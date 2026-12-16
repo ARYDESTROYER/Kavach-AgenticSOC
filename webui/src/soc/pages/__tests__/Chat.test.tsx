@@ -384,7 +384,7 @@ describe('Workspace Chat page', () => {
     expect(screen.getAllByRole('button', { name: 'New chat' })).toHaveLength(1);
   });
 
-  it('shares one lane between the transcript and the composer, sized by the viewer\'s width preference (D12)', async () => {
+  it('shares one lane between the transcript and the composer, sized by the viewer\'s width preference (D12; Round 20 D2, D3)', async () => {
     window.localStorage.removeItem('soc.chat.laneWidth');
     const user = userEvent.setup();
     renderChat();
@@ -393,15 +393,18 @@ describe('Workspace Chat page', () => {
     // Never chosen: Full width (operator ask 1, Round 12 final review), no cap at all.
     expect(frame).toHaveAttribute('data-lane-width', 'full');
     const section = screen.getByRole('region', { name: 'Conversation' });
-    // The conversation zone is the size container the gutter's cqi resolves against.
-    expect(section).toHaveClass('@container');
+    // The conversation zone is the SIZE container the gutter's cqi and the hero's cqh
+    // resolve against (Round 20 5.1).
+    expect(section).toHaveClass('[container-type:size]');
+    // The one column (Round 20 D2): 48rem, centred.
+    expect(section.style.getPropertyValue('--chat-col')).toBe('48rem');
+    expect(section.style.getPropertyValue('--chat-align')).toBe('center');
     expect(section.style.getPropertyValue('--chat-lane-max')).toBe('100%');
     expect(section.style.getPropertyValue('--chat-gutter')).toBe('clamp(1rem, 2.5cqi, 2.5rem)');
-    // The composer column spans the lane (both edges), not the 48rem prose measure.
+    // The composer sits in the column, on both of its edges (Round 20 D2).
     const composerCol = screen.getByTestId('composer').closest('.col-start-2') as HTMLElement;
-    expect(composerCol).toHaveClass('col-start-2', 'col-end-3');
-    expect(composerCol.className).not.toContain('max-w-[48rem]');
-    // Thread ⋯ → View → Wide caps the lane at 88rem and is remembered (Round 13 T26:
+    expect(composerCol).toHaveClass('col-start-2', 'col-end-3', 'max-w-[var(--chat-col,42rem)]');
+    // Thread ⋯ → View → Wide caps the data lane at 72rem and is remembered (Round 13 T26:
     // the widths sit in the menu's View group, no submenu).
     await user.click(screen.getByRole('button', { name: 'Conversation actions' }));
     const wide = await screen.findByRole('menuitemradio', { name: /^Wide/ });
@@ -409,7 +412,7 @@ describe('Workspace Chat page', () => {
     await user.keyboard('{Enter}');
     await settle();
     expect(frame).toHaveAttribute('data-lane-width', 'wide');
-    expect(section.style.getPropertyValue('--chat-lane-max')).toBe('88rem');
+    expect(section.style.getPropertyValue('--chat-lane-max')).toBe('72rem');
     expect(window.localStorage.getItem('soc.chat.laneWidth')).toBe('wide');
     window.localStorage.removeItem('soc.chat.laneWidth');
   });

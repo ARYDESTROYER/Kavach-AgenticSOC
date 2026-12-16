@@ -1,6 +1,14 @@
 /**
- * ThreadToolbar — the conversation zone's single 44 px band (chat revamp SPEC §10.1a),
- * taller only while a long title wraps.
+ * ThreadToolbar — the conversation zone's single band (chat revamp SPEC §10.1a).
+ *
+ * Round 20 (CHATUI D11, D35, 6.11): a quiet 48px band, the title at 14px semibold on the
+ * conversation's start edge (`pl-5`, like every Console page header; chrome, not content,
+ * so it never moves when the rail docks or the report opens), its actions at the end edge,
+ * and a bottom hairline only while the transcript is scrolled under it (`scrolled`, the
+ * Console's scroll-edge rule). While the conversation list loads the host passes the
+ * title "Chat". On a phone (the rail is a Sheet) the band is 52px and two lines: the
+ * title over the scope line (what a question searches, `ScopeLine`), between History and
+ * Report, New chat, ⋯.
  *
  * Left to right: [History] (only when the rail is a Sheet) · the thread title as the
  * page's `<h2>` (inline rename, full text in a tooltip) · [Report n] (Workspace only) ·
@@ -82,6 +90,7 @@ import { compactTokens, formatCost } from '../message/format';
 import { LANE_WIDTHS, LANE_WIDTH_HINT, LANE_WIDTH_LABEL, isLaneWidth, type ChatLaneWidth } from '../message/lane';
 import { isPendingThreadRow } from '../useChatConversations';
 import { EXPORT_FORMATS, HintedIconButton, SHORTCUT_HINT_KEYS, type ConversationExportFormat } from './HistoryRail';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 /** The usage line of a thread saved before totals were recorded (T36: no dash). */
 export const USAGE_NOT_RECORDED = 'Usage not recorded';
@@ -228,7 +237,7 @@ function TitleEditor({
           onCancel('keyboard');
         }
       }}
-      className="h-7 max-w-md rounded-sm px-2 text-sm font-semibold"
+      className={cn('h-7 max-w-md rounded-sm px-2 font-semibold', CHAT_FIELD_TEXT)}
       aria-label="Conversation title"
     />
   );
@@ -260,6 +269,10 @@ export interface ThreadToolbarProps {
   shortcuts?: { newChat?: string; history?: string };
   /** The viewer's conversation width (the ⋯ menu's Width submenu). */
   laneWidth?: { value: ChatLaneWidth; onChange: (width: ChatLaneWidth) => void } | null;
+  /** The transcript is scrolled under the band: its hairline shows (D11). */
+  scrolled?: boolean;
+  /** The phone's second line under the title (D35, `ScopeLine`); drawn only with `railInSheet`. */
+  scopeLine?: React.ReactNode;
   className?: string;
 }
 
@@ -279,8 +292,11 @@ export function ThreadToolbar({
   onDelete,
   shortcuts,
   laneWidth = null,
+  scrolled = false,
+  scopeLine = null,
   className,
 }: ThreadToolbarProps) {
+  const phone = railInSheet && !caseScoped;
   const [editing, setEditing] = React.useState(false);
   const [refocusTitle, setRefocusTitle] = React.useState(false);
   const titleButtonRef = React.useRef<HTMLButtonElement>(null);
@@ -309,7 +325,16 @@ export function ThreadToolbar({
   };
 
   return (
-    <div className={cn('flex min-h-11 shrink-0 items-center gap-1.5 border-b border-border px-3 py-1', className)} data-testid="chat-thread-toolbar">
+    <div
+      className={cn(
+        'flex shrink-0 items-center gap-1.5 border-b border-transparent transition-colors duration-ui',
+        phone ? 'h-[52px] px-1.5' : 'h-12 pl-5 pr-3',
+        scrolled && 'border-border',
+        className,
+      )}
+      data-testid="chat-thread-toolbar"
+      data-scrolled={scrolled || undefined}
+    >
       {railInSheet && !caseScoped ? (
         <Tooltip>
           <TooltipTrigger asChild>
@@ -332,7 +357,7 @@ export function ThreadToolbar({
         </Tooltip>
       ) : null}
 
-      <div className="min-w-0 flex-1">
+      <div className={cn('min-w-0 flex-1', phone && 'flex flex-col justify-center')}>
         {editing && summary ? (
           <TitleEditor
             initial={summary.title}
@@ -344,7 +369,7 @@ export function ThreadToolbar({
           />
         ) : (
           <div className="flex min-w-0 items-baseline gap-2">
-            <h2 className="min-w-0 text-sm font-semibold text-foreground proportional-nums">
+            <h2 className={cn('min-w-0 font-semibold text-foreground proportional-nums', phone ? 'text-md' : 'text-base')}>
               {saved ? (
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -356,7 +381,7 @@ export function ThreadToolbar({
                       onFocus={quietFocusGuard}
                       aria-describedby={hintId}
                     >
-                      <span className={titleTextClass(narrow)} data-testid="thread-title-text">
+                      <span className={phone ? 'block truncate' : titleTextClass(narrow)} data-testid="thread-title-text">
                         {title}
                       </span>
                     </button>
@@ -366,7 +391,7 @@ export function ThreadToolbar({
                   </TooltipContent>
                 </Tooltip>
               ) : (
-                <span className={titleTextClass(narrow)} data-testid="thread-title-text">
+                <span className={phone ? 'block truncate' : titleTextClass(narrow)} data-testid="thread-title-text">
                   {title}
                 </span>
               )}
@@ -378,6 +403,7 @@ export function ThreadToolbar({
             ) : null}
           </div>
         )}
+        {phone && scopeLine ? <div className="flex min-w-0">{scopeLine}</div> : null}
       </div>
 
       {report && !caseScoped ? (
@@ -387,7 +413,7 @@ export function ThreadToolbar({
               type="button"
               variant={report.open ? 'secondary' : 'ghost'}
               size="sm"
-              className="h-8 shrink-0 gap-1.5 px-2"
+              className={cn('h-8 shrink-0 gap-1.5 px-2.5 text-sm font-medium', !report.open && 'text-muted-foreground')}
               aria-pressed={report.open}
               aria-label={reportButtonLabel(report.count)}
               onClick={report.onToggle}
@@ -400,7 +426,7 @@ export function ThreadToolbar({
               {report.count > 0 ? (
                 <span
                   aria-hidden
-                  className="min-w-[1.25rem] rounded-full bg-muted px-1.5 text-center text-2xs font-medium tabular-nums text-foreground"
+                  className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-muted px-1.5 text-2xs font-medium tabular-nums text-foreground"
                   data-testid="chat-report-count"
                 >
                   {report.count}
@@ -430,7 +456,7 @@ export function ThreadToolbar({
             <button
               type="button"
               aria-label={threadActions ? 'Conversation actions' : 'Conversation options'}
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <MoreHorizontal className="size-4" aria-hidden />
             </button>

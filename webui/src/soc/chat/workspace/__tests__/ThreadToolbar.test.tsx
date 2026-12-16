@@ -176,12 +176,12 @@ describe('ThreadToolbar', () => {
     expect(wide).toHaveAttribute('aria-checked', 'true');
     const full = screen.getByRole('menuitemradio', { name: /^Full width/ });
     expect(full).toHaveAttribute('aria-checked', 'false');
-    // Described in words, never pixels.
-    expect(screen.getByRole('menuitemradio', { name: /^Comfortable/ })).toHaveAccessibleName(/Narrower, easier to read$/);
-    expect(wide).toHaveAccessibleName(/Wider, centred$/);
+    // Described in words about data, never pixels (Round 20 D3).
+    expect(screen.getByRole('menuitemradio', { name: /^Comfortable/ })).toHaveAccessibleName(/Charts and tables stay in the column$/);
+    expect(wide).toHaveAccessibleName(/Charts and tables wider, centred$/);
     expect(screen.getByRole('menu')).not.toHaveTextContent(/px/);
     // The default is named, so a viewer who chose another width can find their way back.
-    expect(full).toHaveAccessibleName(/^Full width ?, Fills the space \(default\)$/);
+    expect(full).toHaveAccessibleName(/^Full width ?, Charts and tables fill the space \(default\)$/);
     act(() => full.focus());
     await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('full');

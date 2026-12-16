@@ -41,6 +41,15 @@
  *    to up to three lines instead of one ({@link railTitleClass}), so a rename (80
  *    characters at most) is read whole; the docked rail on a pointer that hovers keeps one
  *    line with the tooltip.
+ *
+ * Round 20 (CHATUI D12, 6.11): the rail sits on `bg-surface`; New chat is a 36px button
+ * lifted on `bg-card` with a 1px ring and the resting elevation, its shortcut shown as
+ * text in the platform's words (Ctrl+Shift+O, or ⇧⌘O on Apple systems; `aria-hidden`, the
+ * name stays "New chat" and `aria-keyshortcuts` says it); the search field keeps its
+ * full-strength `border-input` edge and takes the chat field size (16px on a phone, so
+ * focusing it as the History sheet opens never zooms the page); 13px rows with 11px
+ * tabular times, the active row on `bg-accent` at 500; group labels at 11px, Pinned led
+ * by its glyph.
  */
 import * as React from 'react';
 import {
@@ -55,11 +64,13 @@ import {
   PinOff,
   Plus,
   Search,
+  SquarePen,
   Trash2,
   X,
 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { focusRing } from '@/lib/ui-recipes';
 import type { ChatConversationSearchHit, ChatConversationSummary } from '@/lib/types';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
@@ -85,6 +96,8 @@ import { isPendingThreadRow, type ChatRetentionInfo } from '../useChatConversati
 import { plainSnippet } from './plain-snippet';
 import { focusQuietly, quietFocusGuard } from '../quiet-focus';
 import { formatDay } from '@/lib/time';
+import { isApplePlatform, keyLabel } from '@/lib/platform-keys';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export type ConversationExportFormat = 'markdown' | 'html' | 'print';
 
@@ -102,6 +115,9 @@ export interface HistoryGroup {
   label: string;
   conversations: ChatConversationSummary[];
 }
+
+/** The pinned group's label (led by its glyph in the rail, D12). */
+export const PINNED_LABEL = 'Pinned';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Calendar-day ordinal in local time (immune to 23/25-hour DST days). */
@@ -144,7 +160,7 @@ export function groupConversations(conversations: readonly ChatConversationSumma
     }
   }
   const out: HistoryGroup[] = [];
-  if (pinned.length) out.push({ label: 'Pinned', conversations: pinned });
+  if (pinned.length) out.push({ label: PINNED_LABEL, conversations: pinned });
   out.push(...fixed.filter((group) => group.conversations.length));
   // Months keep the newest-first order the rows arrived in; "Older" (unparsable) last.
   const monthGroups = Array.from(months.values());
@@ -307,7 +323,7 @@ function RenameField({
             onCancel();
           }
         }}
-        className="h-7 rounded-sm px-2 text-sm"
+        className={cn('h-7 rounded-sm px-2', CHAT_FIELD_TEXT)}
         aria-label={`Rename ${conversation.title || UNTITLED_CONVERSATION}`}
       />
       <IconButton label="Save conversation name" size="sm" onClick={commit}>
@@ -446,6 +462,16 @@ export interface HistoryRailProps extends RowActions {
   className?: string;
 }
 
+/**
+ * The New chat shortcut as text in the platform's words (D12): "Ctrl+Shift+O" off Apple
+ * systems, "⇧⌘O" on them (Apple writes the modifiers Shift first).
+ */
+export function newChatShortcutText(apple = isApplePlatform()): string {
+  return apple
+    ? `${keyLabel('Shift', true)}${keyLabel('Mod', true)}O`
+    : [keyLabel('Mod', false), keyLabel('Shift', false), 'O'].join('+');
+}
+
 export function HistoryRail({
   conversations,
   loading,
@@ -524,24 +550,25 @@ export function HistoryRail({
 
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
-      <div className={cn('shrink-0 space-y-2 px-3 pb-2 pt-3', inSheet && 'pr-12')}>
+      <div className={cn('shrink-0 space-y-2 px-3 pb-1 pt-3', inSheet && 'pr-12')}>
         <div className="flex items-center gap-1.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-8 flex-1 justify-start gap-2"
-                onClick={onNewChat}
-                aria-keyshortcuts={shortcuts?.newChat}
-              >
-                <Plus aria-hidden />
-                New chat
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom">{`New chat (${shortcutLabel(SHORTCUT_HINT_KEYS.newChat)})`}</TooltipContent>
-          </Tooltip>
+          <button
+            type="button"
+            className={cn(
+              'inline-flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md bg-card px-2.5 text-base font-medium text-foreground shadow-elev1 ring-1 ring-border',
+              'transition-colors duration-ui hover:bg-hover contrast-more:ring-border-strong forced-colors:ring-[CanvasText]',
+              focusRing,
+            )}
+            onClick={onNewChat}
+            aria-keyshortcuts={shortcuts?.newChat}
+            data-testid="rail-new-chat"
+          >
+            <SquarePen className="size-4 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1 truncate text-left">New chat</span>
+            <span aria-hidden className="shrink-0 text-2xs font-normal tabular-nums text-muted-foreground">
+              {newChatShortcutText()}
+            </span>
+          </button>
           {onCollapse ? (
             <HintedIconButton
               label="Collapse history"
@@ -566,7 +593,7 @@ export function HistoryRail({
             aria-label="Search chats"
             // The History sheet focuses this on open (useOpenerFocus), not New chat.
             data-autofocus={inSheet ? '' : undefined}
-            className="h-8 rounded-md pl-8 text-sm"
+            className={cn('h-8 rounded-md border-input bg-background pl-8', CHAT_FIELD_TEXT)}
           />
         </div>
       </div>
@@ -599,8 +626,9 @@ export function HistoryRail({
               {groups.map((group) => {
                 const headingId = `${headingPrefix}-${group.label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
                 return (
-                  <div key={group.label} role="group" aria-labelledby={headingId} className="pt-2">
-                    <p id={headingId} className="px-2 pb-1 text-2xs font-medium text-muted-foreground">
+                  <div key={group.label} role="group" aria-labelledby={headingId}>
+                    <p id={headingId} className="flex items-center gap-1 px-2.5 pb-1.5 pt-4 text-2xs font-medium text-muted-foreground">
+                      {group.label === PINNED_LABEL ? <Pin className="size-[11px] shrink-0" aria-hidden /> : null}
                       {group.label}
                     </p>
                     <ul className="space-y-px">
@@ -652,7 +680,7 @@ export function HistoryRail({
                                     // hover/focus (the time keeps a 28 px box for it), so titles use
                                     // the full row at rest.
                                     // At least 32 px; taller only while a long title wraps.
-                                    'flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-sm outline-none transition-colors motion-reduce:transition-none',
+                                    'flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 py-1 text-left text-sm outline-none transition-colors motion-reduce:transition-none',
                                     'hover:bg-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                                     'disabled:cursor-not-allowed disabled:opacity-60',
                                     active ? 'bg-accent font-medium text-accent-foreground' : 'text-foreground',
