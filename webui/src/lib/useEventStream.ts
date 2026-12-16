@@ -123,6 +123,9 @@ export const STREAM_CHANNELS = [
   'overflow',
 ] as const;
 
+/** The topic of the daily event review's frames (Round 20, HUNT SPEC 4.9.1). */
+const HUNTS = ['hunts'];
+
 /**
  * Which hooks a typed frame is for, by its channel (Round 16 SPEC §4.5 WP09). An SSE frame
  * does not say which topic it was published on, so the page's one stream routes each
@@ -144,9 +147,9 @@ export const CHANNEL_TOPICS: Readonly<Record<string, readonly string[]>> = {
   'case.runbook': ['runbooks'],
   'case.review': ['cases', 'cases:{id}'],
   'case.investigation': ['cases', 'cases:{id}', 'investigations'],
-  'hunt.run': ['hunts'],
-  'hunt.schedule': ['hunts'],
-  'hunt.lead': ['hunts'],
+  'hunt.run': HUNTS,
+  'hunt.schedule': HUNTS,
+  'hunt.lead': HUNTS,
   overflow: ['*'],
 };
 

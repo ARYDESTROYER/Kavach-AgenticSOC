@@ -15,7 +15,7 @@
 import * as React from 'react';
 import { ArrowRight } from 'lucide-react';
 
-import { getHuntSchedule } from '@/lib/api-hunts';
+import { request } from '@/lib/api';
 import type { ThresholdAutomationConfig } from '@/lib/types';
 import type { HuntScheduleState } from '@/lib/types-hunts';
 import { usePermission } from '@/soc/pages/PageAccess';
@@ -52,7 +52,9 @@ function DailyReviewGroup() {
   React.useEffect(() => {
     if (!readable) return undefined;
     const controller = new AbortController();
-    getHuntSchedule(controller.signal).then(
+    // The one read this section makes, through the shared helper rather than the Hunts
+    // client: importing that client here would split it into a chunk the entry must name.
+    request<HuntScheduleState>('GET', 'hunts/schedule', { signal: controller.signal }).then(
       (s) => {
         if (!controller.signal.aborted) setSchedule(s);
       },

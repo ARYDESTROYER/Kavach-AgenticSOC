@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
 import { errorMessage } from '@/lib/errorMessage';
+import { humanizeToken } from '@/lib/format';
 import type { BackgroundJob } from '@/lib/types';
 import { useEventStream, type StreamEvent } from '@/lib/useEventStream';
 import { relayChatFrame } from '@/soc/chat-activity/store';
@@ -21,7 +22,6 @@ import {
   jobActionLabel,
   jobDestination,
   jobDestinationFromUrl,
-  jobKindLabel,
   jobSummary,
 } from './jobs';
 
@@ -91,7 +91,7 @@ function persistSeen(actor: string | null | undefined, ids: Set<string>): void {
 }
 
 export function terminalJobTitle(job: BackgroundJob): string {
-  const label = jobKindLabel(job.kind);
+  const label = humanizeToken(job.kind);
   if (job.status === 'succeeded') return `${label} completed`;
   if (job.status === 'partial') return `${label} completed with failures`;
   if (job.status === 'cancelled') return `${label} cancelled`;
@@ -126,11 +126,7 @@ export function JobMonitor({ actor, onNavigate }: { actor?: string | null; onNav
       if (seenRef.current.has(job.job_id)) return;
       // The daily event review tells its own outcome (its Inbox notice, HUNT SPEC 4.9.2):
       // no second notice as a toast.
-      if (job.kind === 'hunt_run') {
-        seenRef.current.add(job.job_id);
-        persistSeen(actor, seenRef.current);
-        return;
-      }
+      if (job.kind === 'hunt_run') return;
       if (quietRef.current.has(job.job_id)) {
         // The surface that waits for it reports the outcome: hold the toast until it
         // either says it did (never shown) or stops waiting first (shown then).

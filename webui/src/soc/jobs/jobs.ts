@@ -154,6 +154,8 @@ const SIMPLE_DESTINATIONS: Readonly<Record<string, PageId>> = {
   runbooks: 'runbooks',
   batchjobs: 'batchjobs',
   audit: 'audit',
+  // Round 20 (HUNT SPEC 4.9.2): a daily event review run's report or the pause notice's tab.
+  hunts: 'hunts',
 };
 
 /** An export's bounds as its job params hold them: absolute instants, to the second. */
@@ -166,8 +168,12 @@ const AUDIT_EXPORT_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
  * grammar decides, and the page receives only opts a typed link could carry. An open
  * record is never part of an export, and both bounds must be absolute, so the link shows
  * the exported rows rather than a window that moves with the clock.
+ *
+ * Round 20 (HUNT SPEC 4.9.2): the Hunts page's links (`#/hunts?run=<run id>` from a run's
+ * job and notice, `?tab=schedule` from the pause notice) pass the same check against the
+ * Hunts page's grammar (`page`).
  */
-function auditDestination(query: URLSearchParams): JobDestination | null {
+function auditDestination(query: URLSearchParams, page: 'audit' | 'hunts' = 'audit'): JobDestination | null {
   const opts: Record<string, string> = {};
   for (const [key, value] of query) {
     if (!value || key === 'record' || key in opts) return null;
@@ -176,9 +182,9 @@ function auditDestination(query: URLSearchParams): JobDestination | null {
   if ((opts.from || opts.to) && !(AUDIT_EXPORT_INSTANT.test(opts.from) && AUDIT_EXPORT_INSTANT.test(opts.to))) {
     return null;
   }
-  const written = new URLSearchParams(pageHash('audit', opts).split('?')[1]);
+  const written = new URLSearchParams(pageHash(page, opts).split('?')[1]);
   for (const key in opts) if (written.get(key) !== opts[key]) return null;
-  return { page: 'audit', opts: Object.keys(opts).length ? opts : undefined };
+  return { page, opts: Object.keys(opts).length ? opts : undefined };
 }
 
 const SAFE_SETTINGS_SECTIONS = new Set(['data_export', 'danger', 'storage', 'knowledge']);
@@ -224,26 +230,12 @@ export function jobDestinationFromUrl(url?: string | null): JobDestination | nul
     return { page: 'settings', opts: { section, anchor } };
   }
 
-  if (route === 'hunts') {
-    // A daily event review run's report (`engine/jobs.py` job_url and the run's notice:
-    // `#/hunts?run=<run_id>`) or a tab (the pause notice: `#/hunts?tab=schedule`).
-    const keys = Array.from(query.keys());
-    if (keys.some((key) => key !== 'run' && key !== 'tab')) return null;
-    if (query.getAll('run').length > 1 || query.getAll('tab').length > 1) return null;
-    const run = query.get('run');
-    const tab = query.get('tab');
-    if (run !== null && !/^hunt-[0-9a-f]{6,32}$/.test(run)) return null;
-    if (tab !== null && !/^(reports|leads|schedule|metrics)$/.test(tab)) return null;
-    const opts: NavOpts = { ...(run ? { run } : {}), ...(tab ? { tab } : {}) };
-    return { page: 'hunts', opts: Object.keys(opts).length ? opts : undefined };
-  }
-
   const page = SIMPLE_DESTINATIONS[route];
   if (!page) return null;
-  if (page === 'audit') {
+  if (page === 'audit' || page === 'hunts') {
     // An audit export opens the audit log in the view the server names (engine/jobs.py
     // job_url): the exported scope, range and search, and the filters the route carries.
-    return auditDestination(query);
+    return auditDestination(query, page);
   }
   const allowed =
     page === 'cases'
@@ -268,20 +260,9 @@ export function jobDestinationFromUrl(url?: string | null): JobDestination | nul
   };
 }
 
-/**
- * The visible name of a job kind: its words, except the daily event review's run (Round 20,
- * HUNT SPEC 6.1), which is named as the review it is.
- */
-export function jobKindLabel(kindValue?: string | null): string {
-  const kind = String(kindValue || '');
-  return kind === 'hunt_run' ? 'Daily event review' : humanizeToken(kind);
-}
-
 /** Stable safe destination for a backend-authored result kind; unknown kinds hide. */
 export function jobDestinationForKind(kindValue?: string | null): JobDestination | null {
   const kind = String(kindValue || '').toLowerCase();
-  // A daily event review run opens its report on the Hunts page (`jobDestination`).
-  if (kind === 'hunt_run') return { page: 'hunts' };
   if (kind.includes('case')) return { page: 'cases', opts: { status: 'active' } };
   // Before the generic export branch: an audit export belongs to the audit log, not
   // to Settings, Data export (which an auditor cannot use).
@@ -302,10 +283,8 @@ export function jobDestination(job: BackgroundJob): JobDestination {
   // BackgroundJobKind is a closed current wire enum, so this normally resolves to
   // a domain surface. A future server kind falls back to the unified Jobs surface,
   // never an unrelated unfiltered list or a self-loop back to Inbox.
-  if (job.kind === 'hunt_run') {
-    const run = typeof job.params?.run_id === 'string' ? job.params.run_id : '';
-    return { page: 'hunts', opts: /^hunt-[0-9a-f]{6,32}$/.test(run) ? { run } : undefined };
-  }
+  // A daily event review run opens its report (the router keeps only a route token).
+  if (job.kind === 'hunt_run') return { page: 'hunts', opts: { run: String(job.params?.run_id) } };
   return jobDestinationForKind(job.kind) ?? { page: 'batchjobs' };
 }
 
@@ -319,7 +298,6 @@ export function destinationActionLabel(destination: JobDestination): string {
   if (destination.page === 'knowledge') return 'Open Knowledge';
   if (destination.page === 'runbooks') return 'Open Runbooks';
   if (destination.page === 'audit') return 'Open audit log';
-  if (destination.page === 'hunts') return 'Open the report';
   return destination.page === 'inbox' ? 'Open Inbox' : 'View result';
 }
 
@@ -331,7 +309,7 @@ export function jobActionLabel(
 }
 
 /** Truthful plain-text summary when the server did not provide a curated one. */
-export function jobSummary(job: BackgroundJob): string {
+export function jobSummary(job: BackgroundJob, label = humanizeToken(job.kind)): string {
   const counts = job.result?.counts ?? {};
   const total = Number.isFinite(counts.total) ? counts.total : job.progress.total;
   const succeeded = Number.isFinite(counts.succeeded)
@@ -343,7 +321,7 @@ export function jobSummary(job: BackgroundJob): string {
     return `Cancelled after ${job.progress.done.toLocaleString()} of ${total.toLocaleString()} ${unit}.`;
   }
   if (job.status === 'failed' && job.progress.done === 0) {
-    return `${jobKindLabel(job.kind)} failed before any ${unit} completed.`;
+    return `${label} failed before any ${unit} completed.`;
   }
   const failurePart = failed > 0 ? ` · ${failed.toLocaleString()} failed` : '';
   return `${succeeded.toLocaleString()} of ${total.toLocaleString()} ${unit} completed${failurePart}.`;

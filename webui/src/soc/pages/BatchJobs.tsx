@@ -58,9 +58,9 @@ import {
   downloadJobArtifact,
   isActiveJobStatus,
   JOBS_CHANGED_EVENT,
-  jobKindLabel,
   jobSummary,
 } from '@/soc/jobs/jobs';
+import { jobKindLabel } from '@/soc/jobs/job-kind';
 import { auditExportView } from '@/soc/jobs/audit-export-view';
 
 const JOB_POLL_MS = 15_000;
@@ -313,7 +313,7 @@ export function BatchJobsInner() {
         header: 'Result',
         cell: (job) => (
           <span className="block max-w-80 text-xs text-muted-foreground">
-            {jobSummary(job)}
+            {jobSummary(job, jobKindLabel(job.kind))}
             {job.failures_truncated > 0
               ? ` ${job.failures_truncated.toLocaleString()} additional failures omitted.`
               : ''}

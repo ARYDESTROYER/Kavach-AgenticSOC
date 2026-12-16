@@ -191,7 +191,8 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
   // Round 19 (UIX 6): Team activity's range, a server window token (a preset or `A..B` days).
   team: { range: re(/^(today|yesterday|now-(7|30)d|\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d)$/) },
   // Round 20 (HUNT SPEC 6.1): the Hunts tab, a report's run id and a lead's key (16 hex).
-  hunts: { tab: re(/^(reports|leads|schedule|metrics)$/), run: navId, lead: re(/^[0-9a-f]{16}$/) },
+  // The page reads an unknown tab as Reports and finds a lead only by its key in the report.
+  hunts: { tab: navId, run: navId, lead: navId },
   audit: {
     scope: re(/^(people|agent|all)$/),
     from: navTime,

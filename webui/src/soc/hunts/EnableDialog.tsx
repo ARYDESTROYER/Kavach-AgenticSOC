@@ -16,7 +16,6 @@ import { ArrowUpRight } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { enableHuntSchedule, runHuntNow } from '@/lib/api-hunts';
-import { getSourceTestReport } from '@/lib/api-sources';
 import { firstFire } from '@/lib/hunt-zone';
 import type { HuntScheduleState } from '@/lib/types-hunts';
 import { useTimeFormat } from '@/soc/appearance';
@@ -81,15 +80,23 @@ export function EnableDialog({ open, onOpenChange, schedule, onEnabled, returnFo
     setError(null);
     if (!can('sources', 'read')) return undefined;
     let live = true;
-    void Promise.all(
-      readiness.map((r) =>
-        getSourceTestReport(r.source_id)
-          .then((rep) => [r.source_id, rep?.finished_at ?? ''] as const)
-          .catch(() => [r.source_id, ''] as const),
-      ),
-    ).then((pairs) => {
-      if (live) setTested(Object.fromEntries(pairs.filter(([, at]) => at)));
-    });
+    // Loaded on opening: the Sources client stays out of the Hunts page's first load.
+    void import('@/lib/api-sources')
+      .then(({ getSourceTestReport }) =>
+        Promise.all(
+          readiness.map((r) =>
+            getSourceTestReport(r.source_id)
+              .then((rep) => [r.source_id, rep?.finished_at ?? ''] as const)
+              .catch(() => [r.source_id, ''] as const),
+          ),
+        ),
+      )
+      .then(
+        (pairs) => {
+          if (live) setTested(Object.fromEntries(pairs.filter(([, at]) => at)));
+        },
+        () => undefined,
+      );
     return () => {
       live = false;
     };

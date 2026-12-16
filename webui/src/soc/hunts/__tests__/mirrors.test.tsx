@@ -22,7 +22,8 @@ vi.mock('@/soc/pages/Inbox.api', async (importActual) => {
 import type { BackgroundJob } from '@/lib/types';
 import { FEATURES, ROUTES } from '@/soc/registry';
 import { optsFromHash, pageFromHash, pageHash } from '@/soc/router';
-import { destinationActionLabel, jobDestination, jobDestinationForKind, jobDestinationFromUrl, jobKindLabel, jobSummary } from '@/soc/jobs/jobs';
+import { destinationActionLabel, jobDestination, jobDestinationFromUrl, jobSummary } from '@/soc/jobs/jobs';
+import { jobKindLabel } from '@/soc/jobs/job-kind';
 import { CATEGORY_META, DEFAULT_OFF_CATEGORIES, NOTIFICATION_CATEGORIES } from '@/soc/pages/Inbox.api';
 import { RESOURCE_ACTIONS, resourceLabel } from '@/soc/pages/Roles.api';
 import { SETTING_ANCHORS, SECTION_META_BY_ID } from '@/soc/pages/settings/settings-sections-meta';
@@ -30,6 +31,7 @@ import { dailyReviewLine } from '@/soc/pages/settings/automation';
 import { huntTargetOpts } from '@/soc/components/audit/AuditInspector';
 import { NotificationPrefs } from '@/soc/components/NotificationPrefs';
 
+import { tabFromWord } from '../text';
 import { scheduleSample } from './fixtures';
 
 afterEach(() => {
@@ -50,9 +52,11 @@ describe('placement (6.1)', () => {
     window.location.hash = '#/hunts?tab=leads&run=hunt-5f6fae835d6f&lead=5f473db0532b841a';
     expect(pageFromHash()).toBe('hunts');
     expect(optsFromHash()).toMatchObject({ tab: 'leads', run: 'hunt-5f6fae835d6f', lead: '5f473db0532b841a' });
-    window.location.hash = '#/hunts?tab=everything&lead=hunt-5f6fae835d6f.5f473db0532b841a';
+    // The router keeps only route tokens; the page reads an unknown tab as Reports.
+    window.location.hash = '#/hunts?tab=%3Cscript%3E&lead=a%20b';
     expect(optsFromHash()?.tab).toBeUndefined();
     expect(optsFromHash()?.lead).toBeUndefined();
+    expect(tabFromWord('everything')).toBe('reports');
     expect(pageHash('hunts', { run: 'hunt-5f6fae835d6f' })).toBe('#/hunts?run=hunt-5f6fae835d6f');
   });
 
@@ -89,9 +93,10 @@ describe('Jobs (6.1, 4.9.2)', () => {
     expect(jobKindLabel('hunt_run')).toBe('Daily event review');
     expect(jobKindLabel('case_reinvestigate')).toBe('Case reinvestigate');
     expect(jobDestination(run)).toEqual({ page: 'hunts', opts: { run: 'hunt-5f6fae835d6f' } });
-    expect(jobDestinationForKind('hunt_run')).toEqual({ page: 'hunts' });
-    expect(destinationActionLabel({ page: 'hunts' })).toBe('Open the report');
-    expect(jobSummary({ ...run, status: 'failed', progress: { done: 0, total: 7, unit: 'methods' } } as BackgroundJob)).toBe(
+    // A run id that is not a route token never reaches the address.
+    expect(pageHash('hunts', jobDestination({ ...run, params: { run_id: '../x' } } as unknown as BackgroundJob).opts)).toBe('#/hunts');
+    expect(destinationActionLabel({ page: 'hunts' })).toBe('View result');
+    expect(jobSummary({ ...run, status: 'failed', progress: { done: 0, total: 7, unit: 'methods' } } as BackgroundJob, jobKindLabel('hunt_run'))).toBe(
       'Daily event review failed before any methods completed.',
     );
   });
@@ -100,9 +105,10 @@ describe('Jobs (6.1, 4.9.2)', () => {
     expect(jobDestinationFromUrl('#/hunts?run=hunt-5f6fae835d6f')).toEqual({ page: 'hunts', opts: { run: 'hunt-5f6fae835d6f' } });
     expect(jobDestinationFromUrl('#/hunts?tab=schedule')).toEqual({ page: 'hunts', opts: { tab: 'schedule' } });
     expect(jobDestinationFromUrl('#/hunts')).toEqual({ page: 'hunts', opts: undefined });
+    // Each key once, and only what the Hunts page's address carries (the router's grammar).
     expect(jobDestinationFromUrl('#/hunts?run=../cases')).toBeNull();
-    expect(jobDestinationFromUrl('#/hunts?tab=admin')).toBeNull();
-    expect(jobDestinationFromUrl('#/hunts?lead=0123456789abcdef')).toBeNull();
+    expect(jobDestinationFromUrl('#/hunts?section=danger')).toBeNull();
+    expect(jobDestinationFromUrl('#/hunts?tab=')).toBeNull();
     expect(jobDestinationFromUrl('#/hunts?run=hunt-5f6fae835d6f&run=hunt-000000000000')).toBeNull();
   });
 });
