@@ -29,7 +29,6 @@ import { SheetDescription, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 import { TimeText } from '@/soc/components/TimeText';
 import { CodeBlock } from '@/soc/components/CodeBlock';
-import { usePermission } from '@/soc/pages/PageAccess';
 import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
 
@@ -90,6 +89,8 @@ export interface AuditInspectorProps {
   canOpenCase: boolean;
   /** The source links to its logs (`sources:read`, the Logs page's grant). */
   canOpenSource: boolean;
+  /** A `hunt` target opens the Hunts page (`hunts:read`, Round 20). Absent reads as false. */
+  canOpenHunts?: boolean;
   /** Announce a short message in the page's polite live region. */
   announce: (message: string) => void;
 }
@@ -476,15 +477,16 @@ function RecordSection({
   record,
   canOpenCase,
   canOpenSource,
+  canOpenHunts,
   announce,
 }: {
   record: AuditRecord;
   canOpenCase: boolean;
   canOpenSource: boolean;
+  canOpenHunts: boolean;
   announce: (m: string) => void;
 }) {
   const caseText = recordCaseText(record);
-  const canOpenHunts = usePermission()('hunts', 'read');
   return (
     <Section id="audit-inspector-record" title="Record">
       <dl>
@@ -652,6 +654,7 @@ export function AuditInspector({
   relatedOpts,
   canOpenCase,
   canOpenSource,
+  canOpenHunts = false,
   announce,
 }: AuditInspectorProps) {
   const copyLink = () => {
@@ -784,7 +787,7 @@ export function AuditInspector({
               {record.changes?.length ? <ChangesSection changes={record.changes} /> : null}
               {hasDetails(record) ? <DetailsSection record={record} announce={announce} /> : null}
               <RawSection record={record} />
-              <RecordSection record={record} canOpenCase={canOpenCase} canOpenSource={canOpenSource} announce={announce} />
+              <RecordSection record={record} canOpenCase={canOpenCase} canOpenSource={canOpenSource} canOpenHunts={canOpenHunts} announce={announce} />
               <RelatedSection record={record} relatedOpts={relatedOpts} canOpenCase={canOpenCase} onFollowRelated={onFollowRelated} />
             </div>
           ) : null}

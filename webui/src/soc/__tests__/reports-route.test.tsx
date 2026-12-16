@@ -46,11 +46,11 @@ afterEach(() => {
 });
 
 describe('reports route', () => {
-  it('is a routable PageId under Workspace: Chat · Investigate · Reports', () => {
+  it('is a routable PageId under Workspace: Chat · Investigate · Reports (then Hunts, Round 20)', () => {
     expect(isPageId('reports')).toBe(true);
     expect(navLabel('reports')).toBe('Reports');
     const workspace = FEATURES.find((f) => f.id === 'chat' && !f.hidden)!;
-    expect(workspace.children?.map((c) => c.label)).toEqual(['Chat', 'Entity investigation', 'Reports']);
+    expect(workspace.children?.map((c) => c.label)).toEqual(['Chat', 'Entity investigation', 'Reports', 'Hunts']);
     expect(navParentOf('reports')?.id).toBe('chat');
     expect(NAV_CHILDREN.some((c) => c.id === 'reports' && c.icon)).toBe(true);
   });

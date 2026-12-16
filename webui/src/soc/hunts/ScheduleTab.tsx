@@ -278,7 +278,7 @@ export function ScheduleTab({
       <OwnerHistory schedule={schedule} />
 
       <div
-        className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-background/95 px-3 py-2 backdrop-blur"
+        className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2.5 shadow-sm"
         data-testid="hunt-schedule-actions"
       >
         <div className="min-w-0 text-sm">

@@ -134,6 +134,13 @@ describe('the one click (R20-D3)', () => {
     expect(api.enableHuntSchedule).not.toHaveBeenCalled();
   });
 
+  it('before a source is chosen, Run once now waits with Turn on', () => {
+    renderDialog(offSchedule({ readiness: [] }));
+    expect(screen.getByRole('button', { name: 'Run once now (optional)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+    expect(screen.getByTestId('hunt-enable-blocked')).toHaveTextContent('Choose at least one source that holds event logs.');
+  });
+
   it('without the right to run, Run once now is not offered', () => {
     grants.current = new Set(['hunts:read', 'hunts:manage']);
     renderDialog(offSchedule());

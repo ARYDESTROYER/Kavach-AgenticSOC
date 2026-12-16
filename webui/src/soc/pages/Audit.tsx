@@ -270,6 +270,7 @@ function AuditLog({ onNavigate }: AuditProps) {
   const canFullExport = useCan('data_export', 'export');
   const canOpenCase = useCan('cases', 'read');
   const canOpenSource = useCan('sources', 'read');
+  const canOpenHunts = useCan('hunts', 'read');
   const demo = useDemo();
 
   // The record shown: a J/K or a click overrides the URL until the route changes.
@@ -956,6 +957,7 @@ function AuditLog({ onNavigate }: AuditProps) {
         relatedOpts={relatedOpts}
         canOpenCase={canOpenCase}
         canOpenSource={canOpenSource}
+        canOpenHunts={canOpenHunts}
         announce={setLiveMessage}
       />
 

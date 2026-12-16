@@ -219,7 +219,13 @@ export function EnableDialog({ open, onOpenChange, schedule, onEnabled, returnFo
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
           {can('hunts', 'run') && can('sources', 'read') ? (
-            <Button type="button" variant="outline" onClick={() => void runOnce()} disabled={busy}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void runOnce()}
+              disabled={busy || !readiness.length}
+              title={!readiness.length ? 'Choose at least one source that holds event logs.' : undefined}
+            >
               Run once now (optional)
             </Button>
           ) : (

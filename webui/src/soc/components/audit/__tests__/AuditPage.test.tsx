@@ -751,6 +751,34 @@ describe('Audit log: the grid and the inspector', () => {
     expect(s.getByRole('group', { name: 'Tool input' })).toBeInTheDocument();
   });
 
+  it('opens a daily event review report from a hunt target only with hunts:read (Round 20)', async () => {
+    const user = userEvent.setup();
+    const huntRecord = rec({
+      record_id: 'mem:11',
+      action: 'hunt.report_viewed',
+      event_label: 'Daily event review report viewed',
+      actor: 'asha',
+      target: { type: 'hunt', id: 'hunt-5f6fae835d6f', label: 'Review of 15 Dec 2026' },
+    });
+    h.list.mockResolvedValue(page([huntRecord]));
+    h.authEnabled = true;
+    h.perms = new Set(['audit:view', 'hunts:read']);
+    const first = renderAudit();
+    await user.click(await screen.findByText('Daily event review report viewed'));
+    let sheet = await screen.findByRole('region', { name: 'Daily event review report viewed' });
+    expect(within(sheet).getByRole('link', { name: 'Hunt: Review of 15 Dec 2026' })).toHaveAttribute(
+      'href',
+      '#/hunts?run=hunt-5f6fae835d6f',
+    );
+    first.unmount();
+    h.perms = new Set(['audit:view']);
+    renderAudit();
+    await user.click(await screen.findByText('Daily event review report viewed'));
+    sheet = await screen.findByRole('region', { name: 'Daily event review report viewed' });
+    expect(within(sheet).queryByRole('link', { name: /^Hunt:/ })).toBeNull();
+    expect(within(sheet).getByText('Hunt: Review of 15 Dec 2026')).toBeInTheDocument();
+  });
+
   it('names each step in What changed and shows a cleared value as Empty (FX8)', async () => {
     const user = userEvent.setup();
     h.list.mockResolvedValue(
