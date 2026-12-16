@@ -157,8 +157,15 @@ if [[ -n "${TLSOC_REDIS_URL:-}" ]]; then
   export REDIS_URL="${TLSOC_REDIS_URL}"
   DEMO_CACHE_NOTE="the cache server you configured"
 # The backend reads its settings case-insensitively, so a lowercase name counts too.
-elif [[ -n "${REDIS_URL+set}${redis_url+set}" ]] \
-  || grep -Eqi '^[[:space:]]*(export[[:space:]]+)?REDIS_URL[[:space:]]*=' "${BACKEND_DIR}/.env" 2>/dev/null; then
+# A value the operator set is left as it is; an empty one is still no cache server.
+elif [[ -n "${REDIS_URL+set}${redis_url+set}" ]]; then
+  if [[ -n "${REDIS_URL:-}${redis_url:-}" ]]; then
+    DEMO_CACHE_NOTE="the cache server you configured"
+  fi
+# A cache server in backend/.env: export nothing, since an exported value would win.
+# An empty value there (REDIS_URL= or REDIS_URL="") names no server and falls through.
+elif grep -Eqi '^[[:space:]]*(export[[:space:]]+)?REDIS_URL[[:space:]]*=[[:space:]]*["'"'"']?[^[:space:]#"'"'"']' \
+  "${BACKEND_DIR}/.env" 2>/dev/null; then
   DEMO_CACHE_NOTE="the cache server you configured"
 else
   export REDIS_URL=""

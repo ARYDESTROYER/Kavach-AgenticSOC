@@ -140,8 +140,19 @@ def test_an_operator_redis_url_is_left_as_set(mirror: Path) -> None:
 
 
 def test_an_explicitly_empty_redis_url_stays_empty(mirror: Path) -> None:
-    seen, _ = _run(mirror, {"REDIS_URL": ""})
+    seen, result = _run(mirror, {"REDIS_URL": ""})
     assert "REDIS_URL=[]\n" in seen
+    # An empty address is no cache server, so the banner says the cache is in memory.
+    assert f"Cache:      {IN_MEMORY}" in result.stdout
+
+
+def test_a_lowercase_operator_redis_url_counts(mirror: Path) -> None:
+    """The backend reads its settings case-insensitively, so the script leaves a
+    lowercase ``redis_url`` to it and exports nothing over it."""
+    address = "redis://cache.example.internal:6379/3"
+    seen, result = _run(mirror, {"redis_url": address})
+    assert "REDIS_URL unset\n" in seen
+    assert f"Cache:      {CONFIGURED}" in result.stdout
 
 
 @pytest.mark.parametrize(
@@ -157,6 +168,20 @@ def test_a_cache_server_in_backend_env_is_left_to_the_backend(mirror: Path, line
     # Nothing exported, so the backend reads backend/.env (an exported value would win).
     assert "REDIS_URL unset\n" in seen
     assert f"Cache:      {CONFIGURED}" in result.stdout
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["REDIS_URL=", 'REDIS_URL=""', "export REDIS_URL=''", "REDIS_URL=   # no cache server"],
+)
+def test_an_empty_cache_address_in_backend_env_is_no_cache_server(mirror: Path, line: str) -> None:
+    """An empty value in ``backend/.env`` names no cache server: the script exports the
+    same empty address (an exported value wins over the file) and says the cache is in
+    memory, never that the operator configured one."""
+    (mirror / "repo" / "backend" / ".env").write_text(f"{line}\n", encoding="utf-8")
+    seen, result = _run(mirror, {})
+    assert "REDIS_URL=[]\n" in seen
+    assert f"Cache:      {IN_MEMORY}" in result.stdout
 
 
 def test_an_empty_address_is_no_cache_server_and_the_default_is_unchanged(
