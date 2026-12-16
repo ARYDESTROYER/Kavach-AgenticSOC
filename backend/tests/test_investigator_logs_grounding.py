@@ -159,11 +159,13 @@ from app.models import EvidenceEventRef, VerdictResult  # noqa: E402
 
 from tests.investigator_logs_support import (  # noqa: E402
     IP,
+    FakeState,
     cluster,
     final,
     formatter_echo,
     member,
     prefs_for,
+    source,
     tenant_run,
     tool,
     two_source_state,
@@ -223,6 +225,57 @@ async def test_queries_name_the_cited_reads_renderings() -> None:
     assert [q.source_id for q in item.queries] == ["s1", "s2"]
     assert all(q.language == "kql" and q.query and q.grammar is None for q in item.queries)
     assert item.query == run.read_refs[r1].renderings["s1"][0]
+
+
+async def test_a_cited_read_adds_its_newest_unseen_rows() -> None:
+    """5.7: up to 10 rows the model did not see, newest first (the read's rows are newest first,
+    its five samples the newest five)."""
+    from tests.investigator_logs_support import doc
+
+    es = InMemoryESClient()
+    for i in range(30):
+        es.add_log("s1-logs", doc(2 + i), doc_id=f"a{i}")  # a0 newest, a29 oldest
+    state = FakeState({"s1": es})
+    the = cluster([member("a0", index="s1-logs")])
+    run, _audit = await tenant_run(state, the, prefs_for([source("s1", "Corporate")]), opening="off")
+    read = (await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s1", "size": 30})).data["read"]
+    assert [run.read_refs[read].samples[f"{read}.{n}"]["id"] for n in range(1, 6)] == [f"a{i}" for i in range(5)]
+    item = run.ground(_v([read]), the).evidence[0]
+    unseen = [r.id for r in item.event_refs if r.cited == "read"]
+    assert unseen == [f"a{i}" for i in range(5, 15)]
+
+
+async def test_a_cited_reads_where_fills_the_grammar_when_hunt_grammar_is_present(monkeypatch) -> None:
+    """5.7: ``grammar`` is ``engine.hunt_grammar.grammar_text`` of the read's ``where`` (HUNT-05),
+    null without the module or without a ``where``; a text over the bound is left out."""
+    import sys
+    import types
+
+    from app.agents.chat_tools import logs as chat_logs
+
+    monkeypatch.setattr(IL, "ADAPTER_PASSTHROUGH_KEYS", (*IL.ADAPTER_PASSTHROUGH_KEYS, "where"))
+    original = chat_logs.SearchLogsTool.run
+
+    async def without_where(self, ctx, **inp):
+        inp.pop("where", None)
+        return await original(self, ctx, **inp)
+
+    monkeypatch.setattr(chat_logs.SearchLogsTool, "run", without_where)
+    state, sources, _clients = two_source_state()
+    the = cluster([member("a0", index="s1-logs")])
+    run, _audit = await tenant_run(state, the, prefs_for(sources), opening="off")
+    where = 'event.outcome : "failure"'
+    read = (await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s1", "where": where})).data["read"]
+    plain = (await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s2"})).data["read"]
+    monkeypatch.delitem(sys.modules, "app.engine.hunt_grammar", raising=False)
+    assert all(q.grammar is None for q in run.ground(_v([f"{read}.1"]), the).evidence[0].queries)
+    fake = types.ModuleType("app.engine.hunt_grammar")
+    fake.grammar_text = lambda text: f"canonical({text})"  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "app.engine.hunt_grammar", fake)
+    queries = run.ground(_v([f"{read}.1", f"{plain}.1"]), the).evidence[0].queries
+    assert [(q.source_id, q.grammar) for q in queries] == [("s1", f"canonical({where})"), ("s2", None)]
+    fake.grammar_text = lambda text: "x" * 2_001  # type: ignore[attr-defined]
+    assert run.ground(_v([f"{read}.1"]), the).evidence[0].queries[0].grammar is None
 
 
 # -- G3 ------------------------------------------------------------------------ #

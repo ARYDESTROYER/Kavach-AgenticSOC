@@ -655,3 +655,56 @@ async def test_investigate_takes_a_lead_run_whatever_the_mode(app_state, mock_pr
                                                     surface="hunt", logs=run)
     system = next(c for c in mock_provider.calls[before:] if c["role"] == "investigator")["messages"][0]["content"]
     assert INVESTIGATOR_V2_LOG_SECTION.splitlines()[0] in system and verdict.verdict.value == "NEEDS_HUMAN"
+
+
+def test_the_lead_mode_call_as_the_contract_writes_it_needs_no_window() -> None:
+    """LOGS 4.12 and HUNT-D18 write the lead-mode options without ``max_window``: it defaults to
+    ``investigator_logs.max_window``'s default."""
+    from app.constants import READ_CLASS_REVIEW
+
+    opts = IL.LogAccessOptions(opening="entity_only", opening_entities=(("ip", "10.0.0.5"),), cap=3,
+                               actor="daily_event_review", actor_type="service", on_behalf_of="owner",
+                               surface="hunt", read_class=READ_CLASS_REVIEW)
+    assert opts.max_window == "30d" == Preferences().investigator_logs.max_window
+
+
+# -- HUNT-D27: one line in ADAPTER_PASSTHROUGH_KEYS admits and forwards a filter -- #
+def test_where_is_refused_until_it_joins_the_passthrough_keys() -> None:
+    assert "where" not in IL.ADAPTER_PASSTHROUGH_KEYS
+    problem = IL.LogAccessRun.check_keys("search_logs", {"where": 'event.outcome:"failure"'})
+    assert problem is not None and problem.startswith("Invalid input: search_logs does not take where.")
+    assert "where" not in IL._schema("search_logs")["properties"]
+
+
+async def test_a_filter_added_to_the_passthrough_keys_is_admitted_and_forwarded(monkeypatch) -> None:
+    from app.agents.chat_tools import logs as chat_logs
+
+    monkeypatch.setattr(IL, "ADAPTER_PASSTHROUGH_KEYS", (*IL.ADAPTER_PASSTHROUGH_KEYS, "where"))
+    for name in ("search_logs", "log_stats"):
+        assert "where" in IL.tool_keys(name)
+        assert IL.LogAccessRun.check_keys(name, {"where": "x"}) is None
+        assert IL._schema(name)["properties"]["where"] == {"type": "string", "maxLength": 2048}
+    for name in ("investigate_entity", "log_fields", "surrounding_events", "es_query", "enrich"):
+        assert "where" not in IL.tool_keys(name) and "where" not in IL._schema(name)["properties"]
+    # The filters keep their order and their own schemas.
+    assert IL.filter_keys()[:10] == ("entity", "entity_kind", "entity_role", "ip", "user", "host", "rule",
+                                     "severity_gte", "contains", "record_kind")
+    assert IL._schema("log_stats")["properties"]["record_kind"]["enum"] == ["alert", "event", "undeclared"]
+
+    seen: list[dict] = []
+    original = chat_logs.SearchLogsTool.run
+
+    async def spy(self, ctx, **inp):
+        seen.append(dict(inp))
+        inp.pop("where", None)  # the chat tool takes it once HUNT-05 adds it
+        return await original(self, ctx, **inp)
+
+    monkeypatch.setattr(chat_logs.SearchLogsTool, "run", spy)
+    state, sources, _clients = two_source_state()
+    run, _audit = await tenant_run(state, cluster([member("a0")]), prefs_for(sources), opening="off")
+    tools = {t.name: t for t in run.tools()}
+    assert "where" in tools["search_logs"].input_schema["properties"]
+    out = await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s1",
+                                                 "where": 'event.outcome:"failure"'})
+    assert out.ok and seen and seen[0]["where"] == 'event.outcome:"failure"'
+    assert run.read_refs[out.data["read"]].where == 'event.outcome:"failure"'

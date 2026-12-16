@@ -130,7 +130,10 @@ OPENING_HEADING = "## Opening read (computed in code; UNTRUSTED data)"
 _REF_RE = re.compile(INVESTIGATOR_READ_REF_PATTERN)
 
 #: The keys the adapter forwards to the chat log tools as they are. HUNT adds ``"where"`` here
-#: after HUNT-05 merges (one line); a key reaches a tool only when that tool's own input takes it.
+#: after HUNT-05 merges (one line): every key here that is not a tool's own shape key
+#: (:data:`_SHAPE_KEYS`) is a shared log filter, so that one line admits ``where`` on
+#: ``search_logs`` and ``log_stats`` (their keys and schemas are read from this tuple at call
+#: time, :func:`tool_keys`, :func:`_schema`) and forwards it to the chat tool.
 ADAPTER_PASSTHROUGH_KEYS: tuple[str, ...] = (
     "entity", "entity_kind", "entity_role", "ip", "user", "host", "rule", "severity_gte", "contains",
     "record_kind", "group_by", "top_n", "interval", "size", "source_id", "value", "kind", "role", "exists",
@@ -138,18 +141,34 @@ ADAPTER_PASSTHROUGH_KEYS: tuple[str, ...] = (
 )
 #: The adapter's own ladder keys (never forwarded).
 WIDEN_KEYS: tuple[str, ...] = ("widen", "widen_reason", "widen_note")
-_FILTER_KEYS: tuple[str, ...] = ("entity", "entity_kind", "entity_role", "ip", "user", "host", "rule",
-                                 "severity_gte", "contains", "record_kind")
-#: The keys each adapter tool accepts (SPEC 4.10 table); unknown keys are refused, naming these.
-TOOL_KEYS: dict[str, tuple[str, ...]] = {
+#: The passthrough keys that belong to one tool's own shape (sizes, groupings, the source, the
+#: entity profile's value and the field list's options), not to the shared log filters.
+_SHAPE_KEYS: frozenset[str] = frozenset({"group_by", "top_n", "interval", "size", "source_id", "value", "kind",
+                                         "role", "exists", "limit"})
+#: The keys of the tools whose inputs are not the shared log filters (SPEC 4.10 table).
+_FIXED_TOOL_KEYS: dict[str, tuple[str, ...]] = {
     "investigate_entity": ("value", "kind", "role", "record_kind", "source_id", "top_n", *WIDEN_KEYS),
-    "log_stats": (*_FILTER_KEYS, "group_by", "top_n", "interval", "source_id", *WIDEN_KEYS),
-    "search_logs": (*_FILTER_KEYS, "size", "source_id", *WIDEN_KEYS),
     "log_fields": ("source_id", "contains", "exists", "limit", *WIDEN_KEYS),
     "surrounding_events": ("ref", "minutes"),
     "es_query": ("ids", "source_id"),
     "enrich": ("ip",),
 }
+
+
+def filter_keys() -> tuple[str, ...]:
+    """The shared log filters of ``search_logs`` and ``log_stats``: every key of
+    :data:`ADAPTER_PASSTHROUGH_KEYS` that is not a tool's own shape key, in its order."""
+    return tuple(k for k in ADAPTER_PASSTHROUGH_KEYS if k not in _SHAPE_KEYS)
+
+
+def tool_keys(tool: str) -> tuple[str, ...]:
+    """The keys an adapter tool accepts (SPEC 4.10 table); unknown keys are refused, naming
+    these. Read at call time, so a filter added to :data:`ADAPTER_PASSTHROUGH_KEYS` applies."""
+    if tool == "log_stats":
+        return (*filter_keys(), "group_by", "top_n", "interval", "source_id", *WIDEN_KEYS)
+    if tool == "search_logs":
+        return (*filter_keys(), "size", "source_id", *WIDEN_KEYS)
+    return _FIXED_TOOL_KEYS.get(tool, ())
 #: Bounds the adapter applies before the chat tool's own (SPEC 4.10 table).
 _BOUNDS: dict[str, dict[str, tuple[int, int]]] = {
     "investigate_entity": {"top_n": (1, 10)},
@@ -176,10 +195,12 @@ class LogAccessOptions:
     """How one investigation reads logs. ``cap`` is ``caps.max_log_reads_per_investigation``;
     ``opening`` is ``case`` (the case's entity, host and user), ``entity_only`` (HUNT's lead
     mode: ``opening_entities`` only) or ``off``. ``read_class`` is ``review`` for trial
-    separate investigations and lead mode (the limiter's lowest class, LOGS-D6)."""
+    separate investigations and lead mode (the limiter's lowest class, LOGS-D6). ``max_window``
+    defaults to ``investigator_logs.max_window``'s default (30 days), so the lead-mode call as the
+    frozen contract writes it (LOGS 4.12, HUNT-D18) needs no window."""
 
     cap: int
-    max_window: MaxWindow
+    max_window: MaxWindow = "30d"
     opening: Literal["case", "entity_only", "off"] = "case"
     opening_entities: tuple[tuple[str, str], ...] = ()
     sources: Literal["all", "origin"] = "all"
@@ -471,6 +492,9 @@ class ReadRecord:
     renderings: dict[str, tuple[str, str]] = field(default_factory=dict)
     total: int | None = None
     record_kinds: dict[str, int] | None = None
+    #: The read's ``where`` input as the model sent it (HUNT-05's grammar filter, once HUNT adds
+    #: it to :data:`ADAPTER_PASSTHROUGH_KEYS`); grounding turns it into ``EvidenceQuery.grammar``.
+    where: str | None = None
 
     @property
     def sample_refs(self) -> list[str]:
@@ -712,8 +736,9 @@ class LogAccessRun:
 
     def _record_read(self, ref: str, tool: str, outcome: Any, window: ReadWindow | None, *,
                      record_kind: str | None, entity: dict[str, str] | None,
-                     log_reads: list[dict[str, Any]]) -> ReadRecord:
-        record = ReadRecord(ref=ref, tool=tool, window=window, record_kind=record_kind, entity=entity)
+                     log_reads: list[dict[str, Any]], where: str | None = None) -> ReadRecord:
+        record = ReadRecord(ref=ref, tool=tool, window=window, record_kind=record_kind, entity=entity,
+                            where=where)
         record.outcomes = log_reads
         for read in getattr(outcome, "reads", None) or []:
             if not isinstance(read, dict):
@@ -865,7 +890,7 @@ class LogAccessRun:
 
     @staticmethod
     def check_keys(tool: str, inp: Mapping[str, Any]) -> str | None:
-        allowed = TOOL_KEYS.get(tool, ())
+        allowed = tool_keys(tool)
         extra = sorted(str(k) for k in inp if k not in allowed)
         if extra:
             shown = ", ".join(k for k in extra if re.match(r"^[A-Za-z_][A-Za-z0-9_]{0,39}$", k))[:200]
@@ -927,15 +952,18 @@ class LogAccessRun:
             entity = {"kind": str(inp.get("entity_kind") or _inferred_kind(inp.get("entity"))),
                       "value": str(inp.get("entity"))}
         kind = _kind_filter(inp.get("record_kind"))
-        return await self._call(chat_tool, forwarded, tool=tool, window=window, entity=entity, record_kind=kind)
+        where = forwarded.get("where")
+        return await self._call(chat_tool, forwarded, tool=tool, window=window, entity=entity, record_kind=kind,
+                                where=str(where) if isinstance(where, str) and where.strip() else None)
 
     async def _call(self, chat_tool: Any, forwarded: dict[str, Any], *, tool: str, window: ReadWindow,
-                    entity: dict[str, str] | None, record_kind: str | None) -> ToolResult:
+                    entity: dict[str, str] | None, record_kind: str | None, where: str | None = None) -> ToolResult:
         ref = self._new_ref()
         outcome, ms, timed_out = await self._run_chat_tool(chat_tool, forwarded, ref=ref, tool_name=tool,
                                                            window=window, entity=entity, record_kind=record_kind)
         log_reads = self._log_reads(ref, outcome, ms, timed_out)
-        self._record_read(ref, tool, outcome, window, record_kind=record_kind, entity=entity, log_reads=log_reads)
+        self._record_read(ref, tool, outcome, window, record_kind=record_kind, entity=entity, log_reads=log_reads,
+                          where=where)
         observation = self.observation(ref, tool, outcome, window, record_kind=record_kind)
         summary = f"{ref}: {getattr(outcome, 'summary', '') or ''}".strip()
         query = None
@@ -1471,7 +1499,8 @@ class LogAccessRun:
                     record = self.read_refs[value]
                     seen = {s["id"] for s in record.samples.values()}
                     added = 0
-                    for row in reversed(record.rows):
+                    # The read's rows are newest first: the newest rows the model was not shown.
+                    for row in record.rows:
                         if added >= CITED_READ_ROWS:
                             break
                         if row["id"] in seen:
@@ -1548,7 +1577,7 @@ class LogAccessRun:
                 lang = "ring" if language == "ring" else ("kql" if language in ("kql", "kuery") else "other")
                 out.append(EvidenceQuery(source_id=sid[:128], source_name=record.source_names.get(sid, sid)[:120],
                                          language=lang, query=(RING_QUERY_TEXT if lang == "ring" else query)[:4000],
-                                         grammar=None))
+                                         grammar=_grammar_text(record.where)))
                 if len(out) >= 4:
                     return out
         return out
@@ -1597,15 +1626,19 @@ _WIDEN_SCHEMA = {
     "widen_note": {"type": "string", "maxLength": 200},
 }
 _KIND_SCHEMA = {"type": "string", "enum": ["alert", "event", "undeclared"]}
+#: The shared filters' schemas; a filter added to :data:`ADAPTER_PASSTHROUGH_KEYS` without an
+#: entry here (HUNT's ``where``, a grammar text the chat tool checks) is a bounded string.
+_FILTER_SCHEMAS: dict[str, dict[str, Any]] = {
+    "entity": {"type": "string"}, "entity_kind": {"type": "string"}, "entity_role": {"type": "string"},
+    "ip": {"type": "string"}, "user": {"type": "string"}, "host": {"type": "string"},
+    "rule": {"type": "string"}, "severity_gte": {"type": "number"}, "contains": {"type": "string"},
+    "record_kind": _KIND_SCHEMA,
+}
+_OTHER_FILTER_SCHEMA = {"type": "string", "maxLength": 2048}
 
 
 def _schema(name: str) -> dict[str, Any]:
-    filters = {
-        "entity": {"type": "string"}, "entity_kind": {"type": "string"}, "entity_role": {"type": "string"},
-        "ip": {"type": "string"}, "user": {"type": "string"}, "host": {"type": "string"},
-        "rule": {"type": "string"}, "severity_gte": {"type": "number"}, "contains": {"type": "string"},
-        "record_kind": _KIND_SCHEMA,
-    }
+    filters = {key: dict(_FILTER_SCHEMAS.get(key, _OTHER_FILTER_SCHEMA)) for key in filter_keys()}
     props: dict[str, Any]
     if name == "investigate_entity":
         props = {"value": {"type": "string", "maxLength": 2048},
@@ -1751,6 +1784,30 @@ def _kind_filter(value: Any) -> str | None:
         return None
 
 
+#: ``EvidenceQuery.grammar``'s bound: a longer grammar text is left out, never cut.
+_GRAMMAR_CHARS = 2000
+
+
+def _grammar_text(where: str | None) -> str | None:
+    """``EvidenceQuery.grammar`` of a read (SPEC 5.7): HUNT-05's canonical grammar text of the
+    read's ``where`` input (``engine.hunt_grammar.grammar_text``) when that module is present and
+    the read had one, else null. A text the module cannot render, or one over the field's bound,
+    is left out (a cut grammar would be invalid)."""
+    if not where:
+        return None
+    try:
+        from ..engine import hunt_grammar  # type: ignore[attr-defined]
+    except ImportError:
+        return None
+    try:
+        rendered = hunt_grammar.grammar_text(where)
+    except Exception:  # noqa: BLE001 - the evidence keeps its query; the grammar is an extra
+        return None
+    if not isinstance(rendered, str) or not rendered.strip() or len(rendered) > _GRAMMAR_CHARS:
+        return None
+    return rendered
+
+
 def _inferred_kind(value: Any) -> str:
     from ..connectors.entity_fields import infer_kind
 
@@ -1806,6 +1863,6 @@ def digest_needed(messages: Sequence[Mapping[str, Any]], *, tokens_used: int, ma
 __all__ = [
     "ADAPTER_PASSTHROUGH_KEYS", "LogAccessOptions", "LogAccessRun", "LogToolContextFactory", "ReadRecord",
     "ReadWindow", "build_log_access_run", "case_window", "demo_log_tool_context_factory", "digest_needed",
-    "estimate_tokens", "options_for", "query_source_log_tool_context_factory", "run_v1_es_query",
-    "tenant_log_tool_context_factory", "widened_window",
+    "estimate_tokens", "filter_keys", "options_for", "query_source_log_tool_context_factory", "run_v1_es_query",
+    "tenant_log_tool_context_factory", "tool_keys", "widened_window",
 ]
