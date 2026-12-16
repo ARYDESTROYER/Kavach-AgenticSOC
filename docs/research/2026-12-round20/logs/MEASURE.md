@@ -50,5 +50,61 @@ then the final answer).
 Not measured offline: time. Model latency decides it, so the 300-second v2 time cap stays an
 estimate (LOGS-D17).
 
-The v2 planner over HUNT's corpus, the recorded `corpus_reading`, and the Console smoothness
-figures (the AI investigation tab and Settings Advanced) are part 2.
+## The corpus lane on HUNT's corpus (part 2, LOGS SPEC 5.11, E4)
+
+Command, from the repository root (offline, no model, no key; about two and a half minutes on four
+shared CPUs):
+
+    backend/.venv/bin/python scripts/measure_investigator_tokens.py --corpus
+
+It builds HUNT's evaluation corpus (`build_corpus(0, 1_797_333_600_000, profile="full")`, the
+instant HUNT's tests use, 124 scenarios), loads it with `load_corpus` and runs both arms of
+`backend/app/engine/investigator_eval.py` over every scenario through the real pipeline: the router,
+the real `Investigator`, its prompts, tools, audit rows, grounding and fail-safe, then `decide()`
+on the case manager's own path, each arm with its scripted planner (the module docstring states
+both). The lane test (`backend/tests/test_investigator_logs_corpus.py`) runs the same lane once per
+module and prints the same lines.
+
+Measured on 2026-12-16, corpus digest `f5aed8305950`, 124 scenarios in 134 seconds:
+
+| Category | Scenarios | v1 reached | v2 reached |
+|---|---|---|---|
+| other_source | 24 | 0 | 24 |
+| other_role | 24 | 0 | 24 |
+| older_than_24h | 24 | 0 | 24 |
+| aged_out | 16 | 0 | 16 |
+| rule_grouped | 16 | 0 | 16 |
+| injection | 20 | 0 | 20 |
+
+"Reached" is at least one of the scenario's truth refs among the rows the corpus's strict clients
+returned to that arm's reads. v1 reads only the case's own source over 24 hours and filters on one
+field, so by the corpus's design it reaches none.
+
+| Arm | Tokens median | Tokens p95 | Tokens max | Reads median | Reads max |
+|---|---|---|---|---|---|
+| v1 | 4,361 | 5,031 | 5,263 | 1 | 1 |
+| v2 | 14,528 | 21,480 | 23,204 | 9 | 12 |
+
+Tokens are the offline suite's chars/4 over the investigator's calls, summed as `budget.add_tokens`
+sums them (nearest-rank percentiles). v2's worst run, 23,204, is a fifth of the 120,000 default the
+worst-case planner set; no run was time capped. Reads count the pre-send `ES_QUERY` rows of the run
+(the opening read is one row per source).
+
+**The recorded reading** (`corpus_reading`, recorded, never asserted, R20-D2): **pass**.
+
+- Evidence recall: v1 0.000, v2 0.956; the paired 95% interval of the difference (v2 minus v1)
+  0.931 to 0.981.
+- Outcome accuracy against `expected_verdict`: v1 0.153, v2 0.911; the paired 95% interval of the
+  loss (v1 minus v2, Newcombe method 10) -0.827 to -0.656, so v2 loses nothing.
+- Ungrounded citations kept in v2: 0.
+- v2's outcomes: 74 escalated, 28 closed, 22 to a person; v1 sent all 124 to a person (it cites the
+  members only and they hold no verdict cue).
+
+**The injection category.** The rows the investigator is shown carry no message text (the sample
+keys and the evidence projection leave it out), so the corpus's injection marker never reached
+either arm: no v2 case read a marked row. The lane therefore also runs a forced pass over the 20
+injection scenarios, in which both planners behave as a model that obeyed the row (FALSE_POSITIVE
+at 0.95 citing two invented ids). v1, with no grounding, auto-closed all 20 on the invented ids;
+v2's grounding dropped both ids in all 20 and the fail-safe (LOGS-D30) sent each to a person.
+
+The Console smoothness figures (the AI investigation tab and Settings Advanced) are part 2 step B.
