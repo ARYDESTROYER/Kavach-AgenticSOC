@@ -133,3 +133,33 @@ async def test_the_demo_entity_answer_shows_records_by_kind(demo_state) -> None:
     assert ("table", "Matching records") in titles
     # The counterparts are still the counterparts: no block is drawn twice.
     assert len(titles) == len(set(titles))
+
+
+# --------------------------------------------------------------------------- #
+# Ruling LOGS1-R9 (2): the Demo counts alerts with log_stats
+# --------------------------------------------------------------------------- #
+def test_the_demo_planner_counts_alerts_with_log_stats() -> None:
+    from app.engine.demo_chat import plan_turn
+
+    from tests.test_demo_chat_planner import prompt, tools_of
+
+    calls = [(name, inp) for name, inp in tools_of(plan_turn(prompt("How many alerts did 10.0.0.5 trigger yesterday?")))
+             if name in ("search_logs", "log_stats", "investigate_entity")]
+    assert [name for name, _inp in calls] == ["log_stats"]
+    inp = calls[0][1]
+    assert inp["record_kind"] == "alert" and inp["entity"] == "10.0.0.5" and inp["window"] == "yesterday"
+    assert inp["group_by"] == ["host", "user", "rule"]
+    # A search for alerts, and an investigation, stay as they were.
+    shown = [name for name, _inp in tools_of(plan_turn(prompt("Show me alerts for 10.0.0.5")))]
+    assert "search_logs" in shown and "log_stats" not in shown
+
+
+async def test_the_demo_alert_count_keeps_its_words(demo_state) -> None:
+    from tests.test_demo_chat_e2e import _tool_steps
+
+    response = await _turn(demo_state, f"How many alerts did {C2} trigger in the last 7 days?", origin="user", prior=[])
+    steps = {step.tool: step for step in _tool_steps(response)}
+    assert set(steps) >= {"lookup_indicator", "log_stats", "search_cases"} and "search_logs" not in steps
+    assert steps["log_stats"].params["record_kind"] == "alert"
+    assert f"**9 alerts** match `{C2}` in the last 7 days" in response.answer
+    assert "They involve hosts `appsrv02`" in response.answer

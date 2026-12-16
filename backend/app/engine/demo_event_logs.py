@@ -332,8 +332,87 @@ def add_event_logs(builder: Any, seed: int, now_millis: int) -> int:
     return len(builder.docs) - before
 
 
+# --------------------------------------------------------------------------- #
+# Round 20 (ruling LOGS1-R9 (1)): the cross-source storyline
+# --------------------------------------------------------------------------- #
+#: How many event documents the cross-source storyline adds (the ruling asks for 4 to 8).
+CROSS_SOURCE_EVENTS = 6
+#: Minutes after the case's last event each document is stamped: inside the 15 minutes the
+#: investigator's case window reads past the last event, and newer than the case's own rows.
+_CROSS_SOURCE_OFFSETS_MIN = (2, 4, 5, 7, 9, 11)
+
+
+def cross_source_case(cases: Any, *, elastic_source_id: str) -> Any | None:
+    """The seeded case the cross-source storyline is about: the first by case number that asks a
+    person to look (``NEEDS_HUMAN``), keyed on a user or a host that no other seeded case is about,
+    and found on a source other than the Demo Elasticsearch source. ``None`` when no case fits."""
+    counts: dict[tuple[str, str], int] = {}
+    listed = [c for c in cases or () if getattr(c, "entity", None) is not None]
+    for case in listed:
+        key = (str(getattr(case.entity.type, "value", case.entity.type)), str(case.entity.value))
+        counts[key] = counts.get(key, 0) + 1
+    for case in sorted(listed, key=lambda c: str(getattr(c, "case_number", "") or "")):
+        kind = str(getattr(case.entity.type, "value", case.entity.type))
+        verdict = str(getattr(getattr(case, "verdict", None), "value", getattr(case, "verdict", "")) or "")
+        stamps = list(getattr(case, "member_event_millis", None) or [])
+        if (kind in ("user", "host") and verdict == "NEEDS_HUMAN" and counts[(kind, str(case.entity.value))] == 1
+                and getattr(case, "source_id", None) not in (None, "", elastic_source_id)
+                and (stamps or getattr(case, "first_seen_millis", 0))):
+            return case
+    return None
+
+
+def add_cross_source_storyline(source: Any, cases: Any) -> str | None:
+    """Add :data:`CROSS_SOURCE_EVENTS` event documents to the Demo Elasticsearch source that name
+    the entity of :func:`cross_source_case`, stamped in its case window just after its last event,
+    after every existing document (each keeps its id, timestamp and order; the new ids continue
+    the ``demo-es-NNNN`` sequence). An investigation of that case reads them on a source other than
+    the case's own, so its evidence can cite one there. Returns the case's id, or ``None`` when no
+    case fits. Synthetic, untrusted log data like the rest of the corpus (#9); never polled."""
+    from .demo_elastic import DEMO_ELASTIC_SOURCE_ID, _Builder
+
+    case = cross_source_case(cases, elastic_source_id=DEMO_ELASTIC_SOURCE_ID)
+    if case is None:
+        return None
+    stamps = list(getattr(case, "member_event_millis", None) or [])
+    last = max(stamps) if stamps else int(case.first_seen_millis)
+    kind = str(getattr(case.entity.type, "value", case.entity.type))
+    value = str(case.entity.value)
+    # A host and addresses no other Demo document holds, so no other query's figures move.
+    host = (value if kind == "host" else "fin-app01", "10.42.0.15")
+    user = value if kind == "user" else "svc.backup"
+    mail = ("10.42.0.25", 443)
+    steps = (
+        ("windows", "logged-in", "success", ["authentication"], f"{user} signed in on {host[0]}",
+         {"event": {"dataset": "windows.security", "type": ["start"], "code": "4624"}}),
+        ("endpoint", "start", "success", ["process"], f"powershell.exe started by {user} on {host[0]}",
+         {"process": {"name": "powershell.exe", "parent": {"name": "explorer.exe"}}}),
+        ("file", "access", "success", ["file"], f"{user} read finance-share/q4-close.xlsx on {host[0]}",
+         {"file": {"name": "q4-close.xlsx", "extension": "xlsx"}}),
+        ("file", "access", "success", ["file"], f"{user} read finance-share/payroll-export.csv on {host[0]}",
+         {"file": {"name": "payroll-export.csv", "extension": "csv"}}),
+        ("network", "connection", "success", ["network"], f"{host[0]} connected to {mail[0]}:443 for {user}",
+         {"network": {"transport": "tcp", "direction": "internal"}}),
+        ("windows", "logged-out", "success", ["authentication"], f"{user} signed out of {host[0]}",
+         {"event": {"dataset": "windows.security", "type": ["end"], "code": "4634"}}),
+    )
+    builder = _Builder()
+    for minutes, (module, action, outcome, category, message, extra) in zip(_CROSS_SOURCE_OFFSETS_MIN, steps):
+        builder.add(last + minutes * 60_000, module=module, action=action, outcome=outcome, severity=4.0,
+                    category=category, host=host, user=user, message=message,
+                    src=(host[1], None), dst=mail if module == "network" else None,
+                    extra={**extra, "user": {"domain": DOMAIN}}, index_prefix=EVENTS_INDEX_PREFIX)
+    start = int(getattr(source, "events_total", 0) or 0)
+    for n, (index, _old_id, doc) in enumerate(builder.docs, start=start + 1):
+        source.client.add_log(index, doc, doc_id=f"demo-es-{n:04d}")
+        source.client.set_log_field_types(index, {"@timestamp": "date"})
+    source.note_added(builder.docs, builder.newest)
+    return str(case.case_id)
+
+
 __all__ = [
     "ALERTS_INDEX_PREFIX",
+    "CROSS_SOURCE_EVENTS",
     "EVENTS_INDEX_PREFIX",
     "RARE_PORT",
     "RARE_PORT_IP",
@@ -342,6 +421,8 @@ __all__ = [
     "SPRAY_IP",
     "TUNNEL_DOMAIN",
     "USERS",
+    "add_cross_source_storyline",
     "add_event_logs",
+    "cross_source_case",
 ]
 

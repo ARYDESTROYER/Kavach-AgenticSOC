@@ -319,6 +319,17 @@ class DemoElasticSource:
             connector_id=DEMO_ELASTIC_SOURCE_ID,
         )
 
+    def note_added(self, docs: list[tuple[str, str, dict[str, Any]]], newest: int) -> None:
+        """Count documents added after construction (Round 20: the cross-source storyline,
+        ``demo_event_logs.add_cross_source_storyline``) in the totals and the stamps."""
+        import bisect
+
+        self.events_total += len(docs)
+        self.alerts_total += sum(1 for index, _id, _doc in docs if index.startswith(ALERTS_INDEX_PREFIX))
+        self.last_event_millis = max(self.last_event_millis, int(newest))
+        for _index, _id, doc in docs:
+            bisect.insort(self._stamps, int(to_millis(datetime.fromisoformat(doc["@timestamp"]))))
+
     def count_since(self, millis: int) -> int:
         """How many documents are stamped at or after ``millis`` (Round 19)."""
         import bisect

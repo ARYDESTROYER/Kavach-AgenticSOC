@@ -4338,6 +4338,16 @@ class AppState:
             )
         except Exception as exc:  # noqa: BLE001 - seeded rows never block enable
             logger.warning("demo seeded case rows not kept: %s", exc)
+        # Round 20 (ruling LOGS1-R9 (1)): a few event documents on the Demo Elasticsearch
+        # source name one seeded case's user or host in its window, so investigating that
+        # case reads evidence on a source other than its own. Never blocks enable.
+        try:
+            from .engine.demo_event_logs import add_cross_source_storyline
+
+            add_cross_source_storyline(
+                demo_stack.elastic, [*cases, *recent_cases, *hitl_cases, *tuner_cases])
+        except Exception as exc:  # noqa: BLE001 - the storyline never blocks enable
+            logger.warning("demo cross-source storyline not added: %s", exc)
         # Round 14 (SPEC §4.10.9, §4.10.18, D45): the seeded cases never pass through the
         # pipeline, so each investigated one is stamped, before it is saved, with the
         # runbook the investigator would have read (the same match as the seeded runs

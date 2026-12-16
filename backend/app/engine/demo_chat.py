@@ -4581,6 +4581,19 @@ def _question_kind(lowered: str) -> str | None:
     return None
 
 
+#: Round 20 (LOGS SPEC 5.12, ruling LOGS1-R9 (2)): a question that counts alerts ("how many alerts
+#: did 10.0.0.5 trigger yesterday?").
+_ALERT_COUNT_RE = re.compile(r"\b(?:how many|number of|count(?: of| the)?|total)\s+(?:[a-z-]+\s+)?alerts?\b")
+#: The fields an alert count is broken down by, so its answer names the hosts, users and rules.
+_ALERT_COUNT_GROUPS = ["host", "user", "rule"]
+
+
+def _alert_count(ask: Ask) -> bool:
+    """Whether the question counts alerts (and only alerts): ``log_stats`` with ``record_kind:
+    "alert"`` answers it, not a search of the newest rows."""
+    return _question_kind(ask.lowered) == "alert" and bool(_ALERT_COUNT_RE.search(ask.lowered))
+
+
 def _kind_arg(ask: Ask) -> dict[str, str]:
     """The ``record_kind`` input of a log lookup the question asks for by kind."""
     kind = _question_kind(ask.lowered)
@@ -4621,7 +4634,13 @@ def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, defau
     # often as the source of a scan); a host or a user on its mapped field.
     log_filter = {"ip": _deep_log_filter("ip", value), "host": {"host": value}, "user": {"user": value}}.get(
         kind, {"contains": value})
-    calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default), **_kind_arg(ask)}))
+    if _alert_count(ask):
+        # "How many alerts did 10.0.0.5 trigger?": a count of alerts (LOGS SPEC 5.12), broken down
+        # by host, user and rule so the answer says the same as the search's would.
+        calls.append(Call("log_stats", {**log_filter, **_log_window(ask, view, default), "record_kind": "alert",
+                                        "group_by": list(_ALERT_COUNT_GROUPS), "top_n": 3}))
+    else:
+        calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default), **_kind_arg(ask)}))
     calls.append(Call("search_cases", {"entity": value, "limit": 10}))
     return calls
 
@@ -6914,7 +6933,7 @@ _INTENT_TOOLS: dict[str, tuple[str, ...]] = {
     "posture": ("soc_metrics",), "shift": ("shift_report",), "noise": ("soc_metrics",),
     "metric": ("soc_metrics",), "cost": ("cost_usage",), "brute": ("log_stats", "search_cases"),
     "top": ("log_stats",), "suspicious": ("log_stats",), "tp": ("search_cases",),
-    "hunt": ("lookup_indicator", "search_logs", "search_cases"),
+    "hunt": ("lookup_indicator", "search_logs", "log_stats", "search_cases"),
     "pivot": ("search_cases", "get_case", "lookup_indicator", "search_logs"),
     "case": ("get_case", "explain_decision"), "mitre": ("mitre_lookup",), "sources": ("source_health",),
     "campaigns": ("list_campaigns",), "audit": ("audit_search",), "automation": ("automation_status",),
@@ -7309,6 +7328,9 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
                           coverage) + "."
     text += _kinds_said(o)
     tops = o.get("top_values") if isinstance(o.get("top_values"), Mapping) else {}
+    if not tops and isinstance(o.get("top"), Mapping):
+        # A log_stats count (an alert count, LOGS1-R9 (2)) names the same fields under ``top``.
+        tops = o["top"]
     parts = []
     for fld in ("host", "user", "rule"):
         values = [t for t in tops.get(fld) or [] if isinstance(t, Mapping)][:3]
@@ -9795,6 +9817,8 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
     """``(body, blocks, narrated failure ordinals)`` of an indicator hunt."""
     lookup = view.ok("lookup_indicator")
     logs = view.ok("search_logs")
+    # Round 20 (ruling LOGS1-R9 (2)): an alert count reads log_stats with record_kind alert.
+    counted = None if logs else view.ok("log_stats", where=lambda r: r.input.get("record_kind") == "alert")
     related = view.ok("search_cases", where=lambda r: bool(_dig(r.obs, "filters", "entity")))
     body: list[str] = []
     narrated: set[int] = set()
@@ -9814,6 +9838,8 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
             body.append(text)
     if logs:
         body.append(_say_search_logs(logs, subject=_code(value) if value else None))
+    elif counted:
+        body.append(_say_search_logs(counted, subject=_code(value) if value else None))
     if related:
         count = _num(related.obs.get("count")) or 0
         bound, scanned = _case_lower_bound(related.obs), related.obs.get("scanned")
@@ -9834,6 +9860,9 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
         card,
         None if card else _block(lookup, "kpis", view="kpi_group", title="Reputation figures"),
         _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        # The alert count's rules (its last categories block, "Top rules").
+        _block(counted, "categories", nth=sum(1 for e in counted.artifacts if e.kind == "categories"),
+               view="hbar") if counted and _num(counted.obs.get("total")) else None,
         _block(related, "case_list", view="case_list", title="Related cases")
         if related and _num(related.obs.get("count")) else None,
     )
