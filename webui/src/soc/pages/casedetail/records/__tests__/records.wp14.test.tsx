@@ -515,7 +515,7 @@ describe('FindingsList', () => {
     const onShowEvents = vi.fn();
     render(<FindingsList findings={[{ summary: 'Burst.', event_ids: ['e1', 'e2', 'e1'] }]} onShowEvents={onShowEvents} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cites 2 events' }));
-    expect(onShowEvents).toHaveBeenCalledWith(['e1', 'e2']);
+    expect(onShowEvents).toHaveBeenCalledWith(['e1', 'e2'], 0);
   });
 
   it('lists the cited ids as text with Copy when there is no table to open', async () => {

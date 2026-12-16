@@ -235,6 +235,23 @@ The API can still combine these resources with a case/source permission where th
 operation acts on both domains. Always test the exact route with the role rather than
 inferring access solely from whether a navigation item is visible.
 
+### Investigator log access
+
+**Settings → Advanced → Investigator log access** saves with the other preferences, so
+changing how investigations read logs needs `settings:manage` (the Advanced section needs it to
+open). Its four routes (Round 20):
+
+| Route | Grants |
+|---|---|
+| `GET /api/cases/{case_id}/investigation-reads` | `cases:read`; the reads' queries, Logs links and events also need `sources:read` |
+| `GET /api/investigator-logs/comparison` | `settings:read` and `cases:read`; its costs need `cost:view` |
+| `POST /api/investigator-logs/comparison/start` | `settings:manage` |
+| `POST /api/investigator-logs/comparison/stop` | `settings:manage` |
+
+Under row-level data scope the comparison routes answer `409
+investigator_logs_scope_unsupported`. The comparison's Inbox notices go to whoever started it,
+only while they hold `settings:read` and `cases:read`.
+
 ## Health
 
 **Settings → Organization → Health** and its API (`GET /api/health/runtime` and

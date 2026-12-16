@@ -538,11 +538,11 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     id: 'advanced',
     group: 'organization',
     title: 'Advanced',
-    blurb: 'Per-case caps, the kill switch, background scans, event routing, the auto-forward allowlist and the settings lock.',
+    blurb: 'Per-case caps, the kill switch, background scans, event routing, investigator log access, the auto-forward allowlist and the settings lock.',
     help: 'Limits and switches that affect every investigation. Change them with care.',
     icon: SlidersHorizontal,
     perm: SETTINGS_MANAGE,
-    keywords: ['advanced', 'caps', 'kill switch', 'suppression', 'rule catalog', 'read-only', 'lock', 'budget', 'allowlist', 'event routing'],
+    keywords: ['advanced', 'caps', 'kill switch', 'suppression', 'rule catalog', 'read-only', 'lock', 'budget', 'allowlist', 'event routing', 'investigator log access'],
     // NOTE: `excluded_rules` / `in_scope_rules` are intentionally NOT owned here: no
     // control in the Settings tree edits them, so listing them lit a dirty dot that
     // could never trigger. Re-add them only if/when a real editor is built.
@@ -552,6 +552,8 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
       'background_scan_enabled',
       // Round 19 (EVR): the Event routing group.
       'events_routing',
+      // Round 20 (LOGS): the Investigator log access group.
+      'investigator_logs',
       'rag',
       'read_only_settings_mode',
     ],
@@ -673,6 +675,8 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'advanced', anchor: 'advanced-killswitch', label: 'Kill switch', keywords: ['kill switch', 'pause', 'stop', 'disable'] },
   { section: 'advanced', anchor: 'advanced-scans', label: 'Background scans', keywords: ['background scan', 'scans', 'automated scans', 'comprehensive ingestion'] },
   { section: 'advanced', anchor: 'advanced-event-routing', label: 'Event routing', keywords: ['events', 'event routing', 'signal', 'volume', 'routing score', 'event activity', 'role'] },
+  // Round 20 (LOGS SPEC 6.4): how the automatic investigator reads your logs.
+  { section: 'advanced', anchor: 'advanced-investigator-logs', label: 'Investigator log access', keywords: ['investigator', 'log access', 'read limit', 'case window', 'opening read', 'read all sources', 'compare'] },
   { section: 'advanced', anchor: 'advanced-allowlist', label: 'Auto-forward allowlist', keywords: ['allowlist', 'auto-forward'] },
   { section: 'advanced', anchor: 'advanced-suppression', label: 'Suppression rules in retrieval', keywords: ['suppression', 'retrieval', 'trusted context'] },
   { section: 'advanced', anchor: 'advanced-lock', label: 'Settings lock', keywords: ['read-only', 'lock', 'settings lock'] },

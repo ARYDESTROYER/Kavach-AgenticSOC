@@ -2332,7 +2332,7 @@
    "page": "analyst/investigation.md",
    "anchor": "read-the-result-in-layers",
    "heading": "Read the result in layers",
-   "text": "policy would decide the same inputs differently, the stage says so. A case decided\n   before 0.2 has no recorded decision, so the stage re-derives one with today's policy,\n   says so and shows no time. If a later investigation run failed, the stage says the\n   case was routed to a person. The terminal marker alone pulses to identify the current\n   end of the story. See Explainable numbers.\n3. **Evidence** holds what the sources said: **What happened** (why the detection fired\n   and the source evidence), the primary entity under **Entities**, **Threat context**\n   (below), **Related cases**, and the signature's anomaly baseline when it has one.\n4. **AI investigation** shows the **AI assessment** (the model's reasoning, what it found\n   and ruled out, the reproduction query, and the full assessment evidence one click\n   away), the action the AI recommended (**Recommended action** while the case is open,\n   **Recommended at triage** once it ended), the detailed **Investigation inputs** (the memory consulted, RAG knowledge\n   retrieved, runbook references retrieved, the Published runbook whose guidance the\n   investigator received with its version, and the platform threshold-tuning snapshot\n   for the latest run), the optional full trace, and earlier gradings of the AI. The\n   assessment never falls back to the decision's text: when no assessment text was",
+   "text": "policy would decide the same inputs differently, the stage says so. A case decided\n   before 0.2 has no recorded decision, so the stage re-derives one with today's policy,\n   says so and shows no time. If a later investigation run failed, the stage says the\n   case was routed to a person. The terminal marker alone pulses to identify the current\n   end of the story. See Explainable numbers.\n3. **Evidence** holds what the sources said: **What happened** (why the detection fired\n   and the source evidence), the primary entity under **Entities**, **Threat context**\n   (below), **Related cases**, and the signature's anomaly baseline when it has one.\n4. **AI investigation** shows the **AI assessment** (the model's reasoning, what it found\n   and ruled out, the reproduction query, and the full assessment evidence one click\n   away), the action the AI recommended (**Recommended action** while the case is open,\n   **Recommended at triage** once it ended), **What the investigator read** (each log read of\n   the run, see What the investigator reads), the detailed **Investigation inputs** (the memory consulted, RAG knowledge\n   retrieved, runbook references retrieved, the Published runbook whose guidance the\n   investigator received with its version, and the platform threshold-tuning snapshot\n   for the latest run), the optional full trace, and earlier gradings of the AI. The",
    "console": []
   },
   {
@@ -2340,7 +2340,7 @@
    "page": "analyst/investigation.md",
    "anchor": "read-the-result-in-layers",
    "heading": "Read the result in layers",
-   "text": "recorded, it says so. The verdict and confidence are in the case header and the case\n   facts, so they are not repeated here. Runbook passages retrieved through RAG remain\n   distinct from the runbook whose guidance the investigator received. Platform tuning\n   records correlation or severity-threshold changes, not model fine-tuning.\n5. **Threat context**, a section of the Evidence tab (formerly its own tab), adds\n   enrichment, ATT&CK, related-case context, and **How this case was clustered**. That read-only diagram uses persisted facts to show Input alerts →\n   Correlation cluster → Opened case (Input events for a case built from feeds declared as\n   Events, Input records for one built from both kinds). For a case that keeps only its\n   newest 1,000 references, the diagram counts every member and says how many it lists.\n   Focus or hover a node to inspect contributing source counts, grouping, threshold/window,\n   status, verdict, and related links. Alert references are bounded one-way hashes; raw\n   source identifiers and payloads are not returned. Older cases may show limited or no\n   cluster metadata rather than a reconstructed story.",
+   "text": "assessment never falls back to the decision's text: when no assessment text was\n   recorded, it says so. The verdict and confidence are in the case header and the case\n   facts, so they are not repeated here. Runbook passages retrieved through RAG remain\n   distinct from the runbook whose guidance the investigator received. Platform tuning\n   records correlation or severity-threshold changes, not model fine-tuning.\n5. **Threat context**, a section of the Evidence tab (formerly its own tab), adds\n   enrichment, ATT&CK, related-case context, and **How this case was clustered**. That read-only diagram uses persisted facts to show Input alerts →\n   Correlation cluster → Opened case (Input events for a case built from feeds declared as\n   Events, Input records for one built from both kinds). For a case that keeps only its\n   newest 1,000 references, the diagram counts every member and says how many it lists.\n   Focus or hover a node to inspect contributing source counts, grouping, threshold/window,\n   status, verdict, and related links. Alert references are bounded one-way hashes; raw\n   source identifiers and payloads are not returned. Older cases may show limited or no\n   cluster metadata rather than a reconstructed story.",
    "console": []
   },
   {
@@ -2381,6 +2381,70 @@
    "anchor": "read-the-result-in-layers",
    "heading": "Read the result in layers",
    "text": "The trace is diagnostic evidence, not a second decision system. Tool calls available\nto the investigator are read-only log search, cached enrichment, and knowledge\nretrieval. Memory, knowledge, runbooks, and threshold tuning may inform preprocessing\nor the agent assessment; deterministic case policy remains the final close/escalate\nroute authority.",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#what-the-investigator-reads:0",
+   "page": "analyst/investigation.md",
+   "anchor": "what-the-investigator-reads",
+   "heading": "What the investigator reads",
+   "text": "Every log read an investigation makes is written to the audit log before it is sent to the\nsource, and listed afterwards on the case's **AI investigation** tab under **What the\ninvestigator read**. How much the investigator reads is a setting: **Settings → Advanced →\nInvestigator log access**.",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#the-original-access-and-reading-all-sources:0",
+   "page": "analyst/investigation.md",
+   "anchor": "the-original-access-and-reading-all-sources",
+   "heading": "The original access and reading all sources",
+   "text": "- **The original access** (the default in 0.2.1): the investigator runs `es_query` on the\n  case's own source over the last 24 hours, as before. Each read now carries the record\n  kind of its rows and has its audit row written before it is sent.\n- **Read all log sources** (opt-in): the investigator reads every log source you can browse,\n  the case's own first. Before its first step, code makes an **opening read** of the case's\n  entity, host and user on your sources (at most half of the read cap). Every read starts\n  from the **case window**, from one hour before the case's first event to 15 minutes after\n  its last, and never reaches further back than **Look back at most** (30 days by default).\n  The investigator may widen a read to 24 hours, 7 days or 30 days only by giving a reason\n  (no activity in the case window, a baseline, first-seen history, or another reason it\n  writes down); nothing widens on its own.\n- **The read cap**: one investigation makes at most **Log reads per investigation** source\n  reads (12 by default, 1 to 100); one lookup on one source counts once, and a lookup over\n  more sources than reads are left is refused with a sentence that names the reads left.\n  A shared **Log reads per minute per source** limit (120 by default, 10 to 6,000) keeps\n  chat ahead of investigations, the daily event review and trial investigations, in that\n  order; it is counted in each backend process.\n- At most five sample rows of a read reach the model, inside an untrusted-data fence, with\n  the record kind of each; counts and aggregates carry the rest.",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#the-read-list-on-the-ai-investigation-tab:0",
+   "page": "analyst/investigation.md",
+   "anchor": "the-read-list-on-the-ai-investigation-tab",
+   "heading": "The read list on the AI investigation tab",
+   "text": "**What the investigator read** opens with one line: for a run that read all sources, \"7 of\n12 reads · 3 sources · case window\" and the window in your time zone; for the original\naccess, \"1 read\", the source and \"last 24 hours\". A case with more than one run offers an\n**Investigation run** picker, newest first. Each row is one read on one source: its id (`R1`,\n`R2`), what it did (Opening read, Entity profile, Counts, Events, Fields, Surrounding events,\nEvent lookup) with the entity it searched, the source, the kinds it asked for (All kinds,\nAlerts, Events, Undeclared), its window (\"Case window\", \"Widened to 7 days\"), the result (\"41\nrecords, exact\", \"at least 200 events\", Timed out, Source busy, \"Not searchable: ...\", \"Not\nread: read limit\", \"Not read: the audit log could not be written\", \"No outcome recorded\") and\nthe counts by kind (\"3 alerts, 38 events\"). A search counts kinds in the events it returned,\nso when those are fewer than its total the counts end in \"returned\" (\"5 events returned\"). A\nread the AI cited is marked **Cited**; a read on several sources is marked on the sources whose\nevents the evidence holds (else where it found events), never on a source that returned\nnothing. The read count, each result and the counts by kind explain themselves: hover or\nselect the figure (in a row, open its details) for what is counted and where the read cap is\nset. A case the AI investigated before this release lists its event lookups on the case's own\nsource, by name, with their counts; one whose audit rows hold no reads says \"No log reads\nwere recorded for this case's investigation.\"",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#the-read-list-on-the-ai-investigation-tab:1",
+   "page": "analyst/investigation.md",
+   "anchor": "the-read-list-on-the-ai-investigation-tab",
+   "heading": "The read list on the AI investigation tab",
+   "text": "- **Open in Logs** opens the read's source, window and entity on the Logs page; a read filtered\n  by record kind has none, because the Logs query language cannot say a kind yet.\n- **Query** opens the read's window, entity, reason and query in its language, with Copy.\n- **View events** opens the event sheet on the read's events, with Previous and Next.\n- Queries and events need `sources:read`; without it the rows show the rest and say so, and a\n  finding shows its event counts by source as text instead of chips.\n- A run that read nothing says why: the router decided without an investigation, no log\n  source could be read (with each source's reason), or automated investigation was stopped.\n- The list is read from the case's newest 500 audit rows; when an older run's rows are past\n  them, it says so and links the Audit log filtered to the case. It reads again only when a\n  run ends.\n\nThe list is one keyboard grid: Tab reaches it once, Up and Down move between reads, Left and\nRight between a read's cells and actions, Enter opens the read's details, `o` opens Logs, `v`\nopens View events and Escape goes back to the row. On a phone the rows stack and the actions\nsit in one menu.",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#citations-references-and-the-fail-safe:0",
+   "page": "analyst/investigation.md",
+   "anchor": "citations-references-and-the-fail-safe",
+   "heading": "Citations, references and the fail-safe",
+   "text": "When the investigator reads all sources, a finding cites events by reference: a case member,\na sample row it was shown (`R2.3`), or a whole read (`R2`). Code keeps only references to\nevents the investigation actually saw. On the tab a finding shows \"Events: 3 on Corporate\nElastic, 1 on Firewall\" as chips that open those events, \"And 10 events from read R2 (not\nshown to the AI)\" for the newest rows of a cited read the AI did not see, and each cited\nread's query by source with **Open in Logs**. A query longer than 4,000 characters is never\ncut: the finding says \"Query too long to store; open the read in Logs\". A finding that cites\nnothing reads \"No cited event\". **Cites N events** counts every event the finding cites and\nopens the case's own events; a sample from another source is not among them, so the Evidence\ntab says how many are on another source (\"1 is on another source; open it from the finding's\nEvents\").",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#citations-references-and-the-fail-safe:1",
+   "page": "analyst/investigation.md",
+   "anchor": "citations-references-and-the-fail-safe",
+   "heading": "Citations, references and the fail-safe",
+   "text": "A citation of an event the investigation never saw is removed and counted under the list\n(\"2 cited events were not among the events this investigation saw and were removed.\"). When\nremoved citations are at least as many as the kept ones, the verdict goes to a person with\nconfidence 0 (\"Most of the AI's citations could not be verified, so this case was sent to a\nperson.\"). This is the investigator's own fail-safe: the close or escalate decision is still\nmade by code against your auto-close policy, and a verdict that cites nothing is not sent to\na person by it.",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#limits-and-cost:0",
+   "page": "analyst/investigation.md",
+   "anchor": "limits-and-cost",
+   "heading": "Limits and cost",
+   "text": "Reading all sources has its own caps, well above the original access's: **Tool calls per\ninvestigation** 8 (2 to 20; the opening read counts one), **Tokens per investigation** 120,000\n(at least 1,000; the original access uses the per-case token cap) and **Time per\ninvestigation** 300 seconds (at least 30). On a worst-case offline run that used every tool\ncall on the largest rows, an investigation used about 88,000 tokens; on the evaluation corpus\nthe median was about 14,500. The time default is an estimate: model latency decides it. Every\nmodel call goes through the usage and cost ledger and the daily AI budget. **Look up addresses\nfound in logs** (off by default) sends up to 3 addresses per investigation to your enrichment\nproviders; otherwise a value read from a log is never sent to a third-party service.",
+   "console": []
+  },
+  {
+   "id": "analyst/investigation#switch-it-on-and-compare-first:0",
+   "page": "analyst/investigation.md",
+   "anchor": "switch-it-on-and-compare-first",
+   "heading": "Switch it on, and compare first",
+   "text": "Turn on **Read all log sources during investigations** in **Settings → Advanced →\nInvestigator log access**. It is off by default in 0.2.1 because its caps are about six times\nthe original access's, and this release goes to Stable next.\n\nBefore switching, **Compare with your analysts' classifications**: **Start comparison** runs\na separate investigation that reads all sources beside the original access on a sample of new\ncases (at most 20 a day by default), inside the daily AI budget, and compares both with how\nyour analysts classify the cases. It needs about 100 classified pairs and 14 days before it\nreads anything; the reading is one of **Reading all sources ahead**, **No clear difference**,\n**Reading all sources behind** or **Not enough evidence yet**, beside the paired counts and a\nPeople column that is a comparison, not a cause. It needs runbook trials on (**Settings →\nIntegrations → Runbooks → Trials**), does not run in Demo mode or under row-level data scope,\nand ends by itself when investigations start reading all sources; while they do, a new one\ncannot start. Every figure of the panel explains itself. The live investigation is never\nchanged by it.\n\nIn Demo mode investigations always read all sources, so you can see how it works; the switch\nstill shows your own setting, which Demo mode never changes.",
    "console": []
   },
   {
@@ -2888,7 +2952,7 @@
    "page": "analyst/chat.md",
    "anchor": "investigate-an-ip-user-or-host-in-your-logs",
    "heading": "Investigate an IP, user or host in your logs",
-   "text": "- **Entity**: how many events hold the value, which sources answered, and the first and\n  last time it was seen within the window. First seen is given only when every source\n  counted every matching event; when a source could only read its newest events, the card\n  reads \"First seen: not known\" instead of a date that is only the oldest event read.\n- **Matched as**: how many events hold it as Source, Destination, Client, Server, Host,\n  User or only in the related fields. One event can hold a value in two roles (a web\n  request records the client both as Source and as Client), so these counts overlap and\n  are not added up.\n- What it touched: the top destination and source addresses, destination ports, hosts,\n  users, domains, URL paths, processes and outcomes, without the value itself (Matched\n  as counts it; a network leaves out every address inside it). A field the source does\n  not record reads \"not available in this source\", and a field it records that no\n  matching event holds reads \"no value in the matching events\", never an empty list.\n- **Events over time by role**, a line per role.\n- **Matching events**: the newest events, with Matched as, Source IP, Dest IP, Port, User,\n  Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or\n  the row itself) to open the whole event in a side sheet, read again from its source:\n  every field as a searchable tree, with **Copy JSON** and **Download**. When a source no\n  longer holds the event (a live-tail buffer keeps only its newest events, or the\n  retention removed it), the sheet says so.\n- One **Query** block per source that searched for the value: the readable query (KQL),\n  and **Query DSL**, the request body the source actually ran, to copy into Kibana Dev\n  Tools or your own scripts. **Open in Logs** opens the Logs page on exactly that\n  population, with an \"IP is 198.51.100.77, any role\" chip you can remove. A source that\n  can only match the value in its newest events ran no query that holds it, so it has no\n  Query block; its rows still name it in the Source column.\n- **Related cases**: the cases whose entity is that value (with `cases:read`).",
+   "text": "- **Entity**: how many records hold the value (the count reads **Records**: alerts,\n  event logs and undeclared records alike), which sources answered, and the first and\n  last time it was seen within the window. First seen is given only when every source\n  counted every matching event; when a source could only read its newest events, the card\n  reads \"First seen: not known\" instead of a date that is only the oldest event read.\n- **Matched as**: how many events hold it as Source, Destination, Client, Server, Host,\n  User or only in the related fields. One event can hold a value in two roles (a web\n  request records the client both as Source and as Client), so these counts overlap and\n  are not added up.\n- What it touched: the top destination and source addresses, destination ports, hosts,\n  users, domains, URL paths, processes and outcomes, without the value itself (Matched\n  as counts it; a network leaves out every address inside it). A field the source does\n  not record reads \"not available in this source\", and a field it records that no\n  matching event holds reads \"no value in the matching events\", never an empty list.\n- **Events over time by role**, a line per role.\n- **Records by kind**, when the records hold more than one kind: Alert, Event and\n  Undeclared, in that order (see [Alerts, event logs and undeclared\n  records](#alerts-event-logs-and-undeclared-records)).",
    "console": []
   },
   {
@@ -2896,7 +2960,7 @@
    "page": "analyst/chat.md",
    "anchor": "investigate-an-ip-user-or-host-in-your-logs",
    "heading": "Investigate an IP, user or host in your logs",
-   "text": "**Time window.** An entity question reads the **last 7 days** unless you name a window\n(\"in the last 30 days\", \"in September\") or pick one in the composer, and the answer says\n\"in the last 7 days\". When nothing matched in 7 days, chat widens the search once to the\nlast 30 days and says so.\n\n**What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top\nvalues and first and last seen cover every matching event in the window. A source that\nmatches the value on its newest events reads \"at least\" and gives no first seen. The\n**Matching events** table lists the newest 200 at most, so \"all logs\" means all of them\ncounted and the newest shown; **Open in Logs** shows the same filter. When a source could\nonly answer in part (it timed out, or capped its count), the figure reads \"at least\". A\n`search_logs` lookup over a very busy value counts at most 10,000 events quickly and then\ntries the exact count within the lookup's own time; when that does not finish, the answer\nsays \"at least 10,000\" and that Investigated an entity counts it exactly.",
+   "text": "- **Matching records**: the newest records, with their Kind, Matched as, Source IP, Dest IP, Port, User,\n  Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or\n  the row itself) to open the whole event in a side sheet, read again from its source:\n  every field as a searchable tree, with **Copy JSON** and **Download**. When a source no\n  longer holds the event (a live-tail buffer keeps only its newest events, or the\n  retention removed it), the sheet says so.\n- One **Query** block per source that searched for the value: the readable query (KQL),\n  and **Query DSL**, the request body the source actually ran, to copy into Kibana Dev\n  Tools or your own scripts. **Open in Logs** opens the Logs page on exactly that\n  population, with an \"IP is 198.51.100.77, any role\" chip you can remove. A source that\n  can only match the value in its newest events ran no query that holds it, so it has no\n  Query block; its rows still name it in the Source column.\n- **Related cases**: the cases whose entity is that value (with `cases:read`).\n\n**Time window.** An entity question reads the **last 7 days** unless you name a window\n(\"in the last 30 days\", \"in September\") or pick one in the composer, and the answer says\n\"in the last 7 days\". When nothing matched in 7 days, chat widens the search once to the\nlast 30 days and says so.",
    "console": []
   },
   {
@@ -2904,7 +2968,31 @@
    "page": "analyst/chat.md",
    "anchor": "investigate-an-ip-user-or-host-in-your-logs",
    "heading": "Investigate an IP, user or host in your logs",
-   "text": "**A network on text fields.** A network (CIDR, such as `203.0.113.0/24`) can only match\nfields the source maps as `ip`. When a source maps its address fields as `keyword` or\n`text`, chat does not report zero events for it: it says the source was not searched and\nwhy (\"a network (CIDR) matches ip-typed fields only...\"), and does not widen the window.\nAsk about a single address instead, or map the fields as `ip`\n(see Chat finds nothing for an IP, user or host).\n\n**Case of domains and hashes.** A domain or a file hash matches whatever its case in the\nlogs (`EVIL.example` and `evil.example`, an upper case SHA-256), on every source.\n\n**Audit.** Every read of a log source writes its own `ES_QUERY` row in the audit log, also\nwhen the source timed out or failed: the source, the query it was sent (KQL), the window\nread (`read_window`, `read_from`, `read_to`) and how the read ended (\"read 2 of 2: Main\nSIEM, last 30 days (widened): 4 events\"). A widened question writes a row for each window.\n\nThe model never reads the table, the messages, the Query DSL or the raw events: it gets\nthe counts, the top values and at most five sample rows of nine identity fields, all\ntreated as untrusted data. Case Manager chat offers the same lookup.",
+   "text": "**What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top\nvalues and first and last seen cover every matching event in the window. A source that\nmatches the value on its newest events reads \"at least\" and gives no first seen. The\n**Matching events** table lists the newest 200 at most, so \"all logs\" means all of them\ncounted and the newest shown; **Open in Logs** shows the same filter. When a source could\nonly answer in part (it timed out, or capped its count), the figure reads \"at least\". A\n`search_logs` lookup over a very busy value counts at most 10,000 events quickly and then\ntries the exact count within the lookup's own time; when that does not finish, the answer\nsays \"at least 10,000\" and that Investigated an entity counts it exactly.\n\n**A network on text fields.** A network (CIDR, such as `203.0.113.0/24`) can only match\nfields the source maps as `ip`. When a source maps its address fields as `keyword` or\n`text`, chat does not report zero events for it: it says the source was not searched and\nwhy (\"a network (CIDR) matches ip-typed fields only...\"), and does not widen the window.\nAsk about a single address instead, or map the fields as `ip`\n(see Chat finds nothing for an IP, user or host).",
+   "console": []
+  },
+  {
+   "id": "analyst/chat#investigate-an-ip-user-or-host-in-your-logs:4",
+   "page": "analyst/chat.md",
+   "anchor": "investigate-an-ip-user-or-host-in-your-logs",
+   "heading": "Investigate an IP, user or host in your logs",
+   "text": "**Case of domains and hashes.** A domain or a file hash matches whatever its case in the\nlogs (`EVIL.example` and `evil.example`, an upper case SHA-256), on every source.\n\n**Audit.** Every read of a log source writes its own `ES_QUERY` row in the audit log, also\nwhen the source timed out or failed: the source, the query it was sent (KQL), the window\nread (`read_window`, `read_from`, `read_to`) and how the read ended (\"read 2 of 2: Main\nSIEM, last 30 days (widened): 4 events\"). A widened question writes a row for each window.\n\nThe model never reads the table, the messages, the Query DSL or the raw events: it gets\nthe counts, the top values and at most five sample rows of nine identity fields, all\ntreated as untrusted data. Case Manager chat offers the same lookup.",
+   "console": []
+  },
+  {
+   "id": "analyst/chat#alerts-event-logs-and-undeclared-records:0",
+   "page": "analyst/chat.md",
+   "anchor": "alerts-event-logs-and-undeclared-records",
+   "heading": "Alerts, event logs and undeclared records",
+   "text": "Every log row, count and entity profile chat reads carries the record's **kind**, from the\nrole its feed declares on the source:\n\n- **Alert**: a detection a SIEM, an EDR or a rule already raised, from a feed declared as\n  alerts.\n- **Event**: raw activity, such as a sign-in, a connection or a process, from a feed declared\n  as event logs.\n- **Undeclared**: the feed (or the source) declares no role, so it is not known whether the\n  record is an alert or an event. Chat never calls these records alerts or events: it calls\n  them records and says their feed declares no role.\n\nAsk for one kind by naming it: \"how many alerts did that address trigger\" counts alerts only,\n\"show the event logs for that user\" reads event logs only, and a question that names neither reads\nevery kind and gives each kind's count when more than one appears. The log tools take a\n`record_kind` filter (`alert`, `event`, `undeclared` or `any`), and a count by kind\n(**Records by kind**, dimension \"Record kind\") is exact on a source that can count it in one\nrequest. A table lists the kind in its **Kind** column, with the same glyph as the Logs page:\na bell for Alert, a pulse for Event, a dashed circle for Undeclared.",
+   "console": []
+  },
+  {
+   "id": "analyst/chat#alerts-event-logs-and-undeclared-records:1",
+   "page": "analyst/chat.md",
+   "anchor": "alerts-event-logs-and-undeclared-records",
+   "heading": "Alerts, event logs and undeclared records",
+   "text": "A case answer says where the case came from: **Opened from** reads Alerts, Event logs, Alerts\nand event logs, or \"Not known (an older case, or a feed that declares no role)\". Case questions\ncan filter by origin, and case counts group by it.\n\n**Declare a feed's role.** Open the source's page, the **Feeds** tab, and set each feed's role\nto Alerts or Events (see Feeds and mapping). Until then its\nrecords read Undeclared in chat, in investigations and on the Logs page.\n\n**Copy query instead of Open in Logs.** The Logs query language cannot say a record kind yet,\nso an answer filtered by kind offers **Copy query** (the query the source ran) rather than an\n**Open in Logs** link that would show a different population. An answer over every kind keeps\nits Open in Logs link.\n\nEvery log read chat makes is written to the audit log before it is sent to the source. When\nthe audit log cannot be written, the read is refused (\"not read: the audit log could not be\nwritten\") rather than made unaudited. A shared per-source read limit keeps chat ahead of\ninvestigations; a read refused by it says \"not read: the source was busy\".",
    "console": []
   },
   {
@@ -3359,11 +3447,19 @@
    "page": "analyst/logs-search.md",
    "anchor": "the-explorer",
    "heading": "The explorer",
-   "text": "(`source.ip`, `destination.ip`, `user.name`, `host.name`, `event.action`,\n  `event.outcome` and others, then each source's own mapped fields, so a Wazuh or\n  custom-mapped source is never empty), then every other field, 40 at a time. Each row\n  shows the share of matching events that have the field. Open a row for its top five\n  values, each with **Filter for** and **Filter out**, then **Add as column**, **Show\n  events that have this field** and how the counts were taken. **Hide empty fields** is on\n  by default.\n- **Events over time**: one bar per interval (at most 120 bars), split by **Level**,\n  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a\n  bar to read that interval, or drag across bars to read the span; **Back to** returns to\n  the window you came from. From the keyboard the chart is one stop: Left and Right move\n  between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape\n  clears it.\n- **The status line**: how many events match (\"4,812 events\", or \"At least 10,000\n  events\" until the chart's exact count arrives), **Newest first** or **Oldest first**,\n  the rows shown (\"Rows 1 to 200 of 4,812\") and **Columns**. Each figure explains itself\n  when you hover or select it.\n- **The event table**: Time, Source, Level, Rule, Host and Message by default. The time\n  is in your time zone and the column header names it; a group row marks each new day.\n  An alert carries a bell beside its level. **Columns** adds Role, User, Source IP,\n  Destination, Action, Outcome and any field (**Add as column** in the sidebar or the\n  event sheet), and **Reset** returns to the defaults; your choice follows you to other\n  devices. With an entity condition in the query, **Matched as** joins the columns.\n- **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or\n  the query.",
+   "text": "(`source.ip`, `destination.ip`, `user.name`, `host.name`, `event.action`,\n  `event.outcome` and others, then each source's own mapped fields, so a Wazuh or\n  custom-mapped source is never empty), then every other field, 40 at a time. Each row\n  shows the share of matching events that have the field. Open a row for its top five\n  values, each with **Filter for** and **Filter out**, then **Add as column**, **Show\n  events that have this field** and how the counts were taken. **Hide empty fields** is on\n  by default.\n- **Events over time**: one bar per interval (at most 120 bars), split by **Level**,\n  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a\n  bar to read that interval, or drag across bars to read the span; **Back to** returns to\n  the window you came from. From the keyboard the chart is one stop: Left and Right move\n  between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape\n  clears it.\n- **The status line**: how many events match (\"4,812 events\", or \"At least 10,000\n  events\" until the chart's exact count arrives), **Newest first** or **Oldest first**,\n  the rows shown (\"Rows 1 to 200 of 4,812\") and **Columns**. Each figure explains itself\n  when you hover or select it.\n- **The event table**: Time, Source, Level, Rule, Host and Message by default. The time",
    "console": []
   },
   {
    "id": "analyst/logs-search#the-explorer:3",
+   "page": "analyst/logs-search.md",
+   "anchor": "the-explorer",
+   "heading": "The explorer",
+   "text": "is in your time zone and the column header names it; a group row marks each new day.\n  An alert carries a bell beside its level. **Columns** adds Kind, User, Source IP,\n  Destination, Action, Outcome and any field (**Add as column** in the sidebar or the\n  event sheet), and **Reset** returns to the defaults; your choice follows you to other\n  devices. With an entity condition in the query, **Matched as** joins the columns.\n- **The Kind column** says what each record is, from the role its feed declares: **Alert**\n  (a bell), **Event** (a pulse) or **Undeclared** (a dashed circle: the record's feed declares\n  no role, so it is not known whether it is an alert or an event; the tooltip says so). A\n  record from a source without feeds (a push source) reads the kind its source declares, and\n  the tooltip says \"Alert from a source without feeds.\" or \"Event from a source without\n  feeds.\". The event sheet is titled by the same kind (Alert, Event or Record) and names the\n  feed by its label. With Kind shown, the bell moves off the Level cell.\n- **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or\n  the query.",
+   "console": []
+  },
+  {
+   "id": "analyst/logs-search#the-explorer:4",
    "page": "analyst/logs-search.md",
    "anchor": "the-explorer",
    "heading": "The explorer",
@@ -3399,7 +3495,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "filter-by-rule-severity-source-or-entity",
    "heading": "Filter by rule, severity, source or entity",
-   "text": "In **Triage → Logs**, filter by rule with `@rule:\"Port scan against the web tier\"`, by\nseverity with `@level:high` or `@level>=high`, by source with\n`@source:\"Elasticsearch (ECS logs)\"` and by an entity with `@ip:192.0.2.150`. A rule's\nsheet (**Open all N in Logs**), a case's **Open in Logs** and chat answers write these\nfilters for you.\n\n**Keywords.** Words that start with `@` are the product's own:\n\n| Keyword | Value |\n|---|---|\n| `@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url` | the value in any role field of its kind (`@ip` takes a network such as `10.0.0.0/8`) |\n| `@ip.source`, `@ip.destination`, `@user.source`, `@user.destination`, `@domain.source`, `@domain.destination` | the same, in one direction |\n| `@level` | `info`, `low`, `medium`, `high` or `critical` on each source's own severity scale; also `@level>=high` |\n| `@role` | `events` or `alerts`, from the source's feeds |\n| `@feed` | a feed id |\n| `@source` | a source id or its name |\n| `@rule` | a rule, exactly as named |",
+   "text": "In **Triage → Logs**, filter by rule with `@rule:\"Port scan against the web tier\"`, by\nseverity with `@level:high` or `@level>=high`, by source with\n`@source:\"Elasticsearch (ECS logs)\"` and by an entity with `@ip:192.0.2.150`. A rule's\nsheet (**Open all N in Logs**), a case's **Open in Logs** and chat answers write these\nfilters for you.\n\n**Keywords.** Words that start with `@` are the product's own:\n\n| Keyword | Value |\n|---|---|\n| `@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url` | the value in any role field of its kind (`@ip` takes a network such as `10.0.0.0/8`) |\n| `@ip.source`, `@ip.destination`, `@user.source`, `@user.destination`, `@domain.source`, `@domain.destination` | the same, in one direction |\n| `@level` | `info`, `low`, `medium`, `high` or `critical` on each source's own severity scale; also `@level>=high` |\n| `@role` | `events` or `alerts`, from the source's feeds. `@role:events` also matches records whose feed declares no role; the Kind column tells them apart |\n| `@feed` | a feed id |\n| `@source` | a source id or its name |\n| `@rule` | a rule, exactly as named |",
    "console": [
     "page:logs"
    ]
@@ -3419,7 +3515,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "the-event-sheet",
    "heading": "The event sheet",
-   "text": "Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels\nwide; full screen on a phone). The sheet reads the event again from its source and shows\nits time in your time zone (the other zone in the tooltip), source, index, event id, role\nand feed (\"Alert, Detections feed\"), level, rule, addresses, user, host, action, outcome\nand message, then the record:\n\n- **Table** lists every field and value; **Find a field or value** narrows it. Each row's\n  menu offers **Filter for this value**, **Filter out this value**, **Add as column**,\n  **Search this IP in any role** (on address, user, host, domain, hash and URL fields) and\n  **Copy value**; an entity value also offers **Ask AI**.\n- **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.\n\nThe footer has **Copy link** (a Logs link that opens this event with your columns and\nsort), **Surrounding events**, and **Previous event** and **Next event** when the list\nallows. Moving to the next event keeps the current one on screen, dimmed, until the next\none arrives. While the sheet is open beside the list, the list keeps its time, level, host\nand message columns clear of the sheet. When the source no longer holds the event, the\nsheet says why, with **Try again** when the source did not answer.",
+   "text": "Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels\nwide; full screen on a phone). The sheet reads the event again from its source and shows\nits time in your time zone (the other zone in the tooltip), source, index, event id, kind\nand feed (\"Alert, Detections feed\", \"Event, ECS event logs feed\", or \"Record, Firewall feed\n(the feed declares no role)\" for an undeclared record), level, rule, addresses, user, host,\naction, outcome and message, then the record:\n\n- **Table** lists every field and value; **Find a field or value** narrows it. Each row's\n  menu offers **Filter for this value**, **Filter out this value**, **Add as column**,\n  **Search this IP in any role** (on address, user, host, domain, hash and URL fields) and\n  **Copy value**; an entity value also offers **Ask AI**.\n- **JSON** shows the whole record, searchable, with **Copy JSON** and **Download**.",
    "console": []
   },
   {
@@ -3427,7 +3523,7 @@
    "page": "analyst/logs-search.md",
    "anchor": "the-event-sheet",
    "heading": "The event sheet",
-   "text": "The **Rule** of an event is its detection rule. An ordinary event whose source names no\nrule shows the module that logged it as **Module** instead, and the table leaves its Rule\ncell empty, so a routine DNS or web event never reads as a rule.\n\nThe same sheet opens from a source's **Events** tab, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
+   "text": "The footer has **Copy link** (a Logs link that opens this event with your columns and\nsort), **Surrounding events**, and **Previous event** and **Next event** when the list\nallows. Moving to the next event keeps the current one on screen, dimmed, until the next\none arrives. While the sheet is open beside the list, the list keeps its time, level, host\nand message columns clear of the sheet. When the source no longer holds the event, the\nsheet says why, with **Try again** when the source did not answer.\n\nThe **Rule** of an event is its detection rule. An ordinary event whose source names no\nrule shows the module that logged it as **Module** instead, and the table leaves its Rule\ncell empty, so a routine DNS or web event never reads as a rule.\n\nThe same sheet opens from a source's **Events** tab, a case's **Evidence** and a chat\nanswer's matching events. Off Logs, its filter actions and **Open in Logs** open Logs on\nthe event's source around the event's time.",
    "console": []
   },
   {
@@ -7037,7 +7133,15 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "feed-roles",
    "heading": "Feed roles",
-   "text": "An event-feed severity floor changes automatic forwarding; it does not silently drop\nbelow-floor events. Disabling correlation or auto-investigation can leave a visible\ncandidate for manual review.\n\nA feed saved before roles were required, without one, reads as undeclared: the Sources\nlist and the source page show **Role not declared** until a role is chosen and saved.\n\nA source with no feeds reads its whole pattern as one feed, shown as **All data (no\nfeeds configured)**. **Split into feeds** makes two feeds from it: an Alerts feed for\n`event.kind:(alert OR signal)` and an Events feed for the rest. **Add one feed** makes a\nsingle feed you configure yourself.",
+   "text": "An event-feed severity floor changes automatic forwarding; it does not silently drop\nbelow-floor events. Disabling correlation or auto-investigation can leave a visible\ncandidate for manual review.\n\nA feed saved before roles were required, without one, reads as undeclared: the Sources\nlist and the source page show **Role not declared** until a role is chosen and saved.\n\n**Why the role matters for chat and investigations.** Every record chat and the investigator\nread carries its kind from its feed's role: **Alert** for a feed declared as Alerts, **Event**\nfor one declared as Events, and **Undeclared** for a feed (or a source) that declares no role.\nChat answers \"how many alerts\" from alert feeds only and gives each kind's count when both\nappear; it never calls an undeclared record an alert or an event, and a case opened from an\nundeclared feed reads \"Opened from: Not known\". Declare each feed's role so chat, the\ninvestigator and the Logs page's **Kind** column can tell alerts from event logs (see\nWorkspace Chat).\n\n**Data streams.** A feed whose pattern names a data stream (`logs-alerts-*`) is matched by the\nstream's name, so the records chat and investigations read from its backing indices\n(`.ds-logs-alerts-default-2026.12.16-000001`) carry the feed's role. Polling, partitions and\nevent routing match feeds as before.",
+   "console": []
+  },
+  {
+   "id": "sources/feeds-mapping#feed-roles:2",
+   "page": "sources/feeds-mapping.md",
+   "anchor": "feed-roles",
+   "heading": "Feed roles",
+   "text": "A source with no feeds reads its whole pattern as one feed, shown as **All data (no\nfeeds configured)**. **Split into feeds** makes two feeds from it: an Alerts feed for\n`event.kind:(alert OR signal)` and an Events feed for the rest. **Add one feed** makes a\nsingle feed you configure yourself.",
    "console": []
   },
   {
@@ -9374,7 +9478,23 @@
    "page": "concepts/state-audit-cost.md",
    "anchor": "audit-trail",
    "heading": "Audit trail",
-   "text": "Agentic SOC records agent and operator actions in an append-oriented audit trail. Examples\ninclude prompts, read-only queries, tool calls, context assembly, verdicts,\ndeterministic decisions, errors, polling, scans, lifecycle actions, and explicit\nmemory edits.\n\nAudit records should answer:\n\n- who or what acted;\n- which surface, source, or case was involved;\n- what action occurred;\n- when it occurred; and\n- whether the action succeeded or failed.\n\nThe console's Audit page is a review surface, not permission to alter history.\n\nBackground-job submission and state transitions are audit-before-visible as well as\naudit-before-effect. Submission/retry and cancellation return a successful `202` only\nafter their transition audit is confirmed, and a terminal Inbox/SSE projection waits\nfor its terminal audit. Durable reconciliation repairs an ambiguous or missing\ntransition audit before projection without treating uncertainty as permission to run an\nunsafe item again. CAS, audit ordering, and a five-minute lease make bounded restart\nrecovery possible; cancellation remains cooperative and completed item effects are not\nrolled back.",
+   "text": "Agentic SOC records agent and operator actions in an append-oriented audit trail. Examples\ninclude prompts, read-only queries, tool calls, context assembly, verdicts,\ndeterministic decisions, errors, polling, scans, lifecycle actions, and explicit\nmemory edits.\n\nAudit records should answer:\n\n- who or what acted;\n- which surface, source, or case was involved;\n- what action occurred;\n- when it occurred; and\n- whether the action succeeded or failed.\n\nThe console's Audit page is a review surface, not permission to alter history.",
+   "console": []
+  },
+  {
+   "id": "concepts/state-audit-cost#audit-trail:1",
+   "page": "concepts/state-audit-cost.md",
+   "anchor": "audit-trail",
+   "heading": "Audit trail",
+   "text": "**Log reads are audited before they are sent** (Round 20). Every read of a log source by an\nagent (chat, an investigation, a trial investigation and the daily event review) writes an\n`ES_QUERY` row before the request leaves Agentic SOC: the read id, the source, the read class,\nthe window and any widening, the record kind asked for, the entity and the query text (left\nout, and marked `query_too_long`, when it is over the limit). When that row cannot be written,\nthe read is not sent (\"Not read: the audit log could not be written\"). The read's outcome\n(status, reason, hits and counts by kind) follows on the tool call's own row, and a case's\n**AI investigation** tab joins the two by read id and source under **What the investigator\nread**; a sent read with no outcome row reads \"No outcome recorded\". A shared **read limiter**\nper source and per backend process takes one permit per read in three classes, chat first,\nthen investigations, then the lowest class shared by the daily event review and trial\ninvestigations; a read it refuses is marked busy and never sent. People's own reads on the\nLogs page are not metered and keep their coalesced `logs.searched` rows.",
+   "console": []
+  },
+  {
+   "id": "concepts/state-audit-cost#audit-trail:2",
+   "page": "concepts/state-audit-cost.md",
+   "anchor": "audit-trail",
+   "heading": "Audit trail",
+   "text": "Background-job submission and state transitions are audit-before-visible as well as\naudit-before-effect. Submission/retry and cancellation return a successful `202` only\nafter their transition audit is confirmed, and a terminal Inbox/SSE projection waits\nfor its terminal audit. Durable reconciliation repairs an ambiguous or missing\ntransition audit before projection without treating uncertainty as permission to run an\nunsafe item again. CAS, audit ordering, and a five-minute lease make bounded restart\nrecovery possible; cancellation remains cooperative and completed item effects are not\nrolled back.",
    "console": []
   },
   {
@@ -9916,6 +10036,36 @@
    ]
   },
   {
+   "id": "reference/configuration#investigator-log-access:0",
+   "page": "reference/configuration.md",
+   "anchor": "investigator-log-access",
+   "heading": "Investigator log access",
+   "text": "`investigator_logs` decides how the automatic investigator reads your logs (Round 20), edited\nunder **Settings → Advanced → Investigator log access**; the two log read caps sit in\n**Per-case caps** on the same page:",
+   "console": [
+    "settings:advanced.advanced-investigator-logs"
+   ]
+  },
+  {
+   "id": "reference/configuration#investigator-log-access:1",
+   "page": "reference/configuration.md",
+   "anchor": "investigator-log-access",
+   "heading": "Investigator log access",
+   "text": "| Key | Default | Range | Meaning |\n|---|---|---|---|\n| `investigator_logs.mode` | `v1` | `v1`, `v2` | `v1`: the original access, `es_query` on the case's own source over the last 24 hours. `v2`: every eligible log source, an opening read, a case window, a read cap and grounded citations. Off (`v1`) by default in 0.2.1 |\n| `investigator_logs.sources` | `all` | `all`, `origin` | v2 reads every log source you can browse (the case's own first), or only the case's own |\n| `investigator_logs.max_window` | `30d` | `24h`, `7d`, `30d` | No v2 read starts earlier than this before the case's last event |\n| `investigator_logs.opening_read` | `true` | `true`, `false` | Read the case's entity, host and user in code before the first step (at most half of the read cap) |\n| `investigator_logs.max_tool_calls` | 8 | 2 to 20 | v2 tool calls per investigation; the opening read counts one |\n| `investigator_logs.max_tokens` | 120,000 | at least 1,000 | v2 tokens per investigation, prompt and completion together (the original access uses `caps.max_tokens`) |\n| `investigator_logs.timeout_seconds` | 300 | at least 30 | v2 time per investigation, in seconds (an estimate: model latency decides it) |\n| `investigator_logs.enrich_counterparts` | `false` | `true`, `false` | Send up to 3 addresses read in logs per investigation to your enrichment providers |\n| `caps.max_log_reads_per_investigation` | 12 | 1 to 100 | Source reads one v2 investigation may make; one lookup on one source counts once |\n| `caps.max_log_reads_per_minute_per_source` | 120 | 10 to 6,000 | The read limiter's refill per source per minute, shared by chat, investigations, the daily event review and trial investigations in that order of priority; counted in each backend process |",
+   "console": [
+    "settings:advanced.advanced-investigator-logs"
+   ]
+  },
+  {
+   "id": "reference/configuration#investigator-log-access:2",
+   "page": "reference/configuration.md",
+   "anchor": "investigator-log-access",
+   "heading": "Investigator log access",
+   "text": "`investigator_logs.mode_version` is a migration marker the server keeps (a settings write\nnever changes it). Stored values are repaired on load (a non-object block reads the defaults,\na number out of range is clamped, a malformed value reads its default), but a settings write\nwith an out-of-range or malformed value is refused with HTTP 422 naming the key, shown at its\nfield in Settings. The two log read caps have a maximum because they protect your SIEM; the\nother per-case caps have none. Replay runs stay on `v1`. Nothing here changes the risk score\nor the close or escalate decision. See\nInvestigation.",
+   "console": [
+    "settings:advanced.advanced-investigator-logs"
+   ]
+  },
+  {
    "id": "reference/configuration#discounted-alert-inference:0",
    "page": "reference/configuration.md",
    "anchor": "discounted-alert-inference",
@@ -10082,6 +10232,16 @@
    "heading": "Settings and narrow administration grants",
    "text": "**Enrichment** (the provider switches, fusion, the cache lifetime and provider keys)\nsaves at once and needs `enrichment:manage`. Before Round 14 its switches and cache\nlifetime saved with the other preferences under `settings:manage`; as above, only a\ncustom role that holds one of the two grants without the other sees a difference. The\nsettings lock applies to the switches, fusion and the cache lifetime too, whatever the\nrole. Provider keys are handled like source and notification channel credentials: the\nserver does not check the lock for them. The Console disables the key fields while the\nlock is on, but a direct API call with `enrichment:manage` can still set or clear a key,\nand the audit log records it. **All settings** no longer lists the `enrichment`\nsettings: the Enrichment section is their one editor.\n\nThe API can still combine these resources with a case/source permission where the\noperation acts on both domains. Always test the exact route with the role rather than\ninferring access solely from whether a navigation item is visible.",
    "console": []
+  },
+  {
+   "id": "reference/permissions#investigator-log-access:0",
+   "page": "reference/permissions.md",
+   "anchor": "investigator-log-access",
+   "heading": "Investigator log access",
+   "text": "**Settings → Advanced → Investigator log access** saves with the other preferences, so\nchanging how investigations read logs needs `settings:manage` (the Advanced section needs it to\nopen). Its four routes (Round 20):\n\n| Route | Grants |\n|---|---|\n| `GET /api/cases/{case_id}/investigation-reads` | `cases:read`; the reads' queries, Logs links and events also need `sources:read` |\n| `GET /api/investigator-logs/comparison` | `settings:read` and `cases:read`; its costs need `cost:view` |\n| `POST /api/investigator-logs/comparison/start` | `settings:manage` |\n| `POST /api/investigator-logs/comparison/stop` | `settings:manage` |\n\nUnder row-level data scope the comparison routes answer `409\ninvestigator_logs_scope_unsupported`. The comparison's Inbox notices go to whoever started it,\nonly while they hold `settings:read` and `cases:read`.",
+   "console": [
+    "settings:advanced.advanced-investigator-logs"
+   ]
   },
   {
    "id": "reference/permissions#health:0",

@@ -556,6 +556,34 @@ malformed share reads 0.6), but a settings write with an out-of-range or malform
 refused with HTTP 422. Routing never changes the risk score or the close or escalate
 decision. See [Automation](../automation/index.md#event-routing).
 
+### Investigator log access
+
+`investigator_logs` decides how the automatic investigator reads your logs (Round 20), edited
+under **Settings → Advanced → Investigator log access**; the two log read caps sit in
+**Per-case caps** on the same page:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `investigator_logs.mode` | `v1` | `v1`, `v2` | `v1`: the original access, `es_query` on the case's own source over the last 24 hours. `v2`: every eligible log source, an opening read, a case window, a read cap and grounded citations. Off (`v1`) by default in 0.2.1 |
+| `investigator_logs.sources` | `all` | `all`, `origin` | v2 reads every log source you can browse (the case's own first), or only the case's own |
+| `investigator_logs.max_window` | `30d` | `24h`, `7d`, `30d` | No v2 read starts earlier than this before the case's last event |
+| `investigator_logs.opening_read` | `true` | `true`, `false` | Read the case's entity, host and user in code before the first step (at most half of the read cap) |
+| `investigator_logs.max_tool_calls` | 8 | 2 to 20 | v2 tool calls per investigation; the opening read counts one |
+| `investigator_logs.max_tokens` | 120,000 | at least 1,000 | v2 tokens per investigation, prompt and completion together (the original access uses `caps.max_tokens`) |
+| `investigator_logs.timeout_seconds` | 300 | at least 30 | v2 time per investigation, in seconds (an estimate: model latency decides it) |
+| `investigator_logs.enrich_counterparts` | `false` | `true`, `false` | Send up to 3 addresses read in logs per investigation to your enrichment providers |
+| `caps.max_log_reads_per_investigation` | 12 | 1 to 100 | Source reads one v2 investigation may make; one lookup on one source counts once |
+| `caps.max_log_reads_per_minute_per_source` | 120 | 10 to 6,000 | The read limiter's refill per source per minute, shared by chat, investigations, the daily event review and trial investigations in that order of priority; counted in each backend process |
+
+`investigator_logs.mode_version` is a migration marker the server keeps (a settings write
+never changes it). Stored values are repaired on load (a non-object block reads the defaults,
+a number out of range is clamped, a malformed value reads its default), but a settings write
+with an out-of-range or malformed value is refused with HTTP 422 naming the key, shown at its
+field in Settings. The two log read caps have a maximum because they protect your SIEM; the
+other per-case caps have none. Replay runs stay on `v1`. Nothing here changes the risk score
+or the close or escalate decision. See
+[Investigation](../analyst/investigation.md#what-the-investigator-reads).
+
 ### Discounted alert inference
 
 Fresh preferences use the bundled OpenAI model ID `gpt-5.6-luna` for all six completion roles

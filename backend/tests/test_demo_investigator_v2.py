@@ -14,8 +14,9 @@ Pinned here, on the seeded Demo:
 * its evidence keeps the member and names the read, and the verdict and confidence are the ones the
   v1 path gave the same cases at ``92ace0fe``.
 
-Known limitation (part 1): no seeded case's entity, host or user appears on a second Demo source
-inside its case window, so no evidence reference lands on another source; the HANDOFF records it.
+* (part 2, ruling LOGS1-R9 (1)) the cross-source storyline: a few event documents on the Demo
+  Elasticsearch source name CASE-000005's user just after its last event, so its v2 reinvestigation
+  cites one of them, an evidence reference on a source other than the case's own.
 """
 
 from __future__ import annotations
@@ -90,13 +91,20 @@ def test_a_demo_reinvestigation_reads_in_v2_with_its_verdict_unchanged(seeded: T
     search = calls["search_logs"]["tool_input"]
     assert search["record_kind"] == "event"
     hits = [e for e in search["log_reads"] if e["status"] == "ok" and (e.get("hits") or 0) > 0]
-    assert hits and all((e.get("record_kinds") or {}).get("event") for e in hits)
+    # Kinds are counted over the rows the read returned (the newest across sources), so a source
+    # whose rows were all older than the newest ones reports none; every count is of events.
+    assert hits and any((e.get("record_kinds") or {}).get("event") for e in hits)
+    assert all(set(e.get("record_kinds") or {}) <= {"event"} for e in hits)
     read_id = search["log_reads"][0]["read_id"]
     assert read_id not in opening_ids
-    # Grounding: the member is kept and the read is named.
+    # Grounding: the member is kept, the read is named, and one of its rows on another source than
+    # the case's own (the cross-source storyline) is cited as a sample.
     item = after.evidence[0]
-    assert item.event_ids and {r.cited for r in item.event_refs} == {"member"}
+    assert item.event_ids and {r.cited for r in item.event_refs} == {"member", "sample"}
     assert item.read_refs == [read_id]
+    elsewhere = [r for r in item.event_refs if r.cited == "sample"]
+    assert [r.source_id for r in elsewhere] == ["demo-elastic"] != [case.source_id]
+    assert all(r.read_ref.startswith(f"{read_id}.") for r in elsewhere)
 
 
 @pytest.mark.parametrize("number", ["CASE-000045", "CASE-000003", "CASE-000012"])

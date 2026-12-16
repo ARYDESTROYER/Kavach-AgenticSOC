@@ -48,10 +48,17 @@ The page reads, from the top:
   when you hover or select it.
 - **The event table**: Time, Source, Level, Rule, Host and Message by default. The time
   is in your time zone and the column header names it; a group row marks each new day.
-  An alert carries a bell beside its level. **Columns** adds Role, User, Source IP,
+  An alert carries a bell beside its level. **Columns** adds Kind, User, Source IP,
   Destination, Action, Outcome and any field (**Add as column** in the sidebar or the
   event sheet), and **Reset** returns to the defaults; your choice follows you to other
   devices. With an entity condition in the query, **Matched as** joins the columns.
+- **The Kind column** says what each record is, from the role its feed declares: **Alert**
+  (a bell), **Event** (a pulse) or **Undeclared** (a dashed circle: the record's feed declares
+  no role, so it is not known whether it is an alert or an event; the tooltip says so). A
+  record from a source without feeds (a push source) reads the kind its source declares, and
+  the tooltip says "Alert from a source without feeds." or "Event from a source without
+  feeds.". The event sheet is titled by the same kind (Alert, Event or Record) and names the
+  feed by its label. With Kind shown, the bell moves off the Level cell.
 - **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or
   the query.
 
@@ -118,7 +125,7 @@ filters for you.
 | `@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url` | the value in any role field of its kind (`@ip` takes a network such as `10.0.0.0/8`) |
 | `@ip.source`, `@ip.destination`, `@user.source`, `@user.destination`, `@domain.source`, `@domain.destination` | the same, in one direction |
 | `@level` | `info`, `low`, `medium`, `high` or `critical` on each source's own severity scale; also `@level>=high` |
-| `@role` | `events` or `alerts`, from the source's feeds |
+| `@role` | `events` or `alerts`, from the source's feeds. `@role:events` also matches records whose feed declares no role; the Kind column tells them apart |
 | `@feed` | a feed id |
 | `@source` | a source id or its name |
 | `@rule` | a rule, exactly as named |
@@ -147,9 +154,10 @@ is already there changes nothing, and Filter out replaces its own Filter for.
 
 Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels
 wide; full screen on a phone). The sheet reads the event again from its source and shows
-its time in your time zone (the other zone in the tooltip), source, index, event id, role
-and feed ("Alert, Detections feed"), level, rule, addresses, user, host, action, outcome
-and message, then the record:
+its time in your time zone (the other zone in the tooltip), source, index, event id, kind
+and feed ("Alert, Detections feed", "Event, ECS event logs feed", or "Record, Firewall feed
+(the feed declares no role)" for an undeclared record), level, rule, addresses, user, host,
+action, outcome and message, then the record:
 
 - **Table** lists every field and value; **Find a field or value** narrows it. Each row's
   menu offers **Filter for this value**, **Filter out this value**, **Add as column**,

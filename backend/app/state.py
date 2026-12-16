@@ -872,9 +872,34 @@ class AppState:
                 demo=False,
                 recipient_access=self._trial_recipient_access,
                 log_tool_context=self.tenant_log_tool_context,
+                # Round 20 (LOGS SPEC 5.9): the live settings (the mode comparison's end) and
+                # its notice recipient check.
+                prefs=lambda: self.prefs,
+                mode_recipient_access=self._mode_trial_recipient_access,
             ))
             self._real_trial_shadows = service
         return service
+
+    async def _mode_trial_recipient_access(self, username: str) -> str:
+        """Round 20 (LOGS SPEC 5.9): what ``username`` could read of the investigator log access
+        comparison now, for its Inbox notices: the checks of ``GET
+        /api/investigator-logs/comparison`` (``settings:read`` and ``cases:read``, then
+        row-level data scope), in that order, as :meth:`_trial_recipient_access` reads them.
+        Answers ``reads``, ``no_access`` or ``scoped``; raises when the account or its grants
+        cannot be read (the notice then waits for the next read)."""
+        from .api.deps import access_view_for
+        from .api.routes import _object_scoped_for
+
+        auth = self.auth
+        if not auth.is_enabled:
+            return "reads"
+        user = auth.principal(username)
+        if user is None:
+            return "no_access"
+        view = await access_view_for(self, user)
+        if not (view.allows("settings", "read") and view.allows("cases", "read")):
+            return "no_access"
+        return "scoped" if _object_scoped_for(self, user) else "reads"
 
     async def _trial_recipient_access(self, username: str, has_public_version: bool) -> str:
         """What ``username`` could read of a runbook trial now, for the trial's Inbox
@@ -4385,6 +4410,16 @@ class AppState:
             )
         except Exception as exc:  # noqa: BLE001 - seeded rows never block enable
             logger.warning("demo seeded case rows not kept: %s", exc)
+        # Round 20 (ruling LOGS1-R9 (1)): a few event documents on the Demo Elasticsearch
+        # source name one seeded case's user or host in its window, so investigating that
+        # case reads evidence on a source other than its own. Never blocks enable.
+        try:
+            from .engine.demo_event_logs import add_cross_source_storyline
+
+            add_cross_source_storyline(
+                demo_stack.elastic, [*cases, *recent_cases, *hitl_cases, *tuner_cases])
+        except Exception as exc:  # noqa: BLE001 - the storyline never blocks enable
+            logger.warning("demo cross-source storyline not added: %s", exc)
         # Round 14 (SPEC §4.10.9, §4.10.18, D45): the seeded cases never pass through the
         # pipeline, so each investigated one is stamped, before it is saved, with the
         # runbook the investigator would have read (the same match as the seeded runs

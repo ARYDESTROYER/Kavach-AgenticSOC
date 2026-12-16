@@ -1,0 +1,9 @@
+{
+  "request": "GET /api/investigator-logs/comparison (offline stack, v1, no comparison yet)",
+  "status": 200,
+  "body": {
+    "available": true,
+    "reason": null,
+    "view": null
+  }
+}

@@ -34,6 +34,7 @@ import { copyText } from '@/lib/clipboard';
 import { errorMessage } from '@/lib/errorMessage';
 import { getLogEvent, logEventReasonText, type LogEventRef } from '@/lib/api-log-event';
 import { REFUSED_VALUE_TEXT, andText, conditionText, type ConditionMode } from '@/lib/query-text';
+import { UNDECLARED_KIND_TEXT, isAlertRow, recordKindHeading, recordKindLine, rowRecordKind } from '@/lib/record-kind';
 import type { LogEventView, NavOpts } from '@/lib/types';
 import type { LogExploreRow } from '@/lib/types-logs';
 import { cn } from '@/lib/cn';
@@ -70,6 +71,7 @@ import {
 } from './event-fields';
 import { LazyAskAi } from './LazyAskAi';
 import { LogLevelBadge } from './LogLevelBadge';
+import { RecordKindGlyph } from './RecordKindGlyph';
 import { linkedRule, ruleLabel, ruleTitle, shownRule } from './event-columns';
 import { useSourceNames } from './source-types';
 import { SurroundingEvents } from './SurroundingEvents';
@@ -106,6 +108,8 @@ export interface EventSheetBodyProps {
   back?: React.ReactNode;
   /** Told when Surrounding events opens or closes (the sheet widens for its table). */
   onWideChange?: (wide: boolean) => void;
+  /** Why an event cannot be shown, in the host's words (default `logEventReasonText`). */
+  reasonText?: (reason: LogEventView['reason']) => string;
 }
 
 export interface EventSheetProps extends Omit<EventSheetBodyProps, 'eventRef' | 'headless' | 'back' | 'onWideChange'> {
@@ -170,11 +174,14 @@ function viewFromInitial(ref: LogEventRef, initial: EventSheetInitial): LogEvent
   };
 }
 
-/** "Alert, Detections feed", "Event, ECS event logs feed" or "Event". */
+/**
+ * The kind line (Round 20, LOGS SPEC 6.3, `@/lib/record-kind`): "Alert, Detections feed",
+ * "Event, ECS event logs feed", "Record, Firewall feed (the feed declares no role)" or
+ * "Record (the source declares no role)"; an older row without `record_kind` keeps its words
+ * ("Alert, Detections feed", "Event").
+ */
 export function roleAndFeed(row: LogExploreRow): string {
-  const role = row.role === 'alerts' ? 'Alert' : 'Event';
-  if (!row.feed_id) return role;
-  return `${role}, ${row.feed_label || row.feed_id} feed`;
+  return recordKindLine(row);
 }
 
 interface Fact {
@@ -199,6 +206,7 @@ function EventView({
   headless = false,
   back,
   onWideChange,
+  reasonText = logEventReasonText,
 }: EventSheetBodyProps) {
   const time = useTimeFormat();
   const navigate = useNavigateOptional();
@@ -343,7 +351,16 @@ function EventView({
         { label: 'Source', value: sourceName },
         ...(row.index ? [{ label: 'Index', value: row.index, mono: true }] : []),
         { label: 'Event id', value: row.id, mono: true },
-        { label: 'Role and feed', value: roleAndFeed(row) },
+        {
+          label: 'Kind and feed',
+          value: (
+            <span className="inline-flex min-w-0 items-start gap-1.5" data-testid="event-kind-line">
+              <RecordKindGlyph kind={rowRecordKind(row)} className={cn('mt-0.5', isAlertRow(row) ? 'text-foreground' : 'text-muted-foreground')} />
+              <span>{roleAndFeed(row)}</span>
+            </span>
+          ),
+          title: row.record_kind === 'undeclared' ? UNDECLARED_KIND_TEXT : undefined,
+        },
         ...(row.level || row.severity !== undefined
           ? [{ label: 'Level', value: <LogLevelBadge level={row.level} severity={row.severity} scaleMax={levelScale} /> }]
           : []),
@@ -406,8 +423,9 @@ function EventView({
       {back}
       {headless ? null : (
         <SheetHeader className="pr-12 text-left">
+          {/* Titled by kind (R20-D4): an alert's sheet is never headed "Event". */}
           <SheetTitle tabIndex={-1} data-event-heading="" className="outline-none">
-            Event
+            {row ? recordKindHeading(row) : 'Event'}
           </SheetTitle>
           <SheetDescription>
             {row ? `${sourceName}, ${time.eventTime(ts)}. ` : null}
@@ -443,8 +461,19 @@ function EventView({
             ) : undefined
           }
         >
-          {logEventReasonText(ready.reason)}
+          {reasonText(ready.reason)}
         </Callout>
+      ) : null}
+      {/* Round 20 (LOGS): a list of references steps on past one that cannot be shown. */}
+      {(loaded.state === 'error' || (ready && !ready.available)) && (onPrev || onNext) ? (
+        <span className="flex items-center justify-end gap-1" data-testid="event-sheet-steps">
+          <IconButton label="Previous event" variant="outline" size="sm" disabled={!onPrev} onClick={onPrev}>
+            <ChevronLeft className="size-4" aria-hidden />
+          </IconButton>
+          <IconButton label="Next event" variant="outline" size="sm" disabled={!onNext} onClick={onNext}>
+            <ChevronRight className="size-4" aria-hidden />
+          </IconButton>
+        </span>
       ) : null}
       {ready?.available && row ? (
         <div

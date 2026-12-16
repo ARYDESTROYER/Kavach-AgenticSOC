@@ -1,0 +1,21 @@
+{
+  "request": "POST /api/investigator-logs/comparison/start with target_pairs 5",
+  "status": 422,
+  "body": {
+    "detail": [
+      {
+        "type": "greater_than_equal",
+        "loc": [
+          "body",
+          "target_pairs"
+        ],
+        "msg": "Input should be greater than or equal to 30",
+        "input": 5,
+        "ctx": {
+          "ge": 30
+        },
+        "url": "https://errors.pydantic.dev/2.6/v/greater_than_equal"
+      }
+    ]
+  }
+}

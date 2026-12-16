@@ -1560,7 +1560,7 @@
         "section": "advanced"
       },
       "requires": "settings:manage",
-      "blurb": "Per-case caps, the kill switch, background scans, event routing, the auto-forward allowlist and the settings lock.",
+      "blurb": "Per-case caps, the kill switch, background scans, event routing, investigator log access, the auto-forward allowlist and the settings lock.",
       "keywords": [
         "advanced",
         "caps",
@@ -1571,13 +1571,15 @@
         "lock",
         "budget",
         "allowlist",
-        "event routing"
+        "event routing",
+        "investigator log access"
       ],
       "owned_keys": [
         "caps",
         "auto_forward_allowlist",
         "background_scan_enabled",
         "events_routing",
+        "investigator_logs",
         "rag",
         "read_only_settings_mode"
       ]
@@ -2348,6 +2350,34 @@
         "routing score",
         "event activity",
         "role"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:advanced.advanced-investigator-logs",
+      "kind": "settings_card",
+      "label": "Investigator log access",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Advanced",
+        "Investigator log access"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "advanced",
+        "anchor": "advanced-investigator-logs"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "investigator",
+        "log access",
+        "read limit",
+        "case window",
+        "opening read",
+        "read all sources",
+        "compare"
       ],
       "owned_keys": []
     },

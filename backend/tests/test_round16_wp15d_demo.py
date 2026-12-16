@@ -276,6 +276,8 @@ def test_every_seeded_case_reads_its_own_events_and_their_severity(demo: TestCli
             if not cursor:
                 break
         assert len(rows) == len(case.member_event_ids), (case.case_id, len(rows))
+        # Round 20 (LOGS-D20): a Demo record is an alert or an event, never undeclared.
+        assert {r.get("record_kind") for r in rows} <= {"alert", "event"}, case.case_id
         if gen.DEMO_TUNER_RULE in case.rule_ids:
             continue
         # The trigger reason correlation records from the rows: the source's severity. It

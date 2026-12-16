@@ -112,7 +112,8 @@ In a case:
 4. **AI investigation** shows the **AI assessment** (the model's reasoning, what it found
    and ruled out, the reproduction query, and the full assessment evidence one click
    away), the action the AI recommended (**Recommended action** while the case is open,
-   **Recommended at triage** once it ended), the detailed **Investigation inputs** (the memory consulted, RAG knowledge
+   **Recommended at triage** once it ended), **What the investigator read** (each log read of
+   the run, see [What the investigator reads](#what-the-investigator-reads)), the detailed **Investigation inputs** (the memory consulted, RAG knowledge
    retrieved, runbook references retrieved, the Published runbook whose guidance the
    investigator received with its version, and the platform threshold-tuning snapshot
    for the latest run), the optional full trace, and earlier gradings of the AI. The
@@ -192,6 +193,128 @@ to the investigator are read-only log search, cached enrichment, and knowledge
 retrieval. Memory, knowledge, runbooks, and threshold tuning may inform preprocessing
 or the agent assessment; deterministic case policy remains the final close/escalate
 route authority.
+
+## What the investigator reads
+
+Every log read an investigation makes is written to the audit log before it is sent to the
+source, and listed afterwards on the case's **AI investigation** tab under **What the
+investigator read**. How much the investigator reads is a setting: **Settings → Advanced →
+Investigator log access**.
+
+### The original access and reading all sources
+
+- **The original access** (the default in 0.2.1): the investigator runs `es_query` on the
+  case's own source over the last 24 hours, as before. Each read now carries the record
+  kind of its rows and has its audit row written before it is sent.
+- **Read all log sources** (opt-in): the investigator reads every log source you can browse,
+  the case's own first. Before its first step, code makes an **opening read** of the case's
+  entity, host and user on your sources (at most half of the read cap). Every read starts
+  from the **case window**, from one hour before the case's first event to 15 minutes after
+  its last, and never reaches further back than **Look back at most** (30 days by default).
+  The investigator may widen a read to 24 hours, 7 days or 30 days only by giving a reason
+  (no activity in the case window, a baseline, first-seen history, or another reason it
+  writes down); nothing widens on its own.
+- **The read cap**: one investigation makes at most **Log reads per investigation** source
+  reads (12 by default, 1 to 100); one lookup on one source counts once, and a lookup over
+  more sources than reads are left is refused with a sentence that names the reads left.
+  A shared **Log reads per minute per source** limit (120 by default, 10 to 6,000) keeps
+  chat ahead of investigations, the daily event review and trial investigations, in that
+  order; it is counted in each backend process.
+- At most five sample rows of a read reach the model, inside an untrusted-data fence, with
+  the record kind of each; counts and aggregates carry the rest.
+
+### The read list on the AI investigation tab
+
+**What the investigator read** opens with one line: for a run that read all sources, "7 of
+12 reads · 3 sources · case window" and the window in your time zone; for the original
+access, "1 read", the source and "last 24 hours". A case with more than one run offers an
+**Investigation run** picker, newest first. Each row is one read on one source: its id (`R1`,
+`R2`), what it did (Opening read, Entity profile, Counts, Events, Fields, Surrounding events,
+Event lookup) with the entity it searched, the source, the kinds it asked for (All kinds,
+Alerts, Events, Undeclared), its window ("Case window", "Widened to 7 days"), the result ("41
+records, exact", "at least 200 events", Timed out, Source busy, "Not searchable: ...", "Not
+read: read limit", "Not read: the audit log could not be written", "No outcome recorded") and
+the counts by kind ("3 alerts, 38 events"). A search counts kinds in the events it returned,
+so when those are fewer than its total the counts end in "returned" ("5 events returned"). A
+read the AI cited is marked **Cited**; a read on several sources is marked on the sources whose
+events the evidence holds (else where it found events), never on a source that returned
+nothing. The read count, each result and the counts by kind explain themselves: hover or
+select the figure (in a row, open its details) for what is counted and where the read cap is
+set. A case the AI investigated before this release lists its event lookups on the case's own
+source, by name, with their counts; one whose audit rows hold no reads says "No log reads
+were recorded for this case's investigation."
+
+- **Open in Logs** opens the read's source, window and entity on the Logs page; a read filtered
+  by record kind has none, because the Logs query language cannot say a kind yet.
+- **Query** opens the read's window, entity, reason and query in its language, with Copy.
+- **View events** opens the event sheet on the read's events, with Previous and Next.
+- Queries and events need `sources:read`; without it the rows show the rest and say so, and a
+  finding shows its event counts by source as text instead of chips.
+- A run that read nothing says why: the router decided without an investigation, no log
+  source could be read (with each source's reason), or automated investigation was stopped.
+- The list is read from the case's newest 500 audit rows; when an older run's rows are past
+  them, it says so and links the Audit log filtered to the case. It reads again only when a
+  run ends.
+
+The list is one keyboard grid: Tab reaches it once, Up and Down move between reads, Left and
+Right between a read's cells and actions, Enter opens the read's details, `o` opens Logs, `v`
+opens View events and Escape goes back to the row. On a phone the rows stack and the actions
+sit in one menu.
+
+### Citations, references and the fail-safe
+
+When the investigator reads all sources, a finding cites events by reference: a case member,
+a sample row it was shown (`R2.3`), or a whole read (`R2`). Code keeps only references to
+events the investigation actually saw. On the tab a finding shows "Events: 3 on Corporate
+Elastic, 1 on Firewall" as chips that open those events, "And 10 events from read R2 (not
+shown to the AI)" for the newest rows of a cited read the AI did not see, and each cited
+read's query by source with **Open in Logs**. A query longer than 4,000 characters is never
+cut: the finding says "Query too long to store; open the read in Logs". A finding that cites
+nothing reads "No cited event". **Cites N events** counts every event the finding cites and
+opens the case's own events; a sample from another source is not among them, so the Evidence
+tab says how many are on another source ("1 is on another source; open it from the finding's
+Events").
+
+A citation of an event the investigation never saw is removed and counted under the list
+("2 cited events were not among the events this investigation saw and were removed."). When
+removed citations are at least as many as the kept ones, the verdict goes to a person with
+confidence 0 ("Most of the AI's citations could not be verified, so this case was sent to a
+person."). This is the investigator's own fail-safe: the close or escalate decision is still
+made by code against your auto-close policy, and a verdict that cites nothing is not sent to
+a person by it.
+
+### Limits and cost
+
+Reading all sources has its own caps, well above the original access's: **Tool calls per
+investigation** 8 (2 to 20; the opening read counts one), **Tokens per investigation** 120,000
+(at least 1,000; the original access uses the per-case token cap) and **Time per
+investigation** 300 seconds (at least 30). On a worst-case offline run that used every tool
+call on the largest rows, an investigation used about 88,000 tokens; on the evaluation corpus
+the median was about 14,500. The time default is an estimate: model latency decides it. Every
+model call goes through the usage and cost ledger and the daily AI budget. **Look up addresses
+found in logs** (off by default) sends up to 3 addresses per investigation to your enrichment
+providers; otherwise a value read from a log is never sent to a third-party service.
+
+### Switch it on, and compare first
+
+Turn on **Read all log sources during investigations** in **Settings → Advanced →
+Investigator log access**. It is off by default in 0.2.1 because its caps are about six times
+the original access's, and this release goes to Stable next.
+
+Before switching, **Compare with your analysts' classifications**: **Start comparison** runs
+a separate investigation that reads all sources beside the original access on a sample of new
+cases (at most 20 a day by default), inside the daily AI budget, and compares both with how
+your analysts classify the cases. It needs about 100 classified pairs and 14 days before it
+reads anything; the reading is one of **Reading all sources ahead**, **No clear difference**,
+**Reading all sources behind** or **Not enough evidence yet**, beside the paired counts and a
+People column that is a comparison, not a cause. It needs runbook trials on (**Settings →
+Integrations → Runbooks → Trials**), does not run in Demo mode or under row-level data scope,
+and ends by itself when investigations start reading all sources; while they do, a new one
+cannot start. Every figure of the panel explains itself. The live investigation is never
+changed by it.
+
+In Demo mode investigations always read all sources, so you can see how it works; the switch
+still shows your own setting, which Demo mode never changes.
 
 ## Work the runbook
 

@@ -129,6 +129,21 @@ def test_the_row_names_its_level_on_the_source_scale(client) -> None:
     assert (body["row"]["level"], body["row"]["scale_max"]) == ("critical", 15.0)
 
 
+def test_a_feed_row_names_its_feed_label(client) -> None:
+    """The event sheet says "Event, ECS event logs feed", never the feed's id: the row carries
+    the feed's label beside its id (review LOGS2-X12)."""
+    es = _state(client).es
+    es.add_log("logs-feed-1", make_log_event(ip="203.0.113.8"), doc_id="f1")
+    r = client.post("/api/sources", json={"id": "ecs", "source_type": "elasticsearch", "config": {
+        "data_view_pattern": "logs-feed-*",
+        "index_patterns": [{"id": "fw", "pattern": "logs-feed-*", "role": "events", "label": "Firewall events"}]}})
+    assert r.status_code == 200, r.text
+    body = client.get("/api/logs/event", params={"source_id": "ecs", "id": "f1", "index": "logs-feed-1"}).json()
+    assert body["available"] is True
+    assert body["row"]["feed_id"] == "fw" and body["row"]["feed_label"] == "Firewall events"
+    assert body["row"]["record_kind"] == "event"
+
+
 def test_a_missing_event_is_not_found_and_writes_no_row(client) -> None:
     _source(client)
     body = client.get("/api/logs/event", params={"source_id": "ecs", "id": "nope", "index": INDEX}).json()
@@ -167,6 +182,8 @@ def test_demo_mode_reads_only_demo_sources(client) -> None:
         held = client.portal.call(lambda: adapter.search(state.execution_prefs, StructuredQuery(size=1))).events
         body = client.get("/api/logs/event", params={"source_id": source_id, "id": held[0].id}).json()
         assert body["available"] is True and body["id"] == held[0].id
+        # Round 20 (LOGS-D20): a simulator's record reads as the kind it plays, never undeclared.
+        assert body["row"]["record_kind"] in {"alert", "event"}
         # A tenant source is invisible behind the Demo.
         assert client.get("/api/logs/event", params={"source_id": "ecs", "id": "x"}).status_code == 404
         assert len(_rows(client)) == 1  # the Demo audit

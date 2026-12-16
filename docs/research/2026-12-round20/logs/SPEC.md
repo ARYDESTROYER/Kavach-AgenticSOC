@@ -1590,7 +1590,7 @@ the model with "{n} more not shown".
 | `identical_by_construction` (`engine/runbook_trial.py:517`) | Unchanged: a router benign shortcut or the kill switch is identical in both modes and is counted, never run. |
 | Caps and spend | `max_cases_per_day` is the comparison's own; `max_shadow_runs_per_day` (`engine/runbook_trial_shadow.py:843`) is shared with runbook trials, which rank first; the spend rules (80% headroom of the daily and monthly budget) are unchanged and estimate each model call from its own prompt (S76), so a v2 arm's larger prompts are estimated as they are. |
 | Durable step and read rows (`:447-449`) | Target `AuditTarget(type="setting", id="investigator_logs", label="Investigator log access")`. |
-| Notices (`_notify`, `:1614-1640`) | Link to `#/settings?section=advanced#advanced-investigator-logs`; `_has_public_version` and `_recipient_access` are skipped and the recipient check is "holds `settings:read` and `cases:read`". |
+| Notices (`_notify`, `:1614-1640`) | Link to `#/settings?s=advanced&a=advanced-investigator-logs` (the router's `settingsSectionHash` form); `_has_public_version` and `_recipient_access` are skipped and the recipient check is "holds `settings:read` and `cases:read`". |
 | Views (`build_view`, `api/routes_runbook_trials.py:381`; `get_trial`, `:514-540`) | Only through route 2's `build_comparison_view`, which never reads the library; row-level scope answers 409, an unreadable store 503 (4.7). The runbook routes refuse `@investigator-logs` by their runbook id validation (404), tested. |
 | Move back to trial, Publish from trial, runbook Start and Stop | Refused for it (the runbook id validation); only routes 3 and 4 start and stop it. |
 | `max_active_trials` and listings | Not counted (4.13); never listed in runbook views. |
@@ -1766,7 +1766,7 @@ New `webui/src/soc/pages/casedetail/reads/InvestigationReads.tsx` (with `reads-m
 | Run read nothing (router) | "This run read no logs: the router decided without an investigation." |
 | Run read nothing (no source) | "No log source could be read: {the not_read reasons}." |
 | Run read nothing (kill switch) | "This run read no logs: automated investigation was stopped." |
-| v1 run | Rows as above, plus the note "This investigation used the original log access: the case's own source, the last 24 hours." and, for `settings:manage`, a link "Read all sources" to `#/settings?section=advanced#advanced-investigator-logs`. |
+| v1 run | Rows as above, plus the note "This investigation used the original log access: the case's own source, the last 24 hours." and, for `settings:manage`, a link "Read all sources" to `#/settings?s=advanced&a=advanced-investigator-logs` (the router's `settingsSectionHash` form). |
 | No `sources:read` | Rows without Query, Open in Logs and View events, and the line "Queries and events need permission to read sources." |
 | Partial | "Showing the reads in this case's newest audit rows. Older ones are in the Audit log." with a link to the Audit log filtered to the case. |
 | Error | "The reads could not be loaded." with Retry. |

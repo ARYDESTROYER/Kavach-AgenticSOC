@@ -476,10 +476,12 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
     void load();
   }, [load]);
 
-  const update = React.useCallback(
-    (patch: Partial<Preferences>) => setPrefs((p) => (p ? { ...p, ...patch } : p)),
-    [],
-  );
+  // Round 20 (LOGS SPEC 6.4): the last refused save's message, shown at the field it names.
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+  const update = React.useCallback((patch: Partial<Preferences>) => {
+    setSaveError(null);
+    setPrefs((p) => (p ? { ...p, ...patch } : p));
+  }, []);
 
   const save = React.useCallback(async () => {
     if (!prefs) return;
@@ -502,6 +504,7 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
       return;
     }
     setSaving(true);
+    setSaveError(null);
     let preferencesSaved = false;
     if (preferenceCount) {
       try {
@@ -514,7 +517,9 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
         setReadOnly(Boolean((res.prefs as Record<string, unknown>).read_only_settings_mode));
         preferencesSaved = true;
       } catch (e) {
-        toast.error(errMsg(e, 'Could not save settings.'));
+        const message = errMsg(e, 'Could not save settings.');
+        setSaveError(message);
+        toast.error(message);
         setSaving(false);
         return;
       }
@@ -780,6 +785,7 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
           askTopic: settingsTopic(def.id),
           modified: activeSectionDirty,
           width: fullWidth ? 'full' : 'form',
+          saveError,
         }}
       >
         {content}

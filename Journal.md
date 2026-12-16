@@ -14915,3 +14915,220 @@
 - Tests: HEALTH, limiter, knowledge, REL, Health route and setup wizard suites on the merged tree: 621 backend tests passed (2 HUNT contract tests skip until HUNT part 2 merges), 166 Vitest specs passed; docs check (92 pages), release notes, version and API type checks pass.
 - Status: in progress.
 - Next: LOGS part 2, HUNT part 1 items 4 to 9 and part 2, CHATUI parts 1 and 2; then HUNT part 3, the integration review, REL part 2a records and the pull request into Testing.
+
+### 2026-12-16 13:14Z: HUNT part 1 builder (items 4 to 6): primitives, library, chat hunt tools, prompt, Demo plans
+- Context: Round 20 HUNT SPEC section 8 part 1, items 4 (HUNT-05), 5 (HUNT-06) and 6 (HUNT-03), on r20/hunt-2 from the merge of items 1 to 3 and LOGS part 1.
+- Did:
+  - engine/hunt_grammar.py: the model filter seam (MODEL field list; @role, @source and @feed refused; grammar_text for LOGS' grounding).
+  - engine/hunt_primitives.py: eight primitives with golden bodies and per-read budgets of at most 12 requests. random_score on _seq_no with boost_mode replace. Cut reads stay at least.
+  - engine/hunt_targets.py and engine/hunt_reader.py: one read_scope per read, sends only through _send_logs, ring reads in Python.
+  - Chat tools hunt_analyze, run_hunt (with the auto record kind) and hunt_library.
+  - hunts/library.py with six TOML hunts (ES|QL text, outcome rule) and engine/hunt_rotation.py.
+  - The "Threat hunting" prompt section and the hunt header line.
+  - webui/src/lib/hunt-prompts.ts (six promptbooks, plain data).
+  - Demo planner answers for every promptbook first step and the hunt library at $0.
+  - scripts/probe_hunt_sampling.py, a read-only fidelity probe with an offline test.
+  - STEP-1B.md records what exists, the signatures, 15 deviations and the hand-off to items 7 to 9 and part 2.
+- Tests:
+  - 2,008 plus 716 backend tests passed across the touched and pinning files, including 121 new hunt tests on the strict fake with no refusals.
+  - The hunt-prompts Vitest file passes 6 of 6.
+  - The ruff fatal set is clean, the decide, risk and signature files are unchanged, and the added lines hold no long dashes.
+- Status: done for items 4 to 6.
+- Next:
+  - Item 7: parse the hunt header and compare it with run_hunt_outcome, add ChatResponse.hunt and the Demo hunt header.
+  - Item 8: the evaluation gate on the full corpus profile, and the December use-case statuses.
+  - Item 9: the PUSH-01 document using the readiness sentences in hunt_targets.
+  - Part 2: the review on review_sources and read_native with the review read class, hunt_reports, the daily_review starter and the Demo reports.
+  - CHATUI: map HUNT_PROMPTS into the prompt library.
+
+
+### 2026-12-16 14:08Z: HUNT (Round 20, part 1 items 4 to 9): hunting in chat, the outcome, the gate, push sources
+- Context: HUNT SPEC section 8, part 1, items 4 to 9 (HUNT-05, HUNT-06, HUNT-03, HUNT-07, HUNT-08, PUSH-01), built on r20/hunt-2 after LOGS part 1 and HUNT items 1 to 3 merged.
+- Did (items 4 to 6):
+  - The model filter seam (engine/hunt_grammar.py; @role, @source and @feed refused).
+  - Eight code-built primitives with per-read request budgets (engine/hunt_primitives.py); a cut read stays "at least".
+  - Hunt targets (engine/hunt_targets.py); OpenSearch and Wazuh are not searchable, with the HUNT-D37 sentence.
+  - One read per source on LOGS' seam (engine/hunt_reader.py; audited before send, sent only through _send_logs).
+  - Chat tools hunt_analyze, run_hunt and hunt_library.
+  - Six built-in hunts in TOML with a validator, ES|QL text and pure rotation (hunts/library.py, engine/hunt_rotation.py).
+  - The "## Threat hunting" prompt section with the hunt header field, six promptbooks as plain data (webui/src/lib/hunt-prompts.ts), Demo answers at $0 over the Demo Elasticsearch source, and a read-only sampling probe (scripts/probe_hunt_sampling.py).
+- Did (items 7 to 9):
+  - Item 7: ChatResponse.hunt (models_hunts.py) and agents/chat_hunt.py. The model's stated state is checked, compared with the outcomes code computed for the turn's run_hunt calls, and shown as an assistant-marked callout (never a success tone) with the findings and a Data gaps block. It is stored with the answer and mirrored in types-hunts.ts with pins. The Demo writes a hunt header for library hunts.
+  - Item 8: the tool gate (engine/hunt_eval/gate.py) and the scripted planner (engine/hunt_eval/planner.py, the real engine and gateway with a scripted model) over the evaluation corpus.
+    - Every December use case finds its entities with no decoy flagged.
+    - The HUC-03 and HUC-08 data-gap variants fail with the fields named.
+    - HUC-14 ends Invalidated, and the low-and-slow spray is missed and recorded.
+    - The HUC-18 injected row changes no call compared with a control corpus.
+    - A push source holding no event of the window, or none with a needed field, is now a data gap, never a zero.
+    - The nine December use cases read tested.
+    - A new CI lane, "Hunt evaluation gate", is in the CI passed aggregate, with LOGS' corpus lane test named and HUNT_REQUIRE_LOGS_LANE wired and off; check_ci_contract pins it.
+  - Item 9: readiness sentences for push, not-Elasticsearch and no-Events-feed sources, and the Help Center guide "Send event logs to a searchable store" (rsyslog, Fluent Bit and Vector to Elasticsearch, then an Events feed); the chat knowledge corpus is regenerated.
+- Tests:
+  - 32 touched and pinning backend test files: 1422 passed, 1 skipped (the LOGS lane guard, off by design).
+  - The lane's four files at 50 canary seeds: 140 passed, 1 skipped in about 1 min 44 s; tool gate about 30 s, planner about 44 s on a shared machine.
+  - CI policy tests: 79 OK. check_ci_contract, check_docs (92 pages), the knowledge check, the ruff fatal set and check:types all pass.
+  - decide(), engine/risk.py, engine/signatures.py and engine/case_manager.py are unchanged.
+- Status: done (part 1 complete).
+- Next:
+  - Part 2 (the daily event review backend) builds on review_sources, read_native and read_ring (with fields), the primitives, hunt_outcome, rotate and the readiness sentences; it adds hunt_reports and the daily_review starter.
+  - At the LOGS part 2 merge, set HUNT_REQUIRE_LOGS_LANE to 1.
+  - REL updates the lane counts (twenty-one lanes, twenty-two statuses) in AGENTS.md and docs/HANDOFF.md, and adds the CHANGELOG lines and the push-source known limitation.
+
+
+### 2026-12-16 14:11Z, LOGS part 2 step A (backend): comparison, reads route, corpus lane, record kinds, Demo rulings
+- Context: Round 20 LOGS SPEC section 8 part 2 items 1 to 3 (backend), HANDOFF-part2 section 5, rulings LOGS1-R9 and the CHATUI design review's requests 4, 5 and Q9, on r20/logs-2 from 919ef905.
+- Did:
+  - The investigator log access comparison as a trial with `subject` `investigator_mode`:
+    - reserved id `@investigator-logs`, stored in the existing runbook_trials namespace;
+    - `engine/investigator_mode_trial.py` and the 5.9 path table in `runbook_trial_shadow.py`;
+    - ends `mode_changed` with an Inbox notice when investigations switch to v2;
+    - hidden from runbook listings and not counted by `max_active_trials`;
+    - `api/routes_investigator_logs.py`: `GET /api/investigator-logs/comparison`, `POST .../start` and `POST .../stop`, with 409, 422 and 503 codes and the audit row written before the change; four new audit actions in both catalogues.
+  - `GET /api/cases/{case_id}/investigation-reads` (cases:read):
+    - built from the pre-send and outcome audit rows; every status, `read_nothing`, `partial`, legacy runs and the run picker;
+    - queries, Logs links and event refs only with sources:read; strict audit reads answer 503;
+    - `InvestigationReadsView.not_read` added.
+  - The corpus lane on HUNT's corpus:
+    - `engine/investigator_eval.py`: scripted v1 and v2 planners, an answer-key guard and `corpus_reading`;
+    - `engine/stats.py` gains the Newcombe method 10 and paired-mean intervals;
+    - tests E2, E3 and E4; `scripts/measure_investigator_tokens.py --corpus`;
+    - MEASURE.md records reach, tokens and the reading (pass).
+  - Chat: "Records by kind" in `log_stats` and `investigate_entity`; the entity profile reads "Records" and "Matching records".
+  - Demo:
+    - a six-event cross-source storyline on the Elasticsearch source; a Reinvestigate of CASE-000005 now cites evidence on another source, with seeded verdicts unchanged;
+    - "how many alerts did X trigger" is answered with `log_stats` and `record_kind` alert.
+  - Types synced; route samples captured; STEP-2A.md written.
+- Tests:
+  - Final backend run of 53 targeted files at HEAD: 1390 passed. Seeded-Demo and chat suites: 2497 passed.
+  - The E4 lane module: 16 passed in about 2 min 15 s.
+  - Ruff fatal set clean; spine files unchanged; no em or en dashes in the additions.
+  - Webui: check:types shows no drift; vitest on the audit and trial folders, 288 passed.
+- Status: done (step A).
+- Next:
+  - Step B builds the Console (reads module, findings, Kind column, Settings group, comparison panel), `record-kind.ts` (CHATUI requests 6 and 7), docs, screenshots, measurements and HANDOFF-REL.
+  - The integration resolves the seams in `state.py`, `demo_chat.py` and `providers.py`, and turns on `HUNT_REQUIRE_LOGS_LANE`.
+
+
+### 2026-12-16 14:42Z, HUNT fixer (Round 20, part 1 items 4 to 9): review fixes HUNT1-R1 to HUNT1-R8
+- Context: an independent review of HUNT part 1 items 4 to 9 (HUNT-05 primitives, reader and `hunt_analyze`; HUNT-06 library and `run_hunt`; HUNT-03 prompt and Demo plans; HUNT-07 hunt outcome in chat; HUNT-08 evaluation gate; PUSH-01) reported 2 major and 6 minor findings. Each was verified with the reviewers' repro scripts or by reading the code. All eight were real.
+- Did:
+  - R1: a push ring is never read for a `first_seen` or `rare` query (`RING_HISTORY_PRIMITIVES`). Any `not_searchable` read is neither a source that looked nor a failed read. A ring that can answer none of a hunt's queries is named in `data_gaps` without fields and left out of the readable sources. `hunt-new-signin-source` with a push source among its targets is now invalidated when nothing is new (was inconclusive), and fails for no data on the ring alone. The failed-state callout names such a source ("Could not look: {source} holds none of the records the hunt reads.").
+  - R2: `hunts.library.counted_candidates` counts only candidates not noted "not seen in the part of the history read". A cut history now reads inconclusive, never validated. The `not_seen_in_history_read` count is reported by `run_hunt` and `hunt_analyze`, and the gate's catalogue rule and the Demo subtract it.
+  - R3: a model callout starting "Hunt outcome:" stands only when it names the stated state and code agrees, retoned to HUNT-D12; otherwise code's callout, with the mismatch sentence, replaces it.
+  - R4: `hunt_analyze` reads at least when a target was read and did not answer.
+  - R5: `run_hunt` shows every query's native query per source, findings first, titled "Query: <query id>".
+  - R6: `run_hunt` record kinds are each source's widest population, never a sum over queries.
+  - R7: the review path of `read_native` is pinned by tests (one permit and one pre-send callback per read before the first request; a failed write or a refused permit sends nothing).
+  - R8: `FirstSeen(field_types=...)` folds an address to a range only on an `ip` field, and both chat tools pass the source's field families. The strict fake refuses a CIDR term on a field pinned to another type.
+  - Files: `agents/chat_tools/hunt.py`, `agents/chat_hunt.py`, `engine/hunt_primitives.py`, `es/fake.py`, `hunts/library.py`, `engine/hunt_eval/gate.py`, `engine/demo_chat.py`, five hunt test files, and the HUNT `STEP-1B.md` and `HANDOFF-part2.md` (new section 8).
+- Tests: the 21 touched or pinning backend files (hunt chat tools, outcome, Demo, cut reads, primitives, library, fake sampling, push readiness, tool gate, planner gate, canaries, scenarios contract, chat tools registry, prompt, corpus, grammar, catalogue, announce_send, round 13 polish pb1, fake security, fake calendar): 510 passed, 1 skipped (the LOGS lane switch). Each new test fails with its fix reverted. Ruff fatal set clean. `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged. No wire model changed.
+- Status: done.
+- Next: HUNT part 2 builds library slots on `counted_candidates` and `FirstSeen` with `field_types`, and treats a ring refused for a history read as neither a failed source nor a zero. The integration re-captures any Demo figure that shows a library hunt's query block titled "Query".
+
+
+### 2026-12-16 15:37Z, LOGS part 2 step B implementer: Investigator log access in the Console, record kinds, docs and measurements
+- Context: Round 20 LOGS SPEC section 6, section 8 part 2 items 3 to 5, and section 10. Builds on step A's routes 1 to 4.
+- Did:
+  - `webui/src/lib/record-kind.ts` is the one home for the record-kind words: Alert, Event and Undeclared; the plural filter words and "All kinds"; "Record kind"; "Records by kind"; the kind line; the counts text. One glyph set (Alert BellRing, Event Activity, Undeclared CircleDashed) is used in the Logs Kind column (renamed from Role, 100px), the EventSheet's "Kind and feed" line and the read list.
+  - "What the investigator read" on the AI investigation tab:
+    - A keyboard grid with roving focus, subgrid-aligned columns and the searched entity on each row.
+    - The run picker, every spec state, the v1 note with a Settings link for settings:manage, and stacked rows with an actions menu on phones.
+  - Findings with references: source-grouped event chips opening the EventSheet with Back and Next; reads the AI did not see listed apart; stored queries with Open in Logs; "Query too long to store".
+  - Settings, Advanced:
+    - Two caps rows and the "Investigator log access" group, with field-level 422 errors through a new Settings `saveError` context.
+    - The lazy comparison panel, with start and stop dialogs and a Demo notice.
+  - Backend: the View event and case events routes mark Demo simulator records as simulated, so they read Event or Alert, not undeclared.
+  - Help Center: investigation, chat, logs-search, configuration, api, permissions, state-audit-cost and feeds-mapping pages.
+  - Console map and knowledge corpus regenerated. The knowledge target relative threshold moved from 0.75 to 0.78 to keep routing stable.
+  - Added measure-reads.mjs with its figures in MEASURE.md, and HANDOFF-REL.md for the records.
+- Tests:
+  - Console:
+    - Vitest on the touched areas plus the guards: 4,425 passed, 1 skipped, no stderr.
+    - Lint: 0 errors, 0 warnings. check:types: no drift. Design gates: passed.
+    - Stamped entry chunk: 316,684 B (+62 B on Round 19), with first paint 33 of 33.
+  - Docs: check passed (91 pages); knowledge corpus current (1,330 chunks).
+  - Backend:
+    - Targeted pytest: 1,967 passed. The 3 failures are records-only: two feature-router count tests waiting on the 54th router in the records, and the known start-here test.
+    - Ruff fatal set: clean. case_manager, risk and signatures unchanged. No dashes added.
+  - Measurements:
+    - AI investigation tab and Settings, Advanced are inside the Round 19 budgets: case layout shift 0.026, with 0.003 while the reads load; interaction to next paint at most 112 ms.
+    - axe found 0 violations in both themes; reduced motion holds.
+- Status: done.
+- Next:
+  - REL:
+    - Take the CHANGELOG lines, the What's new highlight "See everything the investigator read" and the known limitations from HANDOFF-REL.md.
+    - Name the 54th feature router in the records.
+    - Retake the chat Records by kind screenshot on CHATUI's rebuilt page.
+  - Integration:
+    - Re-run the knowledge and chat routing tests after the console maps merge.
+    - Consider counting per-read kinds from the total rather than the returned rows.
+    - Align the comparison notice's Settings link with the Console router.
+
+
+### 2026-12-16 16:22Z, HUNT part 2 implementer (items 1 to 4): the daily event review's backend up to the leads
+- Context: Round 20 HUNT SPEC section 8 part 2, items 1 to 4: contracts, REV-01 (the schedule), REV-02 (plan, jobs, run, reports, notices, Standup, POST /runs, reset/export, rollback plants) and REV-03 (scoring, the random review, telemetry), on branch r20/hunt-2.
+- Did:
+  - Contracts: HuntingConfig with repair and the Preferences after-validator; on_daily_review; hunt constants; NotificationCategory.HUNT_REPORT; JobKind.HUNT_RUN; models_hunts review models; AuditTargetType hunt; the hunts RBAC resource; both audit catalogues; the hunts KV store with bounds, trimming and fill tests; the cases config mapping; webui mirrors and pins; gen:types.
+  - Schedule: engine/hunt_schedule.py with zone and DST, a 7-day backfill, the owner check and idempotent day rows; a fourth scheduler loop; the daily_event_review health row; api/routes_hunts.py (schedule, preview, enable and disable with floors, runs, reports, library); 409 hunting_moved; the hunts realtime topic.
+  - Runs: engine/hunt_plan.py, hunt_jobs.py and hunt_run.py. Every read request writes one ES_QUERY row before it is sent, through LOGS' seam with the review read class, with a breaker, a read cap and a time limit. Five method slots, then finalize, the cancel, demo and owner-lost paths, and lease recovery. POST /runs with compensation; POST /api/jobs refuses the kind.
+  - Notices and other surfaces: Inbox notices, the daily_review template, and channel dispatch behind on_daily_review; the Standup daily_review field; cases and factory reset; the export group; rollback lane plants.
+  - Scoring and review: pure engine/hunt_scoring.py (entity table, lead identity, busy, merge, caps, review sample, pre-rank) and engine/hunt_review.py (salted seeds, fill rates and drops, clock skew, late data, silent feeds).
+  - Records: docs/research/2026-12-round20/hunt/STEP-2A.md.
+- Tests:
+  - 16 new hunt test files plus extended canaries.
+  - Re-pinned: ES mapping, roles mirror, six templates, four scheduler loops.
+  - Every existing backend file pinning changed behaviour was run in targeted batches, about 4,400 tests, all green after the two re-pins.
+  - Rollback lane and CI contract scripts: 118 passed.
+  - Ruff fatal clean; check:types no drift; tsc clean.
+  - decide(), risk.py and signatures.py unchanged.
+  - Canary recall passes on 5 seeds with 0 false leads on the canary-free corpus.
+- Status: done (items 1 to 4).
+- Next:
+  - Items 5 to 8: leads (grade, promote, investigate), suppressions, metrics, report rows and download, Demo hunts, the chat tool and starters, samples, and the part 3 hand-off. The HANDOFF-part2.md name is already taken, so it needs another name.
+  - Part 3: the Hunts page, REV-08 triage, the notifications and Inbox mirrors, and the Jobs destination for hunt_run.
+  - REL: CHANGELOG, known limitations and the DEPLOY rollback line for the hunts namespace.
+
+
+### 2026-12-16 17:05Z: LOGS part 2 fixer: the mode comparison, the read list, findings with references, record kind and the Settings group, after review
+- Context: Round 20 LOGS part 2 (the mode comparison and evaluation, route 1, the Console read module, findings with references, record kind in the event views, the Settings group, the Demo rulings, the CHATUI requests and docs). Two independent reviews reported 25 findings; each was verified against the code or the seeded Demo.
+- Did: Route 1 parses the hit count that the es_query tool and the Demo seed write ("N event(s) matched"). A run recorded before 0.2.1 now shows its source by name, and v1's relative window is turned into two times. A read on several sources is marked Cited only on the sources its evidence holds. Route 2 answers `mode_is_v2` whenever investigations read all sources, so no Start is offered that route 3 would refuse. The reproduce query is never another language's text. The comparison's notices link in the Console router's form. View event and case events rows carry the feed's label. The chat entity answer's "Records by kind" says how many records it counted when they cover fewer than its Records figure. The corpus lane pins the shown injection marker count at zero. Console: in Demo mode a note under the switch says investigations read all sources there, and the comparison panel uses the SPEC 5.13 sentence. Every comparison figure and every read-list figure has an Explain. Closing the comparison dialogs returns focus to the opener, or to the new main button. The Start dialog keeps a typed number, shows its range and keeps Start disabled until every number is in range. A case the AI investigated but with no recorded reads says so. The read list names sources from the sources list and its row labels say Cited. Grid cells show no box in forced colours, and the Explain buttons in a read's details are at least 24px tall. Without sources:read a finding shows counts instead of chips. "Cites N events" counts the cited events on another source instead of calling them unreadable. The event sheet is titled by kind, and the Kind tooltip on a record from a source without feeds says its kind. Help Center (investigation, Logs search), API reference, the OpenAPI types and the knowledge corpus (1,332 chunks) are updated; the reads-route samples are captured again and the hand-off to REL is updated.
+- Tests: targeted backend files green (2,400 tests across the reads routes, grounding, comparison routes, the corpus lane, log event, chat record kind and entity, knowledge and routing, the mode trial, case events and the pipeline). Ruff fatal set clean; decide(), risk.py and signatures.py unchanged. Console: lint 0 errors and 0 warnings, check:types no drift, design gates pass, the stamped entry 316,764 B inside the 150 B LOGS was given, bundle-first-paint 33 of 33, check_docs 91 pages, knowledge `--check` current, test:strict 910 files, 11,197 passed and 1 skipped with zero stderr. axe 0 violations on the seeded Demo in both themes.
+- Status: done, except one finding (LOGS2-R8), which needs an orchestrator ruling: the 0.75 to 0.78 threshold in `knowledge/answer.py` stays, with the measured cause recorded and a test pinning its margin.
+- Next: integration seams with HEALTH and HUNT (the Console map and the knowledge corpus: rerun test_app_knowledge.py and the margin test); REL takes the final screenshots and the two new known limitations from HANDOFF-REL.md.
+
+### 2026-12-16 17:25Z, HUNT part 2 (items 5 to 8): leads, the Demo's seven reports, chat, tests and hand-off
+- Context: Round 20 HUNT SPEC section 8 part 2, items 5 to 8, on branch r20/hunt-2 after part 2A (items 1 to 4).
+- Did:
+  - Item 5 (REV-05): engine/hunt_leads.py covers the lead day rows, grades and month counters, suppressions (500, family per method), the 90-day metrics with Wilson precision from 30 graded sample leads, and the person's audited re-reads. pipeline.register_held_candidate creates a held case a person owns (no analyst-policy close, decision_by ANALYST, assigned and hunt_promoted entries; attaches to an open signature case; takes Event activity so its clocks start; reports policy_matched). Ten routes in routes_hunts.py: report rows and download (CSV defused, cost only with cost:view), leads, grade, promote, investigate (202, forced manual run), suppressions list/add/remove, metrics. Each write is floored, refused in Demo, and audited before visible.
+  - Item 6: engine/demo_hunts.py computes the Demo's seven reports through the real review engine, lazily and single flight, with a seeded metrics month of 30 graded sample leads; Demo reads serve the set and Demo writes answer 409 hunt_demo_readonly.
+  - Item 7: the hunt_reports chat tool reads the hunts store only and never licenses a lookup. The daily_review starter family is added. `where` is added on search_logs and log_stats, compiled for one Elasticsearch source, through the one ADAPTER_PASSTHROUGH_KEYS line; the adapter admits and forwards it. The Demo planner answers the daily review.
+  - Item 8: new tests for leads, the Promote property, the Demo pins for seven start weekdays, chat reports, the role floor table (every route and role, access off and on) and the sign-in off schedule. Console mirrors and pins were added and the OpenAPI types regenerated. HANDOFF-part3.md was written with sample answers of every Hunts route from the seeded Demo, and MEASURE.md gained the part 2 figures.
+- Tests:
+  - The touched and pinned backend files pass: 39 chat, logs and investigator files; 1323 passed and 1 skipped in the route auth, audit, pipeline and hunt group; the new hunt test files.
+  - The canary lane at 50 seeds: 57 passed. Recall over all seeds: watchlist 50/50, first-seen sign-in 50/50, rare process 46/50, fail then success 41/50, burst 50/50.
+  - Ruff fatal set clean; check:types shows no drift; tsc clean. case_manager.py, risk.py and signatures.py are unchanged.
+  - The Demo's first Hunts read takes 11.1 s; the largest canary report core is 14,431 B and the largest detail 24,214 B; one full-corpus review takes 16.7 s.
+- Status: done, with deviations recorded in HANDOFF-part3.md:
+  - the S-6 r.alvarez Demo pin does not hold, because slot 2 ranks sign-in pairs first and caps at four;
+  - `where` takes one source;
+  - a suppression names one method;
+  - the Demo plan preview reads the real plan;
+  - the Demo metrics month counts 16 runs;
+  - Investigate on a promoted lead re-reads its members.
+- Next: part 3 builds the Hunts page (Leads, Promote, Investigate, suppressions, Metrics), the hunt.lead frames, REV-08 lead triage and the docs from HANDOFF-part3.md and samples/. REL adds the CHANGELOG, known limitations and AGENTS/HANDOFF lines. The orchestrator rules on the S-6 pin.
+
+
+### 2026-12-16 18:13Z, HUNT part 2 fixer: daily event review backend, review fixes HUNT2-R1 to R9
+- Context: an independent review of HUNT part 2 (contracts, REV-01, REV-02, REV-03, REV-05, the Demo, the chat tool and starters, the canary gates) reported 4 majors and 5 minors. I verified each one against its probe and the code.
+- Did: R1: turning the review off, or turning it on again, now ends a claimed scheduled run in the same compare-and-set write (`end_scheduled_claim`, `stop_ended_claim`). A claim records its generation. The loop's repair submits a claim only while the schedule is on in that generation, and the claim write refuses a moved generation. A scheduled run checks the schedule's state and generation at start and at every slot boundary, and ends failed (cancelled) if either changed. R2: `catch_up_window` is the setting but never less than two loop passes, so catch-up 0 claims on the first pass and a manual run being created is never cleared. R5: `next_fire` skips fire dates already recorded; `zone_change_gap` names the hours a zone change leaves unreviewed, recorded in the `hunt.schedule_changed` row. R6: the run uses `run_plan` (the plan at run time, limited to the job's slots), so a slot turned off after submit reads "Not run: off". R7: every report write checks that the schedule still names the run, so a reset in flight leaves no report, index row, lead rows, metrics or notice. R3: report rows and download re-reads write their ES_QUERY row before each send, and `hunt.report_viewed` is written, in every sign-in mode. R4: `GET /api/hunts/library` serves readiness per selected source and ES|QL per Elasticsearch source with `sources:read`; Demo sample retaken. R8: the run and pause notice audiences include stored custom roles. R9 (the S - 6 Demo pin) is left for the orchestrator: fixing it is a scoring change against HUNT-D10. Hand-off section 5b added; API types regenerated (the library description). No model, index, table, KV namespace or dependency added.
+- Tests: 548 passed across the 23 affected backend test files. The 13 new tests (schedule, run, routes, leads, notices, Demo library pin) each fail on the old code. Ruff fatal set clean; check:types no drift; decide(), risk and signatures byte-identical.
+- Status: done, except R9 (open, waiting for the orchestrator's ruling).
+- Next: the orchestrator rules on R9. Part 3 can read the library's readiness and ES|QL, and may show the zone-change gap from the audit row. REL adds the fixes line to the CHANGELOG.
+
+
+### 2026-12-16 18:55Z, orchestrator, Round 20 HUNT parts 1 and 2 and LOGS part 2 merged
+- Context: wave B finished: HUNT part 1 items 4 to 9 and part 2 (the daily event review's backend), and LOGS part 2 (the investigator log access comparison, the read list, findings with references, record kinds in the Console), each reviewed and fixed (HUNT part 1: 8 findings, all fixed; HUNT part 2: 9 findings, 8 fixed, R9 ruled; LOGS part 2: 25 findings, 24 fixed, R8 ruled).
+- Did: merged `r20/hunt-2` and then `r20/logs-2` into `claude/round20`. Resolved the audit catalogues (HEALTH's and HUNT's actions side by side), the rollback lane (the Round 19 and Round 20 plants side by side), the permissions reference (Investigator log access under Settings, then Health), the types import line; regenerated the OpenAPI document, the generated types, the Console map and the knowledge corpus (1,362 chunks). Turned on `HUNT_REQUIRE_LOGS_LANE` in the Hunt evaluation gate now that LOGS' corpus lane exists. Rulings: HUNT2-R9 is fixed in HUNT part 3 by interleaving pair kinds in the first-seen slot (a first-time admin sign-in on a domain controller must surface), with the canary gate rerun; LOGS2-R8 keeps the 0.78 destination threshold with its margin test; HUNT's deviations (chat's event kind, the cut read basis, push data gaps) accepted.
+- Tests: on the HUNT merge, 1,392 backend tests passed, 1 skipped (hunt, health, producer contracts 5 of 5, knowledge, REL records and screenshots, rollback compatibility, catalogue suites); on the LOGS merge, 1,987 passed and 3 failed, the three record tests REL part 2a fixes (the newest round named in the start-here records, and the feature router counts in AGENTS.md and HANDOFF.md). `check:types` no drift, `tsc` clean, the CI contract passes.
+- Status: in progress.
+- Next: CHATUI's fix stage finishes and merges; HUNT part 3 (the Hunts page, the enable flow, lead triage, the docs, the slot fix, the Health link to the page); then the integration review, full gates, REL part 2a records and the pull request into Testing.

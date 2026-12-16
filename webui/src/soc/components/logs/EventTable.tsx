@@ -45,6 +45,7 @@ import {
   eventTableMinWidth,
   type EventCellContext,
   type EventColumnId,
+  type EventColumnWidths,
 } from './event-columns';
 import { useSourceNames, useSourceTypes } from './source-types';
 
@@ -52,6 +53,8 @@ export interface EventTableProps {
   rows: readonly LogExploreRow[];
   /** The visible columns in order (default Logs' six). */
   columns?: readonly EventColumnId[];
+  /** This table's own widths for some columns (a pane that must fit them; Round 20). */
+  columnWidths?: EventColumnWidths;
   /** The table's accessible name ("Events matching the query"). */
   caption: string;
   onOpenEvent?: (row: LogExploreRow, index: number) => void;
@@ -274,6 +277,7 @@ const EventRow = React.memo(function EventRow({
 export function EventTable({
   rows,
   columns = DEFAULT_EVENT_COLUMNS,
+  columnWidths,
   caption,
   onOpenEvent,
   activeIndex: activeProp,
@@ -322,7 +326,7 @@ export function EventTable({
     [time, sourceTypes, sourceNames, columns, scaleMaxBySource, ruleWindow, ruleOrigin],
   );
   const defs = React.useMemo(() => columns.map(eventColumn), [columns]);
-  const minWidth = eventTableMinWidth(columns);
+  const minWidth = eventTableMinWidth(columns, columnWidths);
   const showDays = dayGroups && columns.includes('time');
   const gapAfter = gap ? gap.afterIndex : null;
 
@@ -662,7 +666,7 @@ export function EventTable({
       >
         <colgroup>
           {defs.map((def) => {
-            const width = eventColumnWidth(def.id, columns);
+            const width = eventColumnWidth(def.id, columns, columnWidths);
             return <col key={def.id} style={width ? { width } : { minWidth: MESSAGE_MIN_WIDTH }} />;
           })}
         </colgroup>

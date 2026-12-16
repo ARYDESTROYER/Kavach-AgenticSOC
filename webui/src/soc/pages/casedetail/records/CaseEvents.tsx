@@ -9,7 +9,9 @@
  * sources and rules as a query over their time window.
  *
  * `filterEventIds` narrows the table to the events one finding cites ("Cites N events");
- * `onClearFilter` clears it. The envelope says honestly what the server could do: a
+ * `onClearFilter` clears it. `filterElsewhere` (Round 20) counts the finding's cited events on
+ * another source: they are not among the case's events (the finding's Events chips open
+ * them), so they are never reported as unreadable. The envelope says honestly what the server could do: a
  * source that keeps no copy (`push_source_not_retrievable`), a source that could not be
  * read (`source_unavailable`) or events that are gone (`aged_out`). A page can be gone
  * while later pages are not, so the next page stays one click away.
@@ -40,12 +42,14 @@ import { useAuth } from '@/soc/auth';
 import { EventSheet } from '@/soc/components/logs/EventSheet';
 import { EventTable } from '@/soc/components/logs/EventTable';
 import { eventRowFromLogRow } from '@/soc/components/logs/event-fields';
-import type { EventColumnId } from '@/soc/components/logs/event-columns';
+import type { EventColumnId, EventColumnWidths } from '@/soc/components/logs/event-columns';
 import { pageHash } from '@/soc/router';
 
 export interface CaseEventsProps {
   caseId: string;
   filterEventIds?: string[] | null;
+  /** How many of the finding's cited events are on another source (Round 20). */
+  filterElsewhere?: number;
   onClearFilter?: () => void;
   /** Injectable for tests. */
   load?: typeof getCaseEvents;
@@ -103,6 +107,12 @@ export function logsHrefFor(rows: readonly CaseEventRow[]): string | null {
 }
 
 const CASE_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'source', 'role', 'level', 'rule', 'message'];
+/**
+ * Round 20 (LOGS): the Kind column needs 100px for "Undeclared", so the Rule column gives up
+ * 25px here and the six columns still fit the 1440 layout's events pane (779px) with the
+ * message at its minimum. A rule name longer than the cell truncates with its tooltip.
+ */
+const CASE_EVENT_WIDTHS: EventColumnWidths = { rule: 127 };
 
 interface LoadedEvents {
   rows: CaseEventRow[];
@@ -111,7 +121,33 @@ interface LoadedEvents {
   unavailable: CaseEventsUnavailableReason | null;
 }
 
-export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds = null, onClearFilter, load = getCaseEvents }) => {
+/**
+ * The filter line: "Showing the 2 events one finding cites. 1 is on another source; open it
+ * from the finding's Events." and, for the case's own, how many are not on the loaded pages or
+ * could not be read.
+ */
+export function filterLineText(own: number, elsewhere: number, missing: number, morePages: boolean): string {
+  const total = own + elsewhere;
+  let text = `Showing the ${total.toLocaleString('en-US')} event${total === 1 ? '' : 's'} one finding cites.`;
+  if (elsewhere > 0) {
+    const one = elsewhere === 1;
+    text += ` ${elsewhere.toLocaleString('en-US')} ${one ? 'is' : 'are'} on another source; open ${one ? 'it' : 'them'} from the finding's Events.`;
+  }
+  if (missing > 0) {
+    text += morePages
+      ? ` ${missing.toLocaleString('en-US')} ${missing === 1 ? 'is' : 'are'} not on the loaded pages.`
+      : ` ${missing.toLocaleString('en-US')} could not be read from the source.`;
+  }
+  return text;
+}
+
+export const CaseEvents: React.FC<CaseEventsProps> = ({
+  caseId,
+  filterEventIds = null,
+  filterElsewhere = 0,
+  onClearFilter,
+  load = getCaseEvents,
+}) => {
   const { hasPermission } = useAuth();
   const canRead = hasPermission('sources', 'read');
   const [data, setData] = React.useState<LoadedEvents | null>(null);
@@ -161,9 +197,10 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
     return () => controller.current?.abort();
   }, [canRead, fetchPage, reload]);
 
+  const elsewhere = filterEventIds ? Math.max(0, filterElsewhere) : 0;
   const filter = React.useMemo(
-    () => (filterEventIds && filterEventIds.length ? new Set(filterEventIds.map(String)) : null),
-    [filterEventIds],
+    () => (filterEventIds && (filterEventIds.length || elsewhere > 0) ? new Set(filterEventIds.map(String)) : null),
+    [filterEventIds, elsewhere],
   );
   const rows = data?.rows ?? [];
   const shown = filter ? rows.filter((row) => rowMatches(row, filter)) : rows;
@@ -210,14 +247,7 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
 
       {filter ? (
         <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="case-events-filter">
-          <span className="text-foreground">
-            {`Showing the ${filter.size.toLocaleString('en-US')} event${filter.size === 1 ? '' : 's'} one finding cites.`}
-            {missingCited
-              ? next
-                ? ` ${missingCited.toLocaleString('en-US')} ${missingCited === 1 ? 'is' : 'are'} not on the loaded pages.`
-                : ` ${missingCited.toLocaleString('en-US')} could not be read from the source.`
-              : ''}
-          </span>
+          <span className="text-foreground">{filterLineText(filter.size, elsewhere, missingCited, Boolean(next))}</span>
           {onClearFilter ? (
             <Button type="button" variant="ghost" size="sm" className="h-7 gap-1 px-2 text-xs" onClick={onClearFilter}>
               <X className="size-3.5" aria-hidden />
@@ -261,6 +291,7 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
           <EventTable
             rows={shownRows}
             columns={CASE_EVENT_COLUMNS}
+            columnWidths={CASE_EVENT_WIDTHS}
             caption="Events behind this case"
             // A case's events often span days and have no time range around them: every
             // day is labelled, the first one too, and the rows' names carry their day.

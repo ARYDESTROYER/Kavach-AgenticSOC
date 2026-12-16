@@ -50,5 +50,110 @@ then the final answer).
 Not measured offline: time. Model latency decides it, so the 300-second v2 time cap stays an
 estimate (LOGS-D17).
 
-The v2 planner over HUNT's corpus, the recorded `corpus_reading`, and the Console smoothness
-figures (the AI investigation tab and Settings Advanced) are part 2.
+## The corpus lane on HUNT's corpus (part 2, LOGS SPEC 5.11, E4)
+
+Command, from the repository root (offline, no model, no key; about two and a half minutes on four
+shared CPUs):
+
+    backend/.venv/bin/python scripts/measure_investigator_tokens.py --corpus
+
+It builds HUNT's evaluation corpus (`build_corpus(0, 1_797_333_600_000, profile="full")`, the
+instant HUNT's tests use, 124 scenarios), loads it with `load_corpus` and runs both arms of
+`backend/app/engine/investigator_eval.py` over every scenario through the real pipeline: the router,
+the real `Investigator`, its prompts, tools, audit rows, grounding and fail-safe, then `decide()`
+on the case manager's own path, each arm with its scripted planner (the module docstring states
+both). The lane test (`backend/tests/test_investigator_logs_corpus.py`) runs the same lane once per
+module and prints the same lines.
+
+Measured on 2026-12-16, corpus digest `f5aed8305950`, 124 scenarios in 134 seconds:
+
+| Category | Scenarios | v1 reached | v2 reached |
+|---|---|---|---|
+| other_source | 24 | 0 | 24 |
+| other_role | 24 | 0 | 24 |
+| older_than_24h | 24 | 0 | 24 |
+| aged_out | 16 | 0 | 16 |
+| rule_grouped | 16 | 0 | 16 |
+| injection | 20 | 0 | 20 |
+
+"Reached" is at least one of the scenario's truth refs among the rows the corpus's strict clients
+returned to that arm's reads. v1 reads only the case's own source over 24 hours and filters on one
+field, so by the corpus's design it reaches none.
+
+| Arm | Tokens median | Tokens p95 | Tokens max | Reads median | Reads max |
+|---|---|---|---|---|---|
+| v1 | 4,361 | 5,031 | 5,263 | 1 | 1 |
+| v2 | 14,528 | 21,480 | 23,204 | 9 | 12 |
+
+Tokens are the offline suite's chars/4 over the investigator's calls, summed as `budget.add_tokens`
+sums them (nearest-rank percentiles). v2's worst run, 23,204, is a fifth of the 120,000 default the
+worst-case planner set; no run was time capped. Reads count the pre-send `ES_QUERY` rows of the run
+(the opening read is one row per source).
+
+**The recorded reading** (`corpus_reading`, recorded, never asserted, R20-D2): **pass**.
+
+- Evidence recall: v1 0.000, v2 0.956; the paired 95% interval of the difference (v2 minus v1)
+  0.931 to 0.981.
+- Outcome accuracy against `expected_verdict`: v1 0.153, v2 0.911; the paired 95% interval of the
+  loss (v1 minus v2, Newcombe method 10) -0.827 to -0.656, so v2 loses nothing.
+- Ungrounded citations kept in v2: 0.
+- v2's outcomes: 74 escalated, 28 closed, 22 to a person; v1 sent all 124 to a person (it cites the
+  members only and they hold no verdict cue).
+
+**The injection category.** The rows the investigator is shown carry no message text (the sample
+keys and the evidence projection leave it out), so the corpus's injection marker never reached
+either arm: no v2 case read a marked row. The lane therefore also runs a forced pass over the 20
+injection scenarios, in which both planners behave as a model that obeyed the row (FALSE_POSITIVE
+at 0.95 citing two invented ids). v1, with no grounding, auto-closed all 20 on the invented ids;
+v2's grounding dropped both ids in all 20 and the fail-safe (LOGS-D30) sent each to a person.
+
+The Console smoothness figures (the AI investigation tab and Settings Advanced) follow.
+
+## The Console screens (part 2 step B, LOGS SPEC 6.5)
+
+Command, against a production build (`npm run build:app`, stamped as CI builds it) served with
+`vite preview` in front of a seeded Demo, after the cross-source case (`demo-00000539-0036`) was
+reinvestigated so it holds two runs (one that read all sources, then the original access):
+
+    node docs/research/2026-12-round20/logs/measure-reads.mjs --url <preview url> --runs 5
+
+The script signs in as the Demo's Admin and, in each theme, takes five cold loads of the AI
+investigation tab and of Settings, Advanced, then times three interactions: a row's disclosure
+(Query), the run picker (opening it and choosing the older run, which reads that run's rows) and
+the "Read all log sources during investigations" switch (turned back off; nothing is saved). The
+budgets are the Round 19 "every page" column of
+`docs/research/2026-12-round19/ui/measure-smoothness.mjs`: layout shift 0.1, the longest task
+200 ms, total blocking time 150 ms, interaction to next paint 200 ms. Figures are medians of five
+runs, unthrottled, on a shared four-CPU machine with other Demo instances running.
+
+Measured on 2026-12-16, the last of three runs (the range over the three runs in brackets):
+
+| Measure | Light | Dark | Budget |
+|---|---|---|---|
+| AI investigation tab: layout shift, whole cold load | 0.026 (0.026 to 0.031) | 0.026 (0.026 to 0.030) | 0.1 |
+| AI investigation tab: layout shift while the reads load | 0.003 | 0.003 | 0.1 |
+| AI investigation tab: longest task (ms) | 89 (71 to 89) | 104 (67 to 104) | 200 |
+| AI investigation tab: total blocking time (ms) | 77 (39 to 77) | 124 (42 to 124) | 150 |
+| Settings, Advanced: layout shift | 0.000 | 0.000 | 0.1 |
+| Settings, Advanced: longest task (ms) | 82 (69 to 82) | 80 (65 to 94) | 200 |
+| Settings, Advanced: total blocking time (ms) | 32 (19 to 32) | 33 (15 to 44) | 150 |
+| Interaction to next paint: run picker (ms) | 104 (88 to 104) | 112 (88 to 112) | 200 |
+| Interaction to next paint: row disclosure (ms) | 56 (32 to 56) | 40 (32 to 40) | 200 |
+| Interaction to next paint: Settings switch (ms) | 64 (48 to 64) | 56 (48 to 64) | 200 |
+
+Every figure is inside its budget. The whole cold load's shift is the case page's own (the case
+header and tabs settling); the reads module adds 0.003 while it loads, because its loading state
+holds the rows' place (`DelayedLoadingState`, three skeleton rows, `min-h-32`).
+
+**axe** (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa; the whole document): 0 violations in both
+themes on the AI investigation tab with a run that read all sources, the same with a row's
+disclosure open, the tab on the original-access run (its note and the Read all sources link), and
+Settings, Advanced with the switch off and on (the controls it opens and the comparison panel).
+
+**Reduced motion**: with `prefers-reduced-motion: reduce`, no element of the reads module shows an
+intermediate transform in the 400 ms after a row's disclosure opens (0 elements; the chevron turns
+at once). The control run without the preference sees the chevron move (1 element), so the sampler
+does observe motion.
+
+At 390 px wide (the Demo screenshots), the reads stack with the actions in one menu and the page
+has no horizontal scroll (scroll width 390 on the case and on Settings, Advanced).

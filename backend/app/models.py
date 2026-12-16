@@ -3013,6 +3013,10 @@ class InvestigationReadsView(BaseModel):
     window: dict[str, str] | None = None      # {from, to, label} of the case window (v2)
     sources_visible: bool = False             # the viewer holds sources:read
     partial: bool = False                     # the 500-row bound was reached without this run's CONTEXT row
+    #: Round 20 (LOGS part 2): the sources the run could not read and why (``{source_id, source,
+    #: reason}``, from its ``CONTEXT`` row; at most 50), the words of the "No log source could be
+    #: read" state.
+    not_read: list[dict[str, str | None]] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -6307,8 +6311,14 @@ class RunbookMigratedFrom(BaseModel):
 #: waits for a person's decision, still reading "In trial"; ``ended`` is history.
 RunbookTrialPhase = Literal["collecting", "complete", "ended"]
 #: Why a trial ended. ``version_changed`` is the self-healing end on read when the
-#: trialled version is no longer in review with the pinned content hash.
-RunbookTrialEndReason = Literal["published", "stopped", "sent_back", "retired", "version_changed"]
+#: trialled version is no longer in review with the pinned content hash. Round 20 (LOGS
+#: SPEC 5.9): ``mode_changed`` ends the investigator log access comparison once
+#: investigations read all sources (``investigator_logs.mode`` is ``v2``).
+RunbookTrialEndReason = Literal["published", "stopped", "sent_back", "retired", "version_changed", "mode_changed"]
+#: Round 20 (LOGS-D15): what a trial measures. ``runbook``: a runbook version (every trial
+#: before this round); ``investigator_mode``: the investigator log access comparison, stored
+#: under the reserved id ``@investigator-logs`` and never listed in runbook views.
+RunbookTrialSubject = Literal["runbook", "investigator_mode"]
 #: The one reading a trial shows (evaluated in this order: behind, not enough evidence,
 #: ahead, no clear difference). Never a score.
 RunbookTrialReading = Literal["trial_behind", "not_enough_evidence", "trial_ahead", "no_clear_difference"]
@@ -6358,6 +6368,8 @@ class RunbookTrialSummary(BaseModel):
     min_days: int | None = None
     origin: RunbookTrialOrigin = "start"
     reading_at: str | None = None
+    #: Round 20 (LOGS-D15): what the trial measures (absent reads ``runbook``).
+    subject: RunbookTrialSubject = "runbook"
 
 
 class RunbookSummary(BaseModel):
@@ -6938,6 +6950,9 @@ RunbookTrialShadowStatus = Literal[
 RunbookTrialExclusion = Literal[
     "policy_drift", "trial_lost_match", "lost_on_restart", "failed", "timeout", "budget",
     "kill_switch", "spend_cap", "headroom", "reset", "trial_ended", "demo_paused",
+    # Round 20 (LOGS SPEC 5.9): the mode comparison could not give the separate investigation
+    # the live run's own guidance (its version could not be read, or was not selected).
+    "guidance_unavailable",
 ]
 #: Which guidance the normal investigation had: none, an earlier version of the same
 #: runbook, or another runbook.
@@ -7047,6 +7062,10 @@ class RunbookTrialMeta(BaseModel):
     notified_missed_threat: bool = False
     #: Round 19: the reading the starter was last told of (the reading notice).
     notified_reading: RunbookTrialReading | None = None
+    #: Round 20 (LOGS-D15): what the trial measures. ``investigator_mode`` is the investigator
+    #: log access comparison (``runbook_id`` ``@investigator-logs``, ``version`` 2: the mode it
+    #: trials); absent reads ``runbook``, so every stored trial loads unchanged.
+    subject: RunbookTrialSubject = "runbook"
 
 
 class RunbookTrialIncumbent(BaseModel):
@@ -7362,6 +7381,8 @@ class RunbookTrialMetaView(BaseModel):
     meanwhile: RunbookReturnMeanwhile | None = None
     restored_version: int | None = None
     published_from_trial: str | None = None
+    #: Round 20 (LOGS-D15), as on :class:`RunbookTrialMeta`.
+    subject: RunbookTrialSubject = "runbook"
 
 
 class RunbookTrialView(BaseModel):
@@ -7834,6 +7855,46 @@ class RunbookTrialsOverview(BaseModel):
     max_active_trials: int = 5
     cost_withheld: bool = False
     generated_at: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS SPEC 4.7 routes 2 to 4, LOGS-D15): the investigator log access
+# comparison, a trial with ``subject`` ``investigator_mode`` (``api/routes_investigator_logs.py``).
+# --------------------------------------------------------------------------- #
+#: Why the comparison cannot be read or started now (``available`` false).
+InvestigatorLogsComparisonReason = Literal["demo", "trials_off", "mode_is_v2"]
+
+
+class InvestigatorLogsComparison(BaseModel):
+    """``GET /api/investigator-logs/comparison``: whether a comparison can start now
+    (``available``), why not, and its trial view (the runbook trial view's shape, blinding and
+    cost withholding included), ``None`` before any comparison ran or in Demo Mode. Once
+    investigations read all sources the reason is ``mode_is_v2`` and the last comparison's view
+    stays readable."""
+
+    available: bool = False
+    reason: InvestigatorLogsComparisonReason | None = None
+    view: RunbookTrialView | None = None
+
+
+class InvestigatorLogsComparisonStartBody(BaseModel):
+    """``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the
+    ``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry
+    run. Unknown keys are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_pairs: int = Field(default=100, ge=RUNBOOK_TRIAL_TARGET_PAIRS_MIN, le=RUNBOOK_TRIAL_TARGET_PAIRS_MAX)
+    min_days: int = Field(default=14, ge=RUNBOOK_TRIAL_MIN_DAYS_MIN, le=RUNBOOK_TRIAL_MIN_DAYS_MAX)
+    max_cases_per_day: int = Field(default=20, ge=1, le=1_000)
+
+
+class InvestigatorLogsComparisonStopBody(BaseModel):
+    """``POST /api/investigator-logs/comparison/stop``: an optional note (plain text)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=RUNBOOK_TRIAL_NOTE_MAX_CHARS)
 
 
 RunbookTrialView.model_rebuild()

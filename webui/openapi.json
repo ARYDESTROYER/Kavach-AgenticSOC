@@ -12292,6 +12292,419 @@
         "title": "InvestigateRequest",
         "type": "object"
       },
+      "InvestigationRead": {
+        "description": "One source read of one investigation run (``R1``, ``R2``, ...).",
+        "properties": {
+          "cited": {
+            "default": false,
+            "title": "Cited",
+            "type": "boolean"
+          },
+          "entity": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Entity"
+          },
+          "event_refs": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceEventRef"
+            },
+            "title": "Event Refs",
+            "type": "array"
+          },
+          "exact": {
+            "default": false,
+            "title": "Exact",
+            "type": "boolean"
+          },
+          "hits": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hits"
+          },
+          "language": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Language"
+          },
+          "logs_link": {
+            "anyOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logs Link"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Query"
+          },
+          "read_id": {
+            "title": "Read Id",
+            "type": "string"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "record_kind": {
+            "default": "any",
+            "enum": [
+              "alert",
+              "event",
+              "undeclared",
+              "any"
+            ],
+            "title": "Record Kind",
+            "type": "string"
+          },
+          "record_kinds": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Record Kinds"
+          },
+          "source_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Id"
+          },
+          "source_name": {
+            "default": "",
+            "title": "Source Name",
+            "type": "string"
+          },
+          "status": {
+            "default": "no_outcome",
+            "enum": [
+              "ok",
+              "timeout",
+              "error",
+              "busy",
+              "not_searchable",
+              "refused",
+              "audit_failed",
+              "no_outcome"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tool": {
+            "title": "Tool",
+            "type": "string"
+          },
+          "ts": {
+            "default": "",
+            "title": "Ts",
+            "type": "string"
+          },
+          "widen": {
+            "anyOf": [
+              {
+                "enum": [
+                  "24h",
+                  "7d",
+                  "30d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widen"
+          },
+          "widen_note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widen Note"
+          },
+          "widen_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "no_activity_in_window",
+                  "need_baseline",
+                  "need_first_seen_history",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Widen Reason"
+          },
+          "window_from": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window From"
+          },
+          "window_label": {
+            "default": "",
+            "title": "Window Label",
+            "type": "string"
+          },
+          "window_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window To"
+          }
+        },
+        "required": [
+          "read_id",
+          "tool"
+        ],
+        "title": "InvestigationRead",
+        "type": "object"
+      },
+      "InvestigationReadsView": {
+        "description": "``GET /api/cases/{case_id}/investigation-reads``: one run's reads (newest run by default).",
+        "properties": {
+          "cap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cap"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "fail_safe": {
+            "default": false,
+            "title": "Fail Safe",
+            "type": "boolean"
+          },
+          "mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "v1",
+                  "v2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mode"
+          },
+          "not_read": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Not Read",
+            "type": "array"
+          },
+          "partial": {
+            "default": false,
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "read_nothing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "router",
+                  "no_source",
+                  "killed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Nothing"
+          },
+          "reads": {
+            "items": {
+              "$ref": "#/components/schemas/InvestigationRead"
+            },
+            "title": "Reads",
+            "type": "array"
+          },
+          "run_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run Id"
+          },
+          "runs": {
+            "items": {
+              "$ref": "#/components/schemas/InvestigationRunRef"
+            },
+            "title": "Runs",
+            "type": "array"
+          },
+          "sources_visible": {
+            "default": false,
+            "title": "Sources Visible",
+            "type": "boolean"
+          },
+          "ungrounded": {
+            "default": 0,
+            "title": "Ungrounded",
+            "type": "integer"
+          },
+          "used": {
+            "default": 0,
+            "title": "Used",
+            "type": "integer"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
+          }
+        },
+        "required": [
+          "case_id"
+        ],
+        "title": "InvestigationReadsView",
+        "type": "object"
+      },
+      "InvestigationRunRef": {
+        "description": "One investigation run of a case, for the run picker.",
+        "properties": {
+          "mode": {
+            "enum": [
+              "v1",
+              "v2"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "read_nothing": {
+            "anyOf": [
+              {
+                "enum": [
+                  "router",
+                  "no_source",
+                  "killed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Nothing"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "ts",
+          "mode"
+        ],
+        "title": "InvestigationRunRef",
+        "type": "object"
+      },
       "InvestigationSlots": {
         "description": "The investigation gate's use: ``in_use`` permits held, ``cap`` the configured\n``caps.max_concurrent``.",
         "properties": {
@@ -12556,6 +12969,93 @@
           }
         },
         "title": "InvestigationsReading",
+        "type": "object"
+      },
+      "InvestigatorLogsComparison": {
+        "description": "``GET /api/investigator-logs/comparison``: whether a comparison can start now\n(``available``), why not, and its trial view (the runbook trial view's shape, blinding and\ncost withholding included), ``None`` before any comparison ran or in Demo Mode. Once\ninvestigations read all sources the reason is ``mode_is_v2`` and the last comparison's view\nstays readable.",
+        "properties": {
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "demo",
+                  "trials_off",
+                  "mode_is_v2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "InvestigatorLogsComparison",
+        "type": "object"
+      },
+      "InvestigatorLogsComparisonStartBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the\n``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry\nrun. Unknown keys are refused.",
+        "properties": {
+          "max_cases_per_day": {
+            "default": 20,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Cases Per Day",
+            "type": "integer"
+          },
+          "min_days": {
+            "default": 14,
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "target_pairs": {
+            "default": 100,
+            "maximum": 2000.0,
+            "minimum": 30.0,
+            "title": "Target Pairs",
+            "type": "integer"
+          }
+        },
+        "title": "InvestigatorLogsComparisonStartBody",
+        "type": "object"
+      },
+      "InvestigatorLogsComparisonStopBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/investigator-logs/comparison/stop``: an optional note (plain text).",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "InvestigatorLogsComparisonStopBody",
         "type": "object"
       },
       "JobFailure": {
@@ -22777,7 +23277,8 @@
                   "stopped",
                   "sent_back",
                   "retired",
-                  "version_changed"
+                  "version_changed",
+                  "mode_changed"
                 ],
                 "type": "string"
               },
@@ -23117,7 +23618,8 @@
                   "stopped",
                   "sent_back",
                   "retired",
-                  "version_changed"
+                  "version_changed",
+                  "mode_changed"
                 ],
                 "type": "string"
               },
@@ -23238,6 +23740,15 @@
           "started_by": {
             "default": "",
             "title": "Started By",
+            "type": "string"
+          },
+          "subject": {
+            "default": "runbook",
+            "enum": [
+              "runbook",
+              "investigator_mode"
+            ],
+            "title": "Subject",
             "type": "string"
           },
           "trial_id": {
@@ -24030,7 +24541,8 @@
                   "headroom",
                   "reset",
                   "trial_ended",
-                  "demo_paused"
+                  "demo_paused",
+                  "guidance_unavailable"
                 ],
                 "type": "string"
               },
@@ -24754,6 +25266,15 @@
               }
             ],
             "title": "Started By"
+          },
+          "subject": {
+            "default": "runbook",
+            "enum": [
+              "runbook",
+              "investigator_mode"
+            ],
+            "title": "Subject",
+            "type": "string"
           },
           "target_pairs": {
             "anyOf": [
@@ -36220,6 +36741,65 @@
         "summary": "Case Investigate"
       }
     },
+    "/api/cases/{case_id}/investigation-reads": {
+      "get": {
+        "description": "What one investigation run of a case read (SPEC 4.7 route 1, LOGS-D21), built from the\ncase's audit rows. Queries, Logs links and event references need ``sources:read``. ``404``\nfor an unknown case or a run not among the rows read; ``503\ninvestigation_reads_unavailable`` when the audit rows cannot be read. Never sent to a model;\nnot audited (it reads audit rows the case permission already covers).",
+        "operationId": "investigation_reads_api_cases__case_id__investigation_reads_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "An investigation run of the case; the newest when absent.",
+            "in": "query",
+            "name": "run_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "An investigation run of the case; the newest when absent.",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigationReadsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Investigation Reads"
+      }
+    },
     "/api/cases/{case_id}/notify": {
       "post": {
         "description": "Manually send a case notification to one channel (or all enabled when no\nchannel_id). cases:write. Fire-and-forget semantics still apply (the send can\nnever alter the case).",
@@ -41267,6 +41847,103 @@
         "tags": [
           "investigations"
         ]
+      }
+    },
+    "/api/investigator-logs/comparison": {
+      "get": {
+        "description": "Whether the investigator log access comparison can start, and its view. ``available`` is\nfalse in Demo Mode (``demo``), with trials turned off (``trials_off``) and once\ninvestigations read all sources (``mode_is_v2``; the last comparison's view, if one ran,\nstays readable). ``409\ninvestigator_logs_scope_unsupported`` under row-level data scope; ``503\ninvestigator_logs_comparison_unavailable`` when the trial store, its cases or the review\nledger cannot be read.",
+        "operationId": "get_comparison_api_investigator_logs_comparison_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigatorLogsComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Comparison"
+      }
+    },
+    "/api/investigator-logs/comparison/start": {
+      "post": {
+        "description": "Start the comparison: audit first (``investigator_logs.comparison_started``), then the\nstrict compare-and-set write of the trial (``subject`` ``investigator_mode``, outside the\n``max_active_trials`` count). Refusals write no row: ``409`` for Demo Mode, row-level data\nscope, trials off, investigations already reading all sources and a comparison already\nrunning; ``503`` when the trial store cannot be read; ``422`` (the field named) for a\nnumber out of range.",
+        "operationId": "start_comparison_api_investigator_logs_comparison_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigatorLogsComparisonStartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigatorLogsComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Comparison"
+      }
+    },
+    "/api/investigator-logs/comparison/stop": {
+      "post": {
+        "description": "Stop the comparison with an optional note: audit first\n(``investigator_logs.comparison_stopped``, the final figures on the row when they can be\nread), then the end (``stopped``). ``409 investigator_logs_comparison_not_running`` when none\nruns; ``503`` when the trial store cannot be read.",
+        "operationId": "stop_comparison_api_investigator_logs_comparison_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigatorLogsComparisonStopBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigatorLogsComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Comparison"
       }
     },
     "/api/jobs": {

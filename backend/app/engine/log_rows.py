@@ -23,7 +23,7 @@ import asyncio
 import contextlib
 import logging
 import unicodedata
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Literal
@@ -96,7 +96,20 @@ def log_message(src: dict[str, Any]) -> str:
     return ""
 
 
-def log_row(ev, scale_max: Any = None, *, simulated: bool = False) -> dict[str, Any]:
+def feed_labels_of(conn: Any) -> dict[str, str]:
+    """A pull connector's feed ids and their labels (the label, else the id), read from its
+    configured feeds; empty for a source without feeds or one that cannot list them."""
+    reader = getattr(conn, "_index_patterns", None)
+    if not callable(reader):
+        return {}
+    try:
+        return {str(f.id): str(getattr(f, "label", "") or f.id) for f in reader() if getattr(f, "id", None)}
+    except Exception:  # noqa: BLE001 - a label is a convenience, never a failure
+        return {}
+
+
+def log_row(ev, scale_max: Any = None, *, simulated: bool = False,
+            feed_labels: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Project a RawEvent → the browse-logs row contract. _raw is the full log
     document (log data, never secrets). Round 19 adds ``role`` and ``feed_id`` and,
     when the caller knows the source's severity ceiling (``scale_max``), the named
@@ -105,7 +118,9 @@ def log_row(ev, scale_max: Any = None, *, simulated: bool = False) -> dict[str, 
 
     Round 20 (LOGS SPEC 4.8): ``record_kind`` (``alert``, ``event`` or ``undeclared``, from the
     feed's declared role; ``simulated`` for a Demo simulator's record). ``role`` stays as it was
-    for compatibility (an undeclared record reads ``events`` there, never here)."""
+    for compatibility (an undeclared record reads ``events`` there, never here). ``feed_labels``
+    (feed id to label, :func:`feed_labels_of`) adds ``feed_label`` when the row's feed has one,
+    so the event sheet names the feed rather than its id."""
     import datetime as _dt
 
     from .record_kind import record_kind_of
@@ -128,6 +143,8 @@ def log_row(ev, scale_max: Any = None, *, simulated: bool = False) -> dict[str, 
         "feed_id": getattr(ev, "feed_id", None) or "",
         "_raw": ev.source or {},
     }
+    if row["feed_id"] and feed_labels and row["feed_id"] in feed_labels:
+        row["feed_label"] = str(feed_labels[row["feed_id"]])[:120]
     if scale_max is not None:
         ceiling = resolve_severity_scale_max(scale_max) or DEFAULT_SEVERITY_SCALE_MAX
         row["level"] = level_of_raw(ev.severity, ceiling)

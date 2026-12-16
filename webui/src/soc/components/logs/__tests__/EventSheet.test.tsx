@@ -198,6 +198,24 @@ describe('EventSheet', () => {
     document.removeEventListener('keydown', outside);
   });
 
+  it('heads the sheet by the record kind and names the feed by its label (review LOGS2-X12)', async () => {
+    const alert: LogEventView = {
+      ...VIEW,
+      row: { ...VIEW.row, role: 'alerts', record_kind: 'alert', feed_id: 'ecs-alerts', feed_label: 'Detections' },
+    };
+    show({ load: vi.fn(async () => alert) });
+    const sheet = screen.getByTestId('log-event-sheet');
+    expect(await within(sheet).findByRole('heading', { name: 'Alert' })).toBeInTheDocument();
+    expect(within(sheet).getByTestId('log-event-facts')).toHaveTextContent('Alert, Detections feed');
+    expect(within(sheet).queryByRole('heading', { name: 'Event' })).toBeNull();
+  });
+
+  it('heads an undeclared record "Record", never an alert or an event', async () => {
+    const undeclared: LogEventView = { ...VIEW, row: { ...VIEW.row, record_kind: 'undeclared', feed_id: '' } };
+    show({ load: vi.fn(async () => undeclared) });
+    expect(await within(screen.getByTestId('log-event-sheet')).findByRole('heading', { name: 'Record' })).toBeInTheDocument();
+  });
+
   it('reads role and feed in words, and builds the Logs view around an event', () => {
     expect(roleAndFeed({ id: 'a', ts: '', ts_ms: 0, source_id: 's', role: 'alerts', feed_id: 'ecs-alerts', feed_label: 'Detections' })).toBe(
       'Alert, Detections feed',

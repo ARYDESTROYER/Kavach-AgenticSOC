@@ -82,6 +82,7 @@ export const END_REASON_LABEL: Readonly<Record<RunbookTrialEndReason, string>> =
   sent_back: 'Sent back to draft',
   retired: 'Runbook retired',
   version_changed: 'The version changed',
+  mode_changed: 'Investigations now read all sources',
 };
 
 export const ACTION_LABEL: Readonly<Record<RunbookTrialAction, string>> = {
@@ -103,6 +104,7 @@ export const EXCLUSION_LABEL: Readonly<Record<RunbookTrialExclusion, string>> = 
   reset: 'Cleared by a reset',
   trial_ended: 'The trial ended before it ran',
   demo_paused: 'Demo Mode paused real trials while it waited or ran',
+  guidance_unavailable: 'The live run’s guidance could not be given to it',
 };
 
 /** How the separate investigation of one case ended (its stored status), in words. */
@@ -354,6 +356,7 @@ export const END_SHORT_LABEL: Readonly<Record<RunbookTrialEndReason, string>> = 
   sent_back: 'Sent back',
   retired: 'Retired',
   version_changed: 'Version changed',
+  mode_changed: 'Log access changed',
 };
 
 /** "Version 3 is live meanwhile." or "No version of this runbook is live meanwhile." */

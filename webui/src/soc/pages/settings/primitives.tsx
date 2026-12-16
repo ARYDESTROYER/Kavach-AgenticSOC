@@ -100,6 +100,23 @@ export interface SettingsSectionContextValue {
   modified?: boolean;
   /** `form` (44rem) or `full` (a table section). */
   width?: 'form' | 'full';
+  /**
+   * Round 20 (LOGS SPEC 6.4): the message of the last save the server refused (a 422 names
+   * the setting, "Invalid settings: investigator_logs.max_tokens must be at least 1000"),
+   * cleared by the next edit or save, so a group can show it at the field it names.
+   */
+  saveError?: string | null;
+}
+
+/**
+ * The refusal of the last save for one setting path ("investigator_logs.max_tokens"), in
+ * the server's words without its "Invalid settings: " lead, or null.
+ */
+export function useSaveErrorFor(path: string): string | null {
+  const message = React.useContext(SettingsSectionContext).saveError;
+  if (!message) return null;
+  const text = message.replace(/^Invalid settings:\s*/i, '');
+  return text.startsWith(`${path} `) ? text : null;
 }
 
 export const SettingsSectionContext = React.createContext<SettingsSectionContextValue>({});
