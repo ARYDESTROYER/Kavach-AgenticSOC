@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import unicodedata
+from dataclasses import dataclass
 from typing import Any, Callable, Sequence
 
 from ..constants import INVISIBLE_TEXT_CLASS, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
@@ -23,6 +24,7 @@ from ..evidence_fields import (
     is_wildcard,
     project_evidence,
 )
+from ..engine.record_kind import record_kind_of
 from ..models import RUNBOOK_STEP_MAX_GUIDANCE_CHARS, Cluster, EnrichmentResult, MemoryEntry, RagChunk
 from ..tools.rag import TRUST_MODEL_UNCONFIRMED, is_trusted_knowledge
 from ..utils import truncate
@@ -500,13 +502,39 @@ def render_runbook_block(runbook: str | None) -> str:
     return "\n".join([RUNBOOK_HEADING, RUNBOOK_OPEN, text, RUNBOOK_CLOSE])
 
 
+def cluster_kind_lines(cluster: Cluster, simulated_source_ids: frozenset[str] = frozenset()) -> list[str]:
+    """Round 20 (LOGS-D4, SPEC 4.9): the ``- origin:`` and ``- record_kinds:`` context lines.
+    The origin is ``engine.events_routing.cluster_origin_role`` (``undeclared`` for ``None``);
+    the kinds count every member by ``record_kind_of``. A cluster rebuilt from stored ids (its
+    synthetic members carry ``{"reconstructed": True}``, no feed) says its kinds are not known.
+    Code-built words only (trusted)."""
+    from ..engine.events_routing import cluster_origin_role  # lazy: events_routing imports config
+
+    members = list(cluster.member_events or [])
+    origin = cluster_origin_role(cluster) or "undeclared"
+    rebuilt = bool(members) and all(
+        isinstance(ev.source, dict) and ev.source.get("reconstructed") is True for ev in members)
+    if rebuilt:
+        return [f"- origin: {origin}", "- record_kinds: not known (rebuilt from stored ids)"]
+    counts = {"alert": 0, "event": 0, "undeclared": 0}
+    for ev in members:
+        counts[record_kind_of(ev, simulated=ev.source_id in simulated_source_ids)] += 1
+    return [f"- origin: {origin}",
+            f"- record_kinds: alert {counts['alert']}, event {counts['event']}, "
+            f"undeclared {counts['undeclared']}"]
+
+
 def render_cluster(cluster: Cluster, enrichment: EnrichmentResult | None,
                    rag_chunks: list[RagChunk] | None, max_events: int = 12,
                    runbook: str | None = None,
                    memory: list[MemoryEntry] | None = None,
                    precedent: "PrecedentSignal | None" = None,
                    evidence_fields: Sequence[str] | None = None,
-                   evidence_max_chars: int | None = None) -> str:
+                   evidence_max_chars: int | None = None,
+                   simulated_source_ids: frozenset[str] = frozenset()) -> str:
+    # Round 20 (LOGS-D4, R20-D4): the context names the cluster's origin and its records by
+    # kind, and each sample event its ``record_kind``. ``simulated_source_ids`` are the Demo
+    # simulators, whose records are declared by construction (LOGS-D20).
     # ``evidence_fields``/``evidence_max_chars`` default to the module constants
     # rather than to the OLD narrow behaviour, so a caller that does not pass them
     # still gets the widened evidence — an invisible decision field is exactly what
@@ -532,6 +560,7 @@ def render_cluster(cluster: Cluster, enrichment: EnrichmentResult | None,
     lines.append(CLUSTER_CONTEXT_HEADING)
     lines.append(f"- entity: {cluster.entity.type.value} = {fence(cluster.entity.value)}")
     lines.append(f"- grouped_by: {cluster.group_by.value}")
+    lines.extend(cluster_kind_lines(cluster, simulated_source_ids))
     lines.append(f"- event_count: {cluster.count}")
     lines.append(f"- distinct_rules: {[fence(r) for r in cluster.rule_values]}")
     lines.append(f"- window_seconds: {round(cluster.window_seconds, 1)}")
@@ -597,6 +626,8 @@ def render_cluster(cluster: Cluster, enrichment: EnrichmentResult | None,
                 "host": ev.host,
                 "rule": ev.rule,
                 "severity": ev.severity,
+                # Round 20 (LOGS-D4): the event's kind from its feed's declared role.
+                "record_kind": record_kind_of(ev, simulated=ev.source_id in simulated_source_ids),
             },
             max_chars=budget,
         )
@@ -686,6 +717,13 @@ ROUTER_SYSTEM = (
     "When in doubt, prefer 'uncertain' — it is never acceptable to dismiss a real alert."
 )
 
+#: Round 20 (LOGS-D4, SPEC 4.9): the one sentence both modes gain (R20-D4).
+INVESTIGATOR_KIND_SENTENCE = (
+    "Each sample event and log row names its record_kind: alert (from a feed declared as alerts, a "
+    "detection something already raised), event (from a feed declared as event logs, the activity itself) "
+    "or undeclared (the feed declares no role); never call an undeclared record an alert or an event."
+)
+
 INVESTIGATOR_SYSTEM = (
     "You are the Agentic SOC investigator, a senior SOC analyst running a ReAct loop. "
     "You gather evidence using READ-ONLY tools, reason step by step, then produce a verdict. "
@@ -712,8 +750,51 @@ INVESTIGATOR_SYSTEM = (
     "Structure the `reasoning` string for a human analyst: a one-sentence summary, then a "
     "NUMBERED list of the key indicators (each on its own line: `1.`, `2.`, ...), then a "
     "final line starting `Recommendation:`. Separate the lines with \\n. "
+    + INVESTIGATOR_KIND_SENTENCE + " "
     "Be efficient: only call tools that add real evidence. If evidence is insufficient or "
     "contradictory, return verdict NEEDS_HUMAN. Never fabricate event ids or queries."
+)
+
+#: Round 20 (LOGS SPEC 4.9): v2's final answer schema line, which replaces v1's (no ``query``
+#: and no ``reproduce_query``: code fills both from the reads the model cites).
+INVESTIGATOR_V1_SCHEMA_LINE = (
+    '  {{"action": "final", "reasoning": "<your analysis>", "verdict": {{'
+    '"verdict": "TRUE_POSITIVE"|"FALSE_POSITIVE"|"NEEDS_HUMAN", '
+    '"confidence": <0..1>, '
+    '"evidence": [{{"summary": "<text>", "event_ids": ["..."], "query": "<kql>"}}], '
+    '"mitre": ["T1110", ...], '
+    '"recommended_action": "<text>", '
+    '"reproduce_query": "<kql to reproduce the finding in Discover>"}}}}\n'
+)
+INVESTIGATOR_V2_SCHEMA_LINE = (
+    '  {{"action": "final", "reasoning": "<your analysis>", "verdict": {{'
+    '"verdict": "TRUE_POSITIVE"|"FALSE_POSITIVE"|"NEEDS_HUMAN", '
+    '"confidence": <0..1>, '
+    '"evidence": [{{"summary": "<text>", '
+    '"event_ids": ["<member event id, read ref R2 or sample ref R2.3>"]}}], '
+    '"mitre": ["T1110", ...], '
+    '"recommended_action": "<text>"}}}}\n'
+)
+#: The v2 log section (SPEC 4.9), appended after the base rules; ``{window_label}``,
+#: ``{max_window_words}`` and ``{cap}`` are engine values.
+INVESTIGATOR_V2_LOG_SECTION = (
+    "## Reading the logs\n"
+    "- Code already read the case's entity on your log sources: the Opening read below. Start from it.\n"
+    "- Every read covers the case window ({window_label}) unless you widen it: widen is 24h, 7d or 30d,\n"
+    "  with widen_reason one of no_activity_in_window, need_baseline, need_first_seen_history, other, and\n"
+    "  widen_note (at most 200 characters). No read may start more than {max_window_words} before the\n"
+    "  case's last event.\n"
+    "- This investigation may make at most {cap} source reads (one tool call reading one source counts\n"
+    "  once). A call without source_id reads every source and needs that many reads; when fewer are\n"
+    "  left, name one source. When the limit is reached, conclude from what you have.\n"
+    "- Results give counts first and at most five sample events per read. Each read has a ref (R1, R2,\n"
+    "  ...) and each sample event a ref (R2.3).\n"
+    "- An alert is a claim a detection made; an event is the activity itself. Use record_kind to read\n"
+    "  only alerts or only events. Never call undeclared records alerts or events.\n"
+    "- Cite evidence only with what you were shown: a read (R2), a sample event (R2.3) or a member\n"
+    "  event's id from the Sample events block. Any other id is removed, and a verdict whose citations\n"
+    "  are mostly removed goes to a person.\n"
+    "- Do not repeat a read you already made; it returns the same result."
 )
 
 FORMATTER_SYSTEM = (
@@ -782,11 +863,38 @@ def tool_defs_text(definitions: list[dict[str, Any]]) -> str:
     )
 
 
-def build_investigator_system(tool_defs: str, persona_addendum: str = "") -> str:
+@dataclass(frozen=True)
+class LogAccessPrompt:
+    """Round 20 (LOGS SPEC 4.9): the engine values v2's log section names. ``cap`` is the
+    run's source read cap, ``max_window_words`` the look-back limit in words ("30 days"),
+    ``window_label`` the case window's label and ``sources`` how many sources it may read."""
+
+    cap: int
+    max_window_words: str
+    window_label: str
+    sources: int
+
+
+def build_investigator_system(tool_defs: str, persona_addendum: str = "", *,
+                              log_access: LogAccessPrompt | None = None) -> str:
     """Compose the investigator system prompt, optionally specialised by the
     assigned persona (multi-agent roster). The persona only ADDS focus/methodology;
-    it never relaxes the read-only / fenced-untrusted / verdict-schema rules above."""
-    base = INVESTIGATOR_SYSTEM.format(tool_defs=tool_defs)
+    it never relaxes the read-only / fenced-untrusted / verdict-schema rules above.
+
+    Round 20 (LOGS SPEC 4.9): with ``log_access`` (investigator log access v2) the final
+    answer schema line is v2's (citations by reference, no query strings) and the "Reading
+    the logs" section follows the base rules; v1 passes none and gets v1's prompt."""
+    template = INVESTIGATOR_SYSTEM
+    if log_access is not None:
+        if INVESTIGATOR_V1_SCHEMA_LINE not in template:  # pragma: no cover - a template edit
+            raise RuntimeError("the investigator schema line moved; update INVESTIGATOR_V1_SCHEMA_LINE")
+        template = template.replace(INVESTIGATOR_V1_SCHEMA_LINE, INVESTIGATOR_V2_SCHEMA_LINE)
+    base = template.format(tool_defs=tool_defs)
+    if log_access is not None:
+        base += "\n\n" + INVESTIGATOR_V2_LOG_SECTION.format(
+            window_label=log_access.window_label, max_window_words=log_access.max_window_words,
+            cap=int(log_access.cap),
+        )
     addendum = (persona_addendum or "").strip()
     if addendum:
         return base + "\n\n## Your specialization (assigned for this case)\n" + addendum

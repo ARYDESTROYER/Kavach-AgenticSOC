@@ -868,6 +868,26 @@ def _public_row(row: dict[str, Any], *, entity: bool = False) -> dict[str, Any]:
 RECORD_KIND_WORDS = ("alert", "event", "undeclared")
 
 
+def records_noun(kind: str | None, kinds_seen: Any = ()) -> str:
+    """Round 20 (CHATUI Q9, R20-D4): what a block counts, in one plural noun: ``alerts`` or
+    ``events`` for a kind filter or when every counted record is of that kind, ``records`` when
+    they mix kinds or include records whose feed declares no role (never called events), and
+    ``events`` (as before) when no kind is known."""
+    if kind in ("alert", "event", "undeclared"):
+        return {"alert": "alerts", "event": "events", "undeclared": "records"}[kind]
+    seen = {str(k) for k in (kinds_seen or ()) if k}
+    if not seen or seen <= {"event"}:
+        return "events"
+    if seen <= {"alert"}:
+        return "alerts"
+    return "records"
+
+
+def _kinds_of(observation: dict[str, Any]) -> list[str]:
+    kinds = observation.get("record_kinds")
+    return [k for k, v in kinds.items() if v] if isinstance(kinds, dict) else []
+
+
 def _cell(value: Any) -> Any:
     """A table cell for the analyst: log text with invisible characters written as
     visible escapes (two lookalike accounts never render as the same name)."""
@@ -1116,7 +1136,20 @@ async def _target_read(
     return rows, total, True
 
 
+def _read_timeouts(ctx: ChatToolContext) -> tuple[float, float] | None:
+    """Round 20 (LOGS-D31): the investigator adapter's ``(browse, aggregate)`` seconds, when
+    its context carries them (``ChatToolContext.read_timeouts``), else ``None``."""
+    held = getattr(ctx, "read_timeouts", None)
+    if (isinstance(held, tuple) and len(held) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 for v in held)):
+        return float(held[0]), float(held[1])
+    return None
+
+
 def _per_source_timeout(ctx: ChatToolContext) -> float:
+    held = _read_timeouts(ctx)
+    if held is not None:
+        return clamp_per_source_timeout(max(0.5, min(_DEFAULT_SOURCE_TIMEOUT, held[0])))
     configured = getattr(getattr(ctx.prefs, "chat_agent", None), "tool_timeout_s", None)
     tool_timeout = float(configured or _DEFAULT_TOOL_TIMEOUT_S)
     # Leave the tool's own deadline a margin so a slow source degrades to a per-source
@@ -1133,7 +1166,11 @@ def _aggregate_source_timeout(ctx: ChatToolContext) -> float:
     """The per-source timeout of an AGGREGATE log read (``log_stats``, SPEC P0-4): all
     time and year-long counts take seconds per source on a real cluster, so it comes
     from the tool's long budget (``chat_agent.aggregate_tool_timeout_s``, default
-    600 s) less a margin, never from the 8 s browse timeout (and never below it)."""
+    600 s) less a margin, never from the 8 s browse timeout (and never below it). Round 20
+    (LOGS-D31): the investigator adapter's own aggregate time, when its context carries one."""
+    held = _read_timeouts(ctx)
+    if held is not None:
+        return max(_per_source_timeout(ctx), held[1])
     configured = getattr(getattr(ctx.prefs, "chat_agent", None), "aggregate_tool_timeout_s", None)
     budget = float(configured) if (isinstance(configured, (int, float)) and not isinstance(configured, bool)
                                    and configured > 0) else float(AGGREGATE_TOOL_TIMEOUT_S)
@@ -2118,8 +2155,9 @@ class SearchLogsTool(ChatTool):
         table_data: dict[str, Any] = {"columns": columns, "rows": [[table_cell(r, k) for k in keys] for r in rows]}
         if any(ref is not None for ref in event_refs):
             table_data["event_refs"] = event_refs
+        noun = records_noun(args.record_kind, _kinds_of(observation))
         artifacts = [Artifact(
-            id="a1", kind="table", title="Matching events", title_trusted=True,
+            id="a1", kind="table", title=f"Matching {noun}", title_trusted=True,
             data=table_data,
             provenance="source", untrusted_labels=True, basis=basis,
             total=total if total_known else None, truncated=not complete, window=window.label,
@@ -2142,7 +2180,7 @@ class SearchLogsTool(ChatTool):
             counts = Counter(_bucket_key(t, interval, window.tz) for t in observed)
             if len(axis) >= 2:
                 artifacts.append(Artifact(
-                    id=f"a{len(artifacts) + 1}", kind="series", title="Events over time",
+                    id=f"a{len(artifacts) + 1}", kind="series", title=f"{noun.capitalize()} over time",
                     title_trusted=True,
                     data={"x": axis, "unit": "count", "bucket": interval,
                           "series": [{"key": "events", "label": "Events",
@@ -3036,14 +3074,17 @@ class LogStatsTool(ChatTool):
             # so through its basis ("Sampled from the newest events"), not as a top-N
             # of the event count.
             artifacts.append(Artifact(
-                id=f"a{len(artifacts) + 1}", kind="series", title="Events over time", title_trusted=True,
+                id=f"a{len(artifacts) + 1}", kind="series",
+                title=f"{records_noun(args.record_kind, _kinds_of(observation)).capitalize()} over time",
+                title_trusted=True,
                 data=series_data,
                 provenance="source", basis=basis, window=window.label,
             ))
         # The match total is exact whenever every answering source reported one (a
         # sampled source still reports its exact match count); otherwise it is the
         # counted events, a lower bound (G4).
-        items = [kpi("events", "Matching events", total, context=window.label, bound=not total_known)]
+        items = [kpi("events", f"Matching {records_noun(args.record_kind, _kinds_of(observation))}", total,
+                     context=window.label, bound=not total_known)]
         for f in group_by[:3]:
             if f in distinct and not (f == "severity" and breakdown is not None):
                 items.append(kpi(f"distinct_{f}", DISTINCT_LABELS[f], distinct[f], context="approximate"))

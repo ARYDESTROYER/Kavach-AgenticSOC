@@ -460,6 +460,24 @@ def clear_field_caps_cache() -> None:
     _FIELD_CAPS.clear()
 
 
+def cached_field_names(connector_id: str | None) -> frozenset[str] | None:
+    """Round 20 (LOGS-D9): every field name the cache holds for ``connector_id`` (unexpired
+    entries only), or ``None`` when nothing is cached for it. A cache read only: never a
+    request, so the investigator's opening read can skip a source that holds no field for an
+    entity's kind without spending a read on it."""
+    names: set[str] = set()
+    found = False
+    for key in list(_FIELD_CAPS):
+        if not key or key[0] != connector_id:
+            continue
+        caps = _caps_cached(key)
+        if caps is None:
+            continue
+        found = True
+        names.update(caps)
+    return frozenset(names) if found else None
+
+
 def _aggregatable_path(caps: dict[str, FieldCap], path: str) -> str | None:
     """The path a ``terms`` aggregation can count for ``path`` under ``caps``: the
     field itself when it is aggregatable and not analysed text, else its ``.keyword``

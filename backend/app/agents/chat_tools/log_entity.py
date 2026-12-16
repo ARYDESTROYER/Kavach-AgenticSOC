@@ -51,6 +51,7 @@ from .common import (
     window_input,
 )
 from .logs import (
+    records_noun,
     ENTITY_WIDE_WINDOW,
     QUERY_TEXT_CHARS,
     ENTITY_WORDS,
@@ -620,6 +621,8 @@ class InvestigateEntityTool(ChatTool):
                                                      "window": ENTITY_WIDE_WINDOW}}]
 
         artifacts: list[Artifact] = []
+        # Round 20 (CHATUI Q9): "events" only when every counted record is an event.
+        noun = records_noun(args.record_kind, [k for k, v in (observation.get("record_kinds") or {}).items() if v])
         count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         facts = [{"label": "Window", "value": window.label}]
         if seen.get("first_seen_note") and last_seen:
@@ -630,7 +633,7 @@ class InvestigateEntityTool(ChatTool):
         artifacts.append(Artifact(
             id="a1", kind="entity", title="Entity", title_trusted=True,
             data={"entity": {"kind": match.kind, "value": match.value},
-                  "counts": [kpi("events", "Events", total, context=window.label, bound=not total_known),
+                  "counts": [kpi("events", noun.capitalize(), total, context=window.label, bound=not total_known),
                              kpi("sources", "Sources answered", len(answered), context=f"of {len(profiles)}")],
                   "first_seen": first_seen, "last_seen": last_seen, "facts": facts},
             provenance="source", untrusted_labels=True, basis=basis, window=window.label,
@@ -675,7 +678,7 @@ class InvestigateEntityTool(ChatTool):
             table["event_refs"] = event_refs
         complete = total_known and total == len(rows)
         artifacts.append(Artifact(
-            id=f"a{len(artifacts) + 1}", kind="table", title="Matching events", title_trusted=True, data=table,
+            id=f"a{len(artifacts) + 1}", kind="table", title=f"Matching {noun}", title_trusted=True, data=table,
             provenance="source", untrusted_labels=True, basis="exact" if complete else "newest_n",
             total=total if total_known else None, truncated=not complete, window=window.label,
         ))
