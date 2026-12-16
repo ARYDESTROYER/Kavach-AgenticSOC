@@ -225,12 +225,17 @@ export function jobDestinationFromUrl(url?: string | null): JobDestination | nul
   }
 
   if (route === 'hunts') {
-    // A daily event review run's report (`engine/jobs.py` job_url: `#/hunts?run=<run_id>`).
+    // A daily event review run's report (`engine/jobs.py` job_url and the run's notice:
+    // `#/hunts?run=<run_id>`) or a tab (the pause notice: `#/hunts?tab=schedule`).
     const keys = Array.from(query.keys());
-    if (keys.some((key) => key !== 'run') || query.getAll('run').length > 1) return null;
+    if (keys.some((key) => key !== 'run' && key !== 'tab')) return null;
+    if (query.getAll('run').length > 1 || query.getAll('tab').length > 1) return null;
     const run = query.get('run');
+    const tab = query.get('tab');
     if (run !== null && !/^hunt-[0-9a-f]{6,32}$/.test(run)) return null;
-    return { page: 'hunts', opts: run ? { run } : undefined };
+    if (tab !== null && !/^(reports|leads|schedule|metrics)$/.test(tab)) return null;
+    const opts: NavOpts = { ...(run ? { run } : {}), ...(tab ? { tab } : {}) };
+    return { page: 'hunts', opts: Object.keys(opts).length ? opts : undefined };
   }
 
   const page = SIMPLE_DESTINATIONS[route];

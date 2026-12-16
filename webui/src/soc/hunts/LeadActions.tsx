@@ -95,6 +95,11 @@ export interface LeadActionsProps {
   onChanged?: (patch: LeadPatch) => void;
   /** One overflow menu (the phone layout). */
   compact?: boolean;
+  /**
+   * Say under the actions why they are off in Demo mode. A report's cards leave it to the
+   * page's one Demo notice; the lead sheet, which covers that notice, says it.
+   */
+  demoReason?: boolean;
   className?: string;
 }
 
@@ -121,6 +126,7 @@ export function LeadActions({
   suppressionDays = 30,
   onChanged,
   compact = false,
+  demoReason = true,
   className,
 }: LeadActionsProps) {
   const grants = useLeadGrants();
@@ -302,7 +308,7 @@ export function LeadActions({
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
-        {demo ? (
+        {demo && demoReason ? (
           <p className="mt-1 text-xs text-muted-foreground">
             {DEMO_DISABLED_REASON}
           </p>
@@ -356,7 +362,7 @@ export function LeadActions({
           ))}
         </div>
       ) : null}
-      {demo ? (
+      {demo && demoReason ? (
         <p
           className="basis-full text-xs text-muted-foreground"
           data-testid="lead-actions-demo"

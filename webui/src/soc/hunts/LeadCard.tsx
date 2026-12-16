@@ -59,6 +59,8 @@ export interface LeadContext {
   suppressionDays?: number;
   /** The phone layout (actions in one menu, events as a list). */
   phone: boolean;
+  /** Repeat the Demo reason under the actions (the lead sheet; a report has the page's notice). */
+  demoReason?: boolean;
 }
 
 const ENTITY_KINDS_FOR_LOGS = new Set(['ip', 'user', 'host', 'domain', 'hash', 'url']);
@@ -120,7 +122,7 @@ function LeadEvents({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <span className="text-foreground">{count}</span>
         <Button type="button" size="sm" variant="outline" onClick={() => void load()} disabled={loading}>
-          {loading ? 'Reading the events' : refs.length > 1 ? `Show the ${Math.min(5, refs.length)} events` : 'Show the event'}
+          {loading ? 'Reading the events' : showLabel(refs.length, total)}
         </Button>
         {error ? <span className="text-critical-text">{error}</span> : null}
       </div>
@@ -165,6 +167,13 @@ function LeadEvents({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
       />
     </div>
   );
+}
+
+/** "Show the event", "Show the 2 events", or "Show 3 of them" when the report kept fewer. */
+export function showLabel(kept: number, total: number): string {
+  const n = Math.min(5, kept);
+  if (total > n) return `Show ${n} of them`;
+  return n === 1 ? 'Show the event' : `Show the ${n} events`;
 }
 
 function fmtMore(n: number): string {
@@ -272,7 +281,14 @@ export function LeadBody({ lead, ctx, onChanged, headingLevel = 3 }: { lead: Hun
         <Mark tone={leadStateTone(lead.state, lead.grade)} data-testid="lead-state">
           {leadStateText(lead, day)}
         </Mark>
-        <LeadActions lead={lead} demo={ctx.demo} suppressionDays={ctx.suppressionDays} onChanged={onChanged} compact={ctx.phone} />
+        <LeadActions
+          lead={lead}
+          demo={ctx.demo}
+          suppressionDays={ctx.suppressionDays}
+          onChanged={onChanged}
+          compact={ctx.phone}
+          demoReason={ctx.demoReason ?? false}
+        />
       </div>
     </div>
   );

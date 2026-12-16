@@ -11,6 +11,7 @@ import type { Explanation, ExplanationInput, ExplanationStep } from '@/lib/expla
 import type {
   HuntLeadScore,
   HuntMethodMetrics,
+  HuntMetrics,
   HuntPlanReads,
   HuntRandomReview,
   HuntReadsUsed,
@@ -148,6 +149,65 @@ export function explainPrecision(m: HuntMethodMetrics | undefined): Explanation 
       'Only leads graded as part of the review sample count; a lead graded by choice is counted apart.',
       '"Not enough information" is left out of the ratio.',
     ],
+  };
+}
+
+/** The runs of the last 90 days (the month documents the metrics read). */
+export function explainRuns(m: HuntMetrics): Explanation {
+  const runs = m.runs ?? 0;
+  const missed = m.missed_days ?? 0;
+  const days = m.window_days ?? 90;
+  return {
+    metric: 'hunt_runs',
+    title: 'Runs',
+    value: runs,
+    display: fmtNumber(runs),
+    summary: `${plural(runs, 'run')} of the daily event review in the last ${days} days, and ${plural(missed, 'day')} it missed.`,
+    formula: 'runs = scheduled and manual runs that ended (succeeded, partial or failed) in the window',
+    inputs: [input('runs', 'Runs that ended', fmtNumber(runs)), input('missed', 'Days missed', fmtNumber(missed)), input('window', 'Window', `${days} days`)],
+    steps: [],
+    provenance: 'server_computed',
+    provenanceNote: 'Counted from the review\'s month documents, at most four of them.',
+    caveats: ['A missed day did not run, so it has no report; its reason is on the Reports tab and in the Schedule tab\'s history.'],
+  };
+}
+
+/** The leads of the last 90 days, and the new ones among them. */
+export function explainLeadCount(m: HuntMetrics): Explanation {
+  const leads = m.precision?.leads ?? 0;
+  const fresh = m.precision?.new_leads ?? 0;
+  const days = m.window_days ?? 90;
+  return {
+    metric: 'hunt_leads',
+    title: 'Leads',
+    value: leads,
+    display: fmtNumber(leads),
+    summary: `${plural(leads, 'lead')} in the last ${days} days, ${fmtNumber(fresh)} of them new on the day they were found.`,
+    formula: 'leads = the leads each report kept, added over the reports in the window',
+    inputs: [input('leads', 'Leads', fmtNumber(leads)), input('new', 'New on their day', fmtNumber(fresh)), input('seen', 'Seen in an earlier report', fmtNumber(Math.max(0, leads - fresh)))],
+    steps: [step('Seen before', `${leads} - ${fresh}`, fmtNumber(Math.max(0, leads - fresh)))],
+    provenance: 'server_computed',
+    provenanceNote: 'Counted from the review\'s month documents.',
+    caveats: ['A lead found again on a later day is counted on each day it was found.', 'A suppressed finding is not a lead and is not counted.'],
+  };
+}
+
+/** The data problems of the last 90 days (sources that could not be read and telemetry findings). */
+export function explainDataProblems(m: HuntMetrics): Explanation {
+  const problems = m.data_problems ?? 0;
+  const days = m.window_days ?? 90;
+  return {
+    metric: 'hunt_data_problems',
+    title: 'Data problems',
+    value: problems,
+    display: fmtNumber(problems),
+    summary: `${plural(problems, 'data problem')} in the last ${days} days: sources a run could not read and telemetry findings in the sampled events.`,
+    formula: 'data problems = sources a run skipped or could not read + telemetry findings, added over the runs',
+    inputs: [input('problems', 'Data problems', fmtNumber(problems)), input('suppressions', 'Active suppressions (not data problems)', fmtNumber(m.suppressions_active ?? 0))],
+    steps: [],
+    provenance: 'server_computed',
+    provenanceNote: 'Counted from the review\'s month documents; each report lists its own.',
+    caveats: ['A telemetry finding is read from the random review\'s sample, so a problem the sample missed is not counted.'],
   };
 }
 

@@ -7,6 +7,7 @@
  * answer carries it, and the ATT&CK techniques the hunts covered. In Demo mode, "Demo figures".
  */
 import * as React from 'react';
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 
 import { getHuntMetrics } from '@/lib/api-hunts';
 import { cn } from '@/lib/cn';
@@ -15,14 +16,14 @@ import type { HuntMethodMetrics, HuntMetrics, HuntReportSummary } from '@/lib/ty
 import { Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
-import { DemoNotice } from '@/soc/components/DemoNotice';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
 import { LoadError } from '@/soc/components/LoadError';
+import { token } from '@/soc/components/palette';
 import { Badge } from '@/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
-import { PRECISION_MIN_GRADED, explainPrecision } from './explain';
+import { PRECISION_MIN_GRADED, explainDataProblems, explainLeadCount, explainPrecision, explainRuns } from './explain';
 import { writeErrorText } from './parts';
 import { GRADE_WORDS, SLOT_NAMES, SLOT_OUTCOME_WORDS, methodWord, plural, reviewDay, shortWeekday } from './text';
 
@@ -78,7 +79,12 @@ export function MetricsTab({ reports, library }: MetricsTabProps) {
   const cost = !metrics.cost_withheld && metrics.cost_per_run ? metrics.cost_per_run : null;
   return (
     <div className="space-y-4" data-testid="hunt-metrics">
-      {metrics.demo ? <DemoNotice>Demo figures: computed from the Demo reports and their graded leads.</DemoNotice> : null}
+      {/* The page's one Demo notice is above the tabs; this says where these figures come from. */}
+      {metrics.demo ? (
+        <p className="text-sm text-muted-foreground" data-testid="hunt-metrics-demo">
+          Demo figures: computed from the Demo reports and their graded leads.
+        </p>
+      ) : null}
       <KpiStrip label="Daily event review, last 90 days">
         <KpiTile
           label="Lead precision"
@@ -90,9 +96,24 @@ export function MetricsTab({ reports, library }: MetricsTabProps) {
           }
           explain={overallExplain ? (numeral) => <ExplainTrigger explanation={overallExplain}>{numeral}</ExplainTrigger> : undefined}
         />
-        <KpiTile label="Runs" value={fmtNumber(metrics.runs ?? 0)} context={`${plural(metrics.missed_days ?? 0, 'missed day')}`} />
-        <KpiTile label="Leads" value={fmtNumber(overall?.leads ?? 0)} context={`${fmtNumber(overall?.new_leads ?? 0)} new`} />
-        <KpiTile label="Data problems" value={fmtNumber(metrics.data_problems ?? 0)} context={`${plural(metrics.suppressions_active ?? 0, 'active suppression')}`} />
+        <KpiTile
+          label="Runs"
+          value={fmtNumber(metrics.runs ?? 0)}
+          context={`${plural(metrics.missed_days ?? 0, 'missed day')}`}
+          explain={(numeral) => <ExplainTrigger explanation={explainRuns(metrics)}>{numeral}</ExplainTrigger>}
+        />
+        <KpiTile
+          label="Leads"
+          value={fmtNumber(overall?.leads ?? 0)}
+          context={`${fmtNumber(overall?.new_leads ?? 0)} new`}
+          explain={(numeral) => <ExplainTrigger explanation={explainLeadCount(metrics)}>{numeral}</ExplainTrigger>}
+        />
+        <KpiTile
+          label="Data problems"
+          value={fmtNumber(metrics.data_problems ?? 0)}
+          context={`${plural(metrics.suppressions_active ?? 0, 'active suppression')}`}
+          explain={(numeral) => <ExplainTrigger explanation={explainDataProblems(metrics)}>{numeral}</ExplainTrigger>}
+        />
       </KpiStrip>
       {typeof overall?.precision !== 'number' ? (
         <p className="text-sm text-muted-foreground" data-testid="hunt-precision-wait">
@@ -132,7 +153,7 @@ export function MetricsTab({ reports, library }: MetricsTabProps) {
                     <TableCell className="text-right tabular-nums">{fmtNumber(m.benign ?? 0)}</TableCell>
                     <TableCell className={cn(typeof m.precision !== 'number' && 'text-muted-foreground')}>
                       <ExplainTrigger explanation={ex}>
-                        <span>{typeof m.precision === 'number' ? pct(m.precision) : `${m.graded_sample ?? 0} of ${PRECISION_MIN_GRADED}`}</span>
+                        <span>{typeof m.precision === 'number' ? pct(m.precision) : `${m.graded_sample ?? 0} of ${PRECISION_MIN_GRADED} graded`}</span>
                       </ExplainTrigger>
                     </TableCell>
                     <TableCell className="text-right tabular-nums">{fmtNumber(m.promoted ?? 0)}</TableCell>
@@ -198,38 +219,54 @@ export function MetricsTab({ reports, library }: MetricsTabProps) {
   );
 }
 
-/** Leads and new leads per reviewed date, from the reports index (scheduled and Demo runs). */
-function LeadsPerDay({ reports }: { reports: HuntReportSummary[] }) {
-  const days = reports
+/** The bars of the leads chart: one per reviewed date, oldest first (pure, for the test). */
+export function leadsPerDayRows(reports: readonly HuntReportSummary[]): { date: string; label: string; seen: number; fresh: number; leads: number }[] {
+  return reports
     .filter((r) => r.kind !== 'manual' && r.state !== 'running')
     .slice(0, 30)
-    .reverse();
-  if (!days.length) return null;
-  const max = Math.max(1, ...days.map((d) => d.leads ?? 0));
+    .reverse()
+    .map((r) => {
+      const leads = r.leads ?? 0;
+      const fresh = Math.min(leads, r.new_leads ?? 0);
+      return { date: r.reviewed_date, label: `${shortWeekday(r.reviewed_date)} ${reviewDay(r.reviewed_date).replace(/ \d{4}$/, '')}`, seen: leads - fresh, fresh, leads };
+    });
+}
+
+function LeadsTooltip({ active, payload }: { active?: boolean; payload?: { payload?: { date: string; leads: number; fresh: number } }[] }) {
+  const row = active ? payload?.[0]?.payload : undefined;
+  if (!row) return null;
   return (
-    <Panel title="Leads per day" caption={`the last ${plural(days.length, 'report')}`} data-testid="hunt-leads-per-day">
-      <div className="flex h-32 items-end gap-1" aria-hidden="true">
-        {days.map((d) => {
-          const leads = d.leads ?? 0;
-          const fresh = Math.min(leads, d.new_leads ?? 0);
-          return (
-            <div key={d.run_id} className="flex h-full min-w-0 flex-1 flex-col justify-end" title={`${reviewDay(d.reviewed_date)}: ${plural(leads, 'lead')}, ${fresh} new`}>
-              <div className="rounded-t-sm bg-muted-foreground/30" style={{ height: `${((leads - fresh) / max) * 100}%` }} />
-              <div className={cn('bg-primary', leads - fresh === 0 && 'rounded-t-sm')} style={{ height: `${(fresh / max) * 100}%` }} />
-            </div>
-          );
-        })}
-      </div>
-      <div className="mt-1 flex justify-between text-xs text-muted-foreground" aria-hidden="true">
-        <span>{`${shortWeekday(days[0].reviewed_date)} ${reviewDay(days[0].reviewed_date)}`}</span>
-        <span>{`${shortWeekday(days[days.length - 1].reviewed_date)} ${reviewDay(days[days.length - 1].reviewed_date)}`}</span>
+    <div className="rounded-md border border-border bg-popover px-3 py-2 text-xs shadow-elev2">
+      <p className="font-medium text-foreground">{`${shortWeekday(row.date)} ${reviewDay(row.date)}`}</p>
+      <p className="text-muted-foreground">{`${plural(row.leads, 'lead')}, ${fmtNumber(row.fresh)} new`}</p>
+    </div>
+  );
+}
+
+/** Leads and new leads per reviewed date, from the reports index (scheduled and Demo runs). */
+function LeadsPerDay({ reports }: { reports: HuntReportSummary[] }) {
+  const rows = leadsPerDayRows(reports);
+  if (!rows.length) return null;
+  const zone = reports[0]?.zone ?? 'UTC';
+  return (
+    <Panel title="Leads per day" caption={`the last ${plural(rows.length, 'report')}, reviewed dates in ${zone}`} data-testid="hunt-leads-per-day">
+      <div role="img" aria-label={`Leads per reviewed date, the last ${plural(rows.length, 'report')}; the table below has the figures.`} className="h-44">
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="20%" maxBarSize={56}>
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} interval="preserveStartEnd" minTickGap={12} />
+            <YAxis allowDecimals={false} width={32} tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} />
+            <Tooltip content={<LeadsTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
+            <Bar dataKey="fresh" name="New" stackId="leads" fill={token('primary')} isAnimationActive={false} />
+            <Bar dataKey="seen" name="Seen before" stackId="leads" fill={token('muted-foreground', 0.35)} radius={[2, 2, 0, 0]} isAnimationActive={false} />
+          </BarChart>
+        </ResponsiveContainer>
       </div>
       <p className="mt-2 flex gap-4 text-xs text-muted-foreground" aria-hidden="true">
         <span className="inline-flex items-center gap-1.5">
           <span className="inline-block size-2.5 rounded-sm bg-primary" /> New
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block size-2.5 rounded-sm bg-muted-foreground/30" /> Seen before
+          <span className="inline-block size-2.5 rounded-sm bg-muted-foreground/35" /> Seen before
         </span>
       </p>
       <table className="sr-only">
@@ -242,11 +279,11 @@ function LeadsPerDay({ reports }: { reports: HuntReportSummary[] }) {
           </tr>
         </thead>
         <tbody>
-          {days.map((d) => (
-            <tr key={d.run_id}>
-              <td>{reviewDay(d.reviewed_date)}</td>
-              <td>{d.leads ?? 0}</td>
-              <td>{d.new_leads ?? 0}</td>
+          {rows.map((d) => (
+            <tr key={d.date}>
+              <td>{reviewDay(d.date)}</td>
+              <td>{d.leads}</td>
+              <td>{d.fresh}</td>
             </tr>
           ))}
         </tbody>

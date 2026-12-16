@@ -895,6 +895,7 @@ function LeadSheet({
         demo,
         suppressionDays,
         phone,
+        demoReason: true,
       }
     : null;
 
@@ -910,7 +911,7 @@ function LeadSheet({
         data-testid="hunt-lead-sheet"
       >
         <div className="space-y-4 p-5 sm:p-6">
-          <header className="min-w-0 space-y-1 pr-10">
+          <div className="min-w-0 space-y-1 pr-10">
             <SheetTitle className="break-words text-lg">
               {row ? `Lead on ${entityWords(row.entity, row.pair)}` : "Lead"}
             </SheetTitle>
@@ -919,7 +920,7 @@ function LeadSheet({
                 ? `From the review of ${weekdayDay(row.reviewed_date)}.`
                 : ""}
             </SheetDescription>
-          </header>
+          </div>
           <div>
             {error ? (
               <EmptyState

@@ -400,11 +400,17 @@ function When({
     <Panel title="When" data-testid="hunt-schedule-when">
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="hunt-time">Time</Label>
+          <Label htmlFor="hunt-time">Time (24 hour, HH:MM)</Label>
+          {/* A text field, not a time input: a time input shows the browser's 12 hour
+              clock in some locales, while the review, its reports and its notices all
+              name the time as HH:MM in its own zone. */}
           <Input
             id="hunt-time"
-            type="time"
-            lang="en-GB"
+            type="text"
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={5}
+            placeholder="06:00"
             value={s.local_time ?? "06:00"}
             disabled={disabled}
             onChange={(e) => setSchedule({ local_time: e.target.value })}

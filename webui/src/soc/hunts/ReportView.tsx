@@ -465,8 +465,8 @@ function RandomReview({ report, names }: { report: HuntReport; names: Record<str
             {names[sid] ?? sid}
             {review.seeds?.[sid] !== undefined ? `, seed ${review.seeds[sid]}` : ''}
           </p>
-          <div className="overflow-x-auto rounded-lg border border-border">
-            <Table className="text-sm">
+          <div className="rounded-lg border border-border">
+            <Table className="text-sm" scrollLabel={`Random review strata on ${names[sid] ?? sid}`}>
               <TableHeader>
                 <TableRow>
                   <TableHead>Feed</TableHead>
