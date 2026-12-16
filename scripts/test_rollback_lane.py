@@ -214,6 +214,7 @@ def _bare_lane() -> "lane.Lane":
     instance.feedback_baseline = -1
     instance.round16 = {}
     instance.round17 = {}
+    instance.round19 = {}
     return instance
 
 
@@ -533,9 +534,9 @@ class Round16PlantTests(unittest.TestCase):
         with self.assertRaises(lane.LaneFailure):
             lane.previous_defines(Path("/nonexistent/backend"), lane.DEFINES_RISK_INPUTS)
 
-    def test_the_pinned_release_defines_none_of_the_round16_fields(self) -> None:
-        """So the pinned scenario takes the documented-loss path: the case reads "not
-        recorded" and the lockout counter resets."""
+    def test_the_pinned_release_defines_every_round16_field(self) -> None:
+        """The pin is v0.2.0, which shipped Round 16, so the pinned scenario takes the keep
+        path: the recorded inputs, the rates and the lockout counter survive its save."""
         import subprocess
 
         pin = lane.load_pin()
@@ -547,9 +548,9 @@ class Round16PlantTests(unittest.TestCase):
             self.skipTest("the pinned release is not in this clone")
         with tempfile.TemporaryDirectory() as tmp:
             previous = _previous_backend(tmp, shown.stdout)
-            self.assertFalse(lane.previous_defines(previous, lane.DEFINES_RISK_INPUTS))
-            self.assertFalse(lane.previous_defines(previous, lane.DEFINES_MFA_LOCKOUT))
-            self.assertNotIn("input_rate_per_million", shown.stdout)
+            self.assertTrue(lane.previous_defines(previous, lane.DEFINES_RISK_INPUTS))
+            self.assertTrue(lane.previous_defines(previous, lane.DEFINES_MFA_LOCKOUT))
+            self.assertIn("input_rate_per_million", shown.stdout)
             self.assertIn("misc: dict[str, Any]", shown.stdout, "misc is a free dictionary in N-1")
 
     def test_release_n_serves_every_plant_back(self) -> None:
@@ -811,7 +812,7 @@ class Round17PlantTests(unittest.TestCase):
         order = ["triage", "investigate", "contain", "eradicate", "recover", "close"]
         self.assertEqual(phases, sorted(phases, key=order.index), "the added steps keep the phases in order")
 
-    def test_previous_defines_reads_the_named_module_and_the_pinned_release_keeps_nothing(self) -> None:
+    def test_previous_defines_reads_the_named_module_and_the_pinned_release_keeps_unknown_keys(self) -> None:
         import subprocess
 
         self.assertTrue(lane.previous_defines(lane.BACKEND, lane.DEFINES_GUIDANCE_SETTING, module="config.py"))
@@ -833,8 +834,8 @@ class Round17PlantTests(unittest.TestCase):
                 files["preferences_roundtrip.py"] = ""
             previous = _previous_files(tmp, files)
             self.assertFalse(lane.previous_defines(previous, lane.DEFINES_GUIDANCE_SETTING, module="config.py"))
-            self.assertFalse(lane.previous_keeps_unknown_preferences(previous),
-                             "the pinned release rewrites the preferences from its own schema")
+            self.assertTrue(lane.previous_keeps_unknown_preferences(previous),
+                            "the pinned release (v0.2.0) keeps unknown preference keys when it saves")
         with self.assertRaises(lane.LaneFailure):
             lane.previous_defines(Path("/nonexistent/backend"), lane.DEFINES_GUIDANCE_SETTING, module="config.py")
 
@@ -946,6 +947,238 @@ class Round17PlantTests(unittest.TestCase):
         self.assertLess(back.index("self.assert_round17_return(boot)"), back.index("self.stop(boot)"))
         self.assertIn("self.results.extend(round17)", back)
         self.assertNotIn("forward_contract", phase_n + previous + back)
+
+
+# --------------------------------------------------------------------------- #
+# Round 19 (REL-D16): the Event activity case fields, events_routing and a stored
+# Test connection report.
+# --------------------------------------------------------------------------- #
+_NOW_MS = 1_765_000_000_000
+
+
+def _events_case(*, kept: bool = True, comment: bool = False) -> dict:
+    """The Event activity case as N serves it: planted (``kept``) or after a rewrite by a
+    release that does not define the Round 19 fields (the validator lifts the count)."""
+    case = lane.events_case_doc(_NOW_MS)
+    if not kept:
+        for key in lane.EVENTS_FIELDS:
+            case.pop(key, None)
+        case.update({"member_count": lane.EVENTS_RETAINED, "member_event_millis": [],
+                     "member_floor_millis": 0, "origin_role": None, "routing": None})
+    case["comments"] = [{"author": "rollback-lane", "body": lane.EVENTS_COMMENT}] if comment else []
+    return case
+
+
+def _forwarding(*, kept: bool) -> dict:
+    return {
+        "gate": "unknown",
+        "origin_role": lane.EVENTS_ROLE if kept else None,
+        "recorded": {"gate": "no_signal", "mode": "signal"} if kept else None,
+    }
+
+
+def _round19_expected() -> dict:
+    case = lane.events_case_doc(_NOW_MS)
+    report = lane.source_test_report("2026-12-16T00:00:00+00:00")
+    stored = {"schema": 1, "source_test_store": "source_tests", "_rev": 1, "source_test_json": "{}"}
+    return {"fields": lane.events_fields(case), "keys": list(case["member_event_keys"]),
+            "report": report, "stored": stored}
+
+
+def _round19_responses(*, kept: bool, routing_kept: bool, comment: bool) -> dict:
+    expected = _round19_expected()
+    base = f"/api/cases/{lane.EVENTS_CASE_ID}"
+    routing = dict(lane.EVENTS_ROUTING_CHOICES if routing_kept else lane.EVENTS_ROUTING_DEFAULTS)
+    return {
+        ("GET", base): (200, _events_case(kept=kept, comment=comment)),
+        ("GET", f"{base}/forwarding"): (200, _forwarding(kept=kept)),
+        ("POST", f"{base}/comment"): (200, {"ok": True}),
+        ("GET", "/api/settings"): (200, {"prefs": {"events_routing": routing}}),
+        ("PUT", "/api/settings"): (200, {"ok": True}),
+        ("GET", f"/api/sources/{lane.SOURCE_TEST_SOURCE_ID}/test"): (200, expected["report"]),
+    }
+
+
+def _round19_lane(previous: Path | None = None, *, stored: object = None) -> "lane.Lane":
+    instance = _bare_lane()
+    instance.round19 = _round19_expected()
+    instance.previous_backend = previous or lane.BACKEND
+    document = instance.round19["stored"] if stored is None else stored
+
+    async def read() -> object:
+        return document
+
+    instance._stored_source_test = read  # type: ignore[method-assign]
+    return instance
+
+
+class Round19PlantTests(unittest.TestCase):
+    """REL-D16: N writes the Round 19 case fields, ``events_routing`` and a source test
+    report; N-1 reads the case and saves it; N reads what each rewrite left."""
+
+    def test_the_pin_is_v0_2_0_with_the_forward_contract(self) -> None:
+        pin = lane.load_pin()
+        self.assertEqual(pin.previous_release, "57eab67601ea04d8fe21932cca55c2799530f169")
+        self.assertTrue(pin.forward_contract)
+
+    def test_the_events_case_counts_more_members_than_it_keeps(self) -> None:
+        try:
+            with _Backend():
+                from app.models import Case
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        case = Case.model_validate(lane.events_case_doc(_NOW_MS))
+        self.assertEqual(case.member_count, lane.EVENTS_MEMBER_COUNT)
+        self.assertEqual(len(case.member_event_keys), lane.EVENTS_RETAINED)
+        self.assertGreater(lane.EVENTS_MEMBER_COUNT, lane.EVENTS_RETAINED)
+        self.assertEqual(case.origin_role, lane.EVENTS_ROLE)
+        self.assertIsNotNone(case.routing)
+        self.assertEqual(case.routing.gate, "no_signal")  # type: ignore[union-attr]
+        self.assertEqual(len(case.member_event_millis), lane.EVENTS_RETAINED)
+        # What a release that does not define the fields leaves: the validator holds the
+        # count up to the retained list, and the rest reads absent.
+        dropped = {k: v for k, v in lane.events_case_doc(_NOW_MS).items() if k not in lane.EVENTS_FIELDS}
+        older = Case.model_validate(dropped)
+        self.assertEqual(older.member_count, lane.EVENTS_RETAINED)
+        self.assertIsNone(older.origin_role)
+        self.assertIsNone(older.routing)
+
+    def test_the_source_test_plant_is_a_report_the_store_accepts(self) -> None:
+        try:
+            with _Backend():
+                from app.models_sources import SourceTestReport
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        report = SourceTestReport.model_validate(lane.source_test_report("2026-12-16T00:00:00+00:00"))
+        self.assertEqual(report.source_id, lane.SOURCE_TEST_SOURCE_ID)
+        self.assertEqual({c.id for c in report.checks}, {"C1", "C16"})
+
+    def test_the_routing_choices_are_ones_the_settings_route_accepts(self) -> None:
+        try:
+            with _Backend():
+                from app.config import EVENTS_ROUTING_INT_BOUNDS, EventsRoutingConfig
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        chosen = EventsRoutingConfig.model_validate(lane.EVENTS_ROUTING_CHOICES)
+        defaults = EventsRoutingConfig()
+        for key, value in lane.EVENTS_ROUTING_DEFAULTS.items():
+            self.assertEqual(getattr(defaults, key), value, key)
+            self.assertNotEqual(getattr(chosen, key), value, key)
+        low, high, _default = EVENTS_ROUTING_INT_BOUNDS["asset_cooldown_hours"]
+        self.assertTrue(low <= lane.EVENTS_ROUTING_CHOICES["asset_cooldown_hours"] <= high)
+
+    def test_release_n_serves_every_plant_back(self) -> None:
+        good = _round19_responses(kept=True, routing_kept=True, comment=False)
+        instance = _round19_lane()
+        boot = _FakeBoot("release-n", good)
+        instance.assert_events_case(boot, kept=True)  # type: ignore[arg-type]
+        instance.assert_events_routing(boot, kept=True)  # type: ignore[arg-type]
+        instance.assert_source_test(boot)  # type: ignore[arg-type]
+        base = f"/api/cases/{lane.EVENTS_CASE_ID}"
+        breaks = {
+            "the count fell to the list": (("GET", base), (200, _events_case(kept=False))),
+            "the recorded decision is gone": (("GET", f"{base}/forwarding"), (200, _forwarding(kept=False))),
+            "the routing choices are gone": (("GET", "/api/settings"), (200, {"prefs": {"events_routing": {}}})),
+            "the report reads differently": (
+                ("GET", f"/api/sources/{lane.SOURCE_TEST_SOURCE_ID}/test"), (200, {"overall": "ready"})),
+        }
+        for reason, (key, value) in breaks.items():
+            broken = dict(good)
+            broken[key] = value
+            with self.assertRaises(lane.LaneFailure, msg=reason):
+                probe = _FakeBoot("release-n", broken)
+                instance.assert_events_case(probe, kept=True)  # type: ignore[arg-type]
+                instance.assert_events_routing(probe, kept=True)  # type: ignore[arg-type]
+                instance.assert_source_test(probe)  # type: ignore[arg-type]
+        changed = _round19_lane(stored={"schema": 1, "_rev": 2})
+        with self.assertRaises(lane.LaneFailure, msg="the stored document must be byte-stable"):
+            changed.assert_source_test(_FakeBoot("release-n", good))  # type: ignore[arg-type]
+
+    def test_release_n_minus_1_reads_the_case_then_saves_it(self) -> None:
+        responses = _round19_responses(kept=True, routing_kept=True, comment=False)
+        boot = _FakeBoot("release-n-1", responses)
+        _round19_lane().round19_on_previous(boot)  # type: ignore[arg-type]
+        writes = [call for call in boot.calls if call[0] in ("POST", "PUT")]
+        self.assertEqual([call[:2] for call in writes], [("POST", f"/api/cases/{lane.EVENTS_CASE_ID}/comment")])
+        self.assertEqual(writes[0][2]["body"], lane.EVENTS_COMMENT)
+        broken = dict(responses)
+        broken[("GET", f"/api/cases/{lane.EVENTS_CASE_ID}")] = (404, {"detail": "Case not found"})
+        with self.assertRaises(lane.LaneFailure):
+            _round19_lane().round19_on_previous(_FakeBoot("release-n-1", broken))  # type: ignore[arg-type]
+
+    def test_release_n_again_after_an_n_minus_1_that_does_not_define_the_fields(self) -> None:
+        """v0.2.0 (the pin): the case fields are dropped and the count reads the retained
+        list; the routing choices survive because 0.2.0 keeps unknown preference keys."""
+        with tempfile.TemporaryDirectory() as tmp:
+            v020 = _previous_files(tmp, {"models.py": "class Case(BaseModel):\n", "config.py": "",
+                                         "preferences_roundtrip.py": ""})
+            good = _round19_responses(kept=False, routing_kept=True, comment=True)
+            lines = _round19_lane(v020).assert_round19_return(_FakeBoot("release-n-again", good))  # type: ignore[arg-type]
+            self.assertIn("member_count reads the retained list", lines[0])
+            self.assertIn("survived", lines[1])
+            self.assertIn("unchanged", lines[2])
+            base = f"/api/cases/{lane.EVENTS_CASE_ID}"
+            breaks = {
+                "the fields survived a rewrite that drops them": (("GET", base), (200, _events_case(kept=True, comment=True))),
+                "N-1's save is missing": (("GET", base), (200, _events_case(kept=False))),
+                "the forwarding read still names a decision": (("GET", f"{base}/forwarding"), (200, _forwarding(kept=True))),
+                "the routing choices were lost": (("GET", "/api/settings"), (200, {"prefs": {"events_routing": dict(lane.EVENTS_ROUTING_DEFAULTS)}})),
+            }
+            for reason, (key, value) in breaks.items():
+                broken = dict(good)
+                broken[key] = value
+                with self.assertRaises(lane.LaneFailure, msg=reason):
+                    _round19_lane(v020).assert_round19_return(_FakeBoot("release-n-again", broken))  # type: ignore[arg-type]
+            below = _events_case(kept=False, comment=True)
+            below["member_count"] = lane.EVENTS_RETAINED - 1
+            broken = dict(good)
+            broken[("GET", base)] = (200, below)
+            with self.assertRaises(lane.LaneFailure, msg="member_count never reads below the list"):
+                _round19_lane(v020).assert_round19_return(_FakeBoot("release-n-again", broken))  # type: ignore[arg-type]
+            older = _previous_files(tmp + "/older", {"models.py": "", "config.py": ""})
+            reset = _round19_responses(kept=False, routing_kept=False, comment=True)
+            lines = _round19_lane(older).assert_round19_return(_FakeBoot("release-n-again", reset))  # type: ignore[arg-type]
+            self.assertIn("reset events_routing", lines[1])
+
+    def test_release_n_again_requires_a_defining_n_minus_1_to_keep_every_field(self) -> None:
+        """The self-forward scenario (this checkout as N-1): nothing may be lost."""
+        kept = _round19_responses(kept=True, routing_kept=True, comment=True)
+        lines = _round19_lane().assert_round19_return(_FakeBoot("release-n-again", kept))  # type: ignore[arg-type]
+        self.assertIn("kept member_count", lines[0])
+        dropped = _round19_responses(kept=False, routing_kept=True, comment=True)
+        with self.assertRaises(lane.LaneFailure):
+            _round19_lane().assert_round19_return(_FakeBoot("release-n-again", dropped))  # type: ignore[arg-type]
+
+    def test_this_checkout_defines_the_round19_fields_and_the_pin_does_not(self) -> None:
+        import subprocess
+
+        self.assertTrue(lane.previous_defines(lane.BACKEND, lane.DEFINES_MEMBER_COUNT))
+        self.assertTrue(lane.previous_defines(lane.BACKEND, lane.DEFINES_EVENTS_ROUTING, module="config.py"))
+        pin = lane.load_pin()
+        shown = subprocess.run(
+            ["git", "-C", str(ROOT), "show", f"{pin.previous_release}:backend/app/models.py"],
+            capture_output=True, text=True,
+        )
+        if shown.returncode != 0:  # pragma: no cover - a shallow clone without the pin
+            self.skipTest("the pinned release is not in this clone")
+        self.assertNotIn(lane.DEFINES_MEMBER_COUNT, shown.stdout)
+
+    def test_each_phase_carries_the_round19_step_unconditionally(self) -> None:
+        import inspect
+
+        phase_n = inspect.getsource(lane.Lane.phase_n)
+        self.assertLess(phase_n.index("self.plant_round17(boot)"), phase_n.index("self.plant_round19(boot)"))
+        self.assertLess(phase_n.index("self.plant_round19(boot)"), phase_n.index("self.stop(boot)"))
+        previous = inspect.getsource(lane.Lane.phase_previous)
+        self.assertLess(previous.index("self.round19_on_previous(boot)"), previous.index("self.stop(boot)"))
+        back = inspect.getsource(lane.Lane.phase_return)
+        self.assertLess(back.index("self.assert_round19_return(boot)"), back.index("self.stop(boot)"))
+        self.assertIn("self.results.extend(round19)", back)
+        self.assertNotIn("forward_contract", phase_n + previous + back)
+        plant = inspect.getsource(lane.Lane._plant_round19)
+        self.assertIn("SqlCaseRepository(engine)", plant)
+        self.assertIn("source_test_store_for(SqlKVStore(engine)).put_report(", plant)
+        self.assertIn('{"events_routing": dict(EVENTS_ROUTING_CHOICES)}', inspect.getsource(lane.Lane.plant_round19))
 
 
 if __name__ == "__main__":
