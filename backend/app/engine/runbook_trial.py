@@ -751,7 +751,7 @@ def summary_of(trial: RunbookTrialMeta) -> RunbookTrialSummary:
         started_at=trial.started_at or None, started_by=trial.started_by or None,
         paired=int(trial.last_paired), reading=trial.last_reading,
         target_pairs=int(trial.settings.target_pairs), min_days=int(trial.settings.min_days),
-        origin=trial.origin, reading_at=trial.reading_at,
+        origin=trial.origin, reading_at=trial.reading_at, subject=trial.subject,
     )
 
 

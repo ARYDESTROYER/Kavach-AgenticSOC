@@ -8008,6 +8008,93 @@
         "title": "InvestigationsActive",
         "type": "object"
       },
+      "InvestigatorLogsComparison": {
+        "description": "``GET /api/investigator-logs/comparison``: whether the comparison can run, why not,\nand its trial view (the runbook trial view's shape, blinding and cost withholding\nincluded), ``None`` before any comparison ran or in Demo Mode.",
+        "properties": {
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "demo",
+                  "trials_off",
+                  "mode_is_v2"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "view": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookTrialView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "InvestigatorLogsComparison",
+        "type": "object"
+      },
+      "InvestigatorLogsComparisonStartBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the\n``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry\nrun. Unknown keys are refused.",
+        "properties": {
+          "max_cases_per_day": {
+            "default": 20,
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Max Cases Per Day",
+            "type": "integer"
+          },
+          "min_days": {
+            "default": 14,
+            "maximum": 90.0,
+            "minimum": 1.0,
+            "title": "Min Days",
+            "type": "integer"
+          },
+          "target_pairs": {
+            "default": 100,
+            "maximum": 2000.0,
+            "minimum": 30.0,
+            "title": "Target Pairs",
+            "type": "integer"
+          }
+        },
+        "title": "InvestigatorLogsComparisonStartBody",
+        "type": "object"
+      },
+      "InvestigatorLogsComparisonStopBody": {
+        "additionalProperties": false,
+        "description": "``POST /api/investigator-logs/comparison/stop``: an optional note (plain text).",
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "InvestigatorLogsComparisonStopBody",
+        "type": "object"
+      },
       "JobFailure": {
         "properties": {
           "item_ref": {
@@ -17754,7 +17841,8 @@
                   "stopped",
                   "sent_back",
                   "retired",
-                  "version_changed"
+                  "version_changed",
+                  "mode_changed"
                 ],
                 "type": "string"
               },
@@ -18094,7 +18182,8 @@
                   "stopped",
                   "sent_back",
                   "retired",
-                  "version_changed"
+                  "version_changed",
+                  "mode_changed"
                 ],
                 "type": "string"
               },
@@ -18215,6 +18304,15 @@
           "started_by": {
             "default": "",
             "title": "Started By",
+            "type": "string"
+          },
+          "subject": {
+            "default": "runbook",
+            "enum": [
+              "runbook",
+              "investigator_mode"
+            ],
+            "title": "Subject",
             "type": "string"
           },
           "trial_id": {
@@ -19007,7 +19105,8 @@
                   "headroom",
                   "reset",
                   "trial_ended",
-                  "demo_paused"
+                  "demo_paused",
+                  "guidance_unavailable"
                 ],
                 "type": "string"
               },
@@ -19731,6 +19830,15 @@
               }
             ],
             "title": "Started By"
+          },
+          "subject": {
+            "default": "runbook",
+            "enum": [
+              "runbook",
+              "investigator_mode"
+            ],
+            "title": "Subject",
+            "type": "string"
           },
           "target_pairs": {
             "anyOf": [
@@ -32784,6 +32892,103 @@
         "tags": [
           "investigations"
         ]
+      }
+    },
+    "/api/investigator-logs/comparison": {
+      "get": {
+        "description": "Whether the investigator log access comparison can run, and its view. ``available`` is\nfalse in Demo Mode (``demo``), with trials turned off (``trials_off``) and once\ninvestigations read all sources when no comparison ever ran (``mode_is_v2``). ``409\ninvestigator_logs_scope_unsupported`` under row-level data scope; ``503\ninvestigator_logs_comparison_unavailable`` when the trial store, its cases or the review\nledger cannot be read.",
+        "operationId": "get_comparison_api_investigator_logs_comparison_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigatorLogsComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Comparison"
+      }
+    },
+    "/api/investigator-logs/comparison/start": {
+      "post": {
+        "description": "Start the comparison: audit first (``investigator_logs.comparison_started``), then the\nstrict compare-and-set write of the trial (``subject`` ``investigator_mode``, outside the\n``max_active_trials`` count). Refusals write no row: ``409`` for Demo Mode, row-level data\nscope, trials off, investigations already reading all sources and a comparison already\nrunning; ``503`` when the trial store cannot be read; ``422`` (the field named) for a\nnumber out of range.",
+        "operationId": "start_comparison_api_investigator_logs_comparison_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigatorLogsComparisonStartBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigatorLogsComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Comparison"
+      }
+    },
+    "/api/investigator-logs/comparison/stop": {
+      "post": {
+        "description": "Stop the comparison with an optional note: audit first\n(``investigator_logs.comparison_stopped``, the final figures on the row when they can be\nread), then the end (``stopped``). ``409 investigator_logs_comparison_not_running`` when none\nruns; ``503`` when the trial store cannot be read.",
+        "operationId": "stop_comparison_api_investigator_logs_comparison_stop_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvestigatorLogsComparisonStopBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvestigatorLogsComparison"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stop Comparison"
       }
     },
     "/api/jobs": {

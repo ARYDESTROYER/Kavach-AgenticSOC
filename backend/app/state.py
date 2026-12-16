@@ -861,9 +861,34 @@ class AppState:
                 demo=False,
                 recipient_access=self._trial_recipient_access,
                 log_tool_context=self.tenant_log_tool_context,
+                # Round 20 (LOGS SPEC 5.9): the live settings (the mode comparison's end) and
+                # its notice recipient check.
+                prefs=lambda: self.prefs,
+                mode_recipient_access=self._mode_trial_recipient_access,
             ))
             self._real_trial_shadows = service
         return service
+
+    async def _mode_trial_recipient_access(self, username: str) -> str:
+        """Round 20 (LOGS SPEC 5.9): what ``username`` could read of the investigator log access
+        comparison now, for its Inbox notices: the checks of ``GET
+        /api/investigator-logs/comparison`` (``settings:read`` and ``cases:read``, then
+        row-level data scope), in that order, as :meth:`_trial_recipient_access` reads them.
+        Answers ``reads``, ``no_access`` or ``scoped``; raises when the account or its grants
+        cannot be read (the notice then waits for the next read)."""
+        from .api.deps import access_view_for
+        from .api.routes import _object_scoped_for
+
+        auth = self.auth
+        if not auth.is_enabled:
+            return "reads"
+        user = auth.principal(username)
+        if user is None:
+            return "no_access"
+        view = await access_view_for(self, user)
+        if not (view.allows("settings", "read") and view.allows("cases", "read")):
+            return "no_access"
+        return "scoped" if _object_scoped_for(self, user) else "reads"
 
     async def _trial_recipient_access(self, username: str, has_public_version: bool) -> str:
         """What ``username`` could read of a runbook trial now, for the trial's Inbox

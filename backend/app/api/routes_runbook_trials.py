@@ -192,7 +192,9 @@ async def trial_summaries(state: AppState) -> dict[str, RunbookTrialSummary]:
     each running trial, at most ``max_active_trials``), after the self-healing end."""
     out: dict[str, RunbookTrialSummary] = {}
     try:
-        trials = await state.runbook_trials.active_trials()
+        # Round 20 (LOGS SPEC 4.13): the investigator log access comparison is a setting's
+        # evidence, never a runbook's chip.
+        trials = await state.runbook_trials.runbook_trials_running()
     except Exception as exc:  # noqa: BLE001 - the chips degrade alone
         logger.warning("runbook trials not read for the library: %s", exc)
         return out
@@ -718,7 +720,10 @@ async def build_overview(state: AppState, viewer: Any, *, include_cost: bool) ->
     await trial_summaries(state)  # the self-healing end of the running trials
     active = await state.runbook_trials._index()  # noqa: SLF001 - the store's own hint
     recent = await _recent_index(state, now)
-    ids = sorted(set(active) | set(recent))
+    # Round 20 (LOGS SPEC 4.13): the investigator log access comparison is never listed here.
+    from ..constants import INVESTIGATOR_MODE_TRIAL_ID
+
+    ids = sorted((set(active) | set(recent)) - {INVESTIGATOR_MODE_TRIAL_ID})
     docs = await _read_trial_docs(state, ids)
     snap = await catalog.snapshot(_library(state))
     cutoff = now - timedelta(days=RT.TRIAL_RECENT_DAYS)
@@ -736,6 +741,8 @@ async def build_overview(state: AppState, viewer: Any, *, include_cost: bool) ->
             continue
         metas = ([doc.current] if doc.current is not None else []) + list(doc.history)
         for meta in metas:
+            if meta.subject != "runbook":
+                continue
             item = RunbookTrialListItem(
                 runbook_id=runbook_id, title=row.title or runbook_id, origin=row.origin,
                 trial_id=meta.trial_id, version=meta.version, trial_origin=meta.origin,
@@ -850,7 +857,8 @@ _FILTER_MAX_CHARS = {"rule": 256, "day": 10, "incumbent": 16, "severity": 16, "s
                      "normal_action": 8, "trial_action": 8, "verdict_cell": 40, "sort": 8}
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _EXCLUSIONS = ("policy_drift", "trial_lost_match", "lost_on_restart", "failed", "timeout", "budget",
-               "kill_switch", "spend_cap", "headroom", "reset", "trial_ended", "demo_paused")
+               "kill_switch", "spend_cap", "headroom", "reset", "trial_ended", "demo_paused",
+               "guidance_unavailable")
 _VERDICT_KEYS = ("FALSE_POSITIVE", "TRUE_POSITIVE", "NEEDS_HUMAN", "none")
 
 
@@ -1156,7 +1164,7 @@ async def get_trial_preview(
         live_version=live_version, meanwhile_options=options,
     )
     try:
-        out.active_trials = len(await state.runbook_trials.active_trials())
+        out.active_trials = len(await state.runbook_trials.runbook_trials_running())
     except Exception:  # noqa: BLE001
         out.active_trials = 0
     if subject is None or viewer.scoped:
@@ -1307,7 +1315,7 @@ async def start_trial(
         raise _http(409, RT.TRIAL_STATE_CODE, "This runbook already has a trial running.")
     config = prefs.runbooks.trial
     try:
-        running = len(await state.runbook_trials.active_trials())
+        running = len(await state.runbook_trials.runbook_trials_running())
     except Exception as exc:  # noqa: BLE001
         raise _http(503, "runbook_trial_unavailable", "The trial store could not be read right now.") from exc
     if running >= int(config.max_active_trials):
@@ -1526,7 +1534,7 @@ async def return_to_trial(
         raise _http(422, RT.TRIAL_INELIGIBLE_CODE, eligibility.message, reason=eligibility.reason)
     config = prefs.runbooks.trial
     try:
-        running = len(await state.runbook_trials.active_trials())
+        running = len(await state.runbook_trials.runbook_trials_running())
     except Exception as exc:  # noqa: BLE001                                 # 14
         raise _http(503, "runbook_trial_unavailable", "The trial store could not be read right now.") from exc
     if running >= int(config.max_active_trials):                             # 13

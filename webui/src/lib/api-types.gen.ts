@@ -3462,6 +3462,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/investigator-logs/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description Whether the investigator log access comparison can run, and its view. ``available`` is
+         *     false in Demo Mode (``demo``), with trials turned off (``trials_off``) and once
+         *     investigations read all sources when no comparison ever ran (``mode_is_v2``). ``409
+         *     investigator_logs_scope_unsupported`` under row-level data scope; ``503
+         *     investigator_logs_comparison_unavailable`` when the trial store, its cases or the review
+         *     ledger cannot be read.
+         */
+        get: operations["get_comparison_api_investigator_logs_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Comparison
+         * @description Start the comparison: audit first (``investigator_logs.comparison_started``), then the
+         *     strict compare-and-set write of the trial (``subject`` ``investigator_mode``, outside the
+         *     ``max_active_trials`` count). Refusals write no row: ``409`` for Demo Mode, row-level data
+         *     scope, trials off, investigations already reading all sources and a comparison already
+         *     running; ``503`` when the trial store cannot be read; ``422`` (the field named) for a
+         *     number out of range.
+         */
+        post: operations["start_comparison_api_investigator_logs_comparison_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Comparison
+         * @description Stop the comparison with an optional note: audit first
+         *     (``investigator_logs.comparison_stopped``, the final figures on the row when they can be
+         *     read), then the end (``stopped``). ``409 investigator_logs_comparison_not_running`` when none
+         *     runs; ``503`` when the trial store cannot be read.
+         */
+        post: operations["stop_comparison_api_investigator_logs_comparison_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs": {
         parameters: {
             query?: never;
@@ -12059,6 +12132,53 @@ export interface components {
             recent?: components["schemas"]["InvestigationView"][];
             slots?: components["schemas"]["InvestigationSlots"];
         };
+        /**
+         * InvestigatorLogsComparison
+         * @description ``GET /api/investigator-logs/comparison``: whether the comparison can run, why not,
+         *     and its trial view (the runbook trial view's shape, blinding and cost withholding
+         *     included), ``None`` before any comparison ran or in Demo Mode.
+         */
+        InvestigatorLogsComparison: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Reason */
+            reason?: ("demo" | "trials_off" | "mode_is_v2") | null;
+            view?: components["schemas"]["RunbookTrialView"] | null;
+        };
+        /**
+         * InvestigatorLogsComparisonStartBody
+         * @description ``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the
+         *     ``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry
+         *     run. Unknown keys are refused.
+         */
+        InvestigatorLogsComparisonStartBody: {
+            /**
+             * Max Cases Per Day
+             * @default 20
+             */
+            max_cases_per_day: number;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * InvestigatorLogsComparisonStopBody
+         * @description ``POST /api/investigator-logs/comparison/stop``: an optional note (plain text).
+         */
+        InvestigatorLogsComparisonStopBody: {
+            /** Note */
+            note?: string | null;
+        };
         /** JobFailure */
         JobFailure: {
             /**
@@ -16873,7 +16993,7 @@ export interface components {
              */
             days_running: number;
             /** End Reason */
-            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed") | null;
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
             /** Ended At */
             ended_at?: string | null;
             /** Ended By */
@@ -17078,7 +17198,7 @@ export interface components {
             /** End Note */
             end_note?: string | null;
             /** End Reason */
-            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed") | null;
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
             /** Ended At */
             ended_at?: string | null;
             /** Ended By */
@@ -17116,6 +17236,12 @@ export interface components {
              * @default
              */
             started_by: string;
+            /**
+             * Subject
+             * @default runbook
+             * @enum {string}
+             */
+            subject: "runbook" | "investigator_mode";
             /** Trial Id */
             trial_id: string;
             /** Version */
@@ -17563,7 +17689,7 @@ export interface components {
              */
             excluded: boolean;
             /** Exclusion Reason */
-            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused") | null;
+            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused" | "guidance_unavailable") | null;
             /**
              * Incumbent Kind
              * @default none
@@ -17932,6 +18058,12 @@ export interface components {
             started_at?: string | null;
             /** Started By */
             started_by?: string | null;
+            /**
+             * Subject
+             * @default runbook
+             * @enum {string}
+             */
+            subject: "runbook" | "investigator_mode";
             /** Target Pairs */
             target_pairs?: number | null;
             /**
@@ -25240,6 +25372,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvestigationsActive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_comparison_api_investigator_logs_comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
+                };
+            };
+        };
+    };
+    start_comparison_api_investigator_logs_comparison_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigatorLogsComparisonStartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_comparison_api_investigator_logs_comparison_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigatorLogsComparisonStopBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
                 };
             };
             /** @description Validation Error */

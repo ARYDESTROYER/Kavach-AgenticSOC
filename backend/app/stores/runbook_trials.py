@@ -464,14 +464,24 @@ class RunbookTrialStore:
                 logger.warning("Runbook trial index repair skipped: %s", exc)
         return out
 
+    async def runbook_trials_running(self) -> list[RunbookTrialMeta]:
+        """Round 20 (LOGS SPEC 4.13): the running trials of runbooks only, the ones
+        ``runbooks.trial.max_active_trials`` counts (the investigator log access comparison,
+        subject ``investigator_mode``, is never counted)."""
+        return [m for m in await self.active_trials() if m.subject == "runbook"]
+
     async def start(self, meta: RunbookTrialMeta, *, max_active: int) -> TrialDoc:
         """Store ``meta`` as the runbook's current trial. Raises :class:`TrialStateError`
         when the runbook already has one that has not ended, and
-        :class:`TrialLimitError` when ``max_active`` trials are running."""
+        :class:`TrialLimitError` when ``max_active`` runbook trials are running. Round 20
+        (LOGS SPEC 4.13): only runbook trials count against ``max_active``, and the
+        investigator log access comparison (subject ``investigator_mode``) starts without
+        that count."""
         async with self.lock:
-            running = [m for m in await self.active_trials() if m.runbook_id != meta.runbook_id]
-            if len(running) >= int(max_active):
-                raise TrialLimitError(f"{len(running)} trials are already running.")
+            if meta.subject == "runbook":
+                running = [m for m in await self.runbook_trials_running() if m.runbook_id != meta.runbook_id]
+                if len(running) >= int(max_active):
+                    raise TrialLimitError(f"{len(running)} trials are already running.")
 
             def change(doc: TrialDoc) -> TrialDoc:
                 if doc.current is not None and doc.current.phase != "ended":

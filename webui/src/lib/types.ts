@@ -14,7 +14,7 @@
  * contract. Their names never repeat a name declared here (a test pins it).
  */
 import type { AuditExportJobParams } from './types-audit';
-import type { MatchExplanation, RunbookGuidanceStatus } from './types-runbooks';
+import type { MatchExplanation, RunbookGuidanceStatus, RunbookTrialView } from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
 // Auth (optional; the gate is a no-op when `enabled` is false).
@@ -2623,6 +2623,29 @@ export interface InvestigationReadsView {
   window?: Record<string, string> | null;
   sources_visible?: boolean;
   partial?: boolean;
+}
+
+/** Round 20 (LOGS SPEC 4.7): why the investigator log access comparison is unavailable. */
+export type InvestigatorLogsComparisonReason = 'demo' | 'trials_off' | 'mode_is_v2';
+
+/** `GET /api/investigator-logs/comparison` (and the start and stop answers): the runbook trial
+ * view's shape for the comparison (subject `investigator_mode`), null before any ran. */
+export interface InvestigatorLogsComparison {
+  available: boolean;
+  reason: InvestigatorLogsComparisonReason | null;
+  view: RunbookTrialView | null;
+}
+
+/** `POST /api/investigator-logs/comparison/start`. */
+export interface InvestigatorLogsComparisonStartBody {
+  target_pairs?: number;
+  min_days?: number;
+  max_cases_per_day?: number;
+}
+
+/** `POST /api/investigator-logs/comparison/stop`. */
+export interface InvestigatorLogsComparisonStopBody {
+  note?: string | null;
 }
 
 /** Analyst feedback / grading attached to a closed case (mirrors backend). */
