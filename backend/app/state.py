@@ -74,6 +74,13 @@ class _ChatTurnAwareMutationGate(MutationAdmissionGate):
             logger.warning("cancelling chat turns on reset failed (%s)", type(exc).__name__)
 
 
+def _limiter_health(source_id: str) -> dict:
+    """Round 20 (LOGS SPEC 4.4): one source's read limiter health entry (process-local)."""
+    from .engine.source_read_limiter import LIMITER
+
+    return LIMITER.health_entry(source_id)
+
+
 class AppState:
     def __init__(
         self,
@@ -4794,6 +4801,9 @@ class AppState:
                 "state": activity.get("state") or "ready",
                 "last_error": activity.get("last_error"),
                 "demo": True,
+                # Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source, as the real
+                # rows carry it (a simulator's memory reads take no permit, so it reads zeros).
+                "read_limiter": _limiter_health(sid),
             })
         return rows
 

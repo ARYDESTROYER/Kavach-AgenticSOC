@@ -172,6 +172,7 @@ from app.es.fake import InMemoryESClient  # noqa: E402
 
 from tests.investigator_logs_support import (  # noqa: E402
     IP,
+    Audit,
     FakeState,
     Sent,
     budget,
@@ -601,3 +602,56 @@ async def test_a_call_with_no_time_left_reads_nothing() -> None:
     out = await run.run_log_tool("search_logs", {"entity": IP, "source_id": "s1"})
     assert out.error == IL.TIME_UP and not sent.bodies
     await asyncio.sleep(0)
+
+
+# -- Lead mode (LOGS 4.12, HUNT REV-08) ---------------------------------------- #
+def _lead_options(entities, cap: int = 3) -> IL.LogAccessOptions:
+    from app.constants import READ_CLASS_REVIEW
+
+    return IL.LogAccessOptions(cap=cap, max_window="30d", opening="entity_only", opening_entities=tuple(entities),
+                               actor="daily_event_review", actor_type="service", on_behalf_of="owner",
+                               surface="hunt", read_class=READ_CLASS_REVIEW)
+
+
+async def test_lead_mode_reads_its_entities_as_the_review_on_behalf_of_its_owner() -> None:
+    state, sources, _clients = two_source_state()
+    audit = Audit()
+    opts = _lead_options([("ip", IP), ("host", "fw01")], cap=6)
+    run = await IL.build_log_access_run(IL.tenant_log_tool_context_factory(state), cluster([member("a0")]),
+                                        prefs_for(sources), case_id=None, audit=audit, options=opts,
+                                        budget=budget())
+    await run.opening_read()
+    rows = audit.pre_send()
+    # Half the cap (three reads), the entities taken in turn as primary entities.
+    assert len({r["tool_input"]["read_id"] for r in rows}) == 3
+    assert [r["tool_input"]["entity"]["value"] for r in rows][:2] == [IP, "fw01"]
+    for row in rows:
+        assert row["actor"] == "daily_event_review" and row["actor_type"] == "service"
+        assert row["surface"] == "hunt" and row["tool_input"]["read_class"] == "review"
+        assert row["tool_input"]["on_behalf_of"] == "owner"
+    (opening,) = audit.tool_calls()
+    assert opening["tool_name"] == "opening_read" and opening["actor"] == "daily_event_review"
+
+
+async def test_investigate_takes_a_lead_run_whatever_the_mode(app_state, mock_provider) -> None:
+    """``Investigator.investigate(..., logs=run)`` runs the v2 tools even when
+    ``investigator_logs.mode`` is v1 (HUNT-D18)."""
+    from app.agents.prompts import INVESTIGATOR_V2_LOG_SECTION
+
+    from tests.investigator_logs_support import final
+
+    state, sources, _clients = two_source_state()
+    prefs = app_state.prefs
+    assert prefs.investigator_logs.mode == "v1"
+    run = await IL.build_log_access_run(IL.tenant_log_tool_context_factory(state), cluster([member("a0")]),
+                                        prefs_for(sources, mode="v1"), case_id=None, audit=Audit(),
+                                        options=_lead_options([("ip", IP)]), budget=budget())
+    investigator, _enrich = app_state.pipeline._build_investigator(prefs)
+    mock_provider.push("investigator", final("NEEDS_HUMAN", 0.4, []))
+    mock_provider.push("formatter", json.dumps({"verdict": "NEEDS_HUMAN", "confidence": 0.4, "evidence": [],
+                                                "mitre": [], "recommended_action": "review"}))
+    before = len(mock_provider.calls)
+    verdict, _cost = await investigator.investigate(cluster([member("a0")]), None, None, prefs, budget(),
+                                                    surface="hunt", logs=run)
+    system = next(c for c in mock_provider.calls[before:] if c["role"] == "investigator")["messages"][0]["content"]
+    assert INVESTIGATOR_V2_LOG_SECTION.splitlines()[0] in system and verdict.verdict.value == "NEEDS_HUMAN"
