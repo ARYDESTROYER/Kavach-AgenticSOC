@@ -12,7 +12,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from app.config import HuntingWatchEntry, Secrets
+from app.config import HuntingConfig, HuntingWatchEntry, Secrets
 from app.engine import hunt_schedule as sched
 from app.engine.hunt_eval.corpus import SOURCE_IDS, build_corpus, load_corpus
 from app.es.fake import InMemoryESClient
@@ -43,10 +43,13 @@ async def make_state(seed: int = 0, *, watch: bool = True, sources: tuple[str, .
     state = AppState.create(secrets=Secrets(), es=InMemoryESClient(),
                             provider_overrides={"anthropic": mock, "openai": mock, "mock": mock})
     await state.startup(start_poller=False)
+    # The tests drive each job themselves (``claim_next`` then ``_execute``).
+    await state.job_runner.stop()
     prefs = state.prefs.model_copy(deep=True)
     prefs.setup_complete = True
     prefs.sources = list(stack.prefs.sources)
-    hunting = prefs.hunting.model_copy(update={"sources": list(sources), **(plan or {})})
+    hunting = HuntingConfig.model_validate({**prefs.hunting.model_dump(mode="json"), "sources": list(sources),
+                                             **(plan or {})})
     if watch:
         canary = next(c for c in corpus.canaries if c.kind == "watchlist_ip")
         hunting.watchlist = [HuntingWatchEntry(kind="ip", value=canary.entity[1], note="canary")]

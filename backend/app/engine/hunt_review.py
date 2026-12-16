@@ -193,6 +193,23 @@ def _hour_entry(extra: Mapping[str, Any] | None, ent: sc.EntityRef) -> Mapping[s
     return None
 
 
+def unseen_in_cut_history(row: SampledRow, inputs: ReviewInputs) -> bool:
+    """An event with a rarity field value the cut history read did not hold: "not seen in
+    the part of the history read", listed as a candidate and never a lead (HUNT-D8)."""
+    extra = inputs.rarity.get(row.source_id)
+    if not extra or extra.get("complete"):
+        return False
+    fields = extra.get("fields") if isinstance(extra.get("fields"), Mapping) else {}
+    for f in RARITY_FIELDS:
+        value = sc.text_of(sc.dotted(row.doc, f))
+        held = fields.get(f) if isinstance(fields, Mapping) else None
+        if value is not None and isinstance(held, Mapping):
+            counts = held.get("counts") if isinstance(held.get("counts"), Mapping) else {}
+            if int(counts.get(value, 0) or 0) == 0:
+                return True
+    return False
+
+
 def history_cut(row: SampledRow, inputs: ReviewInputs) -> bool:
     """Whether a history read this event's scoring needs was cut (HUNT-D8)."""
     rare = inputs.rarity.get(row.source_id)
@@ -265,12 +282,12 @@ def score_sample(rows: Sequence[SampledRow], inputs: ReviewInputs, *, seed: str)
     best: dict[tuple[str, str], sc.Finding] = {}
     for r in rows:
         score = score_row(r, inputs)
-        cut = history_cut(r, inputs)
-        if score.total >= sc.CANDIDATE_POINTS or (cut and score.total > 0):
+        unseen = unseen_in_cut_history(r, inputs)
+        if score.total >= sc.CANDIDATE_POINTS or unseen:
             out.candidates.append({
                 "ref": r.ref, "total": score.total,
                 "components": [{"name": c.name, "points": c.points} for c in score.components],
-                "note": "not_seen_in_history_read" if cut and not score.has("rarity") else None,
+                "note": "not_seen_in_history_read" if unseen else None,
             })
         ent = r.entity
         if ent is None or score.total <= 0:
@@ -403,5 +420,5 @@ __all__ = [
     "HOUR_ENTITIES", "INDICATOR_FIELDS", "LATE_DATA_MS", "MAX_FINDINGS", "MAX_SEQUENCE_USERS", "ReviewInputs",
     "ReviewOutcome", "SampledRow", "auth_users", "clock_and_lateness", "fill_drops", "fill_rates",
     "history_cut", "indicator_component", "rarity_values", "review_seed", "rows_of", "run_seed", "score_row",
-    "score_sample", "silent_feed", "strata_with_fill", "top_entities",
+    "score_sample", "silent_feed", "strata_with_fill", "top_entities", "unseen_in_cut_history",
 ]
