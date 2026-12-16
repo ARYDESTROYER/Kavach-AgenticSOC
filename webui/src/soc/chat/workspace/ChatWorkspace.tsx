@@ -530,6 +530,10 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   }, [intent]);
   const intentHere = !!intent && intent.key === epoch;
   const hasTurns = engine.items.length > 0;
+  // A selected thread whose transcript is not yet the engine's (its detail has arrived, the
+  // engine takes it a commit later) is still restoring: no start layout may show between
+  // the two, or the dock would glide up to a hero and back (measured in M1 (b)).
+  const hydrating = !caseScoped && !!activeId && engine.conversationId !== activeId && !hasTurns;
   // The composer has focus or holds a draft: a width change does not re-decide then.
   const [dockFocused, setDockFocused] = React.useState(false);
   const composerEngaged = dockFocused || engine.draft.trim().length > 0;
@@ -537,7 +541,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
     caseScoped,
     listResolved,
     hasTurns,
-    restoring: restoringOther || !!conv.threadError || (!caseScoped && conv.restoring && !hasTurns),
+    restoring: restoringOther || !!conv.threadError || (!caseScoped && conv.restoring && !hasTurns) || hydrating,
     sendPending: intentNow || (intentHere && !intent?.expired),
     hasHeader,
     width: geometry.conversationWidth,

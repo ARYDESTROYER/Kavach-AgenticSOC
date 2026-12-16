@@ -394,6 +394,23 @@ describe('the conversation section (A5)', () => {
     expect(screen.queryByTestId('chat-hero-spacer')).toBeNull();
   });
 
+  it('never shows a start layout between a thread\'s detail and the engine taking it (M1 (b))', async () => {
+    rows = [OLDER];
+    details = { [OLDER.id]: detailOf(OLDER) };
+    const seen: string[] = [];
+    const observer = new MutationObserver(() => {
+      const layout = document.querySelector('[data-chat-conversation]')?.getAttribute('data-layout');
+      if (layout && seen[seen.length - 1] !== layout) seen.push(layout);
+    });
+    observer.observe(document.body, { attributes: true, subtree: true, childList: true, attributeFilter: ['data-layout'] });
+    renderChat();
+    await screen.findByText('Brute force review answer');
+    observer.disconnect();
+    expect(seen).not.toContain('hero');
+    expect(seen).not.toContain('docked');
+    expect(seen[seen.length - 1]).toBe('conversation');
+  });
+
   it('keeps the dock the same node in the same place from the hero to a conversation (A6)', async () => {
     renderChat();
     await layoutIs('hero');
