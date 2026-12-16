@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "DELETE",
+    "path": "/api/hunts/reports",
+    "body": {
+      "confirm": "DELETE HUNT REPORTS"
+    }
+  },
+  "status": 409,
+  "body": {
+    "detail": {
+      "code": "hunt_demo_readonly",
+      "message": "Demo Mode is on. These reports are computed from the Demo events and cannot be changed."
+    }
+  }
+}

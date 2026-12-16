@@ -1,0 +1,29 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/hunts/plan/preview",
+    "body": {
+      "plan": {}
+    }
+  },
+  "status": 200,
+  "body": {
+    "plan_reads": {
+      "fits": true,
+      "cap": 60,
+      "reserved": {
+        "indicators": 0,
+        "first_seen": 0,
+        "rare": 0,
+        "random": 0
+      },
+      "per_source": {},
+      "library_remaining": 60,
+      "over_cap_slot": null,
+      "needed": 0,
+      "worst_case_minutes": 20.0,
+      "may_hit_time_limit": false
+    },
+    "readiness": []
+  }
+}

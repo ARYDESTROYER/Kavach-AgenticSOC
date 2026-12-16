@@ -1,0 +1,1510 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/reports/hunt-5f6fae835d6f"
+  },
+  "status": 200,
+  "seconds": 0.01,
+  "body": {
+    "schema": 1,
+    "run_id": "hunt-5f6fae835d6f",
+    "kind": "demo",
+    "reviewed_date": "2026-12-15",
+    "fire_date": "2026-12-16",
+    "zone": "UTC",
+    "window": {
+      "from": "2026-12-15T00:00:00Z",
+      "to": "2026-12-16T00:00:00Z",
+      "label": "2026-12-15 (UTC)"
+    },
+    "state": "succeeded",
+    "failure_code": null,
+    "owner": "Demo",
+    "started_at": "2026-12-16T06:00:04Z",
+    "finished_at": "2026-12-16T06:00:05.810000Z",
+    "sources": [
+      {
+        "source_id": "demo-elastic",
+        "name": "Elasticsearch (ECS logs)",
+        "mode": "native",
+        "feeds": [
+          {
+            "feed_id": "ecs-alerts",
+            "label": "Detections"
+          },
+          {
+            "feed_id": "ecs-logs",
+            "label": "ECS event logs"
+          }
+        ],
+        "read": true,
+        "skipped_reason": null,
+        "history_days_available": 13,
+        "last_test": null
+      }
+    ],
+    "plan": {
+      "reads_cap": 60,
+      "reserved": {
+        "first_seen": 2,
+        "indicators": 1,
+        "random": 4,
+        "rare": 1
+      },
+      "per_source": {
+        "demo-elastic": 8
+      }
+    },
+    "slots": [
+      {
+        "slot": 1,
+        "method": "Indicator sweep",
+        "hunt_id": null,
+        "hypothesis": {
+          "actor": "A known adversary or a confirmed incident.",
+          "behavior": "Activity of a known indicator.",
+          "location": "Every reviewed source.",
+          "evidence": "An indicator in any role field."
+        },
+        "outcome": "validated",
+        "not_run_reason": null,
+        "missing_fields": [],
+        "reads": 1,
+        "reads_reserved": 1,
+        "leads": 1,
+        "basis": "exact",
+        "cut_reads": 0,
+        "seconds": 0.09,
+        "sources_read": [
+          "demo-elastic"
+        ],
+        "sources_failed": []
+      },
+      {
+        "slot": 2,
+        "method": "First-seen pairs",
+        "hunt_id": null,
+        "hypothesis": {
+          "actor": "An account doing something new.",
+          "behavior": "A pair absent from the last 13 days.",
+          "location": "Sign-ins and hosts.",
+          "evidence": "Authentication and host events."
+        },
+        "outcome": "validated",
+        "not_run_reason": null,
+        "missing_fields": [],
+        "reads": 2,
+        "reads_reserved": 2,
+        "leads": 4,
+        "basis": "exact",
+        "cut_reads": 0,
+        "seconds": 1.2,
+        "sources_read": [
+          "demo-elastic"
+        ],
+        "sources_failed": []
+      },
+      {
+        "slot": 3,
+        "method": "Rare values",
+        "hunt_id": null,
+        "hypothesis": {
+          "actor": "A single host or user.",
+          "behavior": "A value almost no other host has.",
+          "location": "The rotating field (url.domain).",
+          "evidence": "The field's values in the window and the history."
+        },
+        "outcome": "invalidated",
+        "not_run_reason": null,
+        "missing_fields": [],
+        "reads": 1,
+        "reads_reserved": 1,
+        "leads": 0,
+        "basis": "exact",
+        "cut_reads": 0,
+        "seconds": 0.05,
+        "sources_read": [
+          "demo-elastic"
+        ],
+        "sources_failed": []
+      },
+      {
+        "slot": 4,
+        "method": "Random review",
+        "hunt_id": null,
+        "hypothesis": {
+          "actor": "Anyone.",
+          "behavior": "A sampled event that scores as unusual.",
+          "location": "Every stratum.",
+          "evidence": "The seeded sample and its scores."
+        },
+        "outcome": "validated",
+        "not_run_reason": null,
+        "missing_fields": [],
+        "reads": 4,
+        "reads_reserved": 4,
+        "leads": 5,
+        "basis": "exact",
+        "cut_reads": 0,
+        "seconds": 0.36,
+        "sources_read": [
+          "demo-elastic"
+        ],
+        "sources_failed": []
+      },
+      {
+        "slot": 5,
+        "method": "Repeated failures, then a successful sign-in",
+        "hunt_id": "hunt-auth-fail-then-success",
+        "hypothesis": {
+          "actor": "Attacker guessing or stuffing credentials",
+          "behavior": "At least five failed sign-ins, then a success, for one account from one source within 30 minutes",
+          "location": "Any sign-in surface",
+          "evidence": "Authentication events with source.ip, user.name and event.outcome"
+        },
+        "outcome": "invalidated",
+        "not_run_reason": null,
+        "missing_fields": [],
+        "reads": 1,
+        "reads_reserved": 1,
+        "leads": 0,
+        "basis": "exact",
+        "cut_reads": 0,
+        "seconds": 0.02,
+        "sources_read": [
+          "demo-elastic"
+        ],
+        "sources_failed": []
+      },
+      {
+        "slot": 6,
+        "method": "Password spraying from one source",
+        "hunt_id": "hunt-auth-spray",
+        "hypothesis": {
+          "actor": "External attacker",
+          "behavior": "Failed sign-ins from one source across several accounts",
+          "location": "Internet-facing sign-in: VPN, portal, remote desktop",
+          "evidence": "Authentication events with source.ip, user.name and event.outcome"
+        },
+        "outcome": "invalidated",
+        "not_run_reason": null,
+        "missing_fields": [],
+        "reads": 2,
+        "reads_reserved": 2,
+        "leads": 0,
+        "basis": "exact",
+        "cut_reads": 0,
+        "seconds": 0.04,
+        "sources_read": [
+          "demo-elastic"
+        ],
+        "sources_failed": []
+      }
+    ],
+    "leads": [
+      {
+        "lead_id": "hunt-5f6fae835d6f.5f473db0532b841a",
+        "lead_key": "5f473db0532b841a",
+        "methods": [
+          "random"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "njoshi",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "score": {
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This account had a pair not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            },
+            {
+              "name": "outside_hours",
+              "points": 10,
+              "detail": "No events for this entity at this hour of the week in 14 days."
+            }
+          ]
+        },
+        "new": false,
+        "earlier_reports": 1,
+        "first_report_date": "2026-12-11",
+        "labels": [],
+        "event_refs": [
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0079",
+            "at": "2026-12-15T03:22:40.121000Z"
+          }
+        ],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": true,
+        "ai_note": null,
+        "state": "graded",
+        "grade": "benign",
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.9c20db64bb5198cf",
+        "lead_key": "9c20db64bb5198cf",
+        "methods": [
+          "random"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "sgupta",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "score": {
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This account had a pair not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            },
+            {
+              "name": "outside_hours",
+              "points": 10,
+              "detail": "No events for this entity at this hour of the week in 14 days."
+            }
+          ]
+        },
+        "new": false,
+        "earlier_reports": 2,
+        "first_report_date": "2026-12-09",
+        "labels": [],
+        "event_refs": [
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0171",
+            "at": "2026-12-15T11:40:54.926000Z"
+          },
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0183",
+            "at": "2026-12-15T06:54:39.124000Z"
+          }
+        ],
+        "refs_dropped": 0,
+        "event_total": 2,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.7f6b6f2d81bd085c",
+        "lead_key": "7f6b6f2d81bd085c",
+        "methods": [
+          "random"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "pnair",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "score": {
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This account had a pair not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            },
+            {
+              "name": "outside_hours",
+              "points": 10,
+              "detail": "No events for this entity at this hour of the week in 14 days."
+            }
+          ]
+        },
+        "new": true,
+        "earlier_reports": 0,
+        "first_report_date": null,
+        "labels": [
+          "Entity has an open case"
+        ],
+        "event_refs": [
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0191",
+            "at": "2026-12-15T10:43:29.730000Z"
+          }
+        ],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.18399b5030c50737",
+        "lead_key": "18399b5030c50737",
+        "methods": [
+          "random"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "rmenon",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "score": {
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This account had a pair not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            },
+            {
+              "name": "outside_hours",
+              "points": 10,
+              "detail": "No events for this entity at this hour of the week in 14 days."
+            }
+          ]
+        },
+        "new": false,
+        "earlier_reports": 2,
+        "first_report_date": "2026-12-11",
+        "labels": [
+          "Entity has an open case"
+        ],
+        "event_refs": [
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0123",
+            "at": "2026-12-15T21:53:21.765000Z"
+          },
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0039",
+            "at": "2026-12-15T21:18:46.539000Z"
+          }
+        ],
+        "refs_dropped": 0,
+        "event_total": 2,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.1f9aea24cdce0998",
+        "lead_key": "1f9aea24cdce0998",
+        "methods": [
+          "random"
+        ],
+        "entity": {
+          "kind": "ip",
+          "value": "10.40.1.16",
+          "field": "source.ip",
+          "value_truncated": false
+        },
+        "pair": null,
+        "score": {
+          "total": 40,
+          "components": [
+            {
+              "name": "indicator",
+              "points": 40,
+              "detail": "It matches an indicator of case CASE-000029."
+            }
+          ]
+        },
+        "new": true,
+        "earlier_reports": 0,
+        "first_report_date": null,
+        "labels": [],
+        "event_refs": [
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3924",
+            "at": "2026-12-15T15:50:00.191000Z"
+          }
+        ],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": true,
+        "ai_note": null,
+        "state": "graded",
+        "grade": "benign",
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.ed23a831e48b5dbd",
+        "lead_key": "ed23a831e48b5dbd",
+        "methods": [
+          "indicators"
+        ],
+        "entity": {
+          "kind": "ip",
+          "value": "192.0.2.16",
+          "field": null,
+          "value_truncated": false
+        },
+        "pair": null,
+        "score": {
+          "total": 40,
+          "components": [
+            {
+              "name": "indicator",
+              "points": 40,
+              "detail": "It matches an indicator of case CASE-000029."
+            }
+          ]
+        },
+        "new": false,
+        "earlier_reports": 2,
+        "first_report_date": "2026-12-09",
+        "labels": [],
+        "event_refs": [
+          {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3924",
+            "at": "2026-12-15T15:50:00.191000Z"
+          }
+        ],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.80ff035045899338",
+        "lead_key": "80ff035045899338",
+        "methods": [
+          "first_seen"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "sgupta",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": {
+          "kind": "network",
+          "value": "10.20.1.0/24",
+          "field": "source.ip",
+          "value_truncated": false
+        },
+        "score": {
+          "total": 35,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This pair was not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            }
+          ]
+        },
+        "new": true,
+        "earlier_reports": 0,
+        "first_report_date": null,
+        "labels": [],
+        "event_refs": [],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": true,
+        "ai_note": null,
+        "state": "graded",
+        "grade": "benign",
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.31011c1a97494c68",
+        "lead_key": "31011c1a97494c68",
+        "methods": [
+          "first_seen"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "pnair",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": {
+          "kind": "network",
+          "value": "10.20.1.0/24",
+          "field": "source.ip",
+          "value_truncated": false
+        },
+        "score": {
+          "total": 35,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This pair was not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            }
+          ]
+        },
+        "new": true,
+        "earlier_reports": 0,
+        "first_report_date": null,
+        "labels": [
+          "Entity has an open case"
+        ],
+        "event_refs": [],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.abe562910149da8a",
+        "lead_key": "abe562910149da8a",
+        "methods": [
+          "first_seen"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "njoshi",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": {
+          "kind": "network",
+          "value": "10.80.0.0/24",
+          "field": "source.ip",
+          "value_truncated": false
+        },
+        "score": {
+          "total": 35,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This pair was not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            }
+          ]
+        },
+        "new": true,
+        "earlier_reports": 0,
+        "first_report_date": null,
+        "labels": [],
+        "event_refs": [],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.b1b21496bf672094",
+        "lead_key": "b1b21496bf672094",
+        "methods": [
+          "first_seen"
+        ],
+        "entity": {
+          "kind": "user",
+          "value": "rmenon",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": {
+          "kind": "network",
+          "value": "203.0.113.0/24",
+          "field": "source.ip",
+          "value_truncated": false
+        },
+        "score": {
+          "total": 35,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25,
+              "detail": "This pair was not seen in 13 days of history."
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10,
+              "detail": "The new pair is a successful sign-in."
+            }
+          ]
+        },
+        "new": true,
+        "earlier_reports": 0,
+        "first_report_date": null,
+        "labels": [
+          "Entity has an open case"
+        ],
+        "event_refs": [],
+        "refs_dropped": 0,
+        "event_total": 1,
+        "event_total_basis": "exact",
+        "record_kind": "event",
+        "review_sample": false,
+        "ai_note": null,
+        "state": "open",
+        "grade": null,
+        "case_id": null,
+        "case_number": null
+      }
+    ],
+    "queries": [
+      {
+        "slot": 1,
+        "source_id": "demo-elastic",
+        "language": "dsl",
+        "text": "{\"aggs\":{\"values\":{\"aggs\":{\"newest\":{\"top_hits\":{\"_source\":{\"includes\":[\"@timestamp\",\"source.ip\",\"destination.ip\",\"destination.port\",\"user.name\",\"host.name\",\"event.category\",\"event.action\",\"event.outcome\",\"event.dataset\",\"event.module\",\"process.name\",\"dns.question.name\",\"url.domain\",\"url.path\",\"user_agent.original\"]},\"size\":3,\"sort\":[{\"@timestamp\":\"desc\"}]}}},\"filters\":{\"filters\":{\"v0\":{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"term\":{\"source.ip\":\"192.0.2.150\"}},{\"term\":{\"destination.ip\":\"192.0.2.150\"}},{\"term\":{\"client.ip\":\"192.0.2.150\"}},{\"term\":{\"server.ip\":\"192.0.2.150\"}},{\"term\":{\"host.ip\":\"192.0.2.150\"}},{\"term\":{\"related.ip\":\"192.0.2.150\"}}]}},\"v1\":{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"term\":{\"source.ip\":\"203.0.113.93\"}},{\"term\":{\"destination.ip\":\"203.0.113.93\"}},{\"term\":{\"client.ip\":\"203.0.113.93\"}},{\"term\":{\"server.ip\":\"203.0.113.93\"}},{\"term\":{\"host.ip\":\"203.0.113.93\"}},{\"term\":{\"related.ip\":\"203.0.113.93\"}}]}},\"v10\":{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"term\":{\"source.ip\":\"192.0.2.95\"}},{\"term\":{\"destination.ip\":\"192.0.2.95\"}},{\"term\":{\"client.ip\":\"192.0.2.95\"}},{\"term\":{\"server.ip\":\"192.0.2.95\"}},{\"term\":{\"host.ip\":\"192.0.2.95\"}},{\"term\":{\"related.ip\":\"192.0.2.95\"}}]}},\"v11\":{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"term\":{\"source.ip\":\"203.0.113.42\"}},{\"term\":{\"destination.ip\":\"203.0.113.42\"}},{\"term\":{\"client.ip\":\"203.0.113.42\"}},{\"term\":{\"server.ip\":\"203.0.113.42\"}},{\"term\":{\"host.ip\":\"203.0.113.42\"}},{\"term\":{\"related.ip\":\"203.0.113.42\"}}]}},\"v12\":{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"term\":{\"source.ip\":\"203.0.113.168\"}},{\"term\":{\"destination.ip\":\"203.0.113.168\"}},{\"term\":{\"client.ip\":\"203.0.113.168\"}},{\"term\":{\"server.ip\":\"203.0.113.168\"}},{\"term\":{\"host.ip\":\"203.0.113.168\"}},{\"term\":{\"related.ip\":\"203.0.113.168\"}}]}},\"v13\":{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"term\":{\"source.ip\":\"192.0.2.220\"}},{\"term\":{\"destination.ip\":\"192.0.2.220\"}},{\"term\":{\"client.ip\":\"192.0.2.220\"}},{\"term\":{\"server.ip\":\"192.0.2.220\"}},{\"term\":{\"host.ip\":\"192.0.2.220\"}},{\"term\":{\"relat",
+        "truncated": true,
+        "grammar": null,
+        "first_read_id": "h-3a102bdc384d",
+        "read_ids": [
+          "h-3a102bdc384d"
+        ],
+        "reads": 1
+      },
+      {
+        "slot": 2,
+        "source_id": "demo-elastic",
+        "language": "dsl",
+        "text": "{\"aggs\":{\"keys\":{\"aggs\":{\"first\":{\"min\":{\"field\":\"@timestamp\"}},\"last\":{\"max\":{\"field\":\"@timestamp\"}}},\"composite\":{\"size\":1000,\"sources\":[{\"k0\":{\"terms\":{\"field\":\"user.name\"}}},{\"k1\":{\"terms\":{\"field\":\"source.ip\"}}}]}}},\"query\":{\"bool\":{\"filter\":[{\"range\":{\"@timestamp\":{\"format\":\"epoch_millis\",\"gte\":1797292800000,\"lt\":1797379200000}}},{\"terms\":{\"_index\":[\"logs-demo-ecs-2026.12.15\",\"logs-demo-ecs-2026.12.11\",\"logs-demo-ecs-2026.12.12\",\"logs-demo-ecs-2026.12.14\",\"logs-demo-ecs-2026.12.10\",\"logs-demo-ecs-2026.12.16\",\"logs-demo-ecs-2026.12.13\",\"logs-demo-ecs-2026.12.09\",\"logs-demo-ecs-events-2026.12.02\",\"logs-demo-ecs-events-2026.12.03\",\"logs-demo-ecs-events-2026.12.04\",\"logs-demo-ecs-events-2026.12.05\",\"logs-demo-ecs-events-2026.12.06\",\"logs-demo-ecs-events-2026.12.07\",\"logs-demo-ecs-events-2026.12.08\",\"logs-demo-ecs-events-2026.12.09\",\"logs-demo-ecs-events-2026.12.10\",\"logs-demo-ecs-events-2026.12.11\",\"logs-demo-ecs-events-2026.12.12\",\"logs-demo-ecs-events-2026.12.13\",\"logs-demo-ecs-events-2026.12.14\",\"logs-demo-ecs-events-2026.12.15\",\"logs-demo-ecs-events-2026.12.16\"]}},{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"success\"}}]}}],\"must_not\":[{\"terms\":{\"event.kind\":[\"alert\",\"signal\"]}}]}},\"size\":0,\"timeout\":\"19899ms\",\"track_total_hits\":true}",
+        "truncated": false,
+        "grammar": "event.category:authentication AND event.outcome:success",
+        "first_read_id": "h-e7fa4ef01ae4",
+        "read_ids": [
+          "h-e7fa4ef01ae4",
+          "h-f0fae2099d45"
+        ],
+        "reads": 2
+      },
+      {
+        "slot": 3,
+        "source_id": "demo-elastic",
+        "language": "dsl",
+        "text": "{\"aggs\":{\"keys\":{\"aggs\":{\"first\":{\"min\":{\"field\":\"@timestamp\"}},\"hosts\":{\"cardinality\":{\"field\":\"host.name\",\"precision_threshold\":3000}},\"last\":{\"max\":{\"field\":\"@timestamp\"}}},\"composite\":{\"size\":1000,\"sources\":[{\"k0\":{\"terms\":{\"field\":\"url.domain\"}}}]}}},\"query\":{\"bool\":{\"filter\":[{\"range\":{\"@timestamp\":{\"format\":\"epoch_millis\",\"gte\":1797292800000,\"lt\":1797379200000}}},{\"terms\":{\"_index\":[\"logs-demo-ecs-2026.12.15\",\"logs-demo-ecs-2026.12.11\",\"logs-demo-ecs-2026.12.12\",\"logs-demo-ecs-2026.12.14\",\"logs-demo-ecs-2026.12.10\",\"logs-demo-ecs-2026.12.16\",\"logs-demo-ecs-2026.12.13\",\"logs-demo-ecs-2026.12.09\",\"logs-demo-ecs-events-2026.12.02\",\"logs-demo-ecs-events-2026.12.03\",\"logs-demo-ecs-events-2026.12.04\",\"logs-demo-ecs-events-2026.12.05\",\"logs-demo-ecs-events-2026.12.06\",\"logs-demo-ecs-events-2026.12.07\",\"logs-demo-ecs-events-2026.12.08\",\"logs-demo-ecs-events-2026.12.09\",\"logs-demo-ecs-events-2026.12.10\",\"logs-demo-ecs-events-2026.12.11\",\"logs-demo-ecs-events-2026.12.12\",\"logs-demo-ecs-events-2026.12.13\",\"logs-demo-ecs-events-2026.12.14\",\"logs-demo-ecs-events-2026.12.15\",\"logs-demo-ecs-events-2026.12.16\"]}}],\"must_not\":[{\"terms\":{\"event.kind\":[\"alert\",\"signal\"]}}]}},\"size\":0,\"timeout\":\"19899ms\",\"track_total_hits\":true}",
+        "truncated": false,
+        "grammar": "rare url.domain",
+        "first_read_id": "h-34526152e872",
+        "read_ids": [
+          "h-34526152e872"
+        ],
+        "reads": 1
+      },
+      {
+        "slot": 4,
+        "source_id": "demo-elastic",
+        "language": "dsl",
+        "text": "{\"aggs\":{\"strata\":{\"composite\":{\"size\":1000,\"sources\":[{\"index\":{\"terms\":{\"field\":\"_index\"}}},{\"dataset\":{\"terms\":{\"field\":\"event.dataset\",\"missing_bucket\":true}}},{\"outcome\":{\"terms\":{\"field\":\"event.outcome\",\"missing_bucket\":true}}}]}}},\"query\":{\"bool\":{\"filter\":[{\"range\":{\"@timestamp\":{\"format\":\"epoch_millis\",\"gte\":1797292800000,\"lt\":1797379200000}}},{\"terms\":{\"_index\":[\"logs-demo-ecs-2026.12.15\",\"logs-demo-ecs-2026.12.11\",\"logs-demo-ecs-2026.12.12\",\"logs-demo-ecs-2026.12.14\",\"logs-demo-ecs-2026.12.10\",\"logs-demo-ecs-2026.12.16\",\"logs-demo-ecs-2026.12.13\",\"logs-demo-ecs-2026.12.09\",\"logs-demo-ecs-events-2026.12.02\",\"logs-demo-ecs-events-2026.12.03\",\"logs-demo-ecs-events-2026.12.04\",\"logs-demo-ecs-events-2026.12.05\",\"logs-demo-ecs-events-2026.12.06\",\"logs-demo-ecs-events-2026.12.07\",\"logs-demo-ecs-events-2026.12.08\",\"logs-demo-ecs-events-2026.12.09\",\"logs-demo-ecs-events-2026.12.10\",\"logs-demo-ecs-events-2026.12.11\",\"logs-demo-ecs-events-2026.12.12\",\"logs-demo-ecs-events-2026.12.13\",\"logs-demo-ecs-events-2026.12.14\",\"logs-demo-ecs-events-2026.12.15\",\"logs-demo-ecs-events-2026.12.16\"]}}],\"must_not\":[{\"terms\":{\"event.kind\":[\"alert\",\"signal\"]}}]}},\"size\":0,\"timeout\":\"19899ms\",\"track_total_hits\":true}",
+        "truncated": false,
+        "grammar": "sample",
+        "first_read_id": "h-7238a2f38af1",
+        "read_ids": [
+          "h-7238a2f38af1",
+          "h-f2b8f96675fa",
+          "h-353405e0a5f0",
+          "h-fe2c245809df"
+        ],
+        "reads": 4
+      },
+      {
+        "slot": 5,
+        "source_id": "demo-elastic",
+        "language": "dsl",
+        "text": "{\"aggs\":{\"keys\":{\"aggs\":{\"first\":{\"aggs\":{\"max\":{\"max\":{\"field\":\"@timestamp\"}},\"min\":{\"min\":{\"field\":\"@timestamp\"}}},\"filter\":{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"failure\"}}]}}},\"then\":{\"aggs\":{\"max\":{\"max\":{\"field\":\"@timestamp\"}},\"min\":{\"min\":{\"field\":\"@timestamp\"}}},\"filter\":{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"success\"}}]}}}},\"composite\":{\"size\":1000,\"sources\":[{\"k0\":{\"terms\":{\"field\":\"source.ip\"}}},{\"k1\":{\"terms\":{\"field\":\"user.name\"}}}]}}},\"query\":{\"bool\":{\"filter\":[{\"range\":{\"@timestamp\":{\"format\":\"epoch_millis\",\"gte\":1797292800000,\"lt\":1797379200000}}},{\"terms\":{\"_index\":[\"logs-demo-ecs-2026.12.15\",\"logs-demo-ecs-2026.12.11\",\"logs-demo-ecs-2026.12.12\",\"logs-demo-ecs-2026.12.14\",\"logs-demo-ecs-2026.12.10\",\"logs-demo-ecs-2026.12.16\",\"logs-demo-ecs-2026.12.13\",\"logs-demo-ecs-2026.12.09\",\"logs-demo-ecs-events-2026.12.02\",\"logs-demo-ecs-events-2026.12.03\",\"logs-demo-ecs-events-2026.12.04\",\"logs-demo-ecs-events-2026.12.05\",\"logs-demo-ecs-events-2026.12.06\",\"logs-demo-ecs-events-2026.12.07\",\"logs-demo-ecs-events-2026.12.08\",\"logs-demo-ecs-events-2026.12.09\",\"logs-demo-ecs-events-2026.12.10\",\"logs-demo-ecs-events-2026.12.11\",\"logs-demo-ecs-events-2026.12.12\",\"logs-demo-ecs-events-2026.12.13\",\"logs-demo-ecs-events-2026.12.14\",\"logs-demo-ecs-events-2026.12.15\",\"logs-demo-ecs-events-2026.12.16\"]}},{\"bool\":{\"minimum_should_match\":1,\"should\":[{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"failure\"}}]}},{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"success\"}}]}}]}}],\"must_not\":[{\"terms\":{\"event.kind\":[\"alert\",\"signal\"]}}]}},\"size\":0,\"timeout\":\"19899ms\",\"track_total_hits\":true}",
+        "truncated": false,
+        "grammar": "event.category:authentication AND event.outcome:failure OR event.category:authentication AND event.outcome:success",
+        "first_read_id": "h-81a14bb9e470",
+        "read_ids": [
+          "h-81a14bb9e470"
+        ],
+        "reads": 1
+      },
+      {
+        "slot": 6,
+        "source_id": "demo-elastic",
+        "language": "dsl",
+        "text": "{\"aggs\":{\"keys\":{\"aggs\":{\"distinct\":{\"cardinality\":{\"field\":\"user.name\",\"precision_threshold\":3000}},\"first\":{\"min\":{\"field\":\"@timestamp\"}},\"last\":{\"max\":{\"field\":\"@timestamp\"}}},\"composite\":{\"size\":1000,\"sources\":[{\"k0\":{\"terms\":{\"field\":\"source.ip\"}}}]}}},\"query\":{\"bool\":{\"filter\":[{\"range\":{\"@timestamp\":{\"format\":\"epoch_millis\",\"gte\":1797292800000,\"lt\":1797379200000}}},{\"terms\":{\"_index\":[\"logs-demo-ecs-2026.12.15\",\"logs-demo-ecs-2026.12.11\",\"logs-demo-ecs-2026.12.12\",\"logs-demo-ecs-2026.12.14\",\"logs-demo-ecs-2026.12.10\",\"logs-demo-ecs-2026.12.16\",\"logs-demo-ecs-2026.12.13\",\"logs-demo-ecs-2026.12.09\",\"logs-demo-ecs-events-2026.12.02\",\"logs-demo-ecs-events-2026.12.03\",\"logs-demo-ecs-events-2026.12.04\",\"logs-demo-ecs-events-2026.12.05\",\"logs-demo-ecs-events-2026.12.06\",\"logs-demo-ecs-events-2026.12.07\",\"logs-demo-ecs-events-2026.12.08\",\"logs-demo-ecs-events-2026.12.09\",\"logs-demo-ecs-events-2026.12.10\",\"logs-demo-ecs-events-2026.12.11\",\"logs-demo-ecs-events-2026.12.12\",\"logs-demo-ecs-events-2026.12.13\",\"logs-demo-ecs-events-2026.12.14\",\"logs-demo-ecs-events-2026.12.15\",\"logs-demo-ecs-events-2026.12.16\"]}},{\"bool\":{\"filter\":[{\"term\":{\"event.category\":\"authentication\"}},{\"term\":{\"event.outcome\":\"failure\"}}]}}],\"must_not\":[{\"terms\":{\"event.kind\":[\"alert\",\"signal\"]}}]}},\"size\":0,\"timeout\":\"19899ms\",\"track_total_hits\":true}",
+        "truncated": false,
+        "grammar": "event.category:authentication AND event.outcome:failure",
+        "first_read_id": "h-bacddef649e8",
+        "read_ids": [
+          "h-bacddef649e8",
+          "h-73ef856f503c"
+        ],
+        "reads": 2
+      }
+    ],
+    "random_review": {
+      "n_target": 200,
+      "n_actual": 157,
+      "allocation": {
+        "demo-elastic": 200
+      },
+      "strata": {
+        "demo-elastic": [
+          {
+            "feed": "ecs-logs",
+            "dataset": "",
+            "outcome": "failure",
+            "count": 2,
+            "count_basis": "exact",
+            "sampled": 2,
+            "fill": null
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "",
+            "outcome": "success",
+            "count": 22,
+            "count_basis": "exact",
+            "sampled": 20,
+            "fill": {
+              "event.dataset": 1.0,
+              "event.outcome": 1.0,
+              "source.ip": 0.75,
+              "user.name": 0.7
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "dns.log",
+            "outcome": "success",
+            "count": 135,
+            "count_basis": "exact",
+            "sampled": 20,
+            "fill": {
+              "destination.ip": 1.0,
+              "destination.port": 1.0,
+              "event.dataset": 1.0,
+              "source.ip": 1.0
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "endpoint.file",
+            "outcome": "success",
+            "count": 37,
+            "count_basis": "exact",
+            "sampled": 20,
+            "fill": {
+              "event.dataset": 1.0
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "endpoint.process",
+            "outcome": "success",
+            "count": 55,
+            "count_basis": "exact",
+            "sampled": 20,
+            "fill": {
+              "event.dataset": 1.0,
+              "host.name": 1.0,
+              "process.name": 1.0
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "firewall.log",
+            "outcome": "failure",
+            "count": 5,
+            "count_basis": "exact",
+            "sampled": 5,
+            "fill": null
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "firewall.log",
+            "outcome": "success",
+            "count": 18,
+            "count_basis": "exact",
+            "sampled": 18,
+            "fill": {
+              "destination.ip": 1.0,
+              "destination.port": 1.0,
+              "event.dataset": 1.0,
+              "source.ip": 1.0
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "nginx.access",
+            "outcome": "success",
+            "count": 73,
+            "count_basis": "exact",
+            "sampled": 20,
+            "fill": {
+              "event.dataset": 1.0
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "windows.security",
+            "outcome": "failure",
+            "count": 12,
+            "count_basis": "exact",
+            "sampled": 12,
+            "fill": {
+              "event.dataset": 1.0,
+              "event.outcome": 1.0,
+              "source.ip": 1.0,
+              "user.name": 1.0
+            }
+          },
+          {
+            "feed": "ecs-logs",
+            "dataset": "windows.security",
+            "outcome": "success",
+            "count": 76,
+            "count_basis": "exact",
+            "sampled": 20,
+            "fill": {
+              "event.dataset": 1.0,
+              "event.outcome": 1.0,
+              "source.ip": 1.0,
+              "user.name": 1.0
+            }
+          }
+        ]
+      },
+      "seeds": {
+        "demo-elastic": 1602047179
+      },
+      "candidates": [
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0039",
+            "at": "2026-12-15T21:18:46.539000Z"
+          },
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0079",
+            "at": "2026-12-15T03:22:40.121000Z"
+          },
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0123",
+            "at": "2026-12-15T21:53:21.765000Z"
+          },
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0171",
+            "at": "2026-12-15T11:40:54.926000Z"
+          },
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0183",
+            "at": "2026-12-15T06:54:39.124000Z"
+          },
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0191",
+            "at": "2026-12-15T10:43:29.730000Z"
+          },
+          "total": 45,
+          "components": [
+            {
+              "name": "first_seen",
+              "points": 25
+            },
+            {
+              "name": "first_seen_success",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3924",
+            "at": "2026-12-15T15:50:00.191000Z"
+          },
+          "total": 40,
+          "components": [
+            {
+              "name": "indicator",
+              "points": 40
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3687",
+            "at": "2026-12-15T08:01:20.787000Z"
+          },
+          "total": 25,
+          "components": [
+            {
+              "name": "fail_then_success",
+              "points": 15
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0052",
+            "at": "2026-12-15T02:36:22.084000Z"
+          },
+          "total": 21,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 11
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0136",
+            "at": "2026-12-15T10:35:56.739000Z"
+          },
+          "total": 21,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 11
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0160",
+            "at": "2026-12-15T20:07:48.475000Z"
+          },
+          "total": 21,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 11
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0080",
+            "at": "2026-12-15T06:05:05.608000Z"
+          },
+          "total": 20,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0180",
+            "at": "2026-12-15T21:37:54.021000Z"
+          },
+          "total": 20,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0200",
+            "at": "2026-12-15T22:08:51.469000Z"
+          },
+          "total": 20,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 10
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0057",
+            "at": "2026-12-15T03:08:25.287000Z"
+          },
+          "total": 16,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 6
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0097",
+            "at": "2026-12-15T13:54:30.774000Z"
+          },
+          "total": 16,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 6
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0117",
+            "at": "2026-12-15T07:41:28.263000Z"
+          },
+          "total": 16,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 6
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0129",
+            "at": "2026-12-15T08:50:00.921000Z"
+          },
+          "total": 16,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 6
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-2026.12.15",
+            "id": "demo-es-0165",
+            "at": "2026-12-15T06:20:57.653000Z"
+          },
+          "total": 16,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 6
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3807",
+            "at": "2026-12-15T12:00:50.724000Z"
+          },
+          "total": 15,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 5
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3916",
+            "at": "2026-12-15T15:35:01.603000Z"
+          },
+          "total": 15,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 5
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-4036",
+            "at": "2026-12-15T22:29:14.595000Z"
+          },
+          "total": 15,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 5
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3694",
+            "at": "2026-12-15T08:14:24.882000Z"
+          },
+          "total": 14,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 4
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3719",
+            "at": "2026-12-15T09:01:16.115000Z"
+          },
+          "total": 14,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 4
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        },
+        {
+          "ref": {
+            "source_id": "demo-elastic",
+            "index": "logs-demo-ecs-events-2026.12.15",
+            "id": "demo-es-3903",
+            "at": "2026-12-15T15:14:56.459000Z"
+          },
+          "total": 14,
+          "components": [
+            {
+              "name": "rarity",
+              "points": 4
+            },
+            {
+              "name": "outside_hours",
+              "points": 10
+            }
+          ],
+          "note": null
+        }
+      ],
+      "basis": "native"
+    },
+    "telemetry": [],
+    "suppressed": {
+      "count": 0,
+      "by_method": {}
+    },
+    "reads": {
+      "used": 11,
+      "by_slot": {
+        "1": 1,
+        "2": 2,
+        "3": 1,
+        "4": 4,
+        "5": 1,
+        "6": 2
+      },
+      "by_source": {
+        "demo-elastic": 11
+      }
+    },
+    "cost_usd": 0.0,
+    "seconds": 1.81,
+    "partial_flags": [],
+    "trimmed": [],
+    "history_days": 13,
+    "demo": true,
+    "cost_withheld": false
+  }
+}

@@ -1,0 +1,235 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/library"
+  },
+  "status": 200,
+  "seconds": 0.0,
+  "body": {
+    "items": [
+      {
+        "id": "hunt-auth-fail-then-success",
+        "version": 1,
+        "name": "Repeated failures, then a successful sign-in",
+        "peak_type": "hypothesis",
+        "mitre": [
+          "T1110",
+          "T1078"
+        ],
+        "description": "Several failed sign-ins for one account from one source, then a success from the same source.",
+        "hypothesis": {
+          "actor": "Attacker guessing or stuffing credentials",
+          "behavior": "At least five failed sign-ins, then a success, for one account from one source within 30 minutes",
+          "location": "Any sign-in surface",
+          "evidence": "Authentication events with source.ip, user.name and event.outcome"
+        },
+        "fields": [
+          "source.ip",
+          "user.name",
+          "event.outcome",
+          "event.category"
+        ],
+        "reads_per_source": 1,
+        "record_kind": "event",
+        "queries": [
+          {
+            "id": "seq",
+            "role": "finding",
+            "primitive": "sequence",
+            "grammar": "event.category:authentication AND event.outcome:failure OR event.category:authentication AND event.outcome:success"
+          }
+        ],
+        "readiness": null,
+        "esql": null
+      },
+      {
+        "id": "hunt-auth-spray",
+        "version": 1,
+        "name": "Password spraying from one source",
+        "peak_type": "hypothesis",
+        "mitre": [
+          "T1110.003",
+          "T1110.001"
+        ],
+        "description": "One source tries a few passwords against several accounts.",
+        "hypothesis": {
+          "actor": "External attacker",
+          "behavior": "Failed sign-ins from one source across several accounts",
+          "location": "Internet-facing sign-in: VPN, portal, remote desktop",
+          "evidence": "Authentication events with source.ip, user.name and event.outcome"
+        },
+        "fields": [
+          "source.ip",
+          "user.name",
+          "event.outcome",
+          "event.category"
+        ],
+        "reads_per_source": 2,
+        "record_kind": "event",
+        "queries": [
+          {
+            "id": "spray",
+            "role": "finding",
+            "primitive": "distinct",
+            "grammar": "event.category:authentication AND event.outcome:failure"
+          },
+          {
+            "id": "then_success",
+            "role": "context",
+            "primitive": "sequence",
+            "grammar": "event.category:authentication AND event.outcome:failure OR event.category:authentication AND event.outcome:success"
+          }
+        ],
+        "readiness": null,
+        "esql": null
+      },
+      {
+        "id": "hunt-multi-technique-source",
+        "version": 1,
+        "name": "One source behind several kinds of attack",
+        "peak_type": "hypothesis",
+        "mitre": [
+          "T1190",
+          "T1110"
+        ],
+        "description": "One source fails in more than one category of activity, for example web requests and sign-ins.",
+        "hypothesis": {
+          "actor": "One attacker trying several ways in",
+          "behavior": "Failures in at least two event categories from one source",
+          "location": "Every reviewed source",
+          "evidence": "Events with source.ip, event.category and event.outcome"
+        },
+        "fields": [
+          "source.ip",
+          "event.category",
+          "event.outcome"
+        ],
+        "reads_per_source": 1,
+        "record_kind": "event",
+        "queries": [
+          {
+            "id": "multi",
+            "role": "finding",
+            "primitive": "distinct",
+            "grammar": "event.outcome:failure"
+          }
+        ],
+        "readiness": null,
+        "esql": null
+      },
+      {
+        "id": "hunt-new-signin-source",
+        "version": 1,
+        "name": "A successful sign-in from a new network",
+        "peak_type": "baseline",
+        "mitre": [
+          "T1078"
+        ],
+        "description": "An account signs in successfully from an address range it has not used in the last 14 days.",
+        "hypothesis": {
+          "actor": "An attacker using stolen credentials",
+          "behavior": "A successful sign-in from a network the account has not used in the last 14 days",
+          "location": "Every sign-in surface",
+          "evidence": "Successful authentication events with user.name and source.ip"
+        },
+        "fields": [
+          "user.name",
+          "source.ip",
+          "event.category",
+          "event.outcome"
+        ],
+        "reads_per_source": 1,
+        "record_kind": "event",
+        "queries": [
+          {
+            "id": "new_pairs",
+            "role": "finding",
+            "primitive": "first_seen",
+            "grammar": "event.category:authentication AND event.outcome:success"
+          }
+        ],
+        "readiness": null,
+        "esql": null
+      },
+      {
+        "id": "hunt-web-exploit-then-upload",
+        "version": 1,
+        "name": "Web exploitation attempts, then an upload",
+        "peak_type": "hypothesis",
+        "mitre": [
+          "T1190",
+          "T1505.003"
+        ],
+        "description": "A source sends blocked or failed web requests to a server, then uploads to it successfully.",
+        "hypothesis": {
+          "actor": "External attacker probing a web application",
+          "behavior": "At least three failed web requests, then a successful upload, from one source to one server within an hour",
+          "location": "Internet-facing web servers",
+          "evidence": "Web events with source.ip, host.name, event.outcome, event.action and url.path"
+        },
+        "fields": [
+          "source.ip",
+          "host.name",
+          "event.outcome",
+          "event.category",
+          "event.action",
+          "url.path"
+        ],
+        "reads_per_source": 1,
+        "record_kind": "event",
+        "queries": [
+          {
+            "id": "seq",
+            "role": "finding",
+            "primitive": "sequence",
+            "grammar": "event.category:web AND event.outcome:failure OR event.category:web AND event.outcome:success AND (event.action:upload OR url.path:/upload*)"
+          }
+        ],
+        "readiness": null,
+        "esql": null
+      },
+      {
+        "id": "hunt-web-tier-scan",
+        "version": 1,
+        "name": "Is a scan of the web tier a compromise?",
+        "peak_type": "hypothesis",
+        "mitre": [
+          "T1595.002",
+          "T1595"
+        ],
+        "description": "A source is denied on many ports of the web tier. The hunt asks whether it then reached a server; a scan with no access is Invalidated.",
+        "hypothesis": {
+          "actor": "External scanner",
+          "behavior": "Denied connections to many ports, then a successful connection from the same source",
+          "location": "Internet-facing web tier",
+          "evidence": "Network events with source.ip, destination.ip, destination.port and event.outcome"
+        },
+        "fields": [
+          "source.ip",
+          "destination.ip",
+          "destination.port",
+          "event.category",
+          "event.outcome"
+        ],
+        "reads_per_source": 2,
+        "record_kind": "event",
+        "queries": [
+          {
+            "id": "ports",
+            "role": "context",
+            "primitive": "distinct",
+            "grammar": "event.category:network AND event.outcome:failure"
+          },
+          {
+            "id": "access",
+            "role": "finding",
+            "primitive": "sequence",
+            "grammar": "event.category:network AND event.outcome:failure OR event.outcome:success"
+          }
+        ],
+        "readiness": null,
+        "esql": null
+      }
+    ]
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/runs/active"
+  },
+  "status": 200,
+  "seconds": 0.0,
+  "body": {
+    "active_run": null
+  }
+}

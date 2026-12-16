@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/reports/hunt-5f6fae835d6f/download?format=ndjson"
+  },
+  "status": 200,
+  "seconds": 0.03,
+  "headers": {
+    "content-disposition": "attachment; filename=\"daily-event-review-2026-12-15-hunt-5f6fae835d6f.ndjson\"",
+    "content-type": "application/x-ndjson"
+  },
+  "body_first_lines": [
+    "{\"cost_usd\": 0.0, \"kind\": \"report\", \"leads\": 10, \"reads\": 11, \"reviewed_date\": \"2026-12-15\", \"run_id\": \"hunt-5f6fae835d6f\", \"state\": \"succeeded\", \"zone\": \"UTC\"}",
+    "{\"kind\": \"slot\", \"leads\": 1, \"method\": \"Indicator sweep\", \"not_run_reason\": null, \"outcome\": \"validated\", \"reads\": 1, \"run_id\": \"hunt-5f6fae835d6f\", \"slot\": 1}",
+    "{\"kind\": \"slot\", \"leads\": 4, \"method\": \"First-seen pairs\", \"not_run_reason\": null, \"outcome\": \"validated\", \"reads\": 2, \"run_id\": \"hunt-5f6fae835d6f\", \"slot\": 2}",
+    "{\"kind\": \"slot\", \"leads\": 0, \"method\": \"Rare values\", \"not_run_reason\": null, \"outcome\": \"invalidated\", \"reads\": 1, \"run_id\": \"hunt-5f6fae835d6f\", \"slot\": 3}",
+    "{\"kind\": \"slot\", \"leads\": 5, \"method\": \"Random review\", \"not_run_reason\": null, \"outcome\": \"validated\", \"reads\": 4, \"run_id\": \"hunt-5f6fae835d6f\", \"slot\": 4}",
+    "{\"kind\": \"slot\", \"leads\": 0, \"method\": \"hunt-auth-fail-then-success\", \"not_run_reason\": null, \"outcome\": \"invalidated\", \"reads\": 1, \"run_id\": \"hunt-5f6fae835d6f\", \"slot\": 5}"
+  ],
+  "body_lines": 50
+}

@@ -1,0 +1,17 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/hunts/schedule/enable",
+    "body": {
+      "expected_state_revision": 0,
+      "expected_plan_revision": 0
+    }
+  },
+  "status": 409,
+  "body": {
+    "detail": {
+      "code": "hunt_demo_readonly",
+      "message": "Demo Mode is on. These reports are computed from the Demo events and cannot be changed."
+    }
+  }
+}
