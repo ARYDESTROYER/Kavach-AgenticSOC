@@ -1,0 +1,345 @@
+{
+  "entity_table": [
+    {
+      "allowed_views": [
+        "table"
+      ],
+      "artifact_kind": "table",
+      "caption": "last 7 days",
+      "columns": [
+        {
+          "key": "ts",
+          "label": "Time",
+          "type": "time"
+        },
+        {
+          "key": "record_kind",
+          "label": "Kind",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "source",
+          "label": "Source",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "matched_as",
+          "label": "Matched as",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "ip",
+          "label": "Source IP",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "key": "dest_ip",
+          "label": "Dest IP",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "align": "right",
+          "key": "dest_port",
+          "label": "Port",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "user",
+          "label": "User",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "key": "host",
+          "label": "Host",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "key": "rule",
+          "label": "Rule",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "action",
+          "label": "Action",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "text",
+          "untrusted": true
+        }
+      ],
+      "id": "b1",
+      "provenance": "source",
+      "rows": [
+        [
+          "2026-12-15T05:25:41+00:00",
+          "Alert",
+          "Corporate Elastic",
+          null,
+          "10.20.1.23",
+          "198.51.100.77",
+          443.0,
+          null,
+          null,
+          "Outbound beacon to rare host",
+          "allowed",
+          "Outbound beacon to rare host"
+        ],
+        [
+          "2026-12-15T05:15:41+00:00",
+          "Event",
+          "Corporate Elastic",
+          null,
+          "10.20.1.23",
+          "198.51.100.77",
+          443.0,
+          null,
+          null,
+          null,
+          "allowed",
+          "network_flow"
+        ],
+        [
+          "2026-12-15T05:05:41+00:00",
+          "Event",
+          "Corporate Elastic",
+          null,
+          "198.51.100.77",
+          "10.80.0.10",
+          443.0,
+          null,
+          null,
+          null,
+          "allowed",
+          "nginx access"
+        ],
+        [
+          "2026-12-15T04:55:41+00:00",
+          "Undeclared",
+          "Corporate Elastic",
+          null,
+          "198.51.100.77",
+          "10.80.0.12",
+          3389.0,
+          null,
+          null,
+          null,
+          "allowed",
+          "Firewall deny"
+        ],
+        [
+          "2026-12-15T04:45:41+00:00",
+          "Alert",
+          "Corporate Elastic",
+          null,
+          "198.51.100.77",
+          "10.80.0.10",
+          22.0,
+          null,
+          null,
+          "SSH scan from external host",
+          "allowed",
+          "SSH scan from external host"
+        ]
+      ],
+      "title": "Matching records",
+      "type": "table",
+      "untrusted": true
+    }
+  ],
+  "kind_words": {
+    "alert": "Alert",
+    "event": "Event",
+    "undeclared": "Undeclared"
+  },
+  "note": "Written by backend/tests/test_chat_record_kind_golden.py from LOGS's code; never edit by hand.",
+  "search_table": [
+    {
+      "allowed_views": [
+        "table"
+      ],
+      "artifact_kind": "table",
+      "caption": "last 7 days",
+      "columns": [
+        {
+          "key": "ts",
+          "label": "Time",
+          "type": "time"
+        },
+        {
+          "key": "record_kind",
+          "label": "Kind",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "ip",
+          "label": "Source IP",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "key": "dest_ip",
+          "label": "Dest IP",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "align": "right",
+          "key": "dest_port",
+          "label": "Port",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "user",
+          "label": "User",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "key": "host",
+          "label": "Host",
+          "type": "entity",
+          "untrusted": true
+        },
+        {
+          "key": "rule",
+          "label": "Rule",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "align": "right",
+          "key": "severity",
+          "label": "Severity",
+          "type": "number"
+        },
+        {
+          "key": "action",
+          "label": "Action",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "outcome",
+          "label": "Outcome",
+          "type": "text",
+          "untrusted": true
+        },
+        {
+          "key": "message",
+          "label": "Message",
+          "type": "text",
+          "untrusted": true
+        }
+      ],
+      "id": "b1",
+      "provenance": "source",
+      "rows": [
+        [
+          "2026-12-15T05:25:41+00:00",
+          "Alert",
+          "10.20.1.23",
+          "198.51.100.77",
+          443.0,
+          null,
+          null,
+          "Outbound beacon to rare host",
+          null,
+          "allowed",
+          null,
+          "Outbound beacon to rare host"
+        ],
+        [
+          "2026-12-15T05:15:41+00:00",
+          "Event",
+          "10.20.1.23",
+          "198.51.100.77",
+          443.0,
+          null,
+          null,
+          null,
+          null,
+          "allowed",
+          null,
+          "network_flow"
+        ],
+        [
+          "2026-12-15T05:05:41+00:00",
+          "Event",
+          "198.51.100.77",
+          "10.80.0.10",
+          443.0,
+          null,
+          null,
+          null,
+          null,
+          "allowed",
+          null,
+          "nginx access"
+        ],
+        [
+          "2026-12-15T04:55:41+00:00",
+          "Undeclared",
+          "198.51.100.77",
+          "10.80.0.12",
+          3389.0,
+          null,
+          null,
+          null,
+          null,
+          "allowed",
+          null,
+          "Firewall deny"
+        ],
+        [
+          "2026-12-15T04:45:41+00:00",
+          "Alert",
+          "198.51.100.77",
+          "10.80.0.10",
+          22.0,
+          null,
+          null,
+          "SSH scan from external host",
+          null,
+          "allowed",
+          null,
+          "SSH scan from external host"
+        ]
+      ],
+      "title": "Matching records",
+      "type": "table",
+      "untrusted": true
+    }
+  ],
+  "step_params": {
+    "investigate_entity": {
+      "record_kind": "alert",
+      "value": "198.51.100.77",
+      "window": "now-7d"
+    },
+    "log_stats": {
+      "group_by": "record_kind",
+      "record_kind": "alert",
+      "window": "now-7d"
+    },
+    "search_logs": {
+      "ip": "198.51.100.77",
+      "record_kind": "alert",
+      "window": "now-7d"
+    }
+  }
+}

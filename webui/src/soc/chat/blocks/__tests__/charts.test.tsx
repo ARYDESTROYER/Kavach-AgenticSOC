@@ -207,7 +207,9 @@ describe('stacked columns', () => {
   it('toggles legend series but always keeps one visible', () => {
     const { container } = show(galleryBlock('alerts-by-source'));
     const buttons = screen.getAllByRole('button', { pressed: true });
-    expect(buttons.map((b) => b.textContent)).toEqual(['Wazuh', 'Elastic', 'Other']);
+    // Round 20 D36: each legend item names its series and counts its total.
+    expect(buttons.map((b) => b.querySelector('[title]')?.textContent)).toEqual(['Wazuh', 'Elastic', 'Other']);
+    expect(buttons.map((b) => b.lastElementChild?.textContent)).toEqual(['3,000', '1,770', expect.any(String)]);
     fireEvent.click(buttons[0]);
     expect(buttons[0]).toHaveAttribute('aria-pressed', 'false');
     expect(container.querySelectorAll('[data-series="0"]')).toHaveLength(0);

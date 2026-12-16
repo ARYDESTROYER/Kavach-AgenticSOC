@@ -18,6 +18,11 @@
  * on close, while it is still on the page. A caller that returns focus itself prevents the
  * default in its own `onCloseAutoFocus`, as the Audit inspector does.
  *
+ * `beside` (Round 20 CHATUI D14): a host that knows its own geometry decides an
+ * inspector's modality itself. Given, it replaces the viewport rule (true: non-modal at any
+ * width; false: modal); omitted, the 1280px rule holds. A task sheet ignores it. The chat's
+ * step inspector passes it from the conversation zone it leaves uncovered.
+ *
  *   <SideSheet kind="inspector" open={open} onOpenChange={setOpen}>
  *     <SideSheetContent aria-describedby={undefined}>
  *       <SheetTitle>Audit record</SheetTitle>
@@ -78,12 +83,17 @@ export function useInspectorBeside(): boolean {
 
 export interface SideSheetProps extends Omit<React.ComponentPropsWithoutRef<typeof Sheet>, 'modal'> {
   kind: SheetKind;
+  /**
+   * An inspector beside its host (non-modal) or over it (modal), decided by the host from
+   * its own geometry; omitted, the viewport rule (from 1280px). Ignored by a task sheet.
+   */
+  beside?: boolean;
 }
 
-/** The sheet root: decides the modality from the kind and the width. */
-export function SideSheet({ kind, children, ...props }: SideSheetProps) {
-  const beside = useInspectorBeside();
-  const modal = kind === 'task' || !beside;
+/** The sheet root: decides the modality from the kind and the width (or the host's `beside`). */
+export function SideSheet({ kind, beside, children, ...props }: SideSheetProps) {
+  const viewportBeside = useInspectorBeside();
+  const modal = kind === 'task' || !(beside ?? viewportBeside);
   const state = React.useMemo(() => ({ kind, modal }), [kind, modal]);
   return (
     <SideSheetContext.Provider value={state}>

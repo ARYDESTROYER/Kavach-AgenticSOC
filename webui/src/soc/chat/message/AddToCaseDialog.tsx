@@ -33,6 +33,7 @@ import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { postCaseComment, searchCasesForPicker, type CasePickerEntry } from '../chat-api';
 import { caseSnapshot, snapshotNote } from './case-snapshot';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 /** Keep both ends of a long case id readable ("case-9991…0ae6"); the full id is in the name. */
 export function shortCaseId(id: string, head = 9, tail = 4): string {
@@ -213,7 +214,8 @@ export function AddToCaseDialog({
                 placeholder="Search by case ID, title or entity"
                 aria-controls={`${id}-results`}
                 className={cn(
-                  'h-9 w-full rounded-md border border-border bg-background pl-8 pr-3 text-sm text-foreground placeholder:text-muted-foreground',
+                  'h-9 w-full rounded-md border border-border bg-background pl-8 pr-3 text-foreground placeholder:text-muted-foreground',
+                  CHAT_FIELD_TEXT,
                   focusRing,
                 )}
               />

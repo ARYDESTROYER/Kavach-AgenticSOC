@@ -20,10 +20,14 @@
  *  - images, raw HTML, autolinks and reference links render as literal text;
  *  - invisible, bidi and control characters are stripped first (`displayText`).
  *
- * Answer prose reads at 15/24 (`text-md leading-6`, Round 13 SPEC-chat §5.1): at the
- * 38rem prose measure (`lane.ts` `PROSE_COL`) a full line holds about 86 to 90 characters. A host that sets its
- * own size (the Case Manager's compact chat, `text-sm`) keeps the relaxed paragraph
- * leading it had. Inline code never splits its chip across lines into broken boxes: each
+ * Prose reads at 15/24 (`text-md leading-6`) for the report hosts. An ASSISTANT answer in
+ * the Workspace (`variant="answer"`, Round 20 CHATUI D4) reads at 16/28 (`text-lg leading-7
+ * text-pretty`): at the 40rem prose measure (`lane.ts` `PROSE_COL`) a full line holds about
+ * 86 to 89 characters; its headings sit above the body size (rank 1 18/24 with 32px above
+ * and 8px below, ranks 2 and 3 16/24 with 24px above), its paragraphs 16px apart and its
+ * inline code 14px. A short first paragraph is the answer's LEAD (`lead.ts`, D31), one step
+ * larger. A host that sets its own size (the Case Manager's compact chat, `text-sm`) keeps
+ * the relaxed paragraph leading it had, with a 15/24 lead. Inline code never splits its chip across lines into broken boxes: each
  * line piece is a whole chip (`box-decoration-break: clone`), and a long value may break
  * anywhere rather than run past the column (T17).
  *
@@ -38,6 +42,7 @@ import { cn } from '@/lib/cn';
 import { copyText } from '@/lib/clipboard';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { defangUrl, isDocLink, splitBareUrls } from './display';
+import { LeadLatch } from './lead';
 import { displayText } from './stream-events';
 
 /* -------------------------------------------------------------------------- */
@@ -642,7 +647,14 @@ interface RenderContext {
   onCitation: ((id: string) => void) | null;
   /** The host set its own text size: paragraphs keep the relaxed leading. */
   relaxed: boolean;
+  /** The Workspace answer's type steps (D4). */
+  answer: boolean;
+  /** The lead's class when the first paragraph is the lead (D31), else null. */
+  lead: string | null;
 }
+
+/** Inline code: 12px in the report hosts, 14px in an answer, 15px in its lead (6.2). */
+const CODE_SIZE = { report: 'text-xs px-1', answer: 'text-base px-1.5', lead: 'text-md px-1.5' } as const;
 
 /** A host class that sets the text size (so the 15/24 prose default does not apply). */
 const HOST_SIZE_RE = /(^|\s)text-(2xs|xs|sm|base|md|lg|xl)(\s|$)/;
@@ -690,7 +702,13 @@ const INLINE_CODE_NOWRAP_CHARS = 32;
  * (an `<a>` may not contain a button or another link): URLs stay defanged text,
  * citations literal, a nested docs link plain text.
  */
-function renderInline(nodes: MdInline[], ctx: RenderContext, key = 'i', inLink = false): React.ReactNode[] {
+function renderInline(
+  nodes: MdInline[],
+  ctx: RenderContext,
+  key = 'i',
+  inLink = false,
+  code: keyof typeof CODE_SIZE = ctx.answer ? 'answer' : 'report',
+): React.ReactNode[] {
   return nodes.map((node, index) => {
     const k = `${key}.${index}`;
     switch (node.t) {
@@ -705,7 +723,8 @@ function renderInline(nodes: MdInline[], ctx: RenderContext, key = 'i', inLink =
             className={cn(
               // No border: a chip that wraps would draw a broken box on each line. Each
               // line piece is its own rounded chip (clone), in Safari too.
-              'rounded-sm bg-muted px-1 py-0.5 font-mono text-xs text-foreground [-webkit-box-decoration-break:clone] [box-decoration-break:clone]',
+              'rounded-sm bg-muted py-0.5 font-mono text-foreground [-webkit-box-decoration-break:clone] [box-decoration-break:clone]',
+              CODE_SIZE[code],
               // A short identifier (a case id, a host) never splits at its hyphen across
               // lines; a long one may wrap anywhere rather than overflow the lane.
               node.v.length <= INLINE_CODE_NOWRAP_CHARS ? 'whitespace-nowrap' : '[overflow-wrap:anywhere]',
@@ -717,17 +736,17 @@ function renderInline(nodes: MdInline[], ctx: RenderContext, key = 'i', inLink =
       case 'strong':
         return (
           <strong key={k} className="font-semibold text-foreground">
-            {renderInline(node.c, ctx, k, inLink)}
+            {renderInline(node.c, ctx, k, inLink, code)}
           </strong>
         );
       case 'em':
-        return <em key={k}>{renderInline(node.c, ctx, k, inLink)}</em>;
+        return <em key={k}>{renderInline(node.c, ctx, k, inLink, code)}</em>;
       case 'del':
-        return <del key={k}>{renderInline(node.c, ctx, k, inLink)}</del>;
+        return <del key={k}>{renderInline(node.c, ctx, k, inLink, code)}</del>;
       case 'doc':
         // A docs link written inside another one's label: its text only (an <a> may
         // not contain an <a>).
-        if (inLink) return <React.Fragment key={k}>{renderInline(node.c, ctx, k, true)}</React.Fragment>;
+        if (inLink) return <React.Fragment key={k}>{renderInline(node.c, ctx, k, true, code)}</React.Fragment>;
         return (
           <a
             key={k}
@@ -736,7 +755,7 @@ function renderInline(nodes: MdInline[], ctx: RenderContext, key = 'i', inLink =
             rel="noopener noreferrer"
             className="font-medium text-primary underline underline-offset-2 hover:no-underline"
           >
-            {renderInline(node.c, ctx, k, true)}
+            {renderInline(node.c, ctx, k, true, code)}
           </a>
         );
       case 'url':
@@ -763,11 +782,21 @@ function renderInline(nodes: MdInline[], ctx: RenderContext, key = 'i', inLink =
   });
 }
 
-/** Heading style by outline rank (1, 2, 3+), whatever the host level. */
+/** Heading style by outline rank (1, 2, 3+), whatever the host level (report hosts). */
 const HEADING_CLASS: Record<number, string> = {
   1: 'text-base font-semibold text-foreground',
   2: 'text-sm font-semibold text-foreground',
   3: 'text-sm font-medium text-foreground',
+};
+/**
+ * An answer's headings sit ABOVE its 16px body (Round 20 CHATUI 6.2): rank 1 18/24 600
+ * with 32px above and 8px below, rank 2 16/24 600 and rank 3 16/24 500 with 24px above.
+ * The prose is a 16px-gap column, so a heading adds the rest above and takes 8px below.
+ */
+const ANSWER_HEADING_CLASS: Record<number, string> = {
+  1: 'mt-4 -mb-2 text-xl leading-6 font-semibold text-foreground first:mt-0',
+  2: 'mt-2 -mb-2 text-lg leading-6 font-semibold text-foreground first:mt-0',
+  3: 'mt-2 -mb-2 text-lg leading-6 font-medium text-foreground first:mt-0',
 };
 const ALIGN_CLASS: Record<'left' | 'center' | 'right', string> = {
   left: 'text-left',
@@ -775,15 +804,24 @@ const ALIGN_CLASS: Record<'left' | 'center' | 'right', string> = {
   right: 'text-right',
 };
 
-function BlockView({ block, ctx }: { block: MdBlock; ctx: RenderContext }): React.ReactElement | null {
+function BlockView({ block, ctx, lead = false }: { block: MdBlock; ctx: RenderContext; lead?: boolean }): React.ReactElement | null {
   switch (block.type) {
     case 'heading': {
       // Rank 1 sits one level below the host heading; deeper ranks follow, capped at h6.
       const rank = Number.isInteger(block.rank) && block.rank > 0 ? block.rank : 1;
       const Tag = `h${Math.min(6, ctx.headingBase + rank)}` as 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
-      return <Tag className={cn('mt-3 first:mt-0', HEADING_CLASS[Math.min(3, rank)])}>{renderInline(block.inline, ctx)}</Tag>;
+      const style = ctx.answer ? ANSWER_HEADING_CLASS[Math.min(3, rank)] : cn('mt-3 first:mt-0', HEADING_CLASS[Math.min(3, rank)]);
+      return <Tag className={style}>{renderInline(block.inline, ctx)}</Tag>;
     }
     case 'paragraph':
+      if (lead && ctx.lead) {
+        // The lead (D31): still a paragraph, one step larger; bold runs 600, code 15px.
+        return (
+          <p className={ctx.lead} data-chat-lead="">
+            {renderInline(block.inline, ctx, 'i', false, ctx.answer ? 'lead' : 'report')}
+          </p>
+        );
+      }
       return <p className={ctx.relaxed ? 'leading-relaxed' : undefined}>{renderInline(block.inline, ctx)}</p>;
     case 'rule':
       return <hr className="my-3 border-border" />;
@@ -882,8 +920,15 @@ const MemoBlock = React.memo(
     prev.block.source === next.block.source &&
     prev.block.type === next.block.type &&
     prev.ctx === next.ctx &&
+    prev.lead === next.lead &&
     rankKey(prev.block) === rankKey(next.block),
 );
+
+/** The lead's type per host (D31): 18/28 in the Workspace, 15/24 over the embed's 13px body. */
+export const LEAD_CLASS = {
+  workspace: 'text-xl leading-7 font-normal',
+  compact: 'text-md leading-6 font-normal',
+} as const;
 
 export interface ChatMarkdownProps {
   /** The prose (untrusted). */
@@ -898,6 +943,15 @@ export interface ChatMarkdownProps {
   citationIds?: ReadonlySet<string> | null;
   /** Called with a citation id when its marker is activated (e.g. open Sources). */
   onCitation?: ((id: string) => void) | null;
+  /**
+   * `answer`: an assistant answer in the Workspace (16/28, headings above the body,
+   * 14px inline code, D4). Default: the report hosts' 15/24.
+   */
+  variant?: 'answer' | 'default';
+  /** The host offers a lead (D31): its size, or null for none (a Brief, a note, print). */
+  lead?: keyof typeof LEAD_CLASS | null;
+  /** The text is still being written (a lead that passes 280 characters switches once). */
+  streaming?: boolean;
   className?: string;
 }
 
@@ -907,22 +961,39 @@ export const ChatMarkdown = React.memo(function ChatMarkdown({
   headingBase = 3,
   citationIds = null,
   onCitation = null,
+  variant = 'default',
+  lead = null,
+  streaming = false,
   className,
 }: ChatMarkdownProps) {
   const blocks = React.useMemo(() => parseChatMarkdown(text), [text]);
   const base = Number.isInteger(headingBase) ? Math.min(5, Math.max(1, headingBase)) : 3;
   const relaxed = !!className && HOST_SIZE_RE.test(className);
+  const answer = variant === 'answer' && !relaxed;
+  const leadClass = lead ? LEAD_CLASS[lead] : null;
   const ctx = React.useMemo<RenderContext>(
-    () => ({ headingBase: base, citationIds, onCitation, relaxed }),
-    [base, citationIds, onCitation, relaxed],
+    () => ({ headingBase: base, citationIds, onCitation, relaxed, answer, lead: leadClass }),
+    [base, citationIds, onCitation, relaxed, answer, leadClass],
   );
+  // One latch per answer: a streaming lead that passes 280 characters stays body text.
+  const latch = React.useRef<LeadLatch | null>(null);
+  if (latch.current === null) latch.current = new LeadLatch();
+  const showLead = !!leadClass && latch.current.decide(blocks, streaming);
   if (!blocks.length) return null;
   return (
     // Prose sets proportional numerals (Round 13 polish): the body's tabular numerals
     // widen Inter's hyphen by about 40 % ("Read - only"); tables inside keep tabular ones.
-    <div className={cn('min-w-0 space-y-2 break-words text-md leading-6 text-foreground proportional-nums', className)} data-chat-markdown="">
+    <div
+      className={cn(
+        'min-w-0 break-words text-foreground proportional-nums',
+        answer ? 'flex flex-col gap-4 text-lg leading-7 text-pretty' : 'space-y-2 text-md leading-6',
+        className,
+      )}
+      data-chat-markdown=""
+      data-prose={answer ? 'answer' : undefined}
+    >
       {blocks.map((block, index) => (
-        <MemoBlock key={index} block={block} ctx={ctx} />
+        <MemoBlock key={index} block={block} ctx={ctx} lead={index === 0 && showLead} />
       ))}
     </div>
   );

@@ -1,78 +1,71 @@
 /**
- * Message — one assistant turn (chat revamp SPEC §10.3; Round 12 SPEC D2–D4, D9–D11).
+ * Message: one assistant turn (chat revamp SPEC §10.3; Round 12 SPEC D2 to D4, D9 to D11;
+ * Round 20 CHATUI D5, D9, D13, SPEC 6.6).
  *
- * Unboxed, full column width, no avatar, with a hidden `<h3>` "Assistant". In order:
+ * Unboxed, in the conversation's one column, with a hidden `<h3>` "Assistant". In order,
+ * in the DOM and on screen:
  *
- *   [Product help label] → [notice callout | quiet compaction line] → [run log, while
- *   running] → [contents · Jump to end, long answers] → answer prose (ChatMarkdown, `[D1]`
- *   markers jump to Sources) → [clarify card] → answer blocks (LAZY chunk) → [end
- *   marker, long answers] → meta row → [feedback panel] → [Sources] → [saved report] →
- *   [memory / not-saved line] → [ONE row of suggestions, latest turn only: the follow-ups,
- *   then the zero-result chips, which load after the answer, so they come last and only
- *   append]
+ *   process line (the 24px mark, what the agent did, the figures; the same node from
+ *   the first stream event to the settled answer) → run log (a timeline under the mark,
+ *   expanded while the turn runs, collapsed in place when the answer starts) → [failure
+ *   or notice callout] → [summarised note] → [contents · Jump to end, long answers] →
+ *   [command note] → answer prose (ChatMarkdown, its short first paragraph a lead,
+ *   `[D1]` markers jump to Sources) → [clarify card] → answer blocks (LAZY chunk, panel
+ *   placeholders while it loads) → [end marker] → action row (Sources, the cost, In report,
+ *   Copy, the rating pair, ⋯) and its lines (feedback panel, Sources, saved report,
+ *   trimmed hint, memory) → the one list (follow-ups, then the widening rows, latest
+ *   turn only) → dialog portals.
  *
- * Round 13 (SPEC-chat §5.1, T7, T10, T20): prose, notices, the run log and the
- * suggestions sit in the 42rem READING column; compact blocks stay in it and wide blocks
- * take the lane, and the meta row follows the widest block of its answer. The meta row
- * reads "4 lookups · 6.2 s · $0.004 · Sources 3" with Copy, the rating pair, an "In
- * report" chip and ⋯ (Add to report, Add to case, Ask again) on the right; below 30rem ⋯
- * also holds Copy, Usage details and Sources. While the blocks chunk loads, each block
- * keeps the height it will take (no dashed box, no jump). The viewer may turn suggested
- * follow-ups off (`UserPrefs.misc.chat_suggest_follow_ups`); the zero-result chips stay.
+ * Every element sits on the column's start edge (D2): text outside a box starts on it, a
+ * box spans the column and pads its own text; a wide block may break out to the data lane
+ * (D3). The rhythm is an 8px ladder: process line to prose 16, prose to the first block 24,
+ * block to block 16, the last block to the action row 16, the action row to the list 24.
  *
- * While the turn runs the run log sits expanded under the user turn with a live
- * header; it collapses when answer text starts (first `text.delta`, or `turn.done` in
- * Live steps) and the meta row's disclosure reopens it in place. Restored turns always
- * render collapsed. The running turn is `aria-busy`.
- *
- * Round 12: chat has no answer limits, so there is no Continue chip and a limit never
- * earns a "Partial" label (`notice-copy.ts`); `origin: continue`
- * stays accepted on the wire for old clients but is never sent. The run log shows the
- * engine's quiet notes (continued, summarised, wrapped up, stopped repeating) and opens
- * any lookup in the step inspector. A saved Workspace answer can be rated, added to a
- * case (human-confirmed) and shows the report the server saved from it.
+ * The running turn is `aria-busy`; its process line carries the live state (Working,
+ * waiting, recovering, stopping) and its totals. Restored turns always render collapsed.
+ * Chat has no answer limits (Round 12): there is no Continue chip and a limit never earns
+ * a "Partial" label (`notice-copy.ts`). The run log shows the engine's quiet notes and
+ * opens any lookup in the step inspector (the page's one host, D14; the Case Manager embed
+ * keeps a per-turn sheet). A saved Workspace answer can be rated, added to a case
+ * (human-confirmed) and shows the report the server saved from it.
  *
  * A reply to a chat command (`/compact`, `response.command`) is not an answer: it renders
- * as one quiet note (CommandNote: the server's sentence and what it cost) with no source,
- * run log, meta row or answer actions.
+ * as one quiet note (CommandNote: the server's sentence and what it cost) with no process
+ * line, run log, action row or list.
  *
  * Every string comes normalised from `stream-events.ts` and renders as a text node; the
  * blocks pass through `parseBlocks()` (G9) and load from their own chunk, never
  * statically (`chat-blocks-bundle.test.ts`).
  */
 import * as React from 'react';
-import { BookOpen, BriefcaseBusiness, Check, Coins, Copy, FileCheck2, FilePlus2, Library, ListCollapse, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { ListCollapse } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { copyText } from '@/lib/clipboard';
 import type { ChatOrigin } from '@/lib/types';
 import { useOptionalAuth } from '@/soc/auth';
-import { IconButton } from '@/soc/components/IconButton';
-import { useAnnouncer } from '@/soc/components/announcer';
 import { useOptionalPrefs } from '@/soc/prefs';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 import { ChatMarkdown } from '../ChatMarkdown';
 import { isSafeChatId } from '../chat-api';
-import { blockWidth, widestBlock } from '../blocks/layout';
+import { BlockPlaceholder } from '../blocks/BlockFrame';
+import { blockWidth, sharedScope } from '../blocks/layout';
+import type { TextMeasure } from '../blocks/placeholder-geometry';
 import { legacyTableBlock, parseBlocks, type AnswerBlock } from '../blocks/schema';
 import { isUnsavedTurn, type ChatAssistantItem, type ChatEngine } from '../useChatEngine';
-import { AddToCaseDialog } from './AddToCaseDialog';
+import { ActionRow } from './ActionRow';
+import { AnswerList } from './AnswerList';
 import { AnswerContents, AnswerEnd, LONG_ANSWER_CHARS, TOC_MIN_HEADINGS, useAnswerHeadings } from './AnswerContents';
 import { FeedbackButtons, FeedbackPanel, useAnswerFeedbackControls } from './AnswerFeedback';
 import { ClarifyCard } from './ClarifyCard';
 import { CommandNote } from './CommandNote';
 import { useAnswerFeedback } from './feedback';
 import { noteFollowUpUsed, useFollowUpLimit } from './follow-up-backoff';
-import { FollowUps } from './FollowUps';
-import { LANE_SUBGRID, META_COL, PROSE_COL, READING_COL, WIDE_COL } from './lane';
+import { BLOCKS_COL, CHAT_COL, LANE_SUBGRID, PROSE_COL } from './lane';
 import { MemoryLine, hasMemoryLine } from './MemoryLine';
-import { MetaRow } from './MetaRow';
 import { CALLOUT_NOTICE_KINDS, NoticeCallout } from './NoticeCallout';
 import { NOTICE_TITLE, noticeView, outcomeWord, type TurnOutcomeWord } from './notice-copy';
+import { ProcessLine } from './ProcessLine';
 import {
   NOTE_TEXT,
-  RunLogHeader,
   RunLogList,
   quietModelNote,
   stepsFromLive,
@@ -82,12 +75,14 @@ import {
 } from './RunLog';
 import { ReportSaveErrorLine, SavedReportLine } from './SavedReportLine';
 import { SourcesDisclosure, sourceEntryId } from './SourcesDisclosure';
-import { StepInspector } from './StepInspector';
-import { COPY_LAST_ANSWER_KEYS, useCopyLastAnswer } from './useCopyLastAnswer';
-import { ZeroResultChips, useZeroResultChips } from './ZeroResultChips';
+import { LazyStepInspector, useInspectorHost } from '../workspace/InspectorHost';
+import { useCopyLastAnswer } from './useCopyLastAnswer';
+import { useZeroResultChips } from './ZeroResultChips';
 import { chipsNotInFollowUps } from './zero-suggestions';
 
-const AnswerBlocks = React.lazy(() => import('../blocks/AnswerBlocks'));
+/** The lazy blocks chunk (the Workspace preloads it at idle, Round 20 D8 (f)). */
+export const loadAnswerBlocks = () => import('../blocks/AnswerBlocks');
+const AnswerBlocks = React.lazy(loadAnswerBlocks);
 
 /** What a locally stopped turn says (the server's saved version may differ). */
 export const LOCAL_STOP_MESSAGE = 'Stopped. The saved version appears after refresh.';
@@ -164,225 +159,68 @@ function answerBlocks(response: ChatAssistantItem['response']): AnswerBlock[] {
   return blocks;
 }
 
-function CopyAnswer({ text, shortcut = false }: { text: string; shortcut?: boolean }) {
-  const announce = useAnnouncer();
-  const [copied, setCopied] = React.useState(false);
-  React.useEffect(() => {
-    if (!copied) return undefined;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-  return (
-    <IconButton
-      label={copied ? 'Copied' : 'Copy answer'}
-      size="sm"
-      // The newest answer is also copied by Ctrl/⌘+Shift+C (useCopyLastAnswer).
-      aria-keyshortcuts={shortcut ? COPY_LAST_ANSWER_KEYS : undefined}
-      onClick={() => {
-        // Only claim a copy that happened (copyText also works over plain HTTP).
-        void copyText(text).then((ok) => {
-          if (!ok) return;
-          setCopied(true);
-          announce('Copied');
-        });
-      }}
-    >
-      {copied ? <Check aria-hidden /> : <Copy aria-hidden />}
-    </IconButton>
-  );
-}
-
 /** The fallback reason when a binding refuses adds without saying why. */
 const REPORT_REFUSED = 'The report cannot take more items';
 
 /**
- * The "In report" chip (Round 13, SPEC-chat T10): shown while the whole answer is in the
- * report, so the state is visible without opening ⋯. It is the report toggle in its
- * pressed state (ONE stable name, `aria-pressed`); pressing it takes the answer out, and
- * focus then moves to ⋯ (the chip is gone). Add to report itself lives in ⋯.
+ * The placeholders while the blocks chunk loads (Round 20 D8 (e)): the real panel frame
+ * with each block's own title and caption, and a body box of the height the block will
+ * take (`placeholder-geometry.ts`), in the column it will take. Motionless; the measured
+ * column width decides legend rows and KPI columns before the first paint.
  */
-function InReportChip({ report, onRemoved }: { report: MessageReportBinding; onRemoved: () => void }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-pressed
-          onClick={() => {
-            report.onToggleAnswer();
-            onRemoved();
-          }}
-          className="inline-flex h-6 shrink-0 items-center gap-1 rounded-sm px-1.5 text-xs font-medium text-primary hover:bg-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          data-testid="answer-in-report"
-        >
-          <Check className="size-3.5" aria-hidden />
-          In report
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="top">Remove the answer from the report</TooltipContent>
-    </Tooltip>
-  );
-}
-
-interface MoreActionsProps {
-  /** The answer text ("Copy answer", the narrow row only), or null. */
-  copy: string | null;
-  report: MessageReportBinding | null;
-  onAddToCase: ((opener: HTMLElement | null) => void) | null;
-  onAskAgain: (() => void) | null;
-  busy: boolean;
-  /** The narrow row's "Usage details" (the cost figure leaves the row below 30rem). */
-  onUsage?: (() => void) | null;
-  /** The narrow row's "Sources" (the Sources disclosure leaves the row below 30rem). */
-  sources?: { count: number; open: boolean; onToggle: () => void } | null;
-  triggerRef?: React.MutableRefObject<HTMLButtonElement | null>;
-  testId?: string;
-}
-
 /**
- * The answer's ⋯ menu (Round 13, SPEC-chat T10): Add to report, Add to case and Ask
- * again. The narrow row (a phone or a slim panel, below 30rem) also moves Copy, Usage
- * details and Sources here, so the lookup count and the duration keep their ONE line
- * whole; the thumbs always stay on the row.
+ * Text measurement for the placeholders' legend wrap: a canvas at the legend's own type
+ * (12px medium in the page's font), or nothing where there is no canvas (tests).
  */
-function MoreActions({ copy, report, onAddToCase, onAskAgain, busy, onUsage = null, sources = null, triggerRef, testId = 'answer-more-actions' }: MoreActionsProps) {
-  const announce = useAnnouncer();
-  const ownRef = React.useRef<HTMLButtonElement | null>(null);
-  const ref = triggerRef ?? ownRef;
-  /** "Usage details" was chosen: open the card once the menu has closed (it takes focus). */
-  const usageNext = React.useRef(false);
-  const extras = !!onUsage || (!!sources && sources.count > 0);
-  if (!copy && !report && !onAddToCase && !onAskAgain && !extras) return null;
-  const reportUnavailable = !!report && !report.answerInReport && !report.canAdd;
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton ref={ref} label="More actions" size="sm" tooltip={false} data-testid={testId}>
-          <MoreHorizontal aria-hidden />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        className="w-56"
-        onCloseAutoFocus={(event) => {
-          if (!usageNext.current) return;
-          usageNext.current = false;
-          event.preventDefault();
-          onUsage?.();
-        }}
-      >
-        {copy ? (
-          <DropdownMenuItem
-            onSelect={() => {
-              void copyText(copy).then((ok) => {
-                if (ok) announce('Copied');
-              });
-            }}
-          >
-            <Copy className="size-3.5" aria-hidden />
-            Copy answer
-          </DropdownMenuItem>
-        ) : null}
-        {report ? (
-          // A full report keeps the item FOCUSABLE (`aria-disabled`, never Radix
-          // `disabled`, which roving focus skips) so its reason stays in the reading
-          // order; choosing it is answered with that reason by the binding.
-          <DropdownMenuItem
-            aria-disabled={reportUnavailable || undefined}
-            onSelect={report.onToggleAnswer}
-            className={cn(reportUnavailable && 'text-muted-foreground')}
-            data-testid="more-actions-report"
-          >
-            {report.answerInReport ? <FileCheck2 className="size-3.5" aria-hidden /> : <FilePlus2 className="size-3.5" aria-hidden />}
-            <span className="min-w-0">
-              {report.answerInReport ? 'Remove answer from report' : 'Add answer to report'}
-              {reportUnavailable ? (
-                <span className="block text-2xs text-muted-foreground">{report.disabledReason ?? REPORT_REFUSED}</span>
-              ) : null}
-            </span>
-          </DropdownMenuItem>
-        ) : null}
-        {onAddToCase ? (
-          <DropdownMenuItem onSelect={() => onAddToCase(ref.current)} data-testid="more-actions-case">
-            <BriefcaseBusiness className="size-3.5" aria-hidden />
-            Add to case…
-          </DropdownMenuItem>
-        ) : null}
-        {onAskAgain ? (
-          <DropdownMenuItem disabled={busy} onSelect={onAskAgain}>
-            <RefreshCw className="size-3.5" aria-hidden />
-            Ask again
-          </DropdownMenuItem>
-        ) : null}
-        {extras ? <DropdownMenuSeparator /> : null}
-        {onUsage ? (
-          <DropdownMenuItem
-            onSelect={() => {
-              usageNext.current = true;
-            }}
-            data-testid="more-actions-usage"
-          >
-            <Coins className="size-3.5" aria-hidden />
-            Usage details
-          </DropdownMenuItem>
-        ) : null}
-        {sources && sources.count > 0 ? (
-          <DropdownMenuItem onSelect={sources.onToggle} data-testid="more-actions-sources">
-            <Library className="size-3.5" aria-hidden />
-            {sources.open ? 'Hide sources' : `Sources (${sources.count.toLocaleString('en-US')})`}
-          </DropdownMenuItem>
-        ) : null}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+function useLegendMeasure(ref: React.RefObject<HTMLElement>): TextMeasure | undefined {
+  const [measure, setMeasure] = React.useState<TextMeasure | undefined>(undefined);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof document === 'undefined') return;
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = document.createElement('canvas').getContext('2d');
+    } catch {
+      ctx = null;
+    }
+    if (!ctx) return;
+    ctx.font = `500 12px ${getComputedStyle(el).fontFamily || 'sans-serif'}`;
+    const context = ctx;
+    setMeasure(() => (text: string) => context.measureText(text).width);
+  }, [ref]);
+  return measure;
 }
 
-/** One placeholder row's height (a table or list row) while the blocks chunk loads. */
-export const PLACEHOLDER_ROW_PX = 32;
-
-/**
- * The height a block's placeholder reserves (Round 13, SPEC-chat T20): KPI 112 px, chart
- * 280 px, a table or list 32 px per row up to 10, so the answer does not jump when the
- * cards arrive.
- */
-export function placeholderHeight(block: AnswerBlock): number {
-  const rows = (n: number) => PLACEHOLDER_ROW_PX * Math.min(10, Math.max(1, n));
-  switch (block.type) {
-    case 'kpi_group':
-      return 112;
-    case 'chart':
-    case 'heatmap':
-      return 280;
-    case 'table':
-      return rows(block.rows.length);
-    case 'case_list':
-      return rows(block.items.length);
-    case 'timeline':
-      return rows(block.events.length);
-    case 'markdown':
-    case 'callout':
-      return 48;
-    default:
-      return 112;
-  }
-}
-
-/**
- * Quiet, motionless placeholders while the blocks chunk loads: one per block, at the
- * height and in the column it will take (`bg-muted/40`, no dashed box).
- */
-function BlocksPlaceholder({ blocks }: { blocks: readonly AnswerBlock[] }) {
+function BlocksPlaceholder({ blocks, compact }: { blocks: readonly AnswerBlock[]; compact: boolean }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const [width, setWidth] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && el.clientWidth > 0) setWidth(Math.min(el.clientWidth, 768));
+  }, []);
+  const measure = useLegendMeasure(ref);
+  // The answer's one scope line, as AnswerBlocks draws it, so each card's caption (and the
+  // first card's place) is the one the resolved blocks will show.
+  const scope = React.useMemo(() => (compact ? null : sharedScope(blocks)), [blocks, compact]);
   return (
-    <div className="flex min-w-0 flex-col gap-3" aria-hidden data-testid="blocks-loading">
+    <div ref={ref} className="flex min-w-0 flex-col gap-4" aria-hidden data-testid="blocks-loading">
       {blocks.map((block, index) => (
-        <div
-          key={`${index}-${block.id}`}
-          className="rounded-lg bg-muted/40"
-          style={{ height: placeholderHeight(block) }}
-          // Prose placeholders sit on the prose edge; framed ones hang like their cards.
-          data-block-type={block.type === 'markdown' || block.type === 'callout' ? block.type : 'placeholder'}
-          data-block-width={blockWidth(block)}
-        />
+        <React.Fragment key={`${index}-${block.id}`}>
+          {scope && index === scope.members[0] ? (
+            <p className="-mb-2 text-xs text-muted-foreground proportional-nums" data-scope-line="">
+              {scope.line}
+            </p>
+          ) : null}
+          <div className="min-w-0" data-block-type={block.type} data-block-width={blockWidth(block)}>
+            <BlockPlaceholder
+              block={block}
+              width={width}
+              compact={compact}
+              scope={scope && scope.members.includes(index) ? scope : null}
+              measure={measure}
+            />
+          </div>
+        </React.Fragment>
       ))}
     </div>
   );
@@ -390,18 +228,6 @@ function BlocksPlaceholder({ blocks }: { blocks: readonly AnswerBlock[] }) {
 
 /** The per-answer storage hint (SPEC A22): a restored answer compacted to fit storage. */
 export const ANSWER_TRIMMED_HINT = 'Trimmed to fit storage';
-
-/**
- * The meta row's column when every block of the answer is compact at rest: the reading
- * column, which takes the whole lane (as `META_COL` does) as soon as a card of the same
- * turn SHOWS itself wide, a view the person picks after the answer is drawn (a severity
- * breakdown's "Rules by level" matrix: BlockCard sets `data-block-width="wide"`). The
- * row's actions then end on that card's right edge again, and what follows the row keeps
- * the reading measure (SPEC-chat §5.1: the meta row and the blocks it acts on never
- * disagree). CSS only (`:has()` on this turn's `group/turn`), so the card's view stays its
- * own state. Literal, so Tailwind's compiler sees it.
- */
-export const META_FOLLOWS_WIDE = 'group-has-[[data-block-width=wide]]/turn:max-w-none [&>*+*]:max-w-[42rem]';
 
 function MessageView({
   item,
@@ -430,17 +256,26 @@ function MessageView({
   const canComment = auth ? auth.hasPermission('cases', 'comment') : false;
 
   // The log is open while a fresh turn runs, collapses once answer text starts or the
-  // turn settles, and is reopened in place from the meta row. Restored turns: closed.
-  const [logOpen, setLogOpen] = React.useState(running && !item.restored);
+  // turn settles, and is reopened in place from the process line. Restored turns: closed.
+  // Once the analyst toggles it, their choice wins for the rest of the turn (A14); a new
+  // run of the turn (Retry) starts over.
+  //
+  // Derived while rendering, never set from an effect: the frame that first draws the
+  // answer text (or the settled answer) is the frame the log closes in, so the text never
+  // paints below an open log and then jumps up (M1 (d), a layout shift of about 0.09).
   const hasLiveText = !!live?.text;
-  React.useEffect(() => {
-    if (running && hasLiveText) setLogOpen(false);
-  }, [running, hasLiveText]);
-  const wasRunning = React.useRef(running);
-  React.useEffect(() => {
-    if (wasRunning.current && !running) setLogOpen(false);
-    wasRunning.current = running;
-  }, [running]);
+  const autoOpen = running && !item.restored && !hasLiveText;
+  const [userLog, setUserLog] = React.useState<boolean | null>(null);
+  const [runSeen, setRunSeen] = React.useState(running);
+  if (runSeen !== running) {
+    setRunSeen(running);
+    // A new run of the turn (Retry) starts over; the analyst's choice holds until then.
+    if (running) setUserLog(null);
+  }
+  const logOpen = userLog ?? autoOpen;
+  const toggleLog = React.useCallback(() => {
+    setUserLog((choice) => !(choice ?? autoOpen));
+  }, [autoOpen]);
 
   const [sourcesOpen, setSourcesOpen] = React.useState(false);
   const [focusSource, setFocusSource] = React.useState<number | null>(null);
@@ -472,7 +307,11 @@ function MessageView({
     (step: number) => response?.steps?.find((entry) => entry.index === step)?.query ?? null,
     [response?.steps],
   );
-  const renderMarkdown = React.useCallback((text: string) => <ChatMarkdown text={text} headingBase={4} />, []);
+  // A markdown block (and a Brief's section text) is prose at the answer's sizes, with no lead.
+  const renderMarkdown = React.useCallback(
+    (text: string) => <ChatMarkdown text={text} headingBase={4} variant={compact ? 'default' : 'answer'} />,
+    [compact],
+  );
 
   const notice = response?.notice ?? null;
   const unsaved = response ? isUnsavedTurn(response) : false;
@@ -535,14 +374,36 @@ function MessageView({
   const [inspected, setInspected] = React.useState<RunLogStep | null>(null);
   const [inspectOpen, setInspectOpen] = React.useState(false);
   const inspectOpener = React.useRef<HTMLElement | null>(null);
-  const onInspect = React.useCallback((step: RunLogStep, opener: HTMLElement) => {
-    inspectOpener.current = opener;
-    setInspected(step);
-    setInspectOpen(true);
-  }, []);
   const ask = React.useCallback(
     (text: string, origin: ChatOrigin) => engine.send(text, { origin }),
     [engine],
+  );
+  // Round 20 (D14): the Workspace's one inspector host swaps the record in its one sheet;
+  // without a host (the Case Manager embed) the turn keeps its own modal sheet.
+  const inspectorHost = useInspectorHost();
+  const inspectConversation = savedAnswer ? conversationId : null;
+  const inspectMessage = savedAnswer ? persistedMessageId : null;
+  const onInspect = React.useCallback(
+    (step: RunLogStep, opener: HTMLElement) => {
+      if (inspectorHost) {
+        inspectorHost.open(
+          {
+            step,
+            conversationId: inspectConversation,
+            messageId: inspectMessage,
+            onAsk: (text, origin) => ask(text, origin),
+            question,
+            questionRecency,
+          },
+          opener,
+        );
+        return;
+      }
+      inspectOpener.current = opener;
+      setInspected(step);
+      setInspectOpen(true);
+    },
+    [ask, inspectConversation, inspectMessage, inspectorHost, question, questionRecency],
   );
 
   // Feedback (P1-4): the stored rating of a saved Workspace answer.
@@ -596,62 +457,18 @@ function MessageView({
   useCopyLastAnswer(latest && !running && !command && response?.answer ? response.answer : null);
 
   const reportBinding = report && persistedMessageId && !command ? report : null;
-  // The narrow row's usage card (opened from ⋯ "Usage details") and its return target.
-  const [usageOpen, setUsageOpen] = React.useState(false);
-  const narrowMoreRef = React.useRef<HTMLButtonElement | null>(null);
-  const wideMoreRef = React.useRef<HTMLButtonElement | null>(null);
   const sourceCount = citations.length + consoleLinks.length;
-  const hasUsage = !!response?.usage;
-  // Wide rows (≥ 30rem): Copy, the rating pair, the "In report" chip and ⋯. A narrow row
-  // keeps the thumbs and moves the rest into ⋯ (a container query on the meta row, so the
-  // two forms never show at once).
-  const actions =
-    !running && response && !command ? (
-      <>
-        <span className="hidden @[30rem]/meta:contents">{response.answer ? <CopyAnswer text={response.answer} shortcut={latest} /> : null}</span>
-        {savedAnswer ? <FeedbackButtons state={feedback} panelId={feedbackId} /> : null}
-        <span className="hidden @[30rem]/meta:contents">
-          <MoreActions
-            copy={null}
-            report={reportBinding}
-            onAddToCase={canAddToCase ? openAddToCase : null}
-            onAskAgain={unsaved ? null : () => engine.askAgain(item.key)}
-            busy={busy}
-            triggerRef={wideMoreRef}
-          />
-        </span>
-        <span className="contents @[30rem]/meta:hidden">
-          <MoreActions
-            copy={response.answer || null}
-            report={reportBinding}
-            onAddToCase={canAddToCase ? openAddToCase : null}
-            onAskAgain={unsaved ? null : () => engine.askAgain(item.key)}
-            busy={busy}
-            onUsage={hasUsage ? () => setUsageOpen(true) : null}
-            sources={sourceCount > 0 ? { count: sourceCount, open: sourcesOpen, onToggle: () => setSourcesOpen((open) => !open) } : null}
-            triggerRef={narrowMoreRef}
-            testId="answer-more-actions-narrow"
-          />
-        </span>
-      </>
-    ) : null;
-  // The "In report" chip states the answer's report state at rest, on every turn: it sits
-  // outside the actions that fade on older turns (like a block's report toggle, T9).
-  const inReport =
-    !running && response && !command && reportBinding?.answerInReport ? (
-      <span className="hidden @[30rem]/meta:contents">
-        <InReportChip report={reportBinding} onRemoved={() => window.setTimeout(() => wideMoreRef.current?.focus(), 0)} />
-      </span>
-    ) : null;
-  // The meta row follows the widest block of its answer (SPEC-chat §5.1): the lane when
-  // one block is wide, else the reading column next to the prose and cards it acts on,
-  // widening with a card the person switches to a wide view (`META_FOLLOWS_WIDE`).
-  const metaWide = !compact && blocks.length > 0 && widestBlock(blocks) === 'wide';
   const suggestions = shownFollowUps.length > 0 || (!running && latest && chips.length > 0);
+  const failed = item.status === 'error';
+  // The process line leads every turn but a command's note (H9): the same node from the
+  // first stream event to the settled answer (D5).
+  const showProcess = !command && ((running && !!live) || !!response || failed);
+  // The 8px ladder (6.1): 16px from the process line to what follows (8px in the embed).
+  const gap = compact ? 'mt-2' : 'mt-4';
 
   return (
     <article
-      className={cn(LANE_SUBGRID, compact ? 'gap-y-1.5' : 'gap-y-2', 'group/turn', className)}
+      className={cn(LANE_SUBGRID, 'gap-y-0', 'group/turn', className)}
       aria-labelledby={headingId}
       aria-busy={running || undefined}
       data-message-id={persistedMessageId ?? undefined}
@@ -663,16 +480,26 @@ function MessageView({
         Assistant
       </h3>
 
-      {productHelp ? (
-        <p className={cn(READING_COL, 'inline-flex items-center gap-1.5 text-2xs font-medium text-muted-foreground')}>
-          <BookOpen className="size-3.5" aria-hidden />
-          Product help
-        </p>
+      {showProcess ? (
+        <div className={CHAT_COL}>
+          <ProcessLine
+            live={running ? live : null}
+            steps={steps}
+            usage={response?.usage ?? null}
+            outcome={running ? null : outcome}
+            productHelp={!running && productHelp}
+            failed={failed}
+            log={hasLog || running ? { open: logOpen, onToggle: toggleLog, controls: logId } : null}
+          />
+          {hasLog || running ? (
+            <RunLogList steps={steps} id={logId} hidden={!logOpen} notes={notes} onInspect={running ? null : onInspect} live={running} />
+          ) : null}
+        </div>
       ) : null}
 
       {item.status === 'error' && item.failure ? (
         <NoticeCallout
-          className={READING_COL}
+          className={cn(CHAT_COL, gap)}
           kind={item.failure.notice?.kind ?? 'provider'}
           tone="critical"
           title={item.failure.kind === 'connection_lost' ? 'Connection lost' : 'The assistant could not answer'}
@@ -687,7 +514,7 @@ function MessageView({
 
       {calloutNotice && calloutView ? (
         <NoticeCallout
-          className={READING_COL}
+          className={cn(CHAT_COL, gap)}
           kind={calloutNotice.kind}
           tone={calloutView.tone}
           title={stoppedLocally ? undefined : calloutView.title}
@@ -702,7 +529,7 @@ function MessageView({
       {compacted ? (
         <p
           role="note"
-          className={cn(READING_COL, 'inline-flex items-center gap-1.5 text-2xs text-muted-foreground')}
+          className={cn(CHAT_COL, compact ? 'mt-1.5' : 'mt-2', 'inline-flex items-center gap-1.5 text-xs text-muted-foreground')}
           data-testid="answer-compacted"
         >
           <ListCollapse className="size-3.5 shrink-0" aria-hidden />
@@ -710,16 +537,9 @@ function MessageView({
         </p>
       ) : null}
 
-      {running && live ? (
-        <div className={cn(READING_COL, 'space-y-1.5')}>
-          <RunLogHeader live={live} open={logOpen} onToggle={() => setLogOpen((open) => !open)} controls={logId} />
-          <RunLogList steps={steps} id={logId} hidden={!logOpen} />
-        </div>
-      ) : null}
-
       {longAnswer ? (
         <AnswerContents
-          className={READING_COL}
+          className={cn(CHAT_COL, gap)}
           headings={headings}
           answerRef={answerRef}
           showJump={longAnswer}
@@ -727,31 +547,33 @@ function MessageView({
         />
       ) : null}
 
-      {command && response ? <CommandNote className={READING_COL} response={response} /> : null}
+      {command && response ? <CommandNote className={CHAT_COL} response={response} /> : null}
 
       {showAnswer ? (
         <div
           ref={answerRef}
-          className={cn(
-            READING_COL,
-            // Prose keeps its own measure inside the column: 86 to 90 characters (§5.1).
-            !compact && PROSE_COL,
-            highlighted && 'rounded-sm ring-2 ring-primary/60 ring-offset-4 ring-offset-background',
-          )}
+          className={cn(CHAT_COL, gap, highlighted && 'rounded-sm ring-2 ring-primary/60 ring-offset-4 ring-offset-background')}
         >
           <ChatMarkdown
             text={answer}
             headingBase={3}
             citationIds={running ? null : citationIds}
             onCitation={running ? null : onCitation}
-            className={compact ? 'text-sm' : undefined}
+            // The first short paragraph is the answer's lead (D31); while it streams it
+            // may switch to the body size once, never back.
+            variant={compact ? 'default' : 'answer'}
+            lead={compact ? 'compact' : 'workspace'}
+            streaming={running}
+            // Prose keeps its own measure from the column's START edge (D2): on the inner
+            // box, since the column itself is centred and a capped column would centre too.
+            className={compact ? 'text-sm' : PROSE_COL}
           />
         </div>
       ) : null}
 
       {clarify ? (
         <ClarifyCard
-          className={READING_COL}
+          className={cn(CHAT_COL, gap)}
           clarify={clarify}
           active={latest}
           disabled={busy}
@@ -760,8 +582,8 @@ function MessageView({
       ) : null}
 
       {!running && blocks.length ? (
-        <div className={compact ? READING_COL : WIDE_COL}>
-          <React.Suspense fallback={<BlocksPlaceholder blocks={blocks} />}>
+        <div className={cn(compact ? CHAT_COL : BLOCKS_COL, '@container/blocks', compact ? 'mt-3' : 'mt-6')}>
+          <React.Suspense fallback={<BlocksPlaceholder blocks={blocks} compact={compact} />}>
             <AnswerBlocks
               blocks={blocks}
               messageId={blocksMessageId}
@@ -785,33 +607,27 @@ function MessageView({
         </div>
       ) : null}
 
-      {longAnswer ? <AnswerEnd ref={endRef} className={READING_COL} /> : null}
+      {longAnswer ? <AnswerEnd ref={endRef} className={CHAT_COL} /> : null}
 
       {!running && response && !command ? (
-        <div className={cn(metaWide ? META_COL : READING_COL, !metaWide && !compact && META_FOLLOWS_WIDE, 'space-y-1.5')}>
-          <MetaRow
+        // The action row belongs to the answer and sits in the column, whatever its blocks'
+        // widths (Round 20 D2: one edge; a block has its own ⋯).
+        <div className={cn(CHAT_COL, compact ? 'mt-2' : 'mt-4', 'space-y-2')}>
+          <ActionRow
             response={response}
             steps={steps}
-            outcome={outcome}
-            log={hasLog ? { open: logOpen, onToggle: () => setLogOpen((open) => !open), controls: logId } : null}
-            sources={{
-              open: sourcesOpen,
-              onToggle: () => setSourcesOpen((open) => !open),
-              controls: sourcesId,
-              count: sourceCount,
-            }}
-            actions={actions}
-            pinned={inReport}
+            sources={sourceCount > 0 ? { open: sourcesOpen, onToggle: () => setSourcesOpen((open) => !open), controls: sourcesId, count: sourceCount } : null}
+            copy={response.answer || null}
+            copyShortcut={latest}
+            rating={savedAnswer ? <FeedbackButtons state={feedback} panelId={feedbackId} /> : null}
+            report={reportBinding}
+            onAddToCase={canAddToCase ? openAddToCase : null}
+            onAskAgain={unsaved ? null : () => engine.askAgain(item.key)}
+            busy={busy}
             actionsAlwaysVisible={latest}
-            usageOpen={usageOpen}
-            onUsageOpenChange={setUsageOpen}
-            usageReturnFocus={() => narrowMoreRef.current}
           />
           {savedAnswer && feedback.panelOpen ? <FeedbackPanel state={feedback} id={feedbackId} /> : null}
-          {hasLog ? (
-            <RunLogList steps={steps} id={logId} hidden={!logOpen} notes={notes} onInspect={onInspect} />
-          ) : null}
-          {citations.length + consoleLinks.length > 0 ? (
+          {sourceCount > 0 ? (
             <SourcesDisclosure
               id={sourcesId}
               domId={domId}
@@ -830,7 +646,7 @@ function MessageView({
           ) : null}
           {item.restored && response.truncated === true ? (
             // A saved answer whose snapshot was compacted to fit storage (SPEC A22):
-            // one quiet line under its own meta row, never a thread-level warning.
+            // one quiet line under its own action row, never a thread-level warning.
             <p className="text-2xs text-muted-foreground" data-testid="answer-trimmed-hint">
               {ANSWER_TRIMMED_HINT}
             </p>
@@ -842,55 +658,59 @@ function MessageView({
       ) : null}
 
       {suggestions ? (
-        // ONE row of suggestions in the reading column (SPEC-chat §4.2): the follow-ups,
-        // then the zero-result chips behind "Widen the search:".
-        <div className={cn(READING_COL, 'flex flex-wrap items-center gap-x-1 gap-y-1')} data-testid="answer-suggestions">
-          {shownFollowUps.length ? (
-            <FollowUps
-              items={shownFollowUps}
-              limit={followLimit}
-              disabled={busy}
-              onPick={(text) => {
-                noteFollowUpUsed();
-                engine.send(text, { origin: 'follow_up' });
-              }}
-            />
-          ) : null}
-          {!running && latest && chips.length ? (
-            <ZeroResultChips chips={chips} disabled={busy} onPick={(text) => ask(text, 'follow_up')} />
-          ) : null}
-        </div>
+        // The answer ends in ONE list (D9): the follow-ups, then the widening rows.
+        <AnswerList
+          className={cn(CHAT_COL, compact ? 'mt-3' : 'mt-6')}
+          followUps={shownFollowUps}
+          widen={!running && latest ? chips : []}
+          disabled={busy}
+          onFollowUp={(text) => {
+            noteFollowUpUsed();
+            engine.send(text, { origin: 'follow_up' });
+          }}
+          onWiden={(text) => ask(text, 'follow_up')}
+        />
       ) : null}
 
-      {inspected ? (
-        <StepInspector
-          step={inspected}
-          open={inspectOpen}
-          conversationId={savedAnswer ? conversationId : null}
-          messageId={savedAnswer ? persistedMessageId : null}
-          onOpenChange={setInspectOpen}
-          returnFocus={() => inspectOpener.current}
-          onAsk={(text, origin) => ask(text, origin)}
-          busy={busy}
-          question={question}
-          questionRecency={questionRecency}
-        />
+      {inspected && !inspectorHost ? (
+        <React.Suspense fallback={null}>
+          <LazyStepInspector
+            step={inspected}
+            open={inspectOpen}
+            conversationId={savedAnswer ? conversationId : null}
+            messageId={savedAnswer ? persistedMessageId : null}
+            onOpenChange={setInspectOpen}
+            returnFocus={() => inspectOpener.current}
+            onAsk={(text, origin) => ask(text, origin)}
+            busy={busy}
+            question={question}
+            questionRecency={questionRecency}
+          />
+        </React.Suspense>
       ) : null}
 
       {canAddToCase && addCaseMounted && response ? (
-        <AddToCaseDialog
-          open={addCaseOpen}
-          onOpenChange={setAddCaseOpen}
-          question={questionInContext ?? question}
-          answer={response.answer}
-          at={item.at}
-          citations={citations}
-          returnFocus={() => addCaseOpener.current ?? addCaseRef.current}
-        />
+        <React.Suspense fallback={null}>
+          <AddToCaseDialog
+            open={addCaseOpen}
+            onOpenChange={setAddCaseOpen}
+            question={questionInContext ?? question}
+            answer={response.answer}
+            at={item.at}
+            citations={citations}
+            returnFocus={() => addCaseOpener.current ?? addCaseRef.current}
+          />
+        </React.Suspense>
       ) : null}
     </article>
   );
 }
+
+/**
+ * "Add to case" loads on its first use, never with the page: the dialog and its snapshot
+ * builder are about 9 kB the Chat route keeps for others (SPEC 9.4 M9, Round 20).
+ */
+const AddToCaseDialog = React.lazy(() => import('./AddToCaseDialog').then((m) => ({ default: m.AddToCaseDialog })));
 
 /** Memoised: a settled turn re-renders only when its own props change. */
 export const Message = React.memo(MessageView);

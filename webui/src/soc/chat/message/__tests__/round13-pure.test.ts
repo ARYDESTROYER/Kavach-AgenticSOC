@@ -26,96 +26,69 @@ import {
   resetFollowUpBackoffForTests,
 } from '../follow-up-backoff';
 import {
-  BLOCK_HANG,
-  BLOCK_PROSE_CAP,
-  CARD_HANG_PX,
+  BLOCK_PLACEMENT,
+  CHAT_COL,
+  COLUMN_MEASURE,
+  COLUMN_PX,
   CONTENT_COL,
-  HANG_FROM_PX,
   LANE_WIDTH_HINT,
-  META_COL,
   PROSE_COL,
   PROSE_MEASURE,
   PROSE_PX,
   READING_COL,
-  READING_MEASURE,
-  READING_PX,
-  cardHangPx,
   laneGutterPx,
+  lanePx,
+  wideBreaksOut,
 } from '../lane';
 import { paramValue } from '../format';
-import { PLACEHOLDER_ROW_PX, placeholderHeight } from '../Message';
+import { CHART_CONTROLS_H, CHART_PLOT_H, KPI_TILE_H, TABLE_HEADER_H, TABLE_ROW_H, TABLE_VIEW_ALL_H, placeholderBodyHeight } from '../../blocks/placeholder-geometry';
 import { PENDING_TEXT, pendingLine, type RunLogStep } from '../RunLog';
 
-describe('the reading column and the block hang (T5, T7)', () => {
-  it('keeps prose to its own 38rem measure: at most about 90 characters of Inter 15/24 a line (review F16)', () => {
-    expect(PROSE_MEASURE).toBe('38rem');
-    expect(PROSE_PX).toBe(38 * 16);
-    expect(PROSE_COL).toBe('max-w-[38rem]');
-    // The narrowest line measured at 42rem was 99 characters in 672 px (6.79 px each); at
-    // the prose measure the same text holds at most 89 (the §8.3 bound is 92).
-    expect(Math.floor(PROSE_PX / (672 / 99))).toBeLessThanOrEqual(90);
+describe('the one column (Round 20 CHATUI D2, D3; it replaces the Round 13 reading column and block hang)', () => {
+  it('keeps prose to its own 40rem measure from the column edge (D2)', () => {
+    expect(PROSE_MEASURE).toBe('40rem');
+    expect(PROSE_PX).toBe(40 * 16);
+    // Without a host (the embed) prose fills its column, as before (D20).
+    expect(PROSE_COL).toBe('max-w-[var(--chat-prose,100%)]');
     // Model-written markdown blocks are prose too.
-    expect(BLOCK_PROSE_CAP).toContain('[&>*>*[data-block-type=markdown]]:max-w-[38rem]');
-    expect(BLOCK_PROSE_CAP).not.toContain('[&>*>*[data-block-type=markdown]]:max-w-[42rem]');
+    expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=compact][data-block-type=markdown]]:max-w-[var(--chat-prose,38rem)]');
   });
 
-  it('measures the reading column at 42rem on the lane’s left edge, and keeps the Round 12 name for hosts', () => {
-    expect(READING_MEASURE).toBe('42rem');
-    expect(READING_PX).toBe(42 * 16);
-    expect(READING_COL).toContain('max-w-[42rem]');
-    expect(READING_COL).toContain('justify-self-start');
-    expect(CONTENT_COL).toBe(READING_COL);
-    // What follows the meta row in its column keeps the reading measure.
-    expect(META_COL).toContain('[&>*+*]:max-w-[42rem]');
+  it('measures the column at 48rem, centred, with the embed\'s 42rem start-edge fallback; CONTENT_COL byte for byte (D2, D20)', () => {
+    expect(COLUMN_MEASURE).toBe('48rem');
+    expect(COLUMN_PX).toBe(48 * 16);
+    expect(CHAT_COL).toBe('col-start-2 col-end-3 w-full min-w-0 max-w-[var(--chat-col,42rem)] [justify-self:var(--chat-align,start)]');
+    expect(READING_COL).toBe(CHAT_COL);
+    expect(CONTENT_COL).toBe('col-start-2 col-end-3 min-w-0 w-full max-w-[42rem] justify-self-start');
   });
 
-  it('caps compact cards to 42rem of text: the frame adds exactly its hang on each side', () => {
-    // The prose blocks are compact too, but keep their own caps: the compact caps leave
-    // them out (the computed cascade is pinned by lane-cascade.test.ts). Written out in
-    // full: Tailwind scans this file, and an interpolated class would emit a broken rule.
-    expect(BLOCK_PROSE_CAP).toContain(
-      '[&>*>*[data-block-width=compact]:not([data-block-type=markdown]):not([data-block-type=callout])]:max-w-[42rem]',
-    );
-    expect(BLOCK_PROSE_CAP).toContain(
-      '@[40rem]:[&>*>*[data-block-width=compact]:not([data-block-type=markdown]):not([data-block-type=callout])]:max-w-[calc(42rem+1.5rem+2px)]',
-    );
-    expect(BLOCK_PROSE_CAP).not.toContain('[data-block-width=compact]]');
-    // 42rem + 2 × (0.75rem + 1px): the card text ends on the reading column's right edge.
-    expect(READING_PX + 2 * CARD_HANG_PX).toBe(42 * 16 + 1.5 * 16 + 2);
-    expect(BLOCK_PROSE_CAP).toContain('[&>*>*[data-scope-line]]:max-w-[42rem]');
+  it('hangs nothing: no block leaves the column edge by its frame (D2, D6)', () => {
+    expect(BLOCK_PLACEMENT).not.toMatch(/-mx-|-ml-|-ms-/);
+    expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=compact]]:max-w-[var(--chat-col,42rem)]');
+    expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-scope-line]]:max-w-[var(--chat-col,42rem)]');
+    expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=wide]]:max-w-[var(--chat-wide-max,100%)]');
   });
 
-  it('hangs framed cards only from a 40rem conversation, never the prose blocks or the scope line', () => {
-    expect(HANG_FROM_PX).toBe(40 * 16);
-    expect(BLOCK_HANG.startsWith('@[40rem]:')).toBe(true);
-    expect(BLOCK_HANG).toContain(':not([data-block-type=markdown])');
-    expect(BLOCK_HANG).toContain(':not([data-block-type=callout])');
-    expect(BLOCK_HANG).toContain(':not([data-scope-line])');
-    expect(BLOCK_HANG).toContain('-mx-[calc(0.75rem+1px)]');
-  });
-
-  it('never lets a card frame leave the scroll lane at any width (the phone clipping, A2)', () => {
-    // The lane fills the conversation less its two gutters; a hung frame is the lane plus
-    // its hang on each side. It stays inside the lane's scroll box when hang ≤ gutter.
+  it('lets a wide block leave the column only where the lane is at least the column plus 8rem (D3, G9)', () => {
+    expect(wideBreaksOut(895)).toBe(false);
+    expect(wideBreaksOut(896)).toBe(true);
+    // The reference widths of 6.1: 1440 with the navigation open, 888 px of lane: no
+    // break-out; with it collapsed, 1,055 px: break-out.
+    expect(wideBreaksOut(lanePx(935))).toBe(false);
+    expect(wideBreaksOut(lanePx(1111))).toBe(true);
+    // Comfortable caps the lane at the column: never.
+    expect(wideBreaksOut(lanePx(1807, 'comfortable'))).toBe(false);
+    // The lane always stays inside the conversation less its gutters.
     for (let conversation = 300; conversation <= 2600; conversation += 10) {
-      const gutter = laneGutterPx(conversation);
-      const hang = cardHangPx(conversation);
-      const lane = conversation - 2 * gutter;
-      const frameRight = gutter + lane + hang;
-      expect(frameRight).toBeLessThanOrEqual(conversation);
-      expect(hang).toBeLessThanOrEqual(gutter);
+      expect(lanePx(conversation)).toBeLessThanOrEqual(conversation - 2 * laneGutterPx(conversation));
     }
-    // A 390 px phone: no hang at all, so every border is inside the lane.
-    expect(cardHangPx(390)).toBe(0);
-    expect(cardHangPx(639)).toBe(0);
-    expect(cardHangPx(640)).toBe(CARD_HANG_PX);
   });
 
-  it('describes the width choices in words, not pixels (T26 copy lives here)', () => {
+  it('describes the width choices as how wide data may grow, never pixels (D3)', () => {
     expect(LANE_WIDTH_HINT).toEqual({
-      comfortable: 'Narrower, easier to read',
-      wide: 'Wider, centred',
-      full: 'Fills the space (default)',
+      comfortable: 'Charts and tables stay in the column',
+      wide: 'Charts and tables wider, centred',
+      full: 'Charts and tables fill the space (default)',
     });
   });
 });
@@ -284,22 +257,28 @@ describe('the live run log before any lookup (T20)', () => {
   });
 });
 
-describe('block placeholders keep their height (T20)', () => {
-  it('reserves 112 px for KPIs, 280 px for a chart and 32 px a row (up to 10) for a table', () => {
+describe('block placeholders keep their height (T20; Round 20 D8 (e), placeholder-geometry)', () => {
+  it('derives the body height from the block: KPI tile rows, a chart’s plot, a table’s rows up to 10', () => {
     const kpis = parseBlock({ id: 'k', type: 'kpi_group', provenance: 'code', artifact_kind: 'kpis', items: [{ key: 'a', label: 'A', value: 1, unit: 'count' }] });
-    expect(placeholderHeight(kpis)).toBe(112);
+    expect(placeholderBodyHeight(kpis, 768)).toBe(KPI_TILE_H);
     const chart = parseBlock({
       id: 'c', type: 'chart', kind: 'bar', provenance: 'code', artifact_kind: 'categories', unit: 'count',
       x: { kind: 'category', values: ['a', 'b'] }, series: [{ key: 's', label: 'S', values: [1, 2] }],
     });
-    expect(placeholderHeight(chart)).toBe(280);
+    // A bar chart that cannot zoom or be grouped draws no control row (measured, M10).
+    expect(placeholderBodyHeight(chart, 768)).toBe(CHART_PLOT_H);
+    const line = parseBlock({
+      id: 'l', type: 'chart', kind: 'line', provenance: 'code', artifact_kind: 'series', unit: 'count',
+      x: { kind: 'category', values: ['a', 'b', 'c', 'd'] }, series: [{ key: 's', label: 'S', values: [1, 2, 3, 4] }],
+    });
+    expect(placeholderBodyHeight(line, 768)).toBe(CHART_CONTROLS_H + CHART_PLOT_H);
     const table = (rows: number) =>
       parseBlock({
         id: `t${rows}`, type: 'table', provenance: 'source', artifact_kind: 'table', allowed_views: ['table'],
         columns: [{ key: 'h', label: 'Host', type: 'text' }],
         rows: Array.from({ length: rows }, (_, i) => [`h${i}`]),
       });
-    expect(placeholderHeight(table(3))).toBe(3 * PLACEHOLDER_ROW_PX);
-    expect(placeholderHeight(table(25))).toBe(10 * PLACEHOLDER_ROW_PX);
+    expect(placeholderBodyHeight(table(3), 768)).toBe(TABLE_HEADER_H + 3 * TABLE_ROW_H);
+    expect(placeholderBodyHeight(table(25), 768)).toBe(TABLE_HEADER_H + 10 * TABLE_ROW_H + TABLE_VIEW_ALL_H);
   });
 });

@@ -89,7 +89,7 @@ describe('header', () => {
     show([galleryBlock('ioc')]);
     const entity = screen.getByTestId('block-entity');
     expect(entity).not.toHaveClass('border');
-    expect(entity.closest('figure')).toHaveClass('border');
+    expect(entity.closest('figure')).toHaveClass('surface-panel');
   });
 
   it('captions model-stated data (G5) but not prose', () => {

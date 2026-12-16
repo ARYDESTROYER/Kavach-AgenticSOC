@@ -27,23 +27,25 @@ import { clipText, formatTick, formatValue, unitLabel, xAxisHeader, xPositionLab
 import type { ChartBlock, SemanticKey } from '../schema';
 import { isRuleRef } from '../schema';
 import { HatchPattern, MARK_FORCED, ChartShell, useSvgId } from './ChartShell';
-import { usePublishChartView } from './export-context';
+import { ChartLegendTotalsContext, usePublishChartView } from './export-context';
+import { HBAR_AXIS_H, HBAR_REF_LABEL_H, HBAR_ROW_H, fitsBarList } from '../placeholder-geometry';
 import type { AnchorRect } from './ChartTooltipPortal';
 import { TooltipBody, type TooltipRow } from './ChartTooltipPortal';
 import { DataTableFallback, srValue } from './DataTableFallback';
 import { CHAR_W, extent, niceScale, roundedRightPath } from './geometry';
-import { Legend, useSeriesVisibility } from './Legend';
+import { Legend, legendSeverities, legendTotals, useSeriesVisibility } from './Legend';
 import { asSemantic, categoryStyles, seriesStyles } from './series';
 import { useChartNavigator, type ChartCursor } from './useChartNavigator';
 import { useChartSize } from './useChartSize';
 
-const ROW_H = 26;
+// The row, axis and reference-label heights are the placeholder's (one source, D8 (e)).
+const ROW_H = HBAR_ROW_H;
 const BAR_H = 14;
-const AXIS_H = 18;
+const AXIS_H = HBAR_AXIS_H;
 const LABEL_MAX = 160;
 const GAP = 8;
 /** Room above the rows for a reference line's label. */
-const REF_LABEL_H = 14;
+const REF_LABEL_H = HBAR_REF_LABEL_H;
 
 /** Literal Tailwind classes (JIT-visible) for BarList fills, keyed by axis token. */
 const BAR_CLASS: Record<string, string> = {
@@ -79,16 +81,9 @@ function isNum(v: number | null | undefined): v is number {
   return typeof v === 'number' && Number.isFinite(v);
 }
 
-/** The simple-list shortcut applies (BLOCKS.md: single series, ≤ 10 rows, no axis needed). */
-export function fitsBarList(block: ChartBlock): boolean {
-  return (
-    block.series.length === 1 &&
-    block.x.values.length <= 10 &&
-    !block.drill &&
-    !block.reference &&
-    block.series[0].values.every((v) => isNum(v) && v >= 0)
-  );
-}
+/** The simple-list shortcut (BLOCKS.md: single series, ten rows or fewer, no axis needed);
+ * the placeholder reads the same rule. */
+export { fitsBarList };
 
 export interface HBarChartProps {
   block: ChartBlock;
@@ -158,6 +153,7 @@ function HBarSvg({ block, title, staticMode }: { block: ChartBlock; title: strin
   const [hidden, toggle] = useSeriesVisibility(block.series.length);
   // The card's image download draws the series this legend shows.
   usePublishChartView(block, hidden);
+  const countTotals = React.useContext(ChartLegendTotalsContext);
   const visibleIdx = block.series.map((_, k) => k).filter((k) => !hidden[k]);
   const n = block.x.values.length;
   const unit = block.unit;
@@ -297,7 +293,16 @@ function HBarSvg({ block, title, staticMode }: { block: ChartBlock; title: strin
   const ariaLabel = `${title}. Horizontal bar chart, ${unitLabel(unit)}.`;
   const legend =
     block.series.length >= 2 ? (
-      <Legend items={styles} hidden={staticMode ? undefined : hidden} onToggle={staticMode ? undefined : toggle} shape="rect" className="mt-1.5" />
+      <Legend
+        items={styles}
+        hidden={staticMode ? undefined : hidden}
+        onToggle={staticMode ? undefined : toggle}
+        shape="rect"
+        severities={styles.some((st) => st.icon) ? legendSeverities(block.series) : undefined}
+        totals={countTotals ? legendTotals(block.series, block.unit) : undefined}
+        totalValues={countTotals ? block.series.map((s) => s.values) : undefined}
+        className="mt-1.5"
+      />
     ) : null;
 
   return (

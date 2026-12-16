@@ -77,7 +77,8 @@ describe('grouped columns (a period comparison)', () => {
     // Two periods × four metrics, one of them zero (no column, never a stub).
     expect(container.querySelectorAll('[data-testid="chart-grouped_bar"] path[data-series]')).toHaveLength(7);
     const legend = screen.getByRole('list', { name: 'Series' });
-    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sep 2026', 'Oct 2026']);
+    // Round 20 D36: each item names its series, then its total from the block's own data.
+    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sep 20262,201', 'Oct 20262,377']);
     const table = screen.getByTestId('chart-data-table');
     expect(table).toHaveClass('sr-only');
     expect(within(table).getAllByRole('row')).toHaveLength(5);
@@ -477,6 +478,8 @@ describe('Download PNG and SVG', () => {
     for (let i = 0; i < 3; i += 1) fireEvent.keyDown(plot, { key: 'ArrowLeft', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'Enter' });
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download SVG' }));
+    // The image drawing loads on the first download (it is not in the blocks chunk).
+    await waitFor(() => expect(names).toHaveLength(1));
     expect(names[0]).toMatch(/^agentic-soc-chart-alerts-by-month-\d{8}-\d{4}Z\.svg$/);
     expect(blobs[0].type).toBe('image/svg+xml;charset=utf-8');
     const svg = await readBlob(blobs[0]);
@@ -504,6 +507,7 @@ describe('Download PNG and SVG', () => {
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download CSV' }));
     expect(names[0]).toMatch(/^agentic-soc-cases-opened-per-day-by-month-\d{8}-\d{4}Z\.csv$/);
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download SVG' }));
+    await waitFor(() => expect(names).toHaveLength(2));
     expect(names[1]).toMatch(/^agentic-soc-chart-cases-opened-per-day-by-month-\d{8}-\d{4}Z\.svg$/);
     const svg = await readBlob(blobs[1]);
     expect(svg).toContain('1 Aug – 9 Oct 2026 · Asia/Kolkata · grouped by month');
@@ -796,7 +800,8 @@ describe('line legend vs end labels (Round 13 T16, review F2/F13)', () => {
     const user = userEvent.setup();
     show([twoGateways(['Authentication failures on vpn-gw-1', 'Authentication failures on vpn-gw-2'])]);
     const legend = screen.getByRole('list', { name: 'Series' });
-    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    // The label (its whole text in its title), before the series total (Round 20 D36).
+    expect(within(legend).getAllByRole('button').map((b) => b.querySelector('[title]')?.textContent)).toEqual([
       'Authentication failures on vpn-gw-1',
       'Authentication failures on vpn-gw-2',
     ]);

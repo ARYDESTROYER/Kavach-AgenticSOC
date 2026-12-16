@@ -166,7 +166,7 @@ export function AccessList({ context, error = null, onRetry }: AccessStateProps)
         <section key={group.scope} aria-labelledby={`${baseId}-${group.scope}`}>
           <h3
             id={`${baseId}-${group.scope}`}
-            className="text-2xs font-medium uppercase tracking-wide text-muted-foreground"
+            className="text-xs font-medium text-muted-foreground"
           >
             {SCOPE_LABELS[group.scope as ChatScope]}
           </h3>

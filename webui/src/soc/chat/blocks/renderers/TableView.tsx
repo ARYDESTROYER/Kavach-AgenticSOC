@@ -47,31 +47,57 @@ import * as React from 'react';
 import { FileJson, ListFilter } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { useAnnouncer } from '@/soc/components/announcer';
+import { scoreBand } from '@/soc/components/palette';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog';
 import { InlineCode } from '@/soc/components/CodeBlock';
 import { DataTable, type DataTableColumn, type SortState } from '@/soc/components/DataTable';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
-import { CaseStatus, RiskBadge, SeverityBadge, VerdictBadge } from '@/soc/components/badges';
+import { CaseStatus, SeverityBadge, VerdictBadge } from '@/soc/components/badges';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { navLabel } from '@/soc/nav';
 
+import { RECORD_KIND_COLUMN, RECORD_KINDS, recordKindOfCell, type RecordKind } from '../../record-kind-words';
 import { softBreakLongTokens as keepShortTokens } from '../../starters/soft-breaks';
+import { TABLE_INLINE_ROWS } from '../placeholder-geometry';
 import { CaseHoverArm, CaseLink, RefIconLink, shortCaseId, type CaseLinkFacts } from '../context';
-import { formatUtc, formatValue } from '../format';
+import { compactTimeStyle, formatUtc, formatUtcCompact, formatValue, type CompactTimeStyle } from '../format';
 import { AnswerRuleLink, RuleDrillScope } from '../rule-drill';
 import type { Cell, EventRef, TableBlock, TableColumn } from '../schema';
 import { isRuleRef } from '../schema';
+import { EventList } from './EventList';
+import { KindView, kindViewAnnouncement, type KindChoice } from './KindView';
+import { RecordKindCell } from './RecordKind';
 import { RowTrend } from './RowTrend';
-import { TABLE_SCROLL_FADE, useTableScrollEdges } from '../scroll-edges';
+import { TABLE_SCROLL_FADE, TABLE_SCROLL_FADE_STICKY_END, STICKY_END_EDGE, useTableScrollEdges } from '../scroll-edges';
 import { CASE_STATUS_KEYS, PATTERN_SOURCES, SEVERITY_KEYS, VERDICT_KEYS } from '../schema';
 
-export const INLINE_ROWS = 10;
+export const INLINE_ROWS = TABLE_INLINE_ROWS;
+
+/** A risk score's band fill (D38): the bar beside the score, in its band's colour. */
+const RISK_FILL = { low: 'bg-low', medium: 'bg-medium', high: 'bg-high', critical: 'bg-critical' } as const;
+
+/** A risk cell (D38): the score (the data) and a 32 x 4px bar filled to it (decorative). */
+export function RiskCell({ score }: { score: number }) {
+  const value = Math.max(0, Math.min(100, score));
+  return (
+    <span className="inline-flex items-center justify-end gap-2 tabular-nums" data-risk-cell="">
+      {Number.isInteger(score) ? score : score.toFixed(1)}
+      <span className="h-1 w-8 shrink-0 overflow-hidden rounded-full bg-muted forced-colors:border forced-colors:border-[CanvasText]" aria-hidden>
+        <span className={cn('block h-full rounded-full', RISK_FILL[scoreBand(value)])} style={{ width: `${value}%` }} />
+      </span>
+    </span>
+  );
+}
+
+/** Below this block width an event table reads as the phone list (D34). */
+const EVENT_LIST_BELOW_PX = 480;
 
 /** The event sheet, on demand: the JSON tree and its reader never load before a click. */
 const EventSheet = React.lazy(() => import('@/soc/components/logs/EventSheet'));
 
-/** A row's "View event" control: a ghost icon named by its label, which is also its tooltip. */
+/** A row's open control: a ghost icon named by its label ("Open alert: 15 Dec 05:25:41 UTC"), which is also its tooltip. */
 function ViewEventButton({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
     <Tooltip>
@@ -100,6 +126,26 @@ const has = (list: readonly string[], v: string) => list.includes(v.trim().toLow
 
 function blank(cell: Cell): boolean {
   return cell === null || cell === '';
+}
+
+/**
+ * A break opportunity after each underscore of a mono value ("network_<wbr>traffic"), so a
+ * rule or action name can wrap in a narrow column instead of widening the table past its
+ * panel (review X2). The text is unchanged: copy and assistive tech read it whole.
+ */
+export function underscoreBreaks(node: React.ReactNode): React.ReactNode {
+  if (typeof node !== 'string' || !node.includes('_')) return node;
+  const parts = node.split('_');
+  return parts.map((part, i) => (
+    <React.Fragment key={i}>
+      {part}
+      {i < parts.length - 1 ? (
+        <>
+          _<wbr />
+        </>
+      ) : null}
+    </React.Fragment>
+  ));
 }
 
 /** What a blank cell says to assistive tech: nothing is drawn (no em dash on screen). */
@@ -196,6 +242,8 @@ export function TypedCell({
   untrusted,
   staticMode = false,
   caseRef,
+  slack = false,
+  timeStyle = null,
 }: {
   value: Cell;
   column: TableColumn;
@@ -204,12 +252,19 @@ export function TypedCell({
   staticMode?: boolean;
   /** The row's case when the table shows a case list (a `case` column only). */
   caseRef?: CaseLinkFacts;
+  /** The column that takes the slack: two lines at most, its whole text in its title (D38). */
+  slack?: boolean;
+  /** A time column's compact form, the zone named in its header (review X2); else `formatUtc`. */
+  timeStyle?: CompactTimeStyle | null;
 }) {
   if (column.type === 'case' && caseRef) return <TableCaseRef facts={caseRef} staticMode={staticMode} />;
   if (blank(value)) return <span className="sr-only">{blankCellText(column.type)}</span>;
   if (typeof value === 'boolean') return <span>{value ? 'Yes' : 'No'}</span>;
+  // The Kind cell (D18): LOGS's word with its glyph; any other text renders as text.
+  const kind = column.key === RECORD_KIND_COLUMN ? recordKindOfCell(value) : null;
+  if (kind) return <RecordKindCell kind={kind} />;
   if (typeof value === 'number') {
-    if (column.type === 'risk') return <RiskBadge score={value} />;
+    if (column.type === 'risk') return staticMode ? <span className="tabular-nums">{value}</span> : <RiskCell score={value} />;
     return <span className="tabular-nums">{formatValue(value, column.unit ?? 'count')}</span>;
   }
   const text = value as string;
@@ -231,15 +286,23 @@ export function TypedCell({
       if (isSafeCaseId(text) && !staticMode) return <CaseLink facts={{ case_id: text }} className="font-mono text-xs" />;
       return <span className="break-all font-mono text-xs">{kept(true)}</span>;
     case 'entity':
-      return <InlineCode className="text-xs">{kept(true)}</InlineCode>;
+      // Mono at 12px without the inline-code chip (D38; the chip stays in prose).
+      return <span className="break-all font-mono text-xs">{kept(true)}</span>;
     case 'code':
     case 'mitre': {
       const list = techniqueList(text);
       if (list) return <TechniqueChips {...list} />;
-      if (column.type === 'code' || TECHNIQUE_RE.test(text)) return <InlineCode className="text-xs">{kept(true)}</InlineCode>;
-      return <span className="font-mono text-xs">{kept(true)}</span>;
+      if (column.type === 'mitre' && TECHNIQUE_RE.test(text)) return <InlineCode className="text-xs">{kept(true)}</InlineCode>;
+      return <span className="break-all font-mono text-xs">{kept(true)}</span>;
     }
     case 'time':
+      if (timeStyle && !staticMode) {
+        return (
+          <span className="whitespace-nowrap tabular-nums" title={formatUtc(text)}>
+            {formatUtcCompact(text, timeStyle)}
+          </span>
+        );
+      }
       return <span className={cn('tabular-nums', !staticMode && 'whitespace-nowrap')}>{formatUtc(text)}</span>;
     default:
       break;
@@ -247,12 +310,12 @@ export function TypedCell({
   return (
     <span
       className={cn(
-        staticMode ? 'whitespace-pre-wrap [overflow-wrap:anywhere]' : 'line-clamp-3 break-words',
+        staticMode ? 'whitespace-pre-wrap [overflow-wrap:anywhere]' : slack ? 'line-clamp-2 break-words' : 'line-clamp-3 break-words',
         untrusted ? 'font-mono text-xs' : 'proportional-nums',
       )}
-      title={!staticMode && text.length > 80 ? text : undefined}
+      title={!staticMode && (slack || text.length > 80) ? text : undefined}
     >
-      {kept(false)}
+      {untrusted && !staticMode ? underscoreBreaks(kept(false)) : kept(false)}
     </span>
   );
 }
@@ -276,8 +339,40 @@ export interface TableViewProps {
   caseRefs?: readonly CaseLinkFacts[];
 }
 
+/** The rows held per kind of a table with a `record_kind` column (D32), else null. */
+export function kindCounts(block: TableBlock): { counts: Partial<Record<RecordKind, number>>; at: number; kinds: number } | null {
+  const at = block.columns.findIndex((column) => column.key === RECORD_KIND_COLUMN);
+  if (at < 0) return null;
+  const counts: Partial<Record<RecordKind, number>> = {};
+  for (const row of block.rows) {
+    const kind = recordKindOfCell(row[at]);
+    if (kind) counts[kind] = (counts[kind] ?? 0) + 1;
+  }
+  return { counts, at, kinds: RECORD_KINDS.filter((kind) => (counts[kind] ?? 0) > 0).length };
+}
+
+/** The table's own width, read before the first paint (the phone list, D34). */
+function useBlockWidth(ref: React.RefObject<HTMLElement>, enabled: boolean): number | null {
+  const [width, setWidth] = React.useState<number | null>(null);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (!enabled || !el) return undefined;
+    const read = () => {
+      const w = el.getBoundingClientRect().width;
+      if (w > 0) setWidth((prev) => (prev === Math.round(w) ? prev : Math.round(w)));
+    };
+    read();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(read);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref, enabled]);
+  return width;
+}
+
 export function TableView({ block, title, paged: pagedProp = false, staticMode = false, caseRefs }: TableViewProps) {
   const paged = pagedProp && !staticMode;
+  const announce = useAnnouncer();
   const cols = React.useMemo(() => visibleColumns(block), [block]);
   const initialSort = React.useMemo<SortState | null>(() => {
     if (!block.sort) return null;
@@ -292,11 +387,22 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
   const rootRef = React.useRef<HTMLDivElement>(null);
   useTableScrollEdges(rootRef, !staticMode, block);
 
+  // D32: the kind view over the rows held (never stored; reset when the data changes).
+  const kinds = React.useMemo(() => kindCounts(block), [block]);
+  const [kindChoice, setKindChoice] = React.useState<KindChoice>('all');
+  React.useEffect(() => setKindChoice('all'), [block]);
+  const kindShown = !staticMode && !!kinds && kinds.kinds >= 2;
+  const choice: KindChoice = kindShown ? kindChoice : 'all';
+
   const order = React.useMemo(() => {
-    if (!sort) return block.rows.map((_, i) => i);
-    const col = Number(sort.id.slice(4));
-    return sortRows(block.rows, col, sort.dir);
-  }, [block.rows, sort]);
+    const all = !sort ? block.rows.map((_, i) => i) : sortRows(block.rows, Number(sort.id.slice(4)), sort.dir);
+    if (choice === 'all' || !kinds) return all;
+    return all.filter((row) => recordKindOfCell(block.rows[row][kinds.at]) === choice);
+  }, [block.rows, sort, choice, kinds]);
+
+  // D34: below a 30rem block an event table reads as a list (never in print or paged).
+  const width = useBlockWidth(rootRef, !staticMode && !paged && !!kinds);
+  const asList = !!kinds && !staticMode && !paged && width !== null && width < EVENT_LIST_BELOW_PX;
 
   const shown = staticMode ? order : paged ? order.slice((page - 1) * pageSize, page * pageSize) : order.slice(0, INLINE_ROWS);
   const hasCase = cols.some((i) => block.columns[i].type === 'case');
@@ -324,17 +430,50 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
     else rowTargets.current.delete(row);
   };
 
+  // Review X2: a time column prints "15 Dec 05:25:41" and names its zone once, in its header.
+  const timeStyles = React.useMemo(() => {
+    const styles = new Map<number, CompactTimeStyle>();
+    if (staticMode) return styles;
+    block.columns.forEach((column, i) => {
+      if (column.type !== 'time') return;
+      const style = compactTimeStyle(block.rows.map((row) => row[i]));
+      if (style) styles.set(i, style);
+    });
+    return styles;
+  }, [block, staticMode]);
+  const headerOf = (i: number): string => {
+    const label = block.columns[i].label;
+    return timeStyles.has(i) && !/\butc\b/i.test(label) ? `${label} (UTC)` : label;
+  };
+
+  // D38: the last text column takes the slack before the table scrolls.
+  const slackAt = staticMode
+    ? -1
+    : [...cols].reverse().find((i) => {
+        const type = block.columns[i].type;
+        return (type === 'text' || type === undefined) && block.columns[i].key !== RECORD_KIND_COLUMN;
+      }) ?? -1;
   const columns: Array<DataTableColumn<number>> = cols.map((i) => {
     const col = block.columns[i];
     const numeric = col.type === 'number' || col.type === 'risk';
     return {
       id: `col-${i}`,
-      header: col.label,
-      menuLabel: col.label,
+      header: headerOf(i),
+      menuLabel: headerOf(i),
       // A printed table has no sort control: its headers are plain text.
       sortable: !staticMode,
       align: col.align ?? (numeric ? 'right' : 'left'),
-      className: 'align-top text-sm',
+      headerClassName: staticMode ? undefined : 'px-2',
+      className: cn(
+        'align-top text-sm',
+        !staticMode && 'px-2 py-2.5',
+        // The slack column keeps at least 8.5rem and wraps to two lines before the table
+        // scrolls; it no longer claims the whole width (`w-full`), which squeezed every
+        // other column to its narrowest and wrapped rule and action names even with room
+        // to spare (review X2): the table's own layout shares the room by content.
+        i === slackAt && 'min-w-[8.5rem] whitespace-normal',
+        i !== slackAt && !staticMode && col.type === 'time' && 'whitespace-nowrap',
+      ),
       cell: (row: number) => {
         const value = block.rows[row][i] ?? null;
         const rule = i === labelColumn ? ruleAt(row) : null;
@@ -355,6 +494,8 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
             untrusted={columnUntrusted(col, block)}
             staticMode={staticMode}
             caseRef={caseRefs?.[row]}
+            slack={i === slackAt}
+            timeStyle={timeStyles.get(i) ?? null}
           />
         );
       },
@@ -406,14 +547,16 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       align: 'right',
       // Pinned to the right edge, so a wide log table never scrolls its one action away;
       // the cell repaints the row's hover wash itself (as the Logs table's Raw event does).
-      headerClassName: 'sticky right-0 z-[1] bg-card',
-      className:
-        'sticky right-0 z-[1] w-14 bg-card align-top sm:w-12 [tr:hover>&]:shadow-[inset_0_0_0_100vmax_hsl(var(--muted)/0.4)]',
+      // While columns pass under it, a hairline and a fade before it say so (review X2).
+      headerClassName: cn('sticky right-0 z-[1] bg-card', STICKY_END_EDGE),
+      className: cn(
+        'sticky right-0 z-[1] w-14 bg-card px-1 py-1 align-top sm:w-12 [tr:hover>&]:shadow-[inset_0_0_0_100vmax_hsl(var(--muted)/0.4)]',
+        STICKY_END_EDGE,
+      ),
       cell: (row: number) => {
         const ref = events?.[row];
         if (!ref) return <span className="sr-only">No raw event</span>;
-        const first = block.rows[row][labelColumn];
-        const label = `View event${first !== null && first !== '' ? `: ${String(first)}` : ''}`;
+        const label = openRecordLabel(row);
         return (
           <span ref={drill?.[row] ? undefined : targetRef(row)} className="contents" data-row-target="">
             <ViewEventButton label={label} onOpen={() => setOpenEvent(ref)} />
@@ -422,6 +565,20 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       },
     });
   }
+  // Review X10: "Open alert: 15 Dec 05:25:41 UTC", by the row's kind and its shown time
+  // (an undeclared row, or a table without a Kind column, opens a "record").
+  const timeAt = cols.find((i) => block.columns[i].type === 'time');
+  const openRecordLabel = (row: number): string => {
+    const kind = kinds ? recordKindOfCell(block.rows[row][kinds.at]) : null;
+    const noun = kind === 'alert' ? 'alert' : kind === 'event' ? 'event' : 'record';
+    const at = timeAt ?? labelColumn;
+    const value = block.rows[row][at];
+    if (value === null || value === undefined || value === '') return `Open ${noun}`;
+    const style = timeAt !== undefined ? timeStyles.get(timeAt) : undefined;
+    const text =
+      timeAt === undefined ? String(value) : style ? `${formatUtcCompact(String(value), style)} UTC` : formatUtc(String(value));
+    return `Open ${noun}: ${text}`;
+  };
   const linked = Boolean(drill?.some((r) => r !== null)) || hasEvents;
   const onRowClick = linked
     ? (row: number) => {
@@ -444,6 +601,8 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
         setPage(1);
       }}
       density="compact"
+      // On the block's panel: hairline rows and no box of its own (D6).
+      surface={staticMode ? undefined : 'panel'}
       ariaLabel={title}
       empty="No rows"
       onRowClick={onRowClick}
@@ -465,12 +624,24 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
     />
   );
 
+  const onKind = (next: KindChoice) => {
+    setKindChoice(next);
+    setPage(1);
+    const shownRows = next === 'all' || !kinds ? block.rows.length : kinds.counts[next] ?? 0;
+    announce(kindViewAnnouncement(shownRows, block.rows.length, next));
+  };
+  const kindControl =
+    kindShown && kinds ? <KindView counts={kinds.counts} total={block.rows.length} value={choice} onChange={onKind} /> : null;
+
   return (
     <div
       ref={rootRef}
       className={cn(
         'min-w-0',
-        !staticMode && TABLE_SCROLL_FADE,
+        // Bleed to the panel's edges so a sideways scroll reaches them (6.9); the first
+        // and last cells sit on the panel's text edges.
+        !staticMode && '-mx-[var(--frame-px,0px)] [&_td:first-child]:!ps-[var(--frame-px,0.5rem)] [&_td:last-child]:!pe-[var(--frame-px,0.5rem)] [&_th:first-child]:!ps-[var(--frame-px,0.5rem)] [&_th:last-child]:!pe-[var(--frame-px,0.5rem)]',
+        !staticMode && (hasEvents ? TABLE_SCROLL_FADE_STICKY_END : TABLE_SCROLL_FADE),
         // The row whose rule sheet is open stays marked (the RuleLink's own opened tint).
         '[&_tr:has([data-rule-link][aria-current=true])]:bg-primary/10',
         // Only a row with something to open looks clickable: a value the server could not
@@ -480,14 +651,23 @@ export function TableView({ block, title, paged: pagedProp = false, staticMode =
       data-testid="block-table"
       data-static={staticMode || undefined}
     >
-      {hasCase && !staticMode ? <CaseHoverArm>{table}</CaseHoverArm> : table}
+      {kindControl ? <div className="px-[var(--frame-px,0px)]">{kindControl}</div> : null}
+      {asList ? (
+        <div className="px-[var(--frame-px,0px)]">
+          <EventList block={block} rows={shown} onOpenEvent={setOpenEvent} />
+        </div>
+      ) : hasCase && !staticMode ? (
+        <CaseHoverArm>{table}</CaseHoverArm>
+      ) : (
+        table
+      )}
       {openEvent ? (
         <React.Suspense fallback={null}>
           <EventSheet eventRef={openEvent} onOpenChange={(open) => (open ? undefined : setOpenEvent(null))} />
         </React.Suspense>
       ) : null}
       {!paged && !staticMode && order.length > INLINE_ROWS ? (
-        <div className="mt-1.5 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+        <div className="mt-1.5 flex items-center justify-between gap-2 px-[var(--frame-px,0px)] text-xs text-muted-foreground">
           <span>
             Showing {INLINE_ROWS} of {order.length} rows
           </span>

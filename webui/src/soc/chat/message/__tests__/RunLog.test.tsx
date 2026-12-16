@@ -59,7 +59,8 @@ describe('RunLogList', () => {
     // The status word only when a lookup did not simply finish; the time after the label.
     const words = screen.getAllByTestId('run-log-status').map((node) => node.textContent);
     expect(words).toEqual(['Timed out', 'Denied']);
-    expect(screen.getAllByTestId('run-log-duration').map((node) => node.textContent)).toEqual(['· 1.2 s', '· 1.2 s']);
+    // Round 20 D29: the time reads on its own, muted (the separator dot is gone).
+    expect(screen.getAllByTestId('run-log-duration').map((node) => node.textContent)).toEqual(['1.2 s', '1.2 s']);
     expect(screen.getAllByText('Window')[0]).toBeInTheDocument();
     expect(screen.getAllByText('last 24h')[0]).toBeInTheDocument();
     expect(screen.getByText('evil.example')).toHaveClass('font-mono');
@@ -173,16 +174,37 @@ describe('RunLogList', () => {
     expect(screen.getByText('Writing the answer')).toBeInTheDocument();
   });
 
-  it('lays a row out as icon, label, then the muted time; Done is the icon with an sr-only word', () => {
+  it('lays a row out as its node on the line, the label, then the muted time; Done is the node with an sr-only word (Round 20 6.7)', () => {
     render(<RunLogList id="log-d" steps={stepsFromResponse([step(1)])} />);
     const row = document.querySelector('[data-step-status="ok"]') as HTMLElement;
-    const line = row.children[1].firstElementChild as HTMLElement;
+    const line = row.children[1] as HTMLElement;
     const parts = Array.from(line.children).map((node) => node.textContent);
-    expect(parts.slice(0, 3)).toEqual(['Searched logs', 'Done', '· 1.2 s']);
+    expect(parts.slice(0, 3)).toEqual(['Searched logs', 'Done', '1.2 s']);
     expect(within(row).getByText('Done')).toHaveClass('sr-only');
     expect(screen.queryByTestId('run-log-status')).toBeNull();
-    // The status icon leads, at 16 px.
-    expect(row.firstElementChild).toHaveClass('size-4');
+    // The 18 px status node sits on the timeline (absolute, beside the content).
+    const node = row.firstElementChild as HTMLElement;
+    expect(node).toHaveAttribute('data-step-node', 'ok');
+    expect(node).toHaveClass('absolute', 'size-[18px]', 'rounded-full');
+    expect(node).toHaveAttribute('aria-hidden');
+  });
+
+  it('draws the run log as a timeline under the mark, its top tinted only while the turn runs (Round 20 6.7)', () => {
+    const { rerender } = render(<RunLogList id="log-t" steps={stepsFromResponse([step(1)])} live />);
+    const list = screen.getByRole('list', { name: 'Lookups' });
+    expect(list).toHaveClass('relative', 'pl-8', 'before:w-px', 'before:bg-border');
+    expect(list.className).toMatch(/before:from-primary\/50/);
+    rerender(<RunLogList id="log-t" steps={stepsFromResponse([step(1)])} />);
+    expect(screen.getByRole('list', { name: 'Lookups' }).className).not.toMatch(/before:from-primary/);
+  });
+
+  it('draws the parameters as DATA tokens: filled, borderless, the name muted and the value in the foreground (D29)', () => {
+    render(<RunLogList id="log-tok" steps={stepsFromResponse([step(1)])} />);
+    const token = screen.getAllByText('Window')[0].closest('[data-token]') as HTMLElement;
+    expect(token).toHaveClass('bg-muted', 'rounded-sm', 'h-5', 'text-2xs');
+    expect(token.className).not.toMatch(/\bborder-border\b/);
+    expect(within(token).getByText('Window')).toHaveClass('text-muted-foreground');
+    expect(within(token).getByText('last 24h')).toHaveClass('text-foreground', 'font-medium');
   });
 
   it('reads verdicts, statuses and kinds in the console words, and many sources as a count', () => {
@@ -265,7 +287,7 @@ describe('RunLogList', () => {
   });
 });
 
-describe('RunLogHeader — narrow rows (T20, review F4/F14)', () => {
+describe('RunLogHeader (the process line running, Round 20 D5): narrow rows (T20, review F4/F14)', () => {
   const live = (over: Partial<ChatLiveTurn> = {}): ChatLiveTurn =>
     ({
       transport: 'stream',
@@ -296,12 +318,13 @@ describe('RunLogHeader — narrow rows (T20, review F4/F14)', () => {
     // The usage may drop under the progress: it neither refuses to shrink nor refuses to wrap.
     expect(usage.className).not.toMatch(/\bshrink-0\b|\bwhitespace-nowrap\b/);
     const usageGroups = Array.from(usage.querySelectorAll('[data-figure-group]')).map((el) => el.textContent);
-    expect(usageGroups).toEqual(['≈ 9.5k tokens', '· ≈ $0.03', '· simulated', '· ≈ 1k output tokens']);
+    // D5: the groups are drawn apart by dots; the accessible text reads commas.
+    expect(usageGroups).toEqual(['≈ 9.5k tokens', '≈ $0.03', 'simulated', '≈ 1k output tokens']);
     const progress = screen.getByTestId('run-log-progress-label');
-    expect(Array.from(progress.querySelectorAll('[data-figure-group]')).map((el) => el.textContent)).toEqual(['· 4 lookups']);
+    expect(Array.from(progress.querySelectorAll('[data-figure-group]')).map((el) => el.textContent)).toEqual(['4 lookups']);
     for (const group of Array.from(row.querySelectorAll('[data-figure-group]'))) expect(group).toHaveClass('whitespace-nowrap');
-    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Working · 4 lookups');
-    expect(usage).toHaveTextContent('≈ 9.5k tokens · ≈ $0.03 · simulated · ≈ 1k output tokens');
+    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Working, 4 lookups');
+    expect(usage).toHaveTextContent('≈ 9.5k tokens, ≈ $0.03, simulated, ≈ 1k output tokens');
   });
 
   it('lets the state sentence wrap between its words while each count stays whole (review RV2)', () => {
@@ -314,13 +337,13 @@ describe('RunLogHeader — narrow rows (T20, review F4/F14)', () => {
     expect(state).not.toHaveClass('whitespace-nowrap');
     expect(state.closest('.whitespace-nowrap')).toBeNull();
     expect(state).not.toHaveAttribute('data-figure-group');
-    const count = within(progress).getByText('· 4 lookups');
+    const count = within(progress).getByText('4 lookups');
     expect(count).toHaveClass('whitespace-nowrap');
     expect(count).toHaveAttribute('data-figure-group');
     // The label may shrink inside the button, which may shrink inside the wrapping row.
     expect(progress).toHaveClass('min-w-0');
     expect(screen.getByTestId('run-log-header')).toHaveClass('min-w-0');
-    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Connection lost. Checking whether the answer was saved · 4 lookups');
+    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Connection lost. Checking whether the answer was saved, 4 lookups');
   });
 
   it('keeps every state sentence out of the unbreakable figure groups', () => {

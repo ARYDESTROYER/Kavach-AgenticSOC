@@ -81,7 +81,7 @@ export function TimelineView({ block }: { block: TimelineBlock }) {
           return (
             <li key={i} className="relative grid grid-cols-[3.5rem_1rem_minmax(0,1fr)] gap-x-2 pb-3 last:pb-0">
               {newDay ? (
-                <p className="col-span-3 mb-1 mt-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <p className="col-span-3 mb-1 mt-1 text-xs font-medium text-muted-foreground">
                   {ms !== null ? `${utcDay(ms)} (UTC)` : ev.at}
                 </p>
               ) : null}

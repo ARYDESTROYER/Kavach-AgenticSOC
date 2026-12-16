@@ -83,7 +83,10 @@ describe('blockWidth', () => {
   });
 
   it('makes time series, line charts, heatmaps, timelines, queries and Briefs wide', () => {
-    expect(blockWidth(chart('bar', 6, 'time'))).toBe('wide');
+    // Review X12: a column chart breaks out only when its bars would use the room; six
+    // days of one series stay in the column (where their plot fills the width).
+    expect(blockWidth(chart('bar', 6, 'time'))).toBe('compact');
+    expect(blockWidth(chart('bar', 9, 'time'))).toBe('wide');
     expect(blockWidth(chart('line', 6, 'time'))).toBe('wide');
     expect(blockWidth(galleryBlock('shift-brief'))).toBe('wide');
     for (const block of [galleryBlock('kpis'), galleryBlock('top-hosts')]) {

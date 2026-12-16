@@ -36,12 +36,17 @@ afterEach(() => {
 });
 
 describe('lane vars', () => {
-  it('maps each width to its cap and always sets the container-relative gutter', () => {
+  it('maps each width to its data cap and always sets the container-relative gutter and the column (Round 20 D2, D3)', () => {
     // Full width is the default (Round 12 final review, operator ask 1).
     expect(DEFAULT_LANE_WIDTH).toBe('full');
-    expect(LANE_MAX).toEqual({ comfortable: '64rem', wide: '88rem', full: '100%' });
+    expect(LANE_MAX).toEqual({ comfortable: '48rem', wide: '72rem', full: '100%' });
     expect(LANE_GUTTER).toBe('clamp(1rem, 2.5cqi, 2.5rem)');
-    expect(laneVars('comfortable')).toEqual({ '--chat-gutter': LANE_GUTTER, '--chat-lane-max': '64rem' });
+    const vars = laneVars('comfortable');
+    expect(vars['--chat-gutter']).toBe(LANE_GUTTER);
+    expect(vars['--chat-lane-max']).toBe('48rem');
+    expect(vars['--chat-col']).toBe('48rem');
+    expect(vars['--chat-align']).toBe('center');
+    expect(vars['--chat-prose']).toBe('40rem');
     expect(laneVars('full')['--chat-lane-max']).toBe('100%');
   });
 });

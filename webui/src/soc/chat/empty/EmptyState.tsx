@@ -24,6 +24,7 @@ import { AccessPopover } from '../composer/AccessPopover';
 import { CaseStarterChips } from '../starters/CaseStarterChips';
 import { StartScreen } from '../starters/StartScreen';
 import type { ChatStartersController } from '../starters/useChatStarters';
+import type { StartStack } from '../starters/useStartStack';
 
 export { CAPABILITY_LINE } from '../starters/StartScreen';
 
@@ -58,6 +59,12 @@ export interface EmptyStateProps {
   onShownKeysChange?: (keys: string[]) => void;
   /** Case: the case its chips are read for. */
   caseId?: string | null;
+  /**
+   * Workspace (Round 20): the host's start stack controller. The Workspace variant hands
+   * off to the host's start layout: the host draws the hero itself, and the docked start
+   * here draws the host's controller (omitted, the stack owns one).
+   */
+  stack?: StartStack | null;
 }
 
 function AccessLink({
@@ -96,6 +103,7 @@ export function EmptyState({
   principal = null,
   onShownKeysChange,
   caseId = null,
+  stack = null,
 }: EmptyStateProps) {
   if (variant === 'case') {
     return (
@@ -119,6 +127,7 @@ export function EmptyState({
       disabled={disabled}
       onActivate={onStarter}
       onShownKeysChange={onShownKeysChange}
+      stack={stack}
       className={className}
     />
   );

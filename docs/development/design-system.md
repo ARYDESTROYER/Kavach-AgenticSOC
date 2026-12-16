@@ -98,7 +98,10 @@ reaches first paint) and each has a catalog entry:
   `overlay.side-sheet`): the two sheet kinds, `inspector` (non-modal from 1280px, modal
   below, width `record`) and `task` (always modal). Both hand focus back to the element
   that opened them (or, beside the list, the row last focused) when they close. `ui/sheet` stays the first-paint
-  primitive and gains the named widths `record` (560px) and `wide` (736px).
+  primitive and gains the named widths `record` (560px) and `wide` (736px). Since Round 20
+  an inspector's host may set its modality from its own geometry with the additive
+  `beside` prop (true: non-modal at any width; false: modal; omitted: the 1280px rule), as
+  the chat's step inspector does; a task sheet ignores it.
 - `CaseStatus` (`soc/components/badges`, catalog id `feedback.case-status`): a case's
   status as glyph and sentence-case words, no chip and no colour. `StatusBadge` is kept
   only while pages migrate.

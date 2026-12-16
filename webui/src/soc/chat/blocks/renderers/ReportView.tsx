@@ -241,7 +241,8 @@ export interface ReportViewProps {
 export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, inFrame = false }: ReportViewProps) {
   const { domId } = useBlocks();
   const layout = reportLayout(block);
-  const [tocOpen, setTocOpen] = React.useState(block.sections.length > 3);
+  // A quiet disclosure, closed until asked for (Round 20 CHATUI 6.9, the Brief as a document).
+  const [tocOpen, setTocOpen] = React.useState(false);
   const lead = block.template !== undefined && LEAD_TEMPLATES.includes(block.template);
   const rawId = React.useId();
   const tocId = `toc-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
@@ -259,26 +260,34 @@ export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, 
 
   return (
     <div className="flex min-w-0 flex-col gap-3" data-testid="block-report" data-layout={layout} data-template={block.template}>
-      {subtitleRest ? (
-        <p className={cn('text-sm text-muted-foreground proportional-nums', !staticMode && 'max-w-[38rem]')} data-testid="report-subtitle">
-          {subtitleRest}
+      {subtitleRest || named || aiNote ? (
+        // One muted line under the caption (review X8, mockup 21): the window's rest, the
+        // template's name and the AI note as " · " parts, no bordered chip on a document.
+        <p
+          className={cn('flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground proportional-nums', !staticMode && '-mt-2 max-w-[40rem]')}
+          data-testid="report-provenance"
+        >
+          {[
+            subtitleRest ? (
+              <span key="subtitle" data-testid="report-subtitle">
+                {subtitleRest}
+              </span>
+            ) : null,
+            named && block.template ? (
+              <span key="template" data-testid="report-template">
+                {TEMPLATE_NAME[block.template]}
+              </span>
+            ) : null,
+            aiNote ? (
+              <span key="ai" className="inline-flex items-center gap-1" data-testid="report-ai-note">
+                <Bot className="size-3.5 shrink-0" aria-hidden />
+                {aiNote}
+              </span>
+            ) : null,
+          ]
+            .filter(Boolean)
+            .flatMap((part, i) => (i ? [<span key={`dot-${i}`} aria-hidden>·</span>, part] : [part]))}
         </p>
-      ) : null}
-      {named || aiNote ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="report-provenance">
-          {named && block.template ? (
-            <span className="rounded-sm border border-border/70 px-1.5 py-0.5 font-medium text-foreground" data-testid="report-template">
-              {TEMPLATE_NAME[block.template]}
-            </span>
-          ) : null}
-          {named && aiNote ? <span aria-hidden>·</span> : null}
-          {aiNote ? (
-            <span className="inline-flex items-center gap-1" data-testid="report-ai-note">
-              <Bot className="size-3.5 shrink-0" aria-hidden />
-              {aiNote}
-            </span>
-          ) : null}
-        </div>
       ) : null}
       {block.template === 'investigation_brief' ? (
         // Round 12 P1-3 (#3): a brief recommends; the case decision is the policy's.
@@ -301,18 +310,19 @@ export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, 
           </ol>
         </div>
       ) : block.sections.length >= CONTENTS_MIN_SECTIONS ? (
-        <div className="rounded-md border border-border/70">
+        // A quiet disclosure, no inner frame (Round 20 CHATUI 6.9: a Brief is a document).
+        <div className="min-w-0">
           <button
             type="button"
             aria-expanded={tocOpen}
             aria-controls={tocId}
             onClick={() => setTocOpen((o) => !o)}
-            className={cn('flex w-full items-center justify-between gap-2 px-3 py-1.5 text-xs font-medium text-foreground', focusRing)}
+            className={cn('-ms-1 inline-flex items-center gap-1.5 rounded-md px-1 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground', focusRing)}
           >
+            <ChevronDown className={cn('size-3.5 -rotate-90 transition-transform motion-reduce:transition-none', tocOpen && 'rotate-0')} aria-hidden />
             Contents ({block.sections.length} sections)
-            <ChevronDown className={cn('size-3.5 transition-transform motion-reduce:transition-none', tocOpen && 'rotate-180')} aria-hidden />
           </button>
-          <ol id={tocId} hidden={!tocOpen} className="list-decimal space-y-0.5 border-t border-border/70 py-1.5 pl-8 pr-3 text-xs">
+          <ol id={tocId} hidden={!tocOpen} className="mt-1.5 list-decimal space-y-1 pl-9 text-sm marker:text-muted-foreground">
             {block.sections.map((s, si) => (
               <li key={s.id}>
                 <button type="button" onClick={() => jump(si)} className={cn('rounded-sm text-left text-primary hover:underline', focusRing)}>
@@ -329,11 +339,12 @@ export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, 
         // "AI cost" over a card titled "AI cost": the card's title says it.
         const repeats = headingRepeatsLeaf(s.heading, s.blocks, s.summary);
         return (
-          <div key={s.id} role="group" aria-labelledby={headingId} className="flex min-w-0 flex-col gap-2">
+          <div key={s.id} role="group" aria-labelledby={headingId} className={cn('flex min-w-0 flex-col gap-2', !staticMode && 'mt-4')}>
+            {/* Section headings at 16/24 600 with 28px above (Round 20 CHATUI 6.9). */}
             <h5
               id={headingId}
               tabIndex={staticMode ? undefined : -1}
-              className={cn('scroll-mt-16 text-sm font-semibold text-foreground outline-none', repeats && 'sr-only')}
+              className={cn('scroll-mt-16 font-semibold text-foreground outline-none', staticMode ? 'text-sm' : 'text-lg leading-6', repeats && 'sr-only')}
               data-repeats-leaf={repeats || undefined}
             >
               {s.heading}
@@ -341,10 +352,14 @@ export function ReportView({ block, blockIndex, renderLeaf, staticMode = false, 
             {s.summary ? (
               <p
                 className={cn(
-                  // Prose at the answer's prose measure, however wide the Brief (PW4-7).
+                  // Prose at the answer's prose measure, however wide the Brief (PW4-7);
+                  // 16/28 in the chat like the answer's own prose (Round 20 CHATUI 6.9).
                   'whitespace-pre-line break-words proportional-nums',
-                  !staticMode && 'max-w-[38rem]',
-                  lead && si === 0 ? 'text-md text-foreground' : 'text-sm text-muted-foreground',
+                  staticMode
+                    ? lead && si === 0
+                      ? 'text-md text-foreground'
+                      : 'text-sm text-muted-foreground'
+                    : 'max-w-[40rem] text-lg leading-7 text-foreground',
                 )}
                 data-testid={lead && si === 0 ? 'report-lead' : undefined}
               >

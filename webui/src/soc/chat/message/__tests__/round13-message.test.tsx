@@ -37,8 +37,10 @@ vi.mock('../../chat-api', async (importOriginal) => {
 import type { ChatResponse } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 import { FOLLOW_UPS_IGNORED_KEY, resetFollowUpBackoffForTests } from '../follow-up-backoff';
-import { META_COL, READING_COL } from '../lane';
-import { META_FOLLOWS_WIDE, Message, PLACEHOLDER_ROW_PX, type MessageProps } from '../Message';
+import { CHAT_COL, READING_COL } from '../lane';
+import { Message, type MessageProps } from '../Message';
+import { placeholderBodyHeight } from '../../blocks/placeholder-geometry';
+import { parseBlocks } from '../../blocks/schema';
 import type { RunLogStep } from '../RunLog';
 import { StepInspector } from '../StepInspector';
 import type { ChatLiveTurn } from '../../useChatEngine';
@@ -108,29 +110,37 @@ describe('block placeholders (T20)', () => {
     const loading = screen.getByTestId('blocks-loading');
     expect(loading).toHaveAttribute('aria-hidden', 'true');
     const boxes = Array.from(loading.children) as HTMLElement[];
-    expect(boxes.map((box) => box.style.height)).toEqual(['112px', `${3 * PLACEHOLDER_ROW_PX}px`, '280px']);
     expect(boxes.map((box) => box.dataset.blockWidth)).toEqual(['compact', 'compact', 'wide']);
-    for (const box of boxes) {
-      expect(box).toHaveClass('rounded-lg', 'bg-muted/40');
-      expect(box.className).not.toMatch(/border-dashed|animate-/);
+    // Round 20 D8 (e): each placeholder is the real panel frame with its block's own
+    // title, and a body box of the height the block will take (placeholder-geometry).
+    for (const [box, block] of boxes.map((box, i) => [box, [KPIS, TABLE, LINE][i]] as const)) {
+      const frame = box.firstElementChild as HTMLElement;
+      expect(frame).toHaveClass('surface-panel', 'rounded-xl');
+      expect(frame.className).not.toMatch(/border-dashed|animate-/);
+      const body = frame.querySelector('[data-placeholder-body]') as HTMLElement;
+      expect(body.style.height).toBe(`${placeholderBodyHeight(parseBlocks([block]).blocks[0], null)}px`);
     }
+    expect(boxes[1]).toHaveTextContent('Table');
     // The first import of the lazy blocks kit in this file (about 2 s on a loaded runner).
     await waitFor(() => expect(screen.queryByTestId('blocks-loading')).toBeNull(), { timeout: 8000 });
   });
 });
 
 describe('suggested follow-ups (§4.2)', () => {
-  it('offers up to three ghost chips in one row in the reading column, sent as follow-ups', async () => {
+  it('offers up to three rows of the one list in the column, sent as follow-ups (Round 20 D9)', async () => {
     const user = userEvent.setup();
     const { engine } = renderMessage({ item: assistantItem({ response: response({ follow_ups: FOLLOW_UPS }) }) });
-    const row = screen.getByTestId('answer-suggestions');
-    expect(row.className).toBe(`${READING_COL} flex flex-wrap items-center gap-x-1 gap-y-1`);
-    const group = within(row).getByRole('group', { name: 'Suggested follow-ups' });
+    const group = screen.getByRole('group', { name: 'Suggested follow-ups' });
+    expect(group).toBe(screen.getByTestId('answer-suggestions'));
+    expect(group).toHaveClass('col-start-2', 'col-end-3', 'max-w-[var(--chat-col,42rem)]');
+    expect(within(group).getByTestId('follow-ups-label')).toHaveTextContent('Follow-ups');
     const chips = within(group).getAllByRole('button');
     expect(chips.map((chip) => chip.textContent)).toEqual(FOLLOW_UPS);
-    for (const chip of chips) {
+    for (const [i, chip] of chips.entries()) {
       expect(chip).not.toHaveClass('border');
-      expect(chip).toHaveClass('rounded-sm', 'text-xs', 'hover:bg-hover');
+      expect(chip).toHaveClass('min-h-11', 'rounded-md', 'text-base', 'hover:bg-hover', '-mx-2', 'px-2');
+      // A hairline divides the rows (never above the first).
+      expect(chip.className.includes('before:bg-border')).toBe(i > 0);
     }
     await user.click(chips[1]);
     expect(engine.send).toHaveBeenCalledWith('Compare with last month', { origin: 'follow_up' });
@@ -176,61 +186,51 @@ describe('suggested follow-ups (§4.2)', () => {
   });
 });
 
-describe('the narrow meta row (T10, T36)', () => {
-  it('moves Copy, the usage card and Sources into ⋯, and returns focus to ⋯ from the card', async () => {
+describe('the action row at every width (Round 20 D40)', () => {
+  it('keeps Copy, the rating pair and ⋯ beside Sources and the cost; nothing moves into ⋯', async () => {
     const user = userEvent.setup();
     renderMessage({ item: assistantItem() });
-    const narrow = screen.getByTestId('answer-more-actions-narrow');
-    await user.click(narrow);
-    let menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: /Copy answer/ })).toBeInTheDocument();
-    expect(within(menu).getByRole('menuitem', { name: /Sources \(1\)/ })).toBeInTheDocument();
-    await user.click(within(menu).getByRole('menuitem', { name: /Usage details/ }));
-    const card = await screen.findByRole('dialog', { name: 'Usage details' });
-    // The card holds the tokens the row no longer shows.
-    expect(card).toHaveTextContent(/Input tokens/);
-    expect(card).toHaveTextContent(/Total tokens/);
-    await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Usage details' })).toBeNull());
-    await waitFor(() => expect(narrow).toHaveFocus());
-
-    await user.click(narrow);
-    menu = await screen.findByRole('menu');
-    await user.click(within(menu).getByRole('menuitem', { name: /Sources \(1\)/ }));
-    expect(screen.getByRole('button', { name: 'Sources 1' })).toHaveAttribute('aria-expanded', 'true');
-    await user.click(narrow);
-    menu = await screen.findByRole('menu');
-    expect(within(menu).getByRole('menuitem', { name: /Hide sources/ })).toBeInTheDocument();
+    const meta = screen.getByTestId('meta-row');
+    // One DOM order (the wide one); below 30rem the row reverses its two groups.
+    expect(meta).toHaveClass('@container/meta');
+    expect(meta.firstElementChild).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
+    expect(within(meta).getByRole('button', { name: 'Copy answer' })).toBeInTheDocument();
+    expect(within(meta).getByRole('button', { name: 'Sources 1' })).toBeInTheDocument();
+    expect(screen.queryByTestId('answer-more-actions-narrow')).toBeNull();
+    await user.click(screen.getByTestId('answer-more-actions'));
+    const menu = await screen.findByRole('menu');
+    expect(within(menu).queryByRole('menuitem', { name: /Copy answer/ })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: /Usage details/ })).toBeNull();
+    expect(within(menu).queryByRole('menuitem', { name: /Sources/ })).toBeNull();
     await user.keyboard('{Escape}');
   });
 
-  it('keeps the lead whole and the cost as the usage trigger on the wide row', () => {
+  it('keeps the cost as the usage trigger, and the first button hangs by its padding', () => {
     renderMessage({ item: assistantItem() });
     const meta = screen.getByTestId('meta-row');
-    expect(within(meta).getByTestId('meta-lead')).toHaveClass('whitespace-nowrap');
-    expect(within(meta).getByTestId('meta-lead')).toHaveTextContent('2 lookups');
     const trigger = within(meta).getByTestId('usage-trigger');
     expect(trigger).toHaveTextContent('$0.004');
     expect(trigger).toHaveClass('whitespace-nowrap');
-    expect(within(meta).getByTestId('meta-wide')).toHaveClass('hidden', '@[30rem]/meta:inline-flex');
+    expect(within(meta).getByTestId('answer-sources')).toHaveClass('@[30rem]/meta:-ms-2');
+    // The lead is the process line's now, never the action row's.
+    expect(within(meta).queryByText(/lookups/)).toBeNull();
   });
 });
 
-describe('the meta row column (§5.1)', () => {
-  it('stays in the reading column next to compact cards, and takes the lane with a wide one', async () => {
+describe('the meta row column (§5.1; Round 20 D2)', () => {
+  it('sits in the one column whatever its blocks\' widths: a block has its own ⋯ (Round 20 D2, 3.3)', async () => {
     const compact = renderMessage({ item: assistantItem({ response: withBlocks([KPIS, TABLE]) }) });
-    // Round 14: it widens with a card the person switches to a wide view (round14-meta-follows-wide).
-    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${READING_COL} ${META_FOLLOWS_WIDE} space-y-1.5`);
-    await screen.findByText('Open cases');
+    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${CHAT_COL} mt-4 space-y-2`);
+    await waitFor(() => expect(screen.queryByTestId('blocks-loading')).toBeNull(), { timeout: 8000 });
     compact.unmount();
     renderMessage({ item: assistantItem({ response: withBlocks([KPIS, LINE]) }) });
-    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${META_COL} space-y-1.5`);
-    await screen.findByText('Open cases');
+    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${CHAT_COL} mt-4 space-y-2`);
+    await waitFor(() => expect(screen.queryByTestId('blocks-loading')).toBeNull(), { timeout: 8000 });
   });
 
   it('keeps the Case Manager’s compact chat in the reading column', async () => {
     renderMessage({ compact: true, item: assistantItem({ response: withBlocks([LINE]) }) });
-    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${READING_COL} space-y-1.5`);
+    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${READING_COL} mt-2 space-y-2`);
     await waitFor(() => expect(screen.queryByTestId('blocks-loading')).toBeNull());
   });
 });
@@ -238,26 +238,37 @@ describe('the meta row column (§5.1)', () => {
 describe('answer prose (T7, T17)', () => {
   const answer = 'Five failed logins came from `10.0.0.5` and `a-very-long-identifier-that-keeps-going-on-and-on` [D1].';
 
-  it('reads at 15/24 in the Workspace and keeps the paragraph leading plain', () => {
+  it('reads at 16/28 in the Workspace with a short first paragraph as its lead (Round 20 D4, D31)', () => {
     const { container } = renderMessage({ item: assistantItem({ response: response({ answer }) }) });
     const prose = container.querySelector('[data-chat-markdown]') as HTMLElement;
-    expect(prose).toHaveClass('text-md', 'leading-6');
-    expect(prose.querySelector('p')).not.toHaveClass('leading-relaxed');
-    // The prose measure (38rem) replaces the reading column's 42rem cap on its wrapper.
+    expect(prose).toHaveClass('text-lg', 'leading-7', 'text-pretty');
+    const lead = prose.querySelector('p') as HTMLElement;
+    expect(lead).toHaveAttribute('data-chat-lead');
+    expect(lead).toHaveClass('text-xl', 'leading-7', 'font-normal');
+    expect(lead).not.toHaveClass('leading-relaxed');
+    // Round 20 (D2): the prose measure (`--chat-prose`, 40rem in the Workspace) sits on the
+    // prose itself, from the column's start edge; the wrapper is the (centred) column.
+    expect(prose).toHaveClass('max-w-[var(--chat-prose,100%)]');
     const wrapper = prose.parentElement as HTMLElement;
-    expect(wrapper).toHaveClass('max-w-[38rem]', 'justify-self-start');
-    expect(wrapper).not.toHaveClass('max-w-[42rem]');
+    expect(wrapper).toHaveClass('max-w-[var(--chat-col,42rem)]', 'col-start-2', 'col-end-3');
+    expect(wrapper).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
   });
 
-  it('keeps the compact chat’s own size with relaxed paragraphs', () => {
-    const { container } = renderMessage({ compact: true, item: assistantItem({ response: response({ answer }) }) });
+  it('keeps the compact chat’s own size with relaxed paragraphs, its lead at 15/24', () => {
+    const { container } = renderMessage({
+      compact: true,
+      item: assistantItem({ response: response({ answer: `${answer}\n\nA second paragraph reads at the body size.` }) }),
+    });
     const prose = container.querySelector('[data-chat-markdown]') as HTMLElement;
     expect(prose).toHaveClass('text-sm');
     expect(prose).not.toHaveClass('text-md');
     expect(prose).not.toHaveClass('leading-6');
-    expect(prose.querySelector('p')).toHaveClass('leading-relaxed');
+    const [lead, body] = Array.from(prose.querySelectorAll('p'));
+    expect(lead).toHaveClass('text-md', 'leading-6');
+    expect(body).toHaveClass('leading-relaxed');
     // The slim case panel keeps the reading column (it is narrower than either measure).
-    expect(prose.parentElement).not.toHaveClass('max-w-[38rem]');
+    expect(prose).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
+    expect(prose.parentElement).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
   });
 
   it('draws inline code as a borderless chip that wraps piece by piece', () => {

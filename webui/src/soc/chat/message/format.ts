@@ -10,6 +10,7 @@
 import type { ChatStep, ChatStepStatus, TurnUsage } from '@/lib/types';
 import { verdictLabel } from '@/soc/components/semantic-labels';
 import { KIND_LABEL, caseStatusWord, kindLabel } from '../display';
+import { recordKindFilterWord, recordKindOf } from '../record-kind-words';
 
 /** "820", "1.2k", "12.4k", "184k", "1.3M" (lower-case k, as in SPEC §8). */
 export function compactTokens(value: number | null | undefined): string {
@@ -139,6 +140,8 @@ const PARAM_KEY_LABELS: Record<string, string> = {
   top_n: 'Top',
   size: 'Limit',
   compare_previous: 'Compare with previous',
+  // Round 20 (CHATUI D18): a lookup filtered by kind reads "Records Alerts".
+  record_kind: 'Records',
 };
 
 /** "query" → "Query", "group_by" → "Group by", "ip" → "IP" (keys are engine-whitelisted). */
@@ -236,6 +239,13 @@ export function paramValue(value: string | number | boolean | null, key?: string
   if (key && KIND_KEYS.has(key) && ENUM_VALUE.test(value)) {
     return Object.prototype.hasOwnProperty.call(KIND_LABEL, value.toLowerCase()) ? kindLabel(value) : enumWords(value);
   }
+  if (key === 'record_kind') {
+    // LOGS's filter word ("Alerts", "Events", "Undeclared"); anything else as sent.
+    const kind = recordKindOf(value);
+    return kind ? recordKindFilterWord(kind) : value;
+  }
+  // A count grouped by kind reads "Group by record kind", never the field name.
+  if (key === 'group_by') return value.replace(/\brecord_kind\b/g, 'record kind');
   if (key === 'time_from' || key === 'time_to') return relativeTimeLabel(value);
   if (key === 'sort_field') return SORT_FIELD_LABELS[value] ?? value.replace(/_/g, ' ');
   if (key === 'sort_order') return value === 'asc' ? 'oldest first' : value === 'desc' ? 'newest first' : value;

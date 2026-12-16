@@ -94,6 +94,7 @@ import {
 } from './report-sync';
 import { useReportExport } from './useReportExport';
 import type { ReportExportFormat } from './export/formats';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export interface ReportPanelProps {
   /** The conversation whose draft this is (null for a new, unsaved chat). */
@@ -708,120 +709,125 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
   const title = report?.title ?? 'Report';
   const full = count >= MAX_REPORT_ITEMS;
 
+  // Round 20 CHATUI 6.11: a 48px header row on the toolbar's centre line (the title, the
+  // export controls, ⋯ and Close), the template and the count under it.
   const header = (
-    <div className="flex items-start gap-1 border-b border-border px-3 pb-2 pt-3">
-      <div className="min-w-0 flex-1">
-        {/* The eyebrow names the panel only above a report's own title: over the bare
-            heading "Report" it would say the same word twice (Round 12 follow-up). */}
-        {report && !isGenericReportTitle(title) ? (
-          <p className="text-2xs font-medium text-muted-foreground" data-testid="report-panel-eyebrow">
-            Report
-          </p>
-        ) : null}
-        <h2 ref={headingRef} id={ids.heading} tabIndex={-1} className="min-w-0 text-sm font-semibold text-foreground focus:outline-none">
-          {editingTitle !== null ? (
-            <Input
-              aria-label="Report title"
-              value={editingTitle}
-              maxLength={120}
-              // eslint-disable-next-line jsx-a11y/no-autofocus -- the operator just chose Rename; the field is the target
-              autoFocus
-              className="h-7 text-sm"
-              onChange={(e) => setEditingTitle(e.target.value)}
-              onBlur={() => void commitTitle()}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  refocusTitle.current = true;
-                  void commitTitle();
-                } else if (e.key === 'Escape') {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  refocusTitle.current = true;
-                  setEditingTitle(null);
-                }
-              }}
-            />
-          ) : report ? (
-            <button
-              ref={titleButtonRef}
-              type="button"
-              className={cn('block max-w-full truncate rounded-sm text-left hover:underline', focusRing)}
-              title={`${title}. Select to rename`}
-              aria-label={`${title}, rename report`}
-              onClick={() => setEditingTitle(title)}
-            >
-              {title}
-            </button>
-          ) : (
-            <span>Report</span>
-          )}
-        </h2>
+    <div className="border-b border-border px-3 pb-2" data-testid="report-panel-header">
+      <div className="flex h-12 items-center gap-1">
+        <div className="min-w-0 flex-1">
+          {/* The eyebrow names the panel only above a report's own title: over the bare
+              heading "Report" it would say the same word twice (Round 12 follow-up). It
+              is read, not drawn: the toolbar's pressed Report button names the panel. */}
+          {report && !isGenericReportTitle(title) ? (
+            <p className="sr-only" data-testid="report-panel-eyebrow">
+              Report
+            </p>
+          ) : null}
+          <h2 ref={headingRef} id={ids.heading} tabIndex={-1} className="min-w-0 text-base font-semibold text-foreground focus:outline-none">
+            {editingTitle !== null ? (
+              <Input
+                aria-label="Report title"
+                value={editingTitle}
+                maxLength={120}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- the operator just chose Rename; the field is the target
+                autoFocus
+                className={cn('h-7', CHAT_FIELD_TEXT)}
+                onChange={(e) => setEditingTitle(e.target.value)}
+                onBlur={() => void commitTitle()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    refocusTitle.current = true;
+                    void commitTitle();
+                  } else if (e.key === 'Escape') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    refocusTitle.current = true;
+                    setEditingTitle(null);
+                  }
+                }}
+              />
+            ) : report ? (
+              <button
+                ref={titleButtonRef}
+                type="button"
+                className={cn('block max-w-full truncate rounded-sm text-left hover:underline', focusRing)}
+                title={`${title}. Select to rename`}
+                aria-label={`${title}, rename report`}
+                onClick={() => setEditingTitle(title)}
+              >
+                {title}
+              </button>
+            ) : (
+              <span>Report</span>
+            )}
+          </h2>
+        </div>
         {report ? (
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Select value={report.template} onValueChange={(v) => void setTemplate(v as ReportTemplateName)}>
-              <SelectTrigger className="h-7 w-auto min-w-[8.5rem] gap-1 px-2 text-xs" aria-label="Report template">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {TEMPLATE_ORDER.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {TEMPLATE_LABEL[t]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <span className="tabular-nums" data-testid="report-count">
-              {reportCountLabel(count, MAX_REPORT_ITEMS)}
-            </span>
-            {full ? <span className="text-warning-text">{REPORT_FULL_MESSAGE}</span> : null}
-          </div>
+          <>
+            <DownloadPdfButton buttonRef={pdfRef} variant="icon" busy={exports.exporting(report.id)} onClick={() => doExport('print', defang)} />
+            <ExportMenu
+              triggerRef={exportRef}
+              variant="icon"
+              label="Export report"
+              busy={exports.exporting(report.id)}
+              onOpen={() => exports.warm(reportRef.current)}
+              onExport={doExport}
+              defang={defang}
+              onDefangChange={setDefang}
+              testId="report-export-trigger"
+            />
+          </>
         ) : null}
+        {report ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label="Report actions" className={MENU_TRIGGER} data-testid="report-menu-trigger">
+              <MoreHorizontal className="size-4" aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-56">
+              <DropdownMenuItem onSelect={() => navigate('reports', { reportId: report.id })}>
+                <ExternalLink className="size-3.5" aria-hidden />
+                Open in Reports library
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem className="text-critical-text focus:text-critical-text" onSelect={() => setConfirmDelete(true)}>
+                <Trash2 className="size-3.5" aria-hidden />
+                Delete report
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        <IconButton label="Close report panel" onClick={onClose}>
+          <X aria-hidden />
+        </IconButton>
       </div>
       {report ? (
-        <>
-          <DownloadPdfButton buttonRef={pdfRef} variant="icon" busy={exports.exporting(report.id)} onClick={() => doExport('print', defang)} />
-          <ExportMenu
-            triggerRef={exportRef}
-            variant="icon"
-            label="Export report"
-            busy={exports.exporting(report.id)}
-            onOpen={() => exports.warm(reportRef.current)}
-            onExport={doExport}
-            defang={defang}
-            onDefangChange={setDefang}
-            testId="report-export-trigger"
-          />
-        </>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Select value={report.template} onValueChange={(v) => void setTemplate(v as ReportTemplateName)}>
+            <SelectTrigger className="h-7 w-auto min-w-[8.5rem] gap-1 px-2 text-xs" aria-label="Report template">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {TEMPLATE_ORDER.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {TEMPLATE_LABEL[t]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <span className="tabular-nums" data-testid="report-count">
+            {reportCountLabel(count, MAX_REPORT_ITEMS)}
+          </span>
+          {full ? <span className="text-warning-text">{REPORT_FULL_MESSAGE}</span> : null}
+        </div>
       ) : null}
-      {report ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger aria-label="Report actions" className={MENU_TRIGGER} data-testid="report-menu-trigger">
-            <MoreHorizontal className="size-4" aria-hidden />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuItem onSelect={() => navigate('reports', { reportId: report.id })}>
-              <ExternalLink className="size-3.5" aria-hidden />
-              Open in Reports library
-            </DropdownMenuItem>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-critical-text focus:text-critical-text" onSelect={() => setConfirmDelete(true)}>
-              <Trash2 className="size-3.5" aria-hidden />
-              Delete report
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-      <IconButton label="Close report panel" onClick={onClose}>
-        <X aria-hidden />
-      </IconButton>
     </div>
   );
 
   const saved = savedFromConversation(savedRows, conversationId, report?.id ?? targetRef.current);
   const savedSection = saved.length ? (
     <section aria-labelledby={`${ids.heading}-saved`} className="space-y-1.5 border-b border-border px-3 py-3" data-testid="report-saved-list">
-      <h3 id={`${ids.heading}-saved`} className="text-xs font-semibold text-foreground">
+      <h3 id={`${ids.heading}-saved`} className="text-xs font-medium text-muted-foreground">
         {SAVED_FROM_CHAT_HEADING}
       </h3>
       <ul className="space-y-1">
@@ -883,11 +889,11 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
       <div className="space-y-5 px-3 py-3">
         {/* ---- Summary ---- */}
         <section aria-labelledby={ids.summary} className="space-y-2">
-          <h3 id={ids.summary} className="text-xs font-semibold text-foreground">
+          <h3 id={ids.summary} className="text-xs font-medium text-muted-foreground">
             Summary
           </h3>
           {summary ? (
-            <div className="space-y-2 rounded-md border border-border bg-surface px-3 py-2" data-testid="report-summary">
+            <div className="surface-panel space-y-2 rounded-xl px-3 py-3" data-testid="report-summary">
               <p className="inline-flex items-center gap-1 text-2xs font-medium text-muted-foreground">
                 <Sparkles className="size-3" aria-hidden />
                 AI-written summary
@@ -956,7 +962,7 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
             ref={itemsHeadingRef}
             id={ids.items}
             tabIndex={-1}
-            className="text-xs font-semibold text-foreground focus:outline-none"
+            className="text-xs font-medium text-muted-foreground focus:outline-none"
           >
             Items
           </h3>
@@ -974,8 +980,9 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
                 const state = noteState[item.id];
                 const kindLabel = itemKindLabel({ kind: item.kind, blocks: parsed.blocks, emptyType: parsed.emptyType });
                 return (
-                  <li key={item.id} className="rounded-lg border border-border/70 bg-card" data-report-item={item.id}>
-                    <div className="flex items-start gap-1 px-2 py-1.5">
+                  // A panel card (6.11): tinted, borderless, 14px corners, 12px padding.
+                  <li key={item.id} className="surface-panel rounded-xl px-3 py-3" data-report-item={item.id}>
+                    <div className="-mx-1 -mt-1 flex items-start gap-1">
                       <button
                         type="button"
                         aria-expanded={open}
@@ -1031,7 +1038,7 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
                       </DropdownMenu>
                     </div>
                     {open ? (
-                      <div id={bodyId} className="border-t border-border/60 px-2 py-2">
+                      <div id={bodyId} className="mt-2 border-t border-border pt-2">
                         <ItemBlocks
                           blocks={parsed.blocks}
                           messageId={item.source.message_id}
@@ -1047,14 +1054,16 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
                         ) : null}
                       </div>
                     ) : null}
-                    <div className="px-2 pb-2">
+                    <div className="mt-2">
                       <Textarea
                         aria-label={`Note for item ${index + 1}`}
                         placeholder="Add a note…"
                         value={note}
                         maxLength={NOTE_LIMIT}
                         rows={note ? 2 : 1}
-                        className="min-h-8 resize-y py-1.5 text-sm"
+                        // Grows by its rows (one, or two once it holds a note), never a resize
+                        // handle on the card (review X14).
+                        className={cn('min-h-8 resize-none py-1.5', CHAT_FIELD_TEXT)}
                         onChange={(e) => onNoteChange(item.id, e.target.value)}
                         onBlur={() => {
                           const pending = timers.current.get(item.id);
@@ -1100,7 +1109,7 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
   return (
     <section
       aria-labelledby={ids.heading}
-      className="flex h-full min-h-0 w-full flex-col bg-background"
+      className="flex h-full min-h-0 w-full flex-col bg-surface"
       data-report-panel={mode}
       data-testid="report-panel"
     >

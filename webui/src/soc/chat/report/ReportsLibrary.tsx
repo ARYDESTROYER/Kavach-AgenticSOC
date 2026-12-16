@@ -72,6 +72,7 @@ import { useSourceTurns } from './useSourceTurns';
 import { useReportExport } from './useReportExport';
 import type { ReportExportFormat } from './export/formats';
 import { SCREEN_DOC_ID, screenPrintCss } from './print-fallback';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 const MENU_TRIGGER = cn(
   'inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -197,7 +198,13 @@ function RenameDialog({
             if (title) onSubmit(title);
           }}
         >
-          <Input aria-label="Report title" value={value} maxLength={120} onChange={(e) => setValue(e.target.value)} />
+          <Input
+            aria-label="Report title"
+            value={value}
+            maxLength={120}
+            onChange={(e) => setValue(e.target.value)}
+            className={CHAT_FIELD_TEXT}
+          />
           <DialogFooter className="mt-4">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
@@ -727,7 +734,7 @@ function ReportList({ onOpen }: { onOpen: (id: string) => void }) {
               <div className="relative w-64 max-w-full">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
                 <Input
-                  className="h-8 pl-9"
+                  className={cn('h-8 pl-9', CHAT_FIELD_TEXT)}
                   placeholder="Search reports"
                   aria-label="Search reports"
                   value={query}

@@ -111,7 +111,7 @@ vi.mock('@/soc/chat/shortcuts/ShortcutSheet', () => ({ ShortcutSheet: () => null
 
 const { exportConversationMock, toastMock } = vi.hoisted(() => ({
   exportConversationMock: vi.fn(),
-  toastMock: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn() }),
+  toastMock: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn(), loading: vi.fn(), dismiss: vi.fn() }),
 }));
 vi.mock('sonner', async (importOriginal) => ({ ...(await importOriginal<typeof import('sonner')>()), toast: toastMock }));
 vi.mock('@/soc/chat/report/export/conversation', () => ({ exportConversation: exportConversationMock }));
@@ -384,7 +384,7 @@ describe('Workspace Chat page', () => {
     expect(screen.getAllByRole('button', { name: 'New chat' })).toHaveLength(1);
   });
 
-  it('shares one lane between the transcript and the composer, sized by the viewer\'s width preference (D12)', async () => {
+  it('shares one lane between the transcript and the composer, sized by the viewer\'s width preference (D12; Round 20 D2, D3)', async () => {
     window.localStorage.removeItem('soc.chat.laneWidth');
     const user = userEvent.setup();
     renderChat();
@@ -393,15 +393,18 @@ describe('Workspace Chat page', () => {
     // Never chosen: Full width (operator ask 1, Round 12 final review), no cap at all.
     expect(frame).toHaveAttribute('data-lane-width', 'full');
     const section = screen.getByRole('region', { name: 'Conversation' });
-    // The conversation zone is the size container the gutter's cqi resolves against.
-    expect(section).toHaveClass('@container');
+    // The conversation zone is the SIZE container the gutter's cqi and the hero's cqh
+    // resolve against (Round 20 5.1).
+    expect(section).toHaveClass('[container-type:size]');
+    // The one column (Round 20 D2): 48rem, centred.
+    expect(section.style.getPropertyValue('--chat-col')).toBe('48rem');
+    expect(section.style.getPropertyValue('--chat-align')).toBe('center');
     expect(section.style.getPropertyValue('--chat-lane-max')).toBe('100%');
     expect(section.style.getPropertyValue('--chat-gutter')).toBe('clamp(1rem, 2.5cqi, 2.5rem)');
-    // The composer column spans the lane (both edges), not the 48rem prose measure.
+    // The composer sits in the column, on both of its edges (Round 20 D2).
     const composerCol = screen.getByTestId('composer').closest('.col-start-2') as HTMLElement;
-    expect(composerCol).toHaveClass('col-start-2', 'col-end-3');
-    expect(composerCol.className).not.toContain('max-w-[48rem]');
-    // Thread ⋯ → View → Wide caps the lane at 88rem and is remembered (Round 13 T26:
+    expect(composerCol).toHaveClass('col-start-2', 'col-end-3', 'max-w-[var(--chat-col,42rem)]');
+    // Thread ⋯ → View → Wide caps the data lane at 72rem and is remembered (Round 13 T26:
     // the widths sit in the menu's View group, no submenu).
     await user.click(screen.getByRole('button', { name: 'Conversation actions' }));
     const wide = await screen.findByRole('menuitemradio', { name: /^Wide/ });
@@ -409,7 +412,7 @@ describe('Workspace Chat page', () => {
     await user.keyboard('{Enter}');
     await settle();
     expect(frame).toHaveAttribute('data-lane-width', 'wide');
-    expect(section.style.getPropertyValue('--chat-lane-max')).toBe('88rem');
+    expect(section.style.getPropertyValue('--chat-lane-max')).toBe('72rem');
     expect(window.localStorage.getItem('soc.chat.laneWidth')).toBe('wide');
     window.localStorage.removeItem('soc.chat.laneWidth');
   });
@@ -443,9 +446,10 @@ describe('Workspace Chat page', () => {
       { type: 'step.start', step: { index: 1, ordinal: 1, kind: 'tool', tool: 'log_stats', label: 'Counted events', params: { window: 'last 24h' } } },
       { type: 'usage', totals: { calls: 1, total_tokens: 1200, cost: 0.002 } },
     );
-    // Round 13 T20: the running figures sit at the right of the header row.
-    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Working · 1 lookup');
-    expect(screen.getByTestId('run-log-usage')).toHaveTextContent('1.2k tokens · $0.002');
+    // Round 20 D5: the process line carries the header; the running figures sit at its right
+    // (the groups drawn apart by dots, read with commas).
+    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Working, 1 lookup');
+    expect(screen.getByTestId('run-log-usage')).toHaveTextContent('1.2k tokens, $0.002');
     expect(screen.getByText('Counted events')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
 
@@ -467,7 +471,8 @@ describe('Workspace Chat page', () => {
       },
     );
     expect(await screen.findByText('Yes: 1,284 failed logins.')).toBeInTheDocument();
-    expect(screen.getByTestId('meta-row')).toHaveTextContent('1 lookup · 420 ms');
+    // Round 20 D5: the lookups and the duration lead the answer on the process line.
+    expect(screen.getByTestId('process-line')).toHaveTextContent(/1 lookup.*420 ms/);
     const row = await screen.findByRole('button', { name: /^Brute force review, / });
     expect(row).toHaveAttribute('aria-current', 'page');
     // The live transcript stays: the promoted thread is not re-fetched.
@@ -720,6 +725,8 @@ describe('Workspace Chat page', () => {
   it('never auto-opens the panel as an overlay: a toast offers it instead', async () => {
     // 900 px frame: strip rail, and the panel (360 + 9) would leave < 640 px.
     frameWidth(900);
+    toastMock.mockReturnValue('added-toast');
+    toastMock.dismiss.mockReset();
     renderChat();
     await screen.findByText('Newest sign-in review answer');
     expect(screen.getByTestId('workspace-chat-page')).toHaveAttribute('data-rail', 'strip');
@@ -732,6 +739,8 @@ describe('Workspace Chat page', () => {
     act(() => toastMock.mock.calls[0][1].action.onClick());
     expect(await screen.findByTestId('report-panel')).toHaveAttribute('data-mode', 'overlay');
     expect(screen.getByTestId('workspace-chat-page')).toHaveAttribute('data-panel', 'overlay');
+    // Review X14: once the panel is open, the toast (and its Open) goes.
+    expect(toastMock.dismiss).toHaveBeenCalledWith('added-toast');
   });
 
   it('toggles history with Ctrl/Cmd+Shift+S: docked ↔ strip, and the Sheet when the rail cannot dock', async () => {
@@ -796,6 +805,8 @@ describe('Workspace Chat page', () => {
     // The collapsed rail: Search chats focuses the sheet's search field as it opens, and
     // a pick closes the sheet without onOpenChange; both openers still get focus back.
     frameWidth(900);
+    toastMock.mockReturnValue('added-toast');
+    toastMock.dismiss.mockReset();
     renderChat();
     await screen.findByText('Newest sign-in review answer');
     expect(screen.getByTestId('workspace-chat-page')).toHaveAttribute('data-rail', 'strip');
