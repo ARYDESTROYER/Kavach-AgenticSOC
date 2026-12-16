@@ -15132,3 +15132,84 @@
 - Tests: on the HUNT merge, 1,392 backend tests passed, 1 skipped (hunt, health, producer contracts 5 of 5, knowledge, REL records and screenshots, rollback compatibility, catalogue suites); on the LOGS merge, 1,987 passed and 3 failed, the three record tests REL part 2a fixes (the newest round named in the start-here records, and the feature router counts in AGENTS.md and HANDOFF.md). `check:types` no drift, `tsc` clean, the CI contract passes.
 - Status: in progress.
 - Next: CHATUI's fix stage finishes and merges; HUNT part 3 (the Hunts page, the enable flow, lead triage, the docs, the slot fix, the Health link to the page); then the integration review, full gates, REL part 2a records and the pull request into Testing.
+
+### 2026-12-16 19:30Z, CHATUI (Round 20), the chat page rebuilt, part 1, part 2 and the review fixes
+- Context: Round 20 package CHATUI. The operator asked for the Workspace chat page to be reworked from the ground up so it is sleek, professional, clean and appealing. Built on branch `r20/chatui` from the package SPEC (direction C "Premium assistant" with its 15 grafts), its critique and the round's decisions, in two parts, followed by a contract review and an experience review (25 findings).
+- Did:
+  - Part 1: one centred reading column with the start stack (hero and docked), the composer, the thread toolbar with the scope line, the history rail and sheet, and the step inspector host (a `beside` side sheet when the conversation keeps 640 px next to its 560 px, else modal).
+  - Part 2 (SPEC 8.2 items 1 to 11):
+    - the process line, and a run log timeline that closes with the answer
+    - one action row and one follow-up list
+    - blocks on panels with steady derived placeholders
+    - prose with a latched lead
+    - legends with severity glyphs and totals
+    - typed table cells and a slack column
+    - notices in the Callout look
+    - record kinds through a CHATUI adapter over LOGS's contract, pinned by a golden fixture
+    - the Case Manager embed, the sentence-case sweep and the chat contrast pairs
+    - `measure-chat.mjs` (M1 to M10)
+    - the Help Center chat page, the UI standard, and amendments A75 and BLOCKS 41
+  - Review fix: 23 findings fixed.
+    - Majors X1 to X5: the inspector beside never covers the column; the fan-out table fits before it scrolls, with compact UTC times and a pinned open control; the entity card heads with its value and lays its facts beside its counts; case list rows follow the table cells' grammar; Pin and Delete keep keyboard focus.
+    - C1, C2, C3, C4, C5, C6, C7, C8, C10 and X7 to X15: DOM order by measured width; one record-kind type; a real report split and 13 axe states in the measurement; no empty progress track; a dock that never moves on an intent; the report panel restyle; the Reports library deviation recorded; Explain on legend totals and kind shares; Brief figures in one aligned row under one caption line; a toolbar that holds still; few-bucket charts in the column; search hit times; no shortcut text on touch; British spelling.
+    - X6 is LOGS's (the entity answer's "events" wording). C9 is left for the orchestrator's idle-machine timing reading.
+  - Measuring the fix found and fixed three more layout shifts: late blocks now pin the lane in the same commit; an Ask AI arrival keeps the new thread's rail row until the saved thread is adopted; a Brief's placeholder is estimated from its sections.
+  - The whole Console suite showed the legend totals had reached Dashboards boards; they now apply to chat answers only.
+  - Records: `docs/research/2026-12-round20/chatui/AS-BUILT.md` (deviations 1 to 27, section 8 review fixes, the measurement JSON), and the `after/` screenshots taken again.
+- Tests:
+  - Whole Console suite: 936 files, 11,440 passed, 1 skipped. One pre-existing intermittent act() warning in the Runbooks export test, outside this package.
+  - tsc clean; eslint 0 errors, 0 warnings; design gates pass (290 contrast axes); check:types no drift.
+  - docs:check, check_docs (91 pages) and the knowledge corpus (1,320 chunks) current.
+  - Stamped build entry 316,622 B; bundle-first-paint 33 of 33.
+  - Backend knowledge and record-kind golden tests: 224 passed.
+  - measure-chat.mjs M1 to M10 on the final tree: every budget passes but one timing reading on the shared machine, M2 route ready light 206.9 ms against 200. An earlier run of the fix passed every budget. M1 worst 0.002, M7 0 on 13 states, M9 chat route 324,108 B, blocks 123,130 B.
+- Status: done on `r20/chatui`, not merged. SPEC 8.2 items 1 to 5 shipped whole and nothing was cut.
+- Next:
+  - The integrator switches the record-kind adapter and the Kind cell glyphs to LOGS's `@/lib/record-kind` and `RecordKindGlyph`, and regenerates the golden fixture (AS-BUILT section 4).
+  - LOGS rewords the entity answer's counts that span kinds (X6).
+  - The orchestrator re-measures M2 and M3 on an idle machine.
+
+### 2026-12-16 20:15Z, REL part 2a finisher, the three code fixes checked, two follow-ups
+- Context: REL part 2a fixes that do not wait for the records: the setup wizard's empty band above "New source", HEALTH HX-11 (a Demo started by `scripts/run-demo.sh` must read "No cache server is configured"), and the Help Center fonts (Space Mono and Unbounded were fetched from a font host the bundle cannot reach offline). The implementer committed the fixes and FIXES-2a.md and was cut off before reporting.
+- Did: Checked each fix by reverting it and rerunning its test: the wizard rule test 3 of 4 fail, the Demo cache script test 5 of 7, the docs theme test 3 of 5. Follow-up 1: `run-demo.sh` no longer names a configured cache server when REDIS_URL is set but empty, in the environment or in `backend/.env`; five new cases cover it, twelve in all. Follow-up 2: the README's third-party notices say the Help Center ships copies of the Console's Inter and JetBrains Mono files in `docs/stylesheets/fonts/`, beside their licence texts. FIXES-2a.md records both follow-ups. Checked on a seeded Demo started by the script: the banner reads memory, Health reads Healthy with the `cache_memory_only` note and no `cache_unreachable`.
+- Tests: Wizard Vitest 11 files and 94 tests; the Demo cache test 12 of 12 plus 184 related backend tests; ruff fatal clean; docs theme 5 of 5; docs bundle test 14 OK; tsc clean, eslint 0 errors, design gates pass; `npm run build` clean apart from one existing CHATUI Tailwind warning; stamped entry chunk 317,200 B with bundle-first-paint 34 of 34; `docs:check` and `check_docs.py` (93 pages) pass. The Help Center font check finds every font file served from the page's own origin and every probe drawn in the self-hosted faces. `bash -n` passes; ShellCheck was not run.
+- Status: done on r20/rel-fixes, not pushed.
+- Next: part 2a retakes install-04a to 04e, the Health release figures (health-light, health-dark, health-phone-light, health-degraded-dark, health-copy-dialog-light) and help-center, and writes the CHANGELOG, AGENTS.md and known-limitation lines from FIXES-2a.md. Open for owners: Mermaid is fetched from unpkg.com (the Help Center's diagrams fail offline); the ambiguous `motion-safe:delay-[350ms]` class in the chat workspace (CHATUI); the screenshot pipeline's fresh scene still gets the Compose cache address.
+
+### 2026-12-16 20:40Z, REL part 2a fixer, review findings REL2A-R1 and REL2A-R2
+- Context: Round 20 REL part 2a, code fixes that do not wait for the records. A reviewer reported two findings on branch r20/rel-fixes.
+- Did:
+  - REL2A-R1 (fixed): the screenshot pipeline's fresh scene started its backend with no cache address, so the backend took the Compose-only default and Health read a cache server that is not answering (HEALTH HX-11). That reading would have reached part 2a's planned `health-degraded` Help Center figure. `scripts/screenshots/take.py` now builds the fresh backend's environment in `fresh_backend_env`, which sets `REDIS_URL` empty; a pinning test is in `backend/tests/test_round20_rel_screenshots.py`, and the developer guide's fresh-scene paragraph mentions it.
+  - REL2A-R2 (fixed): `docs/research/2026-12-round20/rel/FIXES-2a.md` now says eleven of the twelve cache tests fail against the script before the fix and five against the fix's first version (it said five). The record also gains a review section and the `health-degraded` expectations for the part 2a records.
+- Tests: the screenshot pipeline, demo cache and Round 16 records tests, 138 passed; the new test fails without the fix; the ruff fatal set is clean; `take.py --check-only` passes; the Help Center bundle builds, docs:check and check_docs pass (93 pages), and the knowledge corpus is current; no font host appears in the bundle. A live backend read Health as Degraded with one check and the no-cache-server note with the fix, against two checks including the cache server problem without it.
+- Status: done; two commits on r20/rel-fixes, not pushed.
+- Next: part 2a reruns the whole screenshot pipeline, including the new `health-degraded` figure from the fresh scene, and copies the record lines from FIXES-2a.md.
+
+### 2026-12-16 21:00Z, integrator (r20/int-chat), chat page integration with LOGS and HUNT
+- Context: Round 20 integration of the rebuilt chat page (CHATUI) with LOGS part 2 and HUNT part 2 on claude/round20 at 34bbae47: the record-kind switch-over (CHATUI AS-BUILT section 4), cross-kind copy (CHATUI review X6), the golden fixture, the chat Help Center page, the hunt promptbooks (HUNT-D13, CHATUI D19) and the strict-gate act warning.
+- Did: the chat reads every kind word, type, dimension and glyph from `@/lib/record-kind` and `RecordKindGlyph`. `record-kind-words.ts` keeps only the cell reading, and the part 1 fallbacks and the chat's own glyph map are gone. A count over more than one kind says "records" (alerts or events only when every record counted is of that kind) in `logs.py` and `log_entity.py` (step summaries, KPIs, series titles and labels, log_fields) and in the Demo prose and block titles. The record-kind golden fixture now carries Records by kind from `log_stats` and `investigate_entity` (clock-dependent trend left out). `docs/analyst/chat.md` and `docs/USAGE.md` name Open alert, Open event or Open record and the records rule; knowledge regenerated (1,370 chunks). The six hunt promptbooks are mapped through `book(slug, 'hunt', ...)` into the prompt library, with Vitest tests and a backend test that routes each first step in the Demo planner. The act warnings in `runbookExamples.test.tsx` (lazy Trials panel) and `HealthSection.review.test.tsx` (tooltip on focus) are fixed in the tests. The starter template count pin now includes HUNT's daily_review. CHATUI AS-BUILT records the switch-over.
+- Tests: `npm run test:strict` 955 files, 11,681 passed, 22 skipped, no stderr. Lint 0/0. Gates pass (290 contrast axes). check:types and tsc clean. Stamped entry 317,331 B (budget 318,986 B). bundle-first-paint 34 of 34. Chat route 325,940 B (budget 330,000 B). Backend chat, Demo chat, hunt chat, record-kind and knowledge set: 4,661 tests, all pass after the pin updates except one test that already failed at 34bbae47 (golden set "Where are the runbook settings?", caused by HEALTH's settings doc ordering). Ruff fatal clean. check_docs 93 pages. Seeded Demo: Records by kind (Alert 9, Event 3) on "Investigate all logs from 198.51.100.77", every count in records, and a hunt promptbook run from All prompts.
+- Status: done; not pushed.
+- Next: merge r20/int-chat, then r20/rel-fixes, then r20/hunt-3. Give an owner to the runbook-settings golden question (HEALTH's settings doc bullet order). REL records: the Demo Records by kind limitation is resolved; a count whose kinds were not counted now reads "records".
+
+### 2026-12-16 22:25Z, chat integration fixer, review findings F1 to F5 of r20/int-chat
+- Context: the review of the chat integration (CHATUI with LOGS and HUNT) reported five findings: counts across record kinds still titled "events" (F1), hunt promptbooks that answered only their first step in the Demo (F2), a loosened test pin (F3), hunt report advice in the wrong noun (F4) and a wrong note for REL (F5).
+- Did:
+  - F1: log_stats comparisons read "Records compared" / "Matching records" (kind filter only names alerts or events). `group_title` names the severity, outcome and category breakdowns by the counted noun. The severity subject gains `alerts` and `records` in the blocks contract, `SeverityBreakdown` and the Console's severity view. The log_stats step reads "Counted log records" (the Demo still recognises the old label). The Demo severity and suspicious-activity titles follow.
+  - F2: the Demo planner gains `hunt_follow`. A promptbook's step 2 re-runs the earlier hunt from its digest and follows its top candidate with `investigate_entity`, or says the hunt found nothing. Step 3 reports that hunt in the listed sections. "Scope and data" stays one heading.
+  - F3: the e2e pin reads alerts again. F4: the hunt advice uses the figure's noun.
+  - F5: the Help Center and the CHATUI as-built record which log counts can name a kind.
+  - Knowledge corpus regenerated (1,370 chunks).
+- Tests:
+  - webui: test:strict 11,702 passed, 1 skipped / 955 files; lint clean; gates pass; types no drift; tsc clean; stamped entry 317,331 B; Chat route 325,940 B.
+  - backend: 123 chat, Demo chat and hunt files, 6,082 passed, 1 skipped. The 6 failures (5 record tests in test_docs_round13_records.py and the golden runbook-settings question) also fail on the unmodified head.
+  - ruff fatal set clean; check_docs passes (93 pages).
+- Status: done.
+- Next: whoever does the records (REL) updates the two extra Round 13 record tests and records the corrected log_stats wording. Expect conflicts in demo_chat.py and docs/analyst/chat.md when HUNT part 3 merges. The orchestrator decides whether the compatibility mode's "Matching events" title should change, and looks at the runbook-settings golden question.
+
+### 2026-12-16 22:50Z, orchestrator, Round 20 CHATUI, REL fixes and the chat integration merged
+- Context: the rebuilt chat page (CHATUI), the three REL part 2a code fixes and the chat integration with LOGS and HUNT finished their builds, reviews and fixes.
+- Did: merged `r20/chatui`, `r20/rel-fixes` and `r20/int-chat` into `claude/round20`. The chat integration's review found five findings (counts across record kinds still titled events in comparisons and severity tables, hunt promptbooks that answered only their first step in the Demo, a loosened test pin, hunt report advice in the wrong noun, a wrong note for the records), all confirmed and fixed. The knowledge corpus is current (1,370 chunks) and the generated types have no drift.
+- Tests: on the merged tree, the promptbook, Demo chat planner, Demo chat end to end, app knowledge, Demo cache and golden set files: 1,061 passed and 1 failed, the golden question "Where are the runbook settings?", which fails since the Health section was added ahead of the Runbooks bullet in the Settings page's new or moved list; it goes to the integration review fixes. `check_docs` passes (93 pages).
+- Status: in progress.
+- Next: HUNT part 3 finishes and merges (expect conflicts in the Demo planner and the chat Help Center page); then the integration review of the whole tree, its fixes, the full gates, the REL part 2a records and the pull request into Testing.
