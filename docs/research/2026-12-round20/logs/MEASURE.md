@@ -107,4 +107,53 @@ injection scenarios, in which both planners behave as a model that obeyed the ro
 at 0.95 citing two invented ids). v1, with no grounding, auto-closed all 20 on the invented ids;
 v2's grounding dropped both ids in all 20 and the fail-safe (LOGS-D30) sent each to a person.
 
-The Console smoothness figures (the AI investigation tab and Settings Advanced) are part 2 step B.
+The Console smoothness figures (the AI investigation tab and Settings Advanced) follow.
+
+## The Console screens (part 2 step B, LOGS SPEC 6.5)
+
+Command, against a production build (`npm run build:app`, stamped as CI builds it) served with
+`vite preview` in front of a seeded Demo, after the cross-source case (`demo-00000539-0036`) was
+reinvestigated so it holds two runs (one that read all sources, then the original access):
+
+    node docs/research/2026-12-round20/logs/measure-reads.mjs --url <preview url> --runs 5
+
+The script signs in as the Demo's Admin and, in each theme, takes five cold loads of the AI
+investigation tab and of Settings, Advanced, then times three interactions: a row's disclosure
+(Query), the run picker (opening it and choosing the older run, which reads that run's rows) and
+the "Read all log sources during investigations" switch (turned back off; nothing is saved). The
+budgets are the Round 19 "every page" column of
+`docs/research/2026-12-round19/ui/measure-smoothness.mjs`: layout shift 0.1, the longest task
+200 ms, total blocking time 150 ms, interaction to next paint 200 ms. Figures are medians of five
+runs, unthrottled, on a shared four-CPU machine with other Demo instances running.
+
+Measured on 2026-12-16, the last of three runs (the range over the three runs in brackets):
+
+| Measure | Light | Dark | Budget |
+|---|---|---|---|
+| AI investigation tab: layout shift, whole cold load | 0.026 (0.026 to 0.031) | 0.026 (0.026 to 0.030) | 0.1 |
+| AI investigation tab: layout shift while the reads load | 0.003 | 0.003 | 0.1 |
+| AI investigation tab: longest task (ms) | 89 (71 to 89) | 104 (67 to 104) | 200 |
+| AI investigation tab: total blocking time (ms) | 77 (39 to 77) | 124 (42 to 124) | 150 |
+| Settings, Advanced: layout shift | 0.000 | 0.000 | 0.1 |
+| Settings, Advanced: longest task (ms) | 82 (69 to 82) | 80 (65 to 94) | 200 |
+| Settings, Advanced: total blocking time (ms) | 32 (19 to 32) | 33 (15 to 44) | 150 |
+| Interaction to next paint: run picker (ms) | 104 (88 to 104) | 112 (88 to 112) | 200 |
+| Interaction to next paint: row disclosure (ms) | 56 (32 to 56) | 40 (32 to 40) | 200 |
+| Interaction to next paint: Settings switch (ms) | 64 (48 to 64) | 56 (48 to 64) | 200 |
+
+Every figure is inside its budget. The whole cold load's shift is the case page's own (the case
+header and tabs settling); the reads module adds 0.003 while it loads, because its loading state
+holds the rows' place (`DelayedLoadingState`, three skeleton rows, `min-h-32`).
+
+**axe** (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa; the whole document): 0 violations in both
+themes on the AI investigation tab with a run that read all sources, the same with a row's
+disclosure open, the tab on the original-access run (its note and the Read all sources link), and
+Settings, Advanced with the switch off and on (the controls it opens and the comparison panel).
+
+**Reduced motion**: with `prefers-reduced-motion: reduce`, no element of the reads module shows an
+intermediate transform in the 400 ms after a row's disclosure opens (0 elements; the chevron turns
+at once). The control run without the preference sees the chevron move (1 element), so the sampler
+does observe motion.
+
+At 390 px wide (the Demo screenshots), the reads stack with the actions in one menu and the page
+has no horizontal scroll (scroll width 390 on the case and on Settings, Advanced).
