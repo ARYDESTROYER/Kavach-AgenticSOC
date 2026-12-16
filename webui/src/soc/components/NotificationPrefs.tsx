@@ -13,7 +13,7 @@
  * they govern fan-out only and NEVER feed the deterministic `decide()` (#3).
  */
 import * as React from 'react';
-import { BellRing, Check, Clock, Loader2, RotateCcw, Save } from 'lucide-react';
+import { BellRing, Check, Clock, Loader2, Minus, RotateCcw, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/cn';
@@ -296,21 +296,33 @@ export function NotificationPrefs({ className, onSaved }: NotificationPrefsProps
                         ) : null}
                         {DEFAULT_OFF_CATEGORIES[cat] ? (
                           <p className="text-xs text-muted-foreground" data-testid={`notif-note-${cat}`}>
-                            {`Off unless you turn it on. ${DEFAULT_OFF_CATEGORIES[cat]}`}
+                            {`Off by default. ${DEFAULT_OFF_CATEGORIES[cat]}`}
                           </p>
                         ) : null}
                       </div>
                     </div>
                   </td>
-                  {/* In-app: always on, never editable. */}
+                  {/* In-app: always on, never editable; a category that is off by default
+                      reaches the inbox only while it is on (Round 20, HUNT SPEC 4.9.2). */}
                   <td className="px-3 py-3 text-center align-middle">
-                    <span
-                      className="inline-flex size-6 items-center justify-center rounded-full bg-success/10 text-success"
-                      title="The in-app inbox always records this category"
-                      aria-label="In-app always on"
-                    >
-                      <Check className="size-3.5" aria-hidden />
-                    </span>
+                    {!enabled && DEFAULT_OFF_CATEGORIES[cat] ? (
+                      <span
+                        className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground"
+                        title="Off: the inbox does not record this category for you"
+                        aria-label="In-app off"
+                        data-testid={`notif-inapp-off-${cat}`}
+                      >
+                        <Minus className="size-3.5" aria-hidden />
+                      </span>
+                    ) : (
+                      <span
+                        className="inline-flex size-6 items-center justify-center rounded-full bg-success/10 text-success"
+                        title="The in-app inbox always records this category"
+                        aria-label="In-app always on"
+                      >
+                        <Check className="size-3.5" aria-hidden />
+                      </span>
+                    )}
                   </td>
                   {NOTIFICATION_CHANNELS.map((ch) => (
                     <td key={ch.id} className="px-3 py-3 text-center align-middle">

@@ -5,7 +5,7 @@
  * group and anchor, and an audit record's hunt target.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/soc/pages/Inbox.api', async (importActual) => {
   const actual = await importActual<typeof import('@/soc/pages/Inbox.api')>();
@@ -117,7 +117,7 @@ describe('the Inbox category (4.9.2)', () => {
   it('lists hunt_report with its label and blurb, off unless the person turns it on', () => {
     expect(NOTIFICATION_CATEGORIES).toContain('hunt_report');
     expect(CATEGORY_META.hunt_report).toEqual({ label: 'Daily event review', blurb: 'The daily event review finished, or was paused.' });
-    expect(DEFAULT_OFF_CATEGORIES.hunt_report).toBe("On for the review's owner and for whoever starts a run.");
+    expect(DEFAULT_OFF_CATEGORIES.hunt_report).toBe("The review's owner and whoever starts a run get it unless they turn it off here.");
   });
 
   it('the preferences matrix shows it off with its note, and other absent categories on', async () => {
@@ -125,8 +125,14 @@ describe('the Inbox category (4.9.2)', () => {
     const hunt = await screen.findByRole('switch', { name: 'Enable Daily event review notifications' });
     await waitFor(() => expect(hunt).toHaveAttribute('aria-checked', 'false'));
     expect(screen.getByTestId('notif-note-hunt_report')).toHaveTextContent(
-      "Off unless you turn it on. On for the review's owner and for whoever starts a run.",
+      "Off by default. The review's owner and whoever starts a run get it unless they turn it off here.",
     );
+    // Off, its In-app cell reads off too (it never claims the inbox records it), while an
+    // ordinary category keeps the always-on mark.
+    expect(screen.getByTestId('notif-inapp-off-hunt_report')).toHaveAttribute('aria-label', 'In-app off');
+    expect(screen.queryByTestId('notif-inapp-off-mention')).toBeNull();
+    fireEvent.click(hunt);
+    await waitFor(() => expect(screen.queryByTestId('notif-inapp-off-hunt_report')).toBeNull());
     expect(screen.getByRole('switch', { name: 'Enable Mentions notifications' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('switch', { name: 'Enable Assignments notifications' })).toHaveAttribute('aria-checked', 'false');
   });
