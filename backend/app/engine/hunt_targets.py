@@ -47,6 +47,39 @@ FIELD_ABSENT = "this source has no field {fields}"
 FALLBACK_SENTENCE = "No source declares event logs, so this hunt read records whose feed declares no role."
 EVENT_ONLY_SENTENCE = "This hunt read event logs only."
 NO_EVENT_SOURCE_GAP = "no source declares event logs"
+# --------------------------------------------------------------------------- #
+# Source readiness (PUSH-01; HUNT SPEC 6.5, HUNT-D19, HUNT-D37): the one wording the
+# Console's source rows, the enable dialog, the report, the hunt tools and the Help Center
+# page ``sources/event-logs-by-push.md`` use for a source a hunt or the review cannot read
+# in full. Parts 2 and 3 read these; nobody writes new wording for the same three cases.
+# --------------------------------------------------------------------------- #
+#: A push source: its newest 500 events only (``engine/ingest.py`` ``_recent_max``).
+READINESS_PUSH = "{source} " + RING_KEEPS + "."
+#: An OpenSearch, Wazuh or any other non-Elasticsearch pull source.
+READINESS_NOT_ELASTICSEARCH = NOT_ELASTICSEARCH_REVIEW
+#: A pull source none of whose feeds is declared as Events.
+READINESS_NO_EVENT_FEED = ("{source} declares no Events feed, so the review does not read it. Declare one on "
+                           "its Feeds tab.")
+READINESS_SENTENCES: dict[str, str] = {
+    "push_ring": READINESS_PUSH, "not_elasticsearch": READINESS_NOT_ELASTICSEARCH,
+    "no_event_feed": READINESS_NO_EVENT_FEED,
+}
+#: The Help Center guide a push or a no-Events-feed readiness line points to.
+PUSH_GUIDE_PATH = "sources/event-logs-by-push/"
+#: A hunt read of a push ring none of whose held events falls in the window (a data gap).
+RING_EMPTY_WINDOW_SENTENCE = ("Not read: this push source keeps only its newest 500 events, and none of them "
+                              "falls in this window.")
+#: A hunt read of a push ring whose events in the window lack a field the read needs.
+RING_FIELD_SENTENCE = "this source has no field {fields} in the events it holds for this window"
+
+
+def readiness_sentence(reason: str, source: str) -> str | None:
+    """The readiness sentence for ``reason`` (a key of :data:`READINESS_SENTENCES`) about the
+    source named ``source`` (plain text, never markup), or ``None`` for another reason."""
+    template = READINESS_SENTENCES.get(reason)
+    return template.format(source=str(source).strip() or "This source") if template else None
+
+
 #: The review's skip reasons (``HuntSourceScope.skipped_reason``, HUNT SPEC 4.4).
 SKIP_REASONS: tuple[str, ...] = ("no_event_feed", "alerts_only", "health_error", "not_permitted", "deleted",
                                  "breaker", "not_browsable", "not_elasticsearch")
@@ -466,7 +499,9 @@ async def review_sources(
 __all__ = [
     "ALERTS_ONLY_REVIEW", "ALERT_KIND_EXCLUSION", "ChatSources", "EVENT_ONLY_SENTENCE", "FALLBACK_SENTENCE",
     "FIELD_ABSENT", "HuntSource", "INDICES_UNLISTED_REVIEW", "NOT_BROWSABLE", "NOT_ELASTICSEARCH_CHAT",
-    "NOT_ELASTICSEARCH_REVIEW", "NO_EVENT_FEED_REVIEW", "NO_EVENT_SOURCE_GAP", "RING_KEEPS", "SKIP_REASONS",
+    "NOT_ELASTICSEARCH_REVIEW", "NO_EVENT_FEED_REVIEW", "NO_EVENT_SOURCE_GAP", "PUSH_GUIDE_PATH", "READINESS_NO_EVENT_FEED",
+    "READINESS_NOT_ELASTICSEARCH", "READINESS_PUSH", "READINESS_SENTENCES", "RING_EMPTY_WINDOW_SENTENCE",
+    "RING_FIELD_SENTENCE", "RING_KEEPS", "SKIP_REASONS", "readiness_sentence",
     "apply_kind", "chat_sources", "compile_context", "entity_clauses", "held_from_raw", "held_from_row",
     "is_elasticsearch", "prepare_native", "review_sources",
 ]

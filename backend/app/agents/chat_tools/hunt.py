@@ -39,11 +39,12 @@ from ...connectors import filter_grammar as fg
 from ...connectors.base import AuditWriteFailed
 from ...engine import hunt_primitives as hp
 from ...engine.hunt_grammar import CheckedConditions, check_conditions
-from ...engine.hunt_reader import RING_EMPTY_WINDOW_SENTENCE, ReadOptions, ReadResult, read_native, read_ring
+from ...engine.hunt_reader import ReadOptions, ReadResult, read_native, read_ring
 from ...engine.hunt_targets import (
     EVENT_ONLY_SENTENCE,
     FALLBACK_SENTENCE,
     NO_EVENT_SOURCE_GAP,
+    RING_EMPTY_WINDOW_SENTENCE,
     HuntSource,
     apply_kind,
     chat_sources,

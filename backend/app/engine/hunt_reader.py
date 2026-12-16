@@ -44,6 +44,7 @@ from .hunt_primitives import (
     body_sha256,
     dotted,
 )
+from .hunt_targets import RING_EMPTY_WINDOW_SENTENCE, RING_FIELD_SENTENCE
 from .source_read_limiter import SourceBusy, read_scope
 
 logger = logging.getLogger("tlsoc.engine.hunt_reader")
@@ -58,12 +59,6 @@ BUSY_SENTENCE = "Not read: the source was busy."
 AUDIT_SENTENCE = AuditWriteFailed.sentence
 TIMEOUT_SENTENCE = "Not read: the source did not answer in time."
 ERROR_SENTENCE = "Not read: the source did not answer."
-#: A push ring none of whose held events falls in the window (it keeps only its newest 500):
-#: the hunt could not look there, so it is a data gap, never a zero (PUSH-01).
-RING_EMPTY_WINDOW_SENTENCE = ("Not read: this push source keeps only its newest 500 events, and none of them "
-                              "falls in this window.")
-#: A push ring whose events in the window lack a field the read needs.
-RING_FIELD_SENTENCE = "this source has no field {fields} in the events it holds for this window"
 
 
 def canonical_json(body: Mapping[str, Any]) -> str:
