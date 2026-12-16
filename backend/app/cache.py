@@ -8,11 +8,14 @@ cross-replica sharing.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
 from collections import OrderedDict
 from typing import Any
+
+from .engine import runtime_health
 
 logger = logging.getLogger("tlsoc.cache")
 
@@ -33,6 +36,9 @@ class Cache:
         # old enrichment/notification keys unreachable after a tenant reset without a
         # Redis-wide scan/delete and survives process restarts.
         self._tenant_epoch = "legacy"
+        # Round 20 (HEALTH-D30): reads, hits and errors per closed family of key, in 60
+        # one-minute buckets. Only the family is kept, never any part of a key.
+        self._health = runtime_health.CacheCounters()
 
     def set_tenant_epoch(self, epoch: str) -> None:
         normalized = str(epoch or "legacy").strip() or "legacy"
@@ -60,21 +66,29 @@ class Cache:
             self._redis = None
 
     async def get(self, key: str) -> str | None:
+        family_key = key
         key = self._qualified(key)
         if self._redis is not None:
             try:
-                return await self._redis.get(key)
+                value = await self._redis.get(key)
+                self._health.note(family_key, read=True, hit=value is not None)
+                return value
             except Exception as exc:  # noqa: BLE001
+                self._health.note(family_key, error=True)
                 self._fallback_warn(exc)
-        return self._mem_get(key)
+        value = self._mem_get(key)
+        self._health.note(family_key, read=True, hit=value is not None)
+        return value
 
     async def set(self, key: str, value: str, ttl_seconds: int) -> None:
+        family_key = key
         key = self._qualified(key)
         if self._redis is not None:
             try:
                 await self._redis.set(key, value, ex=ttl_seconds)
                 return
             except Exception as exc:  # noqa: BLE001
+                self._health.note(family_key, error=True)
                 self._fallback_warn(exc)
         now = time.time()
         self._mem[key] = (now + ttl_seconds, value)
@@ -108,6 +122,33 @@ class Cache:
             return None
         self._mem.move_to_end(key)  # LRU: a hit refreshes recency
         return value
+
+    def status(self) -> dict[str, Any]:
+        """The Health page's cache figures (Round 20, HEALTH SPEC 4.10 item 3): where
+        the cache lives, whether a cache server is configured and connected, the memory
+        cache's size and the last 15 minutes' reads, hits and errors per family. Never
+        the cache server's address."""
+        out: dict[str, Any] = {
+            "backend": "redis" if self._redis is not None else "memory",
+            "configured": bool(self._url),
+            "connected": self._redis is not None,
+            "memory_entries": len(self._mem),
+            "memory_cap": _MEM_MAX_ENTRIES,
+        }
+        out.update(self._health.stats(runtime_health.window_minutes(15)))
+        return out
+
+    async def ping(self, timeout: float = 1.0) -> float | None:
+        """Milliseconds for one ping of the cache server, ``None`` on failure or with no
+        cache server (the Health sampler only, once a minute)."""
+        if self._redis is None:
+            return None
+        started = time.monotonic()
+        try:
+            await asyncio.wait_for(self._redis.ping(), timeout)
+        except Exception:  # noqa: BLE001 - a failed ping is a reading
+            return None
+        return round((time.monotonic() - started) * 1000.0, 1)
 
     def _fallback_warn(self, exc: Exception) -> None:
         if not self._warned:

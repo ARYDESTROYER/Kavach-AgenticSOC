@@ -1481,6 +1481,9 @@ def _audit_sql(pred: Any) -> Any:
 class SqlAuditRepository(AuditRepository):
     """Append-only audit log. INSERT only — no update/delete path exists."""
 
+    #: Round 20 (HEALTH-D12): set only on the real writer (``AppState``).
+    health_counter: Any = None
+
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
         self._sm = _sessionmaker(engine)
@@ -1502,6 +1505,18 @@ class SqlAuditRepository(AuditRepository):
         payload is equivalent (the first append retains its timestamp); a hash
         collision fails closed.
         """
+        counter = self.health_counter
+        if counter is None:
+            await self._append_strict(doc)
+            return
+        try:
+            await self._append_strict(doc)
+        except Exception:
+            counter.note(ok=False)
+            raise
+        counter.note(ok=True)
+
+    async def _append_strict(self, doc: AuditDoc) -> None:
         payload = stamp_new_record(doc).model_dump(mode="json")
         row_id: int | None = None
         if doc.event_id:

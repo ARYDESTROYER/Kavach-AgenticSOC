@@ -41,6 +41,10 @@ MAX_JOBS = 1000
 MAX_FAILURES = 20
 MAX_REGISTRY_PARAM_BYTES = 8 * 1024 * 1024
 MAX_RETAINED_ARTIFACTS = 50
+#: Round 20 (HEALTH SPEC 4.10 item 5): a registry with more jobs than this is decoded
+#: for the Health page's counts in a worker thread, so the event loop never waits on it
+#: (measured: about 1 ms per 20 jobs, see the HEALTH hand-off).
+STATUS_FOLD_THREAD_ABOVE = 100
 TERMINAL_STATUSES = frozenset(
     {JobStatus.SUCCEEDED, JobStatus.PARTIAL, JobStatus.FAILED, JobStatus.CANCELLED}
 )
@@ -191,6 +195,21 @@ def idempotency_hash(
         f"{(actor or '').strip().lower()}\0{actor_generation}\0{idempotency_key}"
     ).encode("utf-8")
     return hashlib.sha256(material).hexdigest()
+
+
+def _iso_millis(value: Any) -> int | None:
+    """Epoch milliseconds of an ISO time (``None`` when absent or unreadable)."""
+    if not value:
+        return None
+    try:
+        from datetime import datetime, timezone
+
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return int(dt.timestamp() * 1000)
 
 
 def _json_size(value: Any) -> int:
@@ -487,6 +506,62 @@ class JobStore:
         getter = getattr(self._kv, "get_strict", None) or self._kv.get
         registry = self._decode_strict(await getter(JOBS_NS, JOBS_KEY))
         return registry.jobs, registry.keys
+
+    async def status_counts(self, *, now_millis: int) -> dict[str, Any]:
+        """Counts for the Health page (Round 20, HEALTH SPEC 4.10 item 5): the queued and
+        running jobs, the terminal jobs of the last 24 hours by status (by
+        ``finished_at``), the oldest queued job's age and the active and failed jobs per
+        kind (at most 8, active first). One strict read of the registry, no write, and
+        never an actor, a job id or a parameter in the result. A corrupt or unreadable
+        registry raises (the page reports it as unreadable). A large registry is decoded
+        off the event loop (:data:`STATUS_FOLD_THREAD_ABOVE`)."""
+        getter = getattr(self._kv, "get_strict", None) or self._kv.get
+        doc = await getter(JOBS_NS, JOBS_KEY)
+        size = len(doc.get("jobs") or {}) if isinstance(doc, dict) and isinstance(doc.get("jobs"), dict) else 0
+        if size > STATUS_FOLD_THREAD_ABOVE:
+            return await asyncio.to_thread(self._fold_status, doc, int(now_millis))
+        return self._fold_status(doc, int(now_millis))
+
+    @staticmethod
+    def _fold_status(doc: Any, now_millis: int) -> dict[str, Any]:
+        registry = JobStore._decode_strict(doc)
+        day_ago = now_millis - 24 * 3600 * 1000
+        out: dict[str, Any] = {
+            "queued": 0, "running": 0, "succeeded_24h": 0, "partial_24h": 0, "failed_24h": 0,
+            "cancelled_24h": 0, "oldest_queued_seconds": None,
+        }
+        kinds: dict[str, list[int]] = {}
+        terminal_keys = {
+            JobStatus.SUCCEEDED: "succeeded_24h", JobStatus.PARTIAL: "partial_24h",
+            JobStatus.FAILED: "failed_24h", JobStatus.CANCELLED: "cancelled_24h",
+        }
+        for job in registry.jobs.values():
+            kind = job.kind.value
+            counts = kinds.setdefault(kind, [0, 0])
+            if job.status in (JobStatus.QUEUED, JobStatus.RUNNING):
+                out["queued" if job.status == JobStatus.QUEUED else "running"] += 1
+                counts[0] += 1
+                if job.status == JobStatus.QUEUED:
+                    created = _iso_millis(job.created_at)
+                    if created is not None:
+                        age = max(0, (now_millis - created) // 1000)
+                        current = out["oldest_queued_seconds"]
+                        out["oldest_queued_seconds"] = age if current is None else max(current, age)
+                continue
+            finished = _iso_millis(job.finished_at)
+            if finished is None or finished < day_ago:
+                continue
+            key = terminal_keys.get(job.status)
+            if key is not None:
+                out[key] += 1
+            if job.status == JobStatus.FAILED:
+                counts[1] += 1
+        ranked = sorted(
+            ((kind, c) for kind, c in kinds.items() if c[0] or c[1]),
+            key=lambda item: (-item[1][0], -item[1][1], item[0]),
+        )[:8]
+        out["by_kind"] = [{"kind": kind, "active": c[0], "failed_24h": c[1]} for kind, c in ranked]
+        return out
 
     async def _load_registry_strict(self) -> _Registry:
         getter = getattr(self._kv, "get_strict", None) or self._kv.get

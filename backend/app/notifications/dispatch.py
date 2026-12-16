@@ -27,6 +27,7 @@ import logging
 import time
 from typing import Any
 
+from ..engine import runtime_health
 from ..models import InAppNotification
 from . import templates
 from .channel import NotificationEvent, build_channel, ensure_registered
@@ -614,6 +615,10 @@ class NotificationService:
                            "detail": f"dispatch error: {type(exc).__name__}"}
                 rec["trigger"] = trigger
                 rec["ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                # Round 20 (HEALTH-D29): one attempted channel send for the Health page
+                # (rate-limited and de-duplicated skips continued above; test sends and
+                # the in-app fan-in are not counted). Fail-open.
+                runtime_health.note_notification(type=ch.type, ok=bool(rec.get("ok")))
                 sent.append(rec)
                 await self._audit_send(case_id, rec, trigger)
             # IN-APP fan-in (Feature 8): a copy lands in each recipient's inbox AFTER

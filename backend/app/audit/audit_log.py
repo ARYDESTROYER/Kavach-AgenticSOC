@@ -66,6 +66,10 @@ def _total_of(resp: dict[str, Any], fallback: int) -> tuple[int, str]:
 
 
 class AuditLogger(AuditRepository):
+    #: Round 20 (HEALTH-D12): set only on the real writer (``AppState``), so the Demo's,
+    #: the trial shadow's and the replay's writers are never counted.
+    health_counter: Any = None
+
     def __init__(self, es: BaseESClient) -> None:
         self._es = es
 
@@ -85,6 +89,18 @@ class AuditLogger(AuditRepository):
         concurrent/retried privileged decisions converge on one immutable evidence
         document.
         """
+        counter = self.health_counter
+        if counter is None:
+            await self._append_strict(doc)
+            return
+        try:
+            await self._append_strict(doc)
+        except Exception:
+            counter.note(ok=False)
+            raise
+        counter.note(ok=True)
+
+    async def _append_strict(self, doc: AuditDoc) -> None:
         payload = stamp_new_record(doc).model_dump(mode="json")
         if doc.event_id:
             await append_keyed_ledger_row(
