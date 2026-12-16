@@ -230,11 +230,13 @@ Investigator log access**.
 access, "1 read", the source and "last 24 hours". A case with more than one run offers an
 **Investigation run** picker, newest first. Each row is one read on one source: its id (`R1`,
 `R2`), what it did (Opening read, Entity profile, Counts, Events, Fields, Surrounding events,
-Event lookup), the source, the kinds it asked for (All kinds, Alerts, Events, Undeclared), its
-window ("Case window", "Widened to 7 days"), the result ("41 records, exact", "at least 200
-events", Timed out, Source busy, "Not searchable: ...", "Not read: read limit", "Not read:
-the audit log could not be written", "No outcome recorded") and the counts by kind ("3
-alerts, 38 events"). A read the AI cited is marked **Cited**.
+Event lookup) with the entity it searched, the source, the kinds it asked for (All kinds,
+Alerts, Events, Undeclared), its window ("Case window", "Widened to 7 days"), the result ("41
+records, exact", "at least 200 events", Timed out, Source busy, "Not searchable: ...", "Not
+read: read limit", "Not read: the audit log could not be written", "No outcome recorded") and
+the counts by kind ("3 alerts, 38 events"). A search counts kinds in the events it returned,
+so when those are fewer than its total the counts end in "returned" ("5 events returned"). A
+read the AI cited is marked **Cited**.
 
 - **Open in Logs** opens the read's source, window and entity on the Logs page; a read filtered
   by record kind has none, because the Logs query language cannot say a kind yet.

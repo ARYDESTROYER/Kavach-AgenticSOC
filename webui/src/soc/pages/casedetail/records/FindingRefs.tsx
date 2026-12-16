@@ -7,12 +7,12 @@
  *   `aged_out` or `source_unavailable` in the sheet).
  * * "And 10 events from read R2 (not shown to the AI)": the `read` references of a cited
  *   read, apart, opening the same sheet.
- * * Each `queries` entry: the source's name, its language ("KQL"), the query in `InlineCode`,
+ * * Each `queries` entry: the source's name, its language ("KQL"), the query in a `CodeBlock`,
  *   and Open in Logs when the read it came from has a Logs view (`logs_link` on the reads
  *   route, LOGS-D28); a cited source with no stored query reads "Query too long to store;
  *   open the read in Logs".
  *
- * Every id, index, source name and query is UNTRUSTED text: text nodes and `InlineCode`
+ * Every id, index, source name and query is UNTRUSTED text: text nodes and `CodeBlock`
  * only (#9). Nothing here changes the case (#3).
  */
 import * as React from 'react';
@@ -20,7 +20,7 @@ import { ExternalLink } from 'lucide-react';
 
 import type { Evidence, EvidenceEventRef, InvestigationReadsView } from '@/lib/types';
 
-import { InlineCode } from '@/soc/components/CodeBlock';
+import { CodeBlock } from '@/soc/components/CodeBlock';
 import { useSourceNames } from '@/soc/components/logs/source-types';
 import { pageHash } from '@/soc/router';
 
@@ -188,12 +188,15 @@ export function FindingRefs({ finding, reads }: { finding: Evidence; reads?: Inv
             const sourceId = query.source_id || '';
             const href = logsHash(reads, readOfSource(finding, sourceId), sourceId);
             return (
-              <li key={`${sourceId}-${index}`} className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                <span className="text-muted-foreground">
-                  {nameOf(sourceId) || 'A source'} · {languageWord(query.language)}
-                </span>
-                {/* UNTRUSTED query: inside an InlineCode fence. */}
-                <InlineCode className="block w-fit max-w-full break-all text-xs">{query.query || ''}</InlineCode>
+              <li key={`${sourceId}-${index}`} className="min-w-0 space-y-1 text-xs" data-testid="finding-query">
+                {/* UNTRUSTED query: a text node inside a CodeBlock fence, wrapped and capped. */}
+                <CodeBlock
+                  value={query.query || ''}
+                  caption={`${nameOf(sourceId) || 'A source'} · ${languageWord(query.language)}`}
+                  wrap
+                  maxHeightClassName="max-h-24"
+                  className="max-w-full"
+                />
                 {href ? (
                   <a href={href} className="inline-flex items-center gap-1 font-medium text-primary underline-offset-2 hover:underline">
                     <ExternalLink className="size-3.5" aria-hidden />

@@ -32,6 +32,7 @@ import { InvestigationReads } from '../InvestigationReads';
 import { useInvestigationReads, type LoadReads } from '../useInvestigationReads';
 import {
   headerLine,
+  kindCountsWords,
   readNothingText,
   resultWords,
   runLabel,
@@ -187,6 +188,11 @@ describe('reads-model words', () => {
     expect(ungroundedText(2)).toBe('2 cited events were not among the events this investigation saw and were removed.');
     expect(ungroundedText(1)).toBe('1 cited event was not among the events this investigation saw and was removed.');
     expect(ungroundedText(0)).toBeNull();
+    // Kind counts that add up to the total read as the whole; counts from the rows a search
+    // returned say so.
+    expect(kindCountsWords(read({ hits: 6, record_kinds: { alert: 1, event: 5 } }))).toBe('1 alert, 5 events');
+    expect(kindCountsWords(read({ hits: 6, record_kinds: { event: 5 } }))).toBe('5 events returned');
+    expect(kindCountsWords(read({ hits: 6, record_kinds: null }))).toBe('');
   });
 
   it('writes the header line for v2 and v1, and the read-nothing sentences', () => {
@@ -226,6 +232,9 @@ describe('InvestigationReads', () => {
     expect(rows).toHaveLength(4);
     expect(screen.getByTestId('investigation-reads')).toHaveTextContent(/4 of 12 reads · 3 sources · case window/);
     expect(within(rows[0]).getByText('Opening read')).toBeInTheDocument();
+    // The entity read names its value, so two reads on one source tell apart.
+    expect(within(rows[0]).getByTestId('read-entity')).toHaveTextContent('dsingh');
+    expect(rows[0]).toHaveAttribute('aria-label', expect.stringMatching(/^R1, Opening read for dsingh on IBM QRadar SIEM/));
     expect(within(rows[0]).getByTestId('read-result')).toHaveTextContent('7 records, exact');
     expect(rows[1]).toHaveTextContent('1 alert, 5 events');
     expect(within(rows[2]).getByTestId('read-cited')).toHaveTextContent('Cited');

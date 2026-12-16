@@ -121,8 +121,14 @@ export function resultIsQuiet(read: InvestigationRead): boolean {
 }
 
 /** "3 alerts, 38 events" from the read's counts by kind (empty when none). */
+/** The read's kind counts ("1 alert, 5 events"). A search's counts come from the rows it
+ *  returned, so when they add up to other than its total they say so ("5 events returned"),
+ *  never a figure that reads as the whole. */
 export function kindCountsWords(read: InvestigationRead): string {
-  return recordKindCountsText(read.record_kinds ?? null);
+  const text = recordKindCountsText(read.record_kinds ?? null);
+  if (!text) return text;
+  const sum = Object.values(read.record_kinds ?? {}).reduce((acc, n) => acc + (Number.isFinite(n) ? n : 0), 0);
+  return typeof read.hits === 'number' && sum !== read.hits ? `${text} returned` : text;
 }
 
 /** The kind filter word: "All kinds", "Alerts", "Events", "Undeclared". */
@@ -262,6 +268,15 @@ export function readRefs(read: InvestigationRead): EvidenceEventRef[] {
 }
 
 /** The accessible name of a row: "R2, Entity profile on Corporate Elastic, 41 records, exact". */
+/** The entity a read searched (`{kind, value}`), or null. The value is UNTRUSTED text. */
+export function readEntity(read: InvestigationRead): { kind: string; value: string } | null {
+  const entity = read.entity && typeof read.entity === 'object' ? read.entity : null;
+  if (!entity || typeof entity.value !== 'string' || !entity.value) return null;
+  return { kind: typeof entity.kind === 'string' ? entity.kind : '', value: entity.value };
+}
+
 export function rowName(read: InvestigationRead): string {
-  return `${read.read_id}, ${toolWord(read.tool)} on ${readSourceName(read)}, ${resultWords(read)}`;
+  const entity = readEntity(read);
+  const on = entity ? ` for ${entity.value}` : '';
+  return `${read.read_id}, ${toolWord(read.tool)}${on} on ${readSourceName(read)}, ${resultWords(read)}`;
 }

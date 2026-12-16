@@ -67,6 +67,7 @@ import {
   readSourceName,
   resultIsQuiet,
   resultWords,
+  readEntity,
   rowName,
   runLabel,
   toolWord,
@@ -83,6 +84,9 @@ const NARROW_BELOW = 600;
 export const INVESTIGATOR_LOGS_SETTINGS_HASH = settingsSectionHash('advanced', 'advanced-investigator-logs');
 
 const WIDE_COLUMNS = 'grid-cols-[2.75rem_minmax(0,1.25fr)_minmax(0,1fr)_minmax(0,1fr)_auto]';
+/** Every wide row shares the grid's tracks, so the Actions column lines up across rows whose
+ *  action sets differ (an Open in Logs link only where the read has one). */
+const SUBGRID_ROW = 'col-span-full grid grid-cols-subgrid gap-x-3';
 
 export interface InvestigationReadsProps {
   caseId: string;
@@ -245,14 +249,14 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
             role="grid"
             aria-label="Reads of this investigation"
             aria-rowcount={list.length + 1}
-            className="overflow-hidden rounded-md border border-border/70"
+            className={cn('overflow-hidden rounded-md border border-border/70', !narrow && cn('grid', WIDE_COLUMNS))}
             data-testid="reads-grid"
           >
             <div
               role="row"
               aria-rowindex={1}
               className={cn(
-                narrow ? 'sr-only' : cn('grid gap-x-3 border-b border-border/70 bg-muted/40 px-3 py-1.5', WIDE_COLUMNS),
+                narrow ? 'sr-only' : SUBGRID_ROW + ' border-b border-border/70 bg-muted/40 px-3 py-1.5',
                 'text-xs font-medium text-muted-foreground',
               )}
             >
@@ -273,6 +277,7 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
               const counts = kindCountsWords(read);
               const widened = widenText(read);
               const quiet = resultIsQuiet(read);
+              const entity = readEntity(read);
               const detailsLabel = read.query && view.sources_visible ? 'Query' : 'Details';
               const actions = narrow ? (
                 <DropdownMenu>
@@ -353,9 +358,9 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                   }}
                   onKeyDown={(event) => onRowKeyDown(event, index, read)}
                   className={cn(
-                    'grid gap-x-3 gap-y-1 border-b border-border/60 px-3 py-2 text-sm last:border-b-0',
+                    'gap-y-1 border-b border-border/60 px-3 py-2 text-sm last:border-b-0',
                     'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                    narrow ? 'grid-cols-[2.75rem_minmax(0,1fr)_auto]' : WIDE_COLUMNS,
+                    narrow ? 'grid grid-cols-[2.75rem_minmax(0,1fr)_auto] gap-x-3' : SUBGRID_ROW,
                   )}
                   data-testid="read-row"
                   data-read-status={read.status ?? 'no_outcome'}
@@ -365,7 +370,17 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                   </div>
                   <div role="gridcell" tabIndex={-1} data-grid-stop="" className="min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex min-w-0 items-center gap-1.5">
-                      <span className="truncate font-medium text-foreground">{toolWord(read.tool)}</span>
+                      <span className="shrink-0 font-medium text-foreground">{toolWord(read.tool)}</span>
+                      {/* UNTRUSTED entity value: a text node, so two reads on one source tell apart. */}
+                      {entity ? (
+                        <span
+                          className="min-w-0 truncate font-mono text-xs text-muted-foreground"
+                          title={entity.kind ? `${entity.kind}: ${entity.value}` : entity.value}
+                          data-testid="read-entity"
+                        >
+                          {entity.value}
+                        </span>
+                      ) : null}
                       {read.cited ? (
                         <Badge variant="info" size="sm" className="shrink-0" data-testid="read-cited">
                           Cited
@@ -410,7 +425,11 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                     >
                       {resultWords(read)}
                     </span>
-                    {counts ? <span className="block truncate text-xs tabular-nums text-muted-foreground">{counts}</span> : null}
+                    {counts ? (
+                      <span className="block truncate text-xs tabular-nums text-muted-foreground" title={counts}>
+                        {counts}
+                      </span>
+                    ) : null}
                   </div>
                   {narrow ? null : (
                     <div role="gridcell" className="flex items-center justify-end">
