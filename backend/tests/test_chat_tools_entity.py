@@ -102,8 +102,9 @@ async def test_search_logs_entity_finds_every_role_with_columns_and_refs() -> No
     assert out.observation["matched_as_in_returned_rows"] == {"Source": 2, "Client": 1, "Destination": 1}
     table = out.artifacts[0]
     keys = [c["key"] for c in table.data["columns"]]
-    assert keys == ["ts", "matched_as", "ip", "dest_ip", "dest_port", "user", "host", "rule", "severity",
-                    "action", "outcome", "message"]
+    # Round 20 (LOGS SPEC 4.8): Kind after Time; an entity table leaves Outcome out to stay at 12.
+    assert keys == ["ts", "record_kind", "matched_as", "ip", "dest_ip", "dest_port", "user", "host", "rule",
+                    "severity", "action", "message"]
     assert len(keys) <= 12
     refs = table.data["event_refs"]
     assert {r["id"] for r in refs} == {"s1", "s2", "d1", "c1"}
@@ -112,7 +113,7 @@ async def test_search_logs_entity_finds_every_role_with_columns_and_refs() -> No
     # counterpart replace the source and the rule name (SPEC amendment A74).
     rows = out.observation["sample_rows"]
     assert rows and all(set(r) == {"ts", "matched_as", "counterpart", "ip", "user", "host", "rule",
-                                   "severity", "action"} for r in rows)
+                                   "severity", "action", "record_kind"} for r in rows)
     as_source = next(r for r in rows if r["matched_as"] == "Source")
     assert as_source["counterpart"] in ("10.0.0.5", "10.0.0.6")
     assert "flow accepted" not in str(out.observation) and INJECTION not in str(out.observation)
@@ -267,7 +268,9 @@ async def test_investigate_entity_is_one_call_profile() -> None:
     assert IP not in {d["value"] for d in obs["top"].get("src_ip_any", [])}
     assert {d["value"] for d in obs["top"]["dest_port"]} == {"443", "22", "3389"}
     assert obs["related_cases"] == {"count": 1, "case_numbers": ["CASE-000036"]}
-    assert len(obs["sample_rows"]) <= 5 and all(len(r) <= 9 for r in obs["sample_rows"])
+    # Round 20 (LOGS-D11, amendment A75): ten keys, ``record_kind`` included.
+    assert len(obs["sample_rows"]) <= 5 and all(len(r) <= 10 for r in obs["sample_rows"])
+    assert all(r["record_kind"] in ("alert", "event", "undeclared") for r in obs["sample_rows"])
     assert_observation_whitelisted(out)
     kinds = [a.kind for a in out.artifacts]
     assert kinds[0] == "entity" and "table" in kinds and "query" in kinds and kinds[-1] == "case_list"

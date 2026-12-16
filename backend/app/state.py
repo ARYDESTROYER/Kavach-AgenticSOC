@@ -1504,6 +1504,26 @@ class AppState:
             return None
         return ReportStore(kv)
 
+    @property
+    def source_read_limiter(self):
+        """Round 20 (LOGS SPEC 4.4): the process's per-source read limiter
+        (``engine.source_read_limiter.LIMITER``), configured from the live settings: the refill is
+        ``caps.max_log_reads_per_minute_per_source`` and the capacity floor
+        ``chat_agent.max_log_reads_per_turn``, both read at each acquire. HUNT and HEALTH read it
+        here."""
+        from .engine.source_read_limiter import LIMITER, configure
+
+        if not getattr(self, "_source_read_limiter_configured", False):
+            configure(self._limiter_rate, self._limiter_floor)
+            self._source_read_limiter_configured = True
+        return LIMITER
+
+    def _limiter_rate(self) -> int:
+        return int(self.prefs.caps.max_log_reads_per_minute_per_source)
+
+    def _limiter_floor(self) -> int:
+        return int(self.prefs.chat_agent.max_log_reads_per_turn)
+
     def chat_source_connector(self, source_id: str | None):
         """Resolve the chat request's selected source: ``(connector, owned_client,
         effective_id, effective_name)``. ``None`` connector = the default (primary)
@@ -3662,6 +3682,8 @@ class AppState:
     async def startup(self, *, start_poller: bool = True) -> None:
         await self.cache.connect()
         await self._bootstrap_state_backend()
+        # Round 20 (LOGS SPEC 4.4): point the process read limiter at the live settings.
+        _ = self.source_read_limiter
         # Cache keys are namespaced by the latest sanitized factory receipt. An
         # unavailable Jobs registry chooses a unique fail-safe namespace rather than
         # risking reuse of prior-tenant Redis evidence.

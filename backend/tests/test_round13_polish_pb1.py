@@ -161,7 +161,9 @@ def test_the_model_is_told_how_to_ask_for_my_cases() -> None:
     assert "and the search_cases filters" in CaseStatsTool.signature
     assert "case_stats and search_cases cover all time" in rendered
     # Round 18 (LOGQ): two entity lookups and their guidance added about 1,800 characters.
-    assert len(rendered) < 18_500
+    # Round 20 (LOGS, R20-D4): the "## Alerts and event logs" section, the record_kind and origin
+    # inputs and the log bullet add about 1,100 characters.
+    assert len(rendered) < 19_700
 
 
 # --------------------------------------------------------------------------- #

@@ -31,10 +31,12 @@ from ...utils import parse_es_timestamp
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
     CASE_STATUS_WORDS,
+    ORIGIN_WORDS,
     PREVIOUS_WINDOW_LABEL,
     ToolInput,
     Window,
     case_list_item,
+    case_origin,
     citation_id,
     case_row,
     case_severity,
@@ -120,6 +122,9 @@ class CaseFilters(ToolInput):
     rule: str | None = Field(default=None, max_length=128)
     window: str | dict[str, Any] | None = None
     window_hours: int | None = Field(default=None, ge=1)
+    # Round 20 (LOGS-D19): opened from alerts, from event logs (Event activity), from both, or
+    # not known (an older case, or a feed that declares no role).
+    origin: Literal["alert", "event", "mixed", "unknown"] | None = None
     #: Set by :func:`resolve_assignee_me`: ``assignee`` is the signed-in analyst's
     #: username, matched as that exact name (never as an unassigned keyword).
     _assignee_exact: bool = PrivateAttr(default=False)
@@ -160,20 +165,36 @@ class CaseFilters(ToolInput):
     def _priority(cls, value: Any) -> Any:
         return _norm_enum(value, ("P1", "P2", "P3", "P4"), upper=True)
 
+    @field_validator("origin", mode="before")
+    @classmethod
+    def _origin(cls, value: Any) -> Any:
+        if not isinstance(value, str):
+            return value
+        text_value = " ".join(value.strip().lower().replace("_", " ").split())
+        aliases = {"alerts": "alert", "alert logs": "alert", "events": "event", "event logs": "event",
+                   "event activity": "event", "both": "mixed", "none": "unknown", "not known": "unknown",
+                   "": None}
+        return aliases.get(text_value, text_value)
+
     def memory_filters(self) -> bool:
-        return any(getattr(self, k) is not None for k in ("text", "verdict", "severity", "priority", "assignee", "rule"))
+        return any(getattr(self, k) is not None
+                   for k in ("text", "verdict", "severity", "priority", "assignee", "rule", "origin"))
 
     def filters(self) -> dict[str, Any]:
-        keys = ("text", "status", "status_group", "verdict", "entity", "severity", "priority", "assignee", "rule")
+        keys = ("text", "status", "status_group", "verdict", "entity", "severity", "priority", "assignee", "rule",
+                "origin")
         return {k: getattr(self, k) for k in keys if getattr(self, k) is not None}
 
     def aggregate_filters(self) -> dict[str, Any]:
         """:meth:`filters` as the case aggregator takes them: the signed-in analyst's
         username goes as ``assignee_user`` (an exact name), so a username such as
-        "nobody" or "none" never reads as the unassigned keyword."""
+        "nobody" or "none" never reads as the unassigned keyword. Round 20: ``origin`` goes as
+        ``origin_role`` (the ``case_stats`` key)."""
         out = self.filters()
         if self._assignee_exact and "assignee" in out:
             out["assignee_user"] = out.pop("assignee")
+        if "origin" in out:
+            out["origin_role"] = out.pop("origin")
         return out
 
     def has_window(self) -> bool:
@@ -283,6 +304,11 @@ def _case_matches(case: Any, args: SearchCasesInput, prefs: Any, window: Any) ->
             return False
     if args.rule and args.rule.lower() not in {str(r).lower() for r in case.rule_ids or []}:
         return False
+    if getattr(args, "origin", None) is not None:
+        from .common import case_origin
+
+        if case_origin(case) != args.origin:
+            return False
     if args.text:
         needle = args.text.lower()
         hay = " ".join(str(v) for v in (
@@ -412,7 +438,8 @@ class SearchCasesTool(ChatTool):
     timeout_s: ClassVar[float] = 600
     signature: ClassVar[str] = (
         "search_cases(text?, status?, status_group?=active|terminal, verdict?=TRUE_POSITIVE|FALSE_POSITIVE|"
-        "NEEDS_HUMAN, entity?, severity?, priority?=P1..P4, assignee? (me = signed-in analyst), rule?, window?, "
+        "NEEDS_HUMAN, entity?, severity?, priority?=P1..P4, assignee? (me = signed-in analyst), rule?, "
+        "origin?=alert|event|mixed|unknown, window?, "
         "sort_field?=created_at|updated_at|risk_score, sort_order?, limit?=20 (<=50)) -- list matching cases with "
         "an EXACT count and verdict and status counts over every case"
     )
@@ -1184,6 +1211,8 @@ class GetCaseTool(ChatTool):
             facts.append(rules_fact(case))
         if case.source_name or case.source_id:
             facts.append({"label": "Source", "value": str(case.source_name or case.source_id), "untrusted": True})
+        # Round 20 (LOGS-D19): opened from alerts, event logs, both, or not known.
+        facts.append({"label": "Opened from", "value": ORIGIN_WORDS[case_origin(case)]})
         if case.assignee:
             facts.append({"label": "Assignee", "value": str(case.assignee), "untrusted": True})
         for run in (runbook_runs or [])[:2]:

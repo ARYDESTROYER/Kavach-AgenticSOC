@@ -173,6 +173,11 @@ async def sources_health_rows(
                     row["events_per_min"] = float(snap.get("events_per_min", 0.0) or 0.0)
                 except (TypeError, ValueError):
                     row["events_per_min"] = 0.0
+        # Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source over the last 60
+        # minutes, per class (zeros for a source with no metered read). Process-local.
+        from .source_read_limiter import LIMITER
+
+        row["read_limiter"] = LIMITER.health_entry(src.id)
         out.append(row)
     return out
 

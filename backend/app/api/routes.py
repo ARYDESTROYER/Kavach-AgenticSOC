@@ -9609,7 +9609,11 @@ async def case_trace(
     are replaced (Round 16, WP16: ``api.cost_text``); tool output is never changed."""
     rows = await state.audit.records_for_case(case_id)
     include_prompts = state.prefs.trace.include_prompts
-    steps = [_trace_step(row, include_prompts) for row in rows]
+    # Round 20 (LOGS-D25): a read's pre-send row folds into the row recording its outcome; an
+    # orphan reads "Read sent; no outcome recorded".
+    from ..engine.read_audit import fold_for_display
+
+    steps = [_trace_step(row, include_prompts) for row in fold_for_display(rows)]
     if not await _case_spend_visible(request):
         from .cost_text import withhold_row_cost_text
 

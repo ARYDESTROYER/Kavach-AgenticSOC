@@ -30,9 +30,10 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import Field, field_validator
 
-from ...connectors.base import MATCHED_AS_FIELD, AuditWriteFailed, QueryRendering, StructuredQuery
+from ...connectors.base import MATCHED_AS_FIELD, RECORD_KIND_FIELD, AuditWriteFailed, QueryRendering, StructuredQuery
+from ...engine.record_kind import kinds_sentence, normalise_kind_filter
 from ...connectors.entity_fields import LABEL_WORDS, EntityMatch, validate_entity, value_matches
-from ...engine.log_rows import BrowseTarget, capture_renderings
+from ...engine.log_rows import BrowseTarget, capture_renderings, is_simulator
 from ...engine.source_read_limiter import SourceBusy
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
@@ -93,6 +94,11 @@ from .logs import (
     connector_metered,
     refusal_status,
     scoped_read,
+    table_cell,
+    RECORD_KIND_WORDS,
+    kind_index_any,
+    kinds_for_group,
+    plan_record_kinds,
     unavailable_text,
     widened_note,
 )
@@ -131,6 +137,14 @@ class InvestigateEntityInput(ToolInput):
     all_sources: bool | None = None
     top_n: int = Field(default=5, ge=1, le=10)
     size: int = Field(default=50, ge=1, le=200)
+    # Round 20 (LOGS SPEC 4.8): only alerts, only event logs, or only records whose feed
+    # declares no role (``any``: no filter). ``kind`` stays the entity's kind.
+    record_kind: Literal["alert", "event", "undeclared"] | None = None
+
+    @field_validator("record_kind", mode="before")
+    @classmethod
+    def _record_kind(cls, value: Any) -> Any:
+        return normalise_kind_filter(none_if_blank(value))
 
     @field_validator("value", "kind", "role", "time_from", "time_to", "source_id", mode="before")
     @classmethod
@@ -167,7 +181,7 @@ class InvestigateEntityInput(ToolInput):
         """The same entity and window as the log tools' input (their readers take it)."""
         return SearchLogsInput(entity=self.value, entity_kind=self.kind, entity_role=self.role,
                                window=self.window, time_from=self.time_from, time_to=self.time_to,
-                               size=self.size)
+                               size=self.size, record_kind=self.record_kind)
 
 
 @dataclass
@@ -195,6 +209,9 @@ class _Profile:
     #: source that could not search the entity at all was left out (Round 18).
     sent: dict[str, Any] | None = None
     reason: str | None = None
+    #: Round 20 (LOGS SPEC 4.8): the profile's records by kind and how they were counted.
+    record_kinds: dict[str, int] | None = None
+    record_kinds_basis: str | None = None
 
 
 def _refused_profile(name: str, exc: BaseException) -> "_Profile":
@@ -243,13 +260,15 @@ class InvestigateEntityTool(ChatTool):
     # still cancels it at once).
     timeout_s: ClassVar[float] = AGGREGATE_TOOL_TIMEOUT_S
     signature: ClassVar[str] = (
-        "investigate_entity(value, kind?=ip|user|host|domain|hash|url, role?=any|source|destination, window? "
+        "investigate_entity(value, kind?=ip|user|host|domain|hash|url, role?=any|source|destination, "
+        "record_kind?=alert|event|undeclared, window? "
         "(default 7 days, widened once to 30 when nothing matched), source_id?, all_sources?, top_n?=5 (<=10), "
         "size?=50 (<=200)) -- every event holding the value in any role field: total, first and last seen, "
         "matched as, counterparts, timeline, newest events, related cases"
     )
     display_keys: ClassVar[tuple[str, ...]] = (
-        "value", "kind", "role", "window", "time_from", "time_to", "source_id", "all_sources", "top_n", "size",
+        "value", "kind", "role", "record_kind", "window", "time_from", "time_to", "source_id", "all_sources",
+        "top_n", "size",
     )
 
     def display_params(self, inp: dict[str, Any]) -> dict[str, Any]:
@@ -271,8 +290,12 @@ class InvestigateEntityTool(ChatTool):
         plan = await plan_sources(ctx, args.source_id, args.all_sources)
         if isinstance(plan, ToolOutcome):
             return plan
-        reads = 1 if plan.mode == "single" else len(plan.targets)
         try:
+            # Round 20 (LOGS SPEC 4.8): a source with no records of the asked kind is never read.
+            answered_kind = await plan_record_kinds(ctx, plan, args.record_kind, window)
+            if answered_kind is not None:
+                return answered_kind
+            reads = 1 if plan.mode == "single" else len(plan.targets)
             refused = claim_log_reads(reads)
             if refused is not None:
                 return refused
@@ -388,30 +411,53 @@ class InvestigateEntityTool(ChatTool):
         source_id = getattr(conn, "connector_id", None)
         native = compiles_rule_identity(conn) and callable(getattr(conn, "aggregate", None))
         agg = None
+        kinds = None
         if native:
             from ...connectors.elastic import LogFilterQuery
 
+            index_any = await kind_index_any(ctx, conn, sargs, window)
+            # Round 20 (LOGS SPEC 4.8): a mixed source's profile counts its records by kind in
+            # the same aggregate (no extra request).
+            kinds = await kinds_for_group(ctx, conn, (RECORD_KIND_FIELD,), window)
+            groups = list(_PROFILE_GROUPS)
+            if kinds is not None and len(kinds.kinds()) > 1 and args.record_kind is None:
+                groups.append(RECORD_KIND_FIELD)
             query = LogFilterQuery(entity_any=match, time_from=window.time_from, time_to=window.time_to, size=0,
-                                   timeout_ms=aggregate_timeout_ms(ctx))
+                                   timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
             try:
-                agg = await conn.aggregate(ctx.prefs, query, list(_PROFILE_GROUPS), interval, args.top_n,
-                                           time_zone=window.tz, bounds=True)
+                agg = await conn.aggregate(ctx.prefs, query, groups, interval, args.top_n,
+                                           time_zone=window.tz, bounds=True, record_kind_indices=kinds)
             except TypeError:
                 agg = await conn.aggregate(ctx.prefs, query, list(_PROFILE_GROUPS), interval, args.top_n)
+            except (SourceBusy, AuditWriteFailed):
+                raise
             except Exception as exc:  # noqa: BLE001 (the sample path stands in)
                 logger.info("entity aggregate on %s failed: %s", name, exc)
                 agg = None
         searched = await _rule_search(ctx, conn, sargs, window, size=args.size if agg is not None else _SAMPLE_SCAN,
                                       name=name, match=match, timeout_ms=search_timeout_ms(ctx))
         rows = [event_row(ev, name, match=match, fields=fields, source_id=source_id, overlay=overlay,
-                          message_field=getattr(prefs, "message_field", None)) for ev in searched.events]
+                          message_field=getattr(prefs, "message_field", None), simulated=is_simulator(conn))
+                for ev in searched.events]
         if agg is not None:
             profile = _profile_from_aggregate(name, agg)
+            split = agg.groups.get(RECORD_KIND_FIELD) if isinstance(getattr(agg, "groups", None), dict) else None
+            if split:
+                profile.record_kinds = {b.key: int(b.count) for b in split}
+                profile.record_kinds_basis = "exact"
+            elif args.record_kind is not None:
+                profile.record_kinds, profile.record_kinds_basis = {args.record_kind: profile.total or 0}, "exact"
+            elif kinds is not None and kinds.single_kind() is not None and kinds.fetched_at_ms:
+                profile.record_kinds = {kinds.single_kind(): profile.total or 0}
+                profile.record_kinds_basis = "exact"
         else:
             profile = _profile_from_rows(name, rows, searched.total, searched.total_exact, window, interval,
                                          args.top_n)
             profile.rendering = searched.result.rendering
             profile.native = native
+        if profile.record_kinds is None and rows:
+            counted = Counter(str(r.get("record_kind") or "undeclared") for r in rows)
+            profile.record_kinds, profile.record_kinds_basis = dict(counted), "rows"
         profile.rows = rows[: args.size]
         return profile
 
@@ -535,10 +581,24 @@ class InvestigateEntityTool(ChatTool):
                  "basis": "exact" if p.exact else ("newest_n" if p.status == "ok" else None),
                  "total": p.total if p.status == "ok" else None,
                  "total_is_lower_bound": p.status == "ok" and p.total is not None and not p.total_exact,
-                 **({"reason": p.reason} if p.reason else {})}
+                 **({"reason": p.reason} if p.reason else {}),
+                 **({"record_kinds": p.record_kinds, "record_kinds_basis": p.record_kinds_basis}
+                    if p.status == "ok" and p.record_kinds else {})}
                 for p in profiles
-            ],
+            ] + [dict(e) for e in plan.kind_skipped],
         }
+        kind_total: Counter = Counter()
+        kind_exact = True
+        for p in answered:
+            if p.record_kinds:
+                kind_total.update(p.record_kinds)
+                kind_exact = kind_exact and p.record_kinds_basis == "exact"
+        if kind_total:
+            observation["record_kinds"] = {k: kind_total[k] for k in RECORD_KIND_WORDS if kind_total.get(k)}
+            observation["record_kinds_basis"] = "exact" if kind_exact else "rows"
+            observation["record_kinds_sentence"] = kinds_sentence(observation["record_kinds"])
+        if args.record_kind is not None:
+            observation["record_kind"] = args.record_kind
         if unavailable:
             observation["not_available"] = {g: r for g, r in unavailable.items() if g != MATCHED_AS_FIELD}
         if widened:
@@ -610,7 +670,7 @@ class InvestigateEntityTool(ChatTool):
                 ))
         columns = event_columns(multi=multi, entity=True)
         keys = [c["key"] for c in columns]
-        table: dict[str, Any] = {"columns": columns, "rows": [[_cell(r.get(k)) for k in keys] for r in rows]}
+        table: dict[str, Any] = {"columns": columns, "rows": [[table_cell(r, k) for k in keys] for r in rows]}
         if any(ref is not None for ref in event_refs):
             table["event_refs"] = event_refs
         complete = total_known and total == len(rows)
@@ -624,7 +684,8 @@ class InvestigateEntityTool(ChatTool):
             # A source that matched the value in its newest events ran no query holding
             # it: no Copy query block (its source line says so).
             if p.status == "ok" and p.rendering is not None and shows_query(p.rendering, match):
-                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, p.rendering, window))
+                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, p.rendering, window,
+                                                record_kind=args.record_kind))
         if related.get("available") and related.get("cases"):
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="case_list", title="Related cases", title_trusted=True,
