@@ -90,3 +90,15 @@ def test_no_fitting_case_adds_nothing() -> None:
     total = source.events_total
     assert add_cross_source_storyline(source, [_case("CASE-000001", "ip", "192.0.2.9")]) is None
     assert source.events_total == total
+
+
+def test_a_case_from_the_last_day_is_never_chosen() -> None:
+    # Its documents would fall in the day the Event activity cases read (and could postdate a
+    # later start's clock), so the storyline waits for an older case.
+    recent = _case("CASE-000002", "user", "fresh", last=NOW - 3_600_000)
+    older = _case("CASE-000003", "user", "older")
+    assert cross_source_case([recent, older], elastic_source_id=DEMO_ELASTIC_SOURCE_ID,
+                             before_ms=NOW - 86_400_000).case_number == "CASE-000003"
+    source = DemoElasticSource(1337, now_millis=NOW)
+    total = source.events_total
+    assert add_cross_source_storyline(source, [recent]) is None and source.events_total == total

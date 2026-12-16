@@ -141,9 +141,11 @@ The bundled audit readers (`audit/audit_log.records_for_case`, the SQL repositor
 ### 1.5 The rulings after wave A (LOGS1-R9)
 
 - **R9 (1), the cross-source storyline.** `engine/demo_event_logs.py`: `CROSS_SOURCE_EVENTS` (6),
-  `cross_source_case(cases, *, elastic_source_id)` (the first seeded case by number that asks a
-  person to look, on a user or host no other seeded case is about, found on another source than the
-  Demo Elasticsearch source: CASE-000005, user `dsingh`, for seed 1337) and
+  `cross_source_case(cases, *, elastic_source_id, before_ms=None)` (the first seeded case by number
+  that asks a person to look, on a user or host no other seeded case is about, found on another
+  source than the Demo Elasticsearch source, and whose documents all fall more than a day before the
+  source's own now, so they stay out of the day the Event activity cases read: CASE-000005, user
+  `dsingh`, for seed 1337) and
   `add_cross_source_storyline(source, cases)`: six event documents (a sign-in, a PowerShell start,
   two file reads, a connection, a sign-out) on the events index, naming that user on a new host
   `fin-app01` (`10.42.0.15`, a mail address `10.42.0.25`; no other Demo document holds them), 2 to
@@ -221,14 +223,22 @@ the end reason "Investigations now read all sources" (short "Log access changed"
    summary and "Events over time by role" still say events. A follow-up may align them (they are
    pinned by run log tests and Demo transcripts).
 10. **The cross-source case is chosen by rule, not by number,** so another seed still gets one
-    (`None`, and nothing added, when no case fits).
+    (`None`, and nothing added, when no case fits). A case from the last day is never chosen: its
+    documents could postdate a later start's clock and would change the Event activity cases.
+11. **Test isolation.** Part 1's `connectors.elastic.cached_field_names(source_id)` is a process
+    cache keyed by the source id alone, and the read limiter is a process singleton, so a test that
+    investigates on `elasticsearch` can decide whether a later test's opening read can search an IP.
+    The new test files clear both (and the index lists) around every test, and `run_lane` gives the
+    limiter its defaults back when it ends. In production one source id is one source, so nothing
+    changes there; a source whose address or key changes keeps its cached field names for up to 10
+    minutes (left as it is, noted for the integration).
 
 ## 3. Tests
 
 New: `test_investigator_mode_trial.py` (15), `test_investigator_logs_comparison_routes.py` (20),
 `test_routes_investigator_reads.py` (14), `test_investigator_eval.py` (18),
 `test_investigator_logs_corpus.py` (16), `test_chat_record_kind_blocks.py` (15),
-`test_demo_cross_source_storyline.py` (4). Re-pinned: `test_demo_investigator_v2.py` (the
+`test_demo_cross_source_storyline.py` (5). Re-pinned: `test_demo_investigator_v2.py` (the
 evidence now cites a sample on `demo-elastic`; kinds are counted over the rows the read returned).
 
 ## 4. What step B must do

@@ -945,6 +945,12 @@ async def run_lane(corpus: Any, *, scenario_ids: Iterable[str] | None = None, fo
     finally:
         run.seconds = round(time.monotonic() - started, 3)
         await state.shutdown()
+        # The lane configured the process read limiter with its own lifted rate: give it back its
+        # defaults and empty buckets, so nothing after the lane reads under the lane's settings.
+        from . import source_read_limiter as srl
+
+        srl.LIMITER.reset()
+        srl.configure(srl._default_rate, srl._default_floor)
     return run
 
 

@@ -39,6 +39,26 @@ from tests.test_runbook_trial_shadow import (
     _trial,
 )
 
+
+@pytest.fixture(autouse=True)
+def _fresh_read_state() -> Any:
+    """Each test starts with the process read state empty: the read limiter's buckets, the field
+    capabilities cache (keyed by source id, so an earlier test's ``elasticsearch`` fields would
+    decide whether this one's opening read can search an IP) and the index lists."""
+    from app.connectors.elastic import clear_field_caps_cache
+    from app.engine import log_explore
+    from app.engine import source_read_limiter as srl
+
+    def clear() -> None:
+        srl.LIMITER.reset()
+        clear_field_caps_cache()
+        log_explore.clear_index_lists()
+
+    clear()
+    yield
+    clear()
+
+
 V2_SECTION = "## Reading the logs"
 
 

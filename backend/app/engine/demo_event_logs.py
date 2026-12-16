@@ -340,12 +340,21 @@ CROSS_SOURCE_EVENTS = 6
 #: Minutes after the case's last event each document is stamped: inside the 15 minutes the
 #: investigator's case window reads past the last event, and newer than the case's own rows.
 _CROSS_SOURCE_OFFSETS_MIN = (2, 4, 5, 7, 9, 11)
+#: The span after the case's last event the documents may take (the case window's tail).
+_CROSS_SOURCE_SPAN_MS = 15 * 60_000
 
 
-def cross_source_case(cases: Any, *, elastic_source_id: str) -> Any | None:
+def _last_event(case: Any) -> int:
+    stamps = list(getattr(case, "member_event_millis", None) or [])
+    return int(max(stamps)) if stamps else int(getattr(case, "first_seen_millis", 0) or 0)
+
+
+def cross_source_case(cases: Any, *, elastic_source_id: str, before_ms: int | None = None) -> Any | None:
     """The seeded case the cross-source storyline is about: the first by case number that asks a
     person to look (``NEEDS_HUMAN``), keyed on a user or a host that no other seeded case is about,
-    and found on a source other than the Demo Elasticsearch source. ``None`` when no case fits."""
+    and found on a source other than the Demo Elasticsearch source. With ``before_ms``, only a case
+    whose documents would all be stamped before it (its last event 15 minutes earlier at least).
+    ``None`` when no case fits."""
     counts: dict[tuple[str, str], int] = {}
     listed = [c for c in cases or () if getattr(c, "entity", None) is not None]
     for case in listed:
@@ -354,10 +363,10 @@ def cross_source_case(cases: Any, *, elastic_source_id: str) -> Any | None:
     for case in sorted(listed, key=lambda c: str(getattr(c, "case_number", "") or "")):
         kind = str(getattr(case.entity.type, "value", case.entity.type))
         verdict = str(getattr(getattr(case, "verdict", None), "value", getattr(case, "verdict", "")) or "")
-        stamps = list(getattr(case, "member_event_millis", None) or [])
+        last = _last_event(case)
         if (kind in ("user", "host") and verdict == "NEEDS_HUMAN" and counts[(kind, str(case.entity.value))] == 1
-                and getattr(case, "source_id", None) not in (None, "", elastic_source_id)
-                and (stamps or getattr(case, "first_seen_millis", 0))):
+                and getattr(case, "source_id", None) not in (None, "", elastic_source_id) and last > 0
+                and (before_ms is None or last + _CROSS_SOURCE_SPAN_MS <= before_ms)):
             return case
     return None
 
@@ -366,16 +375,19 @@ def add_cross_source_storyline(source: Any, cases: Any) -> str | None:
     """Add :data:`CROSS_SOURCE_EVENTS` event documents to the Demo Elasticsearch source that name
     the entity of :func:`cross_source_case`, stamped in its case window just after its last event,
     after every existing document (each keeps its id, timestamp and order; the new ids continue
-    the ``demo-es-NNNN`` sequence). An investigation of that case reads them on a source other than
+    the ``demo-es-NNNN`` sequence). Only a case whose documents all fall more than a day before the
+    source's own now is chosen, so they stay out of the day the Event activity cases read
+    (``demo_event_activity``) and a later start finds the same documents. An investigation of that case reads them on a source other than
     the case's own, so its evidence can cite one there. Returns the case's id, or ``None`` when no
     case fits. Synthetic, untrusted log data like the rest of the corpus (#9); never polled."""
     from .demo_elastic import DEMO_ELASTIC_SOURCE_ID, _Builder
 
-    case = cross_source_case(cases, elastic_source_id=DEMO_ELASTIC_SOURCE_ID)
+    now = int(getattr(source, "_now", 0) or 0)
+    case = cross_source_case(cases, elastic_source_id=DEMO_ELASTIC_SOURCE_ID,
+                             before_ms=(now - DAY_MS) if now else None)
     if case is None:
         return None
-    stamps = list(getattr(case, "member_event_millis", None) or [])
-    last = max(stamps) if stamps else int(case.first_seen_millis)
+    last = _last_event(case)
     kind = str(getattr(case.entity.type, "value", case.entity.type))
     value = str(case.entity.value)
     # A host and addresses no other Demo document holds, so no other query's figures move.
