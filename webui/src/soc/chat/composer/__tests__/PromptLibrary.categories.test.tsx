@@ -12,11 +12,12 @@ import userEvent from '@testing-library/user-event';
 
 vi.mock('@/soc/components/announcer', () => ({ useAnnouncer: () => vi.fn() }));
 
-import type { ChatPrompt, ChatPromptCategory } from '@/lib/types';
+import { HUNT_PROMPTS } from '@/lib/hunt-prompts';
+import type { ChatContextInfo, ChatPrompt, ChatPromptCategory, ChatToolInfo } from '@/lib/types';
 import { LIBRARY_DESCRIPTION, PromptLibraryDialog } from '../PromptLibrary';
 import { filterPrompts, visibleStarters } from '../prompt-library';
 import type { SavedPromptsController } from '../SavedPrompts';
-import { makeContext } from './fixtures';
+import { ALL_TOOLS, makeContext } from './fixtures';
 
 const OWN: ChatPrompt[] = [
   { id: 'p1', title: 'VPN anomalies', text: 'Any odd VPN logins for {user} this week?', category: 'hunt' },
@@ -37,14 +38,22 @@ function controller(prompts: ChatPrompt[] = OWN): SavedPromptsController {
   };
 }
 
-function Host({ categories, onUse = vi.fn() }: { categories?: ChatPromptCategory[]; onUse?: () => void }) {
+function Host({
+  categories,
+  onUse = vi.fn(),
+  context = makeContext(),
+}: {
+  categories?: ChatPromptCategory[];
+  onUse?: () => void;
+  context?: ChatContextInfo;
+}) {
   const [open, setOpen] = React.useState(true);
   return (
     <PromptLibraryDialog
       open={open}
       onOpenChange={setOpen}
       controller={controller()}
-      context={makeContext()}
+      context={context}
       onUse={onUse}
       onCompose={vi.fn()}
       categories={categories}
@@ -100,6 +109,40 @@ describe('PromptLibraryDialog — Round 13', () => {
     expect(within(dialog).queryByText(/Favorite/)).toBeNull();
     await user.click(within(dialog).getByText('Phishing review'));
     expect(onUse).toHaveBeenCalledWith(expect.objectContaining({ id: 'p2' }));
+  });
+
+  it('lists the six hunt promptbooks under All and under Hunt (Round 20, HUNT-D13)', async () => {
+    // The fixture catalogue plus the entity and hunt tools the promptbooks name.
+    const hunting: ChatToolInfo[] = (['investigate_entity', 'run_hunt', 'hunt_analyze'] as const).map((name) => ({
+      ...ALL_TOOLS[0],
+      name,
+      label: name,
+    }));
+    const user = userEvent.setup();
+    render(<Host context={makeContext({ tools: [...ALL_TOOLS, ...hunting] })} />);
+    const dialog = await screen.findByRole('dialog', { name: 'Prompt library' });
+    expect(within(dialog).getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'true');
+    const starters = () => within(dialog).getByRole('region', { name: 'Starter prompts' });
+    const huntRows = () =>
+      HUNT_PROMPTS.map((p) => starters().querySelector(`[data-prompt-id="starter:book-${p.slug}"]`) as HTMLElement | null);
+    // All prompts: every one, as a Hunt promptbook with its steps.
+    for (const [i, row] of huntRows().entries()) {
+      expect(row, HUNT_PROMPTS[i].title).not.toBeNull();
+      expect(row!.querySelector('[data-row-title]')).toHaveTextContent(HUNT_PROMPTS[i].title);
+      expect(within(row!).getByTestId('prompt-meta')).toHaveTextContent('Hunt · Promptbook');
+      expect(row!).toHaveTextContent(`${HUNT_PROMPTS[i].steps.length} steps`);
+    }
+    // Under the Hunt chip, still every one.
+    await user.click(within(dialog).getByRole('button', { name: 'Hunt' }));
+    expect(within(dialog).getByRole('button', { name: 'Hunt' })).toHaveAttribute('aria-pressed', 'true');
+    for (const row of huntRows()) expect(row).not.toBeNull();
+    expect(starterTitles(dialog)).toEqual(expect.arrayContaining(HUNT_PROMPTS.map((p) => p.title)));
+  });
+
+  it('hides the hunt promptbooks when the catalogue lacks their tools (fail closed)', async () => {
+    render(<Host />);
+    const dialog = await screen.findByRole('dialog', { name: 'Prompt library' });
+    for (const p of HUNT_PROMPTS) expect(within(dialog).queryByText(p.title)).toBeNull();
   });
 
   it('fades the list only while more rows are below', async () => {

@@ -19,6 +19,7 @@
  * {@link PROMPTBOOK_ID_PREFIX} holds its steps in `text`, separated by a line that has
  * only {@link PROMPTBOOK_SEPARATOR}. The whole book shares the 2,000-character text limit.
  */
+import { HUNT_PROMPTS } from '@/lib/hunt-prompts';
 import type { ChatContextInfo, ChatPrompt, ChatPromptCategory } from '@/lib/types';
 import { toolsAllowed } from './commands';
 
@@ -235,10 +236,11 @@ export const STARTER_PROMPTS: readonly LibraryPrompt[] = [
   starter('setting', 'app_help', 'What a setting does', 'What does the {setting} setting do in this console, and who can change it?', ['app_help']),
   starter('how-to', 'app_help', 'How do I…', 'How do I {task} in this console? Give me the steps.', ['app_help']),
   starter('metric', 'app_help', 'Explain a metric', 'What does the {metric} metric mean, and how is it calculated?', ['app_help']),
-  // Round 20 (CHATUI D19, HUNT-D13): HUNT's promptbooks join here, after CHATUI part 1,
-  // with one import of `HUNT_PROMPTS` from `@/lib/hunt-prompts` and one spread mapping each
-  // entry through `book(slug, 'hunt', title, steps, tools)`. The library groups by category,
-  // so they list under Hunt wherever the array holds them.
+  // Round 20 (CHATUI D19, HUNT-D13): HUNT's six hunt promptbooks, plain data from
+  // `@/lib/hunt-prompts`, each mapped through `book(slug, 'hunt', title, steps, tools)`. The
+  // library groups by category, so they list under Hunt wherever the array holds them, and
+  // each is offered only when every tool it names is allowed (fail closed).
+  ...HUNT_PROMPTS.map((p) => book(p.slug, 'hunt', p.title, p.steps, p.tools)),
 ];
 
 /** The starters this user can run: every tool allowed and switched on. */
