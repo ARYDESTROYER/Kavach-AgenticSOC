@@ -31,8 +31,13 @@ def day0(now_ms: int = NOW) -> datetime:
 
 
 async def make_state(seed: int = 0, *, watch: bool = True, sources: tuple[str, ...] = SOURCE_IDS,
-                     plan: dict[str, Any] | None = None) -> tuple[AppState, Any]:
-    corpus = build_corpus(seed, NOW, profile="review")
+                     plan: dict[str, Any] | None = None, rotation: Any = None,
+                     variant: str | None = None) -> tuple[AppState, Any]:
+    from app.engine.source_read_limiter import LIMITER
+
+    # The process limiter keeps its review grants per source and minute across tests.
+    LIMITER.reset()
+    corpus = build_corpus(seed, NOW, profile="review", rotation=rotation, variant=variant)
     stack = load_corpus(corpus)
     mock = MockProvider()
     state = AppState.create(secrets=Secrets(), es=InMemoryESClient(),

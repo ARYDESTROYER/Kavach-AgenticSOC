@@ -30,6 +30,7 @@ import logging
 import secrets
 import time
 from collections.abc import Mapping, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -98,6 +99,21 @@ EXHAUSTED = "You have used today's {n} manual runs."
 EXHAUSTED_ON = "You have used today's {n} manual runs. The scheduled run still runs at {time} ({zone})."
 NO_SOURCES = "Choose at least one source that holds event logs."
 STORE_DOWN = "The daily event review's store cannot be read right now. Try again in a minute."
+
+
+#: The canary harness's fixed rotation (``engine/hunt_eval/canaries.RotationOverride``: slot
+#: 3's field and slots 5 and 6's hunts). Production never sets it (HUNT SPEC 4.12.2).
+ROTATION_OVERRIDE: ContextVar[Any] = ContextVar("hunt_rotation_override", default=None)
+
+
+@contextlib.contextmanager
+def rotation_override(rotation: Any) -> Any:
+    """Run the review inside the block with a fixed rotation (the canary harness only)."""
+    token = ROTATION_OVERRIDE.set(rotation)
+    try:
+        yield rotation
+    finally:
+        ROTATION_OVERRIDE.reset(token)
 
 
 class ManualRunRefused(Exception):
@@ -828,6 +844,9 @@ async def slot_first_seen(run: Run, slot: SlotState) -> None:
 def rare_field(reviewed_date: str, sources: Sequence[Any]) -> str | None:
     """The reviewed date's rotating field; a field absent on every native source moves to
     the next (a ring's fields are not known before it is read)."""
+    override = ROTATION_OVERRIDE.get()
+    if override is not None:
+        return str(override.slot3_field)
     start = day_number(reviewed_date) % len(RARE_FIELDS)
     natives = [s for s in sources if s.mode == "native"]
     for i in range(len(RARE_FIELDS)):
@@ -1037,8 +1056,12 @@ async def _rotation(run: Run) -> list[str]:
             days = max(0, day_number(run.params.reviewed_date) - day_number(last[hunt.id]))
         hunts.append(RotationHunt(hunt.id, tuple(hunt.mitre), ready=present, fields_present=present,
                                   days_since_last_run=days))
-    picks = rotate(hunts, reviewed_date=run.params.reviewed_date, top_technique=run.top_technique)
-    return [p.hunt_id for p in picks if not p.skipped]
+    override = ROTATION_OVERRIDE.get()
+    fixed = list(override.library_hunts) if override is not None else None
+    picks = rotate(hunts, reviewed_date=run.params.reviewed_date, top_technique=run.top_technique,
+                   fixed_order=fixed)
+    ready = [p.hunt_id for p in picks if not p.skipped]
+    return [h for h in ready if h in fixed] if fixed is not None else ready
 
 
 async def _last_runs(run: Run) -> dict[str, str]:
@@ -1907,6 +1930,7 @@ async def _finish_job(runner: Any, job: Any, token: str, status: Any, *, code: A
 
 
 __all__ = [
-    "FIRST_SEEN_KINDS", "HYPOTHESES", "ManualRunRefused", "RARE_FIELDS", "Run", "SLOT_ITEMS", "SlotState",
-    "compile_for", "finalize", "indicator_groups", "rare_field", "run_job", "start_manual",
+    "FIRST_SEEN_KINDS", "HYPOTHESES", "ManualRunRefused", "RARE_FIELDS", "ROTATION_OVERRIDE", "Run", "SLOT_ITEMS",
+    "SlotState", "compile_for", "finalize", "indicator_groups", "rare_field", "rotation_override", "run_job",
+    "start_manual",
 ]
