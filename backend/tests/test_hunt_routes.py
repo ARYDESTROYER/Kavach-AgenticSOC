@@ -252,6 +252,36 @@ def test_the_health_row_has_the_agreed_shape(box) -> None:
         assert key in row
 
 
+def test_the_health_row_reads_paused_for_the_demo_and_an_off_review_attempts_nothing() -> None:
+    """HUNT part 3 (X3X-14): while Demo Mode is on the row is enabled and paused for the Demo
+    (Settings shows the Demo's review as on); an off review never takes the loop's tick as an
+    attempt."""
+    from app.config import Preferences
+    from app.engine.hunt_health import health_row
+
+    class _Store:
+        def __init__(self, doc: dict[str, Any]) -> None:
+            self.doc = doc
+
+        async def read(self, _key: str) -> dict[str, Any]:
+            return dict(self.doc)
+
+    tick = {"last_attempt_at": "2026-12-16T09:00:00+00:00", "last_error": ""}
+    prefs = Preferences()
+    prefs.setup_complete = True
+    demo = SimpleNamespace(prefs=prefs, demo_active=True, hunt_store=_Store({"state": "off"}))
+    row = asyncio.run(health_row(demo, dict(tick), gated=False))
+    assert (row["enabled"], row["gated"], row["paused_reason"], row["running"]) == (True, True, "demo", False)
+    assert row["next_run_at"] is None and row["last_attempt_at"] == ""
+    off = SimpleNamespace(prefs=prefs, demo_active=False, hunt_store=_Store({"state": "off"}))
+    row = asyncio.run(health_row(off, dict(tick), gated=False))
+    assert (row["enabled"], row["paused_reason"], row["last_attempt_at"]) == (False, None, "")
+    on = SimpleNamespace(prefs=prefs, demo_active=False, hunt_store=_Store({"state": "on"}),
+                         _scheduler_running=True)
+    row = asyncio.run(health_row(on, dict(tick), gated=False))
+    assert row["enabled"] and row["last_attempt_at"] == tick["last_attempt_at"]
+
+
 def test_the_hunts_topic_is_served_with_hunts_read_and_its_frames_are_typed() -> None:
     """HUNT part 3 (the Console, SPEC 4.9.1): the stream serves the ``hunts`` topic, only
     with ``hunts:read``, and each frame names its channel so the browser can listen for it."""
