@@ -1,7 +1,7 @@
 {
-  "at": "2026-12-16T15:00:56.521Z",
-  "label": "CHATUI part 2",
-  "url": "http://127.0.0.1:15642",
+  "at": "2026-12-16T19:03:52.429Z",
+  "label": "CHATUI fix",
+  "url": "http://127.0.0.1:15637",
   "runs": 3,
   "measures": [
     "M1",
@@ -25,13 +25,13 @@
     "cpus": 4,
     "loadavg": [
       1.75,
-      1.78,
-      2.59
+      2.23,
+      2.89
     ],
     "loadavgAfter": [
-      0.86,
-      1.52,
-      2.16
+      2.16,
+      1.87,
+      2.35
     ]
   },
   "budgets": {
@@ -76,68 +76,72 @@
   "errors": [],
   "failures": [
     {
-      "measure": "M5",
-      "where": "dark total blocking time",
-      "value": 112,
-      "budget": 100
+      "measure": "M2",
+      "where": "light route ready",
+      "value": 206.9,
+      "budget": 200
     }
   ],
   "M9": {
     "measured": true,
     "chatRoute": {
-      "bytes": 320795,
+      "bytes": 324108,
       "chunks": [
         {
-          "file": "Chat-BlCKrjiO.js",
-          "bytes": 78749
+          "file": "Chat-Bajt2ZMJ.js",
+          "bytes": 81209
         },
         {
-          "file": "useChatContext-2_IwleWn.js",
-          "bytes": 242046
+          "file": "useChatContext-Boym98V5.js",
+          "bytes": 242899
         }
       ]
     },
     "chatRouteClosure": {
-      "bytes": 508539,
+      "bytes": 519514,
       "chunks": [
         {
-          "file": "useChatContext-2_IwleWn.js",
-          "bytes": 242046
+          "file": "useChatContext-Boym98V5.js",
+          "bytes": 242899
         },
         {
-          "file": "Chat-BlCKrjiO.js",
-          "bytes": 78749
+          "file": "Chat-Bajt2ZMJ.js",
+          "bytes": 81209
         },
         {
-          "file": "useReportExport-CmT7uwTn.js",
+          "file": "useReportExport-BGW5IMju.js",
           "bytes": 48339
         },
         {
-          "file": "format-G8j6vQ42.js",
-          "bytes": 34427
+          "file": "format-CZCgX52K.js",
+          "bytes": 35003
         },
         {
-          "file": "chat-api-TJB-ITdP.js",
+          "file": "chat-api-DszGUlCE.js",
           "bytes": 27643
         },
         {
-          "file": "turn-runner-De-vgM60.js",
+          "file": "turn-runner-B6h_ERF7.js",
           "bytes": 19171
         },
         {
-          "file": "command-Btt-nQyV.js",
+          "file": "command-BiXIsBOy.js",
           "bytes": 14294
         },
         {
-          "file": "stream-events-BLH7zzGG.js",
+          "file": "stream-events-Cz5xz25V.js",
           "bytes": 12081
         },
         {
-          "file": "BlockFrame-DFitYNe-.js",
-          "bytes": 8924
+          "file": "BlockFrame-BEZZYzwu.js",
+          "bytes": 9881
         },
         {
-          "file": "activity-CwnZmG4a.js",
+          "file": "geometry-q1UmLMBl.js",
+          "bytes": 5900
+        },
+        {
+          "file": "activity-BTODBt29.js",
           "bytes": 5242
         },
         {
@@ -145,15 +149,15 @@
           "bytes": 4908
         },
         {
-          "file": "select-BSBfjSNf.js",
+          "file": "select-Bjxfi8Rd.js",
           "bytes": 3442
         },
         {
-          "file": "CodeBlock-BOT0faMb.js",
+          "file": "CodeBlock-orn3D6lL.js",
           "bytes": 2630
         },
         {
-          "file": "SegmentedControl-BM2oAJf0.js",
+          "file": "SegmentedControl-DwZ0K3TM.js",
           "bytes": 1469
         },
         {
@@ -169,7 +173,7 @@
           "bytes": 882
         },
         {
-          "file": "textarea-BJOs1d7m.js",
+          "file": "textarea-LB5c34G-.js",
           "bytes": 641
         },
         {
@@ -177,31 +181,35 @@
           "bytes": 596
         },
         {
-          "file": "semantic-labels-Li1z710w.js",
+          "file": "semantic-labels-BeQkf2mX.js",
           "bytes": 578
         },
         {
-          "file": "demo-identity-A21f1LPj.js",
+          "file": "late-content-DLa0GNip.js",
+          "bytes": 229
+        },
+        {
+          "file": "demo-identity-COJDiAfK.js",
           "bytes": 177
         }
       ]
     },
     "promptbooks": [],
     "blocks": {
-      "bytes": 118201,
+      "bytes": 123130,
       "chunks": [
         {
-          "file": "AnswerBlocks-CDiPHig3.js",
-          "bytes": 3610
+          "file": "AnswerBlocks-BwiMHFDR.js",
+          "bytes": 3812
         },
         {
-          "file": "BlockCard-zt04Kt3-.js",
-          "bytes": 114591
+          "file": "BlockCard-Bo7RNGu9.js",
+          "bytes": 119318
         }
       ]
     },
     "entry": {
-      "file": "index-n_K_U3yJ.js",
+      "file": "index-DsdHiiEJ.js",
       "bytes": 316622
     }
   },
@@ -209,7 +217,7 @@
     "light": {
       "a warm": {
         "ready": true,
-        "readyMs": 525.3,
+        "readyMs": 545.3,
         "layout": "hero",
         "why": null,
         "cls": 0.0005,
@@ -218,7 +226,7 @@
       },
       "a cold throttled": {
         "ready": true,
-        "readyMs": 4673.4,
+        "readyMs": 4751.4,
         "layout": "hero",
         "why": null,
         "cls": 0.0005,
@@ -227,7 +235,7 @@
       },
       "b warm": {
         "ready": true,
-        "readyMs": 757.2,
+        "readyMs": 509.9,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -236,7 +244,7 @@
       },
       "b cold throttled": {
         "ready": true,
-        "readyMs": 6290.3,
+        "readyMs": 5835,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -245,7 +253,7 @@
       },
       "b-no-hint warm": {
         "ready": true,
-        "readyMs": 730.6,
+        "readyMs": 434.8,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -254,7 +262,7 @@
       },
       "b-no-hint cold throttled": {
         "ready": true,
-        "readyMs": 6267.7,
+        "readyMs": 5766.1,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -263,7 +271,7 @@
       },
       "c warm": {
         "ready": true,
-        "readyMs": 747,
+        "readyMs": 387.7,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -272,7 +280,7 @@
       },
       "c cold throttled": {
         "ready": true,
-        "readyMs": 6284.3,
+        "readyMs": 5778.4,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -281,19 +289,19 @@
       },
       "d warm": {
         "ready": true,
-        "readyMs": 271.3,
+        "readyMs": 258.1,
         "layout": "conversation",
         "why": null,
-        "cls": 0.0152,
+        "cls": 0.0007,
         "composerMoves": 0,
         "composerSamples": 1
       },
       "d cold throttled": {
         "ready": true,
-        "readyMs": 2066.1,
+        "readyMs": 2149.1,
         "layout": "conversation",
         "why": null,
-        "cls": 0.0025,
+        "cls": 0.0013,
         "composerMoves": 0,
         "composerSamples": 1
       }
@@ -301,7 +309,7 @@
     "dark": {
       "a warm": {
         "ready": true,
-        "readyMs": 510,
+        "readyMs": 442.6,
         "layout": "hero",
         "why": null,
         "cls": 0.0005,
@@ -310,7 +318,7 @@
       },
       "a cold throttled": {
         "ready": true,
-        "readyMs": 4692.9,
+        "readyMs": 4728.7,
         "layout": "hero",
         "why": null,
         "cls": 0.0005,
@@ -319,7 +327,7 @@
       },
       "b warm": {
         "ready": true,
-        "readyMs": 925.8,
+        "readyMs": 393.5,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -328,7 +336,7 @@
       },
       "b cold throttled": {
         "ready": true,
-        "readyMs": 6474.6,
+        "readyMs": 5621.2,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -337,7 +345,7 @@
       },
       "b-no-hint warm": {
         "ready": true,
-        "readyMs": 1329.6,
+        "readyMs": 404.1,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -346,7 +354,7 @@
       },
       "b-no-hint cold throttled": {
         "ready": true,
-        "readyMs": 6504.4,
+        "readyMs": 5666.7,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -355,7 +363,7 @@
       },
       "c warm": {
         "ready": true,
-        "readyMs": 935.3,
+        "readyMs": 468.2,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -364,7 +372,7 @@
       },
       "c cold throttled": {
         "ready": true,
-        "readyMs": 6483.9,
+        "readyMs": 5957.7,
         "layout": "conversation",
         "why": null,
         "cls": 0.0001,
@@ -373,19 +381,19 @@
       },
       "d warm": {
         "ready": true,
-        "readyMs": 343.3,
+        "readyMs": 246.5,
         "layout": "conversation",
         "why": null,
-        "cls": 0.0186,
+        "cls": 0.0014,
         "composerMoves": 0,
         "composerSamples": 1
       },
       "d cold throttled": {
         "ready": true,
-        "readyMs": 2068.9,
+        "readyMs": 2223.3,
         "layout": "conversation",
         "why": null,
-        "cls": 0.0198,
+        "cls": 0.002,
         "composerMoves": 0,
         "composerSamples": 1
       }
@@ -394,53 +402,53 @@
   "timing": {
     "light": {
       "M2": {
-        "routeHeader": 83.1,
-        "routeReady": 198.4,
+        "routeHeader": 71.3,
+        "routeReady": 206.9,
         "runs": {
           "header": [
-            83.1,
-            75.2,
-            83.2
+            66.9,
+            93.9,
+            71.3
           ],
           "ready": [
-            174.7,
-            198.4,
-            266.2
+            123.6,
+            232.2,
+            206.9
           ]
         }
       },
       "M3": {
-        "coldReady": 411.3,
+        "coldReady": 442.2,
         "runs": [
-          411.3,
-          466.1,
-          408.4
+          442.2,
+          452.6,
+          402.9
         ]
       }
     },
     "dark": {
       "M2": {
-        "routeHeader": 73,
-        "routeReady": 138.9,
+        "routeHeader": 68.4,
+        "routeReady": 193.2,
         "runs": {
           "header": [
-            80.9,
-            73,
-            54
+            66.5,
+            68.4,
+            69.9
           ],
           "ready": [
-            138.9,
-            134.1,
-            191.2
+            213.8,
+            193.2,
+            191
           ]
         }
       },
       "M3": {
-        "coldReady": 358.2,
+        "coldReady": 325,
         "runs": [
-          431,
-          295.5,
-          358.2
+          375.3,
+          313,
+          325
         ]
       }
     }
@@ -592,22 +600,22 @@
           "geometry": {
             "layout": "hero",
             "section": {
-              "left": 504,
-              "width": 776,
+              "left": 328,
+              "width": 952,
               "height": 744
             },
             "composer": {
-              "left": 533.390625,
-              "right": 1250.609375,
+              "left": 420,
+              "right": 1188,
               "top": 309.59375,
               "bottom": 395.59375,
-              "width": 717.21875,
+              "width": 768,
               "height": 86
             },
             "start": {
-              "left": 533.390625,
-              "right": 1250.609375,
-              "width": 717.21875
+              "left": 420,
+              "right": 1188,
+              "width": 768
             },
             "docScrolls": false,
             "viewport": {
@@ -629,7 +637,7 @@
             {
               "name": "layout matches 5.2",
               "ok": true,
-              "detail": "hero (expected hero at 776x744)"
+              "detail": "hero (expected hero at 952x744)"
             },
             {
               "name": "composer at most 88px at rest",
@@ -639,7 +647,7 @@
             {
               "name": "column at most 48rem",
               "ok": true,
-              "detail": 717.2
+              "detail": 768
             },
             {
               "name": "column centred in the section",
@@ -660,6 +668,16 @@
               "name": "hero composer top unchanged as the tiles land",
               "ok": true,
               "detail": 0
+            },
+            {
+              "name": "report split open",
+              "ok": true,
+              "detail": "clicked, data-panel split"
+            },
+            {
+              "name": "conversation narrowed by the split",
+              "ok": true,
+              "detail": "952 to 799"
             },
             {
               "name": "document does not scroll with the report split",
@@ -1170,169 +1188,13 @@
             },
             "blocks": [
               {
-                "type": "entity",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
                 "type": "case_list",
                 "left": 588,
                 "right": 1356,
                 "width": 768
               },
               {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "entity",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "timeline",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "mitre",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "report",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
+                "type": "table",
                 "left": 588,
                 "right": 1356,
                 "width": 768
@@ -1391,142 +1253,12 @@
               "detail": 0
             },
             {
-              "name": "block 1 (entity) on the column's edges",
+              "name": "block 1 (case_list) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
             {
-              "name": "block 2 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 3 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 4 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 5 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 6 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 7 (entity) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 8 (timeline) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 9 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 10 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 11 (mitre) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 12 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 13 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 14 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 15 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 16 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 17 (report) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 18 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 19 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 20 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 21 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 22 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 23 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 24 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 25 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 26 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 27 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 28 (chart) on the column's edges",
+              "name": "block 2 (table) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -1562,172 +1294,16 @@
             },
             "blocks": [
               {
-                "type": "entity",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
                 "type": "case_list",
                 "left": 720,
                 "right": 1488,
                 "width": 768
               },
               {
-                "type": "kpi_group",
+                "type": "table",
                 "left": 720,
                 "right": 1488,
                 "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "entity",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "timeline",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "mitre",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "report",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
               }
             ],
             "frameWidth": 1680,
@@ -1783,112 +1359,12 @@
               "detail": 0
             },
             {
-              "name": "block 1 (entity) on the column's edges",
+              "name": "block 1 (case_list) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
             {
-              "name": "block 2 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 3 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 4 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 5 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 6 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 7 (entity) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 9 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 10 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 11 (mitre) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 13 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 14 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 15 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 16 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 19 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 20 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 21 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 22 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 24 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 25 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 26 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 27 (case_list) on the column's edges",
+              "name": "block 2 (table) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -1896,6 +1372,11 @@
               "name": "inspector modality follows 5.7",
               "ok": true,
               "detail": "false (expected false)"
+            },
+            {
+              "name": "inspector beside covers no part of the column",
+              "ok": true,
+              "detail": "sheet 1360, bubble 1208, prose 1080, composer 1208"
             }
           ]
         },
@@ -1924,169 +1405,13 @@
             },
             "blocks": [
               {
-                "type": "entity",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
                 "type": "case_list",
                 "left": 26,
                 "right": 364,
                 "width": 338
               },
               {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "entity",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "timeline",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "mitre",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "report",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
+                "type": "table",
                 "left": 26,
                 "right": 364,
                 "width": 338
@@ -2145,142 +1470,12 @@
               "detail": 0
             },
             {
-              "name": "block 1 (entity) on the column's edges",
+              "name": "block 1 (case_list) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
             {
-              "name": "block 2 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 3 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 4 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 5 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 6 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 7 (entity) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 8 (timeline) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 9 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 10 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 11 (mitre) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 12 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 13 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 14 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 15 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 16 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 17 (report) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 18 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 19 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 20 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 21 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 22 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 23 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 24 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 25 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 26 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 27 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 28 (chart) on the column's edges",
+              "name": "block 2 (table) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -2484,22 +1679,22 @@
           "geometry": {
             "layout": "hero",
             "section": {
-              "left": 504,
-              "width": 776,
+              "left": 328,
+              "width": 952,
               "height": 744
             },
             "composer": {
-              "left": 533.390625,
-              "right": 1250.609375,
+              "left": 420,
+              "right": 1188,
               "top": 309.59375,
               "bottom": 395.59375,
-              "width": 717.21875,
+              "width": 768,
               "height": 86
             },
             "start": {
-              "left": 533.390625,
-              "right": 1250.609375,
-              "width": 717.21875
+              "left": 420,
+              "right": 1188,
+              "width": 768
             },
             "docScrolls": false,
             "viewport": {
@@ -2521,7 +1716,7 @@
             {
               "name": "layout matches 5.2",
               "ok": true,
-              "detail": "hero (expected hero at 776x744)"
+              "detail": "hero (expected hero at 952x744)"
             },
             {
               "name": "composer at most 88px at rest",
@@ -2531,7 +1726,7 @@
             {
               "name": "column at most 48rem",
               "ok": true,
-              "detail": 717.2
+              "detail": 768
             },
             {
               "name": "column centred in the section",
@@ -2552,6 +1747,16 @@
               "name": "hero composer top unchanged as the tiles land",
               "ok": true,
               "detail": 0
+            },
+            {
+              "name": "report split open",
+              "ok": true,
+              "detail": "clicked, data-panel split"
+            },
+            {
+              "name": "conversation narrowed by the split",
+              "ok": true,
+              "detail": "952 to 799"
             },
             {
               "name": "document does not scroll with the report split",
@@ -3062,13 +2267,13 @@
             },
             "blocks": [
               {
-                "type": "entity",
+                "type": "case_list",
                 "left": 588,
                 "right": 1356,
                 "width": 768
               },
               {
-                "type": "chart",
+                "type": "table",
                 "left": 588,
                 "right": 1356,
                 "width": 768
@@ -3123,138 +2328,6 @@
               },
               {
                 "type": "mitre",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "report",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 588,
-                "right": 1356,
-                "width": 768
-              },
-              {
-                "type": "chart",
                 "left": 588,
                 "right": 1356,
                 "width": 768
@@ -3313,12 +2386,12 @@
               "detail": 0
             },
             {
-              "name": "block 1 (entity) on the column's edges",
+              "name": "block 1 (case_list) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
             {
-              "name": "block 2 (chart) on the column's edges",
+              "name": "block 2 (table) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -3368,116 +2441,6 @@
               "detail": "0, 0"
             },
             {
-              "name": "block 12 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 13 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 14 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 15 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 16 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 17 (report) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 18 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 19 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 20 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 21 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 22 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 23 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 24 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 25 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 26 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 27 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 28 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 29 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 30 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 31 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 32 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 33 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
               "name": "inspector modality follows 5.7",
               "ok": true,
               "detail": "true (expected true)"
@@ -3509,13 +2472,13 @@
             },
             "blocks": [
               {
-                "type": "entity",
+                "type": "case_list",
                 "left": 720,
                 "right": 1488,
                 "width": 768
               },
               {
-                "type": "chart",
+                "type": "table",
                 "left": 720,
                 "right": 1488,
                 "width": 768
@@ -3573,138 +2536,6 @@
                 "left": 720,
                 "right": 1488,
                 "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "report",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "kpi_group",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "case_list",
-                "left": 720,
-                "right": 1488,
-                "width": 768
-              },
-              {
-                "type": "chart",
-                "left": 338,
-                "right": 1870,
-                "width": 1532
               }
             ],
             "frameWidth": 1680,
@@ -3760,12 +2591,12 @@
               "detail": 0
             },
             {
-              "name": "block 1 (entity) on the column's edges",
+              "name": "block 1 (case_list) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
             {
-              "name": "block 2 (chart) on the column's edges",
+              "name": "block 2 (table) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -3810,89 +2641,14 @@
               "detail": "0, 0"
             },
             {
-              "name": "block 13 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 14 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 15 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 16 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 19 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 20 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 21 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 22 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 24 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 25 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 26 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 27 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 29 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 30 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 31 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 32 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
               "name": "inspector modality follows 5.7",
               "ok": true,
               "detail": "false (expected false)"
+            },
+            {
+              "name": "inspector beside covers no part of the column",
+              "ok": true,
+              "detail": "sheet 1360, bubble 1208, prose 1080, composer 1208"
             }
           ]
         },
@@ -3921,13 +2677,13 @@
             },
             "blocks": [
               {
-                "type": "entity",
+                "type": "case_list",
                 "left": 26,
                 "right": 364,
                 "width": 338
               },
               {
-                "type": "chart",
+                "type": "table",
                 "left": 26,
                 "right": 364,
                 "width": 338
@@ -3982,138 +2738,6 @@
               },
               {
                 "type": "mitre",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "report",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "kpi_group",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "case_list",
-                "left": 26,
-                "right": 364,
-                "width": 338
-              },
-              {
-                "type": "chart",
                 "left": 26,
                 "right": 364,
                 "width": 338
@@ -4172,12 +2796,12 @@
               "detail": 0
             },
             {
-              "name": "block 1 (entity) on the column's edges",
+              "name": "block 1 (case_list) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
             {
-              "name": "block 2 (chart) on the column's edges",
+              "name": "block 2 (table) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -4223,116 +2847,6 @@
             },
             {
               "name": "block 11 (mitre) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 12 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 13 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 14 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 15 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 16 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 17 (report) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 18 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 19 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 20 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 21 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 22 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 23 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 24 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 25 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 26 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 27 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 28 (chart) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 29 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 30 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 31 (kpi_group) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 32 (case_list) on the column's edges",
-              "ok": true,
-              "detail": "0, 0"
-            },
-            {
-              "name": "block 33 (chart) on the column's edges",
               "ok": true,
               "detail": "0, 0"
             },
@@ -4413,6 +2927,34 @@
         "measured": true,
         "violations": []
       },
+      "entity answer": {
+        "measured": true,
+        "violations": []
+      },
+      "entity answer phone (event list)": {
+        "measured": true,
+        "violations": []
+      },
+      "inspector beside": {
+        "measured": true,
+        "violations": []
+      },
+      "report split": {
+        "measured": true,
+        "violations": []
+      },
+      "report overlay": {
+        "measured": true,
+        "violations": []
+      },
+      "prompt library": {
+        "measured": true,
+        "violations": []
+      },
+      "running turn": {
+        "measured": true,
+        "violations": []
+      },
       "history sheet phone": {
         "measured": true,
         "violations": []
@@ -4439,6 +2981,34 @@
         "measured": true,
         "violations": []
       },
+      "entity answer": {
+        "measured": true,
+        "violations": []
+      },
+      "entity answer phone (event list)": {
+        "measured": true,
+        "violations": []
+      },
+      "inspector beside": {
+        "measured": true,
+        "violations": []
+      },
+      "report split": {
+        "measured": true,
+        "violations": []
+      },
+      "report overlay": {
+        "measured": true,
+        "violations": []
+      },
+      "prompt library": {
+        "measured": true,
+        "violations": []
+      },
+      "running turn": {
+        "measured": true,
+        "violations": []
+      },
       "history sheet phone": {
         "measured": true,
         "violations": []
@@ -4459,11 +3029,11 @@
             "id": "chart",
             "measured": true,
             "placeholder": {
-              "top": 260,
+              "top": 368,
               "height": 302
             },
             "resolved": {
-              "top": 260,
+              "top": 368,
               "height": 302
             },
             "dHeight": 0,
@@ -4473,11 +3043,11 @@
             "id": "table of 4",
             "measured": true,
             "placeholder": {
-              "top": 578,
+              "top": 686,
               "height": 279
             },
             "resolved": {
-              "top": 578,
+              "top": 686,
               "height": 279
             },
             "dHeight": 0,
@@ -4487,11 +3057,11 @@
             "id": "table of 14",
             "measured": true,
             "placeholder": {
-              "top": 873,
+              "top": 981,
               "height": 571
             },
             "resolved": {
-              "top": 873,
+              "top": 981,
               "height": 571
             },
             "dHeight": 0,
@@ -4501,11 +3071,11 @@
             "id": "KPI group",
             "measured": true,
             "placeholder": {
-              "top": 1460,
+              "top": 1568,
               "height": 174
             },
             "resolved": {
-              "top": 1460,
+              "top": 1568,
               "height": 174
             },
             "dHeight": 0,
@@ -4515,12 +3085,12 @@
             "id": "case list",
             "measured": true,
             "placeholder": {
-              "top": 1650,
-              "height": 268
+              "top": 1758,
+              "height": 266
             },
             "resolved": {
-              "top": 1650,
-              "height": 268
+              "top": 1758,
+              "height": 266
             },
             "dHeight": 0,
             "dTop": 0
@@ -4529,11 +3099,11 @@
             "id": "Records by kind",
             "measured": true,
             "placeholder": {
-              "top": 1934,
+              "top": 2040,
               "height": 128
             },
             "resolved": {
-              "top": 1934,
+              "top": 2040,
               "height": 128
             },
             "dHeight": 0,
@@ -4543,11 +3113,11 @@
             "id": "bar list (cut)",
             "measured": true,
             "placeholder": {
-              "top": 2078,
+              "top": 2184,
               "height": 596
             },
             "resolved": {
-              "top": 2078,
+              "top": 2184,
               "height": 596
             },
             "dHeight": 0,
@@ -4557,11 +3127,11 @@
             "id": "bar chart of 12",
             "measured": true,
             "placeholder": {
-              "top": 2690,
+              "top": 2796,
               "height": 446
             },
             "resolved": {
-              "top": 2690,
+              "top": 2796,
               "height": 446
             },
             "dHeight": 0,
@@ -4611,13 +3181,13 @@
           },
           {
             "type": "case_list",
-            "height": 268,
+            "height": 266,
             "width": 768,
             "padTop": 16,
             "padBottom": 20,
             "header": 24,
             "headerGap": 12,
-            "body": 196
+            "body": 194
           },
           {
             "type": "chart",
@@ -4663,11 +3233,11 @@
             "id": "chart",
             "measured": true,
             "placeholder": {
-              "top": 372,
+              "top": 564,
               "height": 324
             },
             "resolved": {
-              "top": 372,
+              "top": 564,
               "height": 324
             },
             "dHeight": 0,
@@ -4677,11 +3247,11 @@
             "id": "table of 4",
             "measured": true,
             "placeholder": {
-              "top": 712,
+              "top": 904,
               "height": 275
             },
             "resolved": {
-              "top": 712,
+              "top": 904,
               "height": 275
             },
             "dHeight": 0,
@@ -4691,11 +3261,11 @@
             "id": "table of 14",
             "measured": true,
             "placeholder": {
-              "top": 1003,
+              "top": 1195,
               "height": 567
             },
             "resolved": {
-              "top": 1003,
+              "top": 1195,
               "height": 567
             },
             "dHeight": 0,
@@ -4705,11 +3275,11 @@
             "id": "KPI group",
             "measured": true,
             "placeholder": {
-              "top": 1586,
+              "top": 1778,
               "height": 273
             },
             "resolved": {
-              "top": 1586,
+              "top": 1778,
               "height": 273
             },
             "dHeight": 0,
@@ -4719,57 +3289,57 @@
             "id": "case list",
             "measured": true,
             "placeholder": {
-              "top": 1875,
-              "height": 264
+              "top": 2067,
+              "height": 262
             },
             "resolved": {
-              "top": 1875,
-              "height": 586
+              "top": 2067,
+              "height": 534
             },
-            "dHeight": 322,
+            "dHeight": 272,
             "dTop": 0
           },
           {
             "id": "Records by kind",
             "measured": true,
             "placeholder": {
-              "top": 2155,
+              "top": 2345,
               "height": 180
             },
             "resolved": {
-              "top": 2477,
+              "top": 2617,
               "height": 180
             },
             "dHeight": 0,
-            "dTop": 322
+            "dTop": 272
           },
           {
             "id": "bar list (cut)",
             "measured": true,
             "placeholder": {
-              "top": 2351,
+              "top": 2541,
               "height": 592
             },
             "resolved": {
-              "top": 2673,
+              "top": 2813,
               "height": 592
             },
             "dHeight": 0,
-            "dTop": 322
+            "dTop": 272
           },
           {
             "id": "bar chart of 12",
             "measured": true,
             "placeholder": {
-              "top": 2959,
+              "top": 3149,
               "height": 442
             },
             "resolved": {
-              "top": 3281,
+              "top": 3421,
               "height": 442
             },
             "dHeight": 0,
-            "dTop": 322
+            "dTop": 272
           }
         ],
         "anatomy": [
@@ -4815,13 +3385,13 @@
           },
           {
             "type": "case_list",
-            "height": 586,
+            "height": 534,
             "width": 338,
             "padTop": 16,
             "padBottom": 16,
             "header": 24,
             "headerGap": 12,
-            "body": 518
+            "body": 466
           },
           {
             "type": "chart",
@@ -4869,11 +3439,11 @@
             "id": "chart",
             "measured": true,
             "placeholder": {
-              "top": 260,
+              "top": 576,
               "height": 302
             },
             "resolved": {
-              "top": 260,
+              "top": 576,
               "height": 302
             },
             "dHeight": 0,
@@ -4883,11 +3453,11 @@
             "id": "table of 4",
             "measured": true,
             "placeholder": {
-              "top": 578,
+              "top": 894,
               "height": 279
             },
             "resolved": {
-              "top": 578,
+              "top": 894,
               "height": 279
             },
             "dHeight": 0,
@@ -4897,11 +3467,11 @@
             "id": "table of 14",
             "measured": true,
             "placeholder": {
-              "top": 873,
+              "top": 1189,
               "height": 571
             },
             "resolved": {
-              "top": 873,
+              "top": 1189,
               "height": 571
             },
             "dHeight": 0,
@@ -4911,11 +3481,11 @@
             "id": "KPI group",
             "measured": true,
             "placeholder": {
-              "top": 1460,
+              "top": 1776,
               "height": 174
             },
             "resolved": {
-              "top": 1460,
+              "top": 1776,
               "height": 174
             },
             "dHeight": 0,
@@ -4925,12 +3495,12 @@
             "id": "case list",
             "measured": true,
             "placeholder": {
-              "top": 1650,
-              "height": 268
+              "top": 1966,
+              "height": 266
             },
             "resolved": {
-              "top": 1650,
-              "height": 268
+              "top": 1966,
+              "height": 266
             },
             "dHeight": 0,
             "dTop": 0
@@ -4939,11 +3509,11 @@
             "id": "Records by kind",
             "measured": true,
             "placeholder": {
-              "top": 1934,
+              "top": 2248,
               "height": 128
             },
             "resolved": {
-              "top": 1934,
+              "top": 2248,
               "height": 128
             },
             "dHeight": 0,
@@ -4953,11 +3523,11 @@
             "id": "bar list (cut)",
             "measured": true,
             "placeholder": {
-              "top": 2078,
+              "top": 2392,
               "height": 596
             },
             "resolved": {
-              "top": 2078,
+              "top": 2392,
               "height": 596
             },
             "dHeight": 0,
@@ -4967,11 +3537,11 @@
             "id": "bar chart of 12",
             "measured": true,
             "placeholder": {
-              "top": 2690,
+              "top": 3004,
               "height": 446
             },
             "resolved": {
-              "top": 2690,
+              "top": 3004,
               "height": 446
             },
             "dHeight": 0,
@@ -5021,13 +3591,13 @@
           },
           {
             "type": "case_list",
-            "height": 268,
+            "height": 266,
             "width": 768,
             "padTop": 16,
             "padBottom": 20,
             "header": 24,
             "headerGap": 12,
-            "body": 196
+            "body": 194
           },
           {
             "type": "chart",
@@ -5073,11 +3643,11 @@
             "id": "chart",
             "measured": true,
             "placeholder": {
-              "top": 372,
+              "top": 828,
               "height": 324
             },
             "resolved": {
-              "top": 372,
+              "top": 828,
               "height": 324
             },
             "dHeight": 0,
@@ -5087,11 +3657,11 @@
             "id": "table of 4",
             "measured": true,
             "placeholder": {
-              "top": 712,
+              "top": 1168,
               "height": 275
             },
             "resolved": {
-              "top": 712,
+              "top": 1168,
               "height": 275
             },
             "dHeight": 0,
@@ -5101,11 +3671,11 @@
             "id": "table of 14",
             "measured": true,
             "placeholder": {
-              "top": 1003,
+              "top": 1459,
               "height": 567
             },
             "resolved": {
-              "top": 1003,
+              "top": 1459,
               "height": 567
             },
             "dHeight": 0,
@@ -5115,11 +3685,11 @@
             "id": "KPI group",
             "measured": true,
             "placeholder": {
-              "top": 1586,
+              "top": 2042,
               "height": 273
             },
             "resolved": {
-              "top": 1586,
+              "top": 2042,
               "height": 273
             },
             "dHeight": 0,
@@ -5129,57 +3699,57 @@
             "id": "case list",
             "measured": true,
             "placeholder": {
-              "top": 1875,
-              "height": 264
+              "top": 2331,
+              "height": 262
             },
             "resolved": {
-              "top": 1875,
-              "height": 586
+              "top": 2331,
+              "height": 534
             },
-            "dHeight": 322,
+            "dHeight": 272,
             "dTop": 0
           },
           {
             "id": "Records by kind",
             "measured": true,
             "placeholder": {
-              "top": 2155,
+              "top": 2609,
               "height": 180
             },
             "resolved": {
-              "top": 2477,
+              "top": 2881,
               "height": 180
             },
             "dHeight": 0,
-            "dTop": 322
+            "dTop": 272
           },
           {
             "id": "bar list (cut)",
             "measured": true,
             "placeholder": {
-              "top": 2351,
+              "top": 2805,
               "height": 592
             },
             "resolved": {
-              "top": 2673,
+              "top": 3077,
               "height": 592
             },
             "dHeight": 0,
-            "dTop": 322
+            "dTop": 272
           },
           {
             "id": "bar chart of 12",
             "measured": true,
             "placeholder": {
-              "top": 2959,
+              "top": 3413,
               "height": 442
             },
             "resolved": {
-              "top": 3281,
+              "top": 3685,
               "height": 442
             },
             "dHeight": 0,
-            "dTop": 322
+            "dTop": 272
           }
         ],
         "anatomy": [
@@ -5225,13 +3795,13 @@
           },
           {
             "type": "case_list",
-            "height": 586,
+            "height": 534,
             "width": 338,
             "padTop": 16,
             "padBottom": 16,
             "header": 24,
             "headerGap": 12,
-            "body": 518
+            "body": 466
           },
           {
             "type": "chart",
@@ -5278,8 +3848,10 @@
       "after Send": {
         "moving": 0,
         "examples": [],
-        "switched": 0,
-        "switchedExamples": []
+        "switched": 1,
+        "switchedExamples": [
+          "svg.lucide lucide-chevron-down size-3.5 shrink-0 transition-tran in process-lead"
+        ]
       },
       "after a block resolves": {
         "moving": 0,
@@ -5298,8 +3870,10 @@
       "after Send": {
         "moving": 0,
         "examples": [],
-        "switched": 0,
-        "switchedExamples": []
+        "switched": 1,
+        "switchedExamples": [
+          "svg.lucide lucide-chevron-down size-3.5 shrink-0 transition-tran in process-lead"
+        ]
       },
       "after a block resolves": {
         "moving": 0,
@@ -5313,7 +3887,7 @@
     "light": {
       "open the run log": {
         "measured": true,
-        "ms": 24
+        "ms": 32
       },
       "open the inspector": {
         "measured": true,
@@ -5321,28 +3895,29 @@
       },
       "toggle Report": {
         "measured": true,
-        "ms": 48
+        "ms": 72
       },
       "Send (Enter)": {
         "measured": true,
-        "ms": 96
+        "ms": 56
       },
       "open a follow-up": {
-        "measured": false
+        "measured": true,
+        "ms": 56
       },
       "open a history row": {
         "measured": true,
-        "ms": 72
+        "ms": 32
       }
     },
     "dark": {
       "open the run log": {
         "measured": true,
-        "ms": 24
+        "ms": 32
       },
       "open the inspector": {
         "measured": true,
-        "ms": 32
+        "ms": 16
       },
       "toggle Report": {
         "measured": true,
@@ -5350,31 +3925,32 @@
       },
       "Send (Enter)": {
         "measured": true,
-        "ms": 96
+        "ms": 64
       },
       "open a follow-up": {
-        "measured": false
+        "measured": true,
+        "ms": 104
       },
       "open a history row": {
         "measured": true,
-        "ms": 72
+        "ms": 48
       }
     }
   },
   "M5": {
     "light": {
       "measured": true,
-      "longestTask": 101,
-      "tbt": 85,
-      "tasks": 2,
-      "windowMs": 9035
+      "longestTask": 0,
+      "tbt": 0,
+      "tasks": 0,
+      "windowMs": 8823
     },
     "dark": {
       "measured": true,
-      "longestTask": 127,
-      "tbt": 112,
-      "tasks": 2,
-      "windowMs": 9058
+      "longestTask": 0,
+      "tbt": 0,
+      "tasks": 0,
+      "windowMs": 8824
     }
   }
 }

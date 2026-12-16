@@ -664,7 +664,8 @@ async function m6Start(browser, args, theme, size) {
       const panel = await page.locator('[data-testid="workspace-chat-page"]').getAttribute('data-panel');
       check('report split open', clicked && panel === 'split', `${clicked ? 'clicked' : 'click failed'}, data-panel ${panel}`);
       const split = await page.evaluate(START_GEOMETRY);
-      check('conversation narrowed by the split', split.section.width < g.section.width - 300, `${round(g.section.width)} to ${round(split.section.width)}`);
+      // The split takes its 369px (360 and the 9px handle) less what the rail yields (264 to 48).
+      check('conversation narrowed by the split', split.section.width < g.section.width - 100, `${round(g.section.width)} to ${round(split.section.width)}`);
       check('document does not scroll with the report split', !split.docScrolls, null);
       const c = split.section.left + split.section.width / 2;
       check('column centred beside the report split', Math.abs(c - (split.composer.left + split.composer.right) / 2) <= 1.5, null);
@@ -1299,7 +1300,8 @@ async function m6FanOut(browser, args, theme, conv) {
       const table = tables[tables.length - 1];
       let scroller = table.parentElement;
       while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowX)) scroller = scroller.parentElement;
-      const slack = table.querySelector('td.w-full');
+      // The slack column: at least 8.5rem (review X2 dropped its w-full).
+      const slack = table.querySelector('td.min-w-\\[8\\.5rem\\]');
       const doc = document.scrollingElement;
       return {
         columns: table.querySelectorAll('thead th').length,

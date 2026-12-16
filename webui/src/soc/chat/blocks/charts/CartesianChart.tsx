@@ -77,7 +77,7 @@ import {
 } from '../format';
 import type { ChartBlock } from '../schema';
 import { isRuleRef } from '../schema';
-import { ChartControlsContext, usePublishChartView } from './export-context';
+import { ChartControlsContext, ChartLegendTotalsContext, usePublishChartView } from './export-context';
 import { HatchPattern, MARK_FORCED, ChartShell, useSvgId } from './ChartShell';
 import type { AnchorRect } from './ChartTooltipPortal';
 import { TooltipBody, type TooltipRow } from './ChartTooltipPortal';
@@ -228,6 +228,7 @@ export function CartesianChart({
   const catStyles = React.useMemo(() => (kind === 'bar' ? categoryStyles(block, false) : null), [block, kind]);
   const [hidden, toggle] = useSeriesVisibility(block.series.length);
   const controls = React.useContext(ChartControlsContext);
+  const countTotals = React.useContext(ChartLegendTotalsContext);
   // The card's image download draws what is shown: this zoom, these series — and says so.
   const zoomView = range
     ? {
@@ -720,8 +721,8 @@ export function CartesianChart({
         // D36: severity series read as their words, and every series counts its total
         // from the whole block (the zoom never changes a legend figure).
         severities={styles.some((st) => st.icon) ? legendSeverities(full.series) : undefined}
-        totals={legendTotals(full.series, full.unit)}
-        totalValues={full.series.map((s) => s.values)}
+        totals={countTotals ? legendTotals(full.series, full.unit) : undefined}
+        totalValues={countTotals ? full.series.map((s) => s.values) : undefined}
         className="mt-1.5"
       />
     ) : null;

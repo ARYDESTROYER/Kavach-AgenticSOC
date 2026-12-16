@@ -27,7 +27,7 @@ import { clipText, formatTick, formatValue, unitLabel, xAxisHeader, xPositionLab
 import type { ChartBlock, SemanticKey } from '../schema';
 import { isRuleRef } from '../schema';
 import { HatchPattern, MARK_FORCED, ChartShell, useSvgId } from './ChartShell';
-import { usePublishChartView } from './export-context';
+import { ChartLegendTotalsContext, usePublishChartView } from './export-context';
 import { HBAR_AXIS_H, HBAR_REF_LABEL_H, HBAR_ROW_H, fitsBarList } from '../placeholder-geometry';
 import type { AnchorRect } from './ChartTooltipPortal';
 import { TooltipBody, type TooltipRow } from './ChartTooltipPortal';
@@ -153,6 +153,7 @@ function HBarSvg({ block, title, staticMode }: { block: ChartBlock; title: strin
   const [hidden, toggle] = useSeriesVisibility(block.series.length);
   // The card's image download draws the series this legend shows.
   usePublishChartView(block, hidden);
+  const countTotals = React.useContext(ChartLegendTotalsContext);
   const visibleIdx = block.series.map((_, k) => k).filter((k) => !hidden[k]);
   const n = block.x.values.length;
   const unit = block.unit;
@@ -298,8 +299,8 @@ function HBarSvg({ block, title, staticMode }: { block: ChartBlock; title: strin
         onToggle={staticMode ? undefined : toggle}
         shape="rect"
         severities={styles.some((st) => st.icon) ? legendSeverities(block.series) : undefined}
-        totals={legendTotals(block.series, block.unit)}
-        totalValues={block.series.map((s) => s.values)}
+        totals={countTotals ? legendTotals(block.series, block.unit) : undefined}
+        totalValues={countTotals ? block.series.map((s) => s.values) : undefined}
         className="mt-1.5"
       />
     ) : null;

@@ -384,7 +384,12 @@ export function ThreadToolbar({
                     <button
                       ref={titleButtonRef}
                       type="button"
-                      className="block max-w-full rounded-sm text-left hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      // On a phone the title and the scope line under it are each a 24px
+                      // target (WCAG 2.5.8); elsewhere the title keeps its text's box.
+                      className={cn(
+                        'block max-w-full rounded-sm text-left hover:underline hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        phone && 'min-h-6',
+                      )}
                       onClick={() => setEditing(true)}
                       onFocus={quietFocusGuard}
                       aria-describedby={hintId}

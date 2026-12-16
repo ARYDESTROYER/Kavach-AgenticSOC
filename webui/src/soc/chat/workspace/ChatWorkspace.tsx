@@ -77,7 +77,7 @@ import { ShortcutSheet } from '../shortcuts/ShortcutSheet';
 import { ThreadCatchUp } from '../starters/ThreadCatchUp';
 import { useChatStarters, useStarterViewed } from '../starters/useChatStarters';
 import { CHAT_KEYSHORTCUTS, useChatShortcuts } from '../shortcuts/useChatShortcuts';
-import type { ChatConversationsController } from '../useChatConversations';
+import { isPendingThreadRow, type ChatConversationsController } from '../useChatConversations';
 import type { ChatContextController } from '../useChatContext';
 import { type ChatEngine, type ChatUserItem } from '../useChatEngine';
 import { EARLIER_LOAD_ERROR, EARLIER_MISSING_ERROR, useEarlierMessages } from '../useEarlierMessages';
@@ -105,23 +105,25 @@ export const INTENT_WAIT_MS = 4000;
 
 /**
  * What sits under the composer (A41, review C6): the hero's region, the docked start's
- * trust line, the trust line's box held empty while a send intent is pending, or nothing
- * (a conversation). Holding the box during the wait gives the dock the docked start's foot,
- * so if the intent fails and the docked start appears the dock does not move; a question
- * that lands takes the conversation's foot in the same frame as its first turn.
+ * trust line, or nothing (a conversation, 20px of padding). An arrival with a send intent
+ * (an Ask AI question, Ask about this, Ask again) keeps the conversation's foot for its
+ * whole epoch: while it waits, when its question lands (M1 (d): the composer never moves
+ * before input) and when it fails and the docked start appears (A41: the dock does not
+ * move). The docked start after a failed intent therefore draws no trust line; the trust
+ * line's 8 + 16px and the start's 16px of padding are 20px more than the conversation's.
  */
 export function dockFoot({
   hero,
   startShown,
-  intentPending,
+  afterIntent,
 }: {
   hero: boolean;
   startShown: boolean;
-  intentPending: boolean;
-}): 'hero' | 'start' | 'reserve' | 'conversation' {
+  /** This epoch opened with a send intent (pending, landed or failed). */
+  afterIntent: boolean;
+}): 'hero' | 'start' | 'conversation' {
   if (hero) return 'hero';
-  if (startShown) return 'start';
-  return intentPending ? 'reserve' : 'conversation';
+  return startShown && !afterIntent ? 'start' : 'conversation';
 }
 
 /** The reveal gate's ceiling (D8 (d)). */
@@ -582,11 +584,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const pending = layout === 'pending';
   const hero = layout === 'hero';
   const startShown = !caseScoped && (hero || layout === 'docked') && !hasTurns;
-  const foot = dockFoot({
-    hero,
-    startShown,
-    intentPending: !caseScoped && !hasTurns && (intentNow || (intentHere && !intent?.expired)),
-  });
+  const foot = dockFoot({ hero, startShown, afterIntent: !caseScoped && (intentNow || intentHere) });
 
   // The layout hint (4.2): written whenever the list resolves; read only at the ceiling.
   const historyKnown = !caseScoped && conv.activeId !== undefined && !conv.listLoading && !conv.listError;
@@ -901,7 +899,11 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
             scrolled={laneScrolled}
             // On a phone, what a question searches, under the title (D35).
             scopeLine={caseScoped ? null : <ScopeLine />}
-            pendingThread={!caseScoped && hasTurns && !summary}
+            // The menu's slot is held from the first turn (or an arrival's intent) until the
+            // thread is saved, so Report does not move when the menu appears (X9).
+            pendingThread={
+              !caseScoped && !(summary && !isPendingThreadRow(summary)) && (hasTurns || intentNow || (intentHere && !intent?.expired))
+            }
           />
 
           {/* The region above the dock. */}
@@ -1010,21 +1012,20 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
                 </div>
               </div>
             </div>
-          ) : foot === 'start' || foot === 'reserve' ? (
+          ) : foot === 'start' ? (
             <div
               className={cn('shrink-0 overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-gutter:stable_both-edges]', pending && 'invisible')}
               data-region="below"
-              data-foot={foot}
             >
               <div className={LANE_GRID}>
                 <div className={CHAT_COL}>
-                  {/* While an intent is pending the line's box is held, unseen (C6). */}
-                  <TrustLine className={foot === 'reserve' ? 'invisible' : undefined} />
+                  <TrustLine />
                 </div>
               </div>
             </div>
           ) : (
-            <div aria-hidden="true" data-region="below" />
+            // A conversation, or a docked start after a send intent (C6): nothing under the dock.
+            <div aria-hidden="true" data-region="below" data-foot={startShown ? 'after-intent' : undefined} />
           )}
         </section>
       </InspectorHost>

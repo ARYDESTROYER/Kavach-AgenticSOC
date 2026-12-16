@@ -68,6 +68,7 @@ import { LoadingState } from '@/design-system/loading';
 import { CHAT_COL, CONTENT_COL, LANE_EXCHANGE, LANE_GRID, LANE_SUBGRID } from './lane';
 import { Message, type MessageEngine, type MessageReportBinding } from './Message';
 import { answerRecencies } from './answer-recency';
+import { LateContentContext } from './late-content';
 import { UserTurn } from './UserTurn';
 
 /** Distance from the bottom that still counts as "following the latest" (SPEC §10.3). */
@@ -569,6 +570,8 @@ export function Transcript({
   }, [exchangeElement, scrollLane]);
   const reconcileRef = React.useRef(reconcile);
   reconcileRef.current = reconcile;
+  /** Late blocks landed (`late-content.ts`): follow in the same commit, before the frame. */
+  const lateLanded = React.useCallback(() => reconcileRef.current(), []);
 
   // The lane's height (anchor spacer) and the content's growth (lazy blocks, disclosures,
   // a composer that grew) both re-run the follow rule.
@@ -842,6 +845,7 @@ export function Transcript({
   const minAnchorHeight = laneHeight > ANCHOR_PEEK_PX * 2 ? laneHeight - ANCHOR_PEEK_PX - bottomPad : undefined;
 
   return (
+    <LateContentContext.Provider value={lateLanded}>
     <div className={cn('relative flex min-h-0 flex-1 flex-col', className)}>
       <div
         ref={scrollRef}
@@ -988,5 +992,6 @@ export function Transcript({
         </div>
       ) : null}
     </div>
+    </LateContentContext.Provider>
   );
 }

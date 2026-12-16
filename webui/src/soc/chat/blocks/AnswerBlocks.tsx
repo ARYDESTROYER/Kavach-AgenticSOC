@@ -35,6 +35,8 @@ import { BlockCard } from './BlockCard';
 import { BlocksContext, domSafe, leafAnchorKey, useRouterNavigate, type BlocksContextValue } from './context';
 import { blockGroups, blockWidth, sharedScope } from './layout';
 import type { AnswerBlock } from './schema';
+import { useLateContentLanded } from '../message/late-content';
+import { ChartLegendTotalsContext } from './charts/export-context';
 
 export interface AnswerBlocksProps {
   blocks: AnswerBlock[];
@@ -122,6 +124,8 @@ export function AnswerBlocks({
   shareCaptions = false,
   className,
 }: AnswerBlocksProps) {
+  // The blocks replaced their placeholders: the transcript follows before the frame (M1).
+  useLateContentLanded();
   const routerNavigate = useRouterNavigate();
   const rawId = React.useId();
   const prefix = domId ? domSafe(domId) : `msg${domSafe(rawId)}`;
@@ -171,6 +175,8 @@ export function AnswerBlocks({
     ) : null;
 
   return (
+    // A chat answer's legends count each series (D36); Dashboards boards share the kit without.
+    <ChartLegendTotalsContext.Provider value>
     <BlocksContext.Provider value={ctx}>
       <div
         className={cn('flex min-w-0 flex-col gap-4', className)}
@@ -193,6 +199,7 @@ export function AnswerBlocks({
         })}
       </div>
     </BlocksContext.Provider>
+    </ChartLegendTotalsContext.Provider>
   );
 }
 

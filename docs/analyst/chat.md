@@ -621,7 +621,10 @@ Block types include key-figure groups (the Active Risk Index tile shows a small 
 beside its figure, with the band, such as "High", above "/100"); bar,
 grouped bar, horizontal bar, stacked bar, line, area, donut, sparkline, and funnel
 charts; heatmaps; tables; case lists; timelines; entity cards; ATT&CK technique cards;
-query blocks; and guides with console links. A **comparison** sets two or more periods
+query blocks; and guides with console links. An entity card opens with the value itself
+in a fixed-width chip, with **Copy**, its kind and its verdict, and "First seen ... last
+seen" under it; below, its facts and **Investigate** sit beside the risk gauge and the
+counts (on a narrow card the counts go under the facts). A **comparison** sets two or more periods
 side by side, for example this quarter against the last: tiles with the absolute and
 percentage change, grouped columns, and a table. A change from zero reads "new", never
 infinity, and a figure based on fewer than 20 cases is marked as a small sample. A
@@ -649,7 +652,8 @@ lighter with "(in progress)". A time chart has one row of controls above it:
   The legend counts each series: a chart of severities names each with its severity's
   symbol and word, followed by its total over the chart, such as "Critical 16"; any
   other series keeps its colour swatch, followed by its total when the chart counts
-  things. Totals come only from the numbers the chart holds.
+  things. Totals come only from the numbers the chart holds; point at a total, or move to
+  its legend entry, to see how it is added up.
   When every line is labelled at its end, the chart draws no legend, and **Series** in
   the block's `⋯` menu shows or hides lines instead.
 
@@ -670,23 +674,31 @@ while the block is in the report. The menu:
 | Series | Shows or hides each line of a chart whose lines are labelled at their ends |
 | Show table / Show chart | Flips between the chart and its data |
 | Copy data | Copies the rows as tab-separated text. Indicators are defanged by default (`hxxp`, `[.]`), and the menu has a toggle. |
-| Download CSV / Download JSON | Saves the block's data. CSV cells that look like formulas are neutralized. |
+| Download CSV / Download JSON | Saves the block's data. CSV cells that look like formulas are neutralised. |
 | Download PNG / Download SVG | Saves the chart as shown, with its grouping, zoom, and hidden series stated on the image |
 | Copy query | Copies the exact query behind the block |
 | Open in Logs / Open in Cases | Opens the console view of exactly this data, with the same query, source, and absolute time window. Offered only when the console can show the same filter. |
 
 A list of cases names each case by its case number (**CASE-000045**) in **Show table**,
-**Expand**, and **Copy data**, as the list does, and its link opens that case. A case
-without a number shows its case ID. The CSV writes the number under **Case** and adds a
+**Expand**, and **Copy data**, as the list does, and its link opens that case. Each row
+reads the case's severity, its status with its symbol, the case number and title as a
+link, the AI verdict in words, its risk score with a short bar, and when it was opened. On a
+wide card each row with a case number is one line, and a long title is cut at the end (point
+at the case to preview it whole); on a phone the title wraps. A case without a number shows its case ID. The CSV writes the number under **Case** and adds a
 **Case ID** column with the internal ID, so other tools can match it; JSON keeps the
 stored values.
 
 A table shows ten rows inline, and **View all** opens the rest. Cells read as they do
 elsewhere in the console: a case status with its symbol and words, a case as a link to
 it, a risk score with a short bar in its band's colour, and indicators, hosts and codes
-in a fixed-width font. The last text column takes the spare width and wraps to two lines
-(the whole text is in its tooltip) before a wide table scrolls sideways inside its
-panel; the page itself never scrolls sideways.
+in a fixed-width font. Times read compactly, such as "15 Dec 05:25:41", with the zone in
+the column header ("Time (UTC)"); the year is shown only when a time falls outside the
+current year, and the tooltip gives the full time. A long name in a fixed-width font may
+wrap after an underscore. The last text column wraps to two lines (the whole text is in
+its tooltip) before a wide table scrolls sideways inside its panel; the page itself never
+scrolls sideways. A table of log records ends each row with an open button, named
+**Open alert**, **Open event** or **Open record** with the row's time; it stays in view
+while the table scrolls, with a thin line and a fade where the rows pass under it.
 
 **Log records by kind.** A table of log records from your sources has a **Kind** column
 that names each record in the same words as [Logs](logs-search.md): **Alert**
@@ -699,10 +711,11 @@ count). It counts only the rows the table holds, its newest records, not everyth
 search found: the caption gives the total. The choice is not saved, and Copy data and
 every download keep every row. When the assistant counts records by kind, the answer
 shows **Records by kind**: one bar split by kind and, for each kind, its count and its
-share of the total (shares add up to 100%); its `⋯` menu still offers the table. On a
+share of the total (shares add up to 100%; select a share to see how it was
+rounded); its `⋯` menu still offers the table. On a
 phone, a table of log records reads as a list instead, one record a few lines high: the
 kind and the time, then the rule (or the message), then the addresses, the port and the
-source. Selecting a record opens it, as **View event** does in the table. A cell with no value is
+source. Selecting a record opens it, as the open button at the end of a table row does. A cell with no value is
 left blank (a screen reader reads "None", or "Not measured" for a number), and a list of
 ATT&CK techniques in a cell shows one chip per technique. A lookup that returns
 no rows adds no empty chart or table; the answer says so in words. A count of zero is
@@ -1240,7 +1253,7 @@ tokens before you generate, and the estimated cost when you hold `models:read`.
   from a reduced digest that still keeps every item.
 - It is labelled **AI-written summary**, and exports mark it "AI-generated; verify
   before acting."
-- When the report changes afterwards, it shows **Out of date — Regenerate**.
+- When the report changes afterwards, it reads **Out of date** with a **Regenerate** button.
 - You can generate up to 10 summaries an hour; a request refused before any model call
   (for example, by the budget) does not count.
 
@@ -1288,7 +1301,7 @@ e-mail addresses in PDF, Word, Markdown, and HTML exports and on the Excel **Rep
 sheet are rewritten so they cannot be clicked (`hxxp://`, `example[.]com`), and the
 choice is remembered in this browser. The Excel table sheets, CSV, and JSON are data and
 are never defanged, so they round-trip exactly; CSV and spreadsheet cells that look like
-formulas are neutralized. While an export is being prepared, the menu shows its progress
+formulas are neutralised. While an export is being prepared, the menu shows its progress
 and cannot start a second one; a failed export says why and offers **Retry**.
 
 ### The Reports library
@@ -1335,12 +1348,15 @@ title wraps to up to three lines in the history and in the toolbar, so the whole
 on screen.
 
 - **Search** looks through titles, your questions, answer text, and block titles. Every
-  result shows its matching snippet under the title, as plain text with the matching
-  words highlighted, and opening it scrolls to and highlights the message. The command
+  result shows how long ago the conversation last changed beside its title, so results
+  with the same title can be told apart, and its matching snippet under the title, as
+  plain text with the matching words highlighted, and opening it scrolls to and highlights the message. The command
   palette's chat results show the same plain snippets. On a phone, the history sheet
   opens with its search field ready to type in.
 - Each row's menu offers **Rename**, **Pin** or **Unpin**, **Open report** (when the
-  conversation has one), **Export**, and **Delete**. A conversation with an answer in
+  conversation has one), **Export**, and **Delete**. After **Pin** or **Unpin** the keyboard
+  stays on the conversation in its new place; after **Delete** it moves to the next
+  conversation (or the one before, or **New chat**). A conversation with an answer in
   progress cannot be deleted until it finishes. Deleting a conversation keeps its
   report in the Reports library; when the conversation has a report, the delete dialog
   says "Its report stays in Reports."

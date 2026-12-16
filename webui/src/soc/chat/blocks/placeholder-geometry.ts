@@ -92,7 +92,18 @@ export const KPI_TILE_H = 102;
 export const KIND_SHARE_DESKTOP_H = 42;
 export const KIND_SHARE_ROW_H = 20;
 export const KIND_SHARE_ROW_GAP = 8;
-/** A typical text-driven body (entity, Brief, notes): outside the equality claim. */
+/**
+ * A Brief's body, typical (outside the claim: its prose and its leaves' text can wrap): each
+ * section's heading, its summary line when it has one, and each leaf's own placeholder body
+ * with the caption and gap a nested leaf draws. A fixed text height for the whole Brief
+ * (part 2) was some 2,000 px short of a case brief, so the answer's foot moved off the lane
+ * when it landed on a deep link (M1 (c)).
+ */
+export const REPORT_SECTION_HEAD_H = 44;
+export const REPORT_SECTION_SUMMARY_H = 24;
+export const REPORT_LEAF_CHROME_H = 56;
+
+/** A typical text-driven body (entity, notes): outside the equality claim. */
 export const TEXT_BLOCK_H = 160;
 /** A timeline row (text-driven, outside the claim). */
 export const TIMELINE_ROW_H = 48;
@@ -352,6 +363,16 @@ function bodyHeight(
       return Math.min(TABLE_INLINE_ROWS, Math.max(1, block.events.length)) * TIMELINE_ROW_H;
     case 'entity':
       return entityHeight(block, width);
+    case 'report': {
+      const leafWidth = innerWidth(width);
+      const sections = block.sections.map(
+        (section) =>
+          REPORT_SECTION_HEAD_H +
+          (section.summary ? REPORT_SECTION_SUMMARY_H : 0) +
+          section.blocks.reduce((h, leaf) => h + bodyHeight(leaf, leafWidth, { compact, measure }) + REPORT_LEAF_CHROME_H, 0),
+      );
+      return Math.max(TEXT_BLOCK_H, sections.reduce((a, h) => a + h, 0));
+    }
     case 'markdown':
     case 'callout':
       return 48;

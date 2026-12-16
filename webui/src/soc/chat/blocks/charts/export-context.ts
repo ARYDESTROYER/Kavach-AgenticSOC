@@ -61,6 +61,12 @@ export interface ChartControls {
 
 export const ChartControlsContext = React.createContext<ChartControls | null>(null);
 
+/**
+ * Whether a legend counts each series' total (D36). A chat answer's blocks say so
+ * (`AnswerBlocks`); a Dashboards board, which shares this kit, keeps its legend of names.
+ */
+export const ChartLegendTotalsContext = React.createContext(false);
+
 /** Publish the view as currently drawn; it is cleared when the chart unmounts. */
 export function usePublishChartView(block: ChartBlock, hidden: readonly boolean[], zoom: ChartZoomView | null = null): void {
   const ref = React.useContext(ChartViewContext);

@@ -97,6 +97,26 @@ describe('case list', () => {
     expect(link.className).toContain('[&_[data-case-ref=number]]:text-primary');
   });
 
+  it('keeps a numbered row to one line where the list has room, so a long title never outgrows its placeholder (M10)', () => {
+    const block = galleryBlock('open-cases') as Extract<AnswerBlock, { type: 'case_list' }>;
+    show({
+      ...block,
+      items: [
+        { ...block.items[0], case_number: 'CASE-000047', title: 'user:pnair · LP QRadar: impossible travel authentication' },
+        { ...block.items[1], case_number: undefined },
+      ],
+    } as AnswerBlock);
+    const list = screen.getByTestId('block-case-list');
+    // The list is the container the row's one-line rule reads.
+    expect(list.className).toContain('@container/caselist');
+    const [numbered, bare] = within(list).getAllByTestId('case-list-row').map((row) => within(row).getByRole('link'));
+    // From 34rem a numbered row's title is cut at the end; narrower (a phone) it wraps (deviation 15).
+    expect(numbered.className).toContain('@[34rem]/caselist:truncate');
+    expect(numbered.className).toContain('break-words');
+    // Without a number the short id after the title tells rows apart (T14): it always wraps.
+    expect(bare.className).not.toMatch(/truncate/);
+  });
+
   it('loads the hover preview only once a pointer arrives', async () => {
     show(galleryBlock('open-cases'));
     const list = screen.getByTestId('block-case-list');

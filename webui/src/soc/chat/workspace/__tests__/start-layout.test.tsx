@@ -217,14 +217,16 @@ describe('arrivals (A41)', () => {
     expect(view.result.current.layout).toBe('docked');
   });
 
-  it('holds the trust line\'s box while an intent is pending, so a failed one never moves the dock (review C6)', () => {
-    // The wait: the conversation layout, but the docked start's foot, its line unseen.
-    expect(dockFoot({ hero: false, startShown: false, intentPending: true })).toBe('reserve');
-    // The intent failed: the docked start, with the same foot, so the dock stays put.
-    expect(dockFoot({ hero: false, startShown: true, intentPending: false })).toBe('start');
-    // A question landed: the conversation's own foot.
-    expect(dockFoot({ hero: false, startShown: false, intentPending: false })).toBe('conversation');
-    expect(dockFoot({ hero: true, startShown: true, intentPending: false })).toBe('hero');
+  it('keeps one foot for an arrival with an intent, so neither its landing nor its failure moves the dock (review C6)', () => {
+    // The wait, the landed question and the failed intent's docked start share the
+    // conversation's foot: the composer never moves before input (M1 (d)), and the dock
+    // does not move when the docked start appears (A41).
+    expect(dockFoot({ hero: false, startShown: false, afterIntent: true })).toBe('conversation');
+    expect(dockFoot({ hero: false, startShown: true, afterIntent: true })).toBe('conversation');
+    // Without an intent the docked start keeps its trust line under the composer.
+    expect(dockFoot({ hero: false, startShown: true, afterIntent: false })).toBe('start');
+    expect(dockFoot({ hero: false, startShown: false, afterIntent: false })).toBe('conversation');
+    expect(dockFoot({ hero: true, startShown: true, afterIntent: false })).toBe('hero');
   });
 });
 

@@ -56,6 +56,7 @@ import {
   CLIENT_TITLE_MAX,
   clientThreadTitle,
   isPendingThreadRow,
+  PENDING_HOLD_MS,
   type UseChatConversationsOptions,
 } from '../useChatConversations';
 
@@ -1034,6 +1035,54 @@ describe('useChatConversations — live statuses (Round 12, SPEC D13)', () => {
     expect(result.current.conversations.filter((row) => row.id === 'conv-new')).toHaveLength(1);
     act(() => release());
     await settle();
+  });
+
+  it('keeps the temporary row in place from the end of its run until the saved thread is adopted (M1 (d))', async () => {
+    const { result } = await mount();
+    act(() => result.current.startNew());
+    await settle();
+    act(() => putChatActivity(activity({ scope: 'conv:conv-new', conversationId: 'conv-new', title: 'Which hosts talked to 10.0.0.5?' })));
+    let release: () => void = () => undefined;
+    act(() => {
+      release = viewChatActivity('conv:conv-new');
+    });
+    expect(result.current.conversations[0].id).toBe('conv-new');
+    // The run ends on screen: its entry goes a moment before the engine adopts the thread.
+    act(() => clearChatActivity());
+    const held = result.current.conversations[0];
+    expect(held.id).toBe('conv-new');
+    expect(isPendingThreadRow(held)).toBe(true);
+    // Adopted: the saved row takes its place, once.
+    act(() => result.current.conversationPersisted('conv-new', 'Hosts talking to 10.0.0.5'));
+    expect(result.current.conversations[0].id).toBe('conv-new');
+    expect(isPendingThreadRow(result.current.conversations[0])).toBe(false);
+    expect(result.current.conversations.filter((row) => row.id === 'conv-new')).toHaveLength(1);
+    act(() => release());
+    await settle();
+  });
+
+  it('drops a held temporary row that is never adopted after the hold', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { result } = await mount();
+      act(() => result.current.startNew());
+      await settle();
+      act(() => putChatActivity(activity({ scope: 'conv:conv-lost', conversationId: 'conv-lost', title: 'A lost first turn' })));
+      let release: () => void = () => undefined;
+      act(() => {
+        release = viewChatActivity('conv:conv-lost');
+      });
+      act(() => clearChatActivity());
+      expect(result.current.conversations.some((row) => row.id === 'conv-lost')).toBe(true);
+      act(() => {
+        vi.advanceTimersByTime(PENDING_HOLD_MS + 50);
+      });
+      expect(result.current.conversations.some((row) => row.id === 'conv-lost')).toBe(false);
+      expect(result.current.activeSummary).toBeNull();
+      act(() => release());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('cuts a client title at a word boundary, never inside a word (T21)', () => {

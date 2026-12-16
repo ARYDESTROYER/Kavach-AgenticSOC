@@ -192,7 +192,7 @@ const STATIC_DELTA_OWN_LINE = '[&_div:has(>[role=img])]:flex-col [&_div:has(>[ro
  * one tile grows that tile downward and never moves its numeral off its neighbours' line.
  * Selected by what the row holds (the numeral), so KpiTile's markup is free to change.
  */
-export const KPI_NUMERAL_UNDER_LABEL = '[&_div:has(>[data-kpi-numeral])]:mt-1';
+export const KPI_NUMERAL_UNDER_LABEL = '[&_div:has(>[data-kpi-numeral])]:mt-0';
 
 /**
  * A tile with no context line keeps no empty two-line slot under its numeral (that slot

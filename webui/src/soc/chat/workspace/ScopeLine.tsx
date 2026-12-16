@@ -38,7 +38,8 @@ export function ScopeLine({ className }: { className?: string }) {
       onClick={(event) => openScopeEditor(event.currentTarget)}
       aria-label={scopeLineName(words)}
       className={cn(
-        'inline-flex max-w-full min-w-0 items-center gap-1 rounded-sm text-xs text-muted-foreground transition-colors duration-ui hover:text-foreground',
+        // 24px tall (WCAG 2.5.8): it sits right under the title's own 24px target.
+        'inline-flex min-h-6 max-w-full min-w-0 items-center gap-1 rounded-sm text-xs text-muted-foreground transition-colors duration-ui hover:text-foreground',
         focusRing,
         className,
       )}

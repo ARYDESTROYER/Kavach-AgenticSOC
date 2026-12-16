@@ -205,6 +205,9 @@ export function clientThreadTitle(question: string): string {
   return words ? `${words}\u2026` : text.slice(0, CLIENT_TITLE_MAX);
 }
 
+/** How long the new thread's row outlives its run while the engine adopts the saved thread. */
+export const PENDING_HOLD_MS = 1500;
+
 /** Rows made by {@link pendingThreadRow}: a new thread not saved yet (no actions). */
 const PENDING_ROWS = new WeakSet<ChatConversationSummary>();
 
@@ -1145,15 +1148,46 @@ export function useChatConversations(options: UseChatConversationsOptions = {}):
   // The new thread whose first answer is on screen (a New chat whose first turn runs)
   // is the temporary top row and the toolbar's subject (SPEC-chat T21); once it saves
   // it is the selected thread instead. Any other on-screen run keeps no second row.
+  // The on-screen run is matched by its scope, or by its draft scope while `turn.start`
+  // has just renamed it `conv:<id>` and the thread is not adopted yet: else the row left
+  // the rail for that render and came back as the saved thread (M1 (d)).
   const pendingEntry = React.useMemo(
     () =>
       enabled && activeId === null
-        ? (activity.find((entry) => entry.kind === 'workspace' && entry.status === 'running' && viewedScopes.has(entry.scope)) ??
-          null)
+        ? (activity.find(
+            (entry) =>
+              entry.kind === 'workspace' &&
+              entry.status === 'running' &&
+              (viewedScopes.has(entry.scope) || (entry.requestKey !== null && viewedScopes.has(`draft:${entry.requestKey}`))),
+          ) ?? null)
         : null,
     [activeId, activity, enabled, viewedScopes],
   );
-  const pendingRow = React.useMemo(() => (pendingEntry ? pendingThreadRow(pendingEntry) : null), [pendingEntry]);
+  const livePendingRow = React.useMemo(() => (pendingEntry ? pendingThreadRow(pendingEntry) : null), [pendingEntry]);
+  // The run's activity entry ends a moment before the engine adopts the saved thread: the
+  // row is held for that gap (only a run the server named a conversation, at most
+  // PENDING_HOLD_MS), so it does not leave the rail and come back as the saved row, moving
+  // every row under it twice (M1 (d)). A thread that is never adopted loses it after the hold.
+  const heldPendingRef = React.useRef<{ row: ChatConversationSummary; at: number } | null>(null);
+  if (activeId !== null) heldPendingRef.current = null;
+  else if (livePendingRow && pendingEntry?.conversationId) heldPendingRef.current = { row: livePendingRow, at: Date.now() };
+  const heldPending = heldPendingRef.current;
+  // Held only once its run ended (a run still going elsewhere, after New chat, is its own row).
+  const heldRow =
+    !livePendingRow &&
+    activeId === null &&
+    heldPending &&
+    Date.now() - heldPending.at < PENDING_HOLD_MS &&
+    !activity.some((entry) => entry.conversationId === heldPending.row.id && entry.status === 'running')
+      ? heldPending.row
+      : null;
+  const [, dropHeld] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => {
+    if (!heldRow) return undefined;
+    const timer = window.setTimeout(dropHeld, PENDING_HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [heldRow]);
+  const pendingRow = livePendingRow ?? heldRow;
   const shown = React.useMemo(() => {
     const rows = overlayActivity(
       conversations,

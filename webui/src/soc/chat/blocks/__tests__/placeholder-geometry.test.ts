@@ -36,6 +36,10 @@ import {
   TABLE_VIEW_ALL_H,
   TIMELINE_ROW_H,
   TRUNC_NOTE_H,
+  REPORT_LEAF_CHROME_H,
+  REPORT_SECTION_HEAD_H,
+  REPORT_SECTION_SUMMARY_H,
+  TEXT_BLOCK_H,
   fitsBarList,
   kpiColumns,
   legendHeight,
@@ -190,5 +194,27 @@ describe('the renderers read the same constants', () => {
     const view = readFileSync(path.join(dir, 'charts/ChartBlockView.tsx'), 'utf8');
     expect(table).toMatch(/import \{[^}]*TABLE_INLINE_ROWS[^}]*\} from '\.\.\/placeholder-geometry'/);
     expect(view).toMatch(/import \{[^}]*CHART_PLOT_H[^}]*\} from '\.\.\/placeholder-geometry'/);
+  });
+});
+
+describe('a Brief placeholder (typical, outside the claim)', () => {
+  it('reserves its sections and each leaf\'s own body, not one fixed text height (M1 (c))', async () => {
+    const { galleryBlock } = await import('../__fixtures__/gallery');
+    const brief = galleryBlock('shift-brief') as Extract<AnswerBlock, { type: 'report' }>;
+    const width = 768;
+    const leafWidth = width - 2 * 20;
+    const expected = brief.sections.reduce(
+      (h, section) =>
+        h +
+        REPORT_SECTION_HEAD_H +
+        (section.summary ? REPORT_SECTION_SUMMARY_H : 0) +
+        section.blocks.reduce((sum, leaf) => sum + placeholderBodyHeight(leaf, leafWidth) - truncationNoteHeight(leaf) + REPORT_LEAF_CHROME_H, 0),
+      0,
+    );
+    const body = placeholderBodyHeight(brief, width) - truncationNoteHeight(brief);
+    expect(body).toBe(Math.max(TEXT_BLOCK_H, expected));
+    // A Brief of several sections is far taller than the fixed text body part 2 reserved.
+    expect(brief.sections.length).toBeGreaterThan(2);
+    expect(body).toBeGreaterThan(TEXT_BLOCK_H * 3);
   });
 });
