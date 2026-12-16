@@ -500,6 +500,11 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
     (step === 2 && !hasProvider && !hasKeyDraft)
       ? 'Skip for now'
       : 'Continue';
+  // Round 20 (REL): one filled primary action per step. On Data sources the step's own
+  // action is the stepped source flow's (Test connection, Continue, Save source) or, with
+  // no source yet, Add your first source; the footer's forward button is then secondary.
+  const sourcesOwnPrimary =
+    step === 1 && (sourceEditorOpen || (connectors.length > 0 && sources.length === 0));
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-canvas text-foreground">
@@ -708,6 +713,7 @@ export default function Wizard({ onComplete, onExit }: WizardProps) {
                 </Button>
               ) : (
                 <Button
+                  variant={sourcesOwnPrimary ? 'outline' : 'default'}
                   onClick={(event) => requestNavigation({ kind: 'step', step: step + 1 }, event.currentTarget)}
                   disabled={loading || transitionBusy}
                 >
@@ -1139,7 +1145,7 @@ function SourcesStep({
       <StepHeading
         headingRef={headingRef}
         title="Connect the systems you already use"
-        description="Add pull, push, queue, or object-store sources. Agentic SOC normalizes each record into the same internal event model before correlation and triage."
+        description="Add pull, push, queue, or object-store sources. Agentic SOC normalises each record into the same internal event model before correlation and triage."
       />
 
       {demoMode ? (
@@ -1207,7 +1213,8 @@ function SourcesStep({
                 Secrets stay write-only and are never returned to this screen.
               </p>
             </div>
-            <Button onClick={() => setAdding(true)}>
+            {/* Secondary: the step's primary is the footer's Continue, or Add your first source. */}
+            <Button variant="outline" onClick={() => setAdding(true)}>
               <Plus className="h-4 w-4" aria-hidden /> Add source
             </Button>
           </div>

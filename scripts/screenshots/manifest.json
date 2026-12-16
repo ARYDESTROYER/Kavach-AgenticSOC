@@ -1,0 +1,862 @@
+{
+  "schema": 1,
+  "targets": [
+    {
+      "id": "install-01-create-admin",
+      "out": "docs/assets/screenshots/install-01-create-admin.webp",
+      "scene": "fresh",
+      "step": "fresh.create-admin",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": true,
+      "scroll": "panel",
+      "annotate": [
+        {
+          "n": 1,
+          "target": "username"
+        },
+        {
+          "n": 2,
+          "target": "display-name"
+        },
+        {
+          "n": 3,
+          "target": "password"
+        },
+        {
+          "n": 4,
+          "target": "confirm"
+        },
+        {
+          "n": 5,
+          "target": "create"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "README.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-01b-secure-account",
+      "out": "docs/assets/screenshots/install-01b-secure-account.webp",
+      "scene": "fresh",
+      "step": "fresh.secure-account",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": true,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-02a-sign-in-username",
+      "out": "docs/assets/screenshots/install-02a-sign-in-username.webp",
+      "scene": "fresh",
+      "step": "fresh.sign-in-username",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": true,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "username"
+        },
+        {
+          "n": 2,
+          "target": "continue"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-02-sign-in",
+      "out": "docs/assets/screenshots/install-02-sign-in.webp",
+      "scene": "fresh",
+      "step": "fresh.sign-in-password",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": true,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "password"
+        },
+        {
+          "n": 2,
+          "target": "remember"
+        },
+        {
+          "n": 3,
+          "target": "sign-in"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-03-setup-workspace",
+      "out": "docs/assets/screenshots/install-03-setup-workspace.webp",
+      "scene": "fresh",
+      "step": "fresh.setup-workspace",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "live"
+        },
+        {
+          "n": 2,
+          "target": "demo"
+        },
+        {
+          "n": 3,
+          "target": "continue"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "README.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-04a-choose-connector",
+      "out": "docs/assets/screenshots/install-04a-choose-connector.webp",
+      "scene": "fresh",
+      "step": "fresh.choose-connector",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "search"
+        },
+        {
+          "n": 2,
+          "target": "elasticsearch"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md"
+      ]
+    },
+    {
+      "id": "install-04b-connect",
+      "out": "docs/assets/screenshots/install-04b-connect.webp",
+      "scene": "fresh",
+      "step": "fresh.connect",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "height": 1040,
+      "scroll": "connection",
+      "annotate": [
+        {
+          "n": 1,
+          "target": "url"
+        },
+        {
+          "n": 2,
+          "target": "key"
+        },
+        {
+          "n": 3,
+          "target": "ca"
+        },
+        {
+          "n": 4,
+          "target": "index-pattern"
+        },
+        {
+          "n": 5,
+          "target": "test"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-04c-test",
+      "out": "docs/assets/screenshots/install-04c-test.webp",
+      "scene": "fresh",
+      "step": "fresh.test",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "summary"
+        },
+        {
+          "n": 2,
+          "target": "check-c1"
+        },
+        {
+          "n": 3,
+          "target": "check-c2"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-04d-choose-data",
+      "out": "docs/assets/screenshots/install-04d-choose-data.webp",
+      "scene": "fresh",
+      "step": "fresh.choose-data",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "scroll": "choose-data",
+      "annotate": [
+        {
+          "n": 1,
+          "target": "pattern"
+        },
+        {
+          "n": 2,
+          "target": "check-pattern"
+        },
+        {
+          "n": 3,
+          "target": "role"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-04e-review",
+      "out": "docs/assets/screenshots/install-04e-review.webp",
+      "scene": "fresh",
+      "step": "fresh.review",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "save"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md"
+      ]
+    },
+    {
+      "id": "install-04f-source-saved",
+      "out": "docs/assets/screenshots/install-04f-source-saved.webp",
+      "scene": "fresh",
+      "step": "fresh.source-saved",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "row"
+        },
+        {
+          "n": 2,
+          "target": "continue"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-05-setup-ai-runtime",
+      "out": "docs/assets/screenshots/install-05-setup-ai-runtime.webp",
+      "scene": "fresh",
+      "step": "fresh.ai-runtime",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "openai"
+        },
+        {
+          "n": 2,
+          "target": "skip"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-06-setup-review",
+      "out": "docs/assets/screenshots/install-06-setup-review.webp",
+      "scene": "fresh",
+      "step": "fresh.setup-review",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "readiness"
+        },
+        {
+          "n": 2,
+          "target": "launch"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "README.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "install-07-after-launch",
+      "out": "docs/assets/screenshots/install-07-after-launch.webp",
+      "scene": "fresh",
+      "step": "fresh.after-launch",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "sign-in-code-step",
+      "out": "docs/assets/screenshots/sign-in-code-step.webp",
+      "scene": "fresh",
+      "step": "fresh.sign-in-code",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": true,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/getting-started/first-run.md"
+      ]
+    },
+    {
+      "id": "hero-overview-light",
+      "out": "docs/assets/screenshots/hero-overview-light.webp",
+      "scene": "demo",
+      "step": "demo.overview",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "pair": "hero-overview-dark",
+      "used_by": [
+        "INSTALL.md",
+        "README.md",
+        "docs/getting-started/quickstart.md"
+      ]
+    },
+    {
+      "id": "hero-overview-dark",
+      "out": "docs/assets/screenshots/hero-overview-dark.webp",
+      "scene": "demo",
+      "step": "demo.overview",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "pair": "hero-overview-light",
+      "used_by": [
+        "INSTALL.md",
+        "README.md",
+        "docs/getting-started/quickstart.md"
+      ]
+    },
+    {
+      "id": "case-manager",
+      "out": "docs/assets/screenshots/case-manager.webp",
+      "scene": "demo",
+      "step": "demo.case-manager",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md",
+        "docs/getting-started/quickstart.md"
+      ]
+    },
+    {
+      "id": "workspace-chat",
+      "out": "docs/assets/screenshots/workspace-chat.webp",
+      "scene": "demo",
+      "step": "demo.chat",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "sources",
+      "out": "docs/assets/screenshots/sources.webp",
+      "scene": "demo",
+      "step": "demo.sources",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md",
+        "docs/getting-started/quickstart.md"
+      ]
+    },
+    {
+      "id": "dashboards-library",
+      "out": "docs/assets/screenshots/dashboards-library.webp",
+      "scene": "demo",
+      "step": "demo.dashboards",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "runbooks",
+      "out": "docs/assets/screenshots/runbooks.webp",
+      "scene": "demo",
+      "step": "demo.runbooks",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "audit-log",
+      "out": "docs/assets/screenshots/audit-log.webp",
+      "scene": "demo",
+      "step": "demo.audit",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "settings-models",
+      "out": "docs/assets/screenshots/settings-models.webp",
+      "scene": "demo",
+      "step": "demo.settings-models",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "README.md"
+      ]
+    },
+    {
+      "id": "users-rbac",
+      "out": "docs/assets/screenshots/users-rbac.webp",
+      "scene": "demo",
+      "step": "demo.users-rbac",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [
+        {
+          "n": 1,
+          "target": "enforcement"
+        },
+        {
+          "n": 2,
+          "target": "turn-on"
+        }
+      ],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md"
+      ]
+    },
+    {
+      "id": "users-add-user",
+      "out": "docs/assets/screenshots/users-add-user.webp",
+      "scene": "demo",
+      "step": "demo.users-add-user",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md"
+      ]
+    },
+    {
+      "id": "help-center",
+      "out": "docs/assets/screenshots/help-center.webp",
+      "scene": "demo",
+      "step": "demo.help-center",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "INSTALL.md",
+        "README.md",
+        "docs/getting-started/install.md"
+      ]
+    },
+    {
+      "id": "runbook-trials-light",
+      "out": "docs/assets/releases/0.2.1/runbook-trials-light.webp",
+      "scene": "demo",
+      "step": "demo.runbook-trials",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "runbook-trials-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "runbook-trials-dark",
+      "out": "docs/assets/releases/0.2.1/runbook-trials-dark.webp",
+      "scene": "demo",
+      "step": "demo.runbook-trials",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "runbook-trials-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "sign-in-code-light",
+      "out": "docs/assets/releases/0.2.1/sign-in-code-light.webp",
+      "scene": "fresh",
+      "step": "fresh.sign-in-code",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": true,
+      "annotate": [],
+      "allow": [],
+      "pair": "sign-in-code-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "sign-in-code-dark",
+      "out": "docs/assets/releases/0.2.1/sign-in-code-dark.webp",
+      "scene": "fresh",
+      "step": "fresh.sign-in-code",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": true,
+      "annotate": [],
+      "allow": [],
+      "pair": "sign-in-code-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "investigate-logs-light",
+      "out": "docs/assets/releases/0.2.1/investigate-logs-light.webp",
+      "scene": "demo",
+      "step": "demo.investigate-logs",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "investigate-logs-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "investigate-logs-dark",
+      "out": "docs/assets/releases/0.2.1/investigate-logs-dark.webp",
+      "scene": "demo",
+      "step": "demo.investigate-logs",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "investigate-logs-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "visual-summary-light",
+      "out": "docs/assets/releases/0.2.1/visual-summary-light.webp",
+      "scene": "demo",
+      "step": "demo.visual-summary",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "visual-summary-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "visual-summary-dark",
+      "out": "docs/assets/releases/0.2.1/visual-summary-dark.webp",
+      "scene": "demo",
+      "step": "demo.visual-summary",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "visual-summary-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "logs-explorer-light",
+      "out": "docs/assets/releases/0.2.1/logs-explorer-light.webp",
+      "scene": "demo",
+      "step": "demo.logs-explorer",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "logs-explorer-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "logs-explorer-dark",
+      "out": "docs/assets/releases/0.2.1/logs-explorer-dark.webp",
+      "scene": "demo",
+      "step": "demo.logs-explorer",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "logs-explorer-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "event-activity-light",
+      "out": "docs/assets/releases/0.2.1/event-activity-light.webp",
+      "scene": "demo",
+      "step": "demo.event-activity",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "event-activity-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "event-activity-dark",
+      "out": "docs/assets/releases/0.2.1/event-activity-dark.webp",
+      "scene": "demo",
+      "step": "demo.event-activity",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "event-activity-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "source-test-light",
+      "out": "docs/assets/releases/0.2.1/source-test-light.webp",
+      "scene": "demo",
+      "step": "demo.source-test",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "source-test-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "source-test-dark",
+      "out": "docs/assets/releases/0.2.1/source-test-dark.webp",
+      "scene": "demo",
+      "step": "demo.source-test",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "source-test-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "runbook-trial-telemetry-light",
+      "out": "docs/assets/releases/0.2.1/runbook-trial-telemetry-light.webp",
+      "scene": "demo",
+      "step": "demo.runbook-trial-telemetry",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "runbook-trial-telemetry-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "runbook-trial-telemetry-dark",
+      "out": "docs/assets/releases/0.2.1/runbook-trial-telemetry-dark.webp",
+      "scene": "demo",
+      "step": "demo.runbook-trial-telemetry",
+      "viewport": "desktop",
+      "theme": "dark",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "runbook-trial-telemetry-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    }
+  ]
+}

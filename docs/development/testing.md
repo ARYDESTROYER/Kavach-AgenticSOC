@@ -447,6 +447,9 @@ Before promoting `Testing` to Stable:
 
 1. Rebase/merge the intended feature changes into `Testing` and identify the candidate commit.
 2. Run backend, Console, generated-contract, version, strict-docs, and packaging/deployment checks.
+   On `Testing`, before the frozen release preparation, retake every documentation screenshot
+   from the candidate with the screenshot pipeline and commit the images and the run report
+   (see [Documentation screenshots](screenshots.md)); nothing is retaken after promotion.
 3. Resolve every failure on `Testing`; do not patch only the Stable branch, weaken a
    gate, or use `continue-on-error` to manufacture a green candidate.
 4. Promote the accepted source tree to `main` without content changes, then run the

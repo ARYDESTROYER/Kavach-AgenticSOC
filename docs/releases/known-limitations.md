@@ -1431,6 +1431,19 @@ until it is next changed. Give an SSO user custom-role grants on their account a
 their first sign-in. A generic OIDC provider saved with no display name shows its id on its
 sign-in button; give it a display name.
 
+### Single sign-on behind a TLS ingress
+
+The backend builds the single sign-on callback address from the request it receives. In the
+reference Compose stack that request comes from the Web container over plain HTTP, and the
+backend image runs without trusting the Web container's forwarded headers, so behind a TLS
+ingress the callback it sends to the identity provider starts with `http://` although the
+provider editor's **Callback URL** shows the `https://` address. A provider registered with
+the `https://` callback then refuses the sign-in with a redirect URI mismatch. This holds in
+0.2.0 and 0.2.1. To check, open `https://<your host>/api/auth/sso/authorize?provider=<id>` and
+read the `redirect_uri` parameter of the returned `auth_url`: when it starts with
+`http%3A%2F%2F`, SSO cannot complete behind that ingress. Use password sign-in with two-factor
+authentication there, and keep a local administrator account.
+
 ### Two-factor setup screens differ
 
 The optional **Secure your account** step of the first-run setup keeps the Settings card

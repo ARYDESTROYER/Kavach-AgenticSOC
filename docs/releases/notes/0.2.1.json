@@ -9,7 +9,7 @@
   "updates": [
     {
       "id": "0.2.1.2026-12-r19",
-      "date": null,
+      "date": "2026-12-14",
       "title": "Event logs, a Logs explorer, a page for each source and trial telemetry",
       "highlights": [
         {
@@ -162,7 +162,7 @@
     },
     {
       "id": "0.2.1.2026-12-r18",
-      "date": null,
+      "date": "2026-12-09",
       "title": "Investigate your logs from chat and a visual case Summary",
       "highlights": [
         {
@@ -243,7 +243,7 @@
     },
     {
       "id": "0.2.1.2026-12",
-      "date": null,
+      "date": "2026-12-03",
       "title": "Runbook trials and the sign-in code step",
       "highlights": [
         {

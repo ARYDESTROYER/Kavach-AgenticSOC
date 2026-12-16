@@ -72,7 +72,9 @@ What it is not:
 ### Ingest and normalise
 
 - **19 built-in connectors:** 3 pull connectors (Elasticsearch, OpenSearch, Wazuh indexer)
-  and 16 push, queue, object-store and file receivers. See [supported sources](#supported-sources).
+  and 16 push, queue, object-store and file receivers. OpenSearch and the Wazuh indexer can be
+  saved but are not read yet (see [COMPATIBILITY.md](COMPATIBILITY.md)). See
+  [supported sources](#supported-sources).
 - **One canonical schema:** every record becomes an OCSF 1.4 event that keeps its source
   provenance. Per-source field mapping, with a mapping suggestion from a pasted sample.
 - **No skips, no duplicates on pull sources:** a durable cursor per pull source and feed,
@@ -168,7 +170,7 @@ What it is not:
 ## Screenshots
 
 All images are real captures of the Console. The product views show version 0.2.1 (the
-Workspace Chat, Settings and Help Center views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+Workspace Chat and Settings views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
@@ -332,7 +334,7 @@ every client they need; the lean `core` image omits the optional queue and cloud
 
 | Family | Connectors | Mode |
 | --- | --- | --- |
-| SIEM and log stores | Elasticsearch, OpenSearch, Wazuh indexer | Pull, read-only key |
+| SIEM and log stores | Elasticsearch, OpenSearch, Wazuh indexer (OpenSearch and the Wazuh indexer can be saved but are not read yet, see [COMPATIBILITY.md](COMPATIBILITY.md)) | Pull, read-only key |
 | HTTP and listeners | Generic webhook (JSON, NDJSON, CEF, LEEF, GELF, key/value), Splunk HEC-compatible receiver, Syslog (UDP, TCP or TLS; RFC 3164, 5424, 6587) | Push |
 | Queues and streams | Apache Kafka or Redpanda, AWS SQS, AWS Kinesis, Azure Event Hubs, Google Cloud Pub/Sub, RabbitMQ, NATS JetStream, MQTT, Redis Streams | Queue consumer |
 | Object stores and files | AWS S3, Azure Blob Storage, Google Cloud Storage, local file or directory tail | Object or file reader |
@@ -395,11 +397,12 @@ internet access and takes a few minutes.
 > deployment that turns on authentication without setting `TLSOC_AUTH_ADMIN_PASSWORD`
 > seeds this same account, so always set it (see [Installation](#installation)).
 
-Check the API from a second terminal. This is the real output from a demo run of 0.2.0:
+Check the API from a second terminal. This is output from a 0.2.1 backend, shown at the
+documented address:
 
 ```console
 $ curl -s http://127.0.0.1:8088/api/health/live
-{"status":"ok","service":"tlsoc-agentic-triage","version":"0.2.0"}
+{"status":"ok","service":"tlsoc-agentic-triage","version":"0.2.1"}
 ```
 
 The `service` value is a compatibility identifier, not a product name.
@@ -465,15 +468,15 @@ wizard: **Workspace**, **Data sources**, **AI runtime** and **Review & launch**.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below."></a><br>
+      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with numbered callouts on the admin username soc-admin, the display name SOC Administrator, the masked password rated Strong, the masked confirm password and the Create admin and sign in button below them."></a><br>
       <sub><b>1. Create your admin account.</b> At least 12 characters, not the username or a common password.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-03-setup-workspace.webp"><img src="docs/assets/screenshots/install-03-setup-workspace.webp" width="280" alt="Setup wizard first stage, How do you want to start, with two options: Live environment, selected, and Synthetic demo, plus a Continue button."></a><br>
+      <a href="docs/assets/screenshots/install-03-setup-workspace.webp"><img src="docs/assets/screenshots/install-03-setup-workspace.webp" width="280" alt="Setup wizard first stage, How do you want to start, with numbered callouts on its two options, Live environment, selected, and Synthetic demo, and on the Continue button."></a><br>
       <sub><b>2. Choose a workspace.</b> Live environment, or an isolated synthetic demo.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-06-setup-review.webp"><img src="docs/assets/screenshots/install-06-setup-review.webp" width="280" alt="Review and launch stage reading Ready with limited capabilities: the workspace and one data source are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default, above the Launch Agentic SOC button."></a><br>
+      <a href="docs/assets/screenshots/install-06-setup-review.webp"><img src="docs/assets/screenshots/install-06-setup-review.webp" width="280" alt="Review and launch stage reading Ready with limited capabilities, with numbered callouts on the readiness rows (the workspace and one data source, Production SIEM, are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default) and on the Launch Agentic SOC button."></a><br>
       <sub><b>3. Review and launch.</b> A readiness summary before you start. Without a usable provider key, new cases wait for a person.</sub>
     </td>
   </tr>
@@ -508,13 +511,13 @@ else has a working default.
 | Layer | Where it lives | Survives a restart | Examples |
 | --- | --- | --- | --- |
 | Environment secrets | `.env`, which Compose maps from `TLSOC_*` names into the backend | Yes | Database password, JWT secret, model provider keys, enrichment keys, SSO and notification secrets |
-| Runtime secret tier | Backend process memory, set from the setup wizard, **Settings** or a source editor | **No** | A provider key typed during setup, a source's read-only API key, a webhook bearer token or HMAC secret |
+| Runtime secret tier | Backend process memory, set from the setup wizard, **Settings**, the **Add a source** flow or a source's **Configuration** tab | **No** | A provider key typed during setup, a source's read-only API key, a webhook bearer token or HMAC secret |
 | Operator settings | The state store | Yes | Sources and feeds, field mapping, models per role, `AutoClosePolicy`, budgets, automation, enrichment, notifications, users and roles, branding, retention |
 
 > [!WARNING]
 > **In version 0.2, secrets you type in the Console are kept in backend memory only.** A
-> provider key entered in the setup wizard or a source credential saved in a source editor
-> is lost when the backend restarts and must be entered again. Put every secret you need to
+> provider key entered in the setup wizard or a source credential saved in the **Add a source**
+> flow or on a source's **Configuration** tab is lost when the backend restarts and must be entered again. Put every secret you need to
 > keep in `.env`.
 
 References:
