@@ -371,6 +371,11 @@ def _row_view(src: HuntSource, row: Mapping[str, Any]) -> dict[str, Any]:
             "category": text(first("event.category"), 40) or None}
 
 
+def _noun(n: int, one: str) -> str:
+    """``n`` with its noun ("1 candidate", "1,204 candidates")."""
+    return f"{fmt_int(n)} {one if n == 1 else one + 's'}"
+
+
 def _candidate_view(src: HuntSource, cand: hp.Candidate) -> dict[str, Any]:
     out = {"source": text(src.name, 120)}
     out.update({text(k, 80): text(v, 256) for k, v in cand.key.items()})
@@ -674,9 +679,10 @@ class HuntAnalyzeTool(ChatTool):
                                       None if args.record_kind == "any" else args.record_kind)
         read_n = sum(1 for _p, r in reads if r.status == "ok")
         if primitive == "sample":
-            summary = f"{fmt_int(observation['sampled'])} events sampled from {read_n} of {len(plan.sources)} sources"
+            summary = (f"{_noun(observation['sampled'], 'event')} sampled from {read_n} of "
+                       f"{_noun(len(plan.sources), 'source')}")
         else:
-            summary = f"{fmt_int(len(rows))} candidates from {read_n} of {len(plan.sources)} sources"
+            summary = f"{_noun(len(rows), 'candidate')} from {read_n} of {_noun(len(plan.sources), 'source')}"
         summary += f" ({window.label})"
         if basis != "exact":
             summary += "; at least (part of the data did not answer)"
@@ -918,8 +924,8 @@ class RunHuntTool(ChatTool):
             observation["notes"] = ["no candidates means nothing matched in these sources, fields and window, never "
                                     "no threat"]
         read_n = len({r.source_id for _p, r in all_reads if r.status == "ok"})
-        summary = (f"hunt {hunt.id}: {outcome}; {sum(q['candidates_total'] for q in queries)} candidates from "
-                   f"{read_n} of {len(plan.sources)} sources ({window.label})")
+        summary = (f"hunt {hunt.id}: {outcome}; {_noun(sum(q['candidates_total'] for q in queries), 'candidate')} "
+                   f"from {read_n} of {_noun(len(plan.sources), 'source')} ({window.label})")
         return ToolOutcome(
             ok=True, summary=summary, observation=observation, artifacts=artifacts, rows=len(queries),
             basis="exact" if all(q["basis"] == "exact" for q in queries) and queries else None,
@@ -1040,7 +1046,7 @@ class HuntLibraryTool(ChatTool):
                 data={"language": "esql", "query": esql_text(hunts[0], index_pattern=pattern),
                       **({"source_name": text(native.name, 120), "source_id": native.source_id} if native else {})},
                 provenance="code"))
-        summary = f"{len(entries)} hunts" if args.id is None else f"hunt {entries[0]['id']}"
+        summary = _noun(len(entries), "hunt") if args.id is None else f"hunt {entries[0]['id']}"
         return ToolOutcome(ok=True, summary=summary, observation={"hunts": entries}, artifacts=artifacts,
                            rows=len(entries))
 
