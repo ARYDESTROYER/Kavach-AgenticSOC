@@ -20,7 +20,8 @@ import { cn } from '@/lib/cn';
 import type { LogEventRef } from '@/lib/api-log-event';
 import type { NavOpts } from '@/lib/types';
 import type { LogExploreRow } from '@/lib/types-logs';
-import type { HuntEventRef, HuntLead, HuntReportRow, HuntWindow } from '@/lib/types-hunts';
+import type { HuntEntity, HuntEventRef, HuntLead, HuntReportRow, HuntWindow } from '@/lib/types-hunts';
+import { andText, conditionText } from '@/lib/query-text';
 import { ExplainTrigger } from '@/design-system/explain';
 import { useTimeFormat } from '@/soc/appearance';
 import { EventPhoneList } from '@/soc/components/logs/EventPhoneList';
@@ -65,10 +66,26 @@ export interface LeadContext {
 
 const ENTITY_KINDS_FOR_LOGS = new Set(['ip', 'user', 'host', 'domain', 'hash', 'url']);
 
-/** The Logs explorer on the lead's entity over the report's window. */
-export function leadLogsOpts(lead: Pick<HuntLead, 'entity'>, window: HuntWindow): NavOpts | null {
-  const kind = lead.entity.kind === 'network' ? 'ip' : lead.entity.kind;
-  if (!ENTITY_KINDS_FOR_LOGS.has(kind) || !lead.entity.value) return null;
+/** The Logs search keyword of an entity kind (a network is an address range), or null. */
+function logsKind(entity: HuntEntity | null | undefined): string | null {
+  if (!entity?.value || entity.value_truncated) return null;
+  const kind = entity.kind === 'network' ? 'ip' : entity.kind;
+  return ENTITY_KINDS_FOR_LOGS.has(kind) ? kind : null;
+}
+
+/**
+ * The Logs explorer on the lead over the report's window: its entity, and for a first-seen pair
+ * both halves (`@user:"sgupta" AND @ip:"10.20.1.0/24"`), so the link shows the pair's events
+ * rather than every event of the entity that day.
+ */
+export function leadLogsOpts(lead: Pick<HuntLead, 'entity' | 'pair'>, window: HuntWindow): NavOpts | null {
+  const kind = logsKind(lead.entity);
+  if (!kind) return null;
+  const pairKind = logsKind(lead.pair);
+  if (lead.pair && pairKind) {
+    const q = andText([conditionText(`@${kind}`, lead.entity.value), conditionText(`@${pairKind}`, lead.pair.value)]);
+    if (q) return { q, from: window.from, to: window.to };
+  }
   return { logEntity: lead.entity.value, logEntityKind: kind, from: window.from, to: window.to };
 }
 
@@ -82,6 +99,17 @@ function LeadEvents({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [open, setOpen] = React.useState<{ ref: LogEventRef; hint: LogExploreRow | null } | null>(null);
+  // "Show the event" is replaced by the events it reads: focus moves to the first event (or the
+  // list) so the keyboard and a screen reader keep their place.
+  const listRef = React.useRef<HTMLDivElement>(null);
+  const focusOnLoad = React.useRef(false);
+  React.useEffect(() => {
+    if (!rows || !focusOnLoad.current) return;
+    focusOnLoad.current = false;
+    const host = listRef.current;
+    const first = host?.querySelector<HTMLElement>('button, [tabindex="0"]');
+    (first ?? host)?.focus();
+  }, [rows]);
   const refs = lead.event_refs ?? [];
   const sources = new Set(refs.map((r) => r.source_id));
   const total = lead.event_total ?? refs.length;
@@ -101,6 +129,7 @@ function LeadEvents({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
     setError(null);
     try {
       const res = await getHuntReportRows(ctx.runId, { leadKey: lead.lead_key, limit: 5 });
+      focusOnLoad.current = true;
       setRows(res.rows ?? []);
     } catch {
       setError('The events could not be read.');
@@ -113,7 +142,7 @@ function LeadEvents({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
     return (
       <p className="text-sm" data-testid="lead-events-counted">
         <span className="text-foreground">{count}</span>
-        <span className="text-muted-foreground"> counted by the review; Open in Logs shows them.</span>
+        <span className="text-muted-foreground">{` counted by the review; Open in Logs shows ${total === 1 && lead.event_total_basis !== 'at_least' ? 'it' : 'them'}.`}</span>
       </p>
     );
   }
@@ -133,7 +162,13 @@ function LeadEvents({ lead, ctx }: { lead: HuntLead; ctx: LeadContext }) {
   const explore = ok.map((r) => r.row as unknown as LogExploreRow);
   const openRow = (row: LogExploreRow) => setOpen({ ref: { source_id: row.source_id, index: row.index, id: row.id }, hint: row });
   return (
-    <div className="space-y-2" data-testid="lead-events">
+    <div
+      ref={listRef}
+      tabIndex={-1}
+      aria-label={`Events of the lead on ${entityWords(lead.entity, lead.pair)}`}
+      className="space-y-2 focus-visible:outline-none"
+      data-testid="lead-events"
+    >
       {explore.length ? (
         ctx.phone ? (
           <EventPhoneList rows={explore} caption={`Events of the lead on ${entityWords(lead.entity, lead.pair)}`} onOpenEvent={openRow} />

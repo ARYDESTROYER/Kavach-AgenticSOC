@@ -70,7 +70,7 @@ export function MethodBadges({ methods, library }: { methods?: readonly string[]
 }
 
 /** A small Copy button; says Copied for two seconds. */
-export function CopyButton({ text, label, className }: { text: string; label: string; className?: string }) {
+export function CopyButton({ text, label, className, idleText = 'Copy' }: { text: string; label: string; className?: string; idleText?: string }) {
   const [copied, setCopied] = React.useState(false);
   React.useEffect(() => {
     if (!copied) return undefined;
@@ -89,7 +89,7 @@ export function CopyButton({ text, label, className }: { text: string; label: st
       }}
     >
       {copied ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-      {copied ? 'Copied' : 'Copy'}
+      {copied ? 'Copied' : idleText}
     </Button>
   );
 }

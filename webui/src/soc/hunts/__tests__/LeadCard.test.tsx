@@ -7,7 +7,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const { api, grants, toastMock, users } = vi.hoisted(() => ({
+const { api, grants, authState, toastMock, users } = vi.hoisted(() => ({
   api: {
     getHuntReportRows: vi.fn(),
     gradeHuntLead: vi.fn(),
@@ -16,6 +16,7 @@ const { api, grants, toastMock, users } = vi.hoisted(() => ({
     addHuntSuppression: vi.fn(),
   },
   grants: { current: null as Set<string> | null },
+  authState: { current: {} as { authEnabled?: boolean; rbacEnabled?: boolean; role?: string } },
   toastMock: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   users: vi.fn(),
 }));
@@ -27,7 +28,11 @@ vi.mock('@/lib/api-hunts', async (importOriginal) => {
 vi.mock('@/soc/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/auth')>();
   const hasPermission = (resource: string, action: string) => grants.current === null || grants.current.has(`${resource}:${action}`);
-  return { ...actual, useAuth: () => ({ hasPermission }), useOptionalAuth: () => ({ hasPermission, username: 'alice' }) };
+  return {
+    ...actual,
+    useAuth: () => ({ hasPermission, ...authState.current }),
+    useOptionalAuth: () => ({ hasPermission, username: 'alice', ...authState.current }),
+  };
 });
 vi.mock('@/soc/pages/CaseDetail.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/pages/CaseDetail.api')>();
@@ -67,6 +72,7 @@ function renderCard(l: HuntLead, c: Partial<LeadContext> = {}, onChanged = vi.fn
 
 beforeEach(() => {
   grants.current = null;
+  authState.current = {};
   for (const fn of Object.values(api)) fn.mockReset();
   for (const fn of Object.values(toastMock)) fn.mockReset();
   users.mockReset().mockResolvedValue([{ username: 'bob', display_name: 'Bob Lee', active: true }]);
@@ -99,6 +105,19 @@ describe('what the card says', () => {
     expect(leadLogsOpts({ entity: { kind: 'network', value: '10.0.0.0/24', field: 'source.ip' } }, r.window)?.logEntityKind).toBe('ip');
     expect(leadLogsOpts({ entity: { kind: 'value', value: 'x', field: 'process.name' } }, r.window)).toBeNull();
   });
+
+  it('a first-seen pair opens Logs on both halves, not on every event of the entity (X3X-4)', () => {
+    const r = reportSample();
+    const pair = { entity: { kind: 'user', value: 'sgupta', field: 'user.name' }, pair: { kind: 'network', value: '10.20.1.0/24', field: 'source.ip' } };
+    expect(leadLogsOpts(pair, r.window)).toEqual({ q: '@user:"sgupta" AND @ip:"10.20.1.0/24"', from: r.window.from, to: r.window.to });
+    const host = { entity: { kind: 'user', value: 'r.alvarez', field: 'user.name' }, pair: { kind: 'host', value: 'srv-dc03', field: 'host.name' } };
+    expect(leadLogsOpts(host, r.window)?.q).toBe('@user:"r.alvarez" AND @host:"srv-dc03"');
+  });
+
+  it('an aggregate lead of one event says Open in Logs shows it', () => {
+    const { card } = renderCard(lead({ event_refs: [], event_total: 1, event_total_basis: 'exact' }));
+    expect(within(card).getByTestId('lead-events-counted')).toHaveTextContent('1 event counted by the review; Open in Logs shows it.');
+  });
 });
 
 describe('the events', () => {
@@ -110,6 +129,17 @@ describe('the events', () => {
     await within(card).findByTestId('lead-events');
     expect(api.getHuntReportRows).toHaveBeenCalledWith(reportSample().run_id, { leadKey: l.lead_key, limit: 5 });
     expect(api.getHuntReportRows.mock.calls[0][1].leadKey).not.toContain('.');
+  });
+
+  it('focus moves to the events read, never to the page body (X3X-6)', async () => {
+    api.getHuntReportRows.mockResolvedValue(rowsSample());
+    const { card } = renderCard(lead());
+    const show = within(card).getByRole('button', { name: 'Show the event' });
+    show.focus();
+    fireEvent.click(show);
+    const events = await within(card).findByTestId('lead-events');
+    await waitFor(() => expect(events.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
   });
 
   it('says how many it kept when the lead counted more', () => {
@@ -172,6 +202,41 @@ describe('the actions', () => {
     expect(within(card).queryByRole('button', { name: 'Investigate' })).toBeNull();
     expect(within(card).queryByRole('button', { name: 'Mark benign' })).toBeNull();
     expect(within(card).getByRole('group', { name: 'Grade this lead' })).toBeInTheDocument();
+  });
+
+  it('with role-based access off, a tier 1 analyst may grade and promote but not investigate or mark benign (C3R-1)', () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'analyst_tier1' };
+    const { card } = renderCard(lead({ state: 'open', grade: null }));
+    expect(within(card).getByRole('button', { name: 'Promote' })).toBeInTheDocument();
+    expect(within(card).getByRole('group', { name: 'Grade this lead' })).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Investigate' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: 'Mark benign' })).toBeNull();
+  });
+
+  it('with role-based access off, a tier 2 analyst may investigate but not mark benign', () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'analyst_tier2' };
+    const { card } = renderCard(lead({ state: 'open', grade: null }));
+    expect(within(card).getByRole('button', { name: 'Investigate' })).toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Mark benign' })).toBeNull();
+  });
+
+  it('with role-based access off, an auditor gets no action', () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'auditor' };
+    const { card } = renderCard(lead({ state: 'open', grade: null }));
+    expect(within(card).queryByTestId('lead-actions')).toBeNull();
+  });
+
+  it('each dialog gives focus back to the button that opened it (X3X-5)', async () => {
+    const { card } = renderCard(lead({ state: 'open', grade: null }));
+    for (const name of ['Investigate', 'Mark benign']) {
+      const opener = within(card).getByRole('button', { name });
+      opener.focus();
+      fireEvent.click(opener);
+      const dialog = await screen.findByRole('alertdialog');
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+    }
   });
 
   it('a reader sees no action', () => {

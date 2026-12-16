@@ -137,6 +137,17 @@ export interface LeadsTabProps {
   suppressionDays?: number;
   library?: Record<string, string>;
   leadFrame: HuntLeadFrame | null;
+  /** `lead=` of the address: the lead key whose sheet opens once the rows load. */
+  leadKey?: string;
+  /** `run=` of the address: picks that run's lead when the key is on several days. */
+  runId?: string;
+  /** The open sheet's lead (its run and key), or null when it closes: the page writes the address. */
+  onOpenLead?: (lead: { runId: string; leadKey: string } | null) => void;
+}
+
+/** A lead id is `{run_id}.{lead_key}`. */
+export function leadKeyOf(leadId: string): string {
+  return leadId.slice(leadId.lastIndexOf(".") + 1);
 }
 
 function patchRow(
@@ -165,6 +176,9 @@ export function LeadsTab({
   suppressionDays,
   library,
   leadFrame,
+  leadKey,
+  runId,
+  onOpenLead,
 }: LeadsTabProps) {
   const t = useTimeFormat();
   const density = useTableDensity();
@@ -258,7 +272,27 @@ export function LeadsTab({
 
   // The sheet: a row's full lead, read from its report (kept per run).
   const reportCache = React.useRef(new Map<string, HuntReport>());
-  const [openId, setOpenId] = React.useState<string | null>(null);
+  const [openId, setOpenIdState] = React.useState<string | null>(null);
+  // Opening and closing a sheet writes `lead=` (and its `run=`) to the address, so a link opens
+  // the same lead; a key from the address opens its sheet once the rows hold it.
+  const setOpenId = React.useCallback(
+    (id: string | null) => {
+      setOpenIdState(id);
+      const row = id ? (rows ?? []).find((r) => r.lead_id === id) : null;
+      onOpenLead?.(row ? { runId: row.run_id, leadKey: leadKeyOf(row.lead_id) } : null);
+    },
+    [rows, onOpenLead],
+  );
+  const openedFromAddress = React.useRef<string | null>(null);
+  React.useEffect(() => {
+    if (!leadKey || !rows || openedFromAddress.current === `${runId ?? ""}|${leadKey}`) return;
+    const match =
+      (runId ? rows.find((r) => r.lead_id === `${runId}.${leadKey}`) : undefined) ??
+      rows.find((r) => leadKeyOf(r.lead_id) === leadKey);
+    if (!match) return;
+    openedFromAddress.current = `${runId ?? ""}|${leadKey}`;
+    setOpenIdState(match.lead_id);
+  }, [leadKey, runId, rows]);
   const openRow =
     shown.find((r) => r.lead_id === openId) ??
     (rows ?? []).find((r) => r.lead_id === openId) ??
@@ -626,6 +660,10 @@ export function LeadsTable({
         if (GRADE_KEYS[e.key] && gradingOn) {
           e.preventDefault();
           void grade(GRADE_KEYS[e.key], targets());
+        } else if (GRADE_KEYS[e.key] && canGrade && demo) {
+          // In Demo mode a grade key says why nothing changed, as the disabled buttons do.
+          e.preventDefault();
+          setAnnounce(DEMO_DISABLED_REASON);
         }
     }
   };
@@ -917,7 +955,7 @@ function LeadSheet({
             </SheetTitle>
             <SheetDescription>
               {row
-                ? `From the review of ${weekdayDay(row.reviewed_date)}.`
+                ? `From the review of ${weekdayDay(row.reviewed_date)}${report?.zone ? ` (${report.zone})` : ""}.`
                 : ""}
             </SheetDescription>
           </div>

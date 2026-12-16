@@ -20,7 +20,7 @@
  * `hunt.schedule_changed` audit row (HUNT2-R5) for a viewer who may read the audit log.
  */
 import * as React from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { Check, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { api } from "@/lib/api";
@@ -83,6 +83,7 @@ import {
 } from "@/ui/tooltip";
 
 import { explainPlanReads } from "./explain";
+import { useHuntGrants } from "./grants";
 import { CopyButton, Mark, writeErrorText } from "./parts";
 import {
   DEMO_DISABLED_REASON,
@@ -106,6 +107,17 @@ const DAYS: readonly { key: string; label: string; name: string }[] = [
   { key: "sat", label: "Sat", name: "Saturday" },
   { key: "sun", label: "Sun", name: "Sunday" },
 ];
+/**
+ * A day toggle: pressed is the strong state (the primary edge, its tint, full-contrast text and
+ * a check glyph, so it is never colour alone, as the audit log's toggles); a day the review
+ * skips is a quiet outline. In forced colours an outline marks the pressed day.
+ */
+export const DAY_TOGGLE =
+  "inline-flex h-8 items-center gap-1 rounded-md border px-3 text-xs font-medium focus-visible:outline-none " +
+  "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed " +
+  "forced-colors:aria-pressed:outline forced-colors:aria-pressed:outline-2 forced-colors:aria-pressed:outline-offset-1";
+export const DAY_ON = "border-primary bg-primary/10 text-foreground";
+export const DAY_OFF = "border-input bg-card text-muted-foreground hover:bg-muted";
 const WATCH_KINDS: HuntingWatchEntry["kind"][] = [
   "ip",
   "user",
@@ -115,6 +127,12 @@ const WATCH_KINDS: HuntingWatchEntry["kind"][] = [
   "url",
 ];
 const WATCH_MAX = 200;
+/** The lead triage spend bounds, as `HuntingSpend` in `config.py` accepts them (a 422 beyond). */
+export const SPEND_BOUNDS = {
+  per_run_usd: { min: 0, max: 5 },
+  daily_usd: { min: 0, max: 20 },
+  budget_headroom: { min: 0.1, max: 0.9 },
+} as const;
 const SOURCES_MAX = 8;
 
 /** A time earlier than the ingestion delay after midnight is refused (HUNT SPEC 4.1, 4.6). */
@@ -154,6 +172,8 @@ export interface ScheduleTabProps {
   onTurnOff: () => void;
   onRunNow: () => void;
   busy: boolean;
+  /** Why Turn on is unavailable although the viewer manages the review (`grants.ts`). */
+  turnOnBlocked?: string | null;
 }
 
 export function ScheduleTab({
@@ -165,9 +185,11 @@ export function ScheduleTab({
   onTurnOff,
   onRunNow,
   busy,
+  turnOnBlocked = null,
 }: ScheduleTabProps) {
-  const can = usePermission();
-  const canManage = can("hunts", "manage") && !demo;
+  // The grants with the server's role floors while role-based access is off (`grants.ts`).
+  const grants = useHuntGrants();
+  const canManage = grants.manage && !demo;
   const saved = React.useMemo(() => schedule.plan ?? {}, [schedule.plan]);
   const [draft, setDraft] = React.useState<HuntingConfig>(saved);
   const seenRevision = React.useRef(schedule.plan_revision);
@@ -247,7 +269,10 @@ export function ScheduleTab({
 
   return (
     <div className="space-y-4" data-testid="hunt-schedule">
-      <ZoneChangeWarning revision={schedule.plan_revision ?? 0} />
+      <ZoneChangeWarning
+        revision={schedule.plan_revision ?? 0}
+        active={schedule.state === "on" && (grants.manage || grants.run)}
+      />
       <When
         schedule={schedule}
         draft={draft}
@@ -307,7 +332,7 @@ export function ScheduleTab({
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {can("hunts", "run") && can("sources", "read") ? (
+          {grants.run && grants.readSources ? (
             <Button
               type="button"
               variant="outline"
@@ -318,7 +343,7 @@ export function ScheduleTab({
               Run now
             </Button>
           ) : null}
-          {can("hunts", "manage") ? (
+          {grants.manage ? (
             schedule.state === "on" ? (
               <Button
                 type="button"
@@ -334,15 +359,15 @@ export function ScheduleTab({
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={demo || busy || dirty}
-                title={dirty ? "Save the plan first." : undefined}
+                disabled={demo || busy || dirty || Boolean(turnOnBlocked)}
+                title={turnOnBlocked ?? (dirty ? "Save the plan first." : undefined)}
                 onClick={onTurnOn}
               >
                 {schedule.state === "paused" ? "Turn on again" : "Turn on"}
               </Button>
             )
           ) : null}
-          {can("hunts", "manage") ? (
+          {grants.manage ? (
             <Button
               type="button"
               size="sm"
@@ -488,14 +513,15 @@ function When({
             {DAYS.map((d) => {
               const on = days.includes(d.key);
               return (
-                <Button
+                <button
                   key={d.key}
                   type="button"
-                  size="sm"
-                  variant={on ? "secondary" : "outline"}
                   aria-pressed={on}
                   aria-label={d.name}
                   disabled={disabled || (on && days.length === 1)}
+                  title={on && days.length === 1 ? "The review runs on at least one day." : undefined}
+                  className={cn(DAY_TOGGLE, on ? DAY_ON : DAY_OFF)}
+                  data-testid={`hunt-day-${d.key}`}
                   onClick={() =>
                     setSchedule({
                       days: on
@@ -506,8 +532,9 @@ function When({
                     })
                   }
                 >
+                  {on ? <Check className="size-3.5 shrink-0" aria-hidden /> : null}
                   {d.label}
-                </Button>
+                </button>
               );
             })}
           </div>
@@ -769,7 +796,13 @@ function WhatItReads({
           <legend className="text-sm font-medium">Watchlist</legend>
           <p className="text-xs text-muted-foreground">{`Values the indicator sweep looks for every day (${watch.length} of ${WATCH_MAX}).`}</p>
           {watch.map((w, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2">
+            // Below sm each entry stacks (Kind and Remove on one line, then Value and Note at
+            // full width), so a value is never cut to a few characters on a phone.
+            <div
+              key={i}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:flex-wrap"
+              data-testid="hunt-watch-entry"
+            >
               <Select
                 value={w.kind}
                 disabled={disabled}
@@ -785,7 +818,7 @@ function WhatItReads({
                 }
               >
                 <SelectTrigger
-                  className="h-8 w-28"
+                  className="h-8 w-28 sm:order-none"
                   aria-label={`Kind of watchlist entry ${i + 1}`}
                 >
                   <SelectValue />
@@ -803,7 +836,7 @@ function WhatItReads({
                 </SelectContent>
               </Select>
               <Input
-                className="h-8 min-w-0 flex-1 font-mono text-sm"
+                className="order-3 col-span-2 h-8 min-w-0 font-mono text-sm sm:order-none sm:flex-1"
                 aria-label={`Value of watchlist entry ${i + 1}`}
                 value={w.value}
                 disabled={disabled}
@@ -818,7 +851,7 @@ function WhatItReads({
                 }
               />
               <Input
-                className="h-8 min-w-0 flex-1 text-sm"
+                className="order-4 col-span-2 h-8 min-w-0 text-sm sm:order-none sm:flex-1"
                 aria-label={`Note of watchlist entry ${i + 1}`}
                 placeholder="Note"
                 value={w.note ?? ""}
@@ -837,6 +870,7 @@ function WhatItReads({
                 type="button"
                 variant="ghost"
                 size="icon"
+                className="order-2 justify-self-end sm:order-none"
                 aria-label={`Remove watchlist entry ${i + 1}`}
                 disabled={disabled}
                 onClick={() =>
@@ -921,8 +955,8 @@ function Limits({
             <NumberField
               label="Spend per run (lead triage)"
               value={spend?.per_run_usd}
-              min={0}
-              max={100}
+              min={SPEND_BOUNDS.per_run_usd.min}
+              max={SPEND_BOUNDS.per_run_usd.max}
               step="any"
               unit="USD"
               disabled={disabled}
@@ -931,8 +965,8 @@ function Limits({
             <NumberField
               label="Spend a day (lead triage)"
               value={spend?.daily_usd}
-              min={0}
-              max={1000}
+              min={SPEND_BOUNDS.daily_usd.min}
+              max={SPEND_BOUNDS.daily_usd.max}
               step="any"
               unit="USD"
               disabled={disabled}
@@ -941,8 +975,8 @@ function Limits({
             <NumberField
               label="Stop at this share of the AI budget"
               value={spend?.budget_headroom}
-              min={0.1}
-              max={1}
+              min={SPEND_BOUNDS.budget_headroom.min}
+              max={SPEND_BOUNDS.budget_headroom.max}
               step="any"
               disabled={disabled}
               onChange={(v) => patch("spend", { ...spend, budget_headroom: v })}
@@ -1243,18 +1277,42 @@ function OwnerHistory({ schedule }: { schedule: HuntScheduleState }) {
 /* ------------------------------------------------------- the zone change gap -- */
 
 /** The newest plan change's unreviewed span (HUNT2-R5), for a viewer who may read the audit log. */
-function ZoneChangeWarning({ revision }: { revision: number }) {
+/**
+ * The newest zone-change gap read per plan revision in this browser session: the audit list
+ * read is recorded as an audit log view (one row per viewer and filter set per five minutes),
+ * so a revision's warning is read once, not on every visit to the tab.
+ */
+const zoneGapByRevision = new Map<number, { from: string; to: string } | null>();
+
+/** Forget the session's zone-change reads (tests). */
+export function resetZoneGapCache(): void {
+  zoneGapByRevision.clear();
+}
+
+function ZoneChangeWarning({ revision, active }: { revision: number; active: boolean }) {
   const can = usePermission();
   const t = useTimeFormat();
   const [gap, setGap] = React.useState<{ from: string; to: string } | null>(
-    null,
+    () => zoneGapByRevision.get(revision) ?? null,
   );
+  // Only while the review is on (a zone change leaves hours unreviewed only then), and only for
+  // a viewer who may read the audit log.
+  const read = active && can("audit", "view");
   React.useEffect(() => {
-    if (!can("audit", "view")) return undefined;
+    if (!read) {
+      setGap(null);
+      return undefined;
+    }
+    if (zoneGapByRevision.has(revision)) {
+      setGap(zoneGapByRevision.get(revision) ?? null);
+      return undefined;
+    }
     const controller = new AbortController();
     listAuditPage(
       {
-        action: "hunt.schedule_changed",
+        // `event` is the structured action (`hunt.schedule_changed`); `action` would be the
+        // row's action type (`status`), which never matches it.
+        event: "hunt.schedule_changed",
         scope: "all",
         limit: 1,
         order: "desc",
@@ -1274,16 +1332,17 @@ function ZoneChangeWarning({ revision }: { revision: number }) {
         const to =
           typeof input?.unreviewed_to === "string" ? input.unreviewed_to : null;
         // A gap older than two weeks is history, not news.
-        setGap(
+        const next =
           from && to && Date.parse(to) > Date.now() - 14 * 86_400_000
             ? { from, to }
-            : null,
-        );
+            : null;
+        zoneGapByRevision.set(revision, next);
+        setGap(next);
       },
       () => undefined,
     );
     return () => controller.abort();
-  }, [can, revision]);
+  }, [read, revision]);
   if (!gap) return null;
   return (
     <Callout

@@ -4,9 +4,9 @@
  * Demo notice, the page-access explanation, and the `hunts` topic's frames re-reading the page.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const { api, grants, demo, stream } = vi.hoisted(() => ({
+const { api, grants, authState, demo, stream } = vi.hoisted(() => ({
   api: {
     getHuntSchedule: vi.fn(),
     listHuntReports: vi.fn(),
@@ -20,6 +20,8 @@ const { api, grants, demo, stream } = vi.hoisted(() => ({
     previewHuntPlan: vi.fn(),
   },
   grants: { current: null as Set<string> | null },
+  // Sign-in on with role-based access off: the server's role floors apply (HUNT-D23).
+  authState: { current: {} as { authEnabled?: boolean; rbacEnabled?: boolean; role?: string } },
   demo: { active: false },
   stream: { onEvent: null as null | ((ev: { type: string; data: unknown }) => void), topics: [] as string[] },
 }));
@@ -31,7 +33,11 @@ vi.mock('@/lib/api-hunts', async (importOriginal) => {
 vi.mock('@/soc/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/auth')>();
   const hasPermission = (resource: string, action: string) => grants.current === null || grants.current.has(`${resource}:${action}`);
-  return { ...actual, useAuth: () => ({ hasPermission }), useOptionalAuth: () => ({ hasPermission, username: 'alice' }) };
+  return {
+    ...actual,
+    useAuth: () => ({ hasPermission, ...authState.current }),
+    useOptionalAuth: () => ({ hasPermission, username: 'alice', ...authState.current }),
+  };
 });
 vi.mock('@/soc/demo', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/demo')>();
@@ -53,6 +59,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { RouterProvider } from '@/soc/router';
 
 import HuntsPage, { headerState } from '../HuntsPage';
+import { listAllHuntReports } from '../useHunts';
 import { DEMO_SENTENCE, LOAD_ERROR, NEVER_RUN, OFF_BANNER, RUNNING_TOOLTIP, STORE_DOWN } from '../text';
 import {
   leadsSample,
@@ -80,6 +87,7 @@ function renderPage(hash = '#/hunts') {
 
 beforeEach(() => {
   grants.current = null;
+  authState.current = {};
   demo.active = false;
   for (const fn of Object.values(api)) fn.mockReset();
   api.getHuntLibrary.mockResolvedValue(librarySample());
@@ -251,5 +259,126 @@ describe('the tabs and the live frames (6.2, 4.9.1)', () => {
     const first = reportSample().leads?.[0];
     act(() => stream.onEvent?.({ type: 'hunt.lead', data: { lead_id: first?.lead_id, state: 'graded', grade: 'useful', case_id: null } }));
     await waitFor(() => expect(states[0]).toHaveTextContent('Useful'));
+  });
+});
+
+describe('the role floors while role-based access is off (HUNT-D23, C3R-1)', () => {
+  it('a tier 1 analyst gets Run now but never the set-up or Turn on actions', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'analyst_tier1' };
+    api.getHuntSchedule.mockResolvedValue(neverOnSchedule());
+    renderPage();
+    await screen.findByTestId('hunt-state-chip');
+    expect(screen.queryByRole('button', { name: 'Set up the review' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
+  });
+
+  it('a tier 1 analyst may run the review; an auditor may not', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'analyst_tier1' };
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Run now' })).toBeInTheDocument();
+  });
+
+  it('an auditor sees the chip and no action', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'auditor' };
+    renderPage();
+    await screen.findByTestId('hunt-state-chip');
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+  });
+
+  it('with role-based access on, the grants alone decide', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: true, role: 'analyst_tier1' };
+    api.getHuntSchedule.mockResolvedValue(neverOnSchedule());
+    renderPage();
+    expect(await screen.findByRole('button', { name: 'Set up the review' })).toBeInTheDocument();
+  });
+});
+
+describe('the never-enabled state on the Schedule tab (X3X-2)', () => {
+  it('the title row offers Turn on, which opens the enable dialog', async () => {
+    api.getHuntSchedule.mockResolvedValue(neverOnSchedule());
+    renderPage('#/hunts?tab=schedule');
+    const turnOn = await screen.findByTestId('hunt-header-turn-on');
+    expect(turnOn).toHaveTextContent('Turn on');
+    expect(screen.queryByRole('button', { name: 'Set up the review' })).toBeNull();
+    fireEvent.click(turnOn);
+    expect(await screen.findByTestId('hunt-enable-dialog')).toBeInTheDocument();
+  });
+
+  it('on any other tab it is still Set up the review, which opens the Schedule tab', async () => {
+    api.getHuntSchedule.mockResolvedValue(neverOnSchedule());
+    renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up the review' }));
+    await waitFor(() => expect(window.location.hash).toContain('tab=schedule'));
+  });
+});
+
+describe('Turn on needs sources:read beside hunts:manage (C3R-5)', () => {
+  it('the title row keeps Turn on focusable with its reason and opens nothing', async () => {
+    grants.current = new Set(['hunts:read', 'hunts:manage', 'hunts:run']);
+    api.getHuntSchedule.mockResolvedValue({ ...neverOnSchedule(), enabled_at: '2026-12-01T06:00:00Z' });
+    renderPage();
+    const turnOn = await screen.findByTestId('hunt-header-turn-on');
+    expect(turnOn).toHaveAttribute('aria-disabled', 'true');
+    expect(turnOn).toHaveAttribute('aria-describedby', 'hunt-turn-on-tip');
+    fireEvent.click(turnOn);
+    expect(screen.queryByTestId('hunt-enable-dialog')).toBeNull();
+  });
+});
+
+describe('focus returns to the control that opened the enable dialog (X3X-5)', () => {
+  it("the Schedule tab's Turn on gets focus back on Escape", async () => {
+    api.getHuntSchedule.mockResolvedValue({ ...neverOnSchedule(), enabled_at: '2026-12-01T06:00:00Z' });
+    renderPage('#/hunts?tab=schedule');
+    const bar = await screen.findByTestId('hunt-schedule-actions');
+    const bottom = within(bar).getByRole('button', { name: 'Turn on' });
+    bottom.focus();
+    fireEvent.click(bottom);
+    const dialog = await screen.findByTestId('hunt-enable-dialog');
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('hunt-enable-dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(bottom));
+  });
+});
+
+describe('a lead in the address on the Leads tab (X3X-7)', () => {
+  it('lead= opens that lead\'s sheet once the rows load, and closing it clears the address', async () => {
+    const row = leadsSample().items![0];
+    const key = row.lead_id.slice(row.lead_id.lastIndexOf('.') + 1);
+    renderPage(`#/hunts?tab=leads&lead=${key}`);
+    expect(await screen.findByTestId('hunt-lead-sheet')).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByTestId('hunt-lead-sheet'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByTestId('hunt-lead-sheet')).toBeNull());
+    await waitFor(() => expect(window.location.hash).not.toContain('lead='));
+  });
+
+  it('opening a lead writes its run and key to the address', async () => {
+    const row = leadsSample().items![0];
+    const key = row.lead_id.slice(row.lead_id.lastIndexOf('.') + 1);
+    renderPage('#/hunts?tab=leads');
+    const rows = await screen.findAllByTestId('hunt-lead-row');
+    const first = rows.find((r) => (r.getAttribute('aria-label') ?? '').startsWith('User rmenon')) ?? rows[0];
+    fireEvent.click(first.querySelectorAll('td')[2] ?? first);
+    await waitFor(() => expect(window.location.hash).toContain(`lead=${key}`));
+    expect(window.location.hash).toContain(`run=${row.run_id}`);
+  });
+});
+
+describe('the day list reads every page of the index (C3R-4)', () => {
+  it('follows next from the day after it and drops repeated runs', async () => {
+    const all = reportsSample().items!;
+    api.listHuntReports
+      .mockResolvedValueOnce({ items: all.slice(0, 3), next: all[2].reviewed_date })
+      .mockResolvedValueOnce({ items: all.slice(2), next: null });
+    const out = await listAllHuntReports();
+    expect(out.map((r) => r.run_id)).toEqual(all.map((r) => r.run_id));
+    expect(api.listHuntReports).toHaveBeenNthCalledWith(1, { limit: 100, before: null }, undefined);
+    const day = new Date(`${all[2].reviewed_date}T00:00:00Z`);
+    day.setUTCDate(day.getUTCDate() + 1);
+    expect(api.listHuntReports).toHaveBeenNthCalledWith(2, { limit: 100, before: day.toISOString().slice(0, 10) }, undefined);
+  });
+
+  it('a linked run that the list does not hold opens that run, never the newest', async () => {
+    renderPage('#/hunts?run=hunt-000000000000');
+    await waitFor(() => expect(api.getHuntReport).toHaveBeenCalledWith('hunt-000000000000', expect.anything()));
   });
 });

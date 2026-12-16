@@ -142,6 +142,8 @@ describe('keyboard (6.6)', () => {
     const sheet = await screen.findByTestId('hunt-lead-sheet');
     expect(within(sheet).getByRole('heading', { name: `Lead on ${rows()[1].entity.value}` })).toBeInTheDocument();
     await within(sheet).findByTestId('lead-state');
+    // The reviewed date names its zone, as the report title does (X3X-13).
+    expect(sheet).toHaveTextContent('From the review of Tuesday 15 Dec 2026 (UTC).');
     expect(api.getHuntReport).toHaveBeenCalledWith(reportSample().run_id, expect.anything());
     fireEvent.keyDown(document.activeElement ?? sheet, { key: 'Escape' });
     await waitFor(() => expect(screen.queryByTestId('hunt-lead-sheet')).toBeNull());
@@ -160,6 +162,8 @@ describe('keyboard (6.6)', () => {
     act(() => list[0].focus());
     fireEvent.keyDown(list[0], { key: '1' });
     expect(api.gradeHuntLead).not.toHaveBeenCalled();
+    // The key says why nothing changed, as the disabled buttons' titles do (X3X-13).
+    await waitFor(() => expect(screen.getByTestId('hunt-leads-live')).toHaveTextContent('Demo mode: these reports cannot be changed.'));
   });
 
   it('a reader cannot grade: no keys, no grade buttons', async () => {
@@ -238,6 +242,6 @@ describe('suppressions (at the manage floor)', () => {
     const panel = await screen.findByTestId('hunt-suppressions');
     await within(panel).findByText('rmenon');
     expect(within(panel).queryByRole('button', { name: 'Remove' })).toBeNull();
-    expect(panel).toHaveTextContent('First seen, until 12 Jan 2027');
+    expect(panel).toHaveTextContent('First-seen pairs, until 12 Jan 2027');
   });
 });

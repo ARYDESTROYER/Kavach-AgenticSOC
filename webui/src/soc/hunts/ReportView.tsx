@@ -248,7 +248,7 @@ function ReportBody({
           {cost !== null ? <Meta label="Cost">{`$${cost.toFixed(2)}`}</Meta> : null}
           {typeof report.history_days === 'number' ? <Meta label="History">{plural(report.history_days, 'day')}</Meta> : null}
           {/* The review reads only records whose feed declares the Events role (R20-D4). */}
-          <Meta label="Records">{recordKindFilterWord('event')}</Meta>
+          <span className="text-muted-foreground" data-testid="hunt-report-records">{`Records: ${recordKindFilterWord('event')}`}</span>
         </p>
         {flags.length ? (
           <p className="text-sm text-warning-text" data-testid="hunt-report-flags">
@@ -367,6 +367,11 @@ function Hypothesis({ slot }: { slot: HuntSlotResult }) {
   );
 }
 
+/** A slot's line when its request has no single line in the Logs language. */
+export const QUERY_LINES: Record<number, string> = {
+  1: 'Watchlist and case indicators in every role field',
+};
+
 function Slots({ report, names, library }: { report: HuntReport; names: Record<string, string>; library?: Record<string, string> }) {
   const navigate = useNavigateOptional();
   const slots = report.slots ?? [];
@@ -396,12 +401,22 @@ function Slots({ report, names, library }: { report: HuntReport; names: Record<s
               <Hypothesis slot={slot} />
               {queries.map((q) => {
                 const grammar = q.grammar && q.grammar.includes(':') ? q.grammar : null;
+                // The line shown: the query in the Logs language, else what the request looks for
+                // (the indicator sweep's request has no single Logs line).
+                const line = q.grammar || QUERY_LINES[q.slot] || null;
                 return (
                   <div key={`${q.slot}-${q.source_id}`} className="space-y-1 rounded-md bg-muted/40 p-2 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs text-muted-foreground">Query on {names[q.source_id] ?? q.source_id}</span>
-                      <span className="flex items-center gap-1">
-                        {q.text ? <CopyButton text={q.text} label={`Copy the query on ${names[q.source_id] ?? q.source_id}`} /> : null}
+                      <span className="flex flex-wrap items-center gap-1">
+                        {q.truncated ? <span className="text-xs text-muted-foreground">Shortened, the full request is in the audit log.</span> : null}
+                        {q.text ? (
+                          <CopyButton
+                            text={q.text}
+                            label={`Copy the request on ${names[q.source_id] ?? q.source_id}`}
+                            idleText="Copy the request"
+                          />
+                        ) : null}
                         {grammar ? (
                           <Button
                             type="button"
@@ -416,12 +431,15 @@ function Slots({ report, names, library }: { report: HuntReport; names: Record<s
                         ) : null}
                       </span>
                     </div>
-                    {q.grammar ? <p className="break-words font-mono text-xs text-foreground">{q.grammar}</p> : null}
+                    {line ? (
+                      <p className={cn('break-words text-xs text-foreground', q.grammar ? 'font-mono' : null)} data-testid="hunt-query-line">
+                        {line}
+                      </p>
+                    ) : null}
                     {q.text ? (
                       <details>
                         <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground">Show the request</summary>
                         <pre className="mt-1 max-h-48 overflow-auto whitespace-pre-wrap break-all font-mono text-xs text-foreground">{q.text}</pre>
-                        {q.truncated ? <p className="text-xs text-muted-foreground">Shortened; the full request is in the audit log.</p> : null}
                       </details>
                     ) : null}
                     {(q.reads ?? 1) > 1 ? (

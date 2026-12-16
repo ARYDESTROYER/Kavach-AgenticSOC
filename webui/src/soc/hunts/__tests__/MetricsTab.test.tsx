@@ -21,12 +21,12 @@ import { explainPrecision } from '../explain';
 import { MetricsTab, leadsPerDayRows, precisionText } from '../MetricsTab';
 import { metricsSample, refused, reportsSample } from './fixtures';
 
-function renderTab(metrics: HuntMetrics | Error) {
+function renderTab(metrics: HuntMetrics | Error, phone = false) {
   if (metrics instanceof Error) api.getHuntMetrics.mockRejectedValue(metrics);
   else api.getHuntMetrics.mockResolvedValue(metrics);
   return render(
     <TooltipProvider>
-      <MetricsTab reports={reportsSample().items ?? []} />
+      <MetricsTab reports={reportsSample().items ?? []} phone={phone} />
     </TooltipProvider>,
   );
 }
@@ -82,6 +82,24 @@ describe('the rest of the tab', () => {
     expect(rows.length).toBe(items.length - 1);
     expect(rows[0].date < rows[rows.length - 1].date).toBe(true);
     for (const r of rows) expect(r.seen + r.fresh).toBe(r.leads);
+  });
+
+  it('Seen before is drawn in the chart kit grey (3:1 against the panel), legend and bars alike (X3X-11)', async () => {
+    renderTab(metricsSample());
+    const panel = await screen.findByTestId('hunt-leads-per-day');
+    expect(within(panel).getByText('Seen before').querySelector('span') ?? panel.querySelector('.bg-chart-8')).not.toBeNull();
+    expect(panel.querySelector('.bg-chart-8')).not.toBeNull();
+    expect(panel.innerHTML).not.toContain('muted-foreground/35');
+  });
+
+  it('on a phone By method is a list of rows, not a sideways table (X3X-15)', async () => {
+    renderTab(metricsSample(), true);
+    const methods = await screen.findByTestId('hunt-metrics-methods');
+    expect(within(methods).queryByRole('table')).toBeNull();
+    const list = within(methods).getByTestId('hunt-metrics-methods-list');
+    const first = metricsSample().by_method?.[0];
+    expect(list).toHaveTextContent(`${first?.runs ?? 0} run`);
+    expect(within(list).getAllByTestId('hunt-method-figures')[0]).toHaveTextContent('graded');
   });
 
   it('the chart has a table of its figures for screen readers', async () => {

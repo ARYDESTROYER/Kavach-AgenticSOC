@@ -7,11 +7,13 @@
  * the zone-change warning from the audit row (HUNT2-R5).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const { api, grants, sources, audit, navigate } = vi.hoisted(() => ({
+const { api, grants, authState, sources, audit, navigate } = vi.hoisted(() => ({
   api: { previewHuntPlan: vi.fn(), saveHuntPlan: vi.fn(), getHuntLibrary: vi.fn() },
   grants: { current: null as Set<string> | null },
+  // Sign-in on with role-based access off: the server's role floors apply (HUNT-D23).
+  authState: { current: {} as { authEnabled?: boolean; rbacEnabled?: boolean; role?: string } },
   sources: vi.fn(),
   audit: vi.fn(),
   navigate: vi.fn(),
@@ -32,7 +34,11 @@ vi.mock('@/lib/api-audit', async (importOriginal) => {
 vi.mock('@/soc/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/auth')>();
   const hasPermission = (resource: string, action: string) => grants.current === null || grants.current.has(`${resource}:${action}`);
-  return { ...actual, useAuth: () => ({ hasPermission }), useOptionalAuth: () => ({ hasPermission, username: 'alice' }) };
+  return {
+    ...actual,
+    useAuth: () => ({ hasPermission, ...authState.current }),
+    useOptionalAuth: () => ({ hasPermission, username: 'alice', ...authState.current }),
+  };
 });
 vi.mock('@/soc/router', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/router')>();
@@ -42,7 +48,7 @@ vi.mock('@/soc/router', async (importOriginal) => {
 import type { HuntScheduleState } from '@/lib/types-hunts';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import { ScheduleTab, planDiff, timeProblem } from '../ScheduleTab';
+import { DAY_ON, SPEND_BOUNDS, ScheduleTab, planDiff, resetZoneGapCache, timeProblem } from '../ScheduleTab';
 import { REVISION_CONFLICT } from '../text';
 import { librarySample, previewSample, refused, scheduleSample } from './fixtures';
 
@@ -72,6 +78,8 @@ function renderTab(schedule: HuntScheduleState, props: Partial<React.ComponentPr
 
 beforeEach(() => {
   grants.current = null;
+  authState.current = {};
+  resetZoneGapCache();
   for (const fn of [...Object.values(api), sources, audit, navigate]) fn.mockReset();
   api.previewHuntPlan.mockResolvedValue(previewSample());
   api.getHuntLibrary.mockResolvedValue(librarySample());
@@ -117,6 +125,26 @@ describe('When', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('a pressed day is drawn as the strong state, a skipped day as the quiet one', async () => {
+    const s = realSchedule();
+    s.plan = { ...s.plan, schedule: { ...s.plan?.schedule, days: ['mon', 'wed', 'thu', 'fri', 'sun'] } };
+    renderTab(s);
+    const tue = await screen.findByTestId('hunt-day-tue');
+    const mon = screen.getByTestId('hunt-day-mon');
+    expect(mon).toHaveAttribute('aria-pressed', 'true');
+    expect(tue).toHaveAttribute('aria-pressed', 'false');
+    // The class follows aria-pressed: the pressed day has the primary edge, tint and a check glyph.
+    for (const cls of DAY_ON.split(' ')) {
+      expect(mon).toHaveClass(cls);
+      expect(tue).not.toHaveClass(cls);
+    }
+    expect(mon.querySelector('svg')).not.toBeNull();
+    expect(tue.querySelector('svg')).toBeNull();
+    fireEvent.click(tue);
+    expect(tue).toHaveAttribute('aria-pressed', 'true');
+    expect(tue).toHaveClass('bg-primary/10');
   });
 
   it('a viewer reads the days as words', async () => {
@@ -165,6 +193,15 @@ describe('What it reads', () => {
     expect(within(off).getByRole('switch')).toBeDisabled();
   });
 
+  it('a watchlist entry stacks on a phone: the value and note take the full width', async () => {
+    renderTab(realSchedule());
+    const list = await screen.findByTestId('hunt-watchlist');
+    const entry = within(list).getAllByTestId('hunt-watch-entry')[0];
+    expect(entry).toHaveClass('grid', 'sm:flex');
+    expect(within(entry).getByLabelText('Value of watchlist entry 1')).toHaveClass('col-span-2');
+    expect(within(entry).getByLabelText('Note of watchlist entry 1')).toHaveClass('col-span-2');
+  });
+
   it('the watchlist counts its entries against 200', async () => {
     renderTab(realSchedule());
     const list = await screen.findByTestId('hunt-watchlist');
@@ -176,6 +213,26 @@ describe('What it reads', () => {
 });
 
 describe('Limits and expected reads', () => {
+  it('the spend limits allow only what the server accepts (HuntingSpend)', async () => {
+    expect(SPEND_BOUNDS).toEqual({
+      per_run_usd: { min: 0, max: 5 },
+      daily_usd: { min: 0, max: 20 },
+      budget_headroom: { min: 0.1, max: 0.9 },
+    });
+    const s = realSchedule({ cost_withheld: false });
+    s.plan = { ...s.plan, spend: { per_run_usd: 0.5, daily_usd: 1, budget_headroom: 0.8 } };
+    renderTab(s);
+    await screen.findByTestId('hunt-schedule-limits');
+    setNumber('Spend per run (lead triage)', '10');
+    setNumber('Spend a day (lead triage)', '50');
+    setNumber('Stop at this share of the AI budget', '0.95');
+    // The committed (clamped) values, as the spinbuttons announce them.
+    expect(screen.getByLabelText('Spend per run (lead triage)')).toHaveAttribute('aria-valuenow', '5');
+    expect(screen.getByLabelText('Spend a day (lead triage)')).toHaveAttribute('aria-valuenow', '20');
+    expect(screen.getByLabelText('Stop at this share of the AI budget')).toHaveAttribute('aria-valuenow', '0.9');
+    expect(screen.getByLabelText('Stop at this share of the AI budget')).toHaveAttribute('aria-valuemax', '0.9');
+  });
+
   it('the spend limits show only when the answer carries them', async () => {
     renderTab(realSchedule({ cost_withheld: true }));
     const limits = await screen.findByTestId('hunt-schedule-limits');
@@ -277,7 +334,24 @@ describe('the zone change warning (HUNT2-R5)', () => {
     const gap = await screen.findByTestId('hunt-zone-gap');
     expect(gap).toHaveTextContent("The last change of the review's time zone leaves");
     expect(gap).toHaveTextContent('unreviewed. Run the review once now to cover it.');
-    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ action: 'hunt.schedule_changed', limit: 1 }), expect.anything());
+    // `event` is the structured action; `action` is the row's action type and never matches it.
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ event: 'hunt.schedule_changed', limit: 1 }), expect.anything());
+    expect(audit.mock.calls[0][0]).not.toHaveProperty('action');
+  });
+
+  it('is not read while the review is off (a zone change leaves nothing unreviewed then)', async () => {
+    renderTab(realSchedule({ state: 'off', next_fire: null }));
+    await screen.findByTestId('hunt-schedule');
+    expect(audit).not.toHaveBeenCalled();
+  });
+
+  it('is read once per plan revision in a session (each read is an audit log view)', async () => {
+    renderTab(realSchedule());
+    await waitFor(() => expect(audit).toHaveBeenCalledTimes(1));
+    cleanup();
+    renderTab(realSchedule());
+    await screen.findByTestId('hunt-schedule');
+    expect(audit).toHaveBeenCalledTimes(1);
   });
 
   it('is not read without the audit permission', async () => {
@@ -285,5 +359,43 @@ describe('the zone change warning (HUNT2-R5)', () => {
     renderTab(realSchedule());
     await screen.findByTestId('hunt-schedule');
     expect(audit).not.toHaveBeenCalled();
+  });
+});
+
+describe('the role floors while role-based access is off (HUNT-D23)', () => {
+  it('a tier 1 analyst can run the review but not change, turn on or save it', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'analyst_tier1' };
+    renderTab(realSchedule({ state: 'off', next_fire: null }));
+    await screen.findByTestId('hunt-schedule');
+    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByLabelText('Time (24 hour, HH:MM)')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Run now' })).toBeEnabled();
+  });
+
+  it('an auditor has neither Run now nor the manage actions', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'auditor' };
+    renderTab(realSchedule({ state: 'off', next_fire: null }));
+    await screen.findByTestId('hunt-schedule');
+    expect(screen.queryByRole('button', { name: 'Run now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Turn on' })).toBeNull();
+  });
+
+  it('a SOC manager keeps every action; with role-based access on the grants alone decide', async () => {
+    authState.current = { authEnabled: true, rbacEnabled: false, role: 'soc_manager' };
+    renderTab(realSchedule({ state: 'off', next_fire: null }));
+    expect(await screen.findByRole('button', { name: 'Turn on' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeInTheDocument();
+    cleanup();
+    authState.current = { authEnabled: true, rbacEnabled: true, role: 'analyst_tier1' };
+    renderTab(realSchedule({ state: 'off', next_fire: null }));
+    expect(await screen.findByRole('button', { name: 'Turn on' })).toBeEnabled();
+  });
+
+  it('Turn on says why it is off for a manager without sources:read', async () => {
+    renderTab(realSchedule({ state: 'off', next_fire: null }), { turnOnBlocked: 'Turning the review on also needs permission to read sources.' });
+    const turnOn = await screen.findByRole('button', { name: 'Turn on' });
+    expect(turnOn).toBeDisabled();
+    expect(turnOn).toHaveAttribute('title', 'Turning the review on also needs permission to read sources.');
   });
 });

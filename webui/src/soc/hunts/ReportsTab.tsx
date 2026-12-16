@@ -77,7 +77,9 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
   const t = useTimeFormat();
   const rows = React.useMemo(() => dayRows(reports, schedule?.days ?? []), [reports, schedule?.days]);
   const zone = reports[0]?.zone ?? scheduleZone(schedule);
-  const selectedRun = runId && reports.some((r) => r.run_id === runId) ? runId : reports[0]?.run_id;
+  // A linked run (Jobs, the Inbox, the Standup, the audit log) opens that run, also when the day
+  // list does not hold it: its report shows, or "This report is no longer kept", never another.
+  const selectedRun = runId || reports[0]?.run_id;
   const [missedKey, setMissedKey] = React.useState<string | null>(null);
   const missed = missedKey ? rows.find((r) => r.key === missedKey && r.kind === 'missed') : undefined;
 

@@ -333,11 +333,14 @@ export const SLOT_NAMES: Record<string, string> = {
   '7': 'Lead triage',
 };
 
-/** The method label of a slot or a lead method (`random`, `first_seen`, a library hunt id). */
+/**
+ * The method label of a slot or a lead method (`random`, `first_seen`, a library hunt id): the
+ * same words as `SLOT_NAMES`, so one method has one name on every tab.
+ */
 export const METHOD_WORDS: Record<string, string> = {
-  indicators: 'Indicator sweep',
-  first_seen: 'First seen',
-  rare: 'Rare value',
+  indicators: SLOT_NAMES['1'],
+  first_seen: SLOT_NAMES['2'],
+  rare: SLOT_NAMES['3'],
   random: 'Random review',
   library: 'Library hunt',
   lead_triage: 'Lead triage',
@@ -355,8 +358,8 @@ export function methodFamily(method: string): HuntMethodFamily {
 
 export const FAMILY_WORDS: Record<HuntMethodFamily, string> = {
   indicators: 'Indicator sweep',
-  first_seen: 'First seen',
-  rare: 'Rare value',
+  first_seen: SLOT_NAMES['2'],
+  rare: SLOT_NAMES['3'],
   random: 'Random review',
   library: 'Library hunts',
 };

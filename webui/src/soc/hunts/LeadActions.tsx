@@ -35,7 +35,6 @@ import {
   listPickableUsers,
   type PickableUser,
 } from "@/soc/pages/CaseDetail.api";
-import { usePermission } from "@/soc/pages/PageAccess";
 import { useNavigateOptional } from "@/soc/router";
 import { Button } from "@/ui/button";
 import { Checkbox } from "@/ui/checkbox";
@@ -57,6 +56,7 @@ import {
   SelectValue,
 } from "@/ui/select";
 
+import { useHuntGrants } from "./grants";
 import { entityWords, writeErrorText } from "./parts";
 import {
   DEMO_DISABLED_REASON,
@@ -105,18 +105,18 @@ export interface LeadActionsProps {
 
 const ME = "__me__";
 
-/** The grants each action needs (HUNT SPEC 4.3, 4.5). */
+/**
+ * The grants each action needs (HUNT SPEC 4.3, 4.5), with the server's role floors while
+ * role-based access is off (`grants.ts`).
+ */
 export function useLeadGrants() {
-  const can = usePermission();
+  const g = useHuntGrants();
   return {
-    grade: can("hunts", "run"),
-    promote: can("hunts", "run") && can("cases", "write"),
-    investigate:
-      can("hunts", "run") &&
-      can("cases", "write") &&
-      can("cases", "reinvestigate"),
-    assignOthers: can("cases", "assign"),
-    suppress: can("hunts", "manage"),
+    grade: g.run,
+    promote: g.run && g.can("cases", "write"),
+    investigate: g.investigate,
+    assignOthers: g.can("cases", "assign"),
+    suppress: g.manage,
   };
 }
 
@@ -136,7 +136,18 @@ export function LeadActions({
   const [dialog, setDialog] = React.useState<
     "promote" | "investigate" | "benign" | null
   >(null);
-  const returnRef = React.useRef<HTMLButtonElement>(null);
+  // Focus returns to the control that opened a dialog: the phone menu's trigger, else the
+  // dialog's own button (Promote, Investigate or Mark benign).
+  const menuRef = React.useRef<HTMLButtonElement>(null);
+  const promoteRef = React.useRef<HTMLButtonElement>(null);
+  const investigateRef = React.useRef<HTMLButtonElement>(null);
+  const benignRef = React.useRef<HTMLButtonElement>(null);
+  const actionRefs: Record<string, React.RefObject<HTMLButtonElement>> = {
+    promote: promoteRef,
+    investigate: investigateRef,
+    benign: benignRef,
+  };
+  const returnTo = (key: string) => (compact ? menuRef : actionRefs[key]);
   const promoted = lead.state === "promoted";
   const subject = entityWords(lead.entity, lead.pair);
   const disabledReason = demo ? DEMO_DISABLED_REASON : undefined;
@@ -195,7 +206,7 @@ export function LeadActions({
         subject={subject}
         canAssign={grants.assignOthers}
         me={auth?.username ?? ""}
-        returnFocusRef={returnRef}
+        returnFocusRef={returnTo("promote")}
         onDone={(caseId, caseNumber, policyMatched) => {
           onChanged?.({
             lead_id: lead.lead_id,
@@ -220,7 +231,7 @@ export function LeadActions({
         onOpenChange={(o) => setDialog(o ? "investigate" : null)}
         lead={lead}
         subject={subject}
-        returnFocusRef={returnRef}
+        returnFocusRef={returnTo("investigate")}
         onDone={(caseId) => {
           onChanged?.({
             lead_id: lead.lead_id,
@@ -243,7 +254,7 @@ export function LeadActions({
         onOpenChange={(o) => setDialog(o ? "benign" : null)}
         lead={lead}
         defaultDays={suppressionDays}
-        returnFocusRef={returnRef}
+        returnFocusRef={returnTo("benign")}
         onDone={(until) =>
           onChanged?.({
             lead_id: lead.lead_id,
@@ -261,7 +272,7 @@ export function LeadActions({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              ref={returnRef}
+              ref={menuRef}
               type="button"
               variant="outline"
               size="sm"
@@ -325,10 +336,10 @@ export function LeadActions({
     >
       {items
         .filter((i) => i.show)
-        .map((i, n) => (
+        .map((i) => (
           <Button
             key={i.key}
-            ref={n === 0 ? returnRef : undefined}
+            ref={actionRefs[i.key]}
             type="button"
             size="sm"
             variant={i.key === "promote" ? "default" : "outline"}

@@ -18,7 +18,9 @@ sends a log value outside Agentic SOC; it calls an AI model only when
 
 Open **Triage → Workspace → Hunts**. The address is
 `#/hunts?tab=reports|leads|schedule|metrics`, with `run=<run id>` for one report and
-`lead=<lead key>` for one lead.
+`lead=<lead key>` for one lead (on the Reports tab, the lead's card in that report; on the
+Leads tab, the lead's sheet when the lead is in the dates shown). A link to a report that is no
+longer listed opens that report, or says it is no longer kept, never another one.
 
 ## What it reads, and when
 
@@ -84,12 +86,18 @@ The title row shows the review's state and one main action:
 
 | State | Chip | Action |
 |---|---|---|
-| Off, never turned on | Off | **Set up the review** (or "Ask a SOC manager to turn it on.") |
+| Off, never turned on | Off | **Set up the review** (or "Ask a SOC manager to turn it on."); on the Schedule tab, **Turn on** |
 | Off | Off | **Turn on** |
 | On | On · next run Thu 06:00 (Europe/London) | **Run now** |
 | Running | Running · Rare values, 3 of 7 | **Run now**, disabled ("A daily event review is running.") |
 | Paused | Paused | **Turn on again** |
 | Demo | Demo | none |
+
+The page offers only what you may do. While role-based access is off, the server lets Super
+admins and SOC managers change and turn on the review, those two and analysts and responders
+run it, grade and promote, and Super admins, SOC managers and tier 2 analysts investigate a
+lead; the page follows the same rule. **Turn on** also needs permission to read sources, and
+says so when you lack it. Closing a dialog returns focus to the button that opened it.
 
 ### Reports
 
@@ -105,9 +113,12 @@ The chosen report shows:
 - **Sources**: one chip per source with the feeds read, or why it was not read.
 - **Leads**: the lead cards (below).
 - **Methods**: one row per method with its hypothesis (Actor, Behaviour, Location, Evidence),
-  its outcome and sentence, reads and leads, and the query sent to each source with **Copy**,
-  **Open in Logs** and **Show the request**. When a method read a source more than once, the
-  row says so; every read's query is in the audit log.
+  its outcome and sentence, reads and leads, and the query sent to each source: a line in the
+  Logs query language (or, for the indicator sweep, what it looks for), **Copy the request**
+  (the request as sent), **Open in Logs** and **Show the request**. A request too long to keep
+  whole says "Shortened, the full request is in the audit log." beside the button. When a
+  method read a source more than once, the row says so; every read's query is in the audit
+  log.
 - **Random review**: the strata sampled, with counts, how many were sampled and how often the
   expected fields were filled; then the telemetry findings.
 - **Download**: **Download NDJSON** or **Download CSV** in the report's `⋯` menu (the report,
@@ -124,8 +135,9 @@ than its list keeps, a row says how many more are in that day's report.
 The table is one tab stop: Up and Down (or j and k) move between leads, Space selects, Enter
 opens the lead sheet, Escape closes it and returns focus to the row. The grading keys **1**
 (Useful), **2** (Benign) and **3** (Not enough information) work only while focus is in the
-table, and the page announces what they did ("Graded 3 leads Useful."). The selection bar has
-the same grades as buttons. Holders of `hunts:manage` see the **Suppressions** list below the
+table, and the page announces what they did ("Graded 3 leads Useful."); in Demo Mode they
+announce why nothing changed. The selection bar has the same grades as buttons. Opening a
+lead writes its `run=` and `lead=` to the address, so the link opens the same sheet. Holders of `hunts:manage` see the **Suppressions** list below the
 table.
 
 ### Schedule
@@ -154,8 +166,10 @@ table.
   **Reload**.
 
 After a change of time zone while the review is on, the tab warns, for a viewer who can read
-the audit log, which hours the change leaves unreviewed: "Run the review once now to cover
-it."
+the audit log and run or change the review, which hours the change leaves unreviewed: "Run
+the review once now to cover it." The warning comes from the change's audit record, so
+reading it is recorded as a view of the audit log (once per plan change in a browser
+session).
 
 ### Metrics
 
@@ -258,7 +272,10 @@ them from their source, and each read is written to the audit log first. An even
 the one event sheet. Without `sources:read` you see counts and entity values only: "You can
 see counts and entity values. Ask for permission to read sources to see the events." Events
 that have left their source read "These events are no longer in SIEM." (for a push source,
-"no longer in its newest 500").
+"no longer in its newest 500"). A first-seen pair counted without its events kept is opened
+with **Open in Logs** on both halves of the pair (for example `@user:"sgupta" AND
+@ip:"10.20.1.0/24"`), so Logs shows the pair's events rather than every event of the user
+that day.
 
 Each run marks three of its leads, chosen by a hash nobody controls, as the **review sample**.
 Lead precision is measured from those, so a person's choice of which leads to grade cannot
@@ -422,5 +439,6 @@ The Demo shows seven reports, one for each of the seven days before the Demo sta
 computed by the real review over the Demo's **Elasticsearch (ECS logs)** source with owner
 "Demo", at no cost. They are read-only: every write is refused ("Demo Mode is on. These
 reports are computed from the Demo events and cannot be changed."), and the Metrics tab shows
-seeded **Demo figures**. Turning on, Run now and lead triage are not available in Demo Mode.
+**Demo figures**: the seven reports' runs, leads and per-run figures, with graded sample leads
+seeded before them so precision shows. Turning on, Run now and lead triage are not available in Demo Mode.
 The first visit computes the seven reports, which takes a few seconds.

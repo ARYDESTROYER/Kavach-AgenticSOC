@@ -13,7 +13,7 @@ import { getHuntMetrics } from '@/lib/api-hunts';
 import { cn } from '@/lib/cn';
 import { fmtNumber } from '@/lib/format';
 import type { HuntMethodMetrics, HuntMetrics, HuntReportSummary } from '@/lib/types-hunts';
-import { Panel } from '@/design-system';
+import { ListRow, ListRows, Panel } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
 import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
 import { KpiStrip } from '@/soc/components/KpiStrip';
@@ -47,9 +47,11 @@ function percentiles(p: { median?: number | null; p95?: number | null } | null |
 export interface MetricsTabProps {
   reports: HuntReportSummary[];
   library?: Record<string, string>;
+  /** The phone layout: By method as a list of rows, not a sideways-scrolling table. */
+  phone?: boolean;
 }
 
-export function MetricsTab({ reports, library }: MetricsTabProps) {
+export function MetricsTab({ reports, library, phone = false }: MetricsTabProps) {
   const [metrics, setMetrics] = React.useState<HuntMetrics | null>(null);
   const [error, setError] = React.useState<unknown>(null);
   const [nonce, setNonce] = React.useState(0);
@@ -124,6 +126,28 @@ export function MetricsTab({ reports, library }: MetricsTabProps) {
       <LeadsPerDay reports={reports} />
 
       <Panel title="By method" caption="precision from graded sample leads only" padding="none" data-testid="hunt-metrics-methods">
+        {phone ? (
+          <ListRows aria-label="By method" data-testid="hunt-metrics-methods-list">
+            {(metrics.by_method ?? []).map((m) => (
+              <ListRow
+                key={m.method}
+                title={methodWord(m.method, library)}
+                description={
+                  // The row's line wraps here (it would truncate): every figure stays readable.
+                  <span className="whitespace-normal" data-testid="hunt-method-figures">
+                    {`${plural(m.runs ?? 0, 'run')}, ${plural(m.leads ?? 0, 'lead')} (${fmtNumber(m.new_leads ?? 0)} new), ${fmtNumber(m.graded_sample ?? 0)} graded (${fmtNumber(m.useful ?? 0)} useful, ${fmtNumber(m.benign ?? 0)} benign), ${fmtNumber(m.promoted ?? 0)} promoted`}
+                  </span>
+                }
+                className="items-start"
+                meta={
+                  <ExplainTrigger explanation={explainPrecision(m)}>
+                    <span>{typeof m.precision === 'number' ? pct(m.precision) : `${m.graded_sample ?? 0} of ${PRECISION_MIN_GRADED} graded`}</span>
+                  </ExplainTrigger>
+                }
+              />
+            ))}
+          </ListRows>
+        ) : (
         <div className="overflow-x-auto">
           <Table className="text-sm">
             <TableHeader>
@@ -163,6 +187,7 @@ export function MetricsTab({ reports, library }: MetricsTabProps) {
             </TableBody>
           </Table>
         </div>
+        )}
       </Panel>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -257,7 +282,9 @@ function LeadsPerDay({ reports }: { reports: HuntReportSummary[] }) {
             <YAxis allowDecimals={false} width={32} tickLine={false} axisLine={false} tick={{ fill: 'hsl(var(--muted-foreground))', fontSize: 11 }} />
             <Tooltip content={<LeadsTooltip />} cursor={{ fill: 'hsl(var(--muted) / 0.4)' }} />
             <Bar dataKey="fresh" name="New" stackId="leads" fill={token('primary')} isAnimationActive={false} />
-            <Bar dataKey="seen" name="Seen before" stackId="leads" fill={token('muted-foreground', 0.35)} radius={[2, 2, 0, 0]} isAnimationActive={false} />
+            {/* The chart kit's "Other" grey (chart-8): at least 3:1 against the panel in both
+                themes (WCAG 1.4.11), where a tinted muted grey was not. */}
+            <Bar dataKey="seen" name="Seen before" stackId="leads" fill={token('chart-8')} radius={[2, 2, 0, 0]} isAnimationActive={false} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -266,7 +293,7 @@ function LeadsPerDay({ reports }: { reports: HuntReportSummary[] }) {
           <span className="inline-block size-2.5 rounded-sm bg-primary" /> New
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="inline-block size-2.5 rounded-sm bg-muted-foreground/35" /> Seen before
+          <span className="inline-block size-2.5 rounded-sm bg-chart-8" /> Seen before
         </span>
       </p>
       <table className="sr-only">

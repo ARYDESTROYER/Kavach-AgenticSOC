@@ -59,7 +59,8 @@ describe('the report header', () => {
     const article = screen.getByTestId('hunt-report');
     expect(article).toHaveTextContent('Reads11 of 60');
     expect(article).toHaveTextContent('History13 days');
-    expect(article).toHaveTextContent('RecordsEvents');
+    // One phrase, not a label beside a value that reads "Records Events".
+    expect(screen.getByTestId('hunt-report-records')).toHaveTextContent(/^Records: Events$/);
   });
 
   it('shows the cost only when the answer carries it', async () => {
@@ -141,7 +142,21 @@ describe('the scope, the leads and the methods', () => {
     );
     fireEvent.click(within(slots[1]).getByRole('button', { name: 'Open in Logs' }));
     expect(navigate).toHaveBeenCalledWith('logs', expect.objectContaining({ q: 'event.category:authentication AND event.outcome:success' }));
-    expect(within(slots[1]).getByRole('button', { name: 'Copy the query on Elasticsearch (ECS logs)' })).toBeInTheDocument();
+    // The button says what it copies: the request (the native Query DSL), not the line shown.
+    expect(within(slots[1]).getByRole('button', { name: 'Copy the request on Elasticsearch (ECS logs)' })).toHaveTextContent('Copy the request');
+  });
+
+  it('the indicator sweep shows a line for its query, and a shortened request says so beside Copy', async () => {
+    const r = reportSample();
+    const first = (r.queries ?? []).find((q) => q.slot === 1);
+    expect(first).toBeTruthy();
+    renderReport({ ...r, queries: (r.queries ?? []).map((q) => (q.slot === 1 ? { ...q, grammar: null, truncated: true } : q)) });
+    const slots = await screen.findAllByTestId('hunt-slot');
+    const sweep = slots[0];
+    expect(within(sweep).getByTestId('hunt-query-line')).toHaveTextContent('Watchlist and case indicators in every role field');
+    // The note is outside the collapsed request, beside the button.
+    const note = within(sweep).getByText('Shortened, the full request is in the audit log.');
+    expect(note.closest('details')).toBeNull();
   });
 
   it('the outcome sentences of every state (6.5) and lead triage', () => {

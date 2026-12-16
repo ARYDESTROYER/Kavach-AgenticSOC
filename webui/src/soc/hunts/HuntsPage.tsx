@@ -5,12 +5,17 @@
  *
  * The title row (Round 16: no header band) carries the state chip and one primary action:
  *
- *   off, never on   "Off"                                   Set up the review (Schedule)
+ *   off, never on   "Off"                                   Set up the review (Schedule); on the
+ *                                                           Schedule tab, Turn on (the enable dialog)
  *   off             "Off"                                   Turn on (the enable dialog)
  *   on              "On · next run {weekday} {time} ({zone})" Run now
  *   running         "Running · {slot}, {k} of {n}"           Run now, disabled ("A daily event review is running.")
  *   paused          "Paused"                                Turn on again (the enable dialog)
  *   Demo            "Demo"                                  none
+ *
+ * Every action follows the server's grants and, while role-based access is off, its role floors
+ * (`grants.ts`); Turn on also needs `sources:read`, and says so when it is missing. Focus returns
+ * to the control that opened the enable dialog.
  *
  * Then the page's banners (Demo, off with reports, paused, the first run, a running review with
  * its progress) and four tabs (Left and Right, Home and End move between them). The `hunts`
@@ -29,7 +34,7 @@ import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { useDemo } from '@/soc/demo';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
-import { PageAccess, usePermission } from '@/soc/pages/PageAccess';
+import { PageAccess } from '@/soc/pages/PageAccess';
 import { useNavigateOptional, useRoute } from '@/soc/router';
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
@@ -38,6 +43,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
 
 import { EnableDialog } from './EnableDialog';
+import { TURN_ON_NEEDS_SOURCES, useHuntGrants } from './grants';
 import { LeadsTab } from './LeadsTab';
 import { MetricsTab } from './MetricsTab';
 import { Mark, writeErrorText } from './parts';
@@ -96,7 +102,7 @@ function HuntsView() {
   const opts = route.page === 'hunts' ? route.opts : undefined;
   const tab = tabFromWord(opts?.tab);
   const navigate = useNavigateOptional();
-  const can = usePermission();
+  const grants = useHuntGrants();
   const demo = useDemo().active;
   const phone = useMediaQuery(PHONE_QUERY);
   const data = useHuntsData();
@@ -104,6 +110,14 @@ function HuntsView() {
   const [enableOpen, setEnableOpen] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
   const actionRef = React.useRef<HTMLButtonElement>(null);
+  // Where focus returns when the enable dialog closes: the control that opened it (the title
+  // row's action or the Schedule tab's Turn on), else the title row's action.
+  const openerRef = React.useRef<HTMLElement | null>(null);
+  const openEnable = React.useCallback(() => {
+    const active = typeof document !== 'undefined' ? document.activeElement : null;
+    openerRef.current = active instanceof HTMLElement && active !== document.body ? active : actionRef.current;
+    setEnableOpen(true);
+  }, []);
   const [library, setLibrary] = React.useState<Record<string, string>>({});
   React.useEffect(() => {
     const controller = new AbortController();
@@ -117,9 +131,12 @@ function HuntsView() {
   }, []);
 
   const state = headerState(schedule, demo);
-  const canManage = can('hunts', 'manage');
-  const canRun = can('hunts', 'run') && can('sources', 'read');
-  const canReadSources = can('sources', 'read');
+  // The server's grants with its role floors while role-based access is off (`grants.ts`).
+  const canManage = grants.manage;
+  const canRun = grants.run && grants.readSources;
+  const canReadSources = grants.readSources;
+  // Turning the review on needs `sources:read` beside `hunts:manage` (the enable route).
+  const turnOnBlocked = canReadSources ? null : TURN_ON_NEEDS_SOURCES;
 
   const goTab = (next: HuntTab) => navigate('hunts', { ...(next === 'reports' ? {} : { tab: next }), ...(opts?.run ? { run: opts.run } : {}) });
 
@@ -149,43 +166,40 @@ function HuntsView() {
   };
 
   let primary: React.ReactNode = null;
-  if (state.action === 'setup' && canManage) {
+  // Never on, on any tab but Schedule: "Set up the review" opens the Schedule tab. On the
+  // Schedule tab itself the action is the one it leads to, Turn on (the enable dialog).
+  const action = state.action === 'setup' && tab === 'schedule' ? 'turn_on' : state.action;
+  if (action === 'setup' && canManage) {
     primary = (
       <Button ref={actionRef} type="button" onClick={() => goTab('schedule')}>
         Set up the review
       </Button>
     );
-  } else if ((state.action === 'turn_on' || state.action === 'turn_on_again') && canManage) {
+  } else if ((action === 'turn_on' || action === 'turn_on_again') && canManage) {
     primary = (
-      <Button ref={actionRef} type="button" onClick={() => setEnableOpen(true)}>
-        {state.action === 'turn_on' ? 'Turn on' : 'Turn on again'}
-      </Button>
+      <ReasonButton
+        buttonRef={actionRef}
+        reason={turnOnBlocked}
+        tipId="hunt-turn-on-tip"
+        onClick={openEnable}
+        data-testid="hunt-header-turn-on"
+      >
+        {action === 'turn_on' ? 'Turn on' : 'Turn on again'}
+      </ReasonButton>
     );
-  } else if (state.action === 'run_now' && canRun) {
+  } else if (action === 'run_now' && canRun) {
     // While a review runs the button stays focusable (aria-disabled), so its reason, in the
     // shared tooltip, is reachable by keyboard too.
-    const button = (
-      <Button
-        ref={actionRef}
-        type="button"
-        onClick={() => (state.running ? undefined : void runNow())}
+    primary = (
+      <ReasonButton
+        buttonRef={actionRef}
+        reason={state.running ? RUNNING_TOOLTIP : null}
+        tipId="hunt-running-tip"
+        onClick={() => void runNow()}
         disabled={busy}
-        aria-disabled={state.running || undefined}
-        aria-describedby={state.running ? 'hunt-running-tip' : undefined}
-        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       >
         Run now
-      </Button>
-    );
-    primary = state.running ? (
-      <TooltipProvider delayDuration={150}>
-        <Tooltip>
-          <TooltipTrigger asChild>{button}</TooltipTrigger>
-          <TooltipContent id="hunt-running-tip">{RUNNING_TOOLTIP}</TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    ) : (
-      button
+      </ReasonButton>
     );
   }
 
@@ -269,6 +283,11 @@ function HuntsView() {
                 suppressionDays={schedule.plan?.suppression_default_days}
                 library={library}
                 leadFrame={data.leadFrame}
+                leadKey={opts?.lead}
+                runId={opts?.run}
+                onOpenLead={(lead) =>
+                  navigate('hunts', lead ? { tab: 'leads', run: lead.runId, lead: lead.leadKey } : { tab: 'leads' })
+                }
               />
             ) : null}
           </TabsContent>
@@ -280,17 +299,18 @@ function HuntsView() {
                 busy={busy}
                 onSaved={data.setSchedule}
                 onReload={data.reload}
-                onTurnOn={() => setEnableOpen(true)}
+                onTurnOn={openEnable}
+                turnOnBlocked={turnOnBlocked}
                 onTurnOff={() => void turnOff()}
                 onRunNow={() => void runNow()}
               />
             ) : null}
           </TabsContent>
           <TabsContent value="metrics" className="mt-5">
-            {tab === 'metrics' ? <MetricsTab reports={reports} library={library} /> : null}
+            {tab === 'metrics' ? <MetricsTab reports={reports} library={library} phone={phone} /> : null}
           </TabsContent>
         </Tabs>
-        <EnableDialog open={enableOpen} onOpenChange={setEnableOpen} schedule={schedule} onEnabled={data.setSchedule} returnFocusRef={actionRef} />
+        <EnableDialog open={enableOpen} onOpenChange={setEnableOpen} schedule={schedule} onEnabled={data.setSchedule} returnFocusRef={openerRef} fallbackFocusRef={actionRef} />
       </>
     );
   }
@@ -303,6 +323,52 @@ function HuntsView() {
         {body}
       </div>
     </PageContainer>
+  );
+}
+
+/**
+ * A title-row action that may be unavailable for a reason: it stays focusable (aria-disabled)
+ * and the reason is its tooltip, so a keyboard reaches it too.
+ */
+function ReasonButton({
+  buttonRef,
+  reason,
+  tipId,
+  onClick,
+  disabled,
+  children,
+  ...rest
+}: {
+  buttonRef: React.Ref<HTMLButtonElement>;
+  reason: string | null;
+  tipId: string;
+  onClick: () => void;
+  disabled?: boolean;
+  children: React.ReactNode;
+  'data-testid'?: string;
+}) {
+  const button = (
+    <Button
+      ref={buttonRef}
+      type="button"
+      onClick={() => (reason ? undefined : onClick())}
+      disabled={disabled}
+      aria-disabled={reason ? true : undefined}
+      aria-describedby={reason ? tipId : undefined}
+      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+      {...rest}
+    >
+      {children}
+    </Button>
+  );
+  if (!reason) return button;
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>{button}</TooltipTrigger>
+        <TooltipContent id={tipId}>{reason}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
 

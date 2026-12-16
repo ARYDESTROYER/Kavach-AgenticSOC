@@ -19,11 +19,11 @@ import { enableHuntSchedule, runHuntNow } from '@/lib/api-hunts';
 import { firstFire } from '@/lib/hunt-zone';
 import type { HuntScheduleState } from '@/lib/types-hunts';
 import { useTimeFormat } from '@/soc/appearance';
-import { usePermission } from '@/soc/pages/PageAccess';
 import { useNavigateOptional } from '@/soc/router';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/ui/dialog';
 
+import { useHuntGrants } from './grants';
 import { Mark, writeErrorText } from './parts';
 import { joinWords, plural, scheduleZone, weekdayDay } from './text';
 
@@ -41,8 +41,10 @@ export interface EnableDialogProps {
   onOpenChange: (open: boolean) => void;
   schedule: HuntScheduleState;
   onEnabled: (next: HuntScheduleState) => void;
-  /** Where focus returns when the dialog closes. */
+  /** Where focus returns when the dialog closes: the control that opened it. */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  /** Where focus returns when that control is gone (Turn on became Turn off). */
+  fallbackFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 /** The enable dialog's description (6.4), for the dialog and its test. */
@@ -65,9 +67,10 @@ export function enableSentence(schedule: HuntScheduleState, now: number = Date.n
   );
 }
 
-export function EnableDialog({ open, onOpenChange, schedule, onEnabled, returnFocusRef }: EnableDialogProps) {
+export function EnableDialog({ open, onOpenChange, schedule, onEnabled, returnFocusRef, fallbackFocusRef }: EnableDialogProps) {
   const t = useTimeFormat();
-  const can = usePermission();
+  const grants = useHuntGrants();
+  const can = grants.can;
   const navigate = useNavigateOptional();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -146,7 +149,8 @@ export function EnableDialog({ open, onOpenChange, schedule, onEnabled, returnFo
         className="max-w-xl"
         data-testid="hunt-enable-dialog"
         onCloseAutoFocus={(event) => {
-          const target = returnFocusRef?.current;
+          const opener = returnFocusRef?.current;
+          const target = opener?.isConnected ? opener : fallbackFocusRef?.current;
           if (target?.isConnected) {
             event.preventDefault();
             target.focus();
@@ -218,7 +222,7 @@ export function EnableDialog({ open, onOpenChange, schedule, onEnabled, returnFo
           {blocked ? <p className="text-muted-foreground" data-testid="hunt-enable-blocked">{blocked}</p> : null}
         </div>
         <DialogFooter className="gap-2 sm:justify-between">
-          {can('hunts', 'run') && can('sources', 'read') ? (
+          {grants.run && grants.readSources ? (
             <Button
               type="button"
               variant="outline"

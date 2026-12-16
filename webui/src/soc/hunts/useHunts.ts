@@ -41,6 +41,39 @@ export interface HuntsData {
 /** While a run is active and the stream is not live, the schedule is read this often. */
 export const RUNNING_POLL_MS = 15_000;
 
+/** At most this many pages of 100 (the index keeps at most 200 reports over 90 days). */
+const REPORT_PAGES = 3;
+
+function dayAfter(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Every report the index lists (the last 90 days, at most 200), newest first: the day list
+ * follows `next`. The route pages by reviewed date (`before` is exclusive), so a page that ends
+ * part way through a date is continued from the day after it and repeated runs are dropped.
+ */
+export async function listAllHuntReports(signal?: AbortSignal): Promise<HuntReportSummary[]> {
+  const out: HuntReportSummary[] = [];
+  const seen = new Set<string>();
+  let before: string | null = null;
+  for (let page = 0; page < REPORT_PAGES; page += 1) {
+    const res = await listHuntReports({ limit: 100, before }, signal);
+    let added = 0;
+    for (const item of res.items ?? []) {
+      if (seen.has(item.run_id)) continue;
+      seen.add(item.run_id);
+      out.push(item);
+      added += 1;
+    }
+    if (!res.next || !added) break;
+    before = dayAfter(res.next);
+  }
+  return out;
+}
+
 export function useHuntsData(): HuntsData {
   const [schedule, setSchedule] = React.useState<HuntScheduleState | null>(null);
   const [scheduleError, setScheduleError] = React.useState<unknown>(null);
@@ -68,10 +101,10 @@ export function useHuntsData(): HuntsData {
         setScheduleLoading(false);
       },
     );
-    listHuntReports({ limit: 100 }, controller.signal).then(
-      (page) => {
+    listAllHuntReports(controller.signal).then(
+      (items) => {
         if (controller.signal.aborted) return;
-        setReports(page.items ?? []);
+        setReports(items);
         setReportsError(null);
       },
       (e: unknown) => {
