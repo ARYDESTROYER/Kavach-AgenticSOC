@@ -35,7 +35,22 @@ Two more lines from part 2 step B, if REL wants them:
   and View events. Findings name the events they cite on each source. Reading all sources is off
   by default: switch it on in Settings, Advanced, Investigator log access, after comparing it with
   your analysts' classifications.
-- **Screenshots** (Demo, 1440 x 900, in `shots/LOGS-p2/` of the round's scratch folder):
+- **Screenshots** (Demo, 1440 x 900). After the part 2 review fixes, take them from
+  `shots/LOGS-final/` of the round's scratch folder, which replaces the `shots/LOGS-p2/` figures
+  below wherever both exist: `reads-light-1440.png` and `reads-dark-1440.png` (Cited only on
+  the Elasticsearch row of the fan-out), `reads-explain-light-1440.png` (the read count's
+  Explain), `reads-details-light-1440.png` (a row's details with the counts by kind explained),
+  `findings-light-1440.png` (the KQL reproduce query), `cites-evidence-light-1440.png` ("1 is
+  on another source"), `view-events-sheet-light-1440.png` ("Event, ECS event logs feed"),
+  `v1-reads-light-1440.png` and `v1-reads-dark-1440.png` (a seeded run: "1 read · IBM QRadar
+  SIEM · last 24 hours", "at least 7 records"), `norun-light-1440.png` ("No log reads were
+  recorded for this case's investigation."), `settings-demo-light-1440.png`,
+  `settings-demo-dark-1440.png` and `settings-demo-light-390.png` (the Demo note under the
+  switch and the comparison's Demo sentence), `logs-alerts-light-1440.png` and
+  `logs-alert-sheet-light-1440.png` (an alert's sheet titled "Alert"),
+  `chat-records-by-kind-light-1440.png` ("Counted in 16 of the 36 records"),
+  `forced-colors-reads-1440.png` and `reads-light-390.png`. The part 2 figures, in
+  `shots/LOGS-p2/`:
   - `reads-light-1440.png` and `reads-dark-1440.png`: CASE-000005's AI investigation tab after
     Reinvestigate, 12 of 12 reads on 6 sources, the Cited rows, Open in Logs on Elasticsearch (ECS
     logs). The lead screenshot.
@@ -70,7 +85,14 @@ Two more lines from part 2 step B, if REL wants them:
 - The comparison with your analysts' classifications does not run in Demo mode or under row-level
   data scope; its reading is recorded, never asserted, and the default stays the original access.
 - The comparison's Inbox notices do not open Settings: the Inbox follows only case and job links,
-  not the notice's Settings link.
+  not the notice's Settings link (the link itself is in the router's form,
+  `/settings?s=advanced&a=advanced-investigator-logs`, since the part 2 review).
+- A run recorded before 0.2.1 lists its event lookups with the count it recorded, as a lower
+  bound ("at least 7 records"): the old audit row did not say whether the count was exact. Its
+  window is the original access's "last 24 hours", not two instants.
+- In chat, an entity profile's "Records by kind" can count fewer records than its Records
+  figure (a source that counted none by kind, or kinds counted in the rows read); the block's
+  caption then says so ("Counted in 16 of the 36 records").
 - Chat's compatibility mode does not count by kind.
 - `@role` in the Logs query language matches undeclared records as events; the Kind column tells
   them apart.
@@ -104,16 +126,19 @@ corpus is regenerated (1,330 chunks).
 
 ## 5. Measured figures
 
-- Entry chunk, built stamped as CI builds it: **316,684 B** (Round 19: 316,622 B; +62 B, inside the
-  150 B LOGS was given), inside the 318,986 B budget; bundle-first-paint 33 of 33 with
-  `REQUIRE_DIST_BUILD=1`.
+- Entry chunk, built stamped as CI builds it: **316,764 B** after the part 2 review fixes (Round 19:
+  316,622 B; +142 B, inside the 150 B LOGS was given; 316,684 B before the fixes, the rest is the
+  preload list naming the Explain chunk for Settings), inside the 318,986 B budget;
+  bundle-first-paint 33 of 33 with `REQUIRE_DIST_BUILD=1`.
 - The Console screens (`MEASURE.md`, "The Console screens"): on the AI investigation tab a whole
   cold-load layout shift of 0.026 (0.003 while the reads load), the longest task at most 104 ms,
   total blocking time at most 124 ms; Settings, Advanced 0.000 shift; interaction to next paint on
   the run picker at most 112 ms, the row disclosure at most 56 ms, the Settings switch at most
   64 ms; every figure inside the Round 19 "every page" budgets.
 - axe: 0 violations in both themes on the AI investigation tab (a run that read all sources, with a
-  row open, and an original-access run) and on Settings, Advanced (switch off and on).
+  row open, and an original-access run) and on Settings, Advanced (switch off and on); after the
+  review fixes again on the seeded Demo (the read list with a row's details open, the findings,
+  and Settings, Advanced with the Demo note), both themes.
 - Reduced motion: no element of the reads module animates a transform.
 - Investigator tokens (part 1): median 87,222, p95 88,283 on the worst-case planner; the corpus
   lane (part 2 step A): v2 evidence recall 0.956 against v1 0.000, outcome accuracy 0.911 against
@@ -134,6 +159,8 @@ corpus is regenerated (1,330 chunks).
 | The entity table | `Matching records` |
 | Glyphs (lucide) | Alert `BellRing`, Event `Activity`, Undeclared `CircleDashed` (`RECORD_KIND_GLYPH_NAME`; `RECORD_KIND_GLYPH` in `soc/components/logs/RecordKindGlyph.tsx`) |
 | Undeclared explanation | `Undeclared: this record's feed declares no role, so it is not known whether it is an alert or an event.` (`UNDECLARED_KIND_TEXT`) |
+| Event sheet heading | `Alert`, `Event`, or `Record` for an undeclared record (`recordKindHeading`, since the part 2 review) |
+| Kind tooltip without a feed | `Alert from a source without feeds.`, `Event from a source without feeds.`; a row of an older build keeps `This source has no feeds, so its records read as events.` (`noFeedKindText`) |
 | Kind order | alert, event, undeclared (`RECORD_KINDS`) |
 | Counts | `3 alerts, 38 events`, `1 undeclared record`: en-US numbers, kind order, zeros dropped (`recordKindCountsText`) |
 
@@ -143,11 +170,17 @@ The sheet's kind line (`recordKindLine`): `Alert, {feed} feed`, `Event, {feed} f
 
 ## 7. Notes for the integration
 
-- `backend/app/knowledge/answer.py`: `search_targets`'s default `relative` threshold moved from 0.75
-  to 0.78. The new Settings anchor's label adds "log" to the console map, which shifted the
-  inverse document frequency enough that "How do I export the audit log?" offered a second,
-  locked destination at 0.757 of the first. Every knowledge and chat routing test passes at 0.78;
-  a later console map change can shift it again.
+- `backend/app/knowledge/answer.py` (not a LOGS file; **needs an orchestrator ruling**, review
+  LOGS2-R8): `search_targets`'s default `relative` threshold moved from 0.75 to 0.78. Measured:
+  "log" is in 13 of the 94 console map targets at the base; the new anchor (label "Investigator
+  log access", SPEC 6.4) and the Advanced section (its owned key `investigator_logs`, which the
+  dirty dot needs) make 15, and Data export then reaches 0.757 of the Audit log for "How do I
+  export the audit log?" (0.737 with either one of the two alone). The anchor's keywords and the
+  section's blurb do not move it (the label and the owned key keep the term), so it cannot be
+  undone inside LOGS' files without changing the SPEC's label. `test_app_knowledge.py::
+  test_the_destination_threshold_keeps_its_margin_on_the_audit_export_question` pins the margin
+  (at least 0.01 under the threshold) so the next console map change (HEALTH, HUNT) fails there
+  with the measured ratio. Either keep 0.78, or revert it and rename the anchor without "log".
 - Entity examples in the Help Center change chat routing: a real Demo user name in a docs example
   ("tell me about jdoe") made the knowledge index claim the question, so the examples say "that
   address" and "that user".
@@ -160,4 +193,15 @@ The sheet's kind line (`recordKindLine`): `Alert, {feed} feed`, `Event, {feed} f
 - The View event and case events routes now pass the simulator flag, so a Demo simulator's record
   reads Event (or Alert) there, as on every other Demo reader (LOGS-D20).
 - The comparison panel (`investigator-logs-comparison.tsx`) draws its own compact figures with the
-  comparison's reading words, rather than reusing the runbook trial view's components.
+  comparison's reading words, rather than reusing the runbook trial view's components; since the
+  part 2 review each figure has an Explain built from the runbook trial's builders in the
+  comparison's words (`settings/investigator-logs-explain.ts`), and the read list's figures from
+  `casedetail/reads/reads-explain.ts` (metrics `investigation_reads_used`,
+  `investigation_read_result`, `investigation_read_kinds`).
+- Part 2 review fixes that change a contract a merge may meet: route 2 answers `available: false,
+  reason: "mode_is_v2"` whenever investigations read all sources (the last comparison's view
+  stays); the View event and case events rows carry `feed_label`; `FindingsList`'s
+  `onShowEvents(eventIds, elsewhere?)` passes the ids on the case's own source and how many it
+  cites on other sources (`CaseDetail` and `EvidencePanel` pass `filterElsewhere` to
+  `CaseEvents`); `readSourceName(read, names?)` and `rowName(read, names?)` take the sources
+  list's names; the reads route marks a fan-out cited only on the sources its evidence holds.
