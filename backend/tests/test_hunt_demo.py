@@ -208,6 +208,14 @@ def test_the_metrics_month_shows_thirty_graded_sample_leads(weekly) -> None:
         folded = hl.fold_metrics(months, today=s_day, technique_of=hl.library_techniques())
         precision = folded["precision"]
         assert precision["graded_sample"] == demo_hunts.DEMO_GRADED and precision["precision"] is not None
+        # The Metrics tab agrees with the Reports tab: runs, leads and per-run figures are those of
+        # the seven reports (the earlier graded leads are sample counts only, never runs).
+        reports = _reports(snap)
+        assert folded["runs"] == len(reports) == 7
+        assert precision["leads"] == sum(len(c.get("leads") or []) for c in reports.values())
+        random_row = next(m for m in folded["by_method"] if m["method"] == "random")
+        assert random_row["runs"] == 7 and random_row["graded_sample"] <= random_row["leads"]
+        assert folded["reads_per_run"]["median"] > 0 and folded["seconds_per_run"]["median"] > 0
 
 
 def _strip(value: Any) -> Any:

@@ -316,7 +316,7 @@ def _storyline(row: dict[str, Any]) -> bool:
 
 
 async def _grade_sample(store: Any, rows: list[dict[str, Any]], s_day: date) -> None:
-    from .hunt_leads import C_BENIGN, C_LEADS, C_SAMPLE, C_USEFUL, COUNTERS
+    from .hunt_leads import C_BENIGN, C_SAMPLE, C_USEFUL, COUNTERS
 
     graded = 0
     useful_total = 0
@@ -359,7 +359,9 @@ async def _grade_sample(store: Any, rows: list[dict[str, Any]], s_day: date) -> 
     earlier = max(0, DEMO_GRADED - graded)
     if not earlier:
         return
-    # The earlier graded leads as plain counts, spread over the month before the seven reports.
+    # The earlier graded leads as graded sample counts only, spread over the month before the seven
+    # reports: no run, method run, lead or per-run entry, so the Metrics tab's runs, leads and
+    # per-run figures stay those of the seven reports the Reports tab lists.
     useful = earlier // 3
     spread = [(DEMO_DAYS + 1 + i * 3) for i in range(earlier)]
     for i, back in enumerate(spread):
@@ -376,11 +378,9 @@ async def _grade_sample(store: Any, rows: list[dict[str, Any]], s_day: date) -> 
             held = per.setdefault("random", [0] * COUNTERS)
             overall = list(entry.get("all") or [0] * COUNTERS)
             for row in (held, overall):
-                row[C_LEADS] += 1
                 row[grade_idx] += 1
                 row[C_SAMPLE] += 1
-            entry.update({"m": per, "all": overall, "runs": int(entry.get("runs") or 0) + 1,
-                          "mr": {**dict(entry.get("mr") or {}), "random": int((entry.get("mr") or {}).get("random") or 0) + 1}})
+            entry.update({"m": per, "all": overall})
             days[day] = entry
             return {**payload, "methods": names, "days": days, "demo": True}
 
