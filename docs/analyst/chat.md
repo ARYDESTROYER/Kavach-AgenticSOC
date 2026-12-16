@@ -773,7 +773,8 @@ read their newest events and keep the matching ones, which the answer says.
 
 One lookup (**Investigated an entity**) answers with:
 
-- **Entity**: how many events hold the value, which sources answered, and the first and
+- **Entity**: how many records hold the value (the count reads **Records**: alerts,
+  event logs and undeclared records alike), which sources answered, and the first and
   last time it was seen within the window. First seen is given only when every source
   counted every matching event; when a source could only read its newest events, the card
   reads "First seen: not known" instead of a date that is only the oldest event read.
@@ -787,7 +788,10 @@ One lookup (**Investigated an entity**) answers with:
   not record reads "not available in this source", and a field it records that no
   matching event holds reads "no value in the matching events", never an empty list.
 - **Events over time by role**, a line per role.
-- **Matching events**: the newest events, with Matched as, Source IP, Dest IP, Port, User,
+- **Records by kind**, when the records hold more than one kind: Alert, Event and
+  Undeclared, in that order (see [Alerts, event logs and undeclared
+  records](#alerts-event-logs-and-undeclared-records)).
+- **Matching records**: the newest records, with their Kind, Matched as, Source IP, Dest IP, Port, User,
   Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or
   the row itself) to open the whole event in a side sheet, read again from its source:
   every field as a searchable tree, with **Copy JSON** and **Download**. When a source no
@@ -834,6 +838,45 @@ SIEM, last 30 days (widened): 4 events"). A widened question writes a row for ea
 The model never reads the table, the messages, the Query DSL or the raw events: it gets
 the counts, the top values and at most five sample rows of nine identity fields, all
 treated as untrusted data. Case Manager chat offers the same lookup.
+
+### Alerts, event logs and undeclared records
+
+Every log row, count and entity profile chat reads carries the record's **kind**, from the
+role its feed declares on the source:
+
+- **Alert**: a detection a SIEM, an EDR or a rule already raised, from a feed declared as
+  alerts.
+- **Event**: raw activity, such as a sign-in, a connection or a process, from a feed declared
+  as event logs.
+- **Undeclared**: the feed (or the source) declares no role, so it is not known whether the
+  record is an alert or an event. Chat never calls these records alerts or events: it calls
+  them records and says their feed declares no role.
+
+Ask for one kind by naming it: "how many alerts did that address trigger" counts alerts only,
+"show the event logs for that user" reads event logs only, and a question that names neither reads
+every kind and gives each kind's count when more than one appears. The log tools take a
+`record_kind` filter (`alert`, `event`, `undeclared` or `any`), and a count by kind
+(**Records by kind**, dimension "Record kind") is exact on a source that can count it in one
+request. A table lists the kind in its **Kind** column, with the same glyph as the Logs page:
+a bell for Alert, a pulse for Event, a dashed circle for Undeclared.
+
+A case answer says where the case came from: **Opened from** reads Alerts, Event logs, Alerts
+and event logs, or "Not known (an older case, or a feed that declares no role)". Case questions
+can filter by origin, and case counts group by it.
+
+**Declare a feed's role.** Open the source's page, the **Feeds** tab, and set each feed's role
+to Alerts or Events (see [Feeds and mapping](../sources/feeds-mapping.md)). Until then its
+records read Undeclared in chat, in investigations and on the Logs page.
+
+**Copy query instead of Open in Logs.** The Logs query language cannot say a record kind yet,
+so an answer filtered by kind offers **Copy query** (the query the source ran) rather than an
+**Open in Logs** link that would show a different population. An answer over every kind keeps
+its Open in Logs link.
+
+Every log read chat makes is written to the audit log before it is sent to the source. When
+the audit log cannot be written, the read is refused ("not read: the audit log could not be
+written") rather than made unaudited. A shared per-source read limit keeps chat ahead of
+investigations; a read refused by it says "not read: the source was busy".
 
 ### Severity breakdowns
 

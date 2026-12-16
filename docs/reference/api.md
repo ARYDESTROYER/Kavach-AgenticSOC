@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 331 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 335 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -1123,6 +1123,45 @@ sources every ten minutes (target type `logs`); `/context` writes `logs.event_vi
 rows on every route gain `role` and `feed_id`; explorer rows also carry `rule_kind` (`name`,
 `module` or `field`) and, when the rule identity cases are counted by differs from the rule
 name shown, `rule_id`. On a push source `@role` and the entity keywords are decided per row.
+
+## Investigator log access
+
+Round 20. What an investigation read, and the comparison of reading all sources with the
+original access; see [Investigation](../analyst/investigation.md#what-the-investigator-reads).
+
+| Route | Grants | Answer |
+| --- | --- | --- |
+| `GET /api/cases/{case_id}/investigation-reads?run_id=` | `cases:read` | `InvestigationReadsView`: one run's reads (the newest run by default), `runs` (newest first, at most 20), `reads` (at most 120), `cap`, `used`, `ungrounded`, `fail_safe`, `window`, `read_nothing` (`router`, `no_source`, `killed`), `not_read`, `partial` and `sources_visible`. Each read has `read_id`, `tool`, the source, the window and any widening, `record_kind`, `entity`, `status` (`ok`, `timeout`, `error`, `busy`, `not_searchable`, `refused`, `audit_failed`, `no_outcome`), `reason`, `hits`, `exact`, `record_kinds` and `cited`; `query`, `language`, `logs_link` and `event_refs` only with `sources:read`. `404` for an unknown case or `investigation_run_not_found`; `503 investigation_reads_unavailable` when the audit log cannot be read |
+| `GET /api/investigator-logs/comparison` | `settings:read` and `cases:read` | `{available, reason, view}`: `reason` is `demo`, `trials_off` or `mode_is_v2`; `view` is the runbook trial view of the comparison (subject `investigator_mode`, reserved id `@investigator-logs`), null before any ran, costs withheld without `cost:view` |
+| `POST /api/investigator-logs/comparison/start` | `settings:manage` | Body `{target_pairs 30 to 2,000 (100), min_days 1 to 90 (14), max_cases_per_day 1 to 1,000 (20)}`; a `422` names the field. Audited before it starts (`investigator_logs.comparison_started`, or `comparison_start_failed`) |
+| `POST /api/investigator-logs/comparison/stop` | `settings:manage` | Body `{note}`; audited before it stops (`investigator_logs.comparison_stopped`, or `comparison_stop_failed`) |
+
+Routes 2 to 4 refuse with `{detail: {code, message}}`: `409 investigator_logs_demo_readonly`,
+`investigator_logs_scope_unsupported` (row-level data scope), `investigator_logs_trials_off`,
+`investigator_logs_mode_is_v2`, `investigator_logs_comparison_running`,
+`investigator_logs_comparison_not_running`, and `503 investigator_logs_comparison_unavailable`.
+The comparison ends by itself (`end_reason` `mode_changed`) once investigations read all
+sources. Runbook trial listings leave it out, and the runbook trial routes answer `404` for its id.
+
+**Evidence references.** A finding (`Case.evidence[]`) keeps `event_ids` (native ids of the
+members and samples the AI saw) and gains `event_refs` (at most 20: `{source_id, index, id,
+cited, read_ref}`, `cited` `member`, `sample` or `read`), `queries` (at most 4: `{source_id,
+source_name, language, query, grammar}`) and `read_refs` (at most 10), which only code fills.
+
+**Log rows** on every log route (`GET /api/logs`, the Logs explorer, a case's events, the
+event read and chat) gain `record_kind`: `alert`, `event` or `undeclared`, from the role the
+record's feed declares (a backing index of a data stream is matched by its stream's name).
+
+**Source health rows** (`GET /api/sources/health`) gain `read_limiter`: the agents' reads of
+the source over the last 60 minutes per class (`chat`, `investigation`, `review`), `granted`,
+`waited` and `refused`, with `capacity`, `window_minutes` and `process_local: true`.
+
+**Audit rows written before a read is sent.** Every read of a log source by chat, an
+investigation, a trial investigation or the daily event review writes an `ES_QUERY` row before
+the request leaves (`tool_input.status` `sent`, the `read_id`, the read class, the window and
+any widening, the record kind and the entity; `query_text` unless longer than the limit, then
+`query_too_long`). The outcome follows on the tool call's own `TOOL_CALL` row (`log_reads`: each
+read's status, reason, hits and counts by kind). A read whose row cannot be written is not sent.
 
 ## Sources: Test connection and insights
 
