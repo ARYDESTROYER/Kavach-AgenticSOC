@@ -5027,6 +5027,16 @@
             "title": "Follow Ups",
             "type": "array"
           },
+          "hunt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HuntOutcome"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "idempotency_key": {
             "anyOf": [
               {
@@ -7711,6 +7721,152 @@
           "setup_complete"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "HuntCodeOutcome": {
+        "description": "The outcome code computed for one ``run_hunt`` call of the turn.",
+        "properties": {
+          "hunt_id": {
+            "maxLength": 64,
+            "title": "Hunt Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "validated",
+              "invalidated",
+              "inconclusive",
+              "failed_no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hunt_id",
+          "state"
+        ],
+        "title": "HuntCodeOutcome",
+        "type": "object"
+      },
+      "HuntDataGap": {
+        "description": "A source the hunt could not read for lack of data, with the fields it lacks (an\nempty list: the source, or no source, holds the record kind at all).",
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Fields",
+            "type": "array"
+          },
+          "source": {
+            "maxLength": 120,
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source"
+        ],
+        "title": "HuntDataGap",
+        "type": "object"
+      },
+      "HuntHypothesis": {
+        "description": "ABLE: actor, behaviour, location, evidence. ``behavior`` is the wire key; the\nConsole shows it as \"Behaviour\" and the header parser reads ``behaviour`` too.",
+        "properties": {
+          "actor": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Actor",
+            "type": "string"
+          },
+          "behavior": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Behavior",
+            "type": "string"
+          },
+          "evidence": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Evidence",
+            "type": "string"
+          },
+          "location": {
+            "default": "",
+            "maxLength": 300,
+            "title": "Location",
+            "type": "string"
+          }
+        },
+        "title": "HuntHypothesis",
+        "type": "object"
+      },
+      "HuntOutcome": {
+        "description": "A hypothesis hunt's outcome as the answer states it (HUNT-07, HUNT SPEC 4.10.3).\n\n``state`` is the model's reading, so the Console marks it as the assistant's. When\nthe turn ran ``run_hunt``, ``code_outcomes`` holds what code computed for each run\nand ``matches_code`` says whether the stated state equals every one of them (``None``\nwhen no ``run_hunt`` ran).",
+        "properties": {
+          "code_outcomes": {
+            "items": {
+              "$ref": "#/components/schemas/HuntCodeOutcome"
+            },
+            "maxItems": 6,
+            "title": "Code Outcomes",
+            "type": "array"
+          },
+          "data_gaps": {
+            "items": {
+              "$ref": "#/components/schemas/HuntDataGap"
+            },
+            "maxItems": 8,
+            "title": "Data Gaps",
+            "type": "array"
+          },
+          "findings": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 12,
+            "title": "Findings",
+            "type": "array"
+          },
+          "hypothesis": {
+            "$ref": "#/components/schemas/HuntHypothesis"
+          },
+          "matches_code": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matches Code"
+          },
+          "mitre": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 8,
+            "title": "Mitre",
+            "type": "array"
+          },
+          "state": {
+            "enum": [
+              "validated",
+              "invalidated",
+              "inconclusive",
+              "failed_no_data"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "title": "HuntOutcome",
         "type": "object"
       },
       "InvestigateRequest": {

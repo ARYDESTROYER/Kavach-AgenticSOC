@@ -10567,6 +10567,7 @@ export interface components {
             effective_source_name?: string | null;
             /** Follow Ups */
             follow_ups?: string[];
+            hunt?: components["schemas"]["HuntOutcome"] | null;
             /** Idempotency Key */
             idempotency_key?: string | null;
             /** Memory Action */
@@ -11926,6 +11927,84 @@ export interface components {
             store_type: string;
             /** Version */
             version: string;
+        };
+        /**
+         * HuntCodeOutcome
+         * @description The outcome code computed for one ``run_hunt`` call of the turn.
+         */
+        HuntCodeOutcome: {
+            /** Hunt Id */
+            hunt_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /**
+         * HuntDataGap
+         * @description A source the hunt could not read for lack of data, with the fields it lacks (an
+         *     empty list: the source, or no source, holds the record kind at all).
+         */
+        HuntDataGap: {
+            /** Fields */
+            fields?: string[];
+            /** Source */
+            source: string;
+        };
+        /**
+         * HuntHypothesis
+         * @description ABLE: actor, behaviour, location, evidence. ``behavior`` is the wire key; the
+         *     Console shows it as "Behaviour" and the header parser reads ``behaviour`` too.
+         */
+        HuntHypothesis: {
+            /**
+             * Actor
+             * @default
+             */
+            actor: string;
+            /**
+             * Behavior
+             * @default
+             */
+            behavior: string;
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+        };
+        /**
+         * HuntOutcome
+         * @description A hypothesis hunt's outcome as the answer states it (HUNT-07, HUNT SPEC 4.10.3).
+         *
+         *     ``state`` is the model's reading, so the Console marks it as the assistant's. When
+         *     the turn ran ``run_hunt``, ``code_outcomes`` holds what code computed for each run
+         *     and ``matches_code`` says whether the stated state equals every one of them (``None``
+         *     when no ``run_hunt`` ran).
+         */
+        HuntOutcome: {
+            /** Code Outcomes */
+            code_outcomes?: components["schemas"]["HuntCodeOutcome"][];
+            /** Data Gaps */
+            data_gaps?: components["schemas"]["HuntDataGap"][];
+            /** Findings */
+            findings?: string[];
+            hypothesis?: components["schemas"]["HuntHypothesis"];
+            /** Matches Code */
+            matches_code?: boolean | null;
+            /** Mitre */
+            mitre?: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
         };
         /**
          * InvestigateRequest

@@ -14,6 +14,7 @@
  * contract. Their names never repeat a name declared here (a test pins it).
  */
 import type { AuditExportJobParams } from './types-audit';
+import type { HuntOutcome } from './types-hunts';
 import type { MatchExplanation, RunbookGuidanceStatus } from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
@@ -3369,6 +3370,12 @@ export interface ChatResponse {
    * real usage (zero when no model call ran).
    */
   command?: ChatCommand | null;
+  /**
+   * Round 20 (HUNT-07): a hypothesis hunt's outcome as the answer states it, compared with
+   * the outcomes code computed for its `run_hunt` calls. The state is the assistant's
+   * reading; the answer's blocks already show it as a callout marked as the assistant's.
+   */
+  hunt?: HuntOutcome | null;
 }
 
 /** Round 12 (SPEC §3.1). Options are model-authored: render as untrusted text (#9). */
