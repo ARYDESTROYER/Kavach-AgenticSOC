@@ -37,7 +37,7 @@ from ..audit.context import audit_context
 from ..audit.views import ViewRecorder
 from ..connectors.registry import get_registry
 from ..constants import DEFAULT_SEVERITY_SCALE_MAX, ActionType
-from ..engine.log_rows import BUFFER_FILTER_SCAN, log_row, open_pull_connector, source_can_browse
+from ..engine.log_rows import BUFFER_FILTER_SCAN, is_simulator, log_row, open_pull_connector, source_can_browse
 from ..engine.severity_levels import scale_max_for_source
 from ..models import AuditTarget, LogEventView, RawEvent, make_cursor_event_key
 from ..state import AppState
@@ -144,11 +144,13 @@ async def _read_connector(conn: Any, prefs: Any, event_id: str, index: str | Non
 
 
 def _view(source_id: str, name: str, event_id: str, index: str | None, ev: RawEvent | None,
-          reason: str | None = None, scale_max: float = DEFAULT_SEVERITY_SCALE_MAX) -> LogEventView:
+          reason: str | None = None, scale_max: float = DEFAULT_SEVERITY_SCALE_MAX,
+          simulated: bool = False) -> LogEventView:
     if ev is None:
         return LogEventView(source_id=source_id, source_name=name, id=event_id, index=index, available=False,
                             reason=reason or "not_found")
-    row = log_row(ev, scale_max=scale_max)
+    # Round 20 (LOGS-D20): a Demo simulator's record reads as the kind it plays.
+    row = log_row(ev, scale_max=scale_max, simulated=simulated)
     raw = row.pop("_raw", {}) or {}
     row["source_id"], row["source_name"] = source_id, name
     return LogEventView(source_id=source_id, source_name=name, id=event_id, index=ev.index or index,
@@ -170,7 +172,7 @@ async def _demo_event(state: AppState, source_id: str, event_id: str, index: str
     except Exception as exc:  # noqa: BLE001 (a failed read is reported, never raised)
         logger.info("demo log event read failed on %s: %s", source_id, exc)
         return _view(source_id, name, event_id, index, None, "source_unavailable")
-    return _view(source_id, name, event_id, index, ev)
+    return _view(source_id, name, event_id, index, ev, simulated=is_simulator(conn))
 
 
 async def _tenant_event(state: AppState, source_id: str, event_id: str, index: str | None) -> LogEventView:

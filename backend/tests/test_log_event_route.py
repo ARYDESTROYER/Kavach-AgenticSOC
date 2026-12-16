@@ -167,6 +167,8 @@ def test_demo_mode_reads_only_demo_sources(client) -> None:
         held = client.portal.call(lambda: adapter.search(state.execution_prefs, StructuredQuery(size=1))).events
         body = client.get("/api/logs/event", params={"source_id": source_id, "id": held[0].id}).json()
         assert body["available"] is True and body["id"] == held[0].id
+        # Round 20 (LOGS-D20): a simulator's record reads as the kind it plays, never undeclared.
+        assert body["row"]["record_kind"] in {"alert", "event"}
         # A tenant source is invisible behind the Demo.
         assert client.get("/api/logs/event", params={"source_id": "ecs", "id": "x"}).status_code == 404
         assert len(_rows(client)) == 1  # the Demo audit
