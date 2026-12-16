@@ -19,7 +19,9 @@ import { toast } from 'sonner';
 
 import { downloadHuntReport, getHuntReport, huntErrorCode } from '@/lib/api-hunts';
 import { cn } from '@/lib/cn';
+import { downloadBlob } from '@/lib/download-blob';
 import { fmtNumber } from '@/lib/format';
+import { recordKindFilterWord } from '@/lib/record-kind';
 import type { HuntLead, HuntReport, HuntSlotResult } from '@/lib/types-hunts';
 import { Callout } from '@/design-system';
 import { ExplainTrigger } from '@/design-system/explain';
@@ -245,6 +247,8 @@ function ReportBody({
           {typeof report.seconds === 'number' ? <Meta label="Time">{`${report.seconds.toFixed(1)} s`}</Meta> : null}
           {cost !== null ? <Meta label="Cost">{`$${cost.toFixed(2)}`}</Meta> : null}
           {typeof report.history_days === 'number' ? <Meta label="History">{plural(report.history_days, 'day')}</Meta> : null}
+          {/* The review reads only records whose feed declares the Events role (R20-D4). */}
+          <Meta label="Records">{recordKindFilterWord('event')}</Meta>
         </p>
         {flags.length ? (
           <p className="text-sm text-warning-text" data-testid="hunt-report-flags">
@@ -296,14 +300,8 @@ function DownloadMenu({ runId }: { runId: string }) {
     setBusy(true);
     try {
       const { blob, filename } = await downloadHuntReport(runId, format);
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      // The console's one way to save a Blob (it revokes the object URL itself).
+      if (!downloadBlob(filename, blob)) throw new Error('download');
     } catch {
       toast.error('The report could not be downloaded.');
     } finally {

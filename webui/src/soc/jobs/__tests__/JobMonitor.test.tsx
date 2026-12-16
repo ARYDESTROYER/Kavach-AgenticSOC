@@ -129,6 +129,31 @@ describe('JobMonitor durable terminal delivery', () => {
     expect(toastMock.success).toHaveBeenCalledTimes(1);
   });
 
+  it('a daily event review run tells its own outcome: no terminal toast (HUNT SPEC 4.9.2)', async () => {
+    const hunt = (status: BackgroundJob['status']) =>
+      job({
+        job_id: 'hunt-job',
+        kind: 'hunt_run' as BackgroundJob['kind'],
+        status,
+        progress: { done: status === 'queued' ? 0 : 7, total: 7, unit: 'methods' },
+        result: null,
+        params: { run_id: 'hunt-0123456789ab' },
+      });
+    listMock.mockResolvedValueOnce(response([])).mockResolvedValueOnce(response([hunt('succeeded')]));
+    render(<JobMonitor actor="analyst.one" onNavigate={vi.fn()} />);
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+    act(() => {
+      announceJobAccepted(hunt('queued'));
+    });
+    await waitFor(() => expect(listMock).toHaveBeenCalledTimes(2));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(toastMock.success).not.toHaveBeenCalled();
+    expect(toastMock.warning).not.toHaveBeenCalled();
+    expect(toastMock.error).not.toHaveBeenCalled();
+  });
+
   it('preserves a locally accepted job across a reload before its terminal first snapshot', async () => {
     listMock.mockResolvedValue(response([]));
     const first = render(<JobMonitor actor="analyst.one" onNavigate={vi.fn()} />);

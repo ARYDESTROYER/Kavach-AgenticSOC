@@ -255,6 +255,25 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     expect(onNavigate).toHaveBeenCalledWith('case_manager', { caseId: 'case-aaa' });
   });
 
+  it('names the daily event review in the attention section and opens its report (HUNT SPEC 4.9.2)', async () => {
+    fetchReportMock.mockResolvedValue({
+      ...REPORT,
+      daily_review: { reviewed_date: '2026-12-15', zone: 'UTC', state: 'succeeded', leads: 10, new_leads: 6, data_problems: 1, run_id: 'hunt-5f6fae835d6f' },
+    });
+    const onNavigate = vi.fn();
+    render(<Standup onNavigate={onNavigate} />);
+    const line = await screen.findByTestId('standup-daily-review');
+    expect(line).toHaveTextContent('Daily event review of 15 Dec 2026: 10 leads (6 new), 1 data problem.');
+    fireEvent.click(within(line).getByText('Open the report'));
+    expect(onNavigate).toHaveBeenCalledWith('hunts', { run: 'hunt-5f6fae835d6f' });
+  });
+
+  it('shows no daily event review line when the report carries none', async () => {
+    render(<Standup onNavigate={vi.fn()} />);
+    await screen.findByRole('list', { name: 'Attention queue' });
+    expect(screen.queryByTestId('standup-daily-review')).toBeNull();
+  });
+
   it('reads each queued case status and severity in the one row grammar (Round 19)', async () => {
     render(<Standup onNavigate={vi.fn()} />);
     const queue = await screen.findByRole('list', { name: 'Attention queue' });
