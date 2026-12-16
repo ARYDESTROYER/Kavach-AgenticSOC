@@ -224,6 +224,15 @@ export function jobDestinationFromUrl(url?: string | null): JobDestination | nul
     return { page: 'settings', opts: { section, anchor } };
   }
 
+  if (route === 'hunts') {
+    // A daily event review run's report (`engine/jobs.py` job_url: `#/hunts?run=<run_id>`).
+    const keys = Array.from(query.keys());
+    if (keys.some((key) => key !== 'run') || query.getAll('run').length > 1) return null;
+    const run = query.get('run');
+    if (run !== null && !/^hunt-[0-9a-f]{6,32}$/.test(run)) return null;
+    return { page: 'hunts', opts: run ? { run } : undefined };
+  }
+
   const page = SIMPLE_DESTINATIONS[route];
   if (!page) return null;
   if (page === 'audit') {
@@ -254,9 +263,20 @@ export function jobDestinationFromUrl(url?: string | null): JobDestination | nul
   };
 }
 
+/**
+ * The visible name of a job kind: its words, except the daily event review's run (Round 20,
+ * HUNT SPEC 6.1), which is named as the review it is.
+ */
+export function jobKindLabel(kindValue?: string | null): string {
+  const kind = String(kindValue || '');
+  return kind === 'hunt_run' ? 'Daily event review' : humanizeToken(kind);
+}
+
 /** Stable safe destination for a backend-authored result kind; unknown kinds hide. */
 export function jobDestinationForKind(kindValue?: string | null): JobDestination | null {
   const kind = String(kindValue || '').toLowerCase();
+  // A daily event review run opens its report on the Hunts page (`jobDestination`).
+  if (kind === 'hunt_run') return { page: 'hunts' };
   if (kind.includes('case')) return { page: 'cases', opts: { status: 'active' } };
   // Before the generic export branch: an audit export belongs to the audit log, not
   // to Settings, Data export (which an auditor cannot use).
@@ -277,6 +297,10 @@ export function jobDestination(job: BackgroundJob): JobDestination {
   // BackgroundJobKind is a closed current wire enum, so this normally resolves to
   // a domain surface. A future server kind falls back to the unified Jobs surface,
   // never an unrelated unfiltered list or a self-loop back to Inbox.
+  if (job.kind === 'hunt_run') {
+    const run = typeof job.params?.run_id === 'string' ? job.params.run_id : '';
+    return { page: 'hunts', opts: /^hunt-[0-9a-f]{6,32}$/.test(run) ? { run } : undefined };
+  }
   return jobDestinationForKind(job.kind) ?? { page: 'batchjobs' };
 }
 
@@ -290,6 +314,7 @@ export function destinationActionLabel(destination: JobDestination): string {
   if (destination.page === 'knowledge') return 'Open Knowledge';
   if (destination.page === 'runbooks') return 'Open Runbooks';
   if (destination.page === 'audit') return 'Open audit log';
+  if (destination.page === 'hunts') return 'Open the report';
   return destination.page === 'inbox' ? 'Open Inbox' : 'View result';
 }
 
@@ -313,7 +338,7 @@ export function jobSummary(job: BackgroundJob): string {
     return `Cancelled after ${job.progress.done.toLocaleString()} of ${total.toLocaleString()} ${unit}.`;
   }
   if (job.status === 'failed' && job.progress.done === 0) {
-    return `${humanizeToken(job.kind)} failed before any ${unit} completed.`;
+    return `${jobKindLabel(job.kind)} failed before any ${unit} completed.`;
   }
   const failurePart = failed > 0 ? ` · ${failed.toLocaleString()} failed` : '';
   return `${succeeded.toLocaleString()} of ${total.toLocaleString()} ${unit} completed${failurePart}.`;

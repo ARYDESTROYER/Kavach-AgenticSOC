@@ -373,7 +373,7 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     help: 'Case automation rules react to a case after code has made the close or escalate decision. A rule can tag, recommend, notify, queue a reinvestigation or draft an approval proposal; it never sets a case status. You write the rules in Detection & rules.',
     icon: Zap,
     perm: SETTINGS_MANAGE,
-    keywords: ['automation', 'rules', 'threshold', 'tag', 'notify', 'proposal', 'enable'],
+    keywords: ['automation', 'rules', 'threshold', 'tag', 'notify', 'proposal', 'enable', 'daily event review', 'hunting'],
     ownedKeys: ['threshold_automation'],
   },
   {
@@ -659,6 +659,8 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'case_policy', anchor: 'case-policy-sla', label: 'SLA targets', keywords: ['sla', 'response', 'resolution', 'timer', 'breach', 'mttr'] },
   { section: 'case_policy', anchor: 'case-policy-priority', label: 'Priority matrix', keywords: ['priority', 'impact', 'urgency', 'p1', 'p2', 'matrix'] },
   { section: 'case_policy', anchor: 'case-policy-suppression', label: 'Suppression rules', keywords: ['suppression', 'suppress', 'drop', 'mute', 'benign', 'noise'] },
+  // General › Automation (Round 20, HUNT SPEC 6.1): the daily event review's link group.
+  { section: 'automation', anchor: 'automation-daily-event-review', label: 'Daily event review', keywords: ['hunt', 'hunts', 'threat hunting', 'daily event review', '06:00', 'morning review', 'leads', 'random sample', 'first seen', 'rare', 'schedule'] },
   // Integrations › Knowledge & threat context
   { section: 'knowledge', anchor: 'knowledge-rag', label: 'Retrieval', keywords: ['rag', 'retrieval', 'top k', 'vector', 'bm25'] },
   { section: 'knowledge', anchor: 'knowledge-threat', label: 'Threat context panel', keywords: ['threat context', 'ioc', 'mitre', 'reputation'] },

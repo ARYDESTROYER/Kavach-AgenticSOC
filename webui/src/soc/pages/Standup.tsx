@@ -32,6 +32,8 @@ import type { StandupResponse } from '@/lib/types';
 import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
 import { Callout, LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { PanelLink } from '@/design-system/panel-link';
+import { formatDay } from '@/lib/time';
 import { ExplainTrigger } from '@/design-system/explain';
 import type { Explanation } from '@/lib/explain/types';
 import { useAuth } from '@/soc/auth';
@@ -74,6 +76,7 @@ import {
   type AttentionRow,
   type DeltaCell,
   type ShiftAck,
+  type StandupDailyReview,
   type StandupReport,
 } from './Standup.report.api';
 import {
@@ -541,6 +544,7 @@ export default function Standup({ onNavigate }: StandupProps) {
             evidenceComplete={!degraded}
             navigate={navigate}
             generatedAt={report.generated_at}
+            dailyReview={report.daily_review ?? null}
           />
 
           <div className={cn('grid items-stretch lg:grid-cols-2', PANEL_GAP)}>
@@ -630,16 +634,28 @@ function CaseLink({
   );
 }
 
+/** The daily event review's attention line (Round 20, HUNT SPEC 4.9.2). */
+export function dailyReviewLine(r: StandupDailyReview): string {
+  const leads = r.leads ?? 0;
+  const problems = r.data_problems ?? 0;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(r.reviewed_date)
+    ? formatDay(Date.parse(`${r.reviewed_date}T12:00:00Z`), { zone: 'utc' })
+    : r.reviewed_date;
+  return `Daily event review of ${day}: ${fmtNumber(leads)} ${leads === 1 ? 'lead' : 'leads'} (${fmtNumber(r.new_leads ?? 0)} new), ${fmtNumber(problems)} data ${problems === 1 ? 'problem' : 'problems'}.`;
+}
+
 function AttentionQueuePanel({
   attention,
   evidenceComplete,
   navigate,
   generatedAt,
+  dailyReview,
 }: {
   attention: AttentionRow[];
   evidenceComplete: boolean;
   navigate: Navigate;
   generatedAt?: string;
+  dailyReview?: StandupDailyReview | null;
 }) {
   const [showAll, setShowAll] = React.useState(false);
   const listId = React.useId();
@@ -658,6 +674,12 @@ function AttentionQueuePanel({
       }
       data-testid="standup-attention"
     >
+      {dailyReview ? (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="standup-daily-review">
+          <span className="text-foreground">{dailyReviewLine(dailyReview)}</span>
+          <PanelLink onClick={() => navigate('hunts', { run: dailyReview.run_id })}>Open the report</PanelLink>
+        </div>
+      ) : null}
       {attention.length === 0 ? (
         <EmptyState
           compact

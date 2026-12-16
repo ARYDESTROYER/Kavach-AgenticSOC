@@ -20,6 +20,7 @@ import { cn } from '@/lib/cn';
 import {
   inboxApi,
   CATEGORY_META,
+  DEFAULT_OFF_CATEGORIES,
   DIGEST_OPTIONS,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CHANNELS,
@@ -77,11 +78,14 @@ function normalize(p: Prefs | null): Prefs {
   };
 }
 
-/** Read one category's pref (absent → enabled, no extra channels). */
+/**
+ * Read one category's pref (absent: enabled, no extra channels; a default-off category such
+ * as the daily event review reads off until the person turns it on).
+ */
 function catPref(prefs: Prefs, cat: string): CategoryPref {
   const c = prefs.categories[cat];
   return {
-    enabled: c?.enabled ?? true,
+    enabled: c?.enabled ?? !Object.prototype.hasOwnProperty.call(DEFAULT_OFF_CATEGORIES, cat),
     channels: Array.isArray(c?.channels) ? c!.channels! : [],
   };
 }
@@ -289,6 +293,11 @@ export function NotificationPrefs({ className, onSaved }: NotificationPrefsProps
                         </p>
                         {categoryBlurb(cat) ? (
                           <p className="text-xs text-muted-foreground">{categoryBlurb(cat)}</p>
+                        ) : null}
+                        {DEFAULT_OFF_CATEGORIES[cat] ? (
+                          <p className="text-xs text-muted-foreground" data-testid={`notif-note-${cat}`}>
+                            {`Off unless you turn it on. ${DEFAULT_OFF_CATEGORIES[cat]}`}
+                          </p>
                         ) : null}
                       </div>
                     </div>

@@ -150,6 +150,8 @@ export const NOTIFICATION_CATEGORIES: readonly string[] = [
   'mention',
   'assignment',
   'approval',
+  // Round 20 (HUNT SPEC 4.9.2): the daily event review finished or was paused.
+  'hunt_report',
   'system',
   'digest',
 ] as const;
@@ -162,8 +164,19 @@ export const CATEGORY_META: Record<string, { label: string; blurb: string }> = {
   mention: { label: 'Mentions', blurb: 'You were mentioned in a case comment.' },
   assignment: { label: 'Assignments', blurb: 'A case was assigned to you.' },
   approval: { label: 'Approvals', blurb: 'A proposal is waiting for your approval.' },
+  hunt_report: { label: 'Daily event review', blurb: 'The daily event review finished, or was paused.' },
   system: { label: 'System', blurb: 'Platform and configuration notices.' },
   digest: { label: 'Digests', blurb: 'Batched roll-up notifications.' },
+};
+
+/**
+ * Categories that are off for a person until they turn them on (an absent entry reads off,
+ * not on), with the note the preferences matrix shows beside them (HUNT SPEC 4.9.2: the
+ * dispatcher sends `hunt_report` to the review's owner and whoever starts a run unless they
+ * muted it, and to other readers only when they turned it on).
+ */
+export const DEFAULT_OFF_CATEGORIES: Readonly<Record<string, string>> = {
+  hunt_report: "On for the review's owner and for whoever starts a run.",
 };
 
 /** Channels selectable in the prefs matrix (in-app is implicit + always on). */

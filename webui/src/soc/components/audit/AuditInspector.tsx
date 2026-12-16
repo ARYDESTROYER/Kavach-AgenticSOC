@@ -29,6 +29,7 @@ import { SheetDescription, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 import { TimeText } from '@/soc/components/TimeText';
 import { CodeBlock } from '@/soc/components/CodeBlock';
+import { usePermission } from '@/soc/pages/PageAccess';
 import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
 
@@ -460,6 +461,17 @@ function RawSection({ record }: { record: AuditRecord }) {
   );
 }
 
+/**
+ * Where a `hunt` target opens on the Hunts page (Round 20, HUNT SPEC 6.1): the schedule, a
+ * report (`hunt-<12 hex>`), or a lead (`hunt-<12 hex>.<16 hex>`: its report, the lead in view).
+ */
+export function huntTargetOpts(id: string): NavOpts | null {
+  if (id === 'schedule') return { tab: 'schedule' };
+  const m = /^(hunt-[0-9a-f]{6,32})(?:\.([0-9a-f]{16}))?$/.exec(id);
+  if (!m) return null;
+  return m[2] ? { run: m[1], lead: m[2] } : { run: m[1] };
+}
+
 function RecordSection({
   record,
   canOpenCase,
@@ -472,6 +484,7 @@ function RecordSection({
   announce: (m: string) => void;
 }) {
   const caseText = recordCaseText(record);
+  const canOpenHunts = usePermission()('hunts', 'read');
   return (
     <Section id="audit-inspector-record" title="Record">
       <dl>
@@ -487,9 +500,15 @@ function RecordSection({
         ) : null}
         {record.target ? (
           <Fact label="Target">
-            <span>
-              {humanizeToken(record.target.type)}: {record.target.label}
-            </span>
+            {canOpenHunts && record.target.type === 'hunt' && huntTargetOpts(record.target.id) ? (
+              <RouteLink href={pageHash('hunts', huntTargetOpts(record.target.id) ?? undefined)}>
+                {humanizeToken(record.target.type)}: {record.target.label}
+              </RouteLink>
+            ) : (
+              <span>
+                {humanizeToken(record.target.type)}: {record.target.label}
+              </span>
+            )}
             {record.target.id !== record.target.label ? (
               <span className="font-mono text-xs text-muted-foreground">{record.target.id}</span>
             ) : null}

@@ -1098,6 +1098,13 @@ export function NotificationsEditor({ prefs, update }: NotificationsEditorProps)
     { key: 'on_true_positive', label: 'On true positive' },
     { key: 'on_needs_human', label: 'On needs human' },
     { key: 'on_closed', label: 'On closed or resolved' },
+    // Round 20 (HUNT SPEC 4.9.2): a scheduled daily event review finished; the line and a
+    // link to its report go to every enabled channel.
+    {
+      key: 'on_daily_review',
+      label: 'Daily event review finished',
+      help: "Send the review's one-line result and a link to its report when a scheduled review ends.",
+    },
   ];
 
   return (
