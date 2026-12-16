@@ -11,8 +11,10 @@
   property copied from webui/src/styles/theme.css (Tier 1 primitives and Tier 2
   semantic tokens, light and dark). Nothing is fetched.
 
-  Views: ?view=start|answer|running|logs  &theme=light|dark  &device=desktop|phone
+  Views: ?view=start|answer|running|logs|brief  &theme=light|dark  &device=desktop|phone
+  (&starts=rows draws the start suggestions as rows, the alternative compared in SPEC 6.4)
   With no query the page shows an index of every view.
+  Revised after the critique (CRITIQUE.md, SPEC section 12).
 -->
 <style>
 @font-face { font-family: 'Inter Variable'; font-style: normal; font-weight: 100 900; font-display: block;
@@ -44,8 +46,9 @@
   --elev-1: 0 1px 2px hsl(var(--shadow-color) / 0.06), 0 1px 3px hsl(var(--shadow-color) / 0.08);
   --shadow-overlay: 0 8px 24px -4px hsl(var(--shadow-color) / 0.22), 0 2px 8px -2px hsl(var(--shadow-color) / 0.18);
   --radius: 0.625rem;
-  --chat-col: 46rem;      /* the conversation column */
-  --prose: 40rem;         /* the prose measure inside it */
+  --chat-col: 48rem;      /* the column: the edge of every box (SPEC 6.1) */
+  --inset: 16px;          /* text rows start this far inside it: the text edge */
+  --prose: 40rem;         /* the prose measure from the text edge */
 }
 /* Tokens copied from webui/src/styles/theme.css (.dark) */
 .dark {
@@ -113,24 +116,26 @@ svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-li
 .mono-av { width: 26px; height: 26px; border-radius: 13px; background: hsl(var(--primary) / 0.12); color: hsl(var(--primary)); font-size: 10px; font-weight: 600; display: grid; place-items: center; }
 
 /* ---------- Chat frame (CHATUI) ---------- */
+/* The column model (SPEC 6.1, CHATUI-D2): boxes (composer, cards, notices, panels, follow-up
+   rows, the bubble's edge) sit on the column edge; text-only rows (process line, prose,
+   action row, labels) are inset by --inset so every text starts on one text edge. */
 .chat { display: flex; min-height: 0; min-width: 0; background: hsl(var(--background)); }
 .rail { width: 264px; flex: none; display: flex; flex-direction: column; background: hsl(var(--surface)); border-right: 1px solid hsl(var(--border)); }
 .rail-head { padding: 12px 12px 8px; display: grid; gap: 8px; }
 .rail-row1 { display: flex; gap: 6px; }
 .newchat { flex: 1; height: 36px; border-radius: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); display: flex; align-items: center; gap: 8px; padding: 0 10px; font-weight: 500; }
-.newchat .kbd { margin-left: auto; font-size: 11px; line-height: 14px; color: hsl(var(--muted-foreground)); letter-spacing: 0.02em; }
-.rail-search { height: 32px; border-radius: 8px; border: 1px solid hsl(var(--input) / 0.55); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: hsl(var(--muted-foreground)); font-size: 13px; background: hsl(var(--background)); }
+.newchat .kbd { margin-left: auto; font-size: 11px; line-height: 14px; color: hsl(var(--muted-foreground)); }
+.rail-search { height: 32px; border-radius: 8px; border: 1px solid hsl(var(--input)); display: flex; align-items: center; gap: 8px; padding: 0 10px; color: hsl(var(--muted-foreground)); font-size: 13px; background: hsl(var(--background)); }
 .rail-list { flex: 1; overflow: hidden; padding: 4px 8px 8px; }
-.grp { font-size: 11px; line-height: 14px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 12px 8px 6px; letter-spacing: 0.005em; }
+.grp { font-size: 11px; line-height: 14px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 12px 8px 6px; }
 .row { height: 32px; border-radius: 6px; display: flex; align-items: center; gap: 8px; padding: 0 8px; font-size: 13px; }
 .row .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .tm { font-size: 11px; color: hsl(var(--muted-foreground)); }
 .row.on { background: hsl(var(--accent)); font-weight: 500; }
-.row .pinmark { color: hsl(var(--muted-foreground)); }
 .spin { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid hsl(var(--primary) / 0.25); border-top-color: hsl(var(--primary)); }
 .dotp { width: 6px; height: 6px; border-radius: 3px; background: hsl(var(--primary)); }
 
-.conv { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
+.conv { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; container-type: size; }
 .toolbar { height: 48px; flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 0 20px; }
 .toolbar.scrolled { box-shadow: 0 1px 0 hsl(var(--border)); position: relative; z-index: 2; }
 .toolbar h2 { font-size: 14px; line-height: 20px; font-weight: 600; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -140,52 +145,67 @@ svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-li
 .inner { padding: 8px var(--gutter) 24px; display: flex; flex-direction: column; align-items: center; }
 .col { width: 100%; max-width: var(--chat-col); }
 .wide { width: 100%; }
+.tx { padding-inline: var(--inset); }
 
-/* user turn */
+/* user turn: a box, its right edge on the column edge */
 .uturn { display: flex; justify-content: flex-end; margin-top: 16px; }
 .bubble { max-width: 80%; background: hsl(var(--secondary)); padding: 10px 16px; border-radius: 14px 14px 6px 14px; font-size: 15px; line-height: 22px; letter-spacing: -0.009em; }
 
 /* assistant turn */
 .aturn { margin-top: 24px; }
-.process { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; line-height: 18px; color: hsl(var(--muted-foreground)); }
-.mark { width: 24px; height: 24px; border-radius: 7px; display: grid; place-items: center; background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); flex: none; }
+.process { display: flex; align-items: center; gap: 10px; min-height: 24px; font-size: 13px; line-height: 18px; color: hsl(var(--muted-foreground)); padding-inline: var(--inset); }
+.mark { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); flex: none; }
 .process .what { color: hsl(var(--foreground)); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .process > span:not(.what) { white-space: nowrap; }
 .process .tot { margin-left: auto; }
-.prose { margin-top: 12px; max-width: var(--prose); font-size: 16px; line-height: 26px; letter-spacing: -0.011em; }
-.prose p + p { margin-top: 12px; }
+.prose { margin-top: 12px; padding-inline: var(--inset); font-size: 16px; line-height: 26px; letter-spacing: -0.011em; }
+.prose > * { max-width: var(--prose); }
+.prose p + p, .prose ul + p, .prose p + ul { margin-top: 12px; }
 .prose b { font-weight: 600; }
-.prose code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 13.5px; background: hsl(var(--muted)); border-radius: 5px; padding: 1px 5px; }
+.prose code { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14px; background: hsl(var(--muted)); border-radius: 5px; padding: 1px 5px; }
+.prose h3.h1 { font-size: 18px; line-height: 24px; font-weight: 600; letter-spacing: -0.014em; margin-top: 20px; }
+.prose h4.h2 { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.011em; margin-top: 16px; }
+.prose ul { padding-left: 20px; }
+.prose li + li { margin-top: 4px; }
 
-.panel { margin-top: 16px; background: hsl(var(--panel)); border-radius: 14px; padding: 16px 20px; }
-.panel.tight { padding: 16px 16px 12px; }
+/* blocks on the Panel surface: the panel remaps the neutral steps (theme.css .surface-panel) */
+.panel { margin-top: 16px; background: hsl(var(--panel)); border-radius: 14px; padding: 14px 16px 16px; --muted: var(--panel-muted); --hover: var(--panel-hover); }
 .p-head { display: flex; align-items: flex-start; gap: 12px; }
 .p-title { font-size: 14px; line-height: 20px; font-weight: 600; }
+.p-title.doc { font-size: 18px; line-height: 24px; letter-spacing: -0.014em; }
 .p-cap { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); margin-top: 2px; }
-.p-menu { margin-left: auto; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
-.kind-tag { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 6px; background: hsl(var(--background) / 0.7); font-size: 11px; color: hsl(var(--muted-foreground)); font-weight: 500; vertical-align: 1px; margin-left: 8px; }
+.p-menu { margin-left: auto; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: hsl(var(--muted-foreground)); flex: none; }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12px; color: hsl(var(--muted-foreground)); }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; }
+.sec-h { font-size: 16px; line-height: 24px; font-weight: 600; letter-spacing: -0.011em; margin-top: 20px; }
+.sec-p { font-size: 16px; line-height: 26px; letter-spacing: -0.011em; margin-top: 6px; max-width: var(--prose); }
+.contents { margin-top: 12px; display: flex; align-items: center; gap: 6px; font-size: 13px; color: hsl(var(--muted-foreground)); }
 
-.actrow { display: flex; align-items: center; gap: 2px; margin-top: 10px; height: 28px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+/* the one data token (CHATUI-D18, critique point 15): every read-only value */
+.tok { height: 20px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 6px; background: hsl(var(--muted)); font-size: 11px; line-height: 14px; color: hsl(var(--foreground)); white-space: nowrap; vertical-align: middle; }
+.tok i { font-style: normal; color: hsl(var(--muted-foreground)); }
+.tok svg { color: hsl(var(--muted-foreground)); }
+.tok.mono { font-family: 'JetBrains Mono', ui-monospace, monospace; letter-spacing: 0; }
+
+.actrow { display: flex; align-items: center; gap: 2px; margin-top: 10px; height: 28px; font-size: 12px; color: hsl(var(--muted-foreground)); margin-inline: calc(var(--inset) - 8px); }
 .actrow .lead { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; height: 28px; border-radius: 6px; }
 .actrow .sep { width: 3px; height: 3px; border-radius: 2px; background: hsl(var(--muted-foreground) / 0.6); }
 .actrow .grow { flex: 1; }
 .abtn { width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
 
+/* follow-ups: one list, label kept, no hairlines (critique point 15) */
 .fu { margin-top: 20px; }
-.fu-label { font-size: 12px; line-height: 16px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 0 0 6px; }
-.fu-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px 8px 4px; border-top: 1px solid hsl(var(--border)); font-size: 14px; line-height: 20px; }
-.fu-row:last-child { border-bottom: 1px solid hsl(var(--border)); }
+.fu-label { font-size: 12px; line-height: 16px; font-weight: 500; color: hsl(var(--muted-foreground)); padding: 0 var(--inset) 4px; }
+.fu-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 8px max(var(--inset), 8px); border-radius: 8px; font-size: 14px; line-height: 20px; }
 .fu-row svg.lead { color: hsl(var(--muted-foreground)); }
+.fu-row .pre { color: hsl(var(--muted-foreground)); }
 .fu-row .go { margin-left: auto; color: hsl(var(--muted-foreground)); opacity: 0; }
-.fu-row.hover { background: hsl(var(--hover)); border-radius: 8px; border-top-color: transparent; }
-.fu-row.hover + .fu-row { border-top-color: transparent; }
+.fu-row.hover { background: hsl(var(--hover)); }
 .fu-row.hover .go { opacity: 1; }
 
 /* run log timeline */
-.runlog { margin-top: 10px; margin-left: 11px; padding-left: 21px; border-left: 1px solid hsl(var(--border)); display: grid; gap: 14px; padding-top: 4px; padding-bottom: 2px; }
+.runlog { margin-top: 10px; margin-left: calc(var(--inset) + 11px); padding-left: 21px; border-left: 1px solid hsl(var(--border)); display: grid; gap: 14px; padding-top: 4px; padding-bottom: 2px; }
 .step { position: relative; }
 .step .ic { position: absolute; left: -32px; top: 0; width: 22px; height: 22px; border-radius: 11px; background: hsl(var(--background)); display: grid; place-items: center; color: hsl(var(--muted-foreground)); }
 .step .hd { display: flex; align-items: baseline; gap: 8px; font-size: 13px; line-height: 20px; }
@@ -193,82 +213,94 @@ svg.i { flex: none; stroke: currentColor; fill: none; stroke-width: 2; stroke-li
 .step .hd .dur { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .step .hd .insp { margin-left: auto; font-size: 12px; color: hsl(var(--muted-foreground)); display: inline-flex; gap: 4px; align-items: center; }
 .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
-.pchip { height: 20px; display: inline-flex; align-items: center; gap: 4px; padding: 0 6px; border-radius: 6px; background: hsl(var(--muted)); font-size: 11px; line-height: 14px; color: hsl(var(--foreground)); }
-.pchip i { font-style: normal; color: hsl(var(--muted-foreground)); }
 .step .sum { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); margin-top: 6px; }
-.skel { height: 12px; border-radius: 6px; background: hsl(var(--muted)); margin-top: 10px; }
 
 /* dock + composer */
 .dock { flex: none; padding: 4px var(--gutter) 16px; display: flex; flex-direction: column; align-items: center; }
-.composer { width: 100%; max-width: var(--chat-col); background: hsl(var(--card)); border: 1px solid hsl(var(--input) / 0.75); border-radius: 14px; box-shadow: var(--elev-1); }
-.composer.focus { border-color: hsl(var(--ring)); box-shadow: 0 0 0 3px hsl(var(--ring) / 0.16), var(--elev-1); }
-.ta { padding: 14px 16px 4px; min-height: 48px; font-size: 16px; line-height: 24px; color: hsl(var(--muted-foreground)); letter-spacing: -0.011em; }
+.composer { width: 100%; max-width: var(--chat-col); background: hsl(var(--card)); border: 1px solid hsl(var(--input)); border-radius: 14px; box-shadow: var(--elev-1); }
+/* Focus (CHATUI-D10, critique point 2): today's measured frame, kept: the 1 px border turns
+   ring colour and a solid 1 px ring draws outside it. No translucent halo. */
+.composer.focus { border-color: hsl(var(--ring)); box-shadow: 0 0 0 1px hsl(var(--ring)), var(--elev-1); }
+.ta { padding: 12px 16px 4px; min-height: 40px; font-size: 16px; line-height: 24px; color: hsl(var(--muted-foreground)); letter-spacing: -0.011em; }
 .ta.filled { color: hsl(var(--foreground)); }
 .ctl { display: flex; align-items: center; gap: 4px; padding: 4px 8px 8px; }
-.cchip { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 9px; border-radius: 8px; border: 1px solid hsl(var(--border)); font-size: 12px; font-weight: 500; color: hsl(var(--secondary-foreground)); white-space: nowrap; }
+.cchip { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border-radius: 8px; border: 1px solid hsl(var(--border)); font-size: 12px; font-weight: 500; color: hsl(var(--secondary-foreground)); white-space: nowrap; }
 .cchip svg { color: hsl(var(--muted-foreground)); }
 .ctl .grow { flex: 1; }
 .hint { font-size: 12px; color: hsl(var(--muted-foreground)); padding-right: 4px; }
 .send { width: 32px; height: 32px; border-radius: 16px; display: grid; place-items: center; background: hsl(var(--primary)); color: hsl(var(--primary-foreground)); }
 .send.off { background: hsl(var(--muted)); color: hsl(var(--muted-foreground)); }
 .send.stop { background: hsl(var(--foreground)); color: hsl(var(--background)); }
-.trust { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); text-align: center; margin-top: 10px; }
+.trust { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); text-align: center; margin-top: 8px; }
 .fade-bottom { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(hsl(var(--background) / 0), hsl(var(--background))); pointer-events: none; }
 
-/* start (hero) */
-.hero { display: flex; flex-direction: column; align-items: center; padding: 0 var(--gutter); }
-.hero-mark { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); }
+/* start (hero, CHATUI-D7, SPEC 5.2): the dock keeps its DOM place; the region above it is the
+   spacer and the fixed-height head, the region below it the trust line and the suggestions. */
+.above { flex: none; display: flex; flex-direction: column; align-items: center; padding: 0 var(--gutter); }
+.hero-top { height: clamp(24px, calc(40cqh - 260px), 192px); flex: none; }
+.head { height: 144px; width: 100%; max-width: var(--chat-col); display: flex; flex-direction: column; align-items: center; }
+.hero-mark { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: hsl(var(--primary) / 0.1); color: hsl(var(--primary)); flex: none; }
 .greet { font-size: 24px; line-height: 30px; font-weight: 650; letter-spacing: -0.02em; margin-top: 16px; text-align: center; }
-.catch { font-size: 15px; line-height: 22px; color: hsl(var(--muted-foreground)); margin-top: 6px; text-align: center; max-width: var(--chat-col); }
+.catch { font-size: 15px; line-height: 22px; color: hsl(var(--muted-foreground)); margin-top: 6px; text-align: center; max-width: var(--chat-col); min-height: 44px; }
 .catch b { color: hsl(var(--foreground)); font-weight: 500; text-decoration: underline; text-decoration-color: hsl(var(--border-strong) / 0.6); text-underline-offset: 3px; }
-.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: var(--chat-col); margin-top: 12px; }
-.card { text-align: left; display: flex; gap: 12px; padding: 12px 14px; min-height: 80px; border-radius: 10px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); }
+.dock.hero { padding: 24px var(--gutter) 0; }
+.below { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; align-items: center; padding: 0 var(--gutter) 24px; }
+.cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: var(--chat-col); margin-top: 16px; }
+.card { text-align: left; display: flex; gap: 12px; padding: 12px 16px; height: 84px; border-radius: 8px; border: 1px solid hsl(var(--border)); background: hsl(var(--card)); min-width: 0; }
 .card svg.fam { color: hsl(var(--muted-foreground)); margin-top: 2px; }
-.card .q { font-size: 14px; line-height: 20px; font-weight: 500; text-wrap: balance; }
-.card .r { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); margin-top: 4px; display: flex; align-items: center; gap: 6px; }
-.card .dot { width: 6px; height: 6px; border-radius: 3px; }
-.card.hover { background: hsl(var(--hover)); }
-.pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 14px; }
-.pill { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 500; color: hsl(var(--muted-foreground)); }
+.card > div { min-width: 0; }
+.card .q { font-size: 14px; line-height: 20px; font-weight: 500; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.card .r { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); margin-top: 4px; display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; }
+.card .r span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.card .dot, .srow .dot { width: 6px; height: 6px; border-radius: 3px; flex: none; }
+/* the rows alternative, rendered for the side-by-side choice (critique point 15) */
+.srows { width: 100%; max-width: var(--chat-col); margin-top: 12px; }
+.srow { display: flex; gap: 12px; align-items: flex-start; padding: 9px 16px; border-radius: 8px; min-width: 0; }
+.srow + .srow { box-shadow: inset 0 1px 0 hsl(var(--border)); }
+.srow svg.fam { color: hsl(var(--muted-foreground)); margin-top: 2px; }
+.srow > div { min-width: 0; flex: 1; }
+.srow .q { font-size: 14px; line-height: 20px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow .r { font-size: 12px; line-height: 16px; color: hsl(var(--muted-foreground)); margin-top: 2px; display: flex; align-items: center; gap: 6px; }
+.pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 12px; }
+.pill { height: 28px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 14px; font-size: 12px; font-weight: 500; color: hsl(var(--muted-foreground)); white-space: nowrap; }
 .pill svg { color: hsl(var(--muted-foreground)); }
 
-/* entity + table (LOGS record-kind slot) */
-.facts { display: grid; grid-template-columns: 112px 1fr; gap: 6px 12px; margin-top: 14px; font-size: 13px; line-height: 18px; }
+/* entity + table (LOGS record-kind slot, as LOGS ships it) */
+.facts { display: grid; grid-template-columns: 104px 1fr; gap: 6px 12px; margin-top: 12px; font-size: 13px; line-height: 18px; }
 .facts dt { color: hsl(var(--muted-foreground)); }
-.kpis { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 14px; border-top: 1px solid hsl(var(--border)); }
+.kpis { display: grid; grid-template-columns: repeat(2, 1fr); margin: 14px -12px 0; border-top: 1px solid hsl(var(--border)); }
+.kpis.five { grid-template-columns: repeat(5, 1fr); }
 .kpi { padding: 12px 12px 2px; }
 .kpi + .kpi { border-left: 1px solid hsl(var(--border)); }
 .kpi .l { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .kpi .n { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; margin-top: 2px; }
 .kpi .c { font-size: 12px; color: hsl(var(--muted-foreground)); }
 .vchip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 6px; background: hsl(var(--background) / 0.75); font-size: 13px; }
-.kchip { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 6px; border-radius: 6px; font-size: 11px; font-weight: 500; border: 1px solid hsl(var(--border)); color: hsl(var(--foreground)); background: hsl(var(--background) / 0.6); }
-.kchip svg { color: hsl(var(--muted-foreground)); }
 table.t { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; line-height: 18px; }
 table.t th { text-align: left; font-weight: 500; font-size: 12px; color: hsl(var(--muted-foreground)); padding: 6px 10px; border-bottom: 1px solid hsl(var(--border)); white-space: nowrap; }
+table.t th:first-child, table.t td:first-child { padding-left: 0; }
 table.t td { padding: 8px 10px; border-bottom: 1px solid hsl(var(--border)); white-space: nowrap; }
 table.t tr:last-child td { border-bottom: 0; }
 table.t td.mono { font-size: 12.5px; }
 
 /* phone */
+.phone { --inset: 0px; }
 .phone .app { grid-template-columns: 1fr; grid-template-rows: 56px 1fr; }
 .phone .nav { display: none; }
 .phone .rail { display: none; }
 .phone .toolbar { padding: 0 6px; gap: 2px; }
 .phone .toolbar h2 { font-size: 15px; padding-left: 2px; }
-.phone .bubble { font-size: 15px; }
 .phone .cards { grid-template-columns: 1fr; }
-.phone .pills { flex-wrap: nowrap; justify-content: flex-start; overflow: hidden; width: 100%; }
-.phone .hero { justify-content: flex-end; }
+.phone .card { height: auto; }
+.phone .card .q { -webkit-line-clamp: unset; display: block; }
+.phone .pills { flex-wrap: nowrap; justify-content: flex-start; overflow: hidden; width: calc(100% + 4px); padding-right: 24px; -webkit-mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent); mask-image: linear-gradient(to right, black calc(100% - 1.5rem), transparent); }
 .phone .greet { font-size: 20px; line-height: 26px; font-weight: 600; margin-top: 12px; }
-.phone .catch { font-size: 14px; line-height: 20px; }
+.phone .catch { font-size: 14px; line-height: 20px; min-height: 0; text-align: left; }
+.phone .greet { text-align: left; }
 .phone .hero-mark { width: 36px; height: 36px; border-radius: 12px; }
 .phone .dock { padding-bottom: 12px; }
 .phone .panel { padding: 14px 16px; }
 .phone .facts { grid-template-columns: 96px 1fr; }
-.phone .kpis { grid-template-columns: repeat(2, 1fr); }
-.phone .kpi:nth-child(3) { border-left: 0; border-top: 1px solid hsl(var(--border)); }
-.phone .kpi:nth-child(4) { border-top: 1px solid hsl(var(--border)); }
 .phone table.t th:nth-child(3), .phone table.t td:nth-child(3), .phone table.t th:nth-child(6), .phone table.t td:nth-child(6), .phone table.t th:nth-child(4), .phone table.t td:nth-child(4) { display: none; }
 .phone .ctl .hint { display: none; }
 
@@ -283,11 +315,12 @@ table.t td.mono { font-size: 12.5px; }
 <body>
 <div id="root"></div>
 <script>
-const ICONS = {"shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","panel-left":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","columns-3":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"M15 3v18\"/>","network":"<rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\"/><path d=\"M12 12V8\"/>","list":"<path d=\"M3 12h.01\"/><path d=\"M3 18h.01\"/><path d=\"M3 6h.01\"/><path d=\"M8 12h13\"/><path d=\"M8 18h13\"/><path d=\"M8 6h13\"/>","message-square":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","chart-column":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>","bell":"<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>","database":"<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/>","scroll-text":"<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>","sliders-horizontal":"<line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"/><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"/><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"/><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"/><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"/><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"/>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>","flask-conical":"<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\"/><path d=\"M8.5 2h7\"/><path d=\"M7 16h10\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","square-pen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","panel-left-close":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m16 15-3-3 3-3\"/>","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>","sparkles":"<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/><path d=\"M4 17v2\"/><path d=\"M5 18H3\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","arrow-up":"<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>","thumbs-up":"<path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","thumbs-down":"<path d=\"M17 14V2\"/><path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/>","corner-down-right":"<polyline points=\"15 10 20 15 15 20\"/><path d=\"M4 4v7a4 4 0 0 0 4 4h12\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","list-checks":"<path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/><path d=\"M13 6h8\"/><path d=\"M13 12h8\"/><path d=\"M13 18h8\"/>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"/><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"/><path d=\"M21 12h1\"/><path d=\"M18.5 4.5 18 5\"/><path d=\"M2 12h1\"/><path d=\"M12 2v1\"/><path d=\"m4.929 4.929.707.707\"/><path d=\"M12 12v6\"/>","hourglass":"<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>","sunrise":"<path d=\"M12 2v8\"/><path d=\"m4.93 10.93 1.41 1.41\"/><path d=\"M2 18h2\"/><path d=\"M20 18h2\"/><path d=\"m19.07 10.93-1.41 1.41\"/><path d=\"M22 22H2\"/><path d=\"m8 6 4-4 4 4\"/><path d=\"M16 18a4 4 0 0 0-8 0\"/>","crosshair":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\"/><line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\"/><line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","scan-search":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/>","binoculars":"<path d=\"M10 10h4\"/><path d=\"M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3\"/><path d=\"M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2z\"/><path d=\"M 22 16 L 2 16\"/><path d=\"M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2z\"/><path d=\"M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3\"/>","activity":"<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/>","coins":"<circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\"/><path d=\"M7 6h1v4\"/><path d=\"m16.71 13.88.7.71-2.82 2.82\"/>","arrow-down":"<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>","pin":"<path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>","shield-alert":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/>","arrow-right":"<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>","file-plus-2":"<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M3 15h6\"/><path d=\"M6 12v6\"/>","book-marked":"<path d=\"M10 2v8l3-3 3 3V2\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>","loader-circle":"<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","server":"<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\"/><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\"/><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/>"};
+const ICONS = {"activity":"<path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\"/>","arrow-down":"<path d=\"M12 5v14\"/><path d=\"m19 12-7 7-7-7\"/>","arrow-right":"<path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/>","arrow-up":"<path d=\"m5 12 7-7 7 7\"/><path d=\"M12 19V5\"/>","bell":"<path d=\"M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9\"/><path d=\"M10.3 21a1.94 1.94 0 0 0 3.4 0\"/>","binoculars":"<path d=\"M10 10h4\"/><path d=\"M19 7V4a1 1 0 0 0-1-1h-2a1 1 0 0 0-1 1v3\"/><path d=\"M20 21a2 2 0 0 0 2-2v-3.851c0-1.39-2-2.962-2-4.829V8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v11a2 2 0 0 0 2 2z\"/><path d=\"M 22 16 L 2 16\"/><path d=\"M4 21a2 2 0 0 1-2-2v-3.851c0-1.39 2-2.962 2-4.829V8a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v11a2 2 0 0 1-2 2z\"/><path d=\"M9 7V4a1 1 0 0 0-1-1H6a1 1 0 0 0-1 1v3\"/>","book-marked":"<path d=\"M10 2v8l3-3 3 3V2\"/><path d=\"M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20\"/>","book-open":"<path d=\"M12 7v14\"/><path d=\"M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z\"/>","chart-column":"<path d=\"M3 3v16a2 2 0 0 0 2 2h16\"/><path d=\"M18 17V9\"/><path d=\"M13 17V5\"/><path d=\"M8 17v-3\"/>","check":"<path d=\"M20 6 9 17l-5-5\"/>","chevron-down":"<path d=\"m6 9 6 6 6-6\"/>","chevron-right":"<path d=\"m9 18 6-6-6-6\"/>","circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>","circle-help":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3\"/><path d=\"M12 17h.01\"/>","coins":"<circle cx=\"8\" cy=\"8\" r=\"6\"/><path d=\"M18.09 10.37A6 6 0 1 1 10.34 18\"/><path d=\"M7 6h1v4\"/><path d=\"m16.71 13.88.7.71-2.82 2.82\"/>","columns-3":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"M15 3v18\"/>","copy":"<rect width=\"14\" height=\"14\" x=\"8\" y=\"8\" rx=\"2\" ry=\"2\"/><path d=\"M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2\"/>","corner-down-right":"<polyline points=\"15 10 20 15 15 20\"/><path d=\"M4 4v7a4 4 0 0 0 4 4h12\"/>","crosshair":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><line x1=\"22\" x2=\"18\" y1=\"12\" y2=\"12\"/><line x1=\"6\" x2=\"2\" y1=\"12\" y2=\"12\"/><line x1=\"12\" x2=\"12\" y1=\"6\" y2=\"2\"/><line x1=\"12\" x2=\"12\" y1=\"22\" y2=\"18\"/>","database":"<ellipse cx=\"12\" cy=\"5\" rx=\"9\" ry=\"3\"/><path d=\"M3 5V19A9 3 0 0 0 21 19V5\"/><path d=\"M3 12A9 3 0 0 0 21 12\"/>","ellipsis":"<circle cx=\"12\" cy=\"12\" r=\"1\"/><circle cx=\"19\" cy=\"12\" r=\"1\"/><circle cx=\"5\" cy=\"12\" r=\"1\"/>","file-plus-2":"<path d=\"M4 22h14a2 2 0 0 0 2-2V7l-5-5H6a2 2 0 0 0-2 2v4\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M3 15h6\"/><path d=\"M6 12v6\"/>","file-text":"<path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/><path d=\"M10 9H8\"/><path d=\"M16 13H8\"/><path d=\"M16 17H8\"/>","flask-conical":"<path d=\"M10 2v7.527a2 2 0 0 1-.211.896L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.069-10.127A2 2 0 0 1 14 9.527V2\"/><path d=\"M8.5 2h7\"/><path d=\"M7 16h10\"/>","gauge":"<path d=\"m12 14 4-4\"/><path d=\"M3.34 19a10 10 0 1 1 17.32 0\"/>","globe":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20\"/><path d=\"M2 12h20\"/>","history":"<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\"/><path d=\"M3 3v5h5\"/><path d=\"M12 7v5l4 2\"/>","hourglass":"<path d=\"M5 22h14\"/><path d=\"M5 2h14\"/><path d=\"M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22\"/><path d=\"M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2\"/>","inbox":"<polyline points=\"22 12 16 12 14 15 10 15 8 12 2 12\"/><path d=\"M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z\"/>","layers":"<path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/>","layout-grid":"<rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\"/><rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\"/>","library":"<path d=\"m16 6 4 14\"/><path d=\"M12 6v14\"/><path d=\"M8 8v12\"/><path d=\"M4 4v16\"/>","list":"<path d=\"M3 12h.01\"/><path d=\"M3 18h.01\"/><path d=\"M3 6h.01\"/><path d=\"M8 12h13\"/><path d=\"M8 18h13\"/><path d=\"M8 6h13\"/>","list-checks":"<path d=\"m3 17 2 2 4-4\"/><path d=\"m3 7 2 2 4-4\"/><path d=\"M13 6h8\"/><path d=\"M13 12h8\"/><path d=\"M13 18h8\"/>","loader-circle":"<path d=\"M21 12a9 9 0 1 1-6.219-8.56\"/>","lock":"<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/><path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>","message-square":"<path d=\"M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z\"/>","moon":"<path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/>","network":"<rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\"/><rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\"/><path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\"/><path d=\"M12 12V8\"/>","panel-left":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/>","panel-left-close":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/><path d=\"M9 3v18\"/><path d=\"m16 15-3-3 3-3\"/>","pin":"<path d=\"M12 17v5\"/><path d=\"M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z\"/>","plus":"<path d=\"M5 12h14\"/><path d=\"M12 5v14\"/>","scan-search":"<path d=\"M3 7V5a2 2 0 0 1 2-2h2\"/><path d=\"M17 3h2a2 2 0 0 1 2 2v2\"/><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\"/><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"m16 16-1.9-1.9\"/>","scroll-text":"<path d=\"M15 12h-5\"/><path d=\"M15 8h-5\"/><path d=\"M19 17V5a2 2 0 0 0-2-2H4\"/><path d=\"M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3\"/>","search":"<circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/>","server":"<rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\"/><rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\"/><line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\"/><line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\"/>","settings":"<path d=\"M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>","shield":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/>","shield-alert":"<path d=\"M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z\"/><path d=\"M12 8v4\"/><path d=\"M12 16h.01\"/>","siren":"<path d=\"M7 18v-6a5 5 0 1 1 10 0v6\"/><path d=\"M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z\"/><path d=\"M21 12h1\"/><path d=\"M18.5 4.5 18 5\"/><path d=\"M2 12h1\"/><path d=\"M12 2v1\"/><path d=\"m4.929 4.929.707.707\"/><path d=\"M12 12v6\"/>","sliders-horizontal":"<line x1=\"21\" x2=\"14\" y1=\"4\" y2=\"4\"/><line x1=\"10\" x2=\"3\" y1=\"4\" y2=\"4\"/><line x1=\"21\" x2=\"12\" y1=\"12\" y2=\"12\"/><line x1=\"8\" x2=\"3\" y1=\"12\" y2=\"12\"/><line x1=\"21\" x2=\"16\" y1=\"20\" y2=\"20\"/><line x1=\"12\" x2=\"3\" y1=\"20\" y2=\"20\"/><line x1=\"14\" x2=\"14\" y1=\"2\" y2=\"6\"/><line x1=\"8\" x2=\"8\" y1=\"10\" y2=\"14\"/><line x1=\"16\" x2=\"16\" y1=\"18\" y2=\"22\"/>","sparkles":"<path d=\"M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z\"/><path d=\"M20 3v4\"/><path d=\"M22 5h-4\"/><path d=\"M4 17v2\"/><path d=\"M5 18H3\"/>","square":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\"/>","square-pen":"<path d=\"M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7\"/><path d=\"M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z\"/>","sun":"<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2\"/><path d=\"M12 20v2\"/><path d=\"m4.93 4.93 1.41 1.41\"/><path d=\"m17.66 17.66 1.41 1.41\"/><path d=\"M2 12h2\"/><path d=\"M20 12h2\"/><path d=\"m6.34 17.66-1.41 1.41\"/><path d=\"m19.07 4.93-1.41 1.41\"/>","sunrise":"<path d=\"M12 2v8\"/><path d=\"m4.93 10.93 1.41 1.41\"/><path d=\"M2 18h2\"/><path d=\"M20 18h2\"/><path d=\"m19.07 10.93-1.41 1.41\"/><path d=\"M22 22H2\"/><path d=\"m8 6 4-4 4 4\"/><path d=\"M16 18a4 4 0 0 0-8 0\"/>","thumbs-down":"<path d=\"M17 14V2\"/><path d=\"M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z\"/>","thumbs-up":"<path d=\"M7 10v12\"/><path d=\"M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z\"/>","trending-up":"<polyline points=\"22 7 13.5 15.5 8.5 10.5 2 17\"/><polyline points=\"16 7 22 7 22 13\"/>","triangle-alert":"<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\"/><path d=\"M12 9v4\"/><path d=\"M12 17h.01\"/>","user":"<path d=\"M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2\"/><circle cx=\"12\" cy=\"7\" r=\"4\"/>","x":"<path d=\"M18 6 6 18\"/><path d=\"m6 6 12 12\"/>","zoom-out":"<circle cx=\"11\" cy=\"11\" r=\"8\"/><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\"/><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\"/>","wifi-off":"<path d=\"M12 20h.01\"/><path d=\"M8.5 16.429a5 5 0 0 1 7 0\"/><path d=\"M5 12.859a10 10 0 0 1 5.17-2.69\"/><path d=\"M19 12.859a10 10 0 0 0-2.007-1.523\"/><path d=\"M2 8.82a15 15 0 0 1 4.177-2.643\"/><path d=\"M22 8.82a15 15 0 0 0-11.288-3.764\"/><path d=\"m2 2 20 20\"/>","clipboard-list":"<rect width=\"8\" height=\"4\" x=\"8\" y=\"2\" rx=\"1\" ry=\"1\"/><path d=\"M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2\"/><path d=\"M12 11h4\"/><path d=\"M12 16h4\"/><path d=\"M8 11h.01\"/><path d=\"M8 16h.01\"/>"};
 const q = new URLSearchParams(location.search);
 const view = q.get('view');
 const theme = q.get('theme') || 'light';
 const device = q.get('device') || 'desktop';
+const starts = q.get('starts') || 'cards';
 if (theme === 'dark') document.documentElement.classList.add('dark');
 if (device === 'phone') document.documentElement.classList.add('phone');
 
@@ -295,14 +328,17 @@ function I(name, size = 16, extra = '') {
   return `<svg class="i ${extra}" width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name] || ''}</svg>`;
 }
 const root = document.getElementById('root');
+const tok = (name, value, mono = false) => `<span class="tok ${mono ? 'mono' : ''}">${name ? `<i>${name}</i>` : ''}${value}</span>`;
 
 if (!view) {
-  const views = ['start', 'answer', 'running', 'logs'];
+  const views = ['start', 'answer', 'running', 'logs', 'brief'];
   root.innerHTML = `<div class="index"><h1>Chat redesign mockup</h1>
-  <p>Static mockup of the rebuilt Workspace chat (Round 20, package CHATUI). Every colour is a token from the Console's theme.css. Open a view:</p>
-  <ul>${views.flatMap((v) => ['desktop', 'phone'].flatMap((d) => ['light', 'dark'].map((t) => `<li><a href="?view=${v}&device=${d}&theme=${t}">${v} · ${d} · ${t}</a></li>`))).join('')}</ul></div>`;
+  <p>Static mockup of the rebuilt Workspace chat (Round 20, package CHATUI), revised after the critique. Every colour is a token from the Console's theme.css. Open a view:</p>
+  <ul>${views.flatMap((v) => ['desktop', 'phone'].flatMap((d) => ['light', 'dark'].map((t) => `<li><a href="?view=${v}&device=${d}&theme=${t}">${v} · ${d} · ${t}</a></li>`))).join('')}
+  <li><a href="?view=start&device=desktop&theme=light&starts=rows">start · desktop · light · suggestions as rows (the alternative)</a></li></ul></div>`;
 } else {
-  render();
+  // After the whole script ran (the constants below are initialised by then).
+  queueMicrotask(render);
 }
 
 function shell(inner) {
@@ -356,12 +392,13 @@ function rail(active) {
        <div class="grp">Yesterday</div>${row('Failed sign-ins on the VPN', 'Tue')}${row('CASE-000045 needs a person', 'Tue')}
        <div class="grp">Previous 7 days</div>${row('Top detection rules this week', 'Sat')}${row('Wazuh quiet for 3 hours', 'Fri')}${row('Monthly SOC report, November', 'Thu')}`
     : `<div class="grp">Pinned</div>${row('Monthly SOC report, November', '1 Dec', false)}
-       <div class="grp">Today</div>${active === 'running' ? row('Investigate all logs from 198.51…', '', true, '<span class="spin"></span>') : ''}${row(active === 'logs' ? 'Entity log investigation, last 7 days' : 'Cases by severity, last 7 days', '09:41', active !== 'running')}${active === 'running' ? row('Cases by severity, last 7 days', '09:41') : ''}${row('Shift brief, last 24 hours', '09:12', false, '<span class="tm tnum" style="display:flex;align-items:center;gap:6px"><span class="dotp"></span>09:12</span>')}${row('Why did new cases rise to 41?', '08:30')}
+       <div class="grp">Today</div>${active === 'running' ? row('Investigate all logs from 198.51…', '', true, '<span class="spin"></span>') : ''}${row(active === 'logs' ? 'Entity log investigation, last 7 days' : active === 'brief' ? 'Shift brief, last 24 hours' : 'Cases by severity, last 7 days', '09:41', active !== 'running')}${active === 'running' ? row('Cases by severity, last 7 days', '09:41') : ''}${active === 'brief' ? '' : row('Shift brief, last 24 hours', '09:12', false, '<span class="tm tnum" style="display:flex;align-items:center;gap:6px"><span class="dotp"></span>09:12</span>')}${row('Why did new cases rise to 41?', '08:30')}
        <div class="grp">Yesterday</div>${row('Failed sign-ins on the VPN', 'Tue')}${row('CASE-000045 needs a person', 'Tue')}
        <div class="grp">Previous 7 days</div>${row('Top detection rules this week', 'Sat')}${row('Wazuh quiet for 3 hours', 'Fri')}`;
+  // The shortcut text follows the platform (Ctrl+Shift+O off Apple systems, the render's own).
   return `<section class="rail">
     <div class="rail-head">
-      <div class="rail-row1"><span class="newchat">${I('square-pen', 16)}New chat<span class="kbd">⇧⌘O</span></span><span class="ib">${I('panel-left-close', 16)}</span></div>
+      <div class="rail-row1"><span class="newchat">${I('square-pen', 16)}New chat<span class="kbd">Ctrl+Shift+O</span></span><span class="ib">${I('panel-left-close', 16)}</span></div>
       <span class="rail-search">${I('search', 14)}Search chats</span>
     </div>
     <nav class="rail-list">${rows}</nav></section>`;
@@ -392,15 +429,19 @@ function toolbar(title, { scrolled = false, count = 0 } = {}) {
     ${title === 'New chat' ? '' : `<span class="ib">${I('ellipsis', 16)}</span>`}</div>`;
 }
 
+const START_CARDS = [
+  ['inbox', 'Which of the 40 cases opened since yesterday 23:24 need attention first?', '6 critical', 'critical'],
+  ['siren', 'Why does CASE-000043 need a person, and what would settle it?', 'Waiting for review for 7 min, risk 29', 'warning'],
+  ['hourglass', 'Which 10 cases are past their response target, and what is holding them up?', 'Oldest is 12 days over target', 'critical'],
+  ['sunrise', 'Write my shift brief for the last 24 hours: what changed, what is open and what needs me first.', 'Start of your day', ''],
+];
+
 function startCards() {
-  const cards = [
-    ['inbox', 'Which of the 40 cases opened since yesterday 23:24 need attention first?', '6 critical', 'critical'],
-    ['siren', 'Why does CASE-000043 need a person, and what would settle it?', 'Waiting for review for 7 min, risk 29', 'warning'],
-    ['hourglass', 'Which 10 cases are past their response target, and what is holding them up?', 'Oldest is 12 days over target', 'critical'],
-    ['sunrise', 'Write my shift brief for the last 24 hours: what changed, what is open and what needs me first.', 'Start of your day', ''],
-  ];
-  const shown = device === 'phone' ? cards.slice(0, 3) : cards;
-  return `<div class="cards">${shown.map(([ic, qq, r, u], i) => `<div class="card">${I(ic, 16, 'fam')}<div><div class="q">${qq}</div><div class="r">${u ? `<span class="dot" style="background:hsl(var(--${u}))"></span>` : ''}${r}</div></div></div>`).join('')}</div>`;
+  const shown = device === 'phone' ? START_CARDS.slice(0, 3) : START_CARDS;
+  if (starts === 'rows' && device !== 'phone') {
+    return `<div class="srows">${shown.map(([ic, qq, r, u]) => `<div class="srow" title="${qq}">${I(ic, 16, 'fam')}<div><div class="q">${qq}</div><div class="r">${u ? `<span class="dot" style="background:hsl(var(--${u}))"></span>` : ''}<span>${r}</span></div></div></div>`).join('')}</div>`;
+  }
+  return `<div class="cards">${shown.map(([ic, qq, r, u]) => `<div class="card" title="${qq}">${I(ic, 16, 'fam')}<div><div class="q">${qq}</div><div class="r">${u ? `<span class="dot" style="background:hsl(var(--${u}))"></span>` : ''}<span>${r}</span></div></div></div>`).join('')}</div>`;
 }
 
 function pills() {
@@ -408,13 +449,16 @@ function pills() {
   return `<div class="pills">${p.map(([i, l]) => `<span class="pill">${I(i, 14)}${l}</span>`).join('')}</div>`;
 }
 
+const TRUST = 'Answers can be wrong. Check the evidence.';
+
 function startView() {
   const phone = device === 'phone';
   const catchLine = `Since yesterday 23:24: <b>40 new cases (6 critical)</b> and <b>1 new campaign</b>.`;
   if (phone) {
+    // Docked start (CHATUI-D22): the stack bottom-anchored above the composer; the trust line under it.
     return `<section class="conv">${toolbar('New chat')}
       <div class="scroll" style="display:flex;flex-direction:column;justify-content:flex-end;--gutter:16px">
-        <div class="hero" style="padding-bottom:16px">
+        <div style="display:flex;flex-direction:column;padding:0 16px 16px">
           <span class="hero-mark">${I('sparkles', 18)}</span>
           <div class="greet">Good morning, Admin</div>
           <div class="catch">${catchLine}</div>
@@ -422,23 +466,24 @@ function startView() {
           ${pills()}
         </div>
       </div>
-      <div class="dock" style="--gutter:16px">${composer()}<div class="trust">Read-only. Answers can be wrong: check the evidence.</div></div></section>`;
+      <div class="dock" style="--gutter:16px;padding-bottom:12px">${composer()}<div class="trust">${TRUST}</div></div></section>`;
   }
+  // Hero (CHATUI-D7): New chat focused the composer, so it shows the measured focus frame.
   return `${rail('none')}<section class="conv" style="--gutter:24px">${toolbar('New chat')}
-    <div class="scroll"><div class="hero" style="padding-top:calc(32vh - 120px)">
-      <span class="hero-mark">${I('sparkles', 22)}</span>
-      <div class="greet">Good morning, Admin</div>
-      <div class="catch">${catchLine}</div>
-      <div style="width:100%;max-width:var(--chat-col);margin-top:28px">${composer({ focus: true, hint: true })}</div>
-      ${startCards()}
-      ${pills()}
+    <div class="above"><div class="hero-top"></div>
+      <div class="head">
+        <span class="hero-mark">${I('sparkles', 20)}</span>
+        <div class="greet">Good morning, Admin</div>
+        <div class="catch">${catchLine}</div>
+      </div>
     </div>
-    <div class="trust" style="position:absolute;left:0;right:0;bottom:16px">Read-only. Answers can be wrong: check the evidence.</div>
-    </div></section>`;
+    <div class="dock hero">${composer({ focus: true, hint: true })}</div>
+    <div class="below"><div class="trust">${TRUST}</div>${startCards()}${pills()}</div>
+    </section>`;
 }
 
 function severityChart(id) {
-  return `<div id="${id}" class="chart" style="margin-top:10px;height:${device === 'phone' ? 196 : 196}px"></div>
+  return `<div id="${id}" class="chart" style="margin-top:10px;height:196px"></div>
   <div class="legend">${[['critical', 'Critical'], ['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['info', 'Info']].map(([k, l]) => `<span><span class="sw" style="background:hsl(var(--${k}))"></span>${l}</span>`).join('')}</div>`;
 }
 
@@ -454,7 +499,7 @@ function drawChart(id) {
   const left = 28, bottom = 30, top = 18, right = device === 'phone' ? 22 : 4;
   const plotW = W - left - right, plotH = H - top - bottom;
   const max = 40, y = (v) => top + plotH - (v / max) * plotH;
-  const css = (k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+  const css = (k) => getComputedStyle(el).getPropertyValue(k).trim();
   let s = `<svg width="${W}" height="${H}" font-family="Inter Variable" font-size="11">`;
   for (const t of [0, 20, 40]) {
     s += `<line x1="${left}" x2="${W - right}" y1="${y(t)}" y2="${y(t)}" stroke="hsl(${css('--border')})" ${t ? 'stroke-dasharray="2 4"' : ''}/>`;
@@ -486,16 +531,17 @@ function drawChart(id) {
 
 function actionRow({ sources = 1, cost = '$0.03', inReport = false } = {}) {
   const phone = device === 'phone';
+  // Below a 30rem row (a phone) the narrow rule moves Sources, the cost and Copy into the ⋯ menu.
   return `<div class="actrow">
-    <span class="lead">${I('layers', 14)}Sources ${sources}</span>${phone ? '' : `<span class="sep"></span><span class="lead tnum">${cost} · simulated</span>`}
+    ${phone ? '' : `<span class="lead">${I('layers', 14)}Sources ${sources}</span><span class="sep"></span><span class="lead tnum">${cost} · simulated</span>`}
     <span class="grow"></span>
     ${inReport ? `<span class="lead" style="color:hsl(var(--primary));font-weight:500">${I('check', 14)}In report</span>` : ''}
     ${phone ? '' : `<span class="abtn">${I('copy', 15)}</span>`}<span class="abtn">${I('thumbs-up', 15)}</span><span class="abtn">${I('thumbs-down', 15)}</span><span class="abtn">${I('ellipsis', 16)}</span>
   </div>`;
 }
 
-function followUps(items, hover = 0) {
-  return `<div class="fu"><div class="fu-label">Follow-ups</div>${items.map((t, i) => `<div class="fu-row">${I('corner-down-right', 15, 'lead')}<span>${t}</span><span class="go">${I('arrow-right', 15)}</span></div>`).join('')}</div>`;
+function followUps(items, widen = []) {
+  return `<div class="fu" role="group"><div class="fu-label">Follow-ups</div>${items.map((t) => `<div class="fu-row">${I('corner-down-right', 15, 'lead')}<span>${t}</span><span class="go">${I('arrow-right', 15)}</span></div>`).join('')}${widen.map((t) => `<div class="fu-row">${I('zoom-out', 15, 'lead')}<span><span class="pre">Widen the search: </span>${t}</span><span class="go">${I('arrow-right', 15)}</span></div>`).join('')}</div>`;
 }
 
 function answerView() {
@@ -509,7 +555,7 @@ function answerView() {
         <p><b>57 cases</b> opened in the last 7 days. Today is the outlier with <b>40</b> so far, against 2 to 4 on each earlier day; most of them are Low (30 of 40).</p>
       </div>
     </div>
-    <div class="wide" style="max-width:${phone ? 'none' : '100%'}">
+    <div class="wide">
       <div class="panel">
         <div class="p-head"><div><div class="p-title">Cases by severity and day</div><div class="p-cap tnum">57 cases · exact · last 7 days (since 10 Dec 2026) · as of 07:25 UTC</div></div><span class="p-menu">${I('ellipsis', 16)}</span></div>
         ${severityChart('ch1')}
@@ -528,6 +574,8 @@ function answerView() {
 function runningView() {
   const phone = device === 'phone';
   const g = phone ? '16px' : '24px';
+  // A running turn: the process line in the place the settled line takes, the run log expanded
+  // under it, nothing drawn below it until prose streams (no skeleton bars, critique point 22).
   const body = `
     <div class="col"><div class="uturn"><div class="bubble">Investigate all logs from 198.51.100.77</div></div></div>
     <div class="col aturn">
@@ -535,19 +583,18 @@ function runningView() {
       <div class="runlog">
         <div class="step"><span class="ic">${I('check', 14)}</span>
           <div class="hd"><span class="lbl">Investigated an entity</span><span class="dur tnum">412 ms</span><span class="insp">${I('scan-search', 13)}Inspect</span></div>
-          <div class="chips"><span class="pchip"><i>Value</i> 198.51.100.77</span><span class="pchip"><i>Kind</i> IP</span><span class="pchip"><i>Window</i> last 7 days</span><span class="pchip"><i>Sources</i> 6</span></div>
-          <div class="sum tnum">12 records: 3 alerts, 9 event logs · Destination 6, Source 5, Client 2, Related only 1 · exact</div>
+          <div class="chips">${tok('Value', '198.51.100.77', true)}${tok('Kind', 'IP')}${tok('Window', 'last 7 days')}${tok('Sources', '6')}</div>
+          <div class="sum tnum">12 events matched the IP across 6 of 6 sources (last 7 days)</div>
         </div>
         <div class="step"><span class="ic"><span class="spin"></span></span>
           <div class="hd"><span class="lbl">Searching logs</span></div>
-          <div class="chips"><span class="pchip"><i>Value</i> 198.51.100.77</span><span class="pchip"><i>Records</i> Alerts and event logs</span><span class="pchip"><i>Group by</i> destination port</span><span class="pchip"><i>Window</i> last 7 days</span></div>
+          <div class="chips">${tok('Value', '198.51.100.77', true)}${tok('Records', 'Alerts')}${tok('Window', 'last 7 days')}</div>
           <div class="sum tnum">Read 3 of 6 sources…</div>
         </div>
         <div class="step"><span class="ic"><span class="spin" style="border-color:hsl(var(--muted-foreground)/0.25);border-top-color:hsl(var(--muted-foreground))"></span></span>
           <div class="hd"><span class="lbl" style="font-weight:400;color:hsl(var(--muted-foreground))">Thinking</span></div>
         </div>
       </div>
-      <div style="margin-top:22px;max-width:var(--prose)"><div class="skel" style="width:92%"></div><div class="skel" style="width:84%"></div><div class="skel" style="width:58%"></div></div>
     </div>`;
   const inner = `<section class="conv" style="--gutter:${g}">${toolbar('Investigate all logs from 198.51.100.77')}
     <div class="scroll"><div class="inner">${body}</div></div>
@@ -558,7 +605,7 @@ function runningView() {
 function logsView() {
   const phone = device === 'phone';
   const g = phone ? '16px' : '24px';
-  const kind = (k) => k === 'a' ? `<span class="kchip">${I('siren', 12)}Alert</span>` : `<span class="kchip">${I('activity', 12)}Event</span>`;
+  const kind = (k) => k === 'a' ? `<span class="tok">${I('siren', 12)}Alert</span>` : `<span class="tok">${I('activity', 12)}Event</span>`;
   const rows = [
     ['15 Dec 05:25:41', 'a', 'Destination', '10.20.1.23', '198.51.100.77', '443', 'Outbound beacon to rare host'],
     ['15 Dec 05:11:09', 'e', 'Destination', '10.20.1.23', '198.51.100.77', '443', 'network_flow'],
@@ -566,20 +613,23 @@ function logsView() {
     ['15 Dec 03:40:02', 'a', 'Source', '198.51.100.77', '10.80.0.10', '22', 'SSH scan from external host'],
     ['15 Dec 02:23:17', 'e', 'Related only', '10.20.0.53', '10.20.0.10', '53', 'dns'],
   ];
+  // The entity block and the table as LOGS ships them (logs SPEC 4.8; agents/chat_tools/log_entity.py):
+  // facts Window and Matched as, counts Events and Sources answered, the table "Matching events"
+  // with the Kind column. The alert and event counts are the model's words in the prose.
   const body = `
     <div class="col"><div class="uturn"><div class="bubble">Investigate all logs from 198.51.100.77</div></div></div>
     <div class="col aturn">
       <div class="process"><span class="mark">${I('sparkles', 14)}</span><span class="what">${phone ? 'Investigated an entity' : 'Investigated an entity, searched logs'}</span><span class="tnum">2 lookups · 1.4 s</span>${I('chevron-down', 14)}</div>
       <div class="prose"><p><b>12 records</b> hold <code>198.51.100.77</code> in the last 7 days: <b>3 alerts</b> from detection rules and <b>9 event logs</b>. It appears mostly as a destination, from <code>appsrv02</code> on port 443.</p></div>
-      <div class="panel tight" style="margin-left:${phone ? 0 : -16}px;margin-right:${phone ? 0 : -16}px">
-        <div class="p-head"><div><span class="vchip mono">198.51.100.77</span><span class="kind-tag" style="margin-left:8px">IP address</span><div class="p-cap tnum" style="margin-top:6px">Last 7 days · first seen 15 Dec 02:23 UTC · last seen 15 Dec 05:25 UTC</div></div><span class="p-menu">${I('ellipsis', 16)}</span></div>
-        <dl class="facts"><dt>Matched as</dt><dd class="tnum">Destination 6 · Source 5 · Client 2 · Related only 1</dd><dt>Record kinds</dt><dd class="tnum">${kind('a')} 3 &nbsp; ${kind('e')} 9</dd></dl>
-        <div class="kpis">${[['Records', '12', 'last 7 days'], ['Alerts', '3', 'from 2 rules'], ['Event logs', '9', '4 feeds'], ['Sources', '6', 'of 6 answered']].map(([l, n, c]) => `<div class="kpi"><div class="l">${l}</div><div class="n tnum">${n}</div><div class="c">${c}</div></div>`).join('')}</div>
+      <div class="panel">
+        <div class="p-head"><div><span class="vchip mono">198.51.100.77</span> ${tok('', 'IP address')}<div class="p-cap tnum" style="margin-top:6px">First seen 15 Dec 02:23 UTC · last seen 15 Dec 05:25 UTC</div></div><span class="p-menu">${I('ellipsis', 16)}</span></div>
+        <dl class="facts"><dt>Window</dt><dd>last 7 days</dd><dt>Matched as</dt><dd class="tnum">Destination 6, Source 5, Client 2, Related only 1</dd></dl>
+        <div class="kpis">${[['Events', '12', 'last 7 days'], ['Sources answered', '6', 'of 6']].map(([l, n, c]) => `<div class="kpi"><div class="l">${l}</div><div class="n tnum">${n}</div><div class="c">${c}</div></div>`).join('')}</div>
       </div>
     </div>
     <div class="wide">
       <div class="panel">
-        <div class="p-head"><div><div class="p-title">Matching records<span class="kind-tag">Alerts and event logs</span></div><div class="p-cap tnum">Newest 5 of 12 · exact · last 7 days</div></div><span class="p-menu">${I('ellipsis', 16)}</span></div>
+        <div class="p-head"><div><div class="p-title">Matching events</div><div class="p-cap tnum">Newest 5 of 12 · exact · last 7 days</div></div><span class="p-menu">${I('ellipsis', 16)}</span></div>
         <table class="t tnum"><thead><tr><th>Time (UTC)</th><th>Kind</th><th>Matched as</th><th>Source IP</th><th>Destination IP</th><th>Port</th>${phone ? '' : '<th>Rule or event</th>'}</tr></thead>
         <tbody>${rows.map((r) => `<tr><td>${r[0]}</td><td>${kind(r[1])}</td><td>${r[2]}</td><td class="mono">${r[3]}</td><td class="mono">${r[4]}</td><td>${r[5]}</td>${phone ? '' : `<td>${r[6]}</td>`}</tr>`).join('')}</tbody></table>
       </div>
@@ -590,12 +640,53 @@ function logsView() {
   return phone ? inner : rail('logs') + inner;
 }
 
+function briefView() {
+  const phone = device === 'phone';
+  const g = phone ? '16px' : '24px';
+  // A long Brief (critique point 16): prose headings above the body size, a Brief's title as a
+  // document title, its section headings at 16/24 semibold over 16/26 text, no inner frames.
+  const kpis = [['Open cases', '15', '+5 vs previous'], ['Escalated', '6', '+1 vs previous'], ['Needs a person', '13', '+3 vs previous'], ['Unassigned', '4', '+4 vs previous'], ['Past target', '10', 'no change']];
+  const cases = [
+    ['CASE-000004', 'On hold', 'svc_bureau', '14', '3 days over'],
+    ['CASE-000017', 'Escalated', 'web-02', '71', '2 days over'],
+    ['CASE-000023', 'Needs a person', '10.20.1.23', '58', '9 h over'],
+  ];
+  const body = `
+    <div class="col"><div class="uturn"><div class="bubble">Write my shift brief for the last 24 hours</div></div></div>
+    <div class="col aturn">
+      <div class="process"><span class="mark">${I('sparkles', 14)}</span><span class="what">Read the shift report, counted cases</span><span class="tnum">2 lookups · 1.8 s</span>${I('chevron-down', 14)}</div>
+      <div class="prose">
+        <p><b>15 open cases</b>, 10 of them past their response target. Start with <code>CASE-000004</code> on user <code>svc_bureau</code>: on hold, risk 14, and the most overdue.</p>
+        <h3 class="h1">Before you hand over</h3>
+        <p>Two escalations still have no owner, and the VPN sign-in failures that rose overnight are not yet a case.</p>
+        <h4 class="h2">What changed since the last shift</h4>
+        <ul><li>5 more open cases than the previous 24 hours, most of them Low.</li><li>One new campaign links two cases on <code>web-02</code>.</li></ul>
+      </div>
+    </div>
+    <div class="wide">
+      <div class="panel">
+        <div class="p-head"><div><div class="p-title doc">Shift brief</div><div class="p-cap tnum">Last 24 hours · Shift handoff · generated 16 Dec 07:27 UTC</div></div><span class="p-menu">${I('ellipsis', 16)}</span></div>
+        <div class="contents">${I('chevron-right', 14)}Contents · 4 sections</div>
+        <div class="sec-h">Summary</div>
+        <div class="kpis five" style="margin-left:-12px;margin-right:-12px">${kpis.map(([l, n, c]) => `<div class="kpi"><div class="l">${l}</div><div class="n tnum">${n}</div><div class="c">${c}</div></div>`).join('')}</div>
+        <div class="sec-h">Open work</div>
+        <table class="t tnum"><thead><tr><th>Case</th><th>Status</th><th>Entity</th><th>Risk</th><th>Response target</th></tr></thead>
+        <tbody>${cases.map((r) => `<tr><td class="mono">${r[0]}</td><td>${r[1]}</td><td class="mono">${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('')}</tbody></table>
+        <div class="sec-h">Next steps</div>
+        <div class="sec-p">Assign the two unowned escalations, then review the overnight VPN failures before they age past the target.</div>
+      </div>
+    </div>`;
+  const inner = `<section class="conv" style="--gutter:${g}">${toolbar('Shift brief, last 24 hours', { scrolled: true })}
+    <div style="position:relative;flex:1;min-height:0;display:flex;flex-direction:column"><div class="scroll"><div class="inner">${body}</div></div><div class="fade-bottom"></div></div>
+    <div class="dock">${composer()}</div></section>`;
+  return phone ? inner : rail('brief') + inner;
+}
+
 function render() {
-  const v = { start: startView, answer: answerView, running: runningView, logs: logsView }[view] || startView;
+  const v = { start: startView, answer: answerView, running: runningView, logs: logsView, brief: briefView }[view] || startView;
   root.innerHTML = shell(v());
   requestAnimationFrame(() => {
     drawChart('ch1');
-    // Open at the end, as the transcript does (the composer docked below).
     const sc = document.querySelector('.scroll');
     // The newest question anchored near the lane top, as a send anchors it.
     const u = document.querySelector('.uturn');
