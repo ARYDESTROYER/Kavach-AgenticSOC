@@ -54,4 +54,4 @@ def test_the_page_is_in_the_help_center_navigation() -> None:
     assert "- Event logs by push: sources/event-logs-by-push.md" in nav
     text = PAGE.read_text(encoding="utf-8")
     assert text.startswith("---\ntitle: Event logs by push\n")
-    assert "–" not in text and "—" not in text
+    assert chr(0x2013) not in text and chr(0x2014) not in text  # no en or em dash
