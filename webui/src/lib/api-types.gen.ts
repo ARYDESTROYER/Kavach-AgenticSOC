@@ -3395,6 +3395,161 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hunts/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Library */
+        get: operations["library_api_hunts_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/plan/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Preview */
+        post: operations["plan_preview_api_hunts_plan_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_api_hunts_reports_get"];
+        put?: never;
+        post?: never;
+        /** Purge Reports */
+        delete: operations["purge_reports_api_hunts_reports_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_hunts_reports__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Now */
+        post: operations["run_now_api_hunts_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/runs/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active Run */
+        get: operations["active_run_api_hunts_runs_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Schedule */
+        get: operations["get_schedule_api_hunts_schedule_get"];
+        /** Put Schedule */
+        put: operations["put_schedule_api_hunts_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable Schedule */
+        post: operations["disable_schedule_api_hunts_schedule_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable Schedule */
+        post: operations["enable_schedule_api_hunts_schedule_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest/{source_id}": {
         parameters: {
             query?: never;
@@ -8656,7 +8811,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export" | "logs";
+            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export" | "logs" | "hunt";
         };
         /**
          * AutoClosePolicy
@@ -11385,6 +11540,11 @@ export interface components {
             /** Scenario Id */
             scenario_id?: string | null;
         };
+        /** DisableBody */
+        DisableBody: {
+            /** Expected State Revision */
+            expected_state_revision: number;
+        };
         /**
          * DiscoverLink
          * @description Payload the plugin feeds to Kibana's locators API (Section 8.1).
@@ -11422,6 +11582,13 @@ export interface components {
          * @enum {string}
          */
         Disposition: "true_positive" | "false_positive" | "benign" | "suspicious" | "duplicate" | "undetermined";
+        /** EnableBody */
+        EnableBody: {
+            /** Expected Plan Revision */
+            expected_plan_revision: number;
+            /** Expected State Revision */
+            expected_state_revision: number;
+        };
         /** EnrichmentConfig */
         EnrichmentConfig: {
             /**
@@ -11928,6 +12095,103 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** HuntActiveRun */
+        HuntActiveRun: {
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /**
+             * Of
+             * @default 0
+             */
+            of: number;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Slot
+             * @default 0
+             */
+            slot: number;
+            /** Started At */
+            started_at: string;
+        };
+        /**
+         * HuntActiveRunView
+         * @description ``GET /api/hunts/runs/active``.
+         */
+        HuntActiveRunView: {
+            active_run?: components["schemas"]["HuntActiveRun"] | null;
+        };
+        /**
+         * HuntAiNote
+         * @description Lead triage's note (REV-08, part 3): model text, shown fenced.
+         */
+        HuntAiNote: {
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Event Refs */
+            event_refs?: components["schemas"]["HuntEventRef"][];
+            /** Not Triaged Reason */
+            not_triaged_reason?: ("read_limit" | "spend_limit" | "headroom" | "failed" | "off") | null;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /**
+             * Status
+             * @default not_triaged
+             * @enum {string}
+             */
+            status: "written" | "not_triaged";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Text Truncated
+             * @default false
+             */
+            text_truncated: boolean;
+            /**
+             * Ungrounded Dropped
+             * @default 0
+             */
+            ungrounded_dropped: number;
+        };
+        /**
+         * HuntCandidate
+         * @description A sampled event that scored (``total`` at least 10), lead or not.
+         */
+        HuntCandidate: {
+            /** Components */
+            components?: components["schemas"]["HuntCandidateComponent"][];
+            /** Note */
+            note?: "not_seen_in_history_read" | null;
+            ref: components["schemas"]["HuntEventRef"];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** HuntCandidateComponent */
+        HuntCandidateComponent: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "indicator" | "first_seen" | "first_seen_success" | "rarity" | "library" | "fail_then_success" | "outside_hours" | "busy";
+            /** Points */
+            points: number;
+        };
         /**
          * HuntCodeOutcome
          * @description The outcome code computed for one ``run_hunt`` call of the turn.
@@ -11951,6 +12215,103 @@ export interface components {
             fields?: string[];
             /** Source */
             source: string;
+        };
+        /**
+         * HuntDayRecord
+         * @description One fire date in the schedule's day ring (HUNT SPEC 4.8.1).
+         */
+        HuntDayRecord: {
+            /**
+             * Audit Pending
+             * @default false
+             */
+            audit_pending: boolean;
+            /** Claimed At */
+            claimed_at?: string | null;
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date: string;
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /** Reason */
+            reason?: string | null;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "claimed" | "running" | "succeeded" | "partial" | "failed" | "missed";
+        };
+        /**
+         * HuntEntity
+         * @description A lead's entity or pair. ``field`` names the field of a ``value`` kind (a rare value).
+         */
+        HuntEntity: {
+            /** Field */
+            field?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ip" | "user" | "host" | "domain" | "hash" | "url" | "network" | "value";
+            /** Value */
+            value: string;
+            /**
+             * Value Truncated
+             * @default false
+             */
+            value_truncated: boolean;
+        };
+        /**
+         * HuntEventRef
+         * @description One event a lead or candidate rests on: re-read by index and id (a native source) or
+         *     from a push ring by id.
+         */
+        HuntEventRef: {
+            /** At */
+            at?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Index
+             * @default
+             */
+            index: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * HuntFeedRef
+         * @description A declared event feed the review read (display only: the id is cut to 64 and the
+         *     label to 80 characters, so 8 sources of 16 feeds keep the report core in bound).
+         */
+        HuntFeedRef: {
+            /** Feed Id */
+            feed_id: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
         };
         /**
          * HuntHypothesis
@@ -11979,6 +12340,102 @@ export interface components {
              */
             location: string;
         };
+        /** HuntLastTest */
+        HuntLastTest: {
+            /** Finished At */
+            finished_at?: string | null;
+            /** Overall */
+            overall: string;
+        };
+        /**
+         * HuntLead
+         * @description One lead: one entity (and pair) found by one or more methods (HUNT-D44).
+         */
+        HuntLead: {
+            ai_note?: components["schemas"]["HuntAiNote"] | null;
+            /**
+             * Earlier Reports
+             * @default 0
+             */
+            earlier_reports: number;
+            entity: components["schemas"]["HuntEntity"];
+            /** Event Refs */
+            event_refs?: components["schemas"]["HuntEventRef"][];
+            /**
+             * Event Total
+             * @default 0
+             */
+            event_total: number;
+            /**
+             * Event Total Basis
+             * @default exact
+             * @enum {string}
+             */
+            event_total_basis: "exact" | "at_least";
+            /** First Report Date */
+            first_report_date?: string | null;
+            /** Labels */
+            labels?: string[];
+            /** Lead Id */
+            lead_id: string;
+            /** Lead Key */
+            lead_key: string;
+            /** Methods */
+            methods?: string[];
+            /**
+             * New
+             * @default true
+             */
+            new: boolean;
+            pair?: components["schemas"]["HuntEntity"] | null;
+            /**
+             * Record Kind
+             * @default event
+             * @constant
+             */
+            record_kind: "event";
+            /**
+             * Refs Dropped
+             * @default 0
+             */
+            refs_dropped: number;
+            /**
+             * Review Sample
+             * @default false
+             */
+            review_sample: boolean;
+            score?: components["schemas"]["HuntLeadScore"];
+        };
+        /** HuntLeadScore */
+        HuntLeadScore: {
+            /** Components */
+            components?: components["schemas"]["HuntScoreComponent"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** HuntMissingFields */
+        HuntMissingFields: {
+            /** Fields */
+            fields?: string[];
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntNextFire */
+        HuntNextFire: {
+            /** At */
+            at: string;
+            /** Fire Date */
+            fire_date: string;
+            /** Local */
+            local: string;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Zone */
+            zone: string;
+        };
         /**
          * HuntOutcome
          * @description A hypothesis hunt's outcome as the answer states it (HUNT-07, HUNT SPEC 4.10.3).
@@ -12005,6 +12462,807 @@ export interface components {
              * @enum {string}
              */
             state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /**
+         * HuntPlanPreview
+         * @description ``POST /api/hunts/plan/preview``: the read plan and the readiness, nothing read.
+         */
+        HuntPlanPreview: {
+            plan_reads: components["schemas"]["HuntPlanReads"];
+            /** Readiness */
+            readiness?: components["schemas"]["HuntSourceReadiness"][];
+        };
+        /**
+         * HuntPlanReads
+         * @description What the plan reads against its cap (HUNT SPEC 4.8.2).
+         */
+        HuntPlanReads: {
+            /**
+             * Cap
+             * @default 0
+             */
+            cap: number;
+            /**
+             * Fits
+             * @default true
+             */
+            fits: boolean;
+            /**
+             * Library Remaining
+             * @default 0
+             */
+            library_remaining: number;
+            /**
+             * May Hit Time Limit
+             * @default false
+             */
+            may_hit_time_limit: boolean;
+            /**
+             * Needed
+             * @default 0
+             */
+            needed: number;
+            /** Over Cap Slot */
+            over_cap_slot?: string | null;
+            /** Per Source */
+            per_source?: {
+                [key: string]: number;
+            };
+            /** Reserved */
+            reserved?: {
+                [key: string]: number;
+            };
+            /**
+             * Worst Case Minutes
+             * @default 0
+             */
+            worst_case_minutes: number;
+        };
+        /**
+         * HuntQueryText
+         * @description The first read's query of one slot on one source (every read's query is in its
+         *     ``ES_QUERY`` audit row).
+         */
+        HuntQueryText: {
+            /** First Read Id */
+            first_read_id?: string | null;
+            /** Grammar */
+            grammar?: string | null;
+            /**
+             * Language
+             * @default dsl
+             * @enum {string}
+             */
+            language: "dsl" | "kql" | "ring";
+            /** Read Ids */
+            read_ids?: string[];
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /** Slot */
+            slot: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** HuntRandomReview */
+        HuntRandomReview: {
+            /** Allocation */
+            allocation?: {
+                [key: string]: number;
+            };
+            /**
+             * Basis
+             * @default native
+             * @enum {string}
+             */
+            basis: "native" | "ring";
+            /** Candidates */
+            candidates?: components["schemas"]["HuntCandidate"][];
+            /**
+             * N Actual
+             * @default 0
+             */
+            n_actual: number;
+            /**
+             * N Target
+             * @default 0
+             */
+            n_target: number;
+            /** Seeds */
+            seeds?: {
+                [key: string]: number;
+            };
+            /** Strata */
+            strata?: {
+                [key: string]: components["schemas"]["HuntStratum"][];
+            };
+        };
+        /** HuntReadsUsed */
+        HuntReadsUsed: {
+            /** By Slot */
+            by_slot?: {
+                [key: string]: number;
+            };
+            /** By Source */
+            by_source?: {
+                [key: string]: number;
+            };
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+        };
+        /**
+         * HuntReport
+         * @description One run's report, served as one (the core and detail documents, HUNT-D41).
+         */
+        HuntReport: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date?: string | null;
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /** Leads */
+            leads?: components["schemas"]["HuntLead"][];
+            /**
+             * Owner
+             * @default
+             */
+            owner: string;
+            /** Partial Flags */
+            partial_flags?: string[];
+            plan?: components["schemas"]["HuntReportPlan"];
+            /** Queries */
+            queries?: components["schemas"]["HuntQueryText"][];
+            random_review?: components["schemas"]["HuntRandomReview"] | null;
+            reads?: components["schemas"]["HuntReadsUsed"];
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Schema
+             * @default 1
+             */
+            schema: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Slots */
+            slots?: components["schemas"]["HuntSlotResult"][];
+            /** Sources */
+            sources?: components["schemas"]["HuntSourceScope"][];
+            /** Started At */
+            started_at: string;
+            /**
+             * State
+             * @default running
+             * @enum {string}
+             */
+            state: "running" | "succeeded" | "partial" | "failed";
+            suppressed?: components["schemas"]["HuntSuppressedCounts"];
+            /** Telemetry */
+            telemetry?: components["schemas"]["HuntTelemetryFinding"][];
+            /** Trimmed */
+            trimmed?: string[];
+            window: components["schemas"]["HuntWindow"];
+            /** Zone */
+            zone: string;
+        };
+        /** HuntReportPlan */
+        HuntReportPlan: {
+            /** Per Source */
+            per_source?: {
+                [key: string]: number;
+            };
+            /**
+             * Reads Cap
+             * @default 0
+             */
+            reads_cap: number;
+            /** Reserved */
+            reserved?: {
+                [key: string]: number;
+            };
+        };
+        /** HuntReportSummary */
+        HuntReportSummary: {
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "succeeded" | "partial" | "failed";
+            /** Zone */
+            zone: string;
+        };
+        /**
+         * HuntReportsPage
+         * @description ``GET /api/hunts/reports``.
+         */
+        HuntReportsPage: {
+            /** Items */
+            items?: components["schemas"]["HuntReportSummary"][];
+            /** Next */
+            next?: string | null;
+        };
+        /**
+         * HuntRunStarted
+         * @description ``POST /api/hunts/runs`` (202).
+         */
+        HuntRunStarted: {
+            /** Job Id */
+            job_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
+         * HuntScheduleState
+         * @description The schedule as the Hunts page reads it (HUNT SPEC 4.4). The seed salt is never part
+         *     of it (HUNT-D42).
+         */
+        HuntScheduleState: {
+            active_run?: components["schemas"]["HuntActiveRun"] | null;
+            /** Changed At */
+            changed_at?: string | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /** Days */
+            days?: components["schemas"]["HuntDayRecord"][];
+            /** Enabled At */
+            enabled_at?: string | null;
+            /**
+             * Generation
+             * @default 0
+             */
+            generation: number;
+            last_attempt?: components["schemas"]["HuntDayRecord"] | null;
+            last_success?: components["schemas"]["HuntDayRecord"] | null;
+            /**
+             * Manual Runs Today
+             * @default 0
+             */
+            manual_runs_today: number;
+            next_fire?: components["schemas"]["HuntNextFire"] | null;
+            /** Owner */
+            owner?: string | null;
+            /** Owner Display */
+            owner_display?: string | null;
+            /** Owner Generation */
+            owner_generation?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("owner_lost" | "no_sources") | null;
+            /** Paused Sentence */
+            paused_sentence?: string | null;
+            plan?: components["schemas"]["HuntingConfig"];
+            plan_reads?: components["schemas"]["HuntPlanReads"];
+            /**
+             * Plan Revision
+             * @default 0
+             */
+            plan_revision: number;
+            /** Readiness */
+            readiness?: components["schemas"]["HuntSourceReadiness"][];
+            /**
+             * State
+             * @default off
+             * @enum {string}
+             */
+            state: "off" | "on" | "paused";
+            /**
+             * State Revision
+             * @default 0
+             */
+            state_revision: number;
+        };
+        /** HuntScoreComponent */
+        HuntScoreComponent: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "indicator" | "first_seen" | "first_seen_success" | "rarity" | "library" | "fail_then_success" | "outside_hours" | "busy";
+            /** Points */
+            points: number;
+        };
+        /** HuntSlotResult */
+        HuntSlotResult: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "at_least" | "estimate";
+            /**
+             * Cut Reads
+             * @default 0
+             */
+            cut_reads: number;
+            /** Hunt Id */
+            hunt_id?: string | null;
+            hypothesis?: components["schemas"]["HuntHypothesis"];
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /** Method */
+            method: string;
+            /** Missing Fields */
+            missing_fields?: components["schemas"]["HuntMissingFields"][];
+            /** Not Run Reason */
+            not_run_reason?: ("read_limit" | "time_limit" | "off" | "no_ready_source" | "breaker" | "spend_limit") | null;
+            /**
+             * Outcome
+             * @default not_run
+             * @enum {string}
+             */
+            outcome: "validated" | "invalidated" | "inconclusive" | "failed_no_data" | "not_run";
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /**
+             * Reads Reserved
+             * @default 0
+             */
+            reads_reserved: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Slot */
+            slot: number;
+            /** Sources Failed */
+            sources_failed?: components["schemas"]["HuntSourceFailure"][];
+            /** Sources Read */
+            sources_read?: string[];
+        };
+        /** HuntSourceFailure */
+        HuntSourceFailure: {
+            /** Code */
+            code: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntSourceReadiness */
+        HuntSourceReadiness: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Ready
+             * @default false
+             */
+            ready: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntSourceScope */
+        HuntSourceScope: {
+            /** Feeds */
+            feeds?: components["schemas"]["HuntFeedRef"][];
+            /** History Days Available */
+            history_days_available?: number | null;
+            last_test?: components["schemas"]["HuntLastTest"] | null;
+            /**
+             * Mode
+             * @default native
+             * @enum {string}
+             */
+            mode: "native" | "ring" | "none";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+            /** Skipped Reason */
+            skipped_reason?: ("no_event_feed" | "alerts_only" | "health_error" | "not_permitted" | "deleted" | "breaker" | "not_browsable" | "not_elasticsearch") | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntStratum */
+        HuntStratum: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Count Basis
+             * @default exact
+             * @enum {string}
+             */
+            count_basis: "exact" | "at_least" | "estimate";
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+            /**
+             * Feed
+             * @default other
+             */
+            feed: string;
+            /** Fill */
+            fill?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+        };
+        /** HuntSuppressedCounts */
+        HuntSuppressedCounts: {
+            /** By Method */
+            by_method?: {
+                [key: string]: number;
+            };
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+        };
+        /** HuntTelemetryFinding */
+        HuntTelemetryFinding: {
+            /** Before */
+            before?: number | null;
+            /** Feed */
+            feed?: string | null;
+            /** Field */
+            field?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fill_drop" | "clock_skew" | "late_data" | "silent_feed";
+            /** Now */
+            now?: number | null;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+            /**
+             * Sentence
+             * @default
+             */
+            sentence: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntWindow */
+        HuntWindow: {
+            /** From */
+            from: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** To */
+            to: string;
+        };
+        /**
+         * HuntingConfig
+         * @description The daily event review's plan (Round 20, HUNT SPEC 4.1).
+         *
+         *     The plan only: whether the review is on, its owner, the seed salt and the day records
+         *     live in the ``hunts`` schedule document (HUNT-D4), so nothing here names a person. The
+         *     review ships off (Round 19 D22, R20-D3): a person turns it on from the Hunts page.
+         *
+         *     Every stored value is REPAIRED on load (HUNT-D39), cross-field rules included: a
+         *     malformed value reads its default, a number out of range is clamped, a bad zone reads
+         *     ``""``, a bad ``local_time`` reads ``"06:00"`` and one earlier than the ingestion delay
+         *     after midnight moves to it, an empty ``days`` reads all seven, an invalid watchlist entry
+         *     is dropped, more than 8 sources or 200 entries keep the first, and lead caps whose sum
+         *     passes 40 are scaled down. Nothing here can fail a stored ``Preferences`` (which would
+         *     reset ``auto_close`` and every other setting). Only ``PUT /api/hunts/schedule`` writes
+         *     it, strictly (:func:`hunting_write_problems`). It never feeds ``decide()`` (#3).
+         */
+        HuntingConfig: {
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            lead_caps?: components["schemas"]["HuntingLeadCaps"];
+            /**
+             * Lead Floor Points
+             * @default 25
+             */
+            lead_floor_points: number;
+            /**
+             * Lead Triage Top K
+             * @default 3
+             */
+            lead_triage_top_k: number;
+            /**
+             * Max Manual Runs Per Day
+             * @default 2
+             */
+            max_manual_runs_per_day: number;
+            /**
+             * Max Minutes Per Run
+             * @default 30
+             */
+            max_minutes_per_run: number;
+            /**
+             * Max Reads Per Run
+             * @default 60
+             */
+            max_reads_per_run: number;
+            /**
+             * Plan Revision
+             * @description Bumped by every save of the plan.
+             * @default 0
+             */
+            plan_revision: number;
+            /**
+             * Read Deadline Seconds
+             * @default 20
+             */
+            read_deadline_seconds: number;
+            /**
+             * Sample Size
+             * @default 200
+             */
+            sample_size: number;
+            schedule?: components["schemas"]["HuntingSchedule"];
+            slots?: components["schemas"]["HuntingSlots"];
+            /**
+             * Sources
+             * @description The sources the review reads (at most 8).
+             */
+            sources?: string[];
+            spend?: components["schemas"]["HuntingSpend"];
+            /**
+             * Suppression Default Days
+             * @default 30
+             */
+            suppression_default_days: number;
+            /** Watchlist */
+            watchlist?: components["schemas"]["HuntingWatchEntry"][];
+        };
+        /**
+         * HuntingLeadCaps
+         * @description The most leads each method may keep in one run.
+         */
+        HuntingLeadCaps: {
+            /**
+             * First Seen
+             * @default 4
+             */
+            first_seen: number;
+            /**
+             * Indicators
+             * @default 4
+             */
+            indicators: number;
+            /**
+             * Library
+             * @description Per library hunt.
+             * @default 2
+             */
+            library: number;
+            /**
+             * Random
+             * @default 5
+             */
+            random: number;
+            /**
+             * Rare
+             * @default 3
+             */
+            rare: number;
+        };
+        /**
+         * HuntingSchedule
+         * @description When the scheduled review fires, in its zone (HUNT SPEC 4.1).
+         */
+        HuntingSchedule: {
+            /**
+             * Catch Up Hours
+             * @description How late a fire may still run after a pause in service.
+             * @default 12
+             */
+            catch_up_hours: number;
+            /**
+             * Days
+             * @description The local weekdays of the fire date on which it fires.
+             */
+            days?: string[];
+            /**
+             * Ingestion Delay Minutes
+             * @description The window ends no later than now minus this.
+             * @default 15
+             */
+            ingestion_delay_minutes: number;
+            /**
+             * Local Time
+             * @description When the review fires, HH:MM in its zone.
+             * @default 06:00
+             */
+            local_time: string;
+            /**
+             * Timezone
+             * @description An IANA zone; empty uses the SLA policy's zone.
+             * @default
+             */
+            timezone: string;
+        };
+        /**
+         * HuntingSlots
+         * @description Which of the review's methods run (slots 1 to 7).
+         */
+        HuntingSlots: {
+            /**
+             * First Seen
+             * @default true
+             */
+            first_seen: boolean;
+            /**
+             * Indicators
+             * @default true
+             */
+            indicators: boolean;
+            /**
+             * Lead Triage
+             * @description Lead triage by the investigator (REV-08), off by default.
+             * @default false
+             */
+            lead_triage: boolean;
+            /**
+             * Library
+             * @description How many library hunts run (slots 5 and 6).
+             * @default 2
+             */
+            library: number;
+            /**
+             * Random Review
+             * @default true
+             */
+            random_review: boolean;
+            /**
+             * Rare
+             * @default true
+             */
+            rare: boolean;
+        };
+        /**
+         * HuntingSpend
+         * @description The lead triage spend (slot 7), inside the AI budget.
+         */
+        HuntingSpend: {
+            /**
+             * Budget Headroom
+             * @default 0.8
+             */
+            budget_headroom: number;
+            /**
+             * Daily Usd
+             * @default 1
+             */
+            daily_usd: number;
+            /**
+             * Per Run Usd
+             * @default 0.5
+             */
+            per_run_usd: number;
+        };
+        /**
+         * HuntingWatchEntry
+         * @description A value a person typed for the indicator sweep (slot 1).
+         */
+        HuntingWatchEntry: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ip" | "user" | "host" | "domain" | "hash" | "url";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Value */
+            value: string;
         };
         /**
          * InvestigateRequest
@@ -12156,7 +13414,7 @@ export interface components {
          * @description Registered server-owned long-operation kinds.
          * @enum {string}
          */
-        JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export";
+        JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export" | "hunt_run";
         /** JobListResponse */
         JobListResponse: {
             /** Jobs */
@@ -13602,6 +14860,11 @@ export interface components {
              */
             type: "ping";
         };
+        /** PlanPreviewBody */
+        PlanPreviewBody: {
+            /** Plan */
+            plan?: Record<string, never>;
+        };
         /**
          * PrecedentBootstrapRequest
          * @description An explicit, honest ratification of MODEL verdicts as weak precedent.
@@ -13716,6 +14979,14 @@ export interface components {
             api_key?: string | null;
             /** Base Url */
             base_url: string;
+        };
+        /** PurgeBody */
+        PurgeBody: {
+            /**
+             * Confirm
+             * @default
+             */
+            confirm: string;
         };
         /**
          * RagDocumentsResponse
@@ -18493,6 +19764,13 @@ export interface components {
             shared?: boolean | null;
             /** Sort */
             sort?: string | null;
+        };
+        /** SchedulePut */
+        SchedulePut: {
+            /** Expected Plan Revision */
+            expected_plan_revision: number;
+            /** Plan */
+            plan?: Record<string, never>;
         };
         /** SchedulerHealthPublic */
         SchedulerHealthPublic: {
@@ -25233,6 +26511,328 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    library_api_hunts_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    plan_preview_api_hunts_plan_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntPlanPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_api_hunts_reports_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReportsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_reports_api_hunts_reports_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_hunts_reports__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_now_api_hunts_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntRunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    active_run_api_hunts_runs_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntActiveRunView"];
+                };
+            };
+        };
+    };
+    get_schedule_api_hunts_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+        };
+    };
+    put_schedule_api_hunts_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_schedule_api_hunts_schedule_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisableBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_schedule_api_hunts_schedule_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

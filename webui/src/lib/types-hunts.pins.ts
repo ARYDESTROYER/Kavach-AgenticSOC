@@ -7,7 +7,9 @@
  */
 import type { components } from './api-types.gen';
 import type { ChatResponse } from './types';
+import type * as H from './types-hunts';
 import type { HuntCodeOutcome, HuntDataGap, HuntHypothesis, HuntOutcome, HuntState } from './types-hunts';
+import type { NotificationTriggers, Preferences } from './types';
 
 type S = components['schemas'];
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
@@ -23,4 +25,50 @@ export type HuntPins = [
   Expect<Equal<HuntState, S['HuntCodeOutcome']['state']>>,
   Expect<Equal<NonNullable<ChatResponse['hunt']>, HuntOutcome>>,
   Expect<Equal<'hunt' extends keyof S['ChatResponse'] ? true : false, true>>,
+  // Part 2: the daily event review's served shapes and the plan.
+  Expect<SameFields<H.HuntActiveRun, 'HuntActiveRun'>>,
+  Expect<SameFields<H.HuntActiveRunView, 'HuntActiveRunView'>>,
+  Expect<SameFields<H.HuntAiNote, 'HuntAiNote'>>,
+  Expect<SameFields<H.HuntCandidate, 'HuntCandidate'>>,
+  Expect<SameFields<H.HuntCandidateComponent, 'HuntCandidateComponent'>>,
+  Expect<SameFields<H.HuntDayRecord, 'HuntDayRecord'>>,
+  Expect<SameFields<H.HuntEntity, 'HuntEntity'>>,
+  Expect<SameFields<H.HuntEventRef, 'HuntEventRef'>>,
+  Expect<SameFields<H.HuntFeedRef, 'HuntFeedRef'>>,
+  Expect<SameFields<H.HuntLastTest, 'HuntLastTest'>>,
+  Expect<SameFields<H.HuntLead, 'HuntLead'>>,
+  Expect<SameFields<H.HuntLeadScore, 'HuntLeadScore'>>,
+  Expect<SameFields<H.HuntMissingFields, 'HuntMissingFields'>>,
+  Expect<SameFields<H.HuntNextFire, 'HuntNextFire'>>,
+  Expect<SameFields<H.HuntPlanPreview, 'HuntPlanPreview'>>,
+  Expect<SameFields<H.HuntPlanReads, 'HuntPlanReads'>>,
+  Expect<SameFields<H.HuntQueryText, 'HuntQueryText'>>,
+  Expect<SameFields<H.HuntRandomReview, 'HuntRandomReview'>>,
+  Expect<SameFields<H.HuntReadsUsed, 'HuntReadsUsed'>>,
+  Expect<SameFields<H.HuntReport, 'HuntReport'>>,
+  Expect<SameFields<H.HuntReportPlan, 'HuntReportPlan'>>,
+  Expect<SameFields<H.HuntReportSummary, 'HuntReportSummary'>>,
+  Expect<SameFields<H.HuntReportsPage, 'HuntReportsPage'>>,
+  Expect<SameFields<H.HuntRunStarted, 'HuntRunStarted'>>,
+  Expect<SameFields<H.HuntScheduleState, 'HuntScheduleState'>>,
+  Expect<SameFields<H.HuntScoreComponent, 'HuntScoreComponent'>>,
+  Expect<SameFields<H.HuntSlotResult, 'HuntSlotResult'>>,
+  Expect<SameFields<H.HuntSourceFailure, 'HuntSourceFailure'>>,
+  Expect<SameFields<H.HuntSourceReadiness, 'HuntSourceReadiness'>>,
+  Expect<SameFields<H.HuntSourceScope, 'HuntSourceScope'>>,
+  Expect<SameFields<H.HuntStratum, 'HuntStratum'>>,
+  Expect<SameFields<H.HuntSuppressedCounts, 'HuntSuppressedCounts'>>,
+  Expect<SameFields<H.HuntTelemetryFinding, 'HuntTelemetryFinding'>>,
+  Expect<SameFields<H.HuntWindow, 'HuntWindow'>>,
+  Expect<SameFields<H.HuntingConfig, 'HuntingConfig'>>,
+  Expect<SameFields<H.HuntingLeadCaps, 'HuntingLeadCaps'>>,
+  Expect<SameFields<H.HuntingSchedule, 'HuntingSchedule'>>,
+  Expect<SameFields<H.HuntingSlots, 'HuntingSlots'>>,
+  Expect<SameFields<H.HuntingSpend, 'HuntingSpend'>>,
+  Expect<SameFields<H.HuntingWatchEntry, 'HuntingWatchEntry'>>,
+  Expect<Equal<NonNullable<H.HuntReport['state']>, S['HuntReport']['state']>>,
+  Expect<Equal<NonNullable<H.HuntSlotResult['outcome']>, S['HuntSlotResult']['outcome']>>,
+  Expect<Equal<H.HuntDayRecord['state'], S['HuntDayRecord']['state']>>,
+  Expect<Equal<NonNullable<Preferences['hunting']>, H.HuntingConfig>>,
+  Expect<Equal<'on_daily_review' extends keyof NotificationTriggers ? true : false, true>>,
 ];
