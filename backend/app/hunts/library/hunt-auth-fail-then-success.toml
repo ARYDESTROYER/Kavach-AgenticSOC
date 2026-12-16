@@ -1,0 +1,33 @@
+[hunt]
+id = "hunt-auth-fail-then-success"
+version = 1
+name = "Repeated failures, then a successful sign-in"
+peak_type = "hypothesis"
+mitre = ["T1110", "T1078"]
+description = "Several failed sign-ins for one account from one source, then a success from the same source."
+false_positives = ["A user who forgot a changed password and then remembered it within minutes."]
+references = ["https://attack.mitre.org/techniques/T1110/", "https://attack.mitre.org/techniques/T1078/"]
+record_kind = "event"
+reads_per_source = 1
+
+[hunt.hypothesis]
+actor = "Attacker guessing or stuffing credentials"
+behavior = "At least five failed sign-ins, then a success, for one account from one source within 30 minutes"
+location = "Any sign-in surface"
+evidence = "Authentication events with source.ip, user.name and event.outcome"
+
+[hunt.data]
+fields = ["source.ip", "user.name", "event.outcome", "event.category"]
+
+[[hunt.queries]]
+id = "seq"
+role = "finding"
+primitive = "sequence"
+by = ["source.ip", "user.name"]
+first = "event.category:authentication AND event.outcome:failure"
+then = "event.category:authentication AND event.outcome:success"
+within = "30m"
+min_first = 5
+
+[hunt.outcome]
+validated_when = ["seq"]

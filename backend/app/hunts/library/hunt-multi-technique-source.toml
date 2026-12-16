@@ -1,0 +1,33 @@
+[hunt]
+id = "hunt-multi-technique-source"
+version = 1
+name = "One source behind several kinds of attack"
+peak_type = "hypothesis"
+mitre = ["T1190", "T1110"]
+description = "One source fails in more than one category of activity, for example web requests and sign-ins."
+false_positives = ["An approved internal scanner: many failures, but one kind of activity."]
+references = ["https://attack.mitre.org/techniques/T1190/", "https://attack.mitre.org/techniques/T1110/"]
+record_kind = "event"
+reads_per_source = 1
+
+[hunt.hypothesis]
+actor = "One attacker trying several ways in"
+behavior = "Failures in at least two event categories from one source"
+location = "Every reviewed source"
+evidence = "Events with source.ip, event.category and event.outcome"
+
+[hunt.data]
+fields = ["source.ip", "event.category", "event.outcome"]
+
+[[hunt.queries]]
+id = "multi"
+role = "finding"
+primitive = "distinct"
+by = ["source.ip"]
+target = "event.category"
+where = "event.outcome:failure"
+min_distinct = 2
+min_count = 10
+
+[hunt.outcome]
+validated_when = ["multi"]
