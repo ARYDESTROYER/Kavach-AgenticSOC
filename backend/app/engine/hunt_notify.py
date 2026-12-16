@@ -64,18 +64,43 @@ async def _users(state: Any) -> list[Any]:
         return []
 
 
-def _holds(state: Any, user: Any, resource: str, action: str, floor: Iterable[str]) -> bool:
-    """Whether ``user`` holds ``resource:action`` (the matrix with access on, the role floor
-    with it off)."""
-    role = str(getattr(getattr(user, "role", ""), "value", getattr(user, "role", "")) or "")
+async def _matrix(state: Any) -> Any:
+    """The permission matrix with role-based access on, once per notice: the settings' custom
+    roles merged with the stored custom-roles document, as the owner check and the Batch
+    audience resolve it (``None`` with access off; the settings' roles alone when the stored
+    document cannot be read)."""
     rbac = getattr(getattr(state, "prefs", None), "rbac", None)
     if not bool(getattr(rbac, "enabled", False)):
+        return None
+    from ..constants import CUSTOM_ROLES_KEY, CUSTOM_ROLES_NS
+    from ..models import CustomRole
+    from ..rbac.policy import resolve_matrix
+
+    existing = list(getattr(rbac, "custom_roles", []) or [])
+    stored: list[Any] = []
+    try:
+        getter = getattr(state.kv, "get_strict", None) or state.kv.get
+        doc = await getter(CUSTOM_ROLES_NS, CUSTOM_ROLES_KEY)
+        raw = ((doc if isinstance(doc, dict) else {}).get("roles", {}) or {}).get("default", [])
+        stored = [CustomRole.model_validate(row) for row in raw or []]
+    except Exception as exc:  # noqa: BLE001 - the settings' roles still resolve
+        logger.debug("custom roles not read for a hunt notice: %s", type(exc).__name__)
+    seen = {str((r.get("name") if isinstance(r, dict) else "") or "").lower() for r in existing}
+    merged = existing + [r.model_dump(mode="json") for r in stored if r.name.lower() not in seen]
+    return resolve_matrix(rbac.model_copy(update={"custom_roles": merged}))
+
+
+def _holds(user: Any, resource: str, action: str, floor: Iterable[str], matrix: Any) -> bool:
+    """Whether ``user`` holds ``resource:action`` (``matrix`` from :func:`_matrix` with access
+    on, the role floor with it off)."""
+    role = str(getattr(getattr(user, "role", ""), "value", getattr(user, "role", "")) or "")
+    if matrix is None:
         return role in set(floor)
     try:
-        from ..rbac.policy import can_for_roles, resolve_matrix
+        from ..rbac.policy import can_for_roles
 
         assigned = [str(v) for v in ((getattr(user, "prefs", None) or {}).get("custom_roles") or [])]
-        return bool(can_for_roles(role, assigned, resource, action, matrix=resolve_matrix(rbac)))
+        return bool(can_for_roles(role, assigned, resource, action, matrix=matrix))
     except Exception:  # noqa: BLE001 - an unreadable matrix grants nothing
         return False
 
@@ -107,6 +132,7 @@ async def recipients(state: Any, *, principal: str) -> list[str]:
             out.append(principal)
         if not auth_on:
             return out
+    matrix = await _matrix(state)
     for user in await _users(state):
         name = str(user.username)
         if name.lower() == principal.lower():
@@ -114,7 +140,7 @@ async def recipients(state: Any, *, principal: str) -> list[str]:
         entry = await _category_entry(state, name)
         if entry is None or entry.get("enabled") is not True:
             continue
-        if _holds(state, user, "hunts", "read", READ_FLOOR):
+        if _holds(user, "hunts", "read", READ_FLOOR, matrix):
             out.append(name)
     return out[:MAX_AUDIENCE]
 
@@ -161,7 +187,8 @@ async def notify_paused(state: Any, sentence: str) -> int:
     """The pause notice to the holders of ``hunts:manage`` (at most 200)."""
     from .hunt_schedule import MANAGE_FLOOR
 
-    names = [str(u.username) for u in await _users(state) if _holds(state, u, "hunts", "manage", MANAGE_FLOOR)]
+    matrix = await _matrix(state)
+    names = [str(u.username) for u in await _users(state) if _holds(u, "hunts", "manage", MANAGE_FLOOR, matrix)]
     return await _deliver(state, names[:MAX_AUDIENCE], title=TITLE, body=sentence, url="#/hunts?tab=schedule",
                           ref={"schedule": "paused"}, severity="warning")
 

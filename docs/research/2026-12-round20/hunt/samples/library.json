@@ -39,8 +39,16 @@
             "grammar": "event.category:authentication AND event.outcome:failure OR event.category:authentication AND event.outcome:success"
           }
         ],
-        "readiness": null,
-        "esql": null
+        "readiness": [
+          {
+            "source_id": "demo-elastic",
+            "ready": true,
+            "missing_fields": []
+          }
+        ],
+        "esql": {
+          "demo-elastic": "// hunt-auth-fail-then-success: seq (finding)\n// Agentic SOC checks that a then event follows the first events within 30m.\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND ((event.category == \"authentication\" AND event.outcome == \"failure\") OR (event.category == \"authentication\" AND event.outcome == \"success\"))\n| EVAL is_first = CASE(event.category == \"authentication\" AND event.outcome == \"failure\", 1, 0), is_then = CASE(event.category == \"authentication\" AND event.outcome == \"success\", 1, 0)\n| STATS firsts = SUM(is_first), thens = SUM(is_then), first_at = MIN(@timestamp), last_at = MAX(@timestamp) BY source.ip, user.name\n| WHERE firsts >= 5 AND thens >= 1\n| SORT firsts DESC\n| LIMIT 100"
+        }
       },
       {
         "id": "hunt-auth-spray",
@@ -80,8 +88,16 @@
             "grammar": "event.category:authentication AND event.outcome:failure OR event.category:authentication AND event.outcome:success"
           }
         ],
-        "readiness": null,
-        "esql": null
+        "readiness": [
+          {
+            "source_id": "demo-elastic",
+            "ready": true,
+            "missing_fields": []
+          }
+        ],
+        "esql": {
+          "demo-elastic": "// hunt-auth-spray: spray (finding)\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND (event.category == \"authentication\" AND event.outcome == \"failure\")\n| STATS events = COUNT(*), distinct_values = COUNT_DISTINCT(user.name) BY source.ip\n| WHERE distinct_values >= 3 AND events >= 10\n| SORT distinct_values DESC\n| LIMIT 500\n\n// hunt-auth-spray: then_success (context)\n// Agentic SOC checks that a then event follows the first events within 30m.\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND ((event.category == \"authentication\" AND event.outcome == \"failure\") OR (event.category == \"authentication\" AND event.outcome == \"success\"))\n| EVAL is_first = CASE(event.category == \"authentication\" AND event.outcome == \"failure\", 1, 0), is_then = CASE(event.category == \"authentication\" AND event.outcome == \"success\", 1, 0)\n| STATS firsts = SUM(is_first), thens = SUM(is_then), first_at = MIN(@timestamp), last_at = MAX(@timestamp) BY source.ip\n| WHERE firsts >= 1 AND thens >= 1\n| SORT firsts DESC\n| LIMIT 100"
+        }
       },
       {
         "id": "hunt-multi-technique-source",
@@ -114,8 +130,16 @@
             "grammar": "event.outcome:failure"
           }
         ],
-        "readiness": null,
-        "esql": null
+        "readiness": [
+          {
+            "source_id": "demo-elastic",
+            "ready": true,
+            "missing_fields": []
+          }
+        ],
+        "esql": {
+          "demo-elastic": "// hunt-multi-technique-source: multi (finding)\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND (event.outcome == \"failure\")\n| STATS events = COUNT(*), distinct_values = COUNT_DISTINCT(event.category) BY source.ip\n| WHERE distinct_values >= 2 AND events >= 10\n| SORT distinct_values DESC\n| LIMIT 500"
+        }
       },
       {
         "id": "hunt-new-signin-source",
@@ -148,8 +172,16 @@
             "grammar": "event.category:authentication AND event.outcome:success"
           }
         ],
-        "readiness": null,
-        "esql": null
+        "readiness": [
+          {
+            "source_id": "demo-elastic",
+            "ready": true,
+            "missing_fields": []
+          }
+        ],
+        "esql": {
+          "demo-elastic": "// hunt-new-signin-source: new_pairs (finding)\n// Agentic SOC compares source.ip as its /24 or /64 range.\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 21 days AND (event.category == \"authentication\" AND event.outcome == \"success\")\n| STATS first_at = MIN(@timestamp), events = COUNT(*) BY user.name, source.ip\n| WHERE first_at >= NOW() - 7 days\n| SORT first_at DESC\n| LIMIT 500"
+        }
       },
       {
         "id": "hunt-web-exploit-then-upload",
@@ -185,8 +217,16 @@
             "grammar": "event.category:web AND event.outcome:failure OR event.category:web AND event.outcome:success AND (event.action:upload OR url.path:/upload*)"
           }
         ],
-        "readiness": null,
-        "esql": null
+        "readiness": [
+          {
+            "source_id": "demo-elastic",
+            "ready": true,
+            "missing_fields": []
+          }
+        ],
+        "esql": {
+          "demo-elastic": "// hunt-web-exploit-then-upload: seq (finding)\n// Agentic SOC checks that a then event follows the first events within 1h.\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND ((event.category == \"web\" AND event.outcome == \"failure\") OR (event.category == \"web\" AND event.outcome == \"success\" AND (event.action == \"upload\" OR url.path LIKE \"/upload*\")))\n| EVAL is_first = CASE(event.category == \"web\" AND event.outcome == \"failure\", 1, 0), is_then = CASE(event.category == \"web\" AND event.outcome == \"success\" AND (event.action == \"upload\" OR url.path LIKE \"/upload*\"), 1, 0)\n| STATS firsts = SUM(is_first), thens = SUM(is_then), first_at = MIN(@timestamp), last_at = MAX(@timestamp) BY source.ip, host.name\n| WHERE firsts >= 3 AND thens >= 1\n| SORT firsts DESC\n| LIMIT 100"
+        }
       },
       {
         "id": "hunt-web-tier-scan",
@@ -227,8 +267,16 @@
             "grammar": "event.category:network AND event.outcome:failure OR event.outcome:success"
           }
         ],
-        "readiness": null,
-        "esql": null
+        "readiness": [
+          {
+            "source_id": "demo-elastic",
+            "ready": true,
+            "missing_fields": []
+          }
+        ],
+        "esql": {
+          "demo-elastic": "// hunt-web-tier-scan: ports (context)\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND (event.category == \"network\" AND event.outcome == \"failure\")\n| STATS events = COUNT(*), distinct_values = COUNT_DISTINCT(destination.port) BY source.ip\n| WHERE distinct_values >= 20 AND events >= 20\n| SORT distinct_values DESC\n| LIMIT 500\n\n// hunt-web-tier-scan: access (finding)\n// Agentic SOC checks that a then event follows the first events within 1h.\nFROM logs-demo-ecs-*\n| WHERE @timestamp >= NOW() - 7 days AND ((event.category == \"network\" AND event.outcome == \"failure\") OR (event.outcome == \"success\"))\n| EVAL is_first = CASE(event.category == \"network\" AND event.outcome == \"failure\", 1, 0), is_then = CASE(event.outcome == \"success\", 1, 0)\n| STATS firsts = SUM(is_first), thens = SUM(is_then), first_at = MIN(@timestamp), last_at = MAX(@timestamp) BY source.ip, destination.ip\n| WHERE firsts >= 1 AND thens >= 1\n| SORT firsts DESC\n| LIMIT 100"
+        }
       }
     ]
   }

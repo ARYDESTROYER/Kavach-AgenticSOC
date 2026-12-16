@@ -317,7 +317,14 @@ def test_the_demo_reads_serve_the_seven_reports(demo_box) -> None:
     assert m["demo"] is True and m["precision"]["graded_sample"] == demo_hunts.DEMO_GRADED
     assert m["precision"]["precision"] is not None and m["runs"] >= 7
     assert client.get("/api/hunts/suppressions").json()["items"] == []
-    assert client.get("/api/hunts/library").status_code == 200
+    library = client.get("/api/hunts/library")
+    assert library.status_code == 200
+    # HUNT2-R4: readiness and ES|QL over the Demo Elasticsearch source.
+    source_id = demo_hunts.demo_source().id
+    hunts = library.json()["items"]
+    assert all([r["source_id"] for r in h["readiness"]] == [source_id] and set(h["esql"]) == {source_id}
+               for h in hunts)
+    assert sum(1 for h in hunts if h["readiness"][0]["ready"]) >= 4
     assert client.get("/api/hunts/runs/active").json()["active_run"] is None
 
 

@@ -130,3 +130,44 @@ def test_the_channel_trigger_is_off_by_default(run) -> None:
     assert NotificationTriggers().on_daily_review is False
     service, sent = _service(False)
     assert run(service.dispatch_daily_review({**SUMMARY, "line": "x"})) == [] and sent == []
+
+
+class _KV:
+    """The stored custom-roles document (``custom_roles`` / ``roles``) and nothing else."""
+
+    def __init__(self, roles: list[dict[str, Any]]) -> None:
+        self.roles = roles
+
+    async def get_strict(self, ns: str, key: str) -> Any:
+        from app.constants import CUSTOM_ROLES_KEY, CUSTOM_ROLES_NS
+
+        if (ns, key) == (CUSTOM_ROLES_NS, CUSTOM_ROLES_KEY):
+            return {"roles": {"default": self.roles}}
+        return None
+
+
+def test_a_stored_custom_role_reaches_the_pause_and_run_notices(run) -> None:
+    """HUNT2-R8: with role-based access on, the audience resolves the stored custom roles as
+    the owner check does: a tier 1 analyst given ``hunts:manage`` by a stored role gets the
+    pause notice, and an Auditor (whose ``hunts:read`` this deployment removed) given it back
+    by a stored role gets the run notice it asked for."""
+    state = _state(entries={"fan": {"enabled": True}, "aud": {"enabled": True}})
+    rbac = Preferences().rbac.model_copy(update={"enabled": True, "roles": {"auditor": {"hunts": []}}})
+    state.prefs = Preferences().model_copy(update={"rbac": rbac})
+    state.kv = _KV([{"name": "hunt_lead", "grants": {"hunts": ["manage"]}},
+                    {"name": "hunt_reader", "grants": {"hunts": ["read"]}}])
+    for user in state.users.rows:
+        if user.username == "fan":
+            user.prefs = {"custom_roles": ["hunt_lead"]}
+        if user.username == "aud":
+            user.prefs = {"custom_roles": ["hunt_reader"]}
+    assert run(hn.notify_paused(state, "Paused: none of its sources remain.")) == 3
+    assert sorted(n.recipient for n in state.real_inbox.items) == ["boss", "fan", "owner"]
+    state.real_inbox.items.clear()
+    run(hn.notify_run(state, SUMMARY, principal="owner", scheduled=False))
+    assert [n.recipient for n in state.real_inbox.items] == ["owner", "fan", "aud"]
+    # Without the stored document the Auditor holds no hunts:read here and gets nothing.
+    state.kv = _KV([])
+    state.real_inbox.items.clear()
+    run(hn.notify_run(state, SUMMARY, principal="owner", scheduled=False))
+    assert [n.recipient for n in state.real_inbox.items] == ["owner", "fan"]

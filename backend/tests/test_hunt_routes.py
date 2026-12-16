@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 from contextlib import asynccontextmanager
+from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
 
@@ -126,6 +127,44 @@ def test_enable_needs_a_passing_source_test_and_disable_turns_it_off(box, monkey
     assert off.status_code == 200 and off.json()["state"] == "off"
 
 
+def test_disable_and_a_new_owner_stop_a_claimed_scheduled_run(box, monkeypatch) -> None:
+    from app.constants import JobStatus
+    from app.engine import hunt_schedule as sched
+
+    monkeypatch.setattr(hunt_plan, "test_passing", lambda _report, _now: True)
+    on = box.client.post("/api/hunts/schedule/enable", json={"expected_state_revision": 0,
+                                                            "expected_plan_revision": 0}).json()
+    fire = sched.parse_iso(on["next_fire"]["at"])
+
+    async def claim() -> Any:
+        return await sched.tick(box.state, now=fire + timedelta(seconds=30))
+
+    first = box.client.portal.call(claim)
+    assert first.claimed == on["next_fire"]["fire_date"] and first.submitted
+    state_now = box.client.get("/api/hunts/schedule").json()
+    assert state_now["active_run"]["job_id"] == first.submitted
+    off = box.client.post("/api/hunts/schedule/disable", json={"expected_state_revision": state_now["state_revision"]})
+    assert off.status_code == 200
+    body = off.json()
+    assert body["state"] == "off" and body["active_run"] is None
+    day = next(d for d in body["days"] if d["fire_date"] == first.claimed)
+    assert (day["state"], day["reason"]) == ("failed", "cancelled")
+    job = box.client.portal.call(box.state.jobs.get, first.submitted)
+    assert job.status == JobStatus.CANCELLED
+    # Turned on again by someone else: the next claim of the old generation is ended too.
+    again = box.client.post("/api/hunts/schedule/enable", json={"expected_state_revision": body["state_revision"],
+                                                               "expected_plan_revision": 0}).json()
+    fire = sched.parse_iso(again["next_fire"]["at"])
+    second = box.client.portal.call(claim)
+    assert second.claimed == again["next_fire"]["fire_date"] and second.submitted
+    revision = box.client.get("/api/hunts/schedule").json()["state_revision"]
+    renewed = box.client.post("/api/hunts/schedule/enable", json={"expected_state_revision": revision,
+                                                                 "expected_plan_revision": 0}).json()
+    assert renewed["generation"] == again["generation"] + 1 and renewed["active_run"] is None
+    job = box.client.portal.call(box.state.jobs.get, second.submitted)
+    assert job.status == JobStatus.CANCELLED
+
+
 def test_run_now_is_one_at_a_time_and_the_reports_read(box) -> None:
     started = box.client.post("/api/hunts/runs", json={})
     assert started.status_code == 202
@@ -151,6 +190,29 @@ def test_the_purge_needs_its_confirmation(box) -> None:
 def test_the_library_lists_the_built_in_hunts(box) -> None:
     items = box.client.get("/api/hunts/library").json()["items"]
     assert len(items) == 6 and all(i["queries"] for i in items)
+
+
+def test_the_library_serves_readiness_and_esql_with_sources_read(box, monkeypatch) -> None:
+    """HUNT2-R4: readiness per selected source and the ES|QL text per Elasticsearch source
+    with ``sources:read``; neither without it."""
+    items = box.client.get("/api/hunts/library").json()["items"]
+    for item in items:
+        assert [r["source_id"] for r in item["readiness"]] == ["siem"]
+        # The fake cluster holds no event index yet: not ready, nothing missing to name.
+        assert item["readiness"][0]["ready"] is False
+        assert set(item["esql"]) == {"siem"}
+        text = item["esql"]["siem"]
+        assert text.startswith(f"// {item['id']}:") and "FROM logs-events-*" in text and len(text) <= 4_000
+    from app.api import routes_hunts
+
+    real = routes_hunts.has_permission
+
+    async def no_sources(request: Any, resource: str, action: str) -> bool:
+        return False if resource == "sources" else await real(request, resource, action)
+
+    monkeypatch.setattr(routes_hunts, "has_permission", no_sources)
+    bare = box.client.get("/api/hunts/library").json()["items"]
+    assert all(i["readiness"] is None and i["esql"] is None for i in bare)
 
 
 def test_the_plan_preview_reads_nothing(box) -> None:

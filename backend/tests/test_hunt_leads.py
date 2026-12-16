@@ -175,3 +175,37 @@ def test_metrics_and_rows_and_download(box) -> None:
     nd = box.client.get(f"/api/hunts/reports/{box.run_id}/download")
     assert nd.status_code == 200 and nd.text.count("\n") >= 1 + len(box.report["slots"])
     assert len(_rows(box, action="hunt.report_downloaded")) == 2
+
+
+def test_report_rows_audit_every_re_read_and_the_view_with_sign_in_off(box) -> None:
+    """HUNT2-R3: with sign-in off the rows route still writes an ``ES_QUERY`` row before each
+    re-read it sends, and a report read writes its ``hunt.report_viewed`` row."""
+    assert not box.state.auth.is_enabled
+    sent: list[str] = []
+    for sid, client in box.stack.clients.items():
+        real = client.search_logs
+
+        async def spy(pattern: Any, body: Any, _real: Any = real, _sid: str = sid, **kw: Any) -> Any:
+            sent.append(_sid)
+            return await _real(pattern, body, **kw)
+
+        client.search_logs = spy
+    lead = next(x for x in box.report["leads"] if any(r["source_id"] != "corpus-ring" for r in x["event_refs"]))
+    resp = box.client.get(f"/api/hunts/reports/{box.run_id}/rows", params={"lead": lead["lead_key"]})
+    assert resp.status_code == 200
+    reads = [r for r in _rows(box, action_type="es_query") if (r.get("tool_input") or {}).get("run_id") == box.run_id]
+    native = {r["source_id"] for r in lead["event_refs"] if r["source_id"] != "corpus-ring"}
+    assert sent and set(sent) <= native
+    assert {r["source_id"] for r in reads} >= set(sent)
+    assert all(r["actor"] == "analyst" and r["actor_type"] == "human" for r in reads)
+    assert all((r.get("tool_input") or {}).get("lead_id") == lead["lead_id"] for r in reads)
+    views = [r for r in _rows(box, action="hunt.report_viewed")]
+    assert len(views) == 1 and views[0]["actor"] == "analyst"
+    assert box.client.get(f"/api/hunts/reports/{box.run_id}").status_code == 200
+    assert len(_rows(box, action="hunt.report_viewed")) == 1  # coalesced for ten minutes
+
+
+def test_a_report_read_writes_its_view_row_with_sign_in_off(box) -> None:
+    assert box.client.get(f"/api/hunts/reports/{box.run_id}").status_code == 200
+    rows = _rows(box, action="hunt.report_viewed")
+    assert len(rows) == 1 and rows[0]["actor"] == "analyst"

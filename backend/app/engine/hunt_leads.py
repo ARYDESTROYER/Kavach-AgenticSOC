@@ -702,9 +702,10 @@ async def open_source(state: Any, stack: contextlib.AsyncExitStack, source_id: s
                   rule_field=getattr(eff, "rule_field", None))
 
 
-def person_callback(state: Any, *, actor: str, lead_id: str, purpose: str) -> Any:
+def person_callback(state: Any, *, actor: str, lead_id: str, purpose: str, run_id: str | None = None) -> Any:
     """A ``before_send`` callback that writes one ``ES_QUERY`` row, the person as actor, before
-    a re-read is sent (#2); a read whose row cannot be written is not sent."""
+    a re-read is sent (#2); a read whose row cannot be written is not sent. ``run_id`` names
+    the report a re-read of its rows belongs to."""
     from ..connectors.base import AuditWriteFailed
     from ..constants import ActionType
 
@@ -718,9 +719,11 @@ def person_callback(state: Any, *, actor: str, lead_id: str, purpose: str) -> An
                 action_type=ActionType.ES_QUERY, surface="hunts", actor=actor or "analyst", actor_type="human",
                 source_id=str(source_id) if source_id else None,
                 query_text=(str(query)[:4_000] if query else None), tool_name="daily_event_review_lead",
-                tool_input={"lead_id": lead_id, "purpose": purpose, "language": language},
-                outcome="unknown", target={"type": "hunt", "id": lead_id},
-                result_summary=f"re-read the events of a daily event review lead to {purpose}"[:300],
+                tool_input={"lead_id": lead_id, "purpose": purpose, "language": language,
+                            **({"run_id": run_id} if run_id else {})},
+                outcome="unknown", target={"type": "hunt", "id": lead_id or run_id or "report"},
+                result_summary=(f"re-read the events of a daily event review lead to {purpose}" if lead_id else
+                                f"re-read the events of the daily event review report {run_id} to {purpose}")[:300],
             )
         except Exception as exc:  # noqa: BLE001 - nothing is sent without its row
             raise AuditWriteFailed(AuditWriteFailed.sentence) from exc

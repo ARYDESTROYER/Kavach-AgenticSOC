@@ -261,6 +261,15 @@ async def put_schedule(request: Request, body: SchedulePut, state: AppState = De
                 if not row.ready:
                     raise _http(409, "hunt_source_not_ready", hunt_plan.NOT_READY_SENTENCE.format(source=row.name))
     expected = body.expected_plan_revision
+    # A zone change while the review is on can leave hours that no run reads (a zone moved
+    # west): the plan change's audit row names them.
+    gap = sched.zone_change_gap(state.prefs, state.prefs.model_copy(update={"hunting": merged}), doc, now=_now())
+    summary = "changed the daily event review's plan"
+    tool_input = None
+    if gap is not None:
+        summary += (f"; the zone change leaves {sched.iso(gap[0])} to {sched.iso(gap[1])} (UTC) "
+                    "unreviewed")
+        tool_input = {"unreviewed_from": sched.iso(gap[0]), "unreviewed_to": sched.iso(gap[1])}
 
     def transform(prefs: Any) -> Any:
         if prefs.hunting.plan_revision != expected:
@@ -270,7 +279,7 @@ async def put_schedule(request: Request, body: SchedulePut, state: AppState = De
 
     await audited_prefs_write(
         state, transform=transform, actor=current_username(request) or "", context=audit_context(request),
-        summary="changed the daily event review's plan", action="hunt.schedule_changed",
+        summary=summary, action="hunt.schedule_changed", tool_input=tool_input,
         action_type=ActionType.STATUS, surface="hunts", target={"type": "hunt", "id": "schedule"},
     )
     doc, rev = await _read_schedule(state)
@@ -340,8 +349,13 @@ async def enable_schedule(request: Request, body: EnableBody, state: AppState = 
     if rev != body.expected_state_revision:
         raise _http(409, "hunt_revision_conflict", REVISION)
 
+    ended: dict[str, Any] = {}
+
     def change(payload: dict[str, Any], _r: int) -> dict[str, Any]:
         doc2 = sched.with_defaults(payload)
+        # A scheduled run of the old generation stops before the new one starts (HUNT-D4).
+        ended.clear()
+        ended.update(sched.end_scheduled_claim(doc2, now=now) or {})
         doc2.update({
             "state": "on", "paused_reason": None, "owner": actor, "owner_display": display,
             "owner_generation": generation, "owner_auth_off": not _auth_on(state),
@@ -365,6 +379,7 @@ async def enable_schedule(request: Request, body: EnableBody, state: AppState = 
         result_summary="turned the daily event review on",
         tool_input={"generation": int(doc.get("generation") or 0) + 1, "sources": len(plan.sources)},
     )
+    await sched.stop_ended_claim(state, store, ended, now=now)
     doc, rev = await _read_schedule(state)
     sched.publish_schedule(state, doc, now=now)
     return await _schedule_view(request, state, doc, rev)
@@ -388,9 +403,14 @@ async def disable_schedule(request: Request, body: DisableBody, state: AppState 
     if rev != body.expected_state_revision:
         raise _http(409, "hunt_revision_conflict", REVISION)
 
+    ended: dict[str, Any] = {}
+
     def change(payload: dict[str, Any], _r: int) -> dict[str, Any]:
         doc2 = sched.with_defaults(payload)
         doc2.update({"state": "off", "paused_reason": None, "changed_at": sched.iso(now), "waiting": None})
+        # A claimed scheduled run reads nothing once the review is off (HUNT-D4, 5.1 step 2).
+        ended.clear()
+        ended.update(sched.end_scheduled_claim(doc2, now=now) or {})
         return doc2
 
     async def write() -> Any:
@@ -405,6 +425,7 @@ async def disable_schedule(request: Request, body: DisableBody, state: AppState 
         action_type=ActionType.STATUS, actor=actor, surface="hunts", context=audit_context(request),
         result_summary="turned the daily event review off",
     )
+    await sched.stop_ended_claim(state, store, ended, now=now)
     doc, rev = await _read_schedule(state)
     sched.publish_schedule(state, doc, now=now)
     return await _schedule_view(request, state, doc, rev)
@@ -518,13 +539,12 @@ def withhold_cost(payload: dict[str, Any]) -> dict[str, Any]:
 
 
 async def _note_view(state: AppState, request: Request, run_id: str) -> None:
-    """One coalesced ``hunt.report_viewed`` row per viewer and report each 10 minutes (the
-    Demo audit while Demo Mode is on: a Demo read writes no row to the real audit log)."""
-    if not _auth_on(state):
-        return
+    """One coalesced ``hunt.report_viewed`` row per viewer and report each 10 minutes, in
+    every sign-in mode (``analyst`` with sign-in off; the Demo audit while Demo Mode is on: a
+    Demo read writes no row to the real audit log)."""
     audit = state.execution_audit if state.demo_active else state.control_audit
     try:
-        await REPORT_VIEWS.note(audit, actor=current_username(request) or "default",
+        await REPORT_VIEWS.note(audit, actor=current_username(request) or "analyst",
                             view={"run_id": run_id}, summary=f"viewed the daily event review report {run_id}",
                             context=audit_context(request))
     except Exception as exc:  # noqa: BLE001 - a view row never fails the read
@@ -565,18 +585,23 @@ def _candidate_refs(report: dict[str, Any]) -> list[dict[str, Any]]:
     return [dict(c["ref"]) for c in review.get("candidates") or [] if isinstance(c, dict) and isinstance(c.get("ref"), dict)]
 
 
-async def reread_rows(state: AppState, refs: list[dict[str, Any]]) -> list[dict[str, Any]]:
+async def reread_rows(state: AppState, refs: list[dict[str, Any]], *, actor: str, run_id: str,
+                      lead_id: str = "", purpose: str = "view") -> list[dict[str, Any]]:
     """Each reference re-read as the Logs explorer's compact row: a native source in one
-    ``fetch_by_keys`` read on its read-only client (#1), a push source's ring by id. A row the
-    source no longer holds reads ``aged_out`` (``not_in_ring`` for a ring), a source that is gone
-    or does not answer ``source_unavailable``. Nothing here reaches a model (#7)."""
+    ``fetch_by_keys`` read on its read-only client (#1), a push source's ring by id, each read
+    with its ``ES_QUERY`` row (the person as actor) written before it is sent, in every sign-in
+    mode (#2). A row the source no longer holds reads ``aged_out`` (``not_in_ring`` for a ring),
+    a source that is gone or does not answer, or whose row cannot be written,
+    ``source_unavailable``. Nothing here reaches a model (#7)."""
     import contextlib
 
-    from ..engine.hunt_leads import open_source, read_refs
+    from ..connectors.base import before_send_scope
+    from ..engine.hunt_leads import open_source, person_callback, read_refs
     from ..engine.log_explore import compact_row
 
     out: list[dict[str, Any]] = []
     prefs = state.execution_prefs if state.demo_active else state.prefs
+    callback = person_callback(state, actor=actor, lead_id=lead_id, purpose=purpose, run_id=run_id)
     async with contextlib.AsyncExitStack() as stack:
         found: dict[tuple[str, str, str], tuple[Any, Any]] = {}
         failed: set[str] = set()
@@ -592,7 +617,8 @@ async def reread_rows(state: AppState, refs: list[dict[str, Any]]) -> list[dict[
                 continue
             modes[sid] = opened.mode
             try:
-                events = await read_refs(opened, mine, prefs)
+                with before_send_scope(callback):
+                    events = await read_refs(opened, mine, prefs)
             except Exception as exc:  # noqa: BLE001 - one source degrades alone
                 logger.info("hunt report rows of %s not read: %s", sid, type(exc).__name__)
                 failed.add(sid)
@@ -630,8 +656,12 @@ async def report_rows(request: Request, run_id: str = Path(pattern=HUNT_RUN_ID_P
     _store_, report = await _report_or_404(state, run_id)
     refs = _lead_refs(report, lead) if lead is not None else _candidate_refs(report)
     page = refs[offset:offset + limit]
-    rows = await reread_rows(state, page)
+    lead_id = next((str(x.get("lead_id") or "") for x in report.get("leads") or []
+                    if isinstance(x, dict) and lead is not None and x.get("lead_key") == lead), "")
     await _note_view(state, request, run_id)
+    rows = await reread_rows(state, page, actor=current_username(request) or "analyst", run_id=run_id,
+                             lead_id=lead_id, purpose="show its events" if lead is not None else
+                             "show the random review's candidates")
     return HuntReportRows(rows=[HuntReportRow.model_validate(r) for r in rows], total=len(refs))
 
 
@@ -723,7 +753,8 @@ async def download_report(request: Request, run_id: str = Path(pattern=HUNT_RUN_
             refs += [{**r, "_lead": None} for r in _candidate_refs(report)]
             refs = refs[:DOWNLOAD_ROWS]
             plain = [{k: v for k, v in r.items() if k != "_lead"} for r in refs]
-            read = await reread_rows(state, plain)
+            read = await reread_rows(state, plain, actor=current_username(request) or "analyst", run_id=run_id,
+                                     purpose="download the report")
             for ref, entry in zip(refs, read):
                 entry["lead_id"] = ref.get("_lead")
                 rows.append(entry)
@@ -1141,25 +1172,96 @@ async def metrics(request: Request, state: AppState = Depends(get_state), _=Depe
 # --------------------------------------------------------------------------- #
 # The library
 # --------------------------------------------------------------------------- #
+#: The most sources the library's readiness opens (the plan's bound).
+LIBRARY_SOURCES = 8
+
+
+async def _library_targets(state: AppState, stack: Any) -> list[Any]:
+    """The sources the library's readiness reads: the plan's selected sources (every
+    configured source, at most eight, while none is selected), as the review would open them
+    (the Demo Elasticsearch source while Demo Mode is on). Metadata reads on the read-only
+    client only (field capabilities and index listings, cached ten minutes), never a log read."""
+    from ..engine.hunt_targets import review_sources
+
+    if state.demo_active:
+        from ..engine import demo_hunts
+
+        prefs = demo_hunts.demo_prefs(state.execution_prefs)
+        client = state._demo.elastic.client  # noqa: SLF001 - the Demo source's in-memory client
+
+        def es_for(_src: Any) -> tuple[Any, bool]:
+            return client, False
+
+        ingest = None
+    else:
+        prefs = state.prefs
+        es_for = state.es_client_for_source
+        ingest = getattr(state, "real_ingest_service", None) or getattr(state, "ingest_service", None)
+    ids = list(prefs.hunting.sources) or [s.id for s in prefs.sources]
+    return await review_sources(prefs, ids[:LIBRARY_SOURCES], stack=stack, es_client_for_source=es_for,
+                                ingest_service=ingest)
+
+
+def _library_readiness(hunt: Any, targets: list[Any]) -> tuple[list[dict[str, Any]], dict[str, str]]:
+    """Per source, whether the review would run ``hunt`` there (the run's rule: a readable
+    source that holds every field the hunt needs; a push source's fields are matched when
+    read) and the hunt's ES|QL over each Elasticsearch source's event indices, for copy."""
+    from ..agents.chat_tools.hunt import _kind_pattern
+    from ..hunts.library import esql_text
+
+    readiness: list[dict[str, Any]] = []
+    esql: dict[str, str] = {}
+    for src in targets:
+        missing = src.missing(hunt.fields) if src.ready else []
+        readiness.append({"source_id": src.source_id, "ready": bool(src.ready and not missing),
+                          "missing_fields": missing[:16]})
+        if src.mode == "native" and src.prefs is not None:
+            pattern = _kind_pattern(src, hunt.record_kind) or str(src.prefs.data_view_pattern or "")
+            if pattern:
+                esql[src.source_id] = esql_text(hunt, index_pattern=pattern)
+    return readiness, esql
+
+
 @router.get("/library", response_model=dict)
 async def library(request: Request, state: AppState = Depends(get_state), _=Depends(_READ)) -> dict[str, Any]:
-    await _floor(request, state, "read", [("hunts", "read")])
-    from ..hunts.library import grammar_texts, load_library
+    """The six built-in hunts; with ``sources:read`` also each hunt's readiness per source and
+    its ES|QL text per Elasticsearch source (HUNT SPEC 4.4, 4.5)."""
+    import contextlib
 
+    await _floor(request, state, "read", [("hunts", "read")])
+    from ..hunts.library import load_library
+
+    sources = await has_permission(request, "sources", "read")
     items: list[dict[str, Any]] = []
-    for hunt in load_library():
-        entry = HuntLibraryEntry(
-            id=hunt.id, version=hunt.version, name=hunt.name, peak_type=hunt.peak_type, mitre=list(hunt.mitre),
-            description=hunt.description, hypothesis={"actor": hunt.hypothesis.actor,
-                                                      "behavior": hunt.hypothesis.behavior,
-                                                      "location": hunt.hypothesis.location,
-                                                      "evidence": hunt.hypothesis.evidence},
-            fields=list(hunt.fields), reads_per_source=hunt.reads_per_source, record_kind=hunt.record_kind,
-            queries=[{"id": q["id"], "role": q["role"], "primitive": q["primitive"], "grammar": q.get("grammar") or ""}
-                     for q in grammar_texts(hunt)],
-        )
-        items.append(entry.model_dump(mode="json"))
+    async with contextlib.AsyncExitStack() as stack:
+        targets: list[Any] = []
+        if sources:
+            try:
+                targets = await _library_targets(state, stack)
+            except Exception as exc:  # noqa: BLE001 - the library reads without readiness then
+                logger.info("hunt library readiness not read: %s", type(exc).__name__)
+                targets = []
+        for hunt in load_library():
+            readiness, esql = _library_readiness(hunt, targets) if sources else (None, None)
+            items.append(_library_entry(hunt, readiness, esql))
     return {"items": items}
+
+
+def _library_entry(hunt: Any, readiness: list[dict[str, Any]] | None, esql: dict[str, str] | None) -> dict[str, Any]:
+    from ..hunts.library import grammar_texts
+
+    entry = HuntLibraryEntry(
+        id=hunt.id, version=hunt.version, name=hunt.name, peak_type=hunt.peak_type, mitre=list(hunt.mitre),
+        description=hunt.description, hypothesis={"actor": hunt.hypothesis.actor,
+                                                  "behavior": hunt.hypothesis.behavior,
+                                                  "location": hunt.hypothesis.location,
+                                                  "evidence": hunt.hypothesis.evidence},
+        fields=list(hunt.fields), reads_per_source=hunt.reads_per_source, record_kind=hunt.record_kind,
+        queries=[{"id": q["id"], "role": q["role"], "primitive": q["primitive"], "grammar": q.get("grammar") or ""}
+                 for q in grammar_texts(hunt)],
+        readiness=readiness, esql=esql,
+    )
+    return entry.model_dump(mode="json")
 
 
 __all__ = ["CONFIRM", "FLOORS", "FLOOR_MESSAGES", "router", "triage_available", "withhold_cost"]
