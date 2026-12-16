@@ -558,8 +558,25 @@ function ReadDetails({
   // UNTRUSTED entity value: plain text.
   if (entity?.value) rows.push({ label: entity.kind ? `Entity (${entity.kind})` : 'Entity', value: entity.value, mono: true });
   rows.push({ label: 'Kinds read', value: kindFilterWord(read) });
-  rows.push({ label: 'Result', value: <ExplainTrigger explanation={explainReadResult(read)}>{resultWords(read)}</ExplainTrigger> });
-  if (counts) rows.push({ label: 'Counts by kind', value: <ExplainTrigger explanation={explainKindCounts(read)}>{counts}</ExplainTrigger> });
+  // Each trigger is at least 24px tall (WCAG 2.5.8): two sit on neighbouring lines of the list.
+  rows.push({
+    label: 'Result',
+    value: (
+      <ExplainTrigger explanation={explainReadResult(read)} className="min-h-6">
+        {resultWords(read)}
+      </ExplainTrigger>
+    ),
+  });
+  if (counts) {
+    rows.push({
+      label: 'Counts by kind',
+      value: (
+        <ExplainTrigger explanation={explainKindCounts(read)} className="min-h-6">
+          {counts}
+        </ExplainTrigger>
+      ),
+    });
+  }
   if (read.status !== 'ok' && reason) rows.push({ label: 'Reason', value: reason });
   return (
     <div className="mt-1 space-y-2 rounded-md bg-muted/40 p-3" data-testid="read-details">

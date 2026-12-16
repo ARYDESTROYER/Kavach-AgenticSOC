@@ -1,21 +1,21 @@
 {
-  "request": "GET /api/cases/{case_id}/investigation-reads (CASE-000005 after Reinvestigate, Demo runs v2)",
+  "request": "GET /api/cases/{case_id}/investigation-reads (CASE-000005 after Reinvestigate, all sources)",
   "status": 200,
   "body": {
     "case_id": "demo-00000539-0036",
-    "run_id": "inv-1f6e5d8385ca45d6a6822148d11f9fd7",
+    "run_id": "inv-40a021a2b1cb4aa0a3a07ae85f1ee4a7",
     "mode": "v2",
     "read_nothing": null,
     "runs": [
       {
-        "run_id": "inv-1f6e5d8385ca45d6a6822148d11f9fd7",
-        "ts": "2026-12-16T13:41:01.623488+00:00",
+        "run_id": "inv-40a021a2b1cb4aa0a3a07ae85f1ee4a7",
+        "ts": "2026-12-16T17:00:22.691132+00:00",
         "mode": "v2",
         "read_nothing": null
       },
       {
         "run_id": "inv-054d431af98110808a1f38e59d4a4430",
-        "ts": "2026-12-04T09:14:42.467000Z",
+        "ts": "2026-12-04T12:31:50.791000Z",
         "mode": "v1",
         "read_nothing": null
       }
@@ -26,8 +26,8 @@
         "tool": "opening_read",
         "source_id": "demo-qradar",
         "source_name": "IBM QRadar SIEM",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -44,20 +44,20 @@
         "record_kinds": {
           "event": 7
         },
-        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-16T13:41:03.836598+00:00"
+        "ts": "2026-12-16T17:00:24.962885+00:00"
       },
       {
         "read_id": "R2",
         "tool": "opening_read",
         "source_id": "demo-elastic",
         "source_name": "Elasticsearch (ECS logs)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -81,22 +81,22 @@
           "opts": {
             "logEntity": "dsingh",
             "logEntityKind": "user",
-            "from": "2026-12-04T08:13:09.467Z",
-            "to": "2026-12-04T09:29:32.609Z",
+            "from": "2026-12-04T11:30:17.791Z",
+            "to": "2026-12-04T12:46:40.933Z",
             "sourceId": "demo-elastic"
           }
         },
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-16T13:41:04.225043+00:00"
+        "ts": "2026-12-16T17:00:24.967183+00:00"
       },
       {
         "read_id": "R3",
         "tool": "opening_read",
         "source_id": "demo-entra-id",
         "source_name": "Microsoft Entra ID / Active Directory",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -111,20 +111,20 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-16T13:41:04.336825+00:00"
+        "ts": "2026-12-16T17:00:25.039068+00:00"
       },
       {
         "read_id": "R4",
         "tool": "opening_read",
         "source_id": "demo-syslog",
         "source_name": "Network & Linux (RFC 5424 Syslog)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -139,20 +139,20 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-16T13:41:04.339137+00:00"
+        "ts": "2026-12-16T17:00:25.040925+00:00"
       },
       {
         "read_id": "R5",
         "tool": "opening_read",
         "source_id": "demo-splunk",
         "source_name": "Splunk Enterprise Security (HEC)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -167,20 +167,20 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-16T13:41:04.341116+00:00"
+        "ts": "2026-12-16T17:00:25.042399+00:00"
       },
       {
         "read_id": "R6",
         "tool": "opening_read",
         "source_id": "demo-qradar",
         "source_name": "IBM QRadar SIEM",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -197,20 +197,20 @@
         "record_kinds": {
           "event": 7
         },
-        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 200, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-16T13:41:04.343015+00:00"
+        "ts": "2026-12-16T17:00:25.043887+00:00"
       },
       {
         "read_id": "R7",
         "tool": "search_logs",
         "source_id": "demo-qradar",
         "source_name": "IBM QRadar SIEM",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -225,20 +225,20 @@
         "hits": 7,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
-        "cited": true,
-        "ts": "2026-12-16T13:41:06.350900+00:00"
+        "cited": false,
+        "ts": "2026-12-16T17:00:27.051603+00:00"
       },
       {
         "read_id": "R7",
         "tool": "search_logs",
         "source_id": "demo-elastic",
         "source_name": "Elasticsearch (ECS logs)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -262,21 +262,21 @@
           {
             "source_id": "demo-elastic",
             "index": "logs-demo-ecs-events-2026.12.04",
-            "id": "demo-es-5102",
+            "id": "demo-es-5073",
             "cited": "sample",
             "read_ref": "R7.1"
           }
         ],
         "cited": true,
-        "ts": "2026-12-16T13:41:06.352746+00:00"
+        "ts": "2026-12-16T17:00:27.053699+00:00"
       },
       {
         "read_id": "R7",
         "tool": "search_logs",
         "source_id": "demo-entra-id",
         "source_name": "Microsoft Entra ID / Active Directory",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -291,20 +291,20 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
-        "cited": true,
-        "ts": "2026-12-16T13:41:06.408909+00:00"
+        "cited": false,
+        "ts": "2026-12-16T17:00:27.096572+00:00"
       },
       {
         "read_id": "R7",
         "tool": "search_logs",
         "source_id": "demo-syslog",
         "source_name": "Network & Linux (RFC 5424 Syslog)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -319,20 +319,20 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
-        "cited": true,
-        "ts": "2026-12-16T13:41:06.409390+00:00"
+        "cited": false,
+        "ts": "2026-12-16T17:00:27.096992+00:00"
       },
       {
         "read_id": "R7",
         "tool": "search_logs",
         "source_id": "demo-splunk",
         "source_name": "Splunk Enterprise Security (HEC)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -347,20 +347,20 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
-        "cited": true,
-        "ts": "2026-12-16T13:41:06.409742+00:00"
+        "cited": false,
+        "ts": "2026-12-16T17:00:27.097286+00:00"
       },
       {
         "read_id": "R7",
         "tool": "search_logs",
         "source_id": "demo-wazuh",
         "source_name": "Wazuh Manager (endpoint telemetry)",
-        "window_from": "2026-12-04T08:13:09.467000+00:00",
-        "window_to": "2026-12-04T09:29:32.609000+00:00",
+        "window_from": "2026-12-04T11:30:17.791000+00:00",
+        "window_to": "2026-12-04T12:46:40.933000+00:00",
         "window_label": "case window",
         "widen": null,
         "widen_reason": null,
@@ -375,12 +375,12 @@
         "hits": 0,
         "exact": true,
         "record_kinds": null,
-        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T08:13:09.467000+00:00\", \"time_to\": \"2026-12-04T09:29:32.609000+00:00\", \"timeout_ms\": 7000}",
+        "query": "{\"ids\": [], \"size\": 5, \"sort_desc\": true, \"time_from\": \"2026-12-04T11:30:17.791000+00:00\", \"time_to\": \"2026-12-04T12:46:40.933000+00:00\", \"timeout_ms\": 7000}",
         "language": "other",
         "logs_link": null,
         "event_refs": [],
-        "cited": true,
-        "ts": "2026-12-16T13:41:06.410076+00:00"
+        "cited": false,
+        "ts": "2026-12-16T17:00:27.097539+00:00"
       }
     ],
     "cap": 12,
@@ -388,8 +388,8 @@
     "ungrounded": 0,
     "fail_safe": false,
     "window": {
-      "from": "2026-12-04T08:13:09.467000+00:00",
-      "to": "2026-12-04T09:29:32.609000+00:00",
+      "from": "2026-12-04T11:30:17.791000+00:00",
+      "to": "2026-12-04T12:46:40.933000+00:00",
       "label": "case window"
     },
     "sources_visible": true,

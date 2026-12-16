@@ -9,7 +9,7 @@
     "runs": [
       {
         "run_id": "inv-054d431af98110808a1f38e59d4a4430",
-        "ts": "2026-12-04T09:14:42.467000Z",
+        "ts": "2026-12-04T12:31:50.791000Z",
         "mode": "v1",
         "read_nothing": null
       }
@@ -19,7 +19,7 @@
         "read_id": "R1",
         "tool": "es_query",
         "source_id": "demo-qradar",
-        "source_name": "",
+        "source_name": "IBM QRadar SIEM",
         "window_from": null,
         "window_to": null,
         "window_label": "last 24 hours",
@@ -30,7 +30,7 @@
         "entity": null,
         "status": "ok",
         "reason": "",
-        "hits": null,
+        "hits": 7,
         "exact": false,
         "record_kinds": null,
         "query": "user : \"dsingh\"",
@@ -38,7 +38,7 @@
         "logs_link": null,
         "event_refs": [],
         "cited": false,
-        "ts": "2026-12-04T09:14:44.467000Z"
+        "ts": "2026-12-04T12:31:52.791000Z"
       }
     ],
     "cap": null,
