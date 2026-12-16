@@ -11680,14 +11680,81 @@ export interface components {
             /** Prompt Chars */
             prompt_chars?: number | null;
         };
-        /** EvidenceItem */
+        /**
+         * EvidenceEventRef
+         * @description One event a finding cites, on any source: ``member`` (a case member), ``sample`` (a
+         *     sample row the AI was shown, ``read_ref`` ``R2.3``) or ``read`` (a row of a cited read
+         *     ``R2`` that the AI was not shown). Filled by code (``LogAccessRun.ground``), never by the
+         *     model. Every value is source-controlled UNTRUSTED data, rendered as text (#9).
+         */
+        EvidenceEventRef: {
+            /**
+             * Cited
+             * @default member
+             * @enum {string}
+             */
+            cited: "member" | "sample" | "read";
+            /** Id */
+            id: string;
+            /**
+             * Index
+             * @default
+             */
+            index: string;
+            /** Read Ref */
+            read_ref?: string | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * EvidenceItem
+         * @description One finding. ``event_ids`` holds native event ids only (cited members and the native
+         *     ids of cited sample rows the AI saw); Round 20 (LOGS-D10) adds ``event_refs`` (at most 20),
+         *     ``queries`` (at most 4) and ``read_refs`` (at most 10), which only code fills. The
+         *     truncating validators keep the first entries and never reject, so a stored case loads.
+         */
         EvidenceItem: {
             /** Event Ids */
             event_ids?: string[];
+            /** Event Refs */
+            event_refs?: components["schemas"]["EvidenceEventRef"][];
+            /** Queries */
+            queries?: components["schemas"]["EvidenceQuery"][];
             /** Query */
             query?: string | null;
+            /** Read Refs */
+            read_refs?: string[];
             /** Summary */
             summary: string;
+        };
+        /**
+         * EvidenceQuery
+         * @description One source's rendering of a cited read (KQL, or the in-memory ring's description).
+         */
+        EvidenceQuery: {
+            /** Grammar */
+            grammar?: string | null;
+            /**
+             * Language
+             * @default kql
+             * @enum {string}
+             */
+            language: "kql" | "ring" | "other";
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Source Id
+             * @default
+             */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
         };
         /** FeedbackBody */
         FeedbackBody: {
@@ -12178,8 +12245,10 @@ export interface components {
          *     ``not_found`` (the source answered without it), ``aged_out`` (a push source's
          *     live-tail ring no longer holds it) or ``source_unavailable`` (the source failed or
          *     timed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)
-         *     without ``_raw``; ``raw`` is the event document. Every value is source-controlled
-         *     UNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7).
+         *     without ``_raw``; since Round 20 (LOGS) it carries ``record_kind`` (``alert``, ``event`` or
+         *     ``undeclared``, from the feed's declared role). ``raw`` is the event document. Every value
+         *     is source-controlled UNTRUSTED data, rendered as text (#9), and the route never sends it to
+         *     a model (#7).
          */
         LogEventView: {
             /**

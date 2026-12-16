@@ -42,7 +42,11 @@ on new and old indices alike. Round 19 adds ``member_count`` the same way (``lon
 dynamic mapping gives an integer), so the count is a case sort field on every index; an
 index that already maps it keeps its mapping. When bootstrap cannot give the cases mapping the
 ``inputs`` field, the case store leaves it out of the stored document
-(:func:`cases_risk_inputs_storable`), so a case always lands.
+(:func:`cases_risk_inputs_storable`), so a case always lands. Round 20 (LOGS-D1) adds the
+evidence references the same way: ``evidence.event_refs`` (an object of keyword sub-fields),
+``evidence.read_refs`` (keyword) and ``evidence.queries`` (stored, never indexed: it holds
+query renderings with source-controlled values); ``queries`` follows the ``inputs`` rule
+(:func:`cases_evidence_queries_storable`), the references stay.
 """
 
 from __future__ import annotations
@@ -91,6 +95,20 @@ CASES_MAPPING = {
                 "summary": {"type": "text"},
                 "event_ids": {"type": "keyword"},
                 "query": {"type": "keyword"},
+                # Round 20 (LOGS-D1): references filled by code (LOGS-D10); ``queries``
+                # holds renderings with source-controlled values, stored and never indexed.
+                "event_refs": {
+                    "type": "object",
+                    "properties": {
+                        "source_id": {"type": "keyword"},
+                        "index": {"type": "keyword"},
+                        "id": {"type": "keyword"},
+                        "cited": {"type": "keyword"},
+                        "read_ref": {"type": "keyword"},
+                    },
+                },
+                "read_refs": {"type": "keyword"},
+                "queries": {"type": "object", "enabled": False},
             },
         },
         "mitre": {"type": "keyword"},
@@ -470,6 +488,9 @@ _RISK_INPUTS_STORABLE: "weakref.WeakKeyDictionary[Any, bool]" = weakref.WeakKeyD
 
 #: The dotted cases properties whose own mapping decides whether ``inputs`` is safe.
 _RISK_INPUTS_PATHS = frozenset({"risk_breakdown", "risk_breakdown.inputs"})
+#: Round 20 (LOGS-D1): the same record for ``evidence.queries`` (stored, never indexed).
+_EVIDENCE_QUERIES_STORABLE: "weakref.WeakKeyDictionary[Any, bool]" = weakref.WeakKeyDictionary()
+_EVIDENCE_QUERIES_PATHS = frozenset({"evidence", "evidence.queries"})
 
 
 def _record_risk_inputs_storable(es: Any, storable: bool) -> None:
@@ -477,6 +498,22 @@ def _record_risk_inputs_storable(es: Any, storable: bool) -> None:
         _RISK_INPUTS_STORABLE[es] = bool(storable)
     except TypeError:  # a client that cannot be weakly referenced: nothing recorded
         pass
+
+
+def _record_evidence_queries_storable(es: Any, storable: bool) -> None:
+    try:
+        _EVIDENCE_QUERIES_STORABLE[es] = bool(storable)
+    except TypeError:
+        pass
+
+
+def cases_evidence_queries_storable(es: Any) -> bool:
+    """Whether a case document written through ``es`` may carry ``evidence[].queries``
+    (Round 20, LOGS-D1): the :func:`cases_risk_inputs_storable` rule for that field."""
+    try:
+        return _EVIDENCE_QUERIES_STORABLE.get(es, True)
+    except TypeError:
+        return True
 
 
 def cases_risk_inputs_storable(es: Any) -> bool:
@@ -542,12 +579,22 @@ async def extend_cases_mapping(es: Any, base: str = CASES_INDEX,
     shipped client cannot) or ``failed``. Records whether the case
     store may write ``inputs`` (:func:`cases_risk_inputs_storable`): only ``added`` and
     ``present`` allow it."""
-    outcome = await _extend_cases_mapping(es, base, mapping)
+    kept_paths: set[str] = set()
+    outcome = await _extend_cases_mapping(es, base, mapping, kept_paths)
     _record_risk_inputs_storable(es, outcome in ("added", "present"))
+    # Round 20 (LOGS-D1): ``evidence.queries`` is stored only where the extension was proven
+    # and no template or index maps it (or ``evidence``) another way.
+    queries_kept = bool(_EVIDENCE_QUERIES_PATHS.intersection(kept_paths))
+    _record_evidence_queries_storable(
+        es, outcome in ("added", "present", "kept") and not queries_kept,
+    )
     return outcome
 
 
-async def _extend_cases_mapping(es: Any, base: str, mapping: dict[str, Any]) -> str:
+async def _extend_cases_mapping(es: Any, base: str, mapping: dict[str, Any],
+                                kept_paths: set[str] | None = None) -> str:
+    if kept_paths is None:
+        kept_paths = set()
     if getattr(es, "get_index_mapping", None) is None or getattr(es, "put_index_mapping", None) is None:
         logger.warning("Cases mapping not checked: this client cannot read or extend index mappings")
         return "unsupported"
@@ -584,6 +631,7 @@ async def _extend_cases_mapping(es: Any, base: str, mapping: dict[str, Any]) -> 
         logger.warning("Cases index mappings could not be read: %s", exc)
         return "failed"
     failed = not template_ok
+    kept_paths.update(template_kept)
     inputs_kept = bool(_RISK_INPUTS_PATHS.intersection(template_kept))
     added = False
     for index_name in sorted(live or {}):
@@ -608,6 +656,7 @@ async def _extend_cases_mapping(es: Any, base: str, mapping: dict[str, Any]) -> 
                 "Cases index %s already maps %s another way; left as it is until the "
                 "index rolls over", index_name, kept,
             )
+            kept_paths.update(kept)
             inputs_kept = inputs_kept or bool(_RISK_INPUTS_PATHS.intersection(kept))
     if failed:
         return "failed"

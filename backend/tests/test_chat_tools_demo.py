@@ -92,7 +92,13 @@ async def test_every_data_tool_runs_on_the_demo_stack(demo_state) -> None:
     assert {r["action_type"] for r in log_rows} == {"es_query"}
     assert all(r.get("source_id") for r in log_rows)
     fanned = [r for r in log_rows if str(r["result_summary"]).split(" ")[1] == "step=1"]
-    assert len(fanned) == len(state.demo_sources_overlay())
+    # Round 20 (LOGS-D7): each source read also has its pre-send row, written before the send
+    # and paired with the end row by ``tool_input.read_id``.
+    ended = [r for r in fanned if (r.get("tool_input") or {}).get("status") != "sent"]
+    pre_send = [r for r in fanned if (r.get("tool_input") or {}).get("status") == "sent"]
+    assert len(ended) == len(state.demo_sources_overlay())
+    assert len(pre_send) == len(state.demo_sources_overlay())
+    assert {r["tool_input"]["read_id"] for r in pre_send} == {r["tool_input"]["read_id"] for r in ended}
     assert await state._real_audit.records(surface="chat", limit=50) == real_audit_before
 
 

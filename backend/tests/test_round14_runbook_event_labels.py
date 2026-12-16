@@ -75,6 +75,9 @@ APPENDED_ONLY = {
     # Round 17: a trial's separate investigation records its own outcome (one summary
     # row and one row per tool step); neither is audited first.
     "runbook.trial_shadow_run", "runbook.trial_shadow_step",
+    # Round 20: one durable row before each read a trial's investigation sends; the
+    # read is what it records, so there is no write to fail after it.
+    "runbook.trial_shadow_read",
 }
 CATEGORY_OF_RESOURCE = {"runbook": "config", "run": "case_work", "step": "case_work", "case": "case_work"}
 

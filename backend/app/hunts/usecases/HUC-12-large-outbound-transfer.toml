@@ -1,0 +1,42 @@
+[usecase]
+id = "HUC-12"
+title = "A large outbound transfer"
+status = "draft"
+mitre = ["T1048", "T1567"]
+hunt_type = "baseline"
+trigger = "baseline"
+hunts = []
+prompts = [
+  "Did any host send far more data out than usual?",
+  "Hunt for data exfiltration this week.",
+]
+
+[usecase.hypothesis]
+actor = "An attacker staging data for theft"
+behavior = "Far more bytes to one outside destination than usual"
+location = "Proxy and firewall logs"
+evidence = "Network events with host.name and destination.domain"
+
+[usecase.data]
+fields = ["host.name", "destination.domain", "destination.ip"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "host", value = "web-api" },
+  { kind = "domain", value = "updates-win-sync.example" },
+]
+decoys = [
+  { kind = "host", value = "srv-backup01", reason = "a nightly offsite backup" },
+]
+max_false_leads = 0
+data_gap_variant = true
+
+[usecase.docs]
+summary = "Needs a byte-count field outside the fixed model field list and the stack and outlier primitives, which are later work. The data-gap variant removes destination.domain."
+pivots = ["Which process sent the data?", "Was the destination seen before?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

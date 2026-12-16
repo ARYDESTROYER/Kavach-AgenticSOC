@@ -19,7 +19,7 @@ from ..constants import (
     SourceSurface,
 )
 from ..es.base import BaseESClient
-from ..es.indices import cases_risk_inputs_storable
+from ..es.indices import cases_evidence_queries_storable, cases_risk_inputs_storable
 from ..models import Case
 from ..realtime import publish_case_changed
 from ..utils import relative_to_iso_utc_strict
@@ -157,6 +157,7 @@ class CaseStore(CaseRepository):
     def __init__(self, es: BaseESClient) -> None:
         self._es = es
         self._inputs_omission_logged = False
+        self._queries_omission_logged = False
 
     def _storable_document(self, persisted: Case) -> dict[str, Any]:
         """The document written for ``persisted``. ``risk_breakdown.inputs`` holds
@@ -177,6 +178,23 @@ class CaseStore(CaseRepository):
                 logger.warning(
                     "Recorded risk inputs are left out of stored cases: the cases index "
                     "mapping could not be extended to hold them safely"
+                )
+        # Round 20 (LOGS-D1): ``evidence[].queries`` follows the same rule; the references
+        # (``event_refs``, ``read_refs``) are keywords and always stay.
+        evidence = doc.get("evidence")
+        if (
+            isinstance(evidence, list)
+            and any(isinstance(item, dict) and item.get("queries") for item in evidence)
+            and not cases_evidence_queries_storable(self._es)
+        ):
+            for item in evidence:
+                if isinstance(item, dict):
+                    item["queries"] = []
+            if not self._queries_omission_logged:
+                self._queries_omission_logged = True
+                logger.warning(
+                    "Evidence queries are left out of stored cases: the cases index mapping "
+                    "could not be extended to hold them safely"
                 )
         return doc
 

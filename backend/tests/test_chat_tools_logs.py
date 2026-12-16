@@ -61,7 +61,8 @@ async def test_single_source_search_whitelists_and_bounds_the_observation() -> N
     obs = out.observation
     assert obs["total"] == 4 and obs["returned"] == 4 and obs["source"] == "Primary source"
     assert len(obs["sample_rows"]) <= 5
-    assert all(len(row) <= 9 for row in obs["sample_rows"])
+    # Round 20 (LOGS-D11, amendment A75): ten keys, ``record_kind`` included.
+    assert all(len(row) <= 10 for row in obs["sample_rows"])
     assert "s3cr3t-value" not in str(obs)  # the full document never reaches a model
     assert_observation_whitelisted(out)
     kinds = [a.kind for a in out.artifacts]

@@ -940,6 +940,37 @@ ROUTING_SIGNAL_RANK: dict[str, int] = {
     "severity_high": 2, "asset": 1,
 }
 
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS): investigator log access v2, alerts versus event logs, the source
+# read limiter and the audit row written before each agent read is sent.
+# --------------------------------------------------------------------------- #
+#: A record's kind, from its feed's declared role (``engine/record_kind.py``): ``alert``
+#: (a feed declared as alerts), ``event`` (a feed declared as event logs, or a Demo
+#: simulator's telemetry) or ``undeclared`` (nothing declares it). Never inferred.
+RecordKindName = Literal["alert", "event", "undeclared"]
+RECORD_KINDS: tuple[str, ...] = ("alert", "event", "undeclared")
+#: The read limiter's classes, highest priority first (``engine/source_read_limiter.py``).
+READ_CLASS_CHAT = "chat"
+READ_CLASS_INVESTIGATION = "investigation"
+READ_CLASS_REVIEW = "review"
+READ_CLASSES: tuple[str, ...] = (READ_CLASS_CHAT, READ_CLASS_INVESTIGATION, READ_CLASS_REVIEW)
+#: The reserved trial id of the investigator log access comparison (a runbook id cannot
+#: start with ``@``).
+INVESTIGATOR_MODE_TRIAL_ID = "@investigator-logs"
+INVESTIGATOR_OPENING_TOOL = "opening_read"
+#: R1 to R99, optionally a sample row .1 to .5.
+INVESTIGATOR_READ_REF_PATTERN = r"^R([1-9][0-9]?)(?:\.([1-5]))?$"
+#: ``tool_input.status`` of an ``ES_QUERY`` row written before the read is sent.
+PRE_SEND_STATUS = "sent"
+#: Chat read ids: "c-" and 12 hex characters.
+CHAT_READ_ID_PATTERN = r"^c-[0-9a-f]{12}$"
+#: The v2 bounds that set the token default (LOGS-D17).
+INVESTIGATOR_OBSERVATION_CHARS = 6_000
+OPENING_READ_CHARS = 2_500
+PROMPT_DIGEST_TOKENS = 12_000
+#: A backing index of a data stream (LOGS-D26).
+DATA_STREAM_BACKING_INDEX_PATTERN = r"^\.ds-(?P<stream>.+)-\d{4}\.\d{2}\.\d{2}-\d{6}$"
+
 
 class UsageOutcome(str, Enum):
     OK = "ok"

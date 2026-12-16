@@ -755,7 +755,9 @@ _NAV_TIME_RE = re.compile(NAV_TIME_PATTERN)
 # match a rule the way it does (any rule identity of an event, never a substring), so
 # ``rule`` is expressible. The chat ``severity_gte`` is a raw number, not the page's
 # named level, so it stays out.
-LOGS_UNEXPRESSIBLE_FILTERS: tuple[str, ...] = ("ip", "user", "host", "severity_gte", "ids")
+#: Round 20 (LOGS-D28): ``record_kind`` too: the Logs page cannot express a record kind, so a
+#: kind-filtered read offers Copy query instead of Open in Logs (``any`` is no filter).
+LOGS_UNEXPRESSIBLE_FILTERS: tuple[str, ...] = ("ip", "user", "host", "severity_gte", "ids", "record_kind")
 #: The longest rule value a drill ref or the Logs "Rule is" filter takes (the router's
 #: ``rule`` deep link and ``blocks.NavRefOpts.rule``).
 RULE_REF_MAX_CHARS = 256
@@ -1475,7 +1477,26 @@ def case_row(case: Any, prefs: Any) -> dict[str, Any]:
         "created_at": iso_or_none(getattr(case, "created_at", None)),
         "assignee": opt_text(getattr(case, "assignee", ""), 120),
         "decision_by": enum_value(getattr(case, "decision_by", None)),
+        # Round 20 (LOGS-D19): alert-born, event-born or both; ``unknown`` for an older case or a
+        # cluster whose feed declares no role.
+        "origin": case_origin(case),
     }
+
+
+#: Round 20 (LOGS-D19): a case's origin values and how ``get_case`` words them.
+CASE_ORIGINS: tuple[str, ...] = ("alert", "event", "mixed", "unknown")
+ORIGIN_WORDS: dict[str, str] = {
+    "alert": "Alerts",
+    "event": "Event logs",
+    "mixed": "Alerts and event logs",
+    "unknown": "Not known (an older case, or a feed that declares no role)",
+}
+
+
+def case_origin(case: Any) -> str:
+    """``alert``, ``event``, ``mixed`` (``Case.origin_role``) or ``unknown`` (absent)."""
+    value = getattr(case, "origin_role", None)
+    return value if value in ("alert", "event", "mixed") else "unknown"
 
 
 def case_list_item(case: Any, prefs: Any) -> dict[str, Any]:

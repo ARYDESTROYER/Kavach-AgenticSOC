@@ -1167,7 +1167,19 @@ class NativeDemoSource:
         del cursor, from_millis
         return list(self._recent)
 
+    #: Round 20 (LOGS-D5): every read announces itself (audited before; a memory read, never
+    #: metered).
+    announces_sends = True
+
+    async def _announce(self, query: StructuredQuery | None) -> None:
+        from ..connectors.base import announce_send
+
+        rendering = (json.dumps(query.model_dump(exclude_none=True), sort_keys=True, default=str)
+                     if query is not None else None)
+        await announce_send(rendering, "kuery", source_id=self.connector_id, metered=False)
+
     async def search(self, prefs: Preferences, query: StructuredQuery) -> SearchResult:
+        await self._announce(query)
         return self._search(query)
 
     async def search_matching(
@@ -1177,6 +1189,7 @@ class NativeDemoSource:
         entity matched in Python over the whole in-memory ring, before the 200-row cap),
         so the total is the exact number of matching events, as a native match gives."""
         del prefs
+        await self._announce(query)
         return self._search(query, keep=keep)
 
     def _search(self, query: StructuredQuery, keep: Callable[[RawEvent], bool] | None = None) -> SearchResult:
@@ -1231,6 +1244,7 @@ class NativeDemoSource:
 
     async def fetch_by_ids(self, prefs: Preferences, ids: list[str], size: int) -> SearchResult:
         del prefs
+        await self._announce(StructuredQuery(ids=[str(i) for i in ids][:50], size=max(1, min(size, 200))))
         wanted = set(ids)
         held = [*reversed(self._recent), *reversed(self._history)]
         events = [event for event in held if event.id in wanted][:max(1, size)]

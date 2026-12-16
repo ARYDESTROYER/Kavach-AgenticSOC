@@ -1,0 +1,43 @@
+[usecase]
+id = "HUC-02"
+title = "Brute force followed by a successful sign-in"
+status = "draft"
+mitre = ["T1110", "T1078", "T1021.001"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = ["hunt-auth-fail-then-success"]
+prompts = [
+  "Did any account sign in after a run of failed attempts this week?",
+  "Show me failures followed by a success from the same address.",
+  "Hunt for brute force that worked.",
+]
+
+[usecase.hypothesis]
+actor = "External attacker"
+behavior = "Repeated failed sign-ins for one account, then a success"
+location = "Internet-facing sign-in and the jump host"
+evidence = "Authentication events with source.ip, user.name, event.outcome and @timestamp"
+
+[usecase.data]
+fields = ["source.ip", "user.name", "event.outcome", "event.category", "@timestamp"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "ip", value = "192.0.2.90" },
+  { kind = "user", value = "it.admin" },
+]
+decoys = [
+  { kind = "user", value = "s.ito", reason = "a user who mistypes twice and then signs in" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "The spraying address signed in as it.admin about a minute after five failures for that account. A user who mistypes twice is under the five-failure threshold."
+pivots = ["What did the account do after the sign-in?", "Was the password reset afterwards?", "Which other accounts did the address try?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

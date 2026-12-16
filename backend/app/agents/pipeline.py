@@ -34,6 +34,7 @@ from ..constants import (
     Disposition,
     EntityType,
     OPEN_CASE_STATUSES,
+    READ_CLASS_INVESTIGATION,
     RUNBOOK_SELECTOR_ACTOR,
     TERMINAL_CASE_STATUSES,
     SourceSurface,
@@ -217,6 +218,19 @@ def _attach_run_case(registry: Any, case_id: str | None) -> None:
         pass
 
 
+def effective_caps(prefs: Any) -> Any:
+    """The caps an investigation runs under (Round 20, LOGS-D14): ``Preferences.investigation_caps()``
+    (v2's own tool calls, tokens and time when ``investigator_logs.mode`` is ``v2``), else
+    ``prefs.caps`` (a stand-in prefs object without the method)."""
+    reader = getattr(prefs, "investigation_caps", None)
+    if callable(reader):
+        try:
+            return reader()
+        except Exception:  # noqa: BLE001 - the stored caps stand
+            pass
+    return prefs.caps
+
+
 def _run_started(registry: Any, handle: Any, prefs: Any) -> None:
     """The run holds its slot. ``queued`` is only the phase of a run waiting for one,
     so the running frame names the first stage, triage. The registry calls never
@@ -224,7 +238,7 @@ def _run_started(registry: Any, handle: Any, prefs: Any) -> None:
     if registry is None or handle is None:
         return
     registry.phase(handle, "triage")
-    registry.started(handle, time_cap_seconds=prefs.caps.timeout_seconds)
+    registry.started(handle, time_cap_seconds=effective_caps(prefs).timeout_seconds)
 
 
 def _parse_iso(value: Any) -> Any:
@@ -535,8 +549,18 @@ class InvestigationPipeline:
         investigation_registry: Any = None,
         case_locks: CaseLocks | None = None,
         trial_shadow: Any = None,
+        log_tool_context: Any = None,
+        simulated_source_ids: frozenset[str] = frozenset(),
     ) -> None:
         self._es = es
+        # Round 20 (LOGS-D24, SPEC 4.10): the investigator's tool-context factory (v2), bound at
+        # construction to this stack (the tenant's or one Demo stack's), never to the Demo switch;
+        # None builds a one-source context over the query source. ``simulated_source_ids`` are
+        # the Demo simulators (LOGS-D20) and ``log_read_class`` the limiter class of this stack's
+        # reads (``review`` for a trial's separate investigation, LOGS-D6). Post-settable.
+        self.log_tool_context = log_tool_context
+        self.simulated_source_ids = frozenset(simulated_source_ids or ())
+        self.log_read_class: str = READ_CLASS_INVESTIGATION
         # Round 16 (SPEC §4.5 WP08): the memory-only run registry (None: untracked, as
         # the replay stack and direct constructions are; post-settable) and the per-case
         # write locks, shared with the person's case actions (AppState passes one
@@ -556,6 +580,7 @@ class InvestigationPipeline:
         # carries the run id and actor kind (see ``RunStampedAudit``).
         self._audit = audit if isinstance(audit, RunStampedAudit) else RunStampedAudit(audit)
         self._router = Router(gateway, self._audit)
+        self._router.simulated_source_ids = self.simulated_source_ids
         # ``playbooks`` (the retired Markdown procedure registry) is accepted and
         # IGNORED: Round 14 replaced it with the runbook catalog below. It stays a
         # keyword only so a caller that still passes it keeps constructing.
@@ -757,7 +782,39 @@ class InvestigationPipeline:
         registry = ToolRegistry(tools)
         formatter = Formatter(self._gateway, self._audit)
         investigator = Investigator(self._gateway, registry, self._audit, formatter)
+        # Round 20 (LOGS-D20, LOGS-D6): the Demo simulators' ids and this stack's read class.
+        investigator.simulated_source_ids = self.simulated_source_ids
+        investigator.read_class = self.log_read_class
+        self._router.simulated_source_ids = self.simulated_source_ids
         return investigator, enrich
+
+    async def _log_access_run(
+        self, cluster: Cluster, prefs: Preferences, *, case_id: str, surface: str, budget: Any,
+        query_source: Any,
+    ) -> Any:
+        """Round 20 (LOGS SPEC 5.2 step 2): the run's investigator log access v2, or ``None`` (v1,
+        or a v2 run whose context could not be built: it runs v1's tools, said in the log)."""
+        logs_cfg = getattr(prefs, "investigator_logs", None)
+        if getattr(logs_cfg, "mode", "v1") != "v2":
+            return None
+        from .investigator_logs import (
+            build_log_access_run,
+            options_for,
+            query_source_log_tool_context_factory,
+        )
+
+        factory = self.log_tool_context
+        if factory is None:
+            effective = self._source if query_source is _DEFAULT_QUERY_SOURCE else query_source
+            factory = query_source_log_tool_context_factory(effective, self._cases)
+        try:
+            return await build_log_access_run(
+                factory, cluster, prefs, case_id=case_id, audit=self._audit,
+                options=options_for(prefs, surface=surface, read_class=self.log_read_class), budget=budget,
+            )
+        except Exception as exc:  # noqa: BLE001 - never drop an alert: v1's tools stand in
+            logger.warning("investigator log access v2 unavailable for %s: %s", case_id, exc)
+            return None
 
     async def _capture_fixture(
         self,
@@ -1001,6 +1058,8 @@ class InvestigationPipeline:
             demo="demo" in (case.tags or []),
             # Round 19: the live arm's tool counts read its audit rows by this run id.
             run_id=current_investigation_run_id(),
+            # Round 20 (LOGS-D15): the separate investigation runs in the live run's mode.
+            investigator_mode=str(getattr(getattr(prefs, "investigator_logs", None), "mode", "v1") or "v1"),
         )
 
     async def _maybe_index_resolved(self, case: Case) -> None:
@@ -1508,7 +1567,9 @@ class InvestigationPipeline:
                 case_id=case_id, source_surface=source_surface,
             )
 
-            budget = CaseBudget(prefs.caps)
+            # Round 20 (LOGS-D14): v2's own caps when ``investigator_logs.mode`` is ``v2``.
+            caps = effective_caps(prefs)
+            budget = CaseBudget(caps)
             cost = 0.0
 
             # Multi-agent roster + runbooks: both are selected deterministically from
@@ -1621,8 +1682,12 @@ class InvestigationPipeline:
                 # Whatever it stops on, the verdict is NEEDS_HUMAN — which never
                 # auto-closes, so #3 is untouched in either direction.
                 budget.start(
-                    timeout_seconds=prefs.caps.timeout_seconds,
-                    request_timeout_seconds=prefs.caps.request_timeout_seconds,
+                    timeout_seconds=caps.timeout_seconds,
+                    request_timeout_seconds=caps.request_timeout_seconds,
+                )
+                logs_run = await self._log_access_run(
+                    cluster, prefs, case_id=case_id, surface=source_surface.value, budget=budget,
+                    query_source=query_source,
                 )
                 try:
                     verdict, flow_cost = await asyncio.wait_for(
@@ -1632,8 +1697,9 @@ class InvestigationPipeline:
                             persona=persona, runbook=guidance, memory=memory_entries,
                             cost_sink=cost_accum,
                             provenance_sink=procedure_provenance,
+                            **({"logs": logs_run} if logs_run is not None else {}),
                         ),
-                        timeout=prefs.caps.timeout_seconds,
+                        timeout=caps.timeout_seconds,
                     )
                     cost += flow_cost
                 except asyncio.TimeoutError:
@@ -1655,21 +1721,21 @@ class InvestigationPipeline:
                     logger.warning(
                         "Investigation for %s exceeded caps.timeout_seconds=%ss; capping to "
                         "human (accounted partial cost=%s)%s",
-                        cluster.signature, prefs.caps.timeout_seconds, round(partial_cost, 6),
+                        cluster.signature, caps.timeout_seconds, round(partial_cost, 6),
                         f" — underlying cause: {provider_cause}" if provider_cause else "",
                     )
                     await self._audit.record(
                         action_type=ActionType.ERROR, surface=source_surface.value,
                         actor="pipeline", case_id=case_id,
                         result_summary=(
-                            f"investigation timed out after {prefs.caps.timeout_seconds}s; "
+                            f"investigation timed out after {caps.timeout_seconds}s; "
                             f"capped to NEEDS_HUMAN (partial cost={round(partial_cost, 6)})"
                             + (f"; underlying cause: {provider_cause}" if provider_cause else "")
                         ),
                     )
                     if provider_cause:
                         timeout_error = (
-                            f"The investigation reached the {prefs.caps.timeout_seconds}s "
+                            f"The investigation reached the {caps.timeout_seconds}s "
                             f"time cap because {provider_cause}. This is a system-wide "
                             "condition, not a problem with this alert."
                         )
@@ -1680,7 +1746,7 @@ class InvestigationPipeline:
                     else:
                         timeout_error = None
                         recommended_action = (
-                            f"Investigation exceeded the {prefs.caps.timeout_seconds}s time "
+                            f"Investigation exceeded the {caps.timeout_seconds}s time "
                             "cap; manual review required."
                         )
                     verdict = VerdictResult(

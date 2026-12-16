@@ -311,10 +311,15 @@ def _event_role(ev: Any, *, simulated: bool = False) -> str | None:
     source without feeds, a feed without an explicit role, a push source without
     ``config.role``): its records read as events to the pipeline, but what they are is
     not known. A Demo simulator (``simulated``) renders each record as a native alert or
-    as telemetry, so a record it does not mark as an alert is an event."""
-    if getattr(ev, "index_role", None) == "alerts":
+    as telemetry, so a record it does not mark as an alert is an event.
+
+    Round 20 (LOGS-D3): a wrapper over the one rule, ``engine.record_kind.record_kind_of``."""
+    from ..engine.record_kind import record_kind_of
+
+    kind = record_kind_of(ev, simulated=simulated)
+    if kind == "alert":
         return "alerts"
-    if simulated or bool(getattr(ev, "role_declared", False)):
+    if kind == "event":
         return "events"
     return None
 

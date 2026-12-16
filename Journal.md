@@ -14800,3 +14800,97 @@
 - Tests: none (design and spec only); every new text colour pair computed at AA in both themes.
 - Status: done; CHATUI part 1 build next.
 - Next: build CHATUI part 1 (frame, start, composer, inspector) and part 2 (process line, blocks, record kind), each reviewed; LOGS part 2 takes requests 4 to 7.
+
+### 2026-12-16 09:48Z, sub agent (LOGS part 1 step A), record kinds, the read limiter and chat reads audited before the send
+- Context: Round 20 LOGS part 1, step A of 2. Build the foundations of investigator log access and of chat telling alerts from event logs, per the LOGS SPEC and the round decisions, on branch `r20/logs` from `45b39b56`.
+- Did:
+  - Configuration: `investigator_logs` (v1 default, repaired on load, 422 on out-of-range writes, a `mode_version` marker that moves a stored v1 to v2 once only when its constant is at least 1, currently 0) and `Preferences.investigation_caps()`. Two capped caps: log reads per investigation (12, at most 100) and per minute per source (120, at most 6,000).
+  - Contracts: the LOGS constants block, and evidence references on findings (`event_refs`, `queries`, `read_refs`) with truncating validators. The cases mapping extension adds them; `queries` stays out of a stored case unless the extension was proven. `types.ts` is in sync and the API types are regenerated.
+  - Record kinds: `engine/record_kind.py`, with alert, event or undeclared from the feed's declared role only. Data stream backing indices are filed by their stream on read paths only, and the index list is re-read when it may miss the window's newest index.
+  - Chat and alerts versus event logs: rows, aggregates, entity profiles and query blocks carry `record_kind`. `search_logs`, `log_stats` and `investigate_entity` filter by kind with a native `_index` clause, an exact zero with the reason, `not_searchable`, or a Python filter for push rings and Demo simulators. `log_stats` groups by record kind exactly. Chat also gets a prompt section, case origin in `search_cases` and `get_case`, and no Logs link for a kind-filtered call.
+  - Reads: `engine/source_read_limiter.py`, a per-source token bucket with chat ahead of investigation ahead of review, shown on the source health row. The send seam in `connectors/base.py` refuses a metered agent read outside its read scope and runs the caller's audit callback before the request leaves.
+  - Chat audit rows: chat writes one durable `ES_QUERY` row per read before the send, compatibility mode included. A failed audit write sends nothing and says so; end-of-call rows name the read id.
+  - Readers: `engine/read_audit.py` folds those rows in the rationale, the Timeline, the trace spans and the case trace route, and labels a read with no outcome "Read sent; no outcome recorded".
+  - Notes: STEP-A.md records the exact names, the deviations and step B's list.
+- Tests: 119 new backend tests in ten files, all passing. Targeted runs of every touched or pinning suite are green after re-pinning the row key sets, the table columns, the sample keys and the chat prompt length budget (19,700). Ruff fatal clean; webui check:types without drift; tsc clean; `decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py` unchanged, with N1 pinning their SHA-256 values.
+- Status: done (step A).
+- Next: step B builds the v2 adapter and wires `investigation_caps()`, the investigator's own pre-send rows with `log_reads` outcomes, the tool context factories with `read_timeouts`, grounding and the fail-safe, the investigation-reads route, the trial and replay pieces, and the Demo planner's kind wording.
+
+### 2026-12-16 11:00Z: LOGS builder: Round 20 LOGS part 1 (steps A and B)
+- Context: Round 20 package LOGS, part 1 of the SPEC's build split. The investigator browses all logs (v2, opt-in), every agent log read is audited before it is sent, chat tells alerts from event logs, and runbook trials run in the live run's mode.
+- Did:
+  - Step A: the `investigator_logs` settings and the two log read caps, record kinds everywhere chat sees a row, the per-source read limiter and the send seam, chat's reads audited before the send, and pre-send rows folded in the readers.
+  - Step B, the adapter: `agents/investigator_logs.py`, the v2 adapter. Tenant, Demo and single-source tool-context factories are bound when built, never reading Demo state at call time. The v2 tools sit behind a fan-out check and an enrichment allowlist. Also: the opening read with its own tool-call row, the case window and the 24h/7d/30d ladder, observation digests, and grounding with member, sample and read references and a fail-safe to NEEDS_HUMAN that never touches `decide()`. Lead mode is ready for HUNT.
+  - Step B, wiring: v1 `es_query` reads now write a durable pre-send row and record their outcome on the tool-call row. `investigation_caps()` is read by every consumer, the trial worker's bound included. `render_cluster` has kind lines, the investigator prompt has the kind sentence and the v2 sections, and the formatter's draft leaves out the evidence references.
+  - Step B, trials, replay and Demo: runbook trials run in the live run's mode under the review class, with a durable `runbook.trial_shadow_read` row before each read (bounded at 100). Replay is pinned to v1. The Demo investigates in v2, its health rows show the read limiter, and the Demo chat planner asks for and counts alerts, event logs and records by kind.
+  - Measurement and docs: the worst-case token measurement script and planner (p95 88,283, so the 120,000 default holds); MEASURE.md and HANDOFF-part2.md, with wire samples from the seeded Demo.
+  - Tests: the part 1 acceptance tests from SPEC 9.1 (B1 to B7, C1 to C15, G1, G3, G6, G7, T1, E5, N1 to N3, A6, the Demo pins), with a v1 golden taken on the Round 19 merge.
+  - Decision core untouched: `decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py` are byte-identical.
+- Tests:
+  - Targeted backend run over 165 affected files: 6919 passed, 1 skipped, 1 failure. The failure was an order-dependent trial test, fixed and re-run three times green.
+  - Ruff fatal set clean; `check:types` with no drift; the audit catalogue Vitest passes.
+- Status: part 1 done, with these deviations:
+  - The Demo has no seeded case whose entity appears on a second Demo source in its window, so the cross-source evidence pin waits on a Demo data decision.
+  - The Demo answers "how many alerts" through its indicator hunt.
+  - A failed v2 context falls back to v1 tools.
+- Next: LOGS part 2:
+  - The investigation reads route and the Console reads module; findings with references and the event views; the Settings group.
+  - The mode comparison (routes 2 to 4); the evaluation module and the corpus lane on HUNT's corpus.
+  - `record-kind.ts` with `recordKindFilterWord` for CHATUI; docs, screenshots and measurements.
+
+### 2026-12-16 12:03Z: LOGS part 1 fixer: investigator log access v2 and chat reads, review fixes
+- Context: LOGS part 1 (SPEC section 8, Part 1: v2 adapter, record kinds, the source read limiter, the send seam, chat reads audited before the send, trials in the live mode, the Demo in v2). An independent review reported ten findings (LOGS1-R1 to R10). Each was checked against the code; nine were fixed, and one (R9) is waiting for an orchestrator ruling.
+- Did:
+  - HUNT's one-line "where" now works: the filter keys and schemas of search_logs and log_stats are built from ADAPTER_PASSTHROUGH_KEYS (tool_keys, filter_keys). The read keeps its where text, and grounding fills EvidenceQuery.grammar through engine.hunt_grammar.grammar_text when that module is present.
+  - A chat read of a connector or fan-out target that does not announce its sends is announced once in scoped_read, before the read, so its pre-send row is still written before the send.
+  - read_scope reuses a watched read record only when it is the same source's.
+  - A cited read adds its newest unseen rows.
+  - The legacy chat read in the agent loop says busy or audit failed, in the run log and on its end row.
+  - The read limiter no longer polls every 10 ms: a waiter sleeps until the next token arrives or until a waiter ahead of it leaves the queue.
+  - LogAccessOptions.max_window defaults to 30d, so HUNT's lead-mode call works as the contract writes it.
+  - The SourceHealthRow.read_limiter comment now says Demo rows carry it.
+  - The part 2 hand-off and STEP-A record the fixes, new deviations 11 to 13, and that CHATUI Q9 is a part 2 item.
+- Tests:
+  - 74 backend test files touching the changed modules: 3,271 passed, 1 failed. The failure is the records test test_docs_round13_records (HANDOFF names Round 19 while the Round 20 research folder exists); it fails from the base onwards and is not caused by these fixes.
+  - The 12 legacy chat path files: 559 passed. Every new test fails on the pre-fix code.
+  - Ruff fatal set clean; check:types shows no drift; case_manager, risk and signatures are unchanged.
+- Status: done. LOGS1-R9 is waiting for an orchestrator ruling: Demo cross-source telemetry for the 5.13 event_ref pin, and log_stats versus search_logs for the Demo's "how many alerts" answer.
+- Next:
+  - LOGS part 2 applies CHATUI Q9 and Requests 4 to 7.
+  - HUNT part 2 adds "where" to ADAPTER_PASSTHROUGH_KEYS (one line). If its grammar_text takes parsed conditions, it adjusts investigator_logs._grammar_text.
+  - REL writes the Round 20 records, which also fixes the records test.
+
+### 2026-12-16 09:45Z, HUNT implementer (part 1, items 1 to 3): strict fake, use-case catalogue, evaluation corpus
+- Context: Round 20 HUNT part 1, items 1 to 3 (HUNT-10, HUNT-01, HUNT-02), on r20/hunt from the claude/round20 head with the LOGS and HUNT specs. These items touch no shared file; items 4 to 9 wait for LOGS part 1.
+- Did:
+  - HUNT-10: the in-memory Elasticsearch fake gained an opt-in strict mode that refuses, with the body path, anything it does not implement, and an optional clock for `now` bounds. New in it: per-index `_seq_no`; `_index` and `_id` composite sources and terms fields; the `filter`, `top_hits` and `random_sampler` aggregations; terms `include` and `order`; `function_score` with `random_score`; `sum` (strict only); injected partial answers; and a cached address parse (about three times faster). The lenient default answers as before, and the new aggregations also answer there for the Demo source.
+  - HUNT-01: 18 use-case TOML files, the catalogue loader and pure validator, a stdlib Help Center generator with `--check`, and the TOML files as package data.
+  - HUNT-02: the seeded evaluation corpus. Four sources (declared events and alerts feeds with alert and signal rows in the events indices, an EDR, an undeclared store, a 500-event push ring). Profiles: full (about 42,000 documents) and review (about 6,000). December storylines with decoys, the low-and-slow spray, the HUC-18 row, data-gap variants, canaries with expected slots and a rotation override, and 124 investigator scenarios in the frozen contract LOGS reads.
+  - STEP-1A.md and MEASURE.md written.
+- Tests: the five new test files, 132 passed. The 41 files that exercise the fake, 1,566 passed (new files included). 22 metrics, replay and trial files, 818 passed, 2 skipped. Ruff fatal set clean. Frozen engine files unchanged. Wheel and sdist carry the use-case files.
+- Status: done for items 1 to 3. Deviations (strict table scope, lenient support, use cases left as drafts, generated page not yet in the nav) are recorded in STEP-1A.md.
+- Next: after LOGS part 1 merges, items 4 to 9. The primitives and reader on LOGS' send seam, with every body pinned against strict mode. The library, reusing the catalogue checks. The prompt, outcome and tool gate, then mark the December use cases tested and wire the CI lane. Part 2 runs the canary recall on the review profile; part 3 commits the generated use-case page and its nav entry.
+
+### 2026-12-16 10:05Z, HUNT fixer (Round 20, part 1 items 1 to 3): review fixes for the strict fake and the corpus
+- Context: An independent review of HUNT part 1 items 1 to 3 (HUNT-10 strict fake sampling, HUNT-01 use-case catalogue, HUNT-02 evaluation corpus) on branch r20/hunt reported five findings, R1 to R5. All five were verified and confirmed.
+- Did:
+  - R1 (major): in `app/es/fake_sampling.py`, `function_score` with `boost_mode` `multiply` (the default) now multiplies the random value by the inner query's score with no stand-in value. A filter-only `bool` gives 0 as in Elasticsearch, and an empty `bool` scores 1 (match_all).
+  - R2: strict mode refuses a `query_string` that is not `field:value` clauses joined by an explicit upper-case AND (bare spaces, lower-case `and`, bare words, empty, reserved characters), and a non-UTC `time_zone` beside a `fixed_interval`. The `match` long form reads its `query` in both modes (`app/es/fake.py`).
+  - R3: the golden tests compute scores and sampler draws with their own SHA-256 helpers from the SPEC 4.12.7 formulas, and the fake's formula functions are pinned to literal values.
+  - R5: the corpus st02 user agent names `sqlmap.example`, and the documentation-range test checks the host of every URL in every string field.
+  - R4: STEP-1A assigns `scripts/probe_hunt_sampling.py` to item 4 with its coverage (both boost modes over a filter window), tells item 4 to send `boost_mode: "replace"`, and records the new semantics and refusals.
+  - Commits: 94c5cdf3, 1232b1bd, c10ba3ed.
+- Tests:
+  - tests/test_hunt_fake_sampling.py: 74 passed. 12 of the new tests fail against the original fake files.
+  - 14 hunt and fake-related backend files: 358 passed.
+  - Ruff fatal set clean.
+  - `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged since 45b39b56.
+- Status: done for items 1 to 3. Items 4 to 9 are not built yet.
+- Next: item 4 builds the primitives with `boost_mode: "replace"` for every `random_score`, and builds the read-only sampling probe. A strict test that sets a feed query writes it as `a:x AND b:y`.
+
+### 2026-12-16 12:20Z, orchestrator, Round 20 wave A merged: LOGS part 1 and HUNT part 1 items 1 to 3
+- Context: Round 20 wave A (LOGS part 1 in two steps, HUNT part 1 items 1 to 3), each reviewed independently for its contract and then fixed.
+- Did: merged `r20/logs` (LOGS part 1: record kinds, the source read limiter, every agent log read audited before it is sent, the v2 investigator adapter behind `investigator_logs.mode`, grounding, trials in the live run's mode, the Demo in v2; 10 review findings, 9 fixed, 1 ruled) and then `r20/hunt` (the strict Elasticsearch fake, the 18 hunt use cases, the seeded evaluation corpus; 5 review findings, all fixed or assigned) into `claude/round20`. Rulings on LOGS1-R9 recorded in the round decisions: LOGS part 2 adds a small cross-source storyline to the Demo events corpus for one seeded case (bounded; if it moves too many pins, the pin moves to the evaluation corpus and the limitation is recorded), and the Demo planner counts alerts with `log_stats` as LOGS SPEC 5.12 says.
+- Tests: targeted suites after the merge (see the next entry).
+- Status: in progress.
+- Next: HUNT part 1 items 4 to 9, then LOGS part 2 (with the CHATUI requests 4 to 7 and the Records wording) and HUNT part 2.

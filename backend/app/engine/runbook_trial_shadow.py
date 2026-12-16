@@ -87,6 +87,10 @@ MAX_STEP_ROWS = 64
 #: Seconds of slack over ``caps.timeout_seconds`` before the worker gives up on a
 #: separate investigation (the isolated pipeline enforces the cap itself first).
 TIMEOUT_SLACK_S = 30.0
+#: Round 20 (LOGS SPEC 5.9): the most durable ``runbook.trial_shadow_read`` rows one separate
+#: investigation writes (one per source read, before the send); past it a read is refused.
+MAX_READ_ROWS = 100
+TRIAL_READ_BOUND = "Not read: the trial's audit bound is reached."
 #: How long a "no active trial" answer is trusted before the store is read again, so a
 #: live investigation never pays for a store read while no trial runs.
 IDLE_RECHECK_S = 60.0
@@ -133,6 +137,9 @@ class TrialSnapshot:
     #: Round 19: the live investigation's run id (its audit rows carry it), for the
     #: live arm's tool counts.
     run_id: str | None = None
+    #: Round 20 (LOGS-D15, SPEC 5.9): the live run's ``investigator_logs.mode``; a runbook trial's
+    #: separate investigation runs in it (a v2 live run is compared with a v2 separate run).
+    investigator_mode: str = "v1"
 
 
 def live_action(case: Any) -> str:
@@ -193,6 +200,99 @@ class AnchoredLogSource:
 
     async def ping(self) -> bool:
         return True
+
+    @property
+    def announces_sends(self) -> bool:
+        """Round 20 (LOGS-D4): the delegate announces each send, so v1's reads are audited by the
+        callback; a delegate that cannot announce gets the investigator's own pre-send row."""
+        return bool(getattr(self._delegate, "announces_sends", False))
+
+
+def _anchor_expr(expr: Any, anchor: datetime) -> Any:
+    """A relative window expression (``now``, ``now-24h``) as an ISO instant anchored at ``anchor``;
+    an ISO instant (the adapter's windows, LOGS-D8) or anything else is kept as it is."""
+    if not isinstance(expr, str) or not expr.strip().lower().startswith("now"):
+        return expr
+    try:
+        millis = relative_to_millis(expr, now=anchor)
+    except Exception:  # noqa: BLE001 - the read keeps its own expression
+        return expr
+    return datetime.fromtimestamp(millis / 1000.0, tz=timezone.utc).isoformat()
+
+
+def _anchored_query(query: Any, anchor: datetime) -> Any:
+    try:
+        return query.model_copy(update={
+            "time_from": _anchor_expr(getattr(query, "time_from", None), anchor),
+            "time_to": _anchor_expr(getattr(query, "time_to", None), anchor),
+        })
+    except Exception:  # noqa: BLE001
+        return query
+
+
+class AnchoredConnector:
+    """A live pull connector seen by a v2 separate investigation (LOGS SPEC 5.9): every attribute
+    is the delegate's (the read-only client, #1), and a relative window expression of a search or
+    an aggregate is anchored at the live run's start (defence in depth: the adapter already
+    passes absolute instants, LOGS-D8)."""
+
+    def __init__(self, delegate: Any, anchor: datetime) -> None:
+        object.__setattr__(self, "_delegate", delegate)
+        object.__setattr__(self, "_anchor", anchor if anchor.tzinfo else anchor.replace(tzinfo=timezone.utc))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(object.__getattribute__(self, "_delegate"), name)
+
+    async def search(self, prefs: Any, query: Any) -> Any:
+        return await self._delegate.search(prefs, _anchored_query(query, self._anchor))
+
+    async def aggregate(self, prefs: Any, query: Any, *args: Any, **kwargs: Any) -> Any:
+        return await self._delegate.aggregate(prefs, _anchored_query(query, self._anchor), *args, **kwargs)
+
+
+def anchored_log_tool_context(factory: Any, anchor: datetime) -> Any:
+    """The trial stack's tool-context factory (LOGS SPEC 5.9): the env's factory (the tenant's, or
+    the Demo stack's), every eligible pull connector the resolver answers wrapped in
+    :class:`AnchoredConnector` and every browse target's readers anchored the same way. A Demo
+    simulator (a memory read) is left as it is."""
+    from dataclasses import replace as _replace
+
+    from ..engine.log_rows import BrowseTarget, is_simulator
+
+    async def wrapped(cluster: Any, prefs: Any, *, case_id: Any, origin_source_id: Any, options: Any) -> Any:
+        ctx = await factory(cluster, prefs, case_id=case_id, origin_source_id=origin_source_id, options=options)
+        resolver = ctx.source_resolver
+
+        def anchored_resolver(source_id: str) -> Any:
+            result = resolver(source_id) if resolver is not None else None
+            if isinstance(result, tuple) and result and result[0] is not None and not is_simulator(result[0]):
+                return (AnchoredConnector(result[0], anchor), *result[1:])
+            return result
+
+        def target(t: Any) -> Any:
+            read, filtered = t.read, t.filtered
+
+            async def anchored_read(sq: Any) -> Any:
+                return await read(_anchored_query(sq, anchor))
+
+            async def anchored_filtered(sq: Any, log_filter: Any) -> Any:
+                return await filtered(_anchored_query(sq, anchor), log_filter)
+
+            return BrowseTarget(t.source_id, t.source_name, t.mode, anchored_read, scale_max=t.scale_max,
+                                filtered=anchored_filtered if filtered is not None else None,
+                                announces=t.announces, simulated=t.simulated)
+
+        browse = ctx.browse_sources
+        from ..agents.investigator_logs import EligibleTargets
+
+        eligible = [target(t) for t in (getattr(browse, "eligible", None) or [])]
+        targets = EligibleTargets(eligible, getattr(browse, "not_read", None) or (), getattr(browse, "note", None))
+        log_source = ctx.log_source
+        if log_source is not None and not is_simulator(log_source):
+            log_source = AnchoredConnector(log_source, anchor)
+        return _replace(ctx, source_resolver=anchored_resolver, browse_sources=targets, log_source=log_source)
+
+    return wrapped
 
 
 class TrialVectorView(VectorStore):
@@ -399,6 +499,8 @@ class ShadowAuditLogger(AuditLogger):
         self._trial = trial
         self._record_id = record_id
         self.observed = ShadowObservation()
+        #: Round 20 (LOGS SPEC 5.9): durable ``runbook.trial_shadow_read`` rows written so far.
+        self.read_rows = 0
 
     def _observe(self, fields: Mapping[str, Any]) -> None:
         action_type = getattr(fields.get("action_type"), "value", fields.get("action_type"))
@@ -464,9 +566,50 @@ class ShadowAuditLogger(AuditLogger):
         await self._durable_step(fields)
 
     async def record_strict(self, **fields: Any) -> None:  # type: ignore[override]
+        await self._durable_read(fields)
         self._observe(fields)
         await super().record_strict(**fields)
         await self._durable_step(fields)
+
+    async def _durable_read(self, fields: Mapping[str, Any]) -> None:
+        """Round 20 (LOGS SPEC 5.9, R20-D5): before a separate investigation's read is sent, one
+        durable ``runbook.trial_shadow_read`` row on the real append-only audit, written strictly:
+        the source, a SHA-256 of the query (never its text, #9), the window and the read id; no case
+        id. At most :data:`MAX_READ_ROWS`; past it, and when the write fails, the read is refused
+        (``AuditWriteFailed``: nothing is sent)."""
+        from ..connectors.base import AuditWriteFailed
+
+        action_type = getattr(fields.get("action_type"), "value", fields.get("action_type"))
+        tool_input = fields.get("tool_input")
+        if action_type != ActionType.ES_QUERY.value or not isinstance(tool_input, Mapping) \
+                or tool_input.get("status") != "sent" or self._durable is None:
+            return
+        if self.read_rows >= MAX_READ_ROWS:
+            raise AuditWriteFailed(TRIAL_READ_BOUND)
+        write = getattr(self._durable, "record_strict", None) or self._durable.record
+        query = fields.get("query_text")
+        target_type, target_id = "runbook", self._trial.runbook_id
+        try:
+            await write(
+                action_type=ActionType.ES_QUERY, surface=RUNBOOK_TRIAL_LEDGER_SURFACE,
+                actor=RUNBOOK_TRIAL_ACTOR, actor_type="agent", action="runbook.trial_shadow_read",
+                outcome="unknown", case_id=None, source_id=fields.get("source_id"),
+                tool_name=str(fields.get("tool_name") or "log_read")[:64],
+                target=AuditTarget(type=target_type, id=target_id, label=target_id),
+                tool_input={
+                    "trial_id": self._trial.trial_id, "record_id": self._record_id,
+                    "read_id": str(tool_input.get("read_id") or "")[:16],
+                    "query_sha": RT.query_fingerprint(query) if query else None,
+                    "window_from": tool_input.get("window_from"), "window_to": tool_input.get("window_to"),
+                    "read_class": tool_input.get("read_class"),
+                },
+                result_summary=(f"runbook trial read record={self._record_id} "
+                                f"read={str(tool_input.get('read_id') or '')[:16]}"),
+            )
+        except Exception as exc:  # noqa: BLE001 - nothing is sent without its row
+            logger.warning("runbook trial read row not written: %s", exc)
+            raise AuditWriteFailed(AuditWriteFailed.sentence) from exc
+        self.read_rows += 1
 
 
 # --------------------------------------------------------------------------- #
@@ -507,6 +650,10 @@ class TrialEnv:
     #: it raises when that cannot be read. No check wired counts as no access (fail
     #: closed).
     recipient_access: Callable[[str, bool], Awaitable[str]] | None = None
+    #: Round 20 (LOGS-D24, SPEC 5.9): the investigator's tool-context factory of this environment
+    #: (the real env: the tenant factory; the Demo env: the Demo stack's), for v2 separate
+    #: investigations. None: a v2 separate investigation reads the live run's one source.
+    log_tool_context: Any = None
 
 
 # --------------------------------------------------------------------------- #
@@ -534,7 +681,8 @@ class TrialStack:
     def __init__(self, *, env: TrialEnv, job: ShadowJob, gateway: LLMGateway) -> None:
         snap = job.snapshot
         self.job = job
-        self.prefs = snap.prefs
+        # Round 20 (LOGS-D15): the separate investigation runs in the live run's mode.
+        self.prefs = _with_mode(snap.prefs, getattr(snap, "investigator_mode", "v1"))
         self.es = InMemoryESClient()
         self.event_bus = EventBus(history_per_topic=0)
         self.cases = IsolatedCaseStore(self.es, (SHADOW_TAG, f"trial:{job.trial.trial_id[-12:]}"))
@@ -568,7 +716,14 @@ class TrialStack:
             # The shared process gate, taken once by the isolated pipeline itself at
             # background priority (critique 4): the worker holds no permit of its own.
             investigation_gate=env.investigation_gate(),
+            # Round 20 (LOGS SPEC 5.9): v2 reads through the env's factory, anchored.
+            log_tool_context=(anchored_log_tool_context(env.log_tool_context, snap.started_at)
+                              if getattr(env, "log_tool_context", None) is not None else None),
         )
+        # Trial reads take the limiter's lowest class (LOGS-D6), v1 and v2 alike.
+        from ..constants import READ_CLASS_REVIEW
+
+        self.pipeline.log_read_class = READ_CLASS_REVIEW
 
     @staticmethod
     def _as_published_catalog(env: TrialEnv, job: ShadowJob) -> Callable[[], Awaitable[tuple[Any, ...]]]:
@@ -608,6 +763,22 @@ class TrialStack:
 # --------------------------------------------------------------------------- #
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def _with_mode(prefs: Any, mode: str) -> Any:
+    """``prefs`` with ``investigator_logs.mode`` set to ``mode`` (a copy; the live prefs are
+    never changed)."""
+    logs = getattr(prefs, "investigator_logs", None)
+    if logs is None or mode not in ("v1", "v2") or getattr(logs, "mode", None) == mode:
+        return prefs
+    return prefs.model_copy(update={"investigator_logs": logs.model_copy(update={"mode": mode})})
+
+
+def _trial_timeout(prefs: Any) -> float:
+    """The worker's give-up bound before slack: the arm's ``investigation_caps().timeout_seconds``."""
+    reader = getattr(prefs, "investigation_caps", None)
+    caps = reader() if callable(reader) else getattr(prefs, "caps", None)
+    return float(getattr(caps, "timeout_seconds", 120) or 120)
 
 
 def _iso(moment: datetime) -> str:
@@ -997,7 +1168,8 @@ class TrialShadowService:
         started = time.monotonic()
         case = None
         crashed = False
-        timeout = float(getattr(getattr(job.snapshot.prefs, "caps", None), "timeout_seconds", 120) or 120)
+        # Round 20 (LOGS-D14): the arm's own time cap (a v2 arm is not abandoned at v1's time).
+        timeout = _trial_timeout(stack.prefs)
         try:
             case = await asyncio.wait_for(stack.investigate(), timeout=timeout + TIMEOUT_SLACK_S)
         except asyncio.CancelledError:

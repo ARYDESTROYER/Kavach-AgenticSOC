@@ -328,7 +328,10 @@ def build_rationale(case_id: str, case: Any, rows: list[Any]) -> dict[str, Any]:
 
     # --- tools / queries (TOOL_CALL + ES_QUERY rows) -------------------------
     tools: list[dict[str, Any]] = []
-    for row in run_rows:
+    # Round 20 (LOGS-D25): a pre-send row with an outcome is folded into that outcome's step.
+    from .read_audit import fold_for_display
+
+    for row in fold_for_display(run_rows):
         at = audit_get(row, "action_type")
         if at not in (ActionType.TOOL_CALL.value, ActionType.ES_QUERY.value):
             continue

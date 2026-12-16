@@ -635,7 +635,8 @@ class CapsConfig(BaseModel):
     # ``max_tool_calls=0`` burns the ReAct loop with no evidence gathered. There is
     # deliberately NO UPPER bound: an upper bound would encode one vendor's hosted-API
     # latency/context envelope as product policy (§6 agnosticism) and would silently
-    # revert the stored configuration of any deployer already above it.
+    # revert the stored configuration of any deployer already above it. The exceptions are
+    # the two Round 20 log read caps at the end, which guard the SIEM, not a vendor envelope.
     #
     # An out-of-range value that is ALREADY STORED is REPAIRED (clamped up to the
     # floor) by ``Preferences._clamp_caps`` before this constraint is ever evaluated,
@@ -674,6 +675,14 @@ class CapsConfig(BaseModel):
     # human-throughput band). The ``autopilot_profile`` dial scales it (conservative 10 /
     # balanced 25 / aggressive 100). Never feeds #3.
     max_auto_investigations_per_tick: int = Field(default=25, ge=1)
+    # Round 20 (LOGS SPEC 4.1, LOGS-D18): two caps that guard the SIEM rather than a vendor
+    # envelope, so unlike the caps above they carry a maximum (``le``). A stored value above
+    # it is clamped down by ``Preferences._clamp_caps``; a settings write above it answers 422.
+    # Source reads one investigation may make with ``investigator_logs.mode = "v2"``: one tool
+    # call reading one source counts once, paging inside it included.
+    max_log_reads_per_investigation: int = Field(default=12, ge=1, le=100)
+    # The read limiter's refill per source per minute (``engine/source_read_limiter.py``).
+    max_log_reads_per_minute_per_source: int = Field(default=120, ge=10, le=6_000)
 
 
 def _caps_minimums() -> dict[str, int]:
@@ -693,6 +702,21 @@ def _caps_minimums() -> dict[str, int]:
 
 
 CAPS_MINIMUMS: dict[str, int] = _caps_minimums()
+
+
+def _caps_maximums() -> dict[str, int]:
+    """Round 20 (LOGS-D18): the ``le=`` ceiling declared on the :class:`CapsConfig` fields that
+    carry one, read back off the model the way :func:`_caps_minimums` reads the floors."""
+    out: dict[str, int] = {}
+    for name, field in CapsConfig.model_fields.items():
+        for meta in field.metadata:
+            le = getattr(meta, "le", None)
+            if le is not None:
+                out[name] = int(le)
+    return out
+
+
+CAPS_MAXIMUMS: dict[str, int] = _caps_maximums()
 
 
 class FpAutoCloseConfig(BaseModel):
@@ -2033,6 +2057,11 @@ _DOMAIN_SUFFIX_RE = re.compile(r"^(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,62})(?:\
 #   1. Round 12: ``limits_mode`` decided; stall timeout and concurrency raised.
 #   2. Round 14: the "Timeouts and capacity" defaults tripled.
 CURRENT_CHAT_LIMITS_VERSION = 2
+# Round 20 (LOGS-D2): the investigator log access migration marker. 0 in 0.2.1, so nothing
+# moves: v2 is opt-in. A later release that makes v2 the default sets it to 1 (and the model
+# default to ``"v2"``), and a stored ``mode: "v1"`` then moves to ``"v2"`` once
+# (:meth:`InvestigatorLogsConfig._repair`).
+CURRENT_INVESTIGATOR_LOGS_VERSION = 0
 # The per-question limit knobs and the values they shipped with before Round 12. A
 # stored configuration that still holds every one of them (or omits them) never chose
 # a limit, so it adopts ``unlimited``; one that changed any of them keeps ``bounded``
@@ -2484,6 +2513,165 @@ def _field_bounds(model: type[BaseModel]) -> dict[str, tuple[int, int]]:
 _CHAT_AGENT_BOUNDS: dict[str, tuple[int, int]] = _field_bounds(ChatAgentConfig)
 # Public alias: the settings UI and /api/chat/context render the same ranges.
 CHAT_AGENT_BOUNDS: dict[str, tuple[int, int]] = dict(_CHAT_AGENT_BOUNDS)
+
+
+def _current_investigator_logs_version() -> int:
+    """Read at construction (not import), so a test that patches the constant sees it."""
+    return CURRENT_INVESTIGATOR_LOGS_VERSION
+
+
+class InvestigatorLogsConfig(BaseModel):
+    """Round 20 (LOGS SPEC 4.1): how the automatic investigator reads your logs.
+
+    ``v1`` (the default in 0.2.1) is the log access investigations have had: ``es_query`` on
+    the case's own source, now with each row's record kind and an audit row written before
+    each read is sent (LOGS-D4). ``v2`` reads every eligible source with the chat log tools,
+    opens with a code read of the case's entity, host and user, anchors every window on the
+    case, caps the source reads and grounds every citation (LOGS-D2: opt-in because its own
+    caps below are well above v1's). Never feeds ``decide()`` (#3).
+
+    Repaired on load, never rejected (the ``ChatAgentConfig._repair`` rule): a non-dict block
+    becomes defaults, an int outside its range is clamped, a malformed int, enum or bool reads
+    the field default with one warning. A settings write with an out-of-range value answers
+    422 (``api/investigator_logs_settings.py``)."""
+
+    mode: Literal["v1", "v2"] = Field(
+        default="v1",
+        description=("v1: the case's own source, as before. v2: every log source, with an "
+                     "opening read of the case's entity, host and user."),
+    )
+    sources: Literal["all", "origin"] = Field(
+        default="all",
+        description="v2 reads every eligible source (the case's own first), or only the case's own.",
+    )
+    max_window: Literal["24h", "7d", "30d"] = Field(
+        default="30d",
+        description="No v2 read starts earlier than this before the case's last event.",
+    )
+    opening_read: bool = Field(
+        default=True, description="Read the case's entity, host and user in code before the first step.",
+    )
+    max_tool_calls: int = Field(
+        default=8, ge=2, le=20,
+        description="v2 tool calls per investigation; the opening read counts one.",
+    )
+    max_tokens: int = Field(
+        default=120_000, ge=1_000,
+        description="v2 cumulative tokens per investigation (prompt plus completion).",
+    )
+    timeout_seconds: int = Field(
+        default=300, ge=30, description="v2 time per investigation, in seconds.",
+    )
+    enrich_counterparts: bool = Field(
+        default=False,
+        description="Allow up to 3 lookups per run of addresses found in reads.",
+    )
+    mode_version: int = Field(
+        default_factory=_current_investigator_logs_version, ge=0,
+        description="Internal marker: the investigator log access migration this configuration has adopted.",
+    )
+
+    #: The enum fields, their accepted values (the repair reads them).
+    _ENUMS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "mode": ("v1", "v2"),
+        "sources": ("all", "origin"),
+        "max_window": ("24h", "7d", "30d"),
+    }
+    _BOOLS: ClassVar[tuple[str, ...]] = ("opening_read", "enrich_counterparts")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        """REPAIR (never reject) a stored block, then run the mode migration (LOGS-D2)."""
+        if isinstance(data, InvestigatorLogsConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.investigator_logs was %s; using defaults", type(data).__name__)
+            return {}
+        out: dict[str, Any] = dict(data)
+        for name, (lo, hi) in INVESTIGATOR_LOGS_INT_BOUNDS.items():
+            if name not in out:
+                continue
+            raw = out[name]
+            default = cls.model_fields[name].default
+            value: int | None = None
+            if isinstance(raw, bool):
+                value = None
+            elif isinstance(raw, int):
+                value = raw
+            elif isinstance(raw, float) and math.isfinite(raw):
+                value = int(raw)
+            if value is None:
+                repaired: int = default
+            else:
+                repaired = max(value, lo) if hi is None else min(max(value, lo), hi)
+            if repaired != raw:
+                logger.warning(
+                    "Preferences.investigator_logs.%s=%r is invalid or out of range; repaired to %r "
+                    "(the rest of the stored configuration is preserved)", name, raw, repaired,
+                )
+            out[name] = repaired
+        for name, allowed in cls._ENUMS.items():
+            if name in out and out[name] not in allowed:
+                default = cls.model_fields[name].default
+                logger.warning(
+                    "Preferences.investigator_logs.%s=%r is not one of %s; repaired to %r",
+                    name, out[name], ", ".join(allowed), default,
+                )
+                out[name] = default
+        for name in cls._BOOLS:
+            if name in out and not isinstance(out[name], bool):
+                default = cls.model_fields[name].default
+                logger.warning(
+                    "Preferences.investigator_logs.%s=%r is not true or false; repaired to %r",
+                    name, out[name], default,
+                )
+                out[name] = default
+        return _migrate_investigator_logs(out)
+
+
+def _int_bounds_open(model: type[BaseModel]) -> dict[str, tuple[int, int | None]]:
+    """The inclusive ranges of ``model``'s integer fields; ``None`` means no upper bound (read
+    off the field metadata, so the repair can never drift from the constraints)."""
+    out: dict[str, tuple[int, int | None]] = {}
+    for name, field in model.model_fields.items():
+        if field.annotation is not int or name == "mode_version":
+            continue
+        lo: int | None = None
+        hi: int | None = None
+        for meta in field.metadata:
+            if getattr(meta, "ge", None) is not None:
+                lo = int(meta.ge)
+            if getattr(meta, "le", None) is not None:
+                hi = int(meta.le)
+        if lo is not None:
+            out[name] = (lo, hi)
+    return out
+
+
+INVESTIGATOR_LOGS_INT_BOUNDS: dict[str, tuple[int, int | None]] = _int_bounds_open(InvestigatorLogsConfig)
+
+
+def _migrate_investigator_logs(out: dict[str, Any]) -> dict[str, Any]:
+    """The once-only investigator log access migration (LOGS-D2), on a repaired block.
+
+    ``mode_version`` reads 0 when absent or malformed and is clamped to the current version.
+    When it is below :data:`CURRENT_INVESTIGATOR_LOGS_VERSION` and that constant is at least 1,
+    a stored ``mode: "v1"`` (or an absent mode, which read v1) becomes ``"v2"`` once; a stored
+    ``"v2"`` stays. The marker is then stamped. With the constant at 0 (0.2.1) nothing moves.
+    No audit row and no notice in 0.2.1 (LOGS-D32). Never raises."""
+    current = CURRENT_INVESTIGATOR_LOGS_VERSION
+    raw = out.get("mode_version")
+    stored = raw if isinstance(raw, int) and not isinstance(raw, bool) else 0
+    stored = max(0, min(stored, current))
+    if stored < current and current >= 1:
+        if out.get("mode", "v1") == "v1":
+            out["mode"] = "v2"
+            logger.info("Preferences.investigator_logs.mode moved from v1 to v2 (migration %d)", current)
+        stored = current
+    out["mode_version"] = stored
+    return out
 
 
 class RealtimeConfig(BaseModel):
@@ -4333,8 +4521,9 @@ class Preferences(BaseModel):
         or an internal caller would hit the new hard failure.
 
         The floors are read back off ``CapsConfig`` (:data:`CAPS_MINIMUMS`) so this can never
-        drift from the constraints it repairs. There is no upper bound to clamp against.
-        A non-numeric value is left alone for normal field validation to report.
+        drift from the constraints it repairs. Round 20 (LOGS-D18): the caps that declare a
+        maximum (:data:`CAPS_MAXIMUMS`, the two log read caps) are clamped down to it the same
+        way. A non-numeric value is left alone for normal field validation to report.
 
         NOTE for the API path: because this ``before`` validator repairs first, the field
         constraint can never fire for a value that arrives in a REQUEST BODY either — a
@@ -4349,7 +4538,7 @@ class Preferences(BaseModel):
         if not isinstance(caps, dict):
             return data
         repaired: dict[str, Any] | None = None
-        for key, floor in CAPS_MINIMUMS.items():
+        for key in sorted(CAPS_MINIMUMS.keys() | CAPS_MAXIMUMS.keys()):
             if key not in caps:
                 continue
             raw = caps[key]
@@ -4359,15 +4548,21 @@ class Preferences(BaseModel):
                 value = int(raw)
             except (TypeError, ValueError):
                 continue  # not a number — let normal field validation report it
-            if value >= floor:
+            floor = CAPS_MINIMUMS.get(key)
+            ceiling = CAPS_MAXIMUMS.get(key)
+            if floor is not None and value < floor:
+                clamped, which = floor, "below the supported minimum"
+            elif ceiling is not None and value > ceiling:
+                clamped, which = ceiling, "above the supported maximum"
+            else:
                 continue
             if repaired is None:
                 repaired = dict(caps)
-            repaired[key] = floor
+            repaired[key] = clamped
             logger.warning(
-                "Preferences.caps.%s=%r is below the supported minimum; clamped %r -> %d "
+                "Preferences.caps.%s=%r is %s; clamped %r -> %d "
                 "(the rest of the stored configuration is preserved)",
-                key, raw, raw, floor,
+                key, raw, which, raw, clamped,
             )
         if repaired is None:
             return data
@@ -4827,6 +5022,9 @@ class Preferences(BaseModel):
 
     # --- Cost gate / caps (Section 6.3) ---
     caps: CapsConfig = Field(default_factory=CapsConfig)
+    # Round 20 (LOGS SPEC 4.1): how the automatic investigator reads your logs (``v1`` by
+    # default in 0.2.1; ``v2`` reads every source). Repaired on load, never rejected.
+    investigator_logs: InvestigatorLogsConfig = Field(default_factory=InvestigatorLogsConfig)
     suppression_rules: list[SuppressionRule] = Field(default_factory=list)
     # Operator declarations that a detection is benign in THIS estate. Honoured
     # deterministically with no LLM call, under the distinct ``analyst_policy`` decision
@@ -4984,6 +5182,20 @@ class Preferences(BaseModel):
     # --- Misc ---
     setup_complete: bool = False
     read_only_settings_mode: bool = False
+
+    def investigation_caps(self) -> CapsConfig:
+        """Round 20 (LOGS-D14): the caps one investigation runs under. ``caps`` in ``v1``; in
+        ``v2`` a copy with ``max_tool_calls``, ``max_tokens`` and ``timeout_seconds`` taken from
+        ``investigator_logs``. Every reader of those three for an investigation calls this, so
+        v1's caps never change and a v2 run is never abandoned at v1's time."""
+        logs = self.investigator_logs
+        if logs.mode != "v2":
+            return self.caps
+        return self.caps.model_copy(update={
+            "max_tool_calls": logs.max_tool_calls,
+            "max_tokens": logs.max_tokens,
+            "timeout_seconds": logs.timeout_seconds,
+        })
 
     def correlation_for(self, rule_value: str) -> CorrelationRule:
         """Return the correlation rule for a given rule value, or the default."""

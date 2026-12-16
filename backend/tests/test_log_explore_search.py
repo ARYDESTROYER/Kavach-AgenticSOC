@@ -167,11 +167,14 @@ async def test_compact_rows_and_their_size_on_the_demo_corpus() -> None:
     assert len(rows) == 200
     assert all("_raw" not in row and row["role"] in ("events", "alerts") for row in rows)
     assert all(row["feed_id"] in ("ecs-logs", "ecs-alerts") and row["feed_label"] for row in rows)
+    # Round 20 (LOGS SPEC 4.8): every row names its kind; the Demo ECS feeds are both declared.
+    assert all(row["record_kind"] == ("alert" if row["role"] == "alerts" else "event") for row in rows)
     assert all(None not in row.values() for row in rows)
     size = len(json.dumps(rows))
     assert size <= 120_000 and size / len(rows) <= 600
     assert any("fields" in row and row["fields"]["network.transport"] for row in rows)
-    assert set(rows[0]) <= {"id", "index", "ts", "ts_ms", "source_id", "source_name", "role", "feed_id", "feed_label",
+    assert set(rows[0]) <= {"id", "index", "ts", "ts_ms", "source_id", "source_name", "role", "record_kind",
+                            "feed_id", "feed_label",
                             "level", "severity", "rule", "rule_kind", "source_ip", "dest_ip", "dest_port", "user",
                             "host", "action", "outcome", "message", "matched_as", "fields"}
 
