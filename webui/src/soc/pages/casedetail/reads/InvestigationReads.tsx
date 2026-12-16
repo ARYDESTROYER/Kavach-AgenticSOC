@@ -323,7 +323,7 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                     data-grid-stop=""
                     onClick={() => toggle(key)}
                   >
-                    <ChevronDown className={cn('size-3.5 transition-transform', open && 'rotate-180')} aria-hidden />
+                    <ChevronDown className={cn('size-3.5 motion-safe:transition-transform', open && 'rotate-180')} aria-hidden />
                     {detailsLabel}
                   </Button>
                   {refs.length ? (
