@@ -36223,6 +36223,7 @@
     },
     "/api/hunts/library": {
       "get": {
+        "description": "The six built-in hunts; with ``sources:read`` also each hunt's readiness per source and\nits ES|QL text per Elasticsearch source (HUNT SPEC 4.4, 4.5).",
         "operationId": "library_api_hunts_library_get",
         "responses": {
           "200": {

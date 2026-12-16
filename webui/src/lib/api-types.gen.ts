@@ -3486,7 +3486,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Library */
+        /**
+         * Library
+         * @description The six built-in hunts; with ``sources:read`` also each hunt's readiness per source and
+         *     its ES|QL text per Elasticsearch source (HUNT SPEC 4.4, 4.5).
+         */
         get: operations["library_api_hunts_library_get"];
         put?: never;
         post?: never;
