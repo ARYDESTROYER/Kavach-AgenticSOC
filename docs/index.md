@@ -7,7 +7,7 @@ description: Version-matched guidance for using, administering, deploying, integ
 
 <p class="tlsoc-page-lede">Use the product, administer the platform, and operate the release that is actually installed.</p>
 
-This is the **product documentation**—also called the **Help Center**—for Agentic SOC.
+This is the **product documentation**, also called the **Help Center**, for Agentic SOC.
 The first section is the user and analyst guide; administration, deployment,
 reference, and release material live in the same searchable portal.
 
@@ -15,7 +15,7 @@ reference, and release material live in the same searchable portal.
 
     **Documentation 0.2** describes **Agentic SOC 0.2.1**. The application bundles this
     Help Center from the same accepted source and serves it on the application
-    origin under `/docs/0.2/`. Use it as the authority for the behavior and controls
+    origin under `/docs/0.2/`. Use it as the authority for the behaviour and controls
     available in the running build. The channel badge identifies whether that build
     is a Testing candidate or a supported Stable release.
 
@@ -58,7 +58,7 @@ The Help Center is one portal with five stable entry points:
 ## What Agentic SOC does
 
 Agentic SOC is a vendor-neutral, self-hosted security operations console. It pulls or
-receives security records from supported sources, normalizes each record to
+receives security records from supported sources, normalises each record to
 **OCSF 1.4.0**, correlates related activity, computes deterministic risk, and
 creates human-reviewable cases.
 

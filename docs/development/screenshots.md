@@ -45,7 +45,11 @@ Every process the run starts gets a short allowlist of environment variables (`P
 `LANG=C.UTF-8`, `TZ=UTC`, `PLAYWRIGHT_BROWSERS_PATH` when set, and the scene's own values),
 never a provider key, an `AWS_*` value or a proxy. Each one runs in its own process group and
 is stopped, and confirmed gone, on every exit path. Loopback ports are chosen free; set
-`SHOTS_BACKEND_PORTS` and `SHOTS_WEB_PORTS` (for example `18651-18654`) to keep them in a range.
+`SHOTS_BACKEND_PORTS` and `SHOTS_WEB_PORTS` (for example `18651-18654`, or one port such as
+`18657`) to keep the backend and the Console in a range. The fresh scene's Elasticsearch
+stand-in is never shown: it takes `SHOTS_STUB_PORTS` when set, else a random high port. A set
+range is never left: when none of its ports is free, the run waits up to two minutes (a port
+the fresh scene just closed stays busy for about a minute), then stops with a setup error.
 `SHOTS_KEEP_PNG` names a folder outside the repository that keeps the raw captures, and a page
 capture of any step that fails.
 
@@ -85,8 +89,8 @@ skipped.
 A target names its output file, scene, step, viewport (`desktop`, 1440 CSS pixels wide, or
 `phone`, 390 by 844), theme, an optional taller desktop height (900 to 1,600 CSS pixels), an
 optional element to scroll to the top of its pane, an optional crop, its numbered callouts,
-its `allow` entries and every file that uses it (`used_by`). A light and dark pair names each
-other in `pair`.
+its `allow` entries, a `canvas` reason when the captured area holds a canvas, and every file
+that uses it (`used_by`). A light and dark pair names each other in `pair`.
 
 To add a target: add its step to `steps.json` (with the keys its callouts use), the step
 function to `capture.mjs`, the target to `manifest.json`, reference the image from its page,
@@ -106,10 +110,16 @@ run the pipeline with `--only`, and run `backend/tests/test_round20_rel_screensh
   same box in both themes, so its body text renders at 11 pixels or more in the 592 pixel wide
   dialog.
 - Numbered callouts are drawn over the page, then removed: a 3 pixel amber ring with a 1 pixel
-  dark ink line inside it, and an amber disc with the number. Alt texts say "numbered
-  callouts". Every callout's box must lie wholly inside the capture, and its centre and its four
-  corners (inset 4 pixels) must hit the target itself; a taller height or fewer callouts fix a
-  figure that fails this.
+  dark ink line inside it, and an amber disc with the number just outside the ring's left edge,
+  centred on its height, so targets that touch keep their numbers beside their own rings. When
+  that place would cover another ring or disc, or leave the frame, the disc takes the ring's
+  top-left corner, then its top-right corner. Alt texts say "numbered callouts". Every
+  callout's box must lie wholly inside the capture, and its centre and its four corners (inset 4
+  pixels) must hit the target itself; scrolling the pane, a taller height or fewer callouts fix
+  a figure that fails this.
+- Before each capture the pointer is parked in a corner that hovers nothing interactive, so no
+  card or row is drawn in its hover style. A target's `scroll` element is brought to the top of
+  its pane, 24 pixels below the edge.
 
 ## Privacy
 
@@ -118,9 +128,14 @@ masked password is skipped unless it was revealed), the `placeholder`, `title`, 
 and `alt` attributes, and SVG text. A capture fails, and its file is not written, when any of
 these shows a loopback address, a port the run chose, the temporary folder, the repository
 path, the home folder, the host name or an address it resolves to, the user name, a password
-or key the run generated, or the stand-in's private key. A string the documentation legitimately
-shows is accepted only through the target's `allow` entry, with its reason, reviewed like code.
-The run report is scrubbed of the same strings before it is written.
+or key the run generated, or the stand-in's private key. A distinctive user name is matched as
+a word; a common account name (such as `root`, `user` or `admin`) or one under five characters
+is matched only in a path or an account (`/root`, `root@host`), since the word itself is
+ordinary copy. A string the documentation legitimately shows is accepted only through the
+target's `allow` entry, with its reason, reviewed like code. Canvas pixels cannot be read, so a
+target whose captured area holds a visible `canvas` fails unless its `canvas` field gives the
+reason. The run report, and any error a scene prints, is scrubbed of the strings of every scene
+the run took, not only the last one.
 
 ## The run report
 

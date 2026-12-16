@@ -261,8 +261,8 @@ in one request.
 
 For a push receiver (Generic Webhook, Splunk HEC, syslog, a queue or an object store) the
 steps are Choose, Configure, Field mapping (optional), Review and save, then **Check
-delivery**: the receiver checks, **Send a test event**, **Listen for the next event** and a
-parse preview of a pasted payload. For a Generic Webhook or Splunk HEC receiver, set
+delivery**: the receiver checks, **Send a test event** (Generic Webhook and Splunk HEC only),
+**Listen for the next event** and a parse preview of a pasted payload. For a Generic Webhook or Splunk HEC receiver, set
 **Authentication** to `bearer` or `hmac`: the default, `none`, accepts any sender that can
 reach the backend.
 
@@ -276,9 +276,10 @@ be made primary with **Make primary**. Make primary appears only on a pull sourc
 Demo Mode is on, the list shows the Demo sources marked **Managed by Demo Mode**, with no
 actions. You can still add a real source: it is saved, and it appears in the list once
 Demo Mode is turned off. The footer button reads **Skip for now** until a source is
-enabled, and **Continue** (badge 2) afterwards. Each stage has one primary action: while the
-**Add a source** flow is open, or the list is still empty and offers **Add your first
-source**, that is the stage's primary action and the footer button is a secondary one.
+enabled, and **Continue** (badge 2) afterwards. Each stage has at most one filled primary
+action: while the **Add a source** flow is open (it has none while you choose a connector), or
+the list is still empty and offers **Add your first source**, that is the stage's primary
+action and the footer button is a secondary one.
 
 <figure markdown="span">
 [![The setup wizard's Data sources list after the save, reading 1 enabled, with numbered callouts on the source row, Production SIEM marked Primary with Elasticsearch, Pull and 1 secret configured, Edit and Remove, and on the Continue button.](../assets/screenshots/install-04f-source-saved.webp) ](../assets/screenshots/install-04f-source-saved.webp)

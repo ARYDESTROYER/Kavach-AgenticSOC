@@ -447,6 +447,9 @@ Before promoting `Testing` to Stable:
 
 1. Rebase/merge the intended feature changes into `Testing` and identify the candidate commit.
 2. Run backend, Console, generated-contract, version, strict-docs, and packaging/deployment checks.
+   On `Testing`, before the frozen release preparation, retake every documentation screenshot
+   from the candidate with the screenshot pipeline and commit the images and the run report
+   (see [Documentation screenshots](screenshots.md)); nothing is retaken after promotion.
 3. Resolve every failure on `Testing`; do not patch only the Stable branch, weaken a
    gate, or use `continue-on-error` to manufacture a green candidate.
 4. Promote the accepted source tree to `main` without content changes, then run the
@@ -468,9 +471,6 @@ Before promoting `Testing` to Stable:
    upload, overwrite, or publication.
 9. Verify `/api/health/build-info`, image metadata, the native Pages deployment, and
    the 0.2 Stable docs selector and aliases.
-10. Retake every documentation screenshot from the candidate with the screenshot pipeline
-    and commit the images and the run report; see
-    [Documentation screenshots](screenshots.md).
 
 See [Development](index.md), [Compatibility](../reference/compatibility.md), and
 [Release channels](../releases/channels.md).

@@ -250,7 +250,7 @@ Then add one provider key, for example `TLSOC_OPENAI_API_KEY=<your key>`.
 | `TLSOC_EMBEDDING_API_KEY` | Optional | Embeddings for knowledge retrieval. Falls back to the OpenAI key, then to local hashing embeddings |
 | `TLSOC_AUTH_COOKIE_SECURE` | Set `true` behind TLS | Makes the session cookie HTTPS-only. Required before **Remember me** is offered over the network |
 | `TLSOC_RELEASE_CHANNEL` | Leave `testing` | Set `stable` only when you build the exact `v0.2.0` tag. A Testing build must not report itself as Stable |
-| `TLSOC_ES_URL`, `TLSOC_ES_API_KEY`, `TLSOC_ES_CA_CERT`, `TLSOC_ES_VERIFY_CERTS` | Optional | Pre-seed one Elasticsearch, OpenSearch or Wazuh pull source at boot. This is the restart-safe alternative to typing the key in the wizard. `TLSOC_ES_CA_CERT` is a file path inside the backend container, not a host path: for a private CA, mount the certificate with an [override file](#use-an-override-file-for-local-changes) (under `tlsoc-backend`, `volumes:` `- /absolute/host/path/ca.crt:/certs/ca.crt:ro`, with an absolute host path to a file the container user can read) and set `TLSOC_ES_CA_CERT=/certs/ca.crt` |
+| `TLSOC_ES_URL`, `TLSOC_ES_API_KEY`, `TLSOC_ES_CA_CERT`, `TLSOC_ES_VERIFY_CERTS` | Optional | Pre-seed one Elasticsearch pull source at boot. This is the restart-safe alternative to typing the key in the wizard. In 0.2.1 this backend reads Elasticsearch only: an OpenSearch or Wazuh indexer at this address reads Error, `this backend reads Elasticsearch only` (see [COMPATIBILITY.md](COMPATIBILITY.md)). `TLSOC_ES_CA_CERT` is a file path inside the backend container, not a host path: for a private CA, mount the certificate with an [override file](#use-an-override-file-for-local-changes) (under `tlsoc-backend`, `volumes:` `- /absolute/host/path/ca.crt:/certs/ca.crt:ro`, with an absolute host path to a file the container user can read) and set `TLSOC_ES_CA_CERT=/certs/ca.crt` |
 | `TLSOC_ABUSEIPDB_API_KEY`, `TLSOC_VIRUSTOTAL_API_KEY` | Optional | Keyed enrichment. Keyless providers run without keys. The base Compose file also forwards the Round 3 keys listed in `.env.example` (for example `TLSOC_GREYNOISE_API_KEY` and `TLSOC_SHODAN_API_KEY`); only the twelve Round 11 keys need `deploy/docker-compose.enrichment-keys.yml` (see below) |
 | `TLSOC_PG_USER`, `TLSOC_PG_DB` | Optional | Database user and name, both `tlsoc` by default. Like the password, they apply only when the `tlsoc-pgdata` volume is first created: set them before the first `up` and do not change them afterwards |
 | `TLSOC_AUTH_TOKEN_HOURS` | Optional | Token lifetime of a sign-in without Remember me (default 12; values above 144 are reduced to 144) |
@@ -493,9 +493,11 @@ Until setup is complete, the Console shows the setup workspace instead of the op
 Every stage has the same frame: the four stages in a left rail (a check means ready, an amber
 triangle means it needs attention), `Step N of 4` at the top right, a **Back** button, and a
 forward button that reads **Continue**, **Skip for now** when the stage has nothing configured,
-or **Launch Agentic SOC** on the last stage. Each stage has one primary action: on Data sources it
-is **Add your first source** or the source flow's own button, and the forward button is then a
-secondary one beside it. The note at the bottom of the rail is the rule for
+or **Launch Agentic SOC** on the last stage. Each stage has at most one filled primary action.
+On Data sources it is **Add your first source** before a source exists, the source flow's own
+button while the flow is open (none while you choose a connector, and **Testing** is disabled
+while the test runs), and the forward button **Continue** once a source is saved; while the
+flow is open the forward button is a secondary one beside it. The note at the bottom of the rail is the rule for
 every secret: provider and connector secrets are write-only, and the Console only reports whether
 each one is configured. Moving between stages changes nothing by itself. Choosing **Synthetic demo**
 turns Demo Mode on at once (choosing **Live environment** again asks before removing it), a source
@@ -520,8 +522,9 @@ Choose **Add your first source** to open the stepped **Add a source** flow, the 
 the **Sources** page. To finish setup first and add sources later from **Sources**, choose
 **Skip for now** instead. While the flow is open it owns the step's primary action (**Test
 connection**, **Continue with warnings** or **Save source**), so the setup footer's **Skip for
-now** is a secondary button beside it. The flow has six steps, listed on its left: Choose a
-connector, Connect, Test, Choose data, Map fields, and Review and save. The figures below were
+now** is a secondary button beside it. Once a connector is chosen, the flow lists its six
+steps on its left: Choose a connector, Connect, Test, Choose data, Map fields, and Review and
+save. The figures below were
 taken against a test cluster that serves synthetic ECS records at `https://elasticsearch:9200`.
 
 ![The Choose a connector step of the Add a source flow in the setup wizard, numbered callouts on the Search connectors box and the Elasticsearch / ELK card, above the SIEM and log stores group where OpenSearch and Wazuh read Not read by this backend yet, then Network transports and Message queues.](docs/assets/screenshots/install-04a-choose-connector.webp)
@@ -608,8 +611,8 @@ suit ECS-shaped data, and **Test again** re-runs the index and data checks.
 
 For push sources (webhook, HEC, syslog, queues, object stores, file tail) the flow's steps are
 Choose a connector, Configure, Field mapping, Review and save, then **Check delivery**: the
-receiver checks, **Send a test event**, **Listen for the next event** and a parse preview of a
-pasted payload. A one-shot connection test is not meaningful for them. See
+receiver checks, **Send a test event** (HTTP receivers: webhook and HEC), **Listen for the next
+event** and a parse preview of a pasted payload. A one-shot connection test is not meaningful for them. See
 [section 7](#7-connect-your-first-real-source-safely).
 
 #### Stage 3: AI runtime
@@ -1314,7 +1317,7 @@ the stack with ([section 9](#9-stop-restart-and-uninstall)).
 | `Can't verify setup state` with **Retry** | `/api/setup/status` cannot be read through the proxy | Check `curl -fsS http://localhost:8080/api/setup/status`, fix the backend, then **Retry** |
 | **Test connection** fails | Wrong URL (for example `localhost`, which is the backend container itself), wrong or under-scoped key, or an untrusted private CA | Use a URL the backend container can reach, a read-only key scoped to the pattern and, for a private CA, the CA's PEM text or the container path of a mounted CA file ([5.3](#53-configure-the-environment-file)). The failing check says which part failed |
 | Connection passes but no cases appear | Field mapping does not match the data, or the correlation threshold is not met | Check mapping against a real document; see [No cases appear](docs/TROUBLESHOOTING.md#h-no-cases-appear) |
-| A source stops after a backend restart | Its key was typed into the Console and lived in memory | Enter it again after each restart. For one Elasticsearch, OpenSearch or Wazuh pull source, `TLSOC_ES_URL` and `TLSOC_ES_API_KEY` in `.env` are the restart-safe alternative ([5.3](#53-configure-the-environment-file)). The shipped Compose files have no `.env` variable for other sources' secrets |
+| A source stops after a backend restart | Its key was typed into the Console and lived in memory | Enter it again after each restart. For one Elasticsearch pull source, `TLSOC_ES_URL` and `TLSOC_ES_API_KEY` in `.env` are the restart-safe alternative ([5.3](#53-configure-the-environment-file)); in 0.2.1 this backend reads Elasticsearch only, so OpenSearch and the Wazuh indexer are not read (see [COMPATIBILITY.md](COMPATIBILITY.md)). The shipped Compose files have no `.env` variable for other sources' secrets |
 | Setup will not leave **AI runtime** | A typed key could not be saved | Restore the backend connection and retry the same button |
 | New cases are **Needs human**, and their recommended action names a missing key (for example `OpenAI API key not configured`) | No provider key is configured. No investigation can call a model, so each cluster sent to investigation goes to a person and nothing is closed automatically. The `$0` mock model is used only by Demo Mode | Add `TLSOC_OPENAI_API_KEY` (or another provider) to `.env` and run `up --detach` |
 | The health pill reads **Degraded**, `Knowledge corpus empty` | The knowledge corpus is empty, often because the provider rejects the key | Fix the provider key first; see [Troubleshooting](docs/operations/troubleshooting.md#the-knowledge-corpus-is-empty-or-auto-close-has-stopped) |

@@ -511,13 +511,13 @@ else has a working default.
 | Layer | Where it lives | Survives a restart | Examples |
 | --- | --- | --- | --- |
 | Environment secrets | `.env`, which Compose maps from `TLSOC_*` names into the backend | Yes | Database password, JWT secret, model provider keys, enrichment keys, SSO and notification secrets |
-| Runtime secret tier | Backend process memory, set from the setup wizard, **Settings** or a source editor | **No** | A provider key typed during setup, a source's read-only API key, a webhook bearer token or HMAC secret |
+| Runtime secret tier | Backend process memory, set from the setup wizard, **Settings**, the **Add a source** flow or a source's **Configuration** tab | **No** | A provider key typed during setup, a source's read-only API key, a webhook bearer token or HMAC secret |
 | Operator settings | The state store | Yes | Sources and feeds, field mapping, models per role, `AutoClosePolicy`, budgets, automation, enrichment, notifications, users and roles, branding, retention |
 
 > [!WARNING]
 > **In version 0.2, secrets you type in the Console are kept in backend memory only.** A
-> provider key entered in the setup wizard or a source credential saved in a source editor
-> is lost when the backend restarts and must be entered again. Put every secret you need to
+> provider key entered in the setup wizard or a source credential saved in the **Add a source**
+> flow or on a source's **Configuration** tab is lost when the backend restarts and must be entered again. Put every secret you need to
 > keep in `.env`.
 
 References:
