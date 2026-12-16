@@ -173,6 +173,14 @@ def _weekday(day: date) -> str:
     return WEEKDAYS[day.weekday()]
 
 
+def catch_up_window(prefs: Any) -> timedelta:
+    """How late a fire date may still be claimed: ``schedule.catch_up_hours``, but never less
+    than two loop passes, so a fire the loop meets on its first pass after the fire instant is
+    on time even with ``catch_up_hours`` 0 (the loop ticks every 60 seconds)."""
+    hours = timedelta(hours=int(prefs.hunting.schedule.catch_up_hours))
+    return max(hours, timedelta(seconds=2 * TICK_SECONDS))
+
+
 def due_fire_dates(prefs: Any, *, now: datetime, enabled_at: datetime | None, limit: int = BACKFILL_DAYS + 1
                    ) -> list[date]:
     """Fire dates whose fire instant is at or before ``now`` and at or after ``enabled_at``
@@ -194,8 +202,16 @@ def due_fire_dates(prefs: Any, *, now: datetime, enabled_at: datetime | None, li
     return out
 
 
-def next_fire(prefs: Any, *, now: datetime, enabled_at: datetime | None) -> HuntNextFire | None:
-    """The first fire instant after ``now`` (and at or after ``enabled_at``)."""
+def recorded_dates(doc: Mapping[str, Any] | None) -> frozenset[str]:
+    """The fire dates the schedule document already holds a day record for."""
+    return frozenset(str(d.get("fire_date")) for d in (doc or {}).get("days") or [] if isinstance(d, dict))
+
+
+def next_fire(prefs: Any, *, now: datetime, enabled_at: datetime | None,
+              recorded: frozenset[str] | set[str] = frozenset()) -> HuntNextFire | None:
+    """The first fire instant after ``now`` (and at or after ``enabled_at``) whose fire date
+    holds no day record yet: a date already recorded never runs again (a zone moved west can
+    put the next local fire date on one), so it is never advertised."""
     tz, name = schedule_zone(prefs)
     days = set(prefs.hunting.schedule.days)
     if not days:
@@ -204,7 +220,7 @@ def next_fire(prefs: Any, *, now: datetime, enabled_at: datetime | None) -> Hunt
     floor = max(now, enabled_at) if enabled_at is not None else now
     for ahead in range(0, 9):
         day = today + timedelta(days=ahead)
-        if _weekday(day) not in days:
+        if _weekday(day) not in days or day.isoformat() in recorded:
             continue
         fire = fire_instant(day, prefs)
         if fire <= floor and not (enabled_at is not None and fire == enabled_at):
@@ -213,6 +229,34 @@ def next_fire(prefs: Any, *, now: datetime, enabled_at: datetime | None) -> Hunt
         return HuntNextFire(at=iso(fire), fire_date=day.isoformat(), reviewed_date=(day - timedelta(days=1)).isoformat(),
                             local=local.strftime("%Y-%m-%d %H:%M"), zone=name)
     return None
+
+
+def zone_change_gap(before: Any, after: Any, doc: Mapping[str, Any] | None, *, now: datetime
+                    ) -> tuple[datetime, datetime] | None:
+    """The span a change of the schedule's zone leaves unreviewed while the review is on:
+    the next run under the old zone would start its window at ``A``, under the new one at
+    ``B``; when ``B`` is later, ``[A, B)`` is never read (a zone moved west, whose next local
+    fire date may already hold the old zone's record). ``None`` when nothing is left out."""
+    doc = with_defaults(doc)
+    if doc.get("state") != "on":
+        return None
+    old_tz, old_name = schedule_zone(before)
+    new_tz, new_name = schedule_zone(after)
+    if old_name == new_name:
+        return None
+    # The old zone over the new plan otherwise, so only the zone differs.
+    old_plan = after.hunting.model_copy(update={"schedule": after.hunting.schedule.model_copy(
+        update={"timezone": old_name})})
+    old_prefs = after.model_copy(update={"hunting": old_plan})
+    enabled_at = parse_iso(doc.get("enabled_at"))
+    recorded = recorded_dates(doc)
+    old = next_fire(old_prefs, now=now, enabled_at=enabled_at, recorded=recorded)
+    new = next_fire(after, now=now, enabled_at=enabled_at, recorded=recorded)
+    if old is None or new is None:
+        return None
+    start = local_instant(date.fromisoformat(old.reviewed_date), time(0, 0), old_tz)
+    end = local_instant(date.fromisoformat(new.reviewed_date), time(0, 0), new_tz)
+    return (start, end) if end > start else None
 
 
 # --------------------------------------------------------------------------- #
@@ -292,7 +336,8 @@ def view(doc: Mapping[str, Any], rev: int, prefs: Any, *, now: datetime, auth_en
         paused_sentence=pause_sentence(doc), owner=owner, owner_display=display,
         owner_generation=doc.get("owner_generation"), generation=int(doc.get("generation") or 0),
         enabled_at=doc.get("enabled_at"), changed_at=doc.get("changed_at"),
-        next_fire=next_fire(prefs, now=now, enabled_at=enabled_at) if doc["state"] == "on" else None,
+        next_fire=next_fire(prefs, now=now, enabled_at=enabled_at, recorded=recorded_dates(doc))
+        if doc["state"] == "on" else None,
         last_attempt=attempts[-1] if attempts else None, last_success=successes[-1] if successes else None,
         days=days, active_run=HuntActiveRun.model_validate(active) if isinstance(active, dict) else None,
         manual_runs_today=manual_runs_today(doc, now), plan=plan,
@@ -532,8 +577,8 @@ def publish_schedule(state: Any, doc: Mapping[str, Any], *, now: datetime) -> No
     try:
         from ..realtime import get_event_bus
 
-        fire = next_fire(state.prefs, now=now, enabled_at=parse_iso(doc.get("enabled_at"))) \
-            if doc.get("state") == "on" else None
+        fire = next_fire(state.prefs, now=now, enabled_at=parse_iso(doc.get("enabled_at")),
+                         recorded=recorded_dates(doc)) if doc.get("state") == "on" else None
         get_event_bus().publish("hunts", "hunt.schedule", {
             "state": doc.get("state"), "generation": int(doc.get("generation") or 0),
             "next_fire_at": fire.at if fire is not None else None,
@@ -573,6 +618,73 @@ def _day_state_of_job(job: Any) -> tuple[str, str | None]:
     return "failed", code if code in FAILURE_SENTENCES else "hunt_store_unavailable"
 
 
+def claim_current(doc: Mapping[str, Any], active: Mapping[str, Any]) -> bool:
+    """Whether a scheduled ``active_run`` may still read: the schedule is ``on`` and in the
+    generation that claimed it (a claim from before this fix carries no generation)."""
+    if doc.get("state") != "on":
+        return False
+    generation = active.get("generation")
+    return generation is None or int(generation) == int(doc.get("generation") or 0)
+
+
+def end_scheduled_claim(doc: dict[str, Any], *, now: datetime) -> dict[str, Any] | None:
+    """Inside the compare-and-set write that turns the schedule off or starts a new
+    generation (HUNT-D4): an unfinished scheduled run of the old state must not read on. A
+    claim with no job yet is ended here (``active_run`` cleared, its day ``failed
+    (cancelled)`` with its row pending); a claim with a job keeps ``active_run`` so the job's
+    end keeps what it read, and :func:`stop_ended_claim` asks that job to stop after the
+    write. Returns what it found (``None`` when no scheduled run is active)."""
+    active = doc.get("active_run") if isinstance(doc.get("active_run"), dict) else None
+    if active is None or active.get("kind") != "scheduled":
+        return None
+    run_id = str(active.get("run_id") or "")
+    fire = str(active.get("fire_date") or "")
+    found: dict[str, Any] = {"run_id": run_id, "job_id": active.get("job_id") or None, "fire_date": fire or None,
+                             "generation": int(doc.get("generation") or 0), "row_pending": False}
+    if found["job_id"]:
+        return found
+    doc["active_run"] = None
+    record = day_record(doc, fire) if fire else None
+    if record is not None and record.get("run_id") == run_id and record.get("state") in ("claimed", "running"):
+        record.update({"state": "failed", "reason": "cancelled", "finished_at": iso(now), "audit_pending": True})
+        found["row_pending"] = True
+    return found
+
+
+async def stop_ended_claim(state: Any, store: Any, found: Mapping[str, Any] | None, *, now: datetime) -> None:
+    """After :func:`end_scheduled_claim`'s write: the ``hunt.day_failed`` row of a claim it
+    ended, or the cancellation of the job of a claim it kept (a queued job ends at once and its
+    day is ended here; a running one stops at its next slot boundary, where it also finds the
+    schedule off). Best effort: the loop's repair and the run's own checks cover a miss."""
+    if not found:
+        return
+    if found.get("row_pending") and found.get("fire_date"):
+        try:
+            await _flush_day_row(state, store, int(found.get("generation") or 0), str(found["fire_date"]))
+        except Exception as exc:  # noqa: BLE001 - the loop's repair writes a pending row
+            logger.warning("daily event review day row not written yet: %s", type(exc).__name__)
+    job_id = found.get("job_id")
+    jobs = getattr(state, "jobs", None)
+    if not job_id or jobs is None:
+        return
+    from ..stores.jobs import TERMINAL_STATUSES
+
+    try:
+        job = await jobs.get(str(job_id))
+        if job is None:
+            return
+        job = await jobs.request_cancel(job.job_id, job.actor, job.actor_generation) or job
+        runner = getattr(state, "job_runner", None)
+        if runner is not None:
+            runner.notify()
+        if getattr(job, "status", None) in TERMINAL_STATUSES:
+            end_state, reason = _day_state_of_job(job)
+            await _end_active(state, store, run_id=str(found.get("run_id")), job_id=str(job_id),
+                              state_name=end_state, reason=reason, now=now, result=TickResult())
+    except Exception as exc:  # noqa: BLE001 - the run's own checks stop it at its next boundary
+        logger.warning("daily event review run not asked to stop: %s", type(exc).__name__)
+
+
 async def repair(state: Any, store: Any, *, now: datetime, result: TickResult) -> None:
     """Step 2 of 5.1: clear a stale ``active_run``, resubmit or fail an unsubmitted claim,
     write pending day rows."""
@@ -580,7 +692,7 @@ async def repair(state: Any, store: Any, *, now: datetime, result: TickResult) -
 
     doc = with_defaults(await store.read(SCHEDULE_KEY))
     active = doc.get("active_run") if isinstance(doc.get("active_run"), dict) else None
-    catch_up = timedelta(hours=int(state.prefs.hunting.schedule.catch_up_hours))
+    catch_up = catch_up_window(state.prefs)
     if active is not None:
         job_id = active.get("job_id")
         if job_id:
@@ -593,7 +705,12 @@ async def repair(state: Any, store: Any, *, now: datetime, result: TickResult) -
             started = parse_iso(active.get("started_at")) or now
             fire_text = active.get("fire_date")
             if active.get("kind") == "scheduled" and fire_text:
-                if now - started > catch_up:
+                if not claim_current(doc, active):
+                    # Turned off, paused or re-enabled since the claim: the claim never
+                    # gets its job (HUNT-D4), so the review reads nothing for it.
+                    await _end_active(state, store, run_id=str(active.get("run_id")), job_id=None,
+                                      state_name="failed", reason="cancelled", now=now, result=result)
+                elif now - started > catch_up:
                     await _end_active(state, store, run_id=str(active.get("run_id")), job_id=None,
                                       state_name="failed", reason="hunt_store_unavailable", now=now, result=result)
                 else:
@@ -646,6 +763,11 @@ async def _submit_claimed(state: Any, store: Any, *, active: Mapping[str, Any], 
 
     doc = with_defaults(await store.read(SCHEDULE_KEY))
     fire_text = str(active.get("fire_date"))
+    current = doc.get("active_run") if isinstance(doc.get("active_run"), dict) else None
+    if current is None or current.get("run_id") != active.get("run_id") or not claim_current(doc, current):
+        # The schedule moved on between the claim and this submission (turned off, paused,
+        # re-enabled or the claim ended): no job; the repair ends a claim left behind.
+        return
     try:
         job = await submit_scheduled(state, doc=doc, active=active, now=now)
     except JobNotCreated as exc:
@@ -690,7 +812,7 @@ async def tick(state: Any, now: datetime | None = None) -> TickResult:
         if not due:
             return result
         latest, older = due[0], due[1:]
-        catch_up = timedelta(hours=int(prefs.hunting.schedule.catch_up_hours))
+        catch_up = catch_up_window(prefs)
         gate = _gate(state)
         # Back-fill: older fire dates with no record were missed (at most 7, HUNT SPEC 4.8.1).
         for fire in older[:BACKFILL_DAYS]:
@@ -738,7 +860,8 @@ async def tick(state: Any, now: datetime | None = None) -> TickResult:
             result.error = "the owner could not be checked"
             await _note_waiting(store, latest, "owner_unverified", result)
             return result
-        claimed = await _claim(state, store, fire=latest, now=now, result=result)
+        claimed = await _claim(state, store, fire=latest, now=now, result=result,
+                               generation=int(doc.get("generation") or 0))
         if claimed is not None:
             await _submit_claimed(state, store, active=claimed, now=now, result=result)
     except HuntStoreUnavailable as exc:
@@ -773,9 +896,11 @@ def _offline_reason(doc: Mapping[str, Any], gate: str | None) -> str:
     return "backend_down"
 
 
-async def _claim(state: Any, store: Any, *, fire: date, now: datetime, result: TickResult) -> dict[str, Any] | None:
+async def _claim(state: Any, store: Any, *, fire: date, now: datetime, result: TickResult,
+                 generation: int) -> dict[str, Any] | None:
     """Claim ``fire`` with one compare-and-set write: the day record and ``active_run``. The
-    loser of a race finds the record and does nothing."""
+    loser of a race finds the record and does nothing; a schedule turned off or re-enabled
+    since the pass read it (another ``generation``, another ``enabled_at``) is not claimed."""
     tz, zone_name = schedule_zone(state.prefs)
     run_id = new_run_id()
     reviewed = fire - timedelta(days=1)
@@ -788,10 +913,13 @@ async def _claim(state: Any, store: Any, *, fire: date, now: datetime, result: T
     def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
         doc = with_defaults(payload)
         won["value"] = False
-        if day_record(doc, fire.isoformat()) is not None or doc.get("active_run") or doc["state"] != "on":
+        if day_record(doc, fire.isoformat()) is not None or doc.get("active_run") or doc["state"] != "on" \
+                or int(doc.get("generation") or 0) != int(generation):
             return doc
         put_day(doc, HuntDayRecord(fire_date=fire.isoformat(), reviewed_date=reviewed.isoformat(), state="claimed",
                                    run_id=run_id, claimed_at=iso(now)).model_dump(mode="json"))
+        # The generation that claimed it: a run of an older generation never reads (HUNT-D4).
+        active["generation"] = int(doc.get("generation") or 0)
         doc["active_run"] = dict(active)
         won["value"] = True
         return doc
@@ -807,8 +935,10 @@ __all__ = [
     "ANYONE", "BACKFILL_DAYS", "FAILURE_SENTENCES", "HEALTH_PAUSED_REASONS", "INVESTIGATE_FLOOR", "MANAGE_FLOOR",
     "MANUAL_GRANTS", "MISSED_SENTENCES", "OwnerCheck", "PAUSE_AUTH_OFF", "PAUSE_NO_SOURCES", "PAUSE_OWNER_LOST",
     "READ_FLOOR", "RUN_FLOOR", "RevisionConflict", "SCHEDULED_GRANTS", "TICK_SECONDS", "TickResult", "WORKER",
-    "blank_schedule", "day_record", "due_fire_dates", "failure_sentence", "fire_instant", "iso", "local_instant",
+    "blank_schedule", "catch_up_window", "claim_current", "day_record", "due_fire_dates", "end_scheduled_claim",
+    "failure_sentence", "fire_instant", "iso", "local_instant",
     "manual_runs_today", "manual_window", "missed_sentence", "new_run_id", "new_salt", "next_fire", "owner_check",
-    "parse_iso", "pause", "pause_sentence", "publish_schedule", "put_day", "repair", "review_window",
-    "schedule_zone", "tick", "view", "with_defaults", "write_day_row",
+    "parse_iso", "pause", "pause_sentence", "publish_schedule", "put_day", "recorded_dates", "repair",
+    "review_window", "schedule_zone", "stop_ended_claim", "tick", "view", "with_defaults", "write_day_row",
+    "zone_change_gap",
 ]

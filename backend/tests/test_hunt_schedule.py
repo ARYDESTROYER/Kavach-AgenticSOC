@@ -488,3 +488,227 @@ def test_the_salt_is_never_in_the_view(run: Any) -> None:
         await state.shutdown()
 
     run(go())
+
+
+# --------------------------------------------------------------------------- #
+# HUNT part 2 review fixes (HUNT2-R1, R2, R5)
+# --------------------------------------------------------------------------- #
+def test_a_claim_without_a_job_is_ended_by_disable_and_never_submitted(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        original = state.jobs.create
+        refuse = {"on": True}
+
+        async def full(job: Any) -> Any:
+            if refuse["on"]:
+                from app.stores.jobs import JobCapacityError
+
+                raise JobCapacityError("full")
+            return await original(job)
+
+        state.jobs.create = full  # type: ignore[method-assign]
+        result = await sched.tick(state, at("2026-12-16T06:00:30"))
+        assert result.claimed == "2026-12-16" and result.submitted is None
+        refuse["on"] = False
+        store = hunt_store_for(state.kv)
+        found: dict[str, Any] = {}
+
+        def off(payload: dict[str, Any], rev: int) -> dict[str, Any]:
+            doc = sched.with_defaults(payload)
+            doc.update({"state": "off", "changed_at": sched.iso(at("2026-12-16T06:01:00"))})
+            found.update(sched.end_scheduled_claim(doc, now=at("2026-12-16T06:01:00")) or {})
+            return doc
+
+        await store.mutate(SCHEDULE_KEY, off)
+        await sched.stop_ended_claim(state, store, found, now=at("2026-12-16T06:01:00"))
+        doc = await schedule(state)
+        assert doc["active_run"] is None
+        record = sched.day_record(doc, "2026-12-16")
+        assert (record["state"], record["reason"], record["audit_pending"]) == ("failed", "cancelled", False)
+        assert len(await audit_rows(state, "hunt.day_failed")) == 1
+        again = await sched.tick(state, at("2026-12-16T06:05:00"))
+        assert again.submitted is None
+        assert await state.jobs.list_for_actor("") == []
+        await state.shutdown()
+
+    run(go())
+
+
+def test_the_repair_never_submits_a_claim_once_the_schedule_is_off(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        original = state.jobs.create
+        refuse = {"on": True}
+        created: list[Any] = []
+
+        async def full(job: Any) -> Any:
+            if refuse["on"]:
+                from app.stores.jobs import JobCapacityError
+
+                raise JobCapacityError("full")
+            created.append(job)
+            return await original(job)
+
+        state.jobs.create = full  # type: ignore[method-assign]
+        result = await sched.tick(state, at("2026-12-16T06:00:30"))
+        assert result.claimed == "2026-12-16" and result.submitted is None
+        refuse["on"] = False
+        # Another process turned it off with a write that left the claim (the raw state change).
+        store = hunt_store_for(state.kv)
+        await store.mutate(SCHEDULE_KEY, lambda p, r: {**sched.with_defaults(p), "state": "off"})
+        again = await sched.tick(state, at("2026-12-16T06:02:00"))
+        assert again.submitted is None and created == []
+        doc = await schedule(state)
+        assert doc["active_run"] is None
+        record = sched.day_record(doc, "2026-12-16")
+        assert (record["state"], record["reason"]) == ("failed", "cancelled")
+        await state.shutdown()
+
+    run(go())
+
+
+def test_a_claim_of_an_older_generation_is_ended_not_submitted(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        original = state.jobs.create
+        refuse = {"on": True}
+
+        async def full(job: Any) -> Any:
+            if refuse["on"]:
+                from app.stores.jobs import JobCapacityError
+
+                raise JobCapacityError("full")
+            return await original(job)
+
+        state.jobs.create = full  # type: ignore[method-assign]
+        result = await sched.tick(state, at("2026-12-16T06:00:30"))
+        assert result.claimed == "2026-12-16"
+        assert (await schedule(state))["active_run"]["generation"] == 1
+        refuse["on"] = False
+        # Another manager turned it on again (a new generation) with a write that left the claim.
+        store = hunt_store_for(state.kv)
+        await store.mutate(SCHEDULE_KEY, lambda p, r: {**sched.with_defaults(p), "generation": 2})
+        again = await sched.tick(state, at("2026-12-16T06:02:00"))
+        assert again.submitted is None
+        record = sched.day_record(await schedule(state), "2026-12-16")
+        assert (record["state"], record["reason"]) == ("failed", "cancelled")
+        await state.shutdown()
+
+    run(go())
+
+
+def test_disable_cancels_the_queued_job_of_a_claim(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        result = await sched.tick(state, at("2026-12-16T06:00:30"))
+        assert result.submitted
+        store = hunt_store_for(state.kv)
+        found: dict[str, Any] = {}
+
+        def off(payload: dict[str, Any], rev: int) -> dict[str, Any]:
+            doc = sched.with_defaults(payload)
+            doc.update({"state": "off"})
+            found.update(sched.end_scheduled_claim(doc, now=at("2026-12-16T06:01:00")) or {})
+            return doc
+
+        await store.mutate(SCHEDULE_KEY, off)
+        assert found["job_id"] == result.submitted and not found["row_pending"]
+        await sched.stop_ended_claim(state, store, found, now=at("2026-12-16T06:01:00"))
+        job = await state.jobs.get(result.submitted)
+        assert job.status == JobStatus.CANCELLED
+        doc = await schedule(state)
+        assert doc["active_run"] is None
+        record = sched.day_record(doc, "2026-12-16")
+        assert (record["state"], record["reason"]) == ("failed", "cancelled")
+        await state.shutdown()
+
+    run(go())
+
+
+def test_catch_up_zero_claims_on_the_first_pass_after_the_fire(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state(catch_up=0)
+        await enable(state, at("2026-12-16T05:00:00"))
+        result = await sched.tick(state, at("2026-12-16T06:00:30"))
+        assert result.claimed == "2026-12-16" and result.missed == []
+        await state.shutdown()
+
+        late = await make_state(catch_up=0)
+        await enable(late, at("2026-12-16T05:00:00"))
+        result = await sched.tick(late, at("2026-12-16T06:03:00"))
+        assert result.claimed is None and result.missed == [("2026-12-16", "backend_down")]
+        await late.shutdown()
+
+    run(go())
+
+
+def test_catch_up_zero_keeps_a_manual_run_whose_job_is_being_created(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state(catch_up=0)
+        store = hunt_store_for(state.kv)
+        await store.mutate(SCHEDULE_KEY, lambda p, r: {**sched.with_defaults(p), "active_run": {
+            "run_id": "hunt-aaaaaaaaaaaa", "job_id": None, "kind": "manual", "reviewed_date": "2026-12-16",
+            "started_at": "2026-12-16T09:00:00.000Z", "slot": 0, "of": 0}})
+        result = await sched.tick(state, at("2026-12-16T09:00:05"))
+        assert not result.cleared_active
+        assert (await schedule(state))["active_run"]["run_id"] == "hunt-aaaaaaaaaaaa"
+        await state.shutdown()
+
+    run(go())
+
+
+def test_after_a_zone_moves_west_next_fire_skips_a_recorded_date(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state(zone="UTC")
+        await enable(state, at("2026-12-15T05:00:00"))
+        result = await sched.tick(state, at("2026-12-16T06:00:30"))
+        assert result.claimed == "2026-12-16"
+        store = hunt_store_for(state.kv)
+
+        def done(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+            doc = sched.with_defaults(payload)
+            doc["active_run"] = None
+            for record in doc["days"]:
+                record["state"] = "succeeded"
+            return doc
+
+        await store.mutate(SCHEDULE_KEY, done)
+        prefs = state.prefs.model_copy(deep=True)
+        prefs.hunting.schedule = prefs.hunting.schedule.model_copy(update={"timezone": "America/Los_Angeles"})
+        await state.update_prefs(prefs)
+        doc, rev = await store.read_doc(SCHEDULE_KEY)
+        view = sched.view(doc, rev, state.prefs, now=at("2026-12-16T07:00:00"), auth_enabled=False)
+        # Los Angeles' 2026-12-16 already holds the UTC run's record: it never runs again.
+        assert view.next_fire is not None and view.next_fire.fire_date == "2026-12-17"
+        assert view.next_fire.at == "2026-12-17T14:00:00.000Z"
+        skipped = await sched.tick(state, at("2026-12-16T14:00:30"))
+        assert skipped.claimed is None
+        claimed = await sched.tick(state, at("2026-12-17T14:00:30"))
+        assert claimed.claimed == view.next_fire.fire_date
+        await state.shutdown()
+
+    run(go())
+
+
+def test_a_zone_moved_west_names_the_hours_it_leaves_unreviewed(run: Any) -> None:
+    async def go() -> None:
+        state = await make_state(zone="UTC")
+        await enable(state, at("2026-12-15T05:00:00"))
+        await sched.tick(state, at("2026-12-16T06:00:30"))
+        doc = await schedule(state)
+        after = state.prefs.model_copy(deep=True)
+        after.hunting.schedule = after.hunting.schedule.model_copy(update={"timezone": "America/Los_Angeles"})
+        gap = sched.zone_change_gap(state.prefs, after, doc, now=at("2026-12-16T07:00:00"))
+        # The UTC runs reviewed up to 2026-12-16 00:00 UTC; Los Angeles' next run starts at 08:00 UTC.
+        assert gap == (at("2026-12-16T00:00:00"), at("2026-12-16T08:00:00"))
+        east = state.prefs.model_copy(deep=True)
+        east.hunting.schedule = east.hunting.schedule.model_copy(update={"timezone": "Asia/Tokyo"})
+        assert sched.zone_change_gap(state.prefs, east, doc, now=at("2026-12-16T07:00:00")) is None
+        assert sched.zone_change_gap(state.prefs, state.prefs, doc, now=at("2026-12-16T07:00:00")) is None
+        await state.shutdown()
+
+    run(go())

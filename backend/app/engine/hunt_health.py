@@ -21,6 +21,7 @@ from .hunt_schedule import (
     next_fire,
     now_utc,
     parse_iso,
+    recorded_dates,
     schedule_zone,
     with_defaults,
 )
@@ -68,7 +69,8 @@ async def health_row(state: Any, loop: dict[str, Any], *, gated: bool) -> dict[s
         error = failure_sentence(str(failures[-1].get("reason") or ""))
     fire = None
     if schedule_state == "on" and gate is None:
-        fire = next_fire(prefs, now=now_utc(), enabled_at=parse_iso(doc.get("enabled_at")))
+        fire = next_fire(prefs, now=now_utc(), enabled_at=parse_iso(doc.get("enabled_at")),
+                         recorded=recorded_dates(doc))
     running = bool(getattr(state, "_scheduler_running", False))
     return {
         "enabled": schedule_state in ("on", "paused"),

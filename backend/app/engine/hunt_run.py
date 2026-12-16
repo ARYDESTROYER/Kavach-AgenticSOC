@@ -135,6 +135,11 @@ class _Superseded(Exception):
     """The schedule no longer names this run (a newer run, or a factory reset)."""
 
 
+class _TurnedOff(Exception):
+    """A scheduled run whose schedule was turned off, paused or re-enabled (a new generation)
+    after its claim: it reads nothing more and ends ``failed (cancelled)`` (HUNT-D4)."""
+
+
 class _TimeLimit(Exception):
     """The run reached ``max_minutes_per_run``."""
 
@@ -178,8 +183,8 @@ async def start_manual(state: Any, *, actor: str, generation: str, context: Any,
         if doc.get("active_run"):
             return ManualRunRefused(409, "hunt_running", RUNNING)
         if sched.manual_runs_today(doc, now) >= limit:
-            fire = sched.next_fire(prefs, now=now, enabled_at=sched.parse_iso(doc.get("enabled_at"))) \
-                if doc.get("state") == "on" else None
+            fire = sched.next_fire(prefs, now=now, enabled_at=sched.parse_iso(doc.get("enabled_at")),
+                                   recorded=sched.recorded_dates(doc)) if doc.get("state") == "on" else None
             if fire is not None:
                 return ManualRunRefused(429, "hunt_runs_exhausted", EXHAUSTED_ON.format(
                     n=limit, time=fire.local[-5:], zone=fire.zone))
@@ -1383,6 +1388,10 @@ async def run_job(runner: Any, job: Any, token: str) -> None:
     except _Superseded:
         await _finish_job(runner, job, token, JobStatus.FAILED, code="hunt_superseded")
         return
+    except _TurnedOff:
+        await _end(runner, job, token, params, run, state_name="failed", code="cancelled",
+                   job_status=JobStatus.CANCELLED)
+        return
     except JobCancelled:
         await _end(runner, job, token, params, run, state_name="failed", code="cancelled",
                    job_status=JobStatus.CANCELLED)
@@ -1435,6 +1444,7 @@ async def _prepare(runner: Any, job: Any, token: str, params: HuntRunParams) -> 
     active = doc.get("active_run") if isinstance(doc.get("active_run"), dict) else None
     if active is None or active.get("run_id") != params.run_id:
         raise _Superseded()
+    _check_schedule_on(doc, params)
     tz, _name = sched.schedule_zone(state.prefs)
     try:
         from zoneinfo import ZoneInfo
@@ -1445,7 +1455,8 @@ async def _prepare(runner: Any, job: Any, token: str, params: HuntRunParams) -> 
     started = sched.parse_iso(active.get("started_at")) or datetime.now(timezone.utc)
     if job.started_at:
         started = sched.parse_iso(job.started_at) or started
-    run = Run(state=state, runner=runner, job=job, token=token, params=params, plan=state.prefs.hunting, store=store,
+    run = Run(state=state, runner=runner, job=job, token=token, params=params,
+              plan=run_plan(state.prefs.hunting, job.item_states), store=store,
               principal=str(job.actor or ""), salt=str(doc.get("salt") or ""), started_at=started,
               window_from_ms=_ms(params.window_from), window_to_ms=_ms(params.window_to), zone=tz,
               zone_name=params.zone or "UTC", reads_cap=int(state.prefs.hunting.max_reads_per_run))
@@ -1453,6 +1464,54 @@ async def _prepare(runner: Any, job: Any, token: str, params: HuntRunParams) -> 
     existing = await store.read_report(params.run_id)
     run.core, run.detail = (dict(existing[0]), dict(existing[1])) if existing else ({}, {})
     return run
+
+
+def _check_schedule_on(doc: Mapping[str, Any], params: HuntRunParams) -> None:
+    """A scheduled run reads only while its schedule is ``on`` in the generation that claimed
+    it (HUNT-D4): turned off, paused or re-enabled since, it stops (``_TurnedOff``)."""
+    if params.kind != "scheduled":
+        return
+    if doc.get("state") != "on" or int(doc.get("generation") or 0) != int(params.generation):
+        raise _TurnedOff()
+
+
+#: The slot switch of each slot item (``library_1`` and ``library_2`` read ``slots.library``).
+_ITEM_SWITCH: dict[str, str] = {"indicators": "indicators", "first_seen": "first_seen", "rare": "rare",
+                                "random": "random_review", "lead_triage": "lead_triage"}
+
+
+def run_plan(plan: Any, items: Mapping[str, Any]) -> Any:
+    """The plan a run works to: the plan at run time (HUNT SPEC 5.2 step 2) with every slot its
+    job does not hold turned off, so the read plan, the reservations and the slots that run
+    agree. A slot turned off after the job was created reads "Not run: off"; one turned on
+    after it waits for the next run."""
+    held = set(items)
+    slots = plan.slots
+    update: dict[str, Any] = {key: bool(getattr(slots, key)) and item in held for item, key in _ITEM_SWITCH.items()}
+    update["library"] = min(int(slots.library), sum(1 for item in ("library_1", "library_2") if item in held))
+    return plan.model_copy(update={"slots": slots.model_copy(update=update)})
+
+
+def _slot_on(plan: Any, item: str) -> bool:
+    """Whether ``item`` runs under ``plan`` (:func:`run_plan`)."""
+    if item == "library_1":
+        return int(plan.slots.library) >= 1
+    if item == "library_2":
+        return int(plan.slots.library) >= 2
+    key = _ITEM_SWITCH.get(item)
+    return bool(getattr(plan.slots, key)) if key else False
+
+
+async def _named(run: Run) -> bool:
+    """Whether the schedule still names this run (``active_run``): a reset or a newer run
+    that cleared it means the run writes no report, no index row and no notice (HUNT SPEC
+    4.8). A schedule that cannot be read counts as not named."""
+    try:
+        raw, _rev = await run.store.read_doc(SCHEDULE_KEY)
+    except HuntStoreUnavailable:
+        return False
+    active = raw.get("active_run") if isinstance(raw, dict) else None
+    return bool(raw) and isinstance(active, dict) and active.get("run_id") == run.run_id
 
 
 async def _mark_running(run: Run) -> None:
@@ -1549,7 +1608,10 @@ async def _run_items(run: Run) -> None:
             error: str | None = None
             try:
                 run.check_time()
-                if item == "indicators":
+                if not _slot_on(run.plan, item):
+                    # Turned off since the job was created: the plan at run time wins.
+                    slot.outcome, slot.not_run_reason = "not_run", "off"
+                elif item == "indicators":
                     await slot_indicators(run, slot)
                 elif item == "first_seen":
                     await slot_first_seen(run, slot)
@@ -1587,7 +1649,8 @@ async def _run_items(run: Run) -> None:
             run.core["leads"] = _provisional_leads(run, _pending(run))
             _put_slot(run, slot)
             _sync_counts(run)
-            await _save(run)
+            if await _named(run):
+                await _save(run)
             await _slot_row(run, slot)
             await _note_progress(run, index + 1, total)
             _publish_run(run.state, {"run_id": run.run_id, "state": "running", "kind": run.params.kind,
@@ -1622,6 +1685,7 @@ async def _boundary(run: Run) -> None:
     active = raw.get("active_run") if isinstance(raw, dict) else None
     if not raw or not isinstance(active, dict) or active.get("run_id") != run.run_id:
         raise _Superseded()
+    _check_schedule_on(sched.with_defaults(raw), run.params)
     rbac = getattr(getattr(run.state, "prefs", None), "rbac", None)
     if not bool(getattr(rbac, "enabled", False)):
         check = await sched.owner_check(run.state, run.job.actor, run.job.actor_generation,
@@ -1655,13 +1719,17 @@ async def _time_limit_rest(run: Run, rest: Sequence[str]) -> None:
         _put_slot(run, slot)
         await run.runner.store.complete_item(run.job.job_id, run.token, item)
     _sync_counts(run)
-    await _save(run)
+    if await _named(run):
+        await _save(run)
 
 
 # --------------------------------------------------------------------------- #
 # Finalize (HUNT SPEC 5.2 step 4)
 # --------------------------------------------------------------------------- #
 async def finalize(run: Run) -> None:
+    if not await _named(run):
+        # Reset or replaced since the last slot: no report, lead rows, index or metrics.
+        raise _Superseded()
     now = datetime.now(timezone.utc)
     findings = _pending(run)
     leads = sc.cap_run(sc.merge(findings), run.seed)
@@ -1920,7 +1988,7 @@ async def _end(runner: Any, job: Any, token: str, params: HuntRunParams, run: Ru
     code, the day record and ``active_run`` are ended, the job finishes."""
     state = runner.state
     problems = 0
-    if run is not None and run.core:
+    if run is not None and run.core and await _named(run):
         run.core["state"], run.core["failure_code"] = state_name, code
         run.core["finished_at"] = _iso(datetime.now(timezone.utc))
         findings = _pending(run)

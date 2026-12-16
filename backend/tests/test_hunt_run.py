@@ -345,3 +345,112 @@ def test_a_run_sends_one_report_notice_and_no_generic_job_row(run) -> None:
         assert line is not None and line["run_id"] == run_id and line["state"] == "succeeded"
 
     run(go())
+
+
+# --------------------------------------------------------------------------- #
+# HUNT part 2 review fixes (HUNT2-R1, R6, R7)
+# --------------------------------------------------------------------------- #
+def _count_reads(stack: Any) -> list[str]:
+    """Spy on every corpus client's log searches: the source of each read sent."""
+    sent: list[str] = []
+    for sid, client in stack.clients.items():
+        real = client.search_logs
+
+        async def spy(pattern: Any, body: Any, _real: Any = real, _sid: str = sid, **kw: Any) -> Any:
+            sent.append(_sid)
+            return await _real(pattern, body, **kw)
+
+        client.search_logs = spy
+    return sent
+
+
+def test_a_claimed_run_reads_nothing_once_the_schedule_is_off(run) -> None:
+    async def go() -> None:
+        state, stack = await make_state(0)
+        job, token, run_id = await _claimed_job(state)
+        sent = _count_reads(stack)
+        store = hunt_store_for(state.kv)
+        # Turned off by a write that left the claim (another process, or a write before the fix).
+        await store.mutate(SCHEDULE_KEY, lambda p, r: {**sched.with_defaults(p), "state": "off"})
+        result = await sched.tick(state, now=day0() + timedelta(hours=6, minutes=3))
+        assert result.submitted is None
+        await state.job_runner._execute(job, token)  # noqa: SLF001
+        assert sent == []
+        assert [r for r in await audit_rows(state, action_type="es_query")] == []
+        final = await state.jobs.get(job.job_id)
+        assert final.status == JobStatus.CANCELLED
+        doc = await _schedule(state)
+        assert doc["active_run"] is None
+        day = sched.day_record(doc, day0().date().isoformat())
+        assert (day["state"], day["reason"]) == ("failed", "cancelled")
+        assert await store.read_report(run_id) is None
+
+    run(go())
+
+
+def test_a_run_stops_at_its_next_boundary_once_the_review_is_re_enabled(run, monkeypatch) -> None:
+    async def go() -> None:
+        state, stack = await make_state(0)
+        job, token, run_id = await _claimed_job(state)
+        real = hr.slot_indicators
+
+        async def then_re_enable(run_: Any, slot: Any) -> None:
+            await real(run_, slot)
+            await enable(state, day0() + timedelta(hours=6, minutes=2))
+
+        monkeypatch.setattr(hr, "slot_indicators", then_re_enable)
+        sent = _count_reads(stack)
+        await state.job_runner._execute(job, token)  # noqa: SLF001
+        rep = await report(state, run_id)
+        assert (rep["state"], rep["failure_code"]) == ("failed", "cancelled")
+        assert [s["slot"] for s in rep["slots"]] == [1]
+        assert set(rep["reads"]["by_slot"]) <= {"1"} and len(sent) == rep["reads"]["by_source"].get(
+            "corpus-siem", 0) + rep["reads"]["by_source"].get("corpus-edr", 0)
+        final = await state.jobs.get(job.job_id)
+        assert final.status == JobStatus.CANCELLED
+        assert (await _schedule(state))["active_run"] is None
+
+    run(go())
+
+
+def test_a_slot_turned_off_after_the_job_was_created_reads_not_run_off(run) -> None:
+    async def go() -> None:
+        state, _stack = await make_state(0)
+        job, token, run_id = await _claimed_job(state)
+        assert "rare" in job.item_states
+        prefs = state.prefs.model_copy(deep=True)
+        prefs.hunting.slots = prefs.hunting.slots.model_copy(update={"rare": False})
+        await state.update_prefs(prefs)
+        await state.job_runner._execute(job, token)  # noqa: SLF001
+        rep = await report(state, run_id)
+        rare = next(s for s in rep["slots"] if s["slot"] == 3)
+        assert (rare["outcome"], rare["not_run_reason"], rare["reads"]) == ("not_run", "off", 0)
+        assert "3" not in rep["reads"]["by_slot"]
+        # The read plan the run recorded reserves nothing for the slot it did not run.
+        assert "rare" not in rep["plan"]["reserved"] or rep["plan"]["reserved"]["rare"] == 0
+
+    run(go())
+
+
+def test_a_cases_reset_during_a_run_leaves_no_report(run, monkeypatch) -> None:
+    async def go() -> None:
+        from app.engine.reset import reset_service
+
+        state, _stack = await make_state(0)
+        job, token, run_id = await _claimed_job(state)
+        store = hunt_store_for(state.kv)
+        real = hr.slot_first_seen
+
+        async def reset_during(run_: Any, slot: Any) -> None:
+            await real(run_, slot)
+            await reset_service(state, "cases")
+            assert await store.read_report(run_id) is None
+
+        monkeypatch.setattr(hr, "slot_first_seen", reset_during)
+        await state.job_runner._execute(job, token)  # noqa: SLF001
+        assert await store.read_report(run_id) is None
+        assert (await store.read("index")).get("rows") in (None, [])
+        final = await state.jobs.get(job.job_id)
+        assert final.status in (JobStatus.CANCELLED, JobStatus.FAILED)
+
+    run(go())
