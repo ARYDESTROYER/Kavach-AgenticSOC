@@ -14510,6 +14510,7 @@ _INTENT_TITLES: dict[str, str] = {
     "entity_logs": "Entity log investigation", "entity_touch": "What an entity touched",
     # Round 20 (HUNT SPEC 4.10.4).
     "hunt_run": "Hypothesis hunt", "hunt_rare": "Rare process names", "hunt_library": "Hunt library",
+    "daily_review": "Daily event review",
 }
 #: The intents only an earlier answer leads to (a re-run, a view change, a step of an
 #: earlier answer) or no question at all: they never title a conversation.

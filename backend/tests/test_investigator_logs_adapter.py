@@ -669,11 +669,15 @@ def test_the_lead_mode_call_as_the_contract_writes_it_needs_no_window() -> None:
 
 
 # -- HUNT-D27: one line in ADAPTER_PASSTHROUGH_KEYS admits and forwards a filter -- #
-def test_where_is_refused_until_it_joins_the_passthrough_keys() -> None:
-    assert "where" not in IL.ADAPTER_PASSTHROUGH_KEYS
-    problem = IL.LogAccessRun.check_keys("search_logs", {"where": 'event.outcome:"failure"'})
-    assert problem is not None and problem.startswith("Invalid input: search_logs does not take where.")
-    assert "where" not in IL._schema("search_logs")["properties"]
+def test_where_has_joined_the_passthrough_keys() -> None:
+    # HUNT part 2 added ``where`` (the filter grammar) to search_logs and log_stats through
+    # the one ADAPTER_PASSTHROUGH_KEYS line; the other tools still refuse it.
+    assert "where" in IL.ADAPTER_PASSTHROUGH_KEYS
+    for name in ("search_logs", "log_stats"):
+        assert IL.LogAccessRun.check_keys(name, {"where": 'event.outcome:"failure"'}) is None
+        assert IL._schema(name)["properties"]["where"] == {"type": "string", "maxLength": 2048}
+    problem = IL.LogAccessRun.check_keys("investigate_entity", {"value": "x", "where": 'event.outcome:"failure"'})
+    assert problem is not None and "does not take where" in problem
 
 
 async def test_a_filter_added_to_the_passthrough_keys_is_admitted_and_forwarded(monkeypatch) -> None:
