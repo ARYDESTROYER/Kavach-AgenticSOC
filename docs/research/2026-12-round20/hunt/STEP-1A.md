@@ -47,7 +47,11 @@ strict fake (HUNT-10), the use-case catalogue (HUNT-01) and the evaluation corpu
   `sort_names(sort)`, `RowMeta(index, id, score, seq_no)`.
 - Semantics fixed here: `random_score` is the first 8 bytes of
   SHA-256(`seed:index:seq_no`) over 2^64 (`field` `_seq_no` by default; `_id` or another
-  field reads that value); `_seq_no` is the document's position in its index in
+  field reads that value); with `boost_mode` `replace` that value is the score, with
+  `multiply` (Elasticsearch's default) it is multiplied by the inner query's score, which
+  is 0 for a `bool` holding only `filter` or `must_not` clauses, 1 for an empty `bool`,
+  a `must` or `should` clause or any other clause, so `multiply` over a filter window
+  gives every document 0 as a real cluster does; `_seq_no` is the document's position in its index in
   insertion order (`load_corpus` loads in `(index, @timestamp, id)` order); with a
   `function_score` and no sort, hits come by score, ties by index and `_seq_no`;
   `random_sampler` keeps a document when SHA-256(`sampler:seed:index:id`) falls under the
@@ -55,7 +59,9 @@ strict fake (HUNT-10), the use-case catalogue (HUNT-01) and the evaluation corpu
   sub-aggregation count (bucket `doc_count`, `sum_other_doc_count`, a `value_count`) is
   scaled by 1/probability; `now` date math is `now`, then any `+N`/`-N` of s, m, h or d,
   then an optional `/s`, `/m`, `/h` or `/d`, rounded as Elasticsearch rounds per
-  operator (gte and lt down, gt and lte to the unit's last millisecond), in UTC.
+  operator (gte and lt down, gt and lte to the unit's last millisecond), in UTC; a
+  `match` written in its long form (`{field: {query: ...}}`) reads its `query`, as
+  `match_phrase` does.
 
 ### The catalogue (`app.hunts.catalog`)
 
@@ -195,8 +201,15 @@ against 5 minutes. The seed counts stay 5 and 50.
    `query_string` in its simple `field:value AND ...` form). The real connector sends
    them (`fetch_by_keys`, the entity clauses, the free-text filter), and LOGS' lane runs
    on strict fakes. Anything else raises. Strict mode also refuses unknown top-level
-   body keys, a non-list `bool` clause, a `query_string` with OR, NOT, brackets, quotes
-   or patterns, `extended_bounds`, `terms` `missing` and a pattern `include`.
+   body keys, a non-list `bool` clause, `extended_bounds`, `terms` `missing`, a pattern
+   `include`, and every form the fake would read differently from Elasticsearch: a
+   `query_string` that is not `field:value` clauses joined by an explicit upper-case
+   `AND` (bare spaces, which Elasticsearch joins with OR; a lower-case `and`, which it
+   reads as a word; a bare word, which it searches in every field; an empty query; OR,
+   NOT, brackets, quotes, patterns, `/` and the other reserved characters), and a
+   `time_zone` other than UTC beside a `fixed_interval` (Elasticsearch rounds a fixed
+   interval in local time; the fake's widths are UTC arithmetic), in a `date_histogram`
+   aggregation and in a composite `date_histogram` source alike.
 2. **The lenient default answers the new features too, except `sum`.** The Demo
    Elasticsearch source (lenient) is what the chat hunt tools and the Demo reports read
    (HUNT-D20, HUNT-D37), so `filter`, `top_hits`, `random_sampler`, `function_score`,
@@ -242,8 +255,24 @@ against 5 minutes. The seed counts stay 5 and 50.
 
 - **Item 4 (primitives, reader):** build every body for strict fakes and pin it with a
   test (`client.refusals == []`); send through LOGS' `_send_logs` only. Read `_seq_no`
-  for the draw (`random_score {seed, field: "_seq_no"}`). `inject_partial(when=...)` cuts
+  for the draw (`random_score {seed, field: "_seq_no"}`) and send `boost_mode:
+  "replace"` in every `function_score` with `random_score`: the `sample` window is a
+  filter, which scores 0, so the default `multiply` gives every document 0 on a real
+  cluster and in the fake alike, and the draw would not be random. `inject_partial(when=...)` cuts
   a chosen history request for the cut-read tests (9.1 item 17).
+- **Item 4 also builds `scripts/probe_hunt_sampling.py`** (SPEC 4.12.7, 7.1 and 9.4; not
+  built in items 1 to 3, because it should send the primitives' own bodies): a read-only
+  operator probe against a real Elasticsearch 8.19 cluster, on the pattern of
+  `scripts/probe_entity_fields.py` and `scripts/probe_log_explore.py`, with an offline
+  test of its argument handling and report. It covers the strict feature table, and in
+  particular `function_score` with `random_score` on `_seq_no` over a filter window
+  under both `boost_mode` `replace` (scores differ by seed) and `multiply` (every score
+  0), `top_hits` under `composite` sorted by `_score`, `_index` and `_id` composite
+  sources, the `filter` aggregation, `filters` with `cardinality`, `terms` with `include`
+  and ordered by `cardinality`, the `calendar_interval` hour histogram in a zone, the
+  history `filters` read and `random_sampler`, and reports any answer that differs from
+  the fake's documented semantics above, since it is the only check that can find a
+  fidelity gap the strict fake hides.
 - **Item 5 (library):** reuse `catalog.query_problems`, `grammar_problems` and
   `entity_problems` for the hunt files; pass the loaded library ids to
   `load_catalog(known_hunts=...)`; `LIBRARY_PAIRS` must keep covering the six ids.
