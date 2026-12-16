@@ -39,6 +39,20 @@ The part 2A routes answer the Demo set too: `schedule.json`, `reports.json`, `re
 `demo-write-put-schedule.json`, `demo-write-enable.json`, `demo-write-disable.json`,
 `demo-write-run-now.json`, `demo-write-purge.json`.
 
+**The library.** `GET /library` serves, for a caller with `sources:read`, each hunt's `readiness`
+(`[{source_id, ready, missing_fields}]` over the plan's selected sources, or every configured
+source, at most eight, while none is selected; `ready` is the run's own rule: a readable source
+that holds every field the hunt needs, a push source's fields matched when read) and `esql`
+(`{source_id: text}`, the hunt's ES|QL over each Elasticsearch source's event indices, at most
+4,000 characters). Without `sources:read` both are `null`. The Demo serves them for its
+Elasticsearch source (`library.json`, retaken after the review fixes).
+
+**Re-reads are audited in every sign-in mode.** `GET /reports/{run_id}/rows` and the download's
+event lines re-read each source with its `ES_QUERY` row (the person, or `analyst` with sign-in off,
+as actor; `tool_input` carries `run_id`, the lead id and the purpose) written before the read is
+sent; a read whose row cannot be written is not sent and its rows read `source_unavailable`. A
+report or rows read writes its coalesced `hunt.report_viewed` row with sign-in off too.
+
 **The lead's state in the report.** `GET /reports/{run_id}` now serves each lead's `state`,
 `grade`, `case_id` and `case_number` from its reviewed date's lead document, so the report and the
 Leads tab agree. A `hunt.lead` frame on the `hunts` topic carries `{lead_id, state, grade, case_id}`
@@ -92,7 +106,9 @@ forced manual run (`trigger: "manual"`, the case as `target_case_id`) and answer
    has at least four new sign-in pairs, so the host pair falls under the slot's cap of four. The two
    SPEC rules conflict; the test asserts every other pin for seven start weekdays and says why this
    one is left out. Raising the first-seen cap, or ranking host pairs of a host with no user in the
-   history first, would restore it; either is a scoring change for the orchestrator to decide.
+   history first, would restore it; either is a scoring change for the orchestrator to decide. The
+   part 2 review raised it again (HUNT2-R9); it stays open for that ruling, before part 3's
+   screenshots.
 2. **`where` takes one source.** The grammar compiles against one source's field capabilities, so a
    fan-out across sources, a push ring or a source without capabilities is refused with a sentence
    rather than silently matched in Python on some sources and natively on others.
@@ -105,6 +121,38 @@ forced manual run (`trigger: "manual"`, the case as `target_case_id`) and answer
    sample leads and a precision with its interval.
 6. **Investigate on a promoted lead** re-reads its members as the person to rebuild the cluster and
    keeps the open case's signature, so the forced run works the same case.
+
+## 5b. The part 2 review fixes (HUNT2-R1 to R8)
+
+- **A review turned off reads nothing more (R1, HUNT-D4).** `POST /schedule/disable`, and
+  `POST /schedule/enable` when it starts a new generation, end an unfinished scheduled run in the
+  same compare-and-set write (`hunt_schedule.end_scheduled_claim`): a claim with no job is cleared
+  and its day reads `failed (cancelled)` with its `hunt.day_failed` row; a claim with a job keeps
+  `active_run` and `stop_ended_claim` asks the job to stop (a queued job ends at once and its day is
+  ended; a running one stops at its next slot boundary and keeps what it read in a report that
+  reads `failed (cancelled)`). A claim records the `generation` that made it; the loop's repair
+  submits a claim only while the schedule is `on` in that generation (`claim_current`), else ends
+  it `failed (cancelled)`; the claim's write refuses a schedule whose generation moved since the
+  pass read it. A scheduled run checks `state == "on"` and its generation at start and at every
+  slot boundary and ends `failed (cancelled)`, job `cancelled`, when either moved.
+- **`catch_up_hours` 0 (R2).** Lateness is measured against `catch_up_window(prefs)`, the setting
+  but never less than two loop passes (120 seconds), so the first pass after the fire claims it and
+  a manual run whose job is being created is never cleared as stale.
+- **Next fire after a zone change (R5).** `next_fire(..., recorded=)` skips a fire date that
+  already holds a day record (a zone moved west can put the next local fire date on one), so
+  `GET /schedule`, the `hunt.schedule` frame, the health row and the Run now refusal advertise only
+  a run that will happen. `PUT /schedule` names the span a zone change leaves unreviewed while the
+  review is on (`zone_change_gap`) in its `hunt.schedule_changed` row (`tool_input.unreviewed_from`
+  and `unreviewed_to`, and the summary); nothing on the wire changed, so the Schedule tab may say
+  it later from that row.
+- **The plan at run time (R6).** The run works to `hunt_run.run_plan(plan, job items)`: a slot
+  turned off after the job was created reads "Not run: off" and reads nothing; one turned on after
+  it waits for the next run; the read plan and the reservations agree with what runs.
+- **No report after a reset (R7).** Every report write (each slot end, the time limit, finalize
+  and a stopped run's end) first checks that the schedule still names the run; a reset or factory
+  reset that cleared it leaves no report, index row, lead rows, metrics or notice behind.
+- **Notices with stored custom roles (R8).** The run and pause audiences resolve the stored
+  custom-roles document merged with the settings' roles, once per notice, as the owner check does.
 
 ## 6. Measured (SPEC 9.4, part 2; details in `MEASURE.md`)
 
