@@ -70,9 +70,11 @@ memory banner; `TLSOC_REDIS_URL` reaches the backend and is never printed; an op
 in the environment is left to the backend; an empty value in the environment or in
 `backend/.env` gives an empty address and the memory banner. One test pins the backend's
 reading: an empty address is no cache server, and the default is still the Compose address.
-Twelve tests: five fail without the fix, and the five empty-value tests fail against the fix's
-first version. `bash -n` passes; ShellCheck is not installed here and CI runs only `bash -n`
-on scripts.
+Twelve tests: eleven fail against the script before the fix (it printed no `Cache:` line, and
+with nothing set it passed no address, so the backend took the Compose one), and the five
+empty-value tests fail against the fix's first version; only the test of the backend's reading
+passes against both. `bash -n` passes; ShellCheck is not installed here and CI runs only
+`bash -n` on scripts.
 
 **Checked.** On the seeded Demo started by the fixed script: `GET /api/health/runtime` carries
 `cache_memory_only` ("No cache server is configured", a note) and no `cache_unreachable`, the
@@ -81,13 +83,34 @@ caches section is OK with `configured: false`, and the page reads Healthy with t
 and 390 wide, with the caches group in view: `health-after-*` under the same folder. The Caches
 row reads "This server's memory (no cache server configured)".
 
+**The screenshot pipeline's fresh scene too** (review REL2A-R1). The fresh scene starts its
+backend under uvicorn without `run-demo.sh`, with only the allowlisted environment, so it also
+took the Compose-only address, and part 2a plans a Help Center figure from that scene
+(`health-degraded`, REL SPEC section 5.2). `scripts/screenshots/take.py` now builds that
+backend's environment in one helper, `fresh_backend_env`, which sets `REDIS_URL` empty whatever
+the caller has set; `docs/development/screenshots.md` says so. The test
+`test_the_fresh_backend_has_no_cache_server` in `backend/tests/test_round20_rel_screenshots.py`
+pins the empty address, that no caller cache variable gets through, that the scene starts its
+backend with the helper, and that the backend reads the address as no cache server; it fails
+against the script before this change. Checked by starting the fresh scene's backend with the
+helper's environment, before setup: Health read Degraded with one check needing attention
+(state kept in memory) and the note "No cache server is configured", caches `configured:
+false`; the same backend without `REDIS_URL` read Degraded with two (and `cache_unreachable`
+"The cache server is not answering", `configured: true`, `connected: false`), which is what the
+review reproduced.
+
 **Figures it changes.** Every Health figure taken from a Demo the script starts:
 `health-light` and `health-dark` now read Healthy with three notes and Caches OK ("Memory only"),
 not Degraded with the cache server problem; `health-phone-light` likewise;
 `health-degraded-dark` (the Demo turned off on the in-memory store) loses its cache problem and
 reads Degraded with two checks needing attention (state kept in memory, investigations cannot
 call a model) and the cache note. `health-copy-dialog-light` changes in the summary's cache
-figures. No README, install or Help Center figure shows the cache.
+figures. Part 2a's `health-degraded` (the Help Center figure from the fresh scene after launch)
+depends on the fresh scene change: with setup finished and no provider key it should read as
+`health-degraded-dark` does (two checks, state kept in memory and investigations cannot call a
+model, and the cache note), not with a third about the cache server; the after-launch reading
+follows from the Health rules and was not captured here. No README or install figure shows
+the cache.
 
 ## 3. The Help Center draws the Console's self-hosted fonts
 
@@ -129,21 +152,29 @@ font Inter. Captures: `help-center-*` under the same folder.
 JetBrains Mono and headings in Inter instead of the fallback faces. A Console figure that shows
 no Help Center page does not change.
 
+## Review of these fixes
+
+- **REL2A-R1, fixed.** The screenshot pipeline's fresh scene still handed its backend the
+  Compose-only cache address, which part 2a's `health-degraded` figure would have shown. Fixed
+  in `scripts/screenshots/take.py` with a test (section 2, "The screenshot pipeline's fresh
+  scene too").
+- **REL2A-R2, fixed.** This record said five of the twelve cache tests fail without the fix;
+  eleven do (section 2, "Test"), confirmed by running the test file against the script before
+  the fix, against the fix's first version and against the branch head.
+
 ## Seen while fixing (for their owners)
 
 - **The Help Center's diagrams load Mermaid from unpkg.com.** Material for MkDocs fetches
   `https://unpkg.com/mermaid@11/dist/mermaid.min.js` on the three pages with a `mermaid` fence
-  (the home page, the release channels page and the ingestion architecture page), so an offline or air-gapped install shows the diagram's source,
-  and an online one asks a third-party script host. It is not a font, so it is outside this fix;
+  (the home page, the release channels page and the ingestion architecture page), so an
+  offline or air-gapped install shows the diagram's source, and an online one asks a
+  third-party script host. It is not a font, so it is outside this fix;
   the font check lists it without failing.
 - **The Console build warns about an ambiguous class.** `npm run build` prints Tailwind's
   "The class `motion-safe:delay-[350ms]` is ambiguous" for
   `webui/src/soc/chat/workspace/ChatWorkspace.tsx` (CHATUI): the arbitrary delay matches both
   the transition and the animation delay utilities. The build still passes; CHATUI or the
   integration can name the one it means.
-- **The screenshot pipeline's fresh scene** starts its backend without `run-demo.sh`, so it still
-  gets the Compose-only cache address. No fresh figure shows the Health page or the cache today;
-  a future one would want `REDIS_URL` set empty in that scene's environment.
 
 ## Records for part 2a
 
@@ -169,8 +200,10 @@ For the HEALTH release figures (HEALTH `AS-BUILT.md`, "Screenshots"), once retak
 texts of `health-light`, `health-dark` and `health-phone-light` read Healthy with three notes
 (state kept in memory, Demo mode is on, no cache server is configured) and Caches OK, not
 Degraded with the cache server problem; `health-degraded-dark` reads Degraded with two checks
-needing attention (state kept in memory, investigations cannot call a model). The fixer's
-request to add a strip-tile hover limitation is unaffected.
+needing attention (state kept in memory, investigations cannot call a model). Part 2a's new
+Help Center figure `health-degraded` (the fresh scene after launch) should read the same: two
+checks needing attention and the note that no cache server is configured, never a cache server
+that is not answering. The fixer's request to add a strip-tile hover limitation is unaffected.
 
 For known limitations, if the owner does not fix it before the freeze: "The Help Center's
 diagrams load their renderer from a public script host, so an offline install shows each
