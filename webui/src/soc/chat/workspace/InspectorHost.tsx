@@ -17,9 +17,15 @@
  */
 import * as React from 'react';
 
-import { StepInspector, type StepInspectorProps } from '../message/StepInspector';
+import type { StepInspectorProps } from '../message/StepInspector';
 import type { RunLogStep } from '../message/RunLog';
 import { C_MIN, RAIL_TOTAL, STRIP_TOTAL, type RailMode } from './useChatGeometry';
+
+/**
+ * The inspector's own chunk: it loads on the first Inspect, never with the page (the
+ * route stays inside its size budget, SPEC 9.4 M9). `Message`'s per-turn sheet uses it too.
+ */
+export const LazyStepInspector = React.lazy(() => import('../message/StepInspector').then((m) => ({ default: m.StepInspector })));
 
 /** The inspector's `record` width (35rem). */
 export const INSPECTOR_WIDTH_PX = 560;
@@ -107,19 +113,21 @@ export function InspectorHost({ beside, busy, conversationKey, children }: Inspe
     <InspectorContext.Provider value={value}>
       {children}
       {record ? (
-        <StepInspector
-          host={{ beside }}
-          step={record.step}
-          open={open}
-          conversationId={record.conversationId}
-          messageId={record.messageId}
-          onOpenChange={setOpen}
-          returnFocus={returnFocus}
-          onAsk={record.onAsk}
-          busy={busy}
-          question={record.question}
-          questionRecency={record.questionRecency}
-        />
+        <React.Suspense fallback={null}>
+          <LazyStepInspector
+            host={{ beside }}
+            step={record.step}
+            open={open}
+            conversationId={record.conversationId}
+            messageId={record.messageId}
+            onOpenChange={setOpen}
+            returnFocus={returnFocus}
+            onAsk={record.onAsk}
+            busy={busy}
+            question={record.question}
+            questionRecency={record.questionRecency}
+          />
+        </React.Suspense>
       ) : null}
     </InspectorContext.Provider>
   );

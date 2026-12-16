@@ -67,7 +67,7 @@ import type { ChatAssistantItem, ChatEngine, ChatTranscriptItem, ChatUserItem } 
 import { LoadingState } from '@/design-system/loading';
 import { CHAT_COL, CONTENT_COL, LANE_EXCHANGE, LANE_GRID, LANE_SUBGRID } from './lane';
 import { Message, type MessageEngine, type MessageReportBinding } from './Message';
-import { answerRecencies } from './StepInspector';
+import { answerRecencies } from './answer-recency';
 import { UserTurn } from './UserTurn';
 
 /** Distance from the bottom that still counts as "following the latest" (SPEC §10.3). */

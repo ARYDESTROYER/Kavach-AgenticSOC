@@ -1,5 +1,5 @@
 /**
- * UserTurn — the operator's message: a compact, muted, right-aligned bubble with a hidden
+ * UserTurn: the operator's message: a compact, muted, right-aligned bubble with a hidden
  * `<h3>` for heading navigation (chat revamp SPEC §10.1a, §10.3).
  *
  * Round 20 (CHATUI D2, 6.5): the bubble is a box in the one column, its right edge on the

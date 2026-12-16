@@ -82,8 +82,7 @@ import {
 } from './RunLog';
 import { ReportSaveErrorLine, SavedReportLine } from './SavedReportLine';
 import { SourcesDisclosure, sourceEntryId } from './SourcesDisclosure';
-import { StepInspector } from './StepInspector';
-import { useInspectorHost } from '../workspace/InspectorHost';
+import { LazyStepInspector, useInspectorHost } from '../workspace/InspectorHost';
 import { COPY_LAST_ANSWER_KEYS, useCopyLastAnswer } from './useCopyLastAnswer';
 import { ZeroResultChips, useZeroResultChips } from './ZeroResultChips';
 import { chipsNotInFollowUps } from './zero-suggestions';
@@ -874,18 +873,20 @@ function MessageView({
       ) : null}
 
       {inspected && !inspectorHost ? (
-        <StepInspector
-          step={inspected}
-          open={inspectOpen}
-          conversationId={savedAnswer ? conversationId : null}
-          messageId={savedAnswer ? persistedMessageId : null}
-          onOpenChange={setInspectOpen}
-          returnFocus={() => inspectOpener.current}
-          onAsk={(text, origin) => ask(text, origin)}
-          busy={busy}
-          question={question}
-          questionRecency={questionRecency}
-        />
+        <React.Suspense fallback={null}>
+          <LazyStepInspector
+            step={inspected}
+            open={inspectOpen}
+            conversationId={savedAnswer ? conversationId : null}
+            messageId={savedAnswer ? persistedMessageId : null}
+            onOpenChange={setInspectOpen}
+            returnFocus={() => inspectOpener.current}
+            onAsk={(text, origin) => ask(text, origin)}
+            busy={busy}
+            question={question}
+            questionRecency={questionRecency}
+          />
+        </React.Suspense>
       ) : null}
 
       {canAddToCase && addCaseMounted && response ? (

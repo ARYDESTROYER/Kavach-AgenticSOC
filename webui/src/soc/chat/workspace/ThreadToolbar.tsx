@@ -1,5 +1,5 @@
 /**
- * ThreadToolbar — the conversation zone's single band (chat revamp SPEC §10.1a).
+ * ThreadToolbar: the conversation zone's single band (chat revamp SPEC §10.1a).
  *
  * Round 20 (CHATUI D11, D35, 6.11): a quiet 48px band, the title at 14px semibold on the
  * conversation's start edge (`pl-5`, like every Console page header; chrome, not content,
