@@ -468,6 +468,9 @@ Before promoting `Testing` to Stable:
    upload, overwrite, or publication.
 9. Verify `/api/health/build-info`, image metadata, the native Pages deployment, and
    the 0.2 Stable docs selector and aliases.
+10. Retake every documentation screenshot from the candidate with the screenshot pipeline
+    and commit the images and the run report; see
+    [Documentation screenshots](screenshots.md).
 
 See [Development](index.md), [Compatibility](../reference/compatibility.md), and
 [Release channels](../releases/channels.md).

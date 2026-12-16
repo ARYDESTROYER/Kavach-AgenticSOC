@@ -25,7 +25,7 @@ Read the [Agentic SOC 0.2.1 release record](0.2.1.md).
 
 What changed in this version, newest first.
 
-### Not yet released
+### 14 December 2026
 
 Event logs, a Logs explorer, a page for each source and trial telemetry.
 
@@ -113,7 +113,7 @@ Event logs, a Logs explorer, a page for each source and trial telemetry.
     - A case's status and severity read the same on every page, and the Audit log, the Team person sheet and the trial case inspector open beside the page in one inspector style.
     - Approvals shows its count on the navigation rail, the release badge is calmer with its notices in its popover, and interface copy uses British spelling.
 
-### Not yet released
+### 9 December 2026
 
 Investigate your logs from chat and a visual case Summary.
 
@@ -161,7 +161,7 @@ Investigate your logs from chat and a visual case Summary.
     - Checkboxes in tables and the case queue are easier to hit, and links in panel headers share one style.
     - The demo sign-in hint says **Use these**.
 
-### Not yet released
+### 3 December 2026
 
 Runbook trials and the sign-in code step.
 

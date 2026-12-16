@@ -69,7 +69,7 @@ yet. It works only while no account exists and setup is not complete: the moment
 first administrator exists, it locks itself.
 
 <figure markdown="span">
-[![First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](../assets/screenshots/install-01-create-admin.webp) ](../assets/screenshots/install-01-create-admin.webp)
+[![First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with numbered callouts on the admin username soc-admin, the display name SOC Administrator, the masked password rated Strong, the masked confirm password and the Create admin and sign in button below them.](../assets/screenshots/install-01-create-admin.webp) ](../assets/screenshots/install-01-create-admin.webp)
 <figcaption>Create your admin account, on a fresh install.</figcaption>
 </figure>
 
@@ -94,7 +94,7 @@ account. Select **Turn on two-factor** to enroll an authenticator app now, or
 **Settings → Account → Security & two-factor**.
 
 <figure markdown="span">
-[![Secure your account screen on the white sign-in panel offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](../assets/screenshots/install-01b-secure-account.webp) ](../assets/screenshots/install-01b-secure-account.webp)
+[![Secure your account screen on the white sign-in panel offering an optional second factor, with a Turn on two-factor button and, at the foot of the panel, a Skip for now and continue button.](../assets/screenshots/install-01b-secure-account.webp) ](../assets/screenshots/install-01b-secure-account.webp)
 <figcaption>The optional second-factor offer after the account is created.</figcaption>
 </figure>
 
@@ -106,7 +106,7 @@ you it says "Welcome back". When single sign-on is set up, a **Sign in with** bu
 each provider follows Continue.
 
 <figure markdown="span">
-[![Sign-in screen titled Sign in to Agentic SOC on a white panel framed by soft grey tiles, with the username soc-admin entered and the dark teal Continue button.](../assets/screenshots/install-02a-sign-in-username.webp) ](../assets/screenshots/install-02a-sign-in-username.webp)
+[![Sign-in screen titled Sign in to Agentic SOC on a white panel framed by soft grey tiles, with numbered callouts on the username field, soc-admin entered, and the dark teal Continue button.](../assets/screenshots/install-02a-sign-in-username.webp) ](../assets/screenshots/install-02a-sign-in-username.webp)
 <figcaption>Sign-in, step 1: the username.</figcaption>
 </figure>
 
@@ -160,7 +160,7 @@ it again from **Communication → What's new**, and **Show What's new after upda
 **Settings → Account → Appearance** turns it off.
 
 <figure markdown="span">
-[![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the dark teal Sign in button.](../assets/screenshots/install-02-sign-in.webp) ](../assets/screenshots/install-02-sign-in.webp)
+[![Sign-in password step for soc-admin with numbered callouts on the masked password field, the Remember me checkbox and the dark teal Sign in button.](../assets/screenshots/install-02-sign-in.webp) ](../assets/screenshots/install-02-sign-in.webp)
 <figcaption>Sign-in, step 2: the password and Remember me.</figcaption>
 </figure>
 
@@ -191,7 +191,7 @@ Demo data and the mock runtime make the next two stages optional. Demo Mode is
 reversible and can be removed later.
 
 <figure markdown="span">
-[![Setup wizard first stage, How do you want to start, with two options: Live environment, selected, and Synthetic demo, plus a Continue button.](../assets/screenshots/install-03-setup-workspace.webp) ](../assets/screenshots/install-03-setup-workspace.webp)
+[![Setup wizard first stage, How do you want to start, with numbered callouts on its two options, Live environment, selected, and Synthetic demo, and on the Continue button.](../assets/screenshots/install-03-setup-workspace.webp) ](../assets/screenshots/install-03-setup-workspace.webp)
 <figcaption>Step 1 of 4: Workspace.</figcaption>
 </figure>
 
@@ -244,6 +244,21 @@ in one request.
 6. **Review and save.** The choices and the test result. **Save source** saves the source
    and its key in one audited request.
 
+<figure markdown="span">
+[![The Connect step for Elasticsearch / ELK, scrolled to its Connection section, with numbered callouts on the Elasticsearch URL https://elasticsearch:9200, the masked API key (read-only), the pasted CA certificate (PEM), the index pattern all-logs-* and the Test connection button.](../assets/screenshots/install-04b-connect.webp) ](../assets/screenshots/install-04b-connect.webp)
+<figcaption>Connect: the URL (badge 1), the read-only key (badge 2), a pasted private CA (badge 3), the index pattern to test (badge 4) and Test connection (badge 5).</figcaption>
+</figure>
+
+<figure markdown="span">
+[![The Test step after a run: the summary Works, with 3 warnings and its counts, 14 passed, 3 warnings, 1 not permitted and 3 info, above the Connection group, with numbered callouts on the summary, the URL check reading 'elasticsearch' resolves to 172.18.0.4; port 9200, and the Reach and TLS check naming the certificate issued by Example internal CA (documentation).](../assets/screenshots/install-04c-test.webp) ](../assets/screenshots/install-04c-test.webp)
+<figcaption>Test, taken against a test cluster: the summary (badge 1), the URL check (badge 2) and the TLS check (badge 3). The other checks and Continue with warnings follow below.</figcaption>
+</figure>
+
+<figure markdown="span">
+[![The Choose data step with Feed 1 for all-logs-*, numbered callouts on the Index pattern all-logs-*, which matches 21 open indices, the Check pattern button and the Role choice, where Events is selected and marked suggested because 0% of documents are event.kind: alert.](../assets/screenshots/install-04d-choose-data.webp) ](../assets/screenshots/install-04d-choose-data.webp)
+<figcaption>Choose data: the feed's pattern (badge 1), Check pattern (badge 2) and the role with the test's suggestion (badge 3).</figcaption>
+</figure>
+
 For a push receiver (Generic Webhook, Splunk HEC, syslog, a queue or an object store) the
 steps are Choose, Configure, Field mapping (optional), Review and save, then **Check
 delivery**: the receiver checks, **Send a test event**, **Listen for the next event** and a
@@ -255,16 +270,18 @@ Secret values are never returned to the Console. The source record stores only w
 secret field names are configured. If you move to another setup stage or close a re-run
 with an unsaved source, Agentic SOC asks before discarding it.
 
-The stage now lists the saved source (badge 1) with its **Primary** badge, its connector
-and mode (`Elasticsearch · Pull`), and **Edit** and **Remove**. Another pull source can
+The stage now lists the saved source (badge 1) with its **Primary** badge, its connector,
+mode and secrets (`Elasticsearch · Pull · 1 secret configured`), and **Edit** and **Remove**. Another pull source can
 be made primary with **Make primary**. Make primary appears only on a pull source. While
 Demo Mode is on, the list shows the Demo sources marked **Managed by Demo Mode**, with no
 actions. You can still add a real source: it is saved, and it appears in the list once
 Demo Mode is turned off. The footer button reads **Skip for now** until a source is
-enabled, and **Continue** (badge 2) afterwards.
+enabled, and **Continue** (badge 2) afterwards. Each stage has one primary action: while the
+**Add a source** flow is open, or the list is still empty and offers **Add your first
+source**, that is the stage's primary action and the footer button is a secondary one.
 
 <figure markdown="span">
-[![Setup wizard data sources list showing one enabled source, Production SIEM, marked Primary, and the Continue button.](../assets/screenshots/install-04d-source-saved.webp) ](../assets/screenshots/install-04d-source-saved.webp)
+[![The setup wizard's Data sources list after the save, reading 1 enabled, with numbered callouts on the source row, Production SIEM marked Primary with Elasticsearch, Pull and 1 secret configured, Edit and Remove, and on the Continue button.](../assets/screenshots/install-04f-source-saved.webp) ](../assets/screenshots/install-04f-source-saved.webp)
 <figcaption>One enabled source, ready to continue.</figcaption>
 </figure>
 
@@ -279,7 +296,7 @@ Continue, or a setup re-run's Close action. If the write fails, setup stays on t
 AI runtime stage so you can retry.
 
 <figure markdown="span">
-[![Setup wizard AI runtime stage with the amber notice No usable AI provider yet, which says you can continue without a key but new cases wait for a person as Needs human review, above empty OpenAI, Anthropic and Embedding API key fields marked not set, and a Skip for now button.](../assets/screenshots/install-05-setup-ai-runtime.webp) ](../assets/screenshots/install-05-setup-ai-runtime.webp)
+[![Setup wizard AI runtime stage with the amber notice No usable AI provider yet, which says you can continue without a key but new cases wait for a person as Needs human review, above empty OpenAI, Anthropic and Embedding API key fields marked not set, with numbered callouts on the OpenAI API key field and the Skip for now button.](../assets/screenshots/install-05-setup-ai-runtime.webp) ](../assets/screenshots/install-05-setup-ai-runtime.webp)
 <figcaption>Step 3 of 4: AI runtime, before any key is entered.</figcaption>
 </figure>
 
@@ -336,7 +353,7 @@ It distinguishes these outcomes instead of claiming every configuration is compl
   missing.
 
 <figure markdown="span">
-[![Review and launch stage reading Ready with limited capabilities: the workspace and one data source are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default, above the Launch Agentic SOC button.](../assets/screenshots/install-06-setup-review.webp) ](../assets/screenshots/install-06-setup-review.webp)
+[![Review and launch stage reading Ready with limited capabilities, with numbered callouts on the readiness rows (the workspace and one data source, Production SIEM, are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default) and on the Launch Agentic SOC button.](../assets/screenshots/install-06-setup-review.webp) ](../assets/screenshots/install-06-setup-review.webp)
 <figcaption>Step 4 of 4: Review & launch, with a source and no provider.</figcaption>
 </figure>
 
@@ -375,7 +392,7 @@ After launch the Console opens the **Cyber Defence Center**. Until cases arrive 
 **No triage activity yet**, with **Connect a source** and **Start live demo**.
 
 <figure markdown="span">
-[![Cyber Defence Center right after setup with the empty state No triage activity yet and the buttons Connect a source and Start live demo.](../assets/screenshots/install-07-after-launch.webp) ](../assets/screenshots/install-07-after-launch.webp)
+[![Cyber Defence Center right after setup with the empty state No triage activity yet and the buttons Connect a source and Start live demo, below a header whose health pill reads In-memory store.](../assets/screenshots/install-07-after-launch.webp) ](../assets/screenshots/install-07-after-launch.webp)
 <figcaption>The first screen after launch on a fresh live workspace.</figcaption>
 </figure>
 

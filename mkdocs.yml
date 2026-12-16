@@ -118,6 +118,8 @@ exclude_docs: |
   # of the bundled Help Center and so out of the Console image.
   assets/screenshots/audit-log.webp
   assets/screenshots/dashboards-library.webp
+  assets/screenshots/install-04a-choose-connector.webp
+  assets/screenshots/install-04e-review.webp
   assets/screenshots/runbooks.webp
   assets/screenshots/settings-models.webp
   assets/screenshots/users-add-user.webp
@@ -209,6 +211,7 @@ nav:
           - Extensions: development/extensions.md
           - Testing and contracts: development/testing.md
           - Replay harness: development/replay-harness.md
+          - Documentation screenshots: development/screenshots.md
   - Releases and versions:
       - What's new: releases/whats-new.md
       - Agentic SOC 0.2: releases/0.2.md
