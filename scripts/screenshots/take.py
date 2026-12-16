@@ -351,6 +351,21 @@ def child_env(environ: dict[str, str], extra: dict[str, str] | None = None) -> d
     return env
 
 
+def fresh_backend_env(environ: dict[str, str], *, jwt: str, stamp: dict[str, str], stub_port: int) -> dict[str, str]:
+    """The fresh scene's backend environment: sign-in on with no seeded account, the build
+    stamp, the host shim, and no cache server. The backend's default cache address names the
+    Compose service ``redis``, which this scene does not run, so without ``REDIS_URL`` set
+    empty Health would read a cache server that is not answering (HEALTH HX-11, the same fix
+    as ``run-demo.sh``); an empty address keeps the cache in the backend's memory, which
+    Health reads as "No cache server is configured"."""
+    return child_env(environ, {
+        "AUTH_ENABLED": "true", "AUTH_SEED_ADMIN": "false", "AUTH_JWT_SECRET": jwt,
+        "AUTH_COOKIE_SECURE": "false", "SECURITY_HEADERS_ENABLED": "true", "REDIS_URL": "", **stamp,
+        "AGENTIC_SOC_SHOT_HOSTS": f"{SHOWN_HOST}:{SHOWN_PORT}={SHOWN_ADDRESS}>127.0.0.1:{stub_port}",
+        "PYTHONPATH": str(HERE / "hosts_shim"), "PYTHONDONTWRITEBYTECODE": "1",
+    })
+
+
 def docs_toolchain_ready(root: Path = ROOT) -> bool:
     python = root / ".docs-venv" / "bin" / "python"
     if not python.exists():
@@ -985,12 +1000,7 @@ class Run:
             [sys.executable, "-m", "uvicorn", "app.main:app", "--app-dir", str(ROOT / "backend"), "--loop", "asyncio",
              "--host", "127.0.0.1", "--port", str(backend_port)],
             cwd=backend_cwd,
-            env=child_env(os.environ, {
-                "AUTH_ENABLED": "true", "AUTH_SEED_ADMIN": "false", "AUTH_JWT_SECRET": jwt,
-                "AUTH_COOKIE_SECURE": "false", "SECURITY_HEADERS_ENABLED": "true", **stamp,
-                "AGENTIC_SOC_SHOT_HOSTS": f"{SHOWN_HOST}:{SHOWN_PORT}={SHOWN_ADDRESS}>127.0.0.1:{stub_port}",
-                "PYTHONPATH": str(HERE / "hosts_shim"), "PYTHONDONTWRITEBYTECODE": "1",
-            }),
+            env=fresh_backend_env(os.environ, jwt=jwt, stamp=stamp, stub_port=stub_port),
             log=self.work / "backend-fresh.log",
         )
         wait_http(f"http://127.0.0.1:{backend_port}/api/health/live", alive=backend)
