@@ -57,13 +57,18 @@ logger = logging.getLogger("tlsoc.agents.chat_tools")
 
 # Display / prompt order (SPEC §5.3 table order). Unknown names follow, sorted.
 TOOL_ORDER: tuple[str, ...] = (
-    "search_logs", "log_stats", "investigate_entity", "log_fields", "search_cases", "case_stats", "get_case", "soc_metrics",
+    "search_logs", "log_stats", "investigate_entity", "log_fields",
+    # Round 20 (HUNT SPEC 4.10.1): the hunting tools (``hunt_reports`` arrives with HUNT part 2).
+    "hunt_analyze", "run_hunt", "hunt_library", "hunt_reports",
+    "search_cases", "case_stats", "get_case", "soc_metrics",
     "shift_report", "list_campaigns", "lookup_indicator", "mitre_lookup",
     "search_knowledge", "cost_usage", "source_health", "automation_status",
     "explain_decision", "audit_search", "app_help", "app_status",
 )
 # Tools whose execution audit row is ``ES_QUERY`` (a read of the log surface).
-LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields"})
+LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields",
+                                       # Round 20 (HUNT-D2): one pre-send row and one end row per source read.
+                                       "hunt_analyze", "run_hunt"})
 #: Round 18 (LOGQ SPEC §7): one ``ES_QUERY`` row per source read. A chat question can
 #: make at most ``chat_agent.max_log_reads_per_turn`` reads (400 at most), so this bound
 #: never cuts a turn's reads; a call outside a turn that reads more names every further
@@ -74,7 +79,7 @@ _AUDIT_QUERY_CHARS = 4_000
 BUDGETED_TOOLS: frozenset[str] = frozenset({"lookup_indicator"})
 # Modules holding the data tools (this package) and the optional app-knowledge tools
 # (WP-E). A missing optional module is not an error: the catalogue simply lacks it.
-DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "log_entity", "cases", "stats", "metrics", "intel", "ops")
+DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "log_entity", "hunt", "cases", "stats", "metrics", "intel", "ops")
 OPTIONAL_TOOL_MODULES: tuple[str, ...] = ("app_help", "app_status")
 
 _TOKEN_RE = re.compile(r"[^A-Za-z0-9_.:\-]")

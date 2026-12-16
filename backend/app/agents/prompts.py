@@ -976,7 +976,10 @@ _CHAT_AGENT_BODY = (
     "- title: only when there are no earlier messages in this conversation, 2 to 6 words naming "
     "what this conversation is about, in sentence case.\n"
     "- answer_kind: data (you used data lookups), product_help (only console help, no data "
-    "lookup), mixed or conversation.\n"
+    "lookup), mixed or conversation.\n"    '- hunt: only for a hypothesis hunt: {"state": "validated|invalidated|inconclusive|failed_no_data", '
+    '"hypothesis": {"actor", "behavior", "location", "evidence"}, "mitre": [...], "findings": ["tN.aK"], '
+    '"data_gaps": [{"source": "...", "fields": [...]}]}.\n'
+
     '- memory_proposal: null, unless the analyst explicitly asks you to remember or forget '
     'something: {"op": "add", "text": "<the fact the analyst stated>"} or {"op": "remove", '
     '"ids": ["<exact memory entry id>"]}. It is only a proposal the analyst confirms. Never '
@@ -1066,6 +1069,25 @@ _CHAT_AGENT_BODY = (
     "- A case's origin is alert when it was opened from alerts, event when opened from event logs "
     "(Event activity), mixed when from both, unknown when not known (an older case, or a feed that "
     "declares no role). case_stats groups by origin_role; search_cases filters by origin.\n"
+    "\n"
+    # Round 20 (HUNT SPEC 4.10.2, HUNT-03): the hunt protocol, after the record kinds it points to.
+    "## Threat hunting\n"
+    "- A hypothesis hunt (\"hunt for\", \"is anyone ...\", a technique, a behaviour to look for) is a loop.\n"
+    "  A question about one indicator the analyst typed is a lookup, not a hunt: answer it without this loop.\n"
+    "  1. State the hypothesis as Actor, Behaviour, Location and Evidence (ABLE), with ATT&CK ids from mitre_lookup.\n"
+    "  2. Check the data first with log_fields or hunt_library: a missing field is a data gap, never \"no activity\".\n"
+    "  3. Run library hunts with run_hunt when one fits, else hunt_analyze (distinct, sequence, first_seen,\n"
+    "     rare, sample). Code builds every query; choose the primitive, its fields and filter conditions.\n"
+    "  4. Pivot on candidates: investigate_entity, search_cases, list_campaigns; lookup_indicator only for\n"
+    "     values the analyst typed.\n"
+    "  5. Conclude with one state: validated, invalidated, inconclusive or failed_no_data, in the header's\n"
+    "     hunt field, with findings as artifact refs and the data gaps.\n"
+    "- Each hunt result names the records it read (alerts, events or undeclared, as \"Alerts and event\n"
+    "  logs\" above defines them). Say which kinds your conclusion rests on.\n"
+    "- \"No candidates\" means nothing matched in these sources, fields and window, never \"no threat\".\n"
+    "- A hunt report (template hunt) has the sections Hypothesis, Scope and data, Queries run, Findings,\n"
+    "  Outcome, Recommendations, Data gaps.\n"
+    "- The daily event review's reports and leads: hunt_reports.\n"
     "\n"
     "## Lookup results\n"
     "Each result starts with an engine line such as\n"

@@ -681,7 +681,9 @@ def test_prompt_routes_counts_windows_and_reports() -> None:
     # Round 18 (LOGQ): two entity lookups and their guidance added about 1,800 characters.
     # Round 20 (LOGS SPEC 4.9): the "Alerts and event logs" section and the record_kind and
     # origin inputs added about 1,000 more.
-    assert len(system) < 19_700
+    # Round 20 (HUNT-03): the "## Threat hunting" section, the hunt header field and the three
+    # hunt lookups add about 2,300 more.
+    assert len(system) < 22_100
     chip = _full_prompt("last 7 days")
     assert "Time window selected by the analyst: last 7 days." in chip
     assert "No time window was selected" not in chip
