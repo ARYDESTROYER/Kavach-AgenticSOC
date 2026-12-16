@@ -1,0 +1,42 @@
+[usecase]
+id = "HUC-15"
+title = "Technique activity beyond the cases"
+status = "draft"
+mitre = ["T1190"]
+hunt_type = "hypothesis"
+trigger = "case"
+hunts = []
+prompts = [
+  "Which addresses probed us with the same technique as this month's cases but have no case?",
+  "Hunt for activity like our recent cases that nobody looked at.",
+]
+
+[usecase.hypothesis]
+actor = "Attackers repeating a known technique"
+behavior = "The same attack from addresses with no case"
+location = "Internet-facing web servers"
+evidence = "Web events with source.ip and event.outcome"
+
+[usecase.data]
+fields = ["source.ip", "event.category", "event.outcome"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "ip", value = "192.0.2.91" },
+  { kind = "ip", value = "192.0.2.92" },
+]
+decoys = [
+  { kind = "ip", value = "192.0.2.93", reason = "an address already in a closed case" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "Reads cases and logs together; the case reading is chat's, the log reading a library hunt."
+pivots = ["Open a case for each new address?", "Which rule should have fired?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

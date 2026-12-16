@@ -1,0 +1,43 @@
+[usecase]
+id = "HUC-09"
+title = "A sign-in from a source never seen for the account"
+status = "draft"
+mitre = ["T1078", "T1550.001"]
+hunt_type = "baseline"
+trigger = "baseline"
+hunts = ["hunt-new-signin-source"]
+prompts = [
+  "Which accounts signed in from a new network today?",
+  "Hunt for sign-ins from sources we have not seen for that user.",
+  "Did anyone sign in from somewhere new this morning?",
+]
+
+[usecase.hypothesis]
+actor = "Someone using stolen credentials"
+behavior = "A successful sign-in from a network the account never used in 14 days"
+location = "VPN, portal and directory sign-ins"
+evidence = "Authentication events with user.name, source.ip and event.outcome"
+
+[usecase.data]
+fields = ["user.name", "source.ip", "event.outcome", "event.category"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "user", value = "l.moreau" },
+  { kind = "ip", value = "192.0.2.77" },
+]
+decoys = [
+  { kind = "user", value = "a.ruiz", reason = "a new home address inside a network the user already used" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "l.moreau signed in from a /24 the account had not used in 14 days. A new address inside a known network is not a new pair."
+pivots = ["Which hosts did the session reach?", "Did the same address try other accounts?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

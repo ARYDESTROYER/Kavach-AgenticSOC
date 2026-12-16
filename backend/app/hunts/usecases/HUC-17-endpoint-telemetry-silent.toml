@@ -1,0 +1,41 @@
+[usecase]
+id = "HUC-17"
+title = "Endpoint telemetry went silent"
+status = "draft"
+mitre = ["T1685"]
+hunt_type = "baseline"
+trigger = "baseline"
+hunts = []
+prompts = [
+  "Did any host stop sending telemetry?",
+  "Which endpoints went quiet after an alert?",
+]
+
+[usecase.hypothesis]
+actor = "An attacker disabling tools"
+behavior = "A host with hourly heartbeats that stops"
+location = "Endpoint agents"
+evidence = "Heartbeat events with host.name and event.action"
+
+[usecase.data]
+fields = ["host.name", "event.action", "@timestamp"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "host", value = "srv-app01" },
+]
+decoys = [
+  { kind = "host", value = "laptop-114", reason = "a laptop switched off every night" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "A server stops reporting ten minutes after suspicious file activity. Silent feeds are a review telemetry finding today."
+pivots = ["When did the host last report?", "Was the agent stopped or the host turned off?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

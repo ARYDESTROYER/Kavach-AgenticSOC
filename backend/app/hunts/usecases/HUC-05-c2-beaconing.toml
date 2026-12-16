@@ -1,0 +1,42 @@
+[usecase]
+id = "HUC-05"
+title = "Command and control beaconing at a regular interval"
+status = "draft"
+mitre = ["T1071", "T1071.001"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = []
+prompts = [
+  "Is any host beaconing to the internet at a regular interval?",
+  "Hunt for command and control check-ins this week.",
+]
+
+[usecase.hypothesis]
+actor = "Malware on an endpoint"
+behavior = "Connections to one outside address at a steady interval"
+location = "Workstations and servers with internet access"
+evidence = "Network events with host.name, destination.ip and @timestamp"
+
+[usecase.data]
+fields = ["host.name", "destination.ip", "destination.domain", "@timestamp"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "host", value = "wks-017" },
+  { kind = "ip", value = "192.0.2.66" },
+]
+decoys = [
+  { kind = "domain", value = "patch.vendor.example", reason = "an update agent on many hosts checking in on a schedule" },
+]
+max_false_leads = 0
+data_gap_variant = true
+
+[usecase.docs]
+summary = "A workstation connects to one outside address every minute. Needs the beacon primitive, which is later work; the data-gap variant removes destination.domain."
+pivots = ["Which process made the connections?", "When did the beaconing start?", "Which other hosts reached the address?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0
