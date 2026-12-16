@@ -1,0 +1,41 @@
+[usecase]
+id = "HUC-13"
+title = "After-hours bulk record access"
+status = "draft"
+mitre = ["T1530", "T1074"]
+hunt_type = "baseline"
+trigger = "baseline"
+hunts = []
+prompts = [
+  "Did anyone read many records in the middle of the night?",
+  "Hunt for after-hours data staging.",
+]
+
+[usecase.hypothesis]
+actor = "An insider"
+behavior = "Many reads at an hour the account is never active"
+location = "File servers and databases"
+evidence = "File events with user.name, host.name and @timestamp"
+
+[usecase.data]
+fields = ["user.name", "host.name", "event.action", "@timestamp"]
+
+[usecase.expected]
+outcome = "inconclusive"
+malicious_entities = [
+  { kind = "user", value = "a.kulkarni" },
+]
+decoys = [
+  { kind = "user", value = "oncall.dba", reason = "an on-call administrator with regular night work" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "Needs a person: night work can be legitimate. Outside-hours activity is scored in the random review today."
+pivots = ["Was the account on call?", "Where did the records go?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

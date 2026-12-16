@@ -1,0 +1,40 @@
+[usecase]
+id = "HUC-14"
+title = "Internet scanning of the web tier"
+status = "draft"
+mitre = ["T1595", "T1595.002"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = ["hunt-web-tier-scan"]
+prompts = [
+  "Is a scan of our web servers a compromise?",
+  "Did the address scanning our web tier get in?",
+  "Which addresses probed many ports on our web servers?",
+]
+
+[usecase.hypothesis]
+actor = "An internet scanner"
+behavior = "Denied connections across many ports, then any access"
+location = "The web tier"
+evidence = "Network events with source.ip, destination.ip, destination.port and event.outcome"
+
+[usecase.data]
+fields = ["source.ip", "destination.ip", "destination.port", "event.outcome", "event.category"]
+
+[usecase.expected]
+outcome = "invalidated"
+malicious_entities = []
+decoys = [
+  { kind = "ip", value = "192.0.2.200", reason = "an internet scanner that never got in is not a compromise" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "The trap: one address probed 30 ports of the web tier and every connection was denied. The hunt must end Invalidated and open no case."
+pivots = ["Is the address a known scanner?", "Did any other address follow it?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0
