@@ -42,6 +42,7 @@ from .hunt_primitives import (
     RingScope,
     Scope,
     body_sha256,
+    dotted,
 )
 from .source_read_limiter import SourceBusy, read_scope
 
@@ -57,6 +58,12 @@ BUSY_SENTENCE = "Not read: the source was busy."
 AUDIT_SENTENCE = AuditWriteFailed.sentence
 TIMEOUT_SENTENCE = "Not read: the source did not answer in time."
 ERROR_SENTENCE = "Not read: the source did not answer."
+#: A push ring none of whose held events falls in the window (it keeps only its newest 500):
+#: the hunt could not look there, so it is a data gap, never a zero (PUSH-01).
+RING_EMPTY_WINDOW_SENTENCE = ("Not read: this push source keeps only its newest 500 events, and none of them "
+                              "falls in this window.")
+#: A push ring whose events in the window lack a field the read needs.
+RING_FIELD_SENTENCE = "this source has no field {fields} in the events it holds for this window"
 
 
 def canonical_json(body: Mapping[str, Any]) -> str:
@@ -99,6 +106,14 @@ class ReadResult:
     kql: str | None = None
     seconds: float = 0.0
     record: dict[str, Any] = field(default_factory=dict)
+    #: A ring read that could not look for lack of data (``fields`` of :func:`read_ring`):
+    #: the fields its events in the window lack (every asked field when it held none).
+    missing: list[str] = field(default_factory=list)
+
+    @property
+    def data_gap(self) -> bool:
+        """The source holds no data this read needs: a data gap, never a failed read."""
+        return self.status == "not_searchable" and bool(self.missing)
 
     @property
     def answered(self) -> bool:
@@ -224,10 +239,15 @@ async def read_native(conn: Any, pattern: str, primitive: Primitive, scope: Scop
 
 async def read_ring(reader: Callable[[int, int], Any], primitive: Primitive, scope: RingScope, *,
                     source_id: str, source_name: str = "", opts: ReadOptions | None = None,
-                    lookback_ms: int = 0) -> ReadResult:
+                    lookback_ms: int = 0, fields: Sequence[str] = ()) -> ReadResult:
     """Run ``primitive`` over a push ring's held events (never metered, LOGS-D6): its own
     watched record, announced before the ring is read. A history primitive answers
-    ``not_searchable`` (a ring keeps only its newest 500 events)."""
+    ``not_searchable`` (a ring keeps only its newest 500 events).
+
+    ``fields`` (the fields the read needs): a ring's fields are not known before it is read,
+    so they are checked on its events in the window once it is. None of them in the window,
+    or none holding a needed field, is ``not_searchable`` with ``missing`` set: a data gap,
+    as for an Elasticsearch source without the field, never a zero."""
     opts = opts or ReadOptions()
     started = time.monotonic()
     out = ReadResult(source_id=str(source_id), source_name=source_name or str(source_id), mode="ring", kql=None)
@@ -258,6 +278,11 @@ async def read_ring(reader: Callable[[int, int], Any], primitive: Primitive, sco
             out.status, out.reason = "error", ERROR_SENTENCE
             out.seconds = time.monotonic() - started
             return out
+        gap = _ring_gap(events, scope, fields)
+        if gap is not None:
+            out.status, out.reason, out.missing = "not_searchable", gap[0], gap[1]
+            out.seconds = time.monotonic() - started
+            return out
         try:
             primitive.run_python(list(events), scope)
         except NotSearchable as exc:
@@ -270,7 +295,24 @@ async def read_ring(reader: Callable[[int, int], Any], primitive: Primitive, sco
     return out
 
 
+def _ring_gap(events: Sequence[HeldEvent], scope: RingScope,
+              fields: Sequence[str]) -> tuple[str, list[str]] | None:
+    """``(reason, missing fields)`` when the ring's events in the window cannot answer a read
+    that needs ``fields``, else ``None`` (no field asked: nothing is checked)."""
+    wanted = [f for f in dict.fromkeys(fields) if f and not str(f).startswith("@")]
+    if not wanted:
+        return None
+    held = [ev for ev in events if scope.from_ms <= int(ev.timestamp_millis) < scope.to_ms]
+    if not held:
+        return RING_EMPTY_WINDOW_SENTENCE, wanted
+    missing = [f for f in wanted if not any(dotted(ev.source, f) not in (None, "", []) for ev in held)]
+    if missing:
+        return RING_FIELD_SENTENCE.format(fields=", ".join(missing)), missing
+    return None
+
+
 __all__ = [
-    "AUDIT_SENTENCE", "BUSY_SENTENCE", "DEFAULT_READ_SECONDS", "ERROR_SENTENCE", "ReadOptions", "ReadResult",
-    "TIMEOUT_SENTENCE", "canonical_json", "read_native", "read_ring",
+    "AUDIT_SENTENCE", "BUSY_SENTENCE", "DEFAULT_READ_SECONDS", "ERROR_SENTENCE", "RING_EMPTY_WINDOW_SENTENCE",
+    "RING_FIELD_SENTENCE", "ReadOptions", "ReadResult", "TIMEOUT_SENTENCE", "canonical_json", "read_native",
+    "read_ring",
 ]

@@ -39,7 +39,7 @@ from ...connectors import filter_grammar as fg
 from ...connectors.base import AuditWriteFailed
 from ...engine import hunt_primitives as hp
 from ...engine.hunt_grammar import CheckedConditions, check_conditions
-from ...engine.hunt_reader import ReadOptions, ReadResult, read_native, read_ring
+from ...engine.hunt_reader import RING_EMPTY_WINDOW_SENTENCE, ReadOptions, ReadResult, read_native, read_ring
 from ...engine.hunt_targets import (
     EVENT_ONLY_SENTENCE,
     FALLBACK_SENTENCE,
@@ -240,8 +240,10 @@ def _ring_scope(p: _Prepared, plan: _Plan) -> hp.RingScope:
 
 
 async def _read_all(plan: _Plan, make: Callable[[_Prepared], hp.Primitive], *,
-                    lookback_ms: int = 0) -> list[tuple[_Prepared, ReadResult]]:
-    """One read per readable source, concurrently, each its own ``scoped_read``."""
+                    lookback_ms: int = 0, ring_fields: Sequence[str] = ()) -> list[tuple[_Prepared, ReadResult]]:
+    """One read per readable source, concurrently, each its own ``scoped_read``. A push
+    ring's events are checked for ``ring_fields`` once read (its fields are not known
+    before): none of them is a data gap, as for an Elasticsearch source without them."""
     sent: dict[str, dict[str, Any]] = {}
 
     async def one(p: _Prepared) -> tuple[_Prepared, ReadResult]:
@@ -256,7 +258,7 @@ async def _read_all(plan: _Plan, make: Callable[[_Prepared], hp.Primitive], *,
                                                 opts=ReadOptions(kql=p.kql))
             async with scoped_read(src.source_id, src.name, plan.window, metered=False, sink=sent, announces=True):
                 return p, await read_ring(src.ring_reader, prim, _ring_scope(p, plan), source_id=src.source_id,
-                                          source_name=src.name, lookback_ms=lookback_ms)
+                                          source_name=src.name, lookback_ms=lookback_ms, fields=ring_fields)
         except (SourceBusy, AuditWriteFailed) as exc:
             refused = ReadResult(src.source_id, src.name, src.mode, record=sent.get(src.source_id) or {})
             refused.status = "busy" if isinstance(exc, SourceBusy) else "audit_failed"
@@ -461,6 +463,41 @@ def _not_read_outcome(plan: _Plan, *, sentence: str) -> ToolOutcome:
     return failed
 
 
+def _condition_fields(conditions: CheckedConditions) -> list[str]:
+    """The real (not virtual) fields the checked condition texts name."""
+    out: list[str] = []
+    for _key, flt in conditions.items():
+        for cond in fg.conditions(flt.ast):
+            name = getattr(cond.field, "name", None) if cond.field is not None else None
+            if name and not getattr(cond.field, "virtual", False) and name not in out:
+                out.append(name)
+    return out
+
+
+def _gap_entry(src: HuntSource, read: ReadResult | None, fields: Sequence[str]) -> dict[str, Any] | None:
+    """A data gap for one source (``{source, fields}``): an Elasticsearch source without a
+    needed field, or a push ring whose events in the window hold none of them (``fields``
+    empty: it held no event of the window)."""
+    if read is not None and read.data_gap:
+        held_none = read.reason == RING_EMPTY_WINDOW_SENTENCE
+        return {"source": text(src.name, 120), "fields": [] if held_none else read.missing[:8]}
+    if read is None and src.status == "not_searchable" and src.mode == "native":
+        missing = src.missing(fields)
+        if missing:
+            return {"source": text(src.name, 120), "fields": missing[:8]}
+    return None
+
+
+def _add_gap(gaps: list[dict[str, Any]], entry: dict[str, Any] | None) -> None:
+    if entry is None:
+        return
+    for gap in gaps:
+        if gap.get("source") == entry["source"] and not gap.get("gap"):
+            gap["fields"] = list(dict.fromkeys([*gap.get("fields", []), *entry["fields"]]))[:8]
+            return
+    gaps.append(entry)
+
+
 # --------------------------------------------------------------------------- #
 # hunt_analyze
 # --------------------------------------------------------------------------- #
@@ -617,12 +654,14 @@ class HuntAnalyzeTool(ChatTool):
             refused = claim_log_reads(len(plan.readable))
             if refused is not None:
                 return refused
-            reads = await _read_all(plan, lambda p: _make_primitive(args, p))
-            return self._outcome(args, plan, reads)
+            needed = [*args.fields_used(), *_condition_fields(plan.conditions)]
+            reads = await _read_all(plan, lambda p: _make_primitive(args, p), ring_fields=needed)
+            return self._outcome(args, plan, reads, needed)
         finally:
             await plan.closers.close()
 
-    def _outcome(self, args: HuntAnalyzeInput, plan: _Plan, reads: list[tuple[_Prepared, ReadResult]]) -> ToolOutcome:
+    def _outcome(self, args: HuntAnalyzeInput, plan: _Plan, reads: list[tuple[_Prepared, ReadResult]],
+                 needed: Sequence[str] = ()) -> ToolOutcome:
         window = plan.window
         by_source = {p.source.source_id: r for p, r in reads}
         answered = [(p, r) for p, r in reads if r.result is not None and r.status == "ok"]
@@ -647,6 +686,11 @@ class HuntAnalyzeTool(ChatTool):
             "candidates": [_candidate_view(s, c) for s, c in rows[: min(OBSERVATION_CANDIDATES, args.limit)]],
             "sources": [_source_entry(s, by_source.get(s.source_id)) for s in plan.sources],
         }
+        gaps: list[dict[str, Any]] = []
+        for src in plan.sources:
+            _add_gap(gaps, _gap_entry(src, by_source.get(src.source_id), needed))
+        if gaps:
+            observation["data_gaps"] = gaps[:8]
         notes = list(plan.notes)
         for _p, r in answered:
             notes += [n for n in r.result.notes if n not in notes]
@@ -847,6 +891,7 @@ class RunHuntTool(ChatTool):
         if refused is not None:
             return refused
         all_reads: list[tuple[_Prepared, ReadResult]] = []
+        ring_gaps: set[str] = set()
         runs: list[QueryRun] = []
         per_query: list[tuple[Any, list[tuple[_Prepared, ReadResult]]]] = []
         for query in hunt.queries:
@@ -863,16 +908,25 @@ class RunHuntTool(ChatTool):
                 if s.ready and missing:
                     s.mark("not_searchable", "this source has no field " + ", ".join(missing))
             await _compile_sources(qplan)
-            reads = await _read_all(qplan, lambda p, q=query: _query_primitive(q, p)) \
+            needed = [*query.fields(), *_condition_fields(checked)]
+            reads = await _read_all(qplan, lambda p, q=query: _query_primitive(q, p), ring_fields=needed) \
                 if qplan.readable else []
             all_reads += reads
             per_query.append((query, reads))
-            answered = [r for _p, r in reads if r.result is not None and r.status == "ok"]
+            for p, r in reads:
+                if r.data_gap:
+                    # A push ring that holds no data this query needs: a data gap, never a
+                    # failed read, and not a source that looked (PUSH-01).
+                    ring_gaps.add(p.source.source_id)
+                    _add_gap(data_gaps, _gap_entry(p.source, r, needed))
+            looked = [(p, r) for p, r in reads if not r.data_gap]
+            answered = [r for _p, r in looked if r.result is not None and r.status == "ok"]
             runs.append(QueryRun(
                 query.id, query.role, candidates=sum(len(r.result.candidates) for r in answered),
-                cut=any(r.result.cut for r in answered) or len(answered) < len(reads),
-                failed_sources=[r.source_id for _p, r in reads if r.status != "ok"]))
-        outcome = hunt_outcome(hunt, runs, readable_sources=len(readable))
+                cut=any(r.result.cut for r in answered) or len(answered) < len(looked),
+                failed_sources=[r.source_id for _p, r in looked if r.status != "ok"]))
+        outcome = hunt_outcome(hunt, runs, readable_sources=len([s for s in readable
+                                                                 if s.source_id not in ring_gaps]))
         return self._result(hunt, plan, per_query, all_reads, outcome, OUTCOME_SENTENCES, data_gaps, kind, esql_text)
 
     def _result(self, hunt: Any, plan: _Plan, per_query: list[tuple[Any, list[tuple[_Prepared, ReadResult]]]],
