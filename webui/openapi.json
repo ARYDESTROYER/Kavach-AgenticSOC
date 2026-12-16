@@ -183,6 +183,65 @@
         "title": "ActionItemUpdate",
         "type": "object"
       },
+      "AiBlock": {
+        "properties": {
+          "breaker_enforcing": {
+            "default": false,
+            "title": "Breaker Enforcing",
+            "type": "boolean"
+          },
+          "breaker_open_keys": {
+            "default": 0,
+            "title": "Breaker Open Keys",
+            "type": "integer"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BudgetReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calls": {
+            "$ref": "#/components/schemas/CallStats"
+          },
+          "providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ProviderRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providers"
+          },
+          "runtime_provider": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runtime Provider"
+          },
+          "runtime_ready": {
+            "default": false,
+            "title": "Runtime Ready",
+            "type": "boolean"
+          }
+        },
+        "title": "AiBlock",
+        "type": "object"
+      },
       "AnalyzeSampleRequest": {
         "description": "A pasted sample log/alert record for field-mapping suggestion (F9).\n\nThe ``sample`` is UNTRUSTED, attacker-influenceable log data (#9): it is flattened\nto dotted paths and used ONLY to SUGGEST field mappings — never evaluated, never\npersisted to the config doc. Only the operator-confirmed mapping NAMES are saved\nlater (via PUT /settings or POST /sources).",
         "properties": {
@@ -192,6 +251,223 @@
           }
         },
         "title": "AnalyzeSampleRequest",
+        "type": "object"
+      },
+      "ApiReading": {
+        "properties": {
+          "client_errors": {
+            "default": 0,
+            "title": "Client Errors",
+            "type": "integer"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "per_minute": {
+            "default": 0.0,
+            "title": "Per Minute",
+            "type": "number"
+          },
+          "requests": {
+            "default": 0,
+            "title": "Requests",
+            "type": "integer"
+          },
+          "server_error_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Error Fraction"
+          },
+          "server_errors": {
+            "default": 0,
+            "title": "Server Errors",
+            "type": "integer"
+          },
+          "window_minutes": {
+            "default": 15,
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "ApiReading",
+        "type": "object"
+      },
+      "ApplicationBlock": {
+        "properties": {
+          "api": {
+            "$ref": "#/components/schemas/ApiReading"
+          },
+          "asyncio_tasks": {
+            "title": "Asyncio Tasks",
+            "type": "integer"
+          },
+          "background_started": {
+            "title": "Background Started",
+            "type": "boolean"
+          },
+          "build_time": {
+            "title": "Build Time",
+            "type": "string"
+          },
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "cpu": {
+            "$ref": "#/components/schemas/ProcessCpu"
+          },
+          "data_volume": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiskReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "event_loop": {
+            "$ref": "#/components/schemas/EventLoopReading"
+          },
+          "libraries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Libraries",
+            "type": "object"
+          },
+          "memory": {
+            "$ref": "#/components/schemas/ProcessMemory"
+          },
+          "open_files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Files"
+          },
+          "open_files_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Files Limit"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "provenance_complete": {
+            "title": "Provenance Complete",
+            "type": "boolean"
+          },
+          "python_implementation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Python Implementation"
+          },
+          "python_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Python Version"
+          },
+          "release_channel": {
+            "enum": [
+              "stable",
+              "testing"
+            ],
+            "title": "Release Channel",
+            "type": "string"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "threads": {
+            "title": "Threads",
+            "type": "integer"
+          },
+          "uptime_seconds": {
+            "title": "Uptime Seconds",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "release_channel",
+          "commit_sha",
+          "build_time",
+          "provenance_complete",
+          "started_at",
+          "uptime_seconds",
+          "background_started",
+          "platform",
+          "memory",
+          "cpu",
+          "event_loop",
+          "api",
+          "threads",
+          "asyncio_tasks"
+        ],
+        "title": "ApplicationBlock",
         "type": "object"
       },
       "AppliesWhen": {
@@ -316,6 +592,85 @@
           }
         },
         "title": "AssignBody",
+        "type": "object"
+      },
+      "AuditBlock": {
+        "description": "Needs ``audit:view``; counts the real writer only (HEALTH-D12).",
+        "properties": {
+          "failed_15m": {
+            "default": 0,
+            "title": "Failed 15M",
+            "type": "integer"
+          },
+          "failed_1h": {
+            "default": 0,
+            "title": "Failed 1H",
+            "type": "integer"
+          },
+          "failed_since_start": {
+            "default": 0,
+            "title": "Failed Since Start",
+            "type": "integer"
+          },
+          "failing_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Failing Since"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_write_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Write At"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "view_rows_dropped": {
+            "default": 0,
+            "title": "View Rows Dropped",
+            "type": "integer"
+          },
+          "writes_15m": {
+            "default": 0,
+            "title": "Writes 15M",
+            "type": "integer"
+          },
+          "writes_1h": {
+            "default": 0,
+            "title": "Writes 1H",
+            "type": "integer"
+          }
+        },
+        "title": "AuditBlock",
         "type": "object"
       },
       "AuditChange": {
@@ -1069,6 +1424,45 @@
         "title": "AvatarBody",
         "type": "object"
       },
+      "BackgroundBlock": {
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/ChatReading"
+          },
+          "investigations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InvestigationsReading"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jobs": {
+            "$ref": "#/components/schemas/JobsReading"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/NotificationsReading"
+          },
+          "workers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/WorkerRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workers"
+          }
+        },
+        "title": "BackgroundBlock",
+        "type": "object"
+      },
       "BrandingConfig": {
         "description": "Operator-customisable branding/appearance (UI-editable, persisted).\n\nPowers the org logo + name + accent colour + theme shown across the console\nshell (and the login screen). The logo is stored as a small base64 data URL\n(bounded) so it round-trips through the config store with no asset hosting.\nNon-secret; readable pre-auth so the login screen can show the org's brand.",
         "properties": {
@@ -1257,6 +1651,91 @@
           }
         },
         "title": "BudgetConfig",
+        "type": "object"
+      },
+      "BudgetReading": {
+        "description": "Needs ``models:read``.",
+        "properties": {
+          "budget_enabled": {
+            "default": false,
+            "title": "Budget Enabled",
+            "type": "boolean"
+          },
+          "daily_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Cap Usd"
+          },
+          "events_share": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events Share"
+          },
+          "events_share_reached": {
+            "default": false,
+            "title": "Events Share Reached",
+            "type": "boolean"
+          },
+          "events_share_reached_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Events Share Reached At"
+          },
+          "monthly_cap_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Monthly Cap Usd"
+          },
+          "on_exceed": {
+            "default": "block",
+            "title": "On Exceed",
+            "type": "string"
+          },
+          "scope": {
+            "default": "shared",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SpendFigures"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "BudgetReading",
         "type": "object"
       },
       "BuildInfoResponse": {
@@ -1493,6 +1972,220 @@
           "action"
         ],
         "title": "BulkCaseAction",
+        "type": "object"
+      },
+      "CacheFamily": {
+        "properties": {
+          "family": {
+            "enum": [
+              "enrichment",
+              "notifications",
+              "other"
+            ],
+            "title": "Family",
+            "type": "string"
+          },
+          "hits": {
+            "default": 0,
+            "title": "Hits",
+            "type": "integer"
+          },
+          "reads": {
+            "default": 0,
+            "title": "Reads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "family"
+        ],
+        "title": "CacheFamily",
+        "type": "object"
+      },
+      "CacheReading": {
+        "properties": {
+          "backend": {
+            "default": "memory",
+            "enum": [
+              "redis",
+              "memory"
+            ],
+            "title": "Backend",
+            "type": "string"
+          },
+          "configured": {
+            "default": false,
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "default": false,
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "errors_15m": {
+            "default": 0,
+            "title": "Errors 15M",
+            "type": "integer"
+          },
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/CacheFamily"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "hits_15m": {
+            "default": 0,
+            "title": "Hits 15M",
+            "type": "integer"
+          },
+          "memory_cap": {
+            "default": 10000,
+            "title": "Memory Cap",
+            "type": "integer"
+          },
+          "memory_entries": {
+            "default": 0,
+            "title": "Memory Entries",
+            "type": "integer"
+          },
+          "ping_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ping Ms"
+          },
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reachable"
+          },
+          "reads_15m": {
+            "default": 0,
+            "title": "Reads 15M",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "title": "CacheReading",
+        "type": "object"
+      },
+      "CachesBlock": {
+        "properties": {
+          "cache": {
+            "$ref": "#/components/schemas/CacheReading"
+          },
+          "enrichment": {
+            "$ref": "#/components/schemas/EnrichmentReading"
+          }
+        },
+        "title": "CachesBlock",
+        "type": "object"
+      },
+      "CallStats": {
+        "properties": {
+          "by_role": {
+            "items": {
+              "$ref": "#/components/schemas/RoleCalls"
+            },
+            "title": "By Role",
+            "type": "array"
+          },
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "capped": {
+            "default": 0,
+            "title": "Capped",
+            "type": "integer"
+          },
+          "error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
+          "errors": {
+            "default": 0,
+            "title": "Errors",
+            "type": "integer"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "window_minutes": {
+            "default": 60,
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "CallStats",
         "type": "object"
       },
       "Case": {
@@ -4609,6 +5302,51 @@
         "title": "ChatRates",
         "type": "object"
       },
+      "ChatReading": {
+        "properties": {
+          "global_limit": {
+            "default": 48,
+            "title": "Global Limit",
+            "type": "integer"
+          },
+          "people": {
+            "default": 0,
+            "title": "People",
+            "type": "integer"
+          },
+          "per_user_limit": {
+            "default": 12,
+            "title": "Per User Limit",
+            "type": "integer"
+          },
+          "refused_global_15m": {
+            "default": 0,
+            "title": "Refused Global 15M",
+            "type": "integer"
+          },
+          "refused_person_15m": {
+            "default": 0,
+            "title": "Refused Person 15M",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "turns_running": {
+            "default": 0,
+            "title": "Turns Running",
+            "type": "integer"
+          }
+        },
+        "title": "ChatReading",
+        "type": "object"
+      },
       "ChatReportSaveError": {
         "description": "Why the report a chat answer asked for was NOT saved (SPEC D11; additive). The\nanswer itself is saved; ``message`` is a server template, never model text.\n``retryable``: the same save may work later (a store outage), so the UI can offer\n\"Save as report\"; a full library or an answer with nothing to save cannot.\n\n``title`` and ``template`` (additive) record what the answer's header asked for, so\n\"Save as report\" (``POST /api/reports/from-answer``) saves the SAME report the server\ncould not; the server reads them from the stored answer, never from the client.\n``title`` is model-derived display text (#9); both are lenient on replay.",
         "properties": {
@@ -6143,6 +6881,58 @@
         "title": "Citation",
         "type": "object"
       },
+      "CollectionReading": {
+        "properties": {
+          "interval_seconds": {
+            "default": 30,
+            "title": "Interval Seconds",
+            "type": "integer"
+          },
+          "last_pass_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Pass At"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kill_switch",
+                  "setup_incomplete",
+                  "demo",
+                  "polling_off",
+                  "background_off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Reason"
+          },
+          "pull_sources": {
+            "default": 0,
+            "title": "Pull Sources",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "running"
+        ],
+        "title": "CollectionReading",
+        "type": "object"
+      },
       "ColumnState": {
         "description": "Per-table column layout the user customised: the ordered column ids, the\nhidden column ids, and a ``widths`` map (column id → pixel width). A table that\nhas no stored ColumnState renders its built-in default — this only ever ADDS an\noverride, never removes a column from existence.",
         "properties": {
@@ -7020,6 +7810,29 @@
         "title": "DiscoverLink",
         "type": "object"
       },
+      "DiskReading": {
+        "properties": {
+          "free_bytes": {
+            "title": "Free Bytes",
+            "type": "integer"
+          },
+          "free_fraction": {
+            "title": "Free Fraction",
+            "type": "number"
+          },
+          "total_bytes": {
+            "title": "Total Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_bytes",
+          "free_bytes",
+          "free_fraction"
+        ],
+        "title": "DiskReading",
+        "type": "object"
+      },
       "Disposition": {
         "description": "Investigative OUTCOME (verdict-class) axis — the analyst-confirmable,\nreportable classification on/after close. Orthogonal to :class:`CaseStatus`\n(lifecycle). Defaulted to ``None`` on the Case so old stored cases load\nunchanged; the LLM ``Verdict`` is unchanged and still feeds ``decide()``.",
         "enum": [
@@ -7288,6 +8101,32 @@
         "title": "EnrichmentConfigSaveResult",
         "type": "object"
       },
+      "EnrichmentReading": {
+        "properties": {
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "keyless_on": {
+            "default": 0,
+            "title": "Keyless On",
+            "type": "integer"
+          },
+          "providers_need_key": {
+            "default": 0,
+            "title": "Providers Need Key",
+            "type": "integer"
+          },
+          "providers_on": {
+            "default": 0,
+            "title": "Providers On",
+            "type": "integer"
+          }
+        },
+        "title": "EnrichmentReading",
+        "type": "object"
+      },
       "Entity": {
         "properties": {
           "type": {
@@ -7354,6 +8193,54 @@
           "model"
         ],
         "title": "EstimateBody",
+        "type": "object"
+      },
+      "EventLoopReading": {
+        "properties": {
+          "available": {
+            "default": false,
+            "title": "Available",
+            "type": "boolean"
+          },
+          "p99_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P99 Ms"
+          },
+          "reason": {
+            "default": "",
+            "title": "Reason",
+            "type": "string"
+          },
+          "samples": {
+            "default": 0,
+            "title": "Samples",
+            "type": "integer"
+          },
+          "window_seconds": {
+            "default": 60.0,
+            "title": "Window Seconds",
+            "type": "number"
+          },
+          "worst_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Ms"
+          }
+        },
+        "title": "EventLoopReading",
         "type": "object"
       },
       "EvidenceItem": {
@@ -7532,6 +8419,250 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HealthCheck": {
+        "description": "One check that holds. ``title`` and ``detail`` are server sentences (times as\n\"09:31 UTC\") for API clients and the Help Center tests; the Console builds its own\nfrom ``id`` and ``args`` in the viewer's zone (HEALTH-D26).",
+        "properties": {
+          "args": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": "Args",
+            "type": "object"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "id": {
+            "enum": [
+              "store_unreachable",
+              "schema_migration_failed",
+              "audit_failing",
+              "collection_stopped",
+              "memory_critical",
+              "disk_critical",
+              "loop_stalled",
+              "store_in_memory",
+              "store_slow",
+              "ai_not_ready",
+              "provider_unauthenticated",
+              "provider_quota",
+              "provider_unavailable",
+              "model_errors_high",
+              "knowledge_empty",
+              "knowledge_refused",
+              "sources_failing",
+              "sources_silent",
+              "receivers_retrying",
+              "worker_failing",
+              "budget_reached",
+              "cache_unreachable",
+              "memory_high",
+              "disk_low",
+              "loop_lagging",
+              "files_high",
+              "jobs_unreadable",
+              "live_updates_full",
+              "api_errors_high",
+              "notifications_failing",
+              "demo_on",
+              "kill_switch_on",
+              "polling_off",
+              "setup_incomplete",
+              "background_off",
+              "cache_memory_only",
+              "budget_warning",
+              "events_share_reached",
+              "chat_busy",
+              "live_updates_dropped",
+              "investigations_waiting",
+              "jobs_failed",
+              "build_unstamped",
+              "breaker_open",
+              "source_reads_refused"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "link": {
+            "anyOf": [
+              {
+                "enum": [
+                  "#/settings?s=health&a=health-application",
+                  "#/settings?s=health&a=health-store",
+                  "#/settings?s=health&a=health-sources",
+                  "#/settings?s=health&a=health-ai",
+                  "#/settings?s=health&a=health-background",
+                  "#/settings?s=health&a=health-realtime",
+                  "#/settings?s=health&a=health-caches",
+                  "#/settings?s=health&a=health-audit",
+                  "#/sources",
+                  "#/batchjobs",
+                  "#/audit",
+                  "#/effectiveness",
+                  "#/case_manager",
+                  "#/tuning",
+                  "#/baseline",
+                  "#/campaigns",
+                  "#/models",
+                  "#/cost",
+                  "#/settings?s=keys",
+                  "#/settings?s=advanced",
+                  "#/settings?s=general",
+                  "#/settings?s=storage",
+                  "#/settings?s=notifications"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Link"
+          },
+          "section": {
+            "enum": [
+              "application",
+              "store",
+              "sources",
+              "ai",
+              "background",
+              "realtime",
+              "caches",
+              "audit"
+            ],
+            "title": "Section",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "unhealthy",
+              "degraded",
+              "note"
+            ],
+            "title": "Severity",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_basis": {
+            "anyOf": [
+              {
+                "enum": [
+                  "data",
+                  "observed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Basis"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "withheld": {
+            "default": false,
+            "title": "Withheld",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "key",
+          "severity",
+          "section",
+          "title",
+          "detail"
+        ],
+        "title": "HealthCheck",
+        "type": "object"
+      },
+      "HealthHistory": {
+        "properties": {
+          "end_at": {
+            "title": "End At",
+            "type": "string"
+          },
+          "series": {
+            "additionalProperties": {
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            "title": "Series",
+            "type": "object"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "step_seconds": {
+            "title": "Step Seconds",
+            "type": "integer"
+          },
+          "window": {
+            "enum": [
+              "hour",
+              "day"
+            ],
+            "title": "Window",
+            "type": "string"
+          }
+        },
+        "required": [
+          "window",
+          "step_seconds",
+          "started_at",
+          "end_at",
+          "series"
+        ],
+        "title": "HealthHistory",
+        "type": "object"
+      },
       "HealthResponse": {
         "description": "The public health envelope (also read by the webui to detect an in-memory\nstore, ``store_type``).\n\n``es_connected`` is a compatibility-stable alias that historically named the\nonly supported state backend. New clients must use ``state_store_connected``;\nboth fields deliberately carry the same own-state readiness result.",
         "properties": {
@@ -7591,6 +8722,251 @@
           "setup_complete"
         ],
         "title": "HealthResponse",
+        "type": "object"
+      },
+      "HealthSectionState": {
+        "properties": {
+          "id": {
+            "enum": [
+              "application",
+              "store",
+              "sources",
+              "ai",
+              "background",
+              "realtime",
+              "caches",
+              "audit"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "ok",
+              "attention",
+              "failed",
+              "not_measured",
+              "hidden"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "HealthSectionState",
+        "type": "object"
+      },
+      "HealthSummary": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/HealthCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/HealthSectionState"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "sentence": {
+            "title": "Sentence",
+            "type": "string"
+          },
+          "started_at": {
+            "title": "Started At",
+            "type": "string"
+          },
+          "unknowns": {
+            "items": {
+              "$ref": "#/components/schemas/HealthUnknown"
+            },
+            "title": "Unknowns",
+            "type": "array"
+          },
+          "verdict": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "unhealthy"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "sentence",
+          "sections",
+          "checks",
+          "unknowns",
+          "instance",
+          "started_at",
+          "generated_at"
+        ],
+        "title": "HealthSummary",
+        "type": "object"
+      },
+      "HealthSupportSummary": {
+        "description": "``GET /api/health/runtime/support`` (Copy diagnostics, health SPEC 5.7).",
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/SupportAi"
+          },
+          "api": {
+            "$ref": "#/components/schemas/SupportApi"
+          },
+          "audit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportAudit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "$ref": "#/components/schemas/SupportBackground"
+          },
+          "caches": {
+            "$ref": "#/components/schemas/SupportCaches"
+          },
+          "demo_active": {
+            "title": "Demo Active",
+            "type": "boolean"
+          },
+          "generated_at": {
+            "title": "Generated At",
+            "type": "string"
+          },
+          "instance": {
+            "title": "Instance",
+            "type": "string"
+          },
+          "process": {
+            "$ref": "#/components/schemas/SupportProcess"
+          },
+          "product": {
+            "$ref": "#/components/schemas/SupportProduct"
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/SupportRealtime"
+          },
+          "redactions": {
+            "default": 0,
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "runtime": {
+            "$ref": "#/components/schemas/SupportRuntime"
+          },
+          "schema": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/SupportSources"
+          },
+          "store": {
+            "$ref": "#/components/schemas/SupportStore"
+          },
+          "verdict": {
+            "$ref": "#/components/schemas/SupportVerdict"
+          }
+        },
+        "required": [
+          "generated_at",
+          "instance",
+          "demo_active",
+          "product",
+          "runtime",
+          "verdict",
+          "process",
+          "api",
+          "store",
+          "sources",
+          "ai",
+          "background",
+          "realtime",
+          "caches"
+        ],
+        "title": "HealthSupportSummary",
+        "type": "object"
+      },
+      "HealthUnknown": {
+        "properties": {
+          "blocks_checks": {
+            "default": false,
+            "title": "Blocks Checks",
+            "type": "boolean"
+          },
+          "id": {
+            "enum": [
+              "process.memory",
+              "process.memory_limit",
+              "process.cpu",
+              "process.open_files",
+              "process.data_volume",
+              "event_loop",
+              "api.requests",
+              "store.probe",
+              "store.sizes",
+              "sources.read",
+              "sources.rows",
+              "sources.read_limiter",
+              "ai.readiness",
+              "ai.providers",
+              "ai.budget",
+              "background.workers",
+              "background.jobs",
+              "background.notifications",
+              "caches.ping",
+              "history"
+            ],
+            "title": "Id",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "section": {
+            "enum": [
+              "application",
+              "store",
+              "sources",
+              "ai",
+              "background",
+              "realtime",
+              "caches",
+              "audit"
+            ],
+            "title": "Section",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "section",
+          "reason"
+        ],
+        "title": "HealthUnknown",
         "type": "object"
       },
       "InvestigateRequest": {
@@ -7888,6 +9264,57 @@
         "title": "InvestigationsActive",
         "type": "object"
       },
+      "InvestigationsReading": {
+        "properties": {
+          "finished_recently": {
+            "default": 0,
+            "title": "Finished Recently",
+            "type": "integer"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          },
+          "queued": {
+            "default": 0,
+            "title": "Queued",
+            "type": "integer"
+          },
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "slots_cap": {
+            "default": 1,
+            "title": "Slots Cap",
+            "type": "integer"
+          },
+          "slots_in_use": {
+            "default": 0,
+            "title": "Slots In Use",
+            "type": "integer"
+          }
+        },
+        "title": "InvestigationsReading",
+        "type": "object"
+      },
       "JobFailure": {
         "properties": {
           "item_ref": {
@@ -7926,6 +9353,29 @@
         ],
         "title": "JobKind",
         "type": "string"
+      },
+      "JobKindCount": {
+        "properties": {
+          "active": {
+            "default": 0,
+            "title": "Active",
+            "type": "integer"
+          },
+          "failed_24h": {
+            "default": 0,
+            "title": "Failed 24H",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "JobKindCount",
+        "type": "object"
       },
       "JobListResponse": {
         "properties": {
@@ -8175,6 +9625,74 @@
           "params"
         ],
         "title": "JobSubmit",
+        "type": "object"
+      },
+      "JobsReading": {
+        "properties": {
+          "by_kind": {
+            "items": {
+              "$ref": "#/components/schemas/JobKindCount"
+            },
+            "title": "By Kind",
+            "type": "array"
+          },
+          "cancelled_24h": {
+            "default": 0,
+            "title": "Cancelled 24H",
+            "type": "integer"
+          },
+          "failed_24h": {
+            "default": 0,
+            "title": "Failed 24H",
+            "type": "integer"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          },
+          "partial_24h": {
+            "default": 0,
+            "title": "Partial 24H",
+            "type": "integer"
+          },
+          "queued": {
+            "default": 0,
+            "title": "Queued",
+            "type": "integer"
+          },
+          "readable": {
+            "default": true,
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "running": {
+            "default": 0,
+            "title": "Running",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "shared",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "succeeded_24h": {
+            "default": 0,
+            "title": "Succeeded 24H",
+            "type": "integer"
+          }
+        },
+        "title": "JobsReading",
         "type": "object"
       },
       "LivenessResponse": {
@@ -10886,6 +12404,81 @@
         "title": "NotificationTestBody",
         "type": "object"
       },
+      "NotificationTypeCounts": {
+        "properties": {
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          },
+          "type": {
+            "enum": [
+              "email",
+              "resend",
+              "webhook",
+              "slack",
+              "teams",
+              "pagerduty",
+              "telegram",
+              "other"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type"
+        ],
+        "title": "NotificationTypeCounts",
+        "type": "object"
+      },
+      "NotificationsReading": {
+        "properties": {
+          "by_type": {
+            "items": {
+              "$ref": "#/components/schemas/NotificationTypeCounts"
+            },
+            "title": "By Type",
+            "type": "array"
+          },
+          "channels_enabled": {
+            "default": 0,
+            "title": "Channels Enabled",
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "title": "Failed",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sent": {
+            "default": 0,
+            "title": "Sent",
+            "type": "integer"
+          },
+          "window_minutes": {
+            "default": 60,
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "title": "NotificationsReading",
+        "type": "object"
+      },
       "NotifyCaseBody": {
         "properties": {
           "channel_id": {
@@ -11208,6 +12801,116 @@
         "title": "PricingBody",
         "type": "object"
       },
+      "ProcessCpu": {
+        "properties": {
+          "capacity_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Capacity Fraction"
+          },
+          "cores": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "percent_1m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Percent 1M"
+          }
+        },
+        "title": "ProcessCpu",
+        "type": "object"
+      },
+      "ProcessMemory": {
+        "properties": {
+          "cgroup_usage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cgroup Usage Bytes"
+          },
+          "limit_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Bytes"
+          },
+          "limit_source": {
+            "default": "none",
+            "enum": [
+              "cgroup_v2",
+              "cgroup_v1",
+              "none"
+            ],
+            "title": "Limit Source",
+            "type": "string"
+          },
+          "peak_rss_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Rss Bytes"
+          },
+          "rss_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rss Bytes"
+          },
+          "used_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used Fraction"
+          }
+        },
+        "title": "ProcessMemory",
+        "type": "object"
+      },
       "ProposalBulkRejectRequest": {
         "description": "Explicit ids plus one audited reason for clearing a review queue.",
         "properties": {
@@ -11225,6 +12928,61 @@
           }
         },
         "title": "ProposalBulkRejectRequest",
+        "type": "object"
+      },
+      "ProviderRow": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "default": 0,
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "last_failure_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure At"
+          },
+          "last_failure_class": {
+            "default": "",
+            "title": "Last Failure Class",
+            "type": "string"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "channel",
+          "state"
+        ],
+        "title": "ProviderRow",
         "type": "object"
       },
       "ProviderSecretsBody": {
@@ -11491,6 +13249,27 @@
         "title": "ReactionBody",
         "type": "object"
       },
+      "ReadClassCounts": {
+        "properties": {
+          "granted": {
+            "default": 0,
+            "title": "Granted",
+            "type": "integer"
+          },
+          "refused": {
+            "default": 0,
+            "title": "Refused",
+            "type": "integer"
+          },
+          "waited": {
+            "default": 0,
+            "title": "Waited",
+            "type": "integer"
+          }
+        },
+        "title": "ReadClassCounts",
+        "type": "object"
+      },
       "ReadinessResponse": {
         "properties": {
           "checks": {
@@ -11525,6 +13304,61 @@
           "checks"
         ],
         "title": "ReadinessResponse",
+        "type": "object"
+      },
+      "RealtimeBlock": {
+        "properties": {
+          "dropped_15m": {
+            "default": 0,
+            "title": "Dropped 15M",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "evicted_15m": {
+            "default": 0,
+            "title": "Evicted 15M",
+            "type": "integer"
+          },
+          "heartbeat_seconds": {
+            "default": 15,
+            "title": "Heartbeat Seconds",
+            "type": "integer"
+          },
+          "history_topics": {
+            "default": 0,
+            "title": "History Topics",
+            "type": "integer"
+          },
+          "max_subscribers": {
+            "default": 1024,
+            "title": "Max Subscribers",
+            "type": "integer"
+          },
+          "published_15m": {
+            "default": 0,
+            "title": "Published 15M",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "subscribers": {
+            "default": 0,
+            "title": "Subscribers",
+            "type": "integer"
+          }
+        },
+        "title": "RealtimeBlock",
         "type": "object"
       },
       "ReauthBody": {
@@ -13415,6 +15249,29 @@
           }
         },
         "title": "RiskWeightsSnapshot",
+        "type": "object"
+      },
+      "RoleCalls": {
+        "properties": {
+          "calls": {
+            "default": 0,
+            "title": "Calls",
+            "type": "integer"
+          },
+          "errors": {
+            "default": 0,
+            "title": "Errors",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "RoleCalls",
         "type": "object"
       },
       "RolePreviewBody": {
@@ -20535,6 +22392,94 @@
         "title": "RunbookVersionListItem",
         "type": "object"
       },
+      "RuntimeHealth": {
+        "description": "``GET /api/health/runtime`` (``settings:read``).",
+        "properties": {
+          "ai": {
+            "$ref": "#/components/schemas/AiBlock"
+          },
+          "application": {
+            "$ref": "#/components/schemas/ApplicationBlock"
+          },
+          "audit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditBlock"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "background": {
+            "$ref": "#/components/schemas/BackgroundBlock"
+          },
+          "caches": {
+            "$ref": "#/components/schemas/CachesBlock"
+          },
+          "demo_active": {
+            "title": "Demo Active",
+            "type": "boolean"
+          },
+          "history": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HealthHistory"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "realtime": {
+            "$ref": "#/components/schemas/RealtimeBlock"
+          },
+          "restricted": {
+            "items": {
+              "enum": [
+                "source_rows",
+                "providers",
+                "budget",
+                "spend",
+                "investigations",
+                "workers",
+                "audit",
+                "runtime_versions"
+              ],
+              "type": "string"
+            },
+            "title": "Restricted",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 1,
+            "default": 1,
+            "title": "Schema Version"
+          },
+          "sources": {
+            "$ref": "#/components/schemas/SourcesBlock"
+          },
+          "store": {
+            "$ref": "#/components/schemas/StoreBlock"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/HealthSummary"
+          }
+        },
+        "required": [
+          "summary",
+          "demo_active",
+          "application",
+          "store",
+          "sources",
+          "ai",
+          "background",
+          "realtime",
+          "caches"
+        ],
+        "title": "RuntimeHealth",
+        "type": "object"
+      },
       "SSOProviderSecretBody": {
         "properties": {
           "client_secret": {
@@ -20806,6 +22751,32 @@
         "title": "SchedulerWorkerPublic",
         "type": "object"
       },
+      "SchemaMigrationReading": {
+        "properties": {
+          "failed": {
+            "default": false,
+            "title": "Failed",
+            "type": "boolean"
+          },
+          "remediation": {
+            "default": "",
+            "title": "Remediation",
+            "type": "string"
+          },
+          "state": {
+            "default": "not_applicable",
+            "enum": [
+              "ok",
+              "failed",
+              "not_applicable"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "title": "SchemaMigrationReading",
+        "type": "object"
+      },
       "SearchResponse": {
         "description": "The command-palette search envelope. Result rows are loose typed dicts (each\ncarries operator/log DATA rendered PLAIN by the UI, #9).",
         "properties": {
@@ -20987,6 +22958,179 @@
           "password"
         ],
         "title": "SetupAccountBody",
+        "type": "object"
+      },
+      "SourceRow": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events_per_min": {
+            "default": 0.0,
+            "title": "Events Per Min",
+            "type": "number"
+          },
+          "kind": {
+            "enum": [
+              "pull",
+              "push",
+              "unknown"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "lag_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag Seconds"
+          },
+          "last_event_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Event At"
+          },
+          "last_poll_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Poll At"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "poll_error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Error Kind"
+          },
+          "reads_by_class": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/ReadClassCounts"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads By Class"
+          },
+          "reads_granted_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Granted 1H"
+          },
+          "reads_refused_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Refused 1H"
+          },
+          "reads_waited_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Waited 1H"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "receiver_restarts": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Receiver Restarts"
+          },
+          "source_id": {
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "collecting",
+              "waiting",
+              "failing",
+              "silent",
+              "off",
+              "paused",
+              "receiving",
+              "not_started",
+              "retrying",
+              "stopped"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "name",
+          "source_type",
+          "kind",
+          "enabled",
+          "state"
+        ],
+        "title": "SourceRow",
         "type": "object"
       },
       "SourceSurface": {
@@ -21256,6 +23400,170 @@
           "source_type"
         ],
         "title": "SourceUpsert",
+        "type": "object"
+      },
+      "SourcesBlock": {
+        "properties": {
+          "collection": {
+            "$ref": "#/components/schemas/CollectionReading"
+          },
+          "enabled": {
+            "default": 0,
+            "title": "Enabled",
+            "type": "integer"
+          },
+          "events_24h": {
+            "default": 0,
+            "title": "Events 24H",
+            "type": "integer"
+          },
+          "events_per_min": {
+            "default": 0.0,
+            "title": "Events Per Min",
+            "type": "number"
+          },
+          "failing": {
+            "default": 0,
+            "title": "Failing",
+            "type": "integer"
+          },
+          "reads_refused_sources_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Refused Sources 1H"
+          },
+          "retrying": {
+            "default": 0,
+            "title": "Retrying",
+            "type": "integer"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SourceRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "rows_total": {
+            "default": 0,
+            "title": "Rows Total",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "shared",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "silent": {
+            "default": 0,
+            "title": "Silent",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "title": "Total",
+            "type": "integer"
+          },
+          "worst_last_event_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Last Event Seconds"
+          }
+        },
+        "required": [
+          "collection"
+        ],
+        "title": "SourcesBlock",
+        "type": "object"
+      },
+      "SpendFigures": {
+        "description": "Needs ``models:read`` and ``cost:view``.",
+        "properties": {
+          "chat_today_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chat Today Usd"
+          },
+          "daily_band": {
+            "anyOf": [
+              {
+                "enum": [
+                  "ok",
+                  "warn",
+                  "over"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Band"
+          },
+          "daily_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Fraction"
+          },
+          "month_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Month Usd"
+          },
+          "today_usd": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Today Usd"
+          }
+        },
+        "title": "SpendFigures",
         "type": "object"
       },
       "StatusHistoryEntry": {
@@ -21898,6 +24206,216 @@
         "title": "StorageLifecycleConfig",
         "type": "object"
       },
+      "StoreBlock": {
+        "properties": {
+          "backend": {
+            "enum": [
+              "postgres",
+              "sqlite",
+              "elasticsearch"
+            ],
+            "title": "Backend",
+            "type": "string"
+          },
+          "last_ok_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Ok At"
+          },
+          "last_probe_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Probe At"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "latency_p95_ms_5m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms 5M"
+          },
+          "persistent": {
+            "title": "Persistent",
+            "type": "boolean"
+          },
+          "probes": {
+            "default": 0,
+            "title": "Probes",
+            "type": "integer"
+          },
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reachable"
+          },
+          "schema_migration": {
+            "$ref": "#/components/schemas/SchemaMigrationReading"
+          },
+          "scope": {
+            "default": "shared",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StoreSizes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slow_probes": {
+            "default": 0,
+            "title": "Slow Probes",
+            "type": "integer"
+          },
+          "store_type": {
+            "title": "Store Type",
+            "type": "string"
+          },
+          "top_bar": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "in_memory",
+              "unreachable"
+            ],
+            "title": "Top Bar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend",
+          "store_type",
+          "persistent",
+          "top_bar"
+        ],
+        "title": "StoreBlock",
+        "type": "object"
+      },
+      "StoreSizes": {
+        "properties": {
+          "approximate": {
+            "default": false,
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "audit_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Rows"
+          },
+          "cases": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cases"
+          },
+          "database_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Database Bytes"
+          },
+          "knowledge_chunks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Chunks"
+          },
+          "kv_documents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kv Documents"
+          },
+          "read_at": {
+            "title": "Read At",
+            "type": "string"
+          },
+          "usage_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Rows"
+          }
+        },
+        "required": [
+          "read_at"
+        ],
+        "title": "StoreSizes",
+        "type": "object"
+      },
       "SupervisorIdentity": {
         "additionalProperties": false,
         "properties": {
@@ -21937,6 +24455,1477 @@
           }
         },
         "title": "SupervisorIdentity",
+        "type": "object"
+      },
+      "SupportAi": {
+        "properties": {
+          "breaker_enforcing": {
+            "title": "Breaker Enforcing",
+            "type": "boolean"
+          },
+          "breaker_open_keys": {
+            "title": "Breaker Open Keys",
+            "type": "integer"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportBudget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "calls": {
+            "$ref": "#/components/schemas/SupportCalls"
+          },
+          "providers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SupportProvider"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Providers"
+          },
+          "runtime_ready": {
+            "title": "Runtime Ready",
+            "type": "boolean"
+          },
+          "spend": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportSpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runtime_ready",
+          "breaker_enforcing",
+          "breaker_open_keys",
+          "calls"
+        ],
+        "title": "SupportAi",
+        "type": "object"
+      },
+      "SupportApi": {
+        "properties": {
+          "client_errors": {
+            "title": "Client Errors",
+            "type": "integer"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "per_minute": {
+            "title": "Per Minute",
+            "type": "number"
+          },
+          "requests": {
+            "title": "Requests",
+            "type": "integer"
+          },
+          "server_error_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Server Error Fraction"
+          },
+          "server_errors": {
+            "title": "Server Errors",
+            "type": "integer"
+          },
+          "window_minutes": {
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_minutes",
+          "requests",
+          "server_errors",
+          "client_errors",
+          "per_minute"
+        ],
+        "title": "SupportApi",
+        "type": "object"
+      },
+      "SupportAudit": {
+        "properties": {
+          "failed_15m": {
+            "title": "Failed 15M",
+            "type": "integer"
+          },
+          "failed_1h": {
+            "title": "Failed 1H",
+            "type": "integer"
+          },
+          "failed_since_start": {
+            "title": "Failed Since Start",
+            "type": "integer"
+          },
+          "view_rows_dropped": {
+            "title": "View Rows Dropped",
+            "type": "integer"
+          },
+          "writes_15m": {
+            "title": "Writes 15M",
+            "type": "integer"
+          },
+          "writes_1h": {
+            "title": "Writes 1H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "writes_15m",
+          "failed_15m",
+          "writes_1h",
+          "failed_1h",
+          "failed_since_start",
+          "view_rows_dropped"
+        ],
+        "title": "SupportAudit",
+        "type": "object"
+      },
+      "SupportBackground": {
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/SupportChat"
+          },
+          "investigations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportInvestigations"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jobs": {
+            "$ref": "#/components/schemas/SupportJobs"
+          },
+          "notifications": {
+            "$ref": "#/components/schemas/SupportNotifications"
+          },
+          "workers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SupportWorker"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Workers"
+          }
+        },
+        "required": [
+          "jobs",
+          "chat",
+          "notifications"
+        ],
+        "title": "SupportBackground",
+        "type": "object"
+      },
+      "SupportBudget": {
+        "properties": {
+          "budget_enabled": {
+            "title": "Budget Enabled",
+            "type": "boolean"
+          },
+          "events_share_reached": {
+            "title": "Events Share Reached",
+            "type": "boolean"
+          },
+          "on_exceed": {
+            "title": "On Exceed",
+            "type": "string"
+          }
+        },
+        "required": [
+          "budget_enabled",
+          "on_exceed",
+          "events_share_reached"
+        ],
+        "title": "SupportBudget",
+        "type": "object"
+      },
+      "SupportCacheFamily": {
+        "properties": {
+          "family": {
+            "title": "Family",
+            "type": "string"
+          },
+          "hits": {
+            "title": "Hits",
+            "type": "integer"
+          },
+          "reads": {
+            "title": "Reads",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "family",
+          "reads",
+          "hits"
+        ],
+        "title": "SupportCacheFamily",
+        "type": "object"
+      },
+      "SupportCaches": {
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "enrichment": {
+            "$ref": "#/components/schemas/SupportEnrichment"
+          },
+          "families": {
+            "items": {
+              "$ref": "#/components/schemas/SupportCacheFamily"
+            },
+            "title": "Families",
+            "type": "array"
+          },
+          "hit_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hit Rate"
+          },
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reachable"
+          }
+        },
+        "required": [
+          "backend",
+          "configured",
+          "connected",
+          "enrichment"
+        ],
+        "title": "SupportCaches",
+        "type": "object"
+      },
+      "SupportCalls": {
+        "properties": {
+          "by_role": {
+            "items": {
+              "$ref": "#/components/schemas/SupportRoleCalls"
+            },
+            "title": "By Role",
+            "type": "array"
+          },
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "capped": {
+            "title": "Capped",
+            "type": "integer"
+          },
+          "error_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Rate"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "latency_p50_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P50 Ms"
+          },
+          "latency_p95_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms"
+          },
+          "window_minutes": {
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "window_minutes",
+          "calls",
+          "errors",
+          "capped"
+        ],
+        "title": "SupportCalls",
+        "type": "object"
+      },
+      "SupportChat": {
+        "properties": {
+          "global_limit": {
+            "title": "Global Limit",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "per_user_limit": {
+            "title": "Per User Limit",
+            "type": "integer"
+          },
+          "refused_global_15m": {
+            "title": "Refused Global 15M",
+            "type": "integer"
+          },
+          "refused_person_15m": {
+            "title": "Refused Person 15M",
+            "type": "integer"
+          },
+          "turns_running": {
+            "title": "Turns Running",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "turns_running",
+          "people",
+          "per_user_limit",
+          "global_limit",
+          "refused_global_15m",
+          "refused_person_15m"
+        ],
+        "title": "SupportChat",
+        "type": "object"
+      },
+      "SupportCheck": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "severity": {
+            "title": "Severity",
+            "type": "string"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since"
+          },
+          "since_basis": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Since Basis"
+          }
+        },
+        "required": [
+          "id",
+          "severity"
+        ],
+        "title": "SupportCheck",
+        "type": "object"
+      },
+      "SupportEnrichment": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "keyless_on": {
+            "title": "Keyless On",
+            "type": "integer"
+          },
+          "providers_need_key": {
+            "title": "Providers Need Key",
+            "type": "integer"
+          },
+          "providers_on": {
+            "title": "Providers On",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "providers_on",
+          "providers_need_key",
+          "keyless_on"
+        ],
+        "title": "SupportEnrichment",
+        "type": "object"
+      },
+      "SupportInvestigations": {
+        "properties": {
+          "finished_recently": {
+            "title": "Finished Recently",
+            "type": "integer"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "slots_cap": {
+            "title": "Slots Cap",
+            "type": "integer"
+          },
+          "slots_in_use": {
+            "title": "Slots In Use",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "queued",
+          "running",
+          "finished_recently",
+          "slots_in_use",
+          "slots_cap"
+        ],
+        "title": "SupportInvestigations",
+        "type": "object"
+      },
+      "SupportJobs": {
+        "properties": {
+          "cancelled_24h": {
+            "title": "Cancelled 24H",
+            "type": "integer"
+          },
+          "failed_24h": {
+            "title": "Failed 24H",
+            "type": "integer"
+          },
+          "oldest_queued_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Oldest Queued Seconds"
+          },
+          "partial_24h": {
+            "title": "Partial 24H",
+            "type": "integer"
+          },
+          "queued": {
+            "title": "Queued",
+            "type": "integer"
+          },
+          "readable": {
+            "title": "Readable",
+            "type": "boolean"
+          },
+          "running": {
+            "title": "Running",
+            "type": "integer"
+          },
+          "succeeded_24h": {
+            "title": "Succeeded 24H",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "readable",
+          "queued",
+          "running",
+          "succeeded_24h",
+          "partial_24h",
+          "failed_24h",
+          "cancelled_24h"
+        ],
+        "title": "SupportJobs",
+        "type": "object"
+      },
+      "SupportNotificationType": {
+        "properties": {
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "type": {
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "type",
+          "sent",
+          "failed"
+        ],
+        "title": "SupportNotificationType",
+        "type": "object"
+      },
+      "SupportNotifications": {
+        "properties": {
+          "by_type": {
+            "items": {
+              "$ref": "#/components/schemas/SupportNotificationType"
+            },
+            "title": "By Type",
+            "type": "array"
+          },
+          "channels_enabled": {
+            "title": "Channels Enabled",
+            "type": "integer"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "integer"
+          },
+          "window_minutes": {
+            "title": "Window Minutes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channels_enabled",
+          "window_minutes",
+          "sent",
+          "failed"
+        ],
+        "title": "SupportNotifications",
+        "type": "object"
+      },
+      "SupportProcess": {
+        "properties": {
+          "cgroup_usage_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cgroup Usage Bytes"
+          },
+          "cores": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cores"
+          },
+          "cpu_percent_1m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cpu Percent 1M"
+          },
+          "data_volume_free_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data Volume Free Fraction"
+          },
+          "event_loop_p99_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Loop P99 Ms"
+          },
+          "event_loop_samples": {
+            "default": 0,
+            "title": "Event Loop Samples",
+            "type": "integer"
+          },
+          "event_loop_worst_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Event Loop Worst Ms"
+          },
+          "limit_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limit Bytes"
+          },
+          "limit_source": {
+            "title": "Limit Source",
+            "type": "string"
+          },
+          "peak_rss_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Rss Bytes"
+          },
+          "rss_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rss Bytes"
+          }
+        },
+        "required": [
+          "limit_source"
+        ],
+        "title": "SupportProcess",
+        "type": "object"
+      },
+      "SupportProduct": {
+        "properties": {
+          "build_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Build Time"
+          },
+          "commit_sha": {
+            "title": "Commit Sha",
+            "type": "string"
+          },
+          "provenance_complete": {
+            "title": "Provenance Complete",
+            "type": "boolean"
+          },
+          "release_channel": {
+            "title": "Release Channel",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "release_channel",
+          "commit_sha",
+          "provenance_complete"
+        ],
+        "title": "SupportProduct",
+        "type": "object"
+      },
+      "SupportProvider": {
+        "properties": {
+          "channel": {
+            "title": "Channel",
+            "type": "string"
+          },
+          "consecutive_failures": {
+            "title": "Consecutive Failures",
+            "type": "integer"
+          },
+          "last_failure_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Failure Class"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "channel",
+          "state",
+          "consecutive_failures"
+        ],
+        "title": "SupportProvider",
+        "type": "object"
+      },
+      "SupportRealtime": {
+        "properties": {
+          "dropped_15m": {
+            "title": "Dropped 15M",
+            "type": "integer"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "evicted_15m": {
+            "title": "Evicted 15M",
+            "type": "integer"
+          },
+          "heartbeat_seconds": {
+            "title": "Heartbeat Seconds",
+            "type": "integer"
+          },
+          "history_topics": {
+            "title": "History Topics",
+            "type": "integer"
+          },
+          "max_subscribers": {
+            "title": "Max Subscribers",
+            "type": "integer"
+          },
+          "published_15m": {
+            "title": "Published 15M",
+            "type": "integer"
+          },
+          "subscribers": {
+            "title": "Subscribers",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "subscribers",
+          "max_subscribers",
+          "published_15m",
+          "dropped_15m",
+          "evicted_15m",
+          "history_topics",
+          "heartbeat_seconds"
+        ],
+        "title": "SupportRealtime",
+        "type": "object"
+      },
+      "SupportRoleCalls": {
+        "properties": {
+          "calls": {
+            "title": "Calls",
+            "type": "integer"
+          },
+          "errors": {
+            "title": "Errors",
+            "type": "integer"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "calls",
+          "errors"
+        ],
+        "title": "SupportRoleCalls",
+        "type": "object"
+      },
+      "SupportRuntime": {
+        "properties": {
+          "asyncio_tasks": {
+            "title": "Asyncio Tasks",
+            "type": "integer"
+          },
+          "background_started": {
+            "title": "Background Started",
+            "type": "boolean"
+          },
+          "libraries": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Libraries",
+            "type": "object"
+          },
+          "open_files": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Files"
+          },
+          "open_files_limit": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Open Files Limit"
+          },
+          "platform": {
+            "title": "Platform",
+            "type": "string"
+          },
+          "python_implementation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Python Implementation"
+          },
+          "python_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Python Version"
+          },
+          "threads": {
+            "title": "Threads",
+            "type": "integer"
+          },
+          "uptime_seconds": {
+            "title": "Uptime Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "platform",
+          "uptime_seconds",
+          "background_started",
+          "threads",
+          "asyncio_tasks"
+        ],
+        "title": "SupportRuntime",
+        "type": "object"
+      },
+      "SupportSection": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "SupportSection",
+        "type": "object"
+      },
+      "SupportSourceRow": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "events_per_min": {
+            "default": 0.0,
+            "title": "Events Per Min",
+            "type": "number"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "lag_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lag Seconds"
+          },
+          "n": {
+            "title": "N",
+            "type": "integer"
+          },
+          "poll_error_kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Poll Error Kind"
+          },
+          "reads_granted_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Granted 1H"
+          },
+          "reads_refused_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Refused 1H"
+          },
+          "reads_waited_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Waited 1H"
+          },
+          "source_type": {
+            "title": "Source Type",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "n",
+          "source_type",
+          "kind",
+          "enabled",
+          "state"
+        ],
+        "title": "SupportSourceRow",
+        "type": "object"
+      },
+      "SupportSources": {
+        "properties": {
+          "collection_paused_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collection Paused Reason"
+          },
+          "collection_running": {
+            "title": "Collection Running",
+            "type": "boolean"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "integer"
+          },
+          "events_24h": {
+            "title": "Events 24H",
+            "type": "integer"
+          },
+          "events_per_min": {
+            "title": "Events Per Min",
+            "type": "number"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "integer"
+          },
+          "interval_seconds": {
+            "title": "Interval Seconds",
+            "type": "integer"
+          },
+          "reads_refused_sources_1h": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reads Refused Sources 1H"
+          },
+          "retrying": {
+            "title": "Retrying",
+            "type": "integer"
+          },
+          "rows": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/SupportSourceRow"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rows"
+          },
+          "silent": {
+            "title": "Silent",
+            "type": "integer"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          },
+          "worst_last_event_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Worst Last Event Seconds"
+          }
+        },
+        "required": [
+          "total",
+          "enabled",
+          "failing",
+          "silent",
+          "retrying",
+          "events_per_min",
+          "events_24h",
+          "collection_running",
+          "interval_seconds"
+        ],
+        "title": "SupportSources",
+        "type": "object"
+      },
+      "SupportSpend": {
+        "properties": {
+          "daily_band": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Band"
+          },
+          "daily_fraction": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Daily Fraction"
+          }
+        },
+        "title": "SupportSpend",
+        "type": "object"
+      },
+      "SupportStore": {
+        "properties": {
+          "backend": {
+            "title": "Backend",
+            "type": "string"
+          },
+          "latency_ms": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency Ms"
+          },
+          "latency_p95_ms_5m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latency P95 Ms 5M"
+          },
+          "persistent": {
+            "title": "Persistent",
+            "type": "boolean"
+          },
+          "probes": {
+            "default": 0,
+            "title": "Probes",
+            "type": "integer"
+          },
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reachable"
+          },
+          "schema_migration": {
+            "title": "Schema Migration",
+            "type": "string"
+          },
+          "sizes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SupportStoreSizes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slow_probes": {
+            "default": 0,
+            "title": "Slow Probes",
+            "type": "integer"
+          },
+          "store_type": {
+            "title": "Store Type",
+            "type": "string"
+          },
+          "top_bar": {
+            "title": "Top Bar",
+            "type": "string"
+          }
+        },
+        "required": [
+          "backend",
+          "store_type",
+          "persistent",
+          "top_bar",
+          "schema_migration"
+        ],
+        "title": "SupportStore",
+        "type": "object"
+      },
+      "SupportStoreSizes": {
+        "properties": {
+          "approximate": {
+            "default": false,
+            "title": "Approximate",
+            "type": "boolean"
+          },
+          "audit_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Rows"
+          },
+          "cases": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cases"
+          },
+          "knowledge_chunks": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Chunks"
+          },
+          "kv_documents": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kv Documents"
+          },
+          "usage_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Usage Rows"
+          }
+        },
+        "title": "SupportStoreSizes",
+        "type": "object"
+      },
+      "SupportUnknown": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "title": "SupportUnknown",
+        "type": "object"
+      },
+      "SupportVerdict": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/SupportCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/SupportSection"
+            },
+            "title": "Sections",
+            "type": "array"
+          },
+          "unknowns": {
+            "items": {
+              "$ref": "#/components/schemas/SupportUnknown"
+            },
+            "title": "Unknowns",
+            "type": "array"
+          },
+          "verdict": {
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "sections",
+          "checks",
+          "unknowns"
+        ],
+        "title": "SupportVerdict",
+        "type": "object"
+      },
+      "SupportWorker": {
+        "properties": {
+          "cadence": {
+            "title": "Cadence",
+            "type": "string"
+          },
+          "failing": {
+            "title": "Failing",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Reason"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "cadence",
+          "failing"
+        ],
+        "title": "SupportWorker",
         "type": "object"
       },
       "TableStateBody": {
@@ -24654,6 +28643,151 @@
           }
         },
         "title": "VerdictAutoClose",
+        "type": "object"
+      },
+      "WorkerRow": {
+        "properties": {
+          "cadence": {
+            "default": "other",
+            "enum": [
+              "nightly",
+              "daily",
+              "weekly",
+              "hourly",
+              "on_ingest",
+              "continuous",
+              "manual",
+              "other"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "last_attempt_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Attempt At"
+          },
+          "last_success_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Success At"
+          },
+          "local_time": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Local Time"
+          },
+          "next_run_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Run At"
+          },
+          "paused_reason": {
+            "anyOf": [
+              {
+                "enum": [
+                  "demo",
+                  "setup",
+                  "kill_switch",
+                  "owner_lost",
+                  "manual"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paused Reason"
+          },
+          "processed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Processed"
+          },
+          "scope": {
+            "default": "process",
+            "enum": [
+              "process",
+              "shared"
+            ],
+            "title": "Scope",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "running",
+              "paused",
+              "off",
+              "failing",
+              "stopped",
+              "not_started"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Zone"
+          }
+        },
+        "required": [
+          "id",
+          "state"
+        ],
+        "title": "WorkerRow",
         "type": "object"
       },
       "_PolicyIn": {
@@ -32532,6 +36666,77 @@
           }
         },
         "summary": "Health Ready"
+      }
+    },
+    "/api/health/runtime": {
+      "get": {
+        "description": "Every runtime signal this backend keeps, its verdict and reasons, for this\nviewer (see the module docstring). Writes nothing. A source or worker row leaves\nout its optional fields that are ``null``.",
+        "operationId": "runtime_health_read_api_health_runtime_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "history",
+            "required": false,
+            "schema": {
+              "default": "hour",
+              "enum": [
+                "none",
+                "hour",
+                "day"
+              ],
+              "title": "History",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuntimeHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Runtime Health Read",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/api/health/runtime/support": {
+      "get": {
+        "description": "The Copy diagnostics summary (HEALTH-D11): ids, enums, counts, durations,\nversions and timestamps only, withholding what the page withholds for this viewer.\nOne coalesced ``health.support_copied`` audit row per viewer per 10 minutes, written\nbefore the answer; a failed write is counted as a dropped view row and the read\nstill answers.",
+        "operationId": "runtime_health_support_api_health_runtime_support_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthSupportSummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Runtime Health Support",
+        "tags": [
+          "health"
+        ]
       }
     },
     "/api/ingest/{source_id}": {
