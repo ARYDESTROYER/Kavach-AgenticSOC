@@ -1,0 +1,658 @@
+{
+  "schema_version": 1,
+  "summary": {
+    "verdict": "degraded",
+    "sentence": "4 checks need attention. 1 could not be measured.",
+    "sections": [
+      {
+        "id": "application",
+        "state": "not_measured"
+      },
+      {
+        "id": "store",
+        "state": "attention"
+      },
+      {
+        "id": "sources",
+        "state": "attention"
+      },
+      {
+        "id": "ai",
+        "state": "attention"
+      },
+      {
+        "id": "background",
+        "state": "attention"
+      },
+      {
+        "id": "realtime",
+        "state": "ok"
+      },
+      {
+        "id": "caches",
+        "state": "ok"
+      },
+      {
+        "id": "audit",
+        "state": "ok"
+      }
+    ],
+    "checks": [
+      {
+        "id": "store_in_memory",
+        "key": "store_in_memory",
+        "severity": "degraded",
+        "section": "store",
+        "args": {},
+        "withheld": false,
+        "title": "State is kept in memory",
+        "detail": "Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch.",
+        "since": "2026-12-16T10:30:58+00:00",
+        "since_basis": "data",
+        "link": "#/settings?s=health&a=health-store"
+      },
+      {
+        "id": "ai_not_ready",
+        "key": "ai_not_ready",
+        "severity": "degraded",
+        "section": "ai",
+        "args": {
+          "provider": "openai"
+        },
+        "withheld": false,
+        "title": "Investigations cannot call a model",
+        "detail": "There is no usable key for openai. Cases go to a person until one is added.",
+        "since": "2026-12-16T10:30:58+00:00",
+        "since_basis": "observed",
+        "link": "#/settings?s=keys"
+      },
+      {
+        "id": "sources_failing",
+        "key": "sources_failing",
+        "severity": "degraded",
+        "section": "sources",
+        "args": {
+          "count": 1,
+          "reason": "The key was rejected (HTTP 401)."
+        },
+        "withheld": false,
+        "title": "1 source is failing to collect",
+        "detail": "The first reason: The key was rejected (HTTP 401).",
+        "since": "2026-12-16T10:30:59+00:00",
+        "since_basis": "data",
+        "link": "#/sources"
+      },
+      {
+        "id": "worker_failing",
+        "key": "worker_failing:threshold_tuner",
+        "severity": "degraded",
+        "section": "background",
+        "args": {
+          "worker": "threshold_tuner",
+          "last_attempt_at": "2026-12-16T10:30:59+00:00",
+          "last_success_at": null
+        },
+        "withheld": false,
+        "title": "Threshold tuning is failing",
+        "detail": "Its last pass failed at 10:30 UTC. It has not succeeded since this server started.",
+        "since": "2026-12-16T10:30:59+00:00",
+        "since_basis": "data",
+        "link": "#/tuning"
+      },
+      {
+        "id": "cache_memory_only",
+        "key": "cache_memory_only",
+        "severity": "note",
+        "section": "caches",
+        "args": {},
+        "withheld": false,
+        "title": "No cache server is configured",
+        "detail": "This server keeps its cache in memory, and a restart empties it.",
+        "since": "2026-12-16T10:30:58+00:00",
+        "since_basis": "data",
+        "link": "#/settings?s=health&a=health-caches"
+      },
+      {
+        "id": "build_unstamped",
+        "key": "build_unstamped",
+        "severity": "note",
+        "section": "application",
+        "args": {},
+        "withheld": false,
+        "title": "This build is not fully stamped",
+        "detail": "Its commit or build time is unknown, so supervised updates refuse it.",
+        "since": "2026-12-16T10:30:58+00:00",
+        "since_basis": "data",
+        "link": null
+      },
+      {
+        "id": "breaker_open",
+        "key": "breaker_open",
+        "severity": "note",
+        "section": "ai",
+        "args": {
+          "count": 1
+        },
+        "withheld": false,
+        "title": "The circuit breaker is open for 1 model key",
+        "detail": "It is advisory unless enforcement is on; enforced, calls on those keys go to a person.",
+        "since": "2026-12-16T10:30:59+00:00",
+        "since_basis": "observed",
+        "link": "#/models"
+      },
+      {
+        "id": "source_reads_refused",
+        "key": "source_reads_refused",
+        "severity": "note",
+        "section": "sources",
+        "args": {
+          "count": 1
+        },
+        "withheld": false,
+        "title": "Reads from 1 source were turned away in the last hour",
+        "detail": "The source was busy with other reads; chat, investigations and the daily review each keep a share.",
+        "since": "2026-12-16T10:30:59+00:00",
+        "since_basis": "observed",
+        "link": "#/sources"
+      }
+    ],
+    "unknowns": [
+      {
+        "id": "event_loop",
+        "section": "application",
+        "reason": "The event loop monitor is not running in this process.",
+        "blocks_checks": true
+      }
+    ],
+    "instance": "476fc7328a61",
+    "started_at": "2026-12-16T10:30:58+00:00",
+    "generated_at": "2026-12-16T10:30:59+00:00"
+  },
+  "demo_active": false,
+  "application": {
+    "scope": "process",
+    "version": "0.2.1",
+    "release_channel": "testing",
+    "commit_sha": "unknown",
+    "build_time": "unknown",
+    "provenance_complete": false,
+    "started_at": "2026-12-16T10:30:58+00:00",
+    "uptime_seconds": 0,
+    "background_started": true,
+    "python_version": "3.11.18",
+    "python_implementation": "CPython",
+    "platform": "Linux x86_64",
+    "libraries": {
+      "fastapi": "0.110.1",
+      "pydantic": "2.6.4",
+      "uvicorn": "0.29.0",
+      "sqlalchemy": "2.0.51",
+      "elasticsearch": "8.12.1",
+      "redis": "5.0.4",
+      "langgraph": "0.0.48"
+    },
+    "memory": {
+      "rss_bytes": 273489920,
+      "peak_rss_bytes": 273154048,
+      "limit_bytes": 14338228224,
+      "limit_source": "cgroup_v1",
+      "used_fraction": 0.0191,
+      "cgroup_usage_bytes": 4628873216
+    },
+    "cpu": {
+      "percent_1m": 99.8,
+      "cores": 4.0,
+      "capacity_fraction": 0.2495
+    },
+    "event_loop": {
+      "available": false,
+      "p99_ms": null,
+      "worst_ms": null,
+      "samples": 0,
+      "window_seconds": 60.0,
+      "reason": "The event loop monitor is not running in this process."
+    },
+    "api": {
+      "window_minutes": 1,
+      "requests": 0,
+      "server_errors": 0,
+      "client_errors": 0,
+      "per_minute": 0.0,
+      "server_error_fraction": null,
+      "latency_p50_ms": null,
+      "latency_p95_ms": null
+    },
+    "threads": 4,
+    "asyncio_tasks": 6,
+    "open_files": 15,
+    "open_files_limit": 20000,
+    "data_volume": {
+      "total_bytes": 270553174016,
+      "free_bytes": 52208332800,
+      "free_fraction": 0.193
+    }
+  },
+  "store": {
+    "scope": "shared",
+    "backend": "elasticsearch",
+    "store_type": "InMemoryESClient",
+    "persistent": false,
+    "top_bar": "in_memory",
+    "reachable": true,
+    "latency_ms": 0.1,
+    "latency_p95_ms_5m": 0.4,
+    "slow_probes": 0,
+    "probes": 2,
+    "last_probe_at": "2026-12-16T10:30:59+00:00",
+    "last_ok_at": "2026-12-16T10:30:59+00:00",
+    "schema_migration": {
+      "state": "not_applicable",
+      "failed": false,
+      "remediation": ""
+    },
+    "sizes": {
+      "cases": 0,
+      "audit_rows": 1,
+      "usage_rows": 0,
+      "kv_documents": 3,
+      "knowledge_chunks": null,
+      "approximate": false,
+      "database_bytes": null,
+      "read_at": "2026-12-16T10:30:59+00:00"
+    }
+  },
+  "sources": {
+    "scope": "shared",
+    "total": 2,
+    "enabled": 2,
+    "failing": 1,
+    "silent": 0,
+    "retrying": 0,
+    "reads_refused_sources_1h": 1,
+    "events_per_min": 0.0,
+    "events_24h": 0,
+    "worst_last_event_seconds": null,
+    "collection": {
+      "running": false,
+      "paused_reason": null,
+      "pull_sources": 2,
+      "interval_seconds": 30,
+      "last_pass_at": "2026-12-16T10:30:59.024846+00:00"
+    },
+    "rows": [
+      {
+        "source_id": "edr",
+        "name": "Endpoint logs",
+        "source_type": "elasticsearch",
+        "kind": "pull",
+        "enabled": true,
+        "state": "failing",
+        "reason": "The key was rejected (HTTP 401).",
+        "poll_error_kind": "unauthorized",
+        "last_poll_at": "2026-12-16T10:30:59+00:00",
+        "events_per_min": 0.0,
+        "reads_granted_1h": 33,
+        "reads_waited_1h": 1,
+        "reads_refused_1h": 2,
+        "reads_by_class": {
+          "chat": {
+            "granted": 9,
+            "waited": 1,
+            "refused": 0
+          },
+          "investigation": {
+            "granted": 21,
+            "waited": 0,
+            "refused": 0
+          },
+          "review": {
+            "granted": 3,
+            "waited": 0,
+            "refused": 2
+          }
+        }
+      },
+      {
+        "source_id": "siem",
+        "name": "Main SIEM",
+        "source_type": "elasticsearch",
+        "kind": "pull",
+        "enabled": true,
+        "state": "collecting",
+        "last_poll_at": "2026-12-16T10:30:59+00:00",
+        "events_per_min": 0.0,
+        "reads_granted_1h": 33,
+        "reads_waited_1h": 1,
+        "reads_refused_1h": 0,
+        "reads_by_class": {
+          "chat": {
+            "granted": 9,
+            "waited": 1,
+            "refused": 0
+          },
+          "investigation": {
+            "granted": 21,
+            "waited": 0,
+            "refused": 0
+          },
+          "review": {
+            "granted": 3,
+            "waited": 0,
+            "refused": 0
+          }
+        }
+      }
+    ],
+    "rows_total": 2
+  },
+  "ai": {
+    "runtime_ready": false,
+    "runtime_provider": "openai",
+    "providers": [
+      {
+        "provider": "openai",
+        "channel": "completion",
+        "state": "unauthenticated",
+        "consecutive_failures": 3,
+        "last_failure_class": "unauthenticated",
+        "last_success_at": null,
+        "last_failure_at": "2026-12-16T10:30:59+00:00"
+      }
+    ],
+    "breaker_enforcing": false,
+    "breaker_open_keys": 1,
+    "calls": {
+      "scope": "process",
+      "window_minutes": 1,
+      "calls": 0,
+      "errors": 0,
+      "capped": 0,
+      "error_rate": null,
+      "latency_p50_ms": null,
+      "latency_p95_ms": null,
+      "by_role": []
+    },
+    "budget": {
+      "scope": "shared",
+      "budget_enabled": true,
+      "on_exceed": "block",
+      "daily_cap_usd": 10.0,
+      "monthly_cap_usd": null,
+      "events_share": 0.6,
+      "events_share_reached": false,
+      "events_share_reached_at": null,
+      "spend": {
+        "today_usd": 0.0,
+        "daily_fraction": 0.0,
+        "daily_band": "ok",
+        "month_usd": 0.0,
+        "chat_today_usd": 0.0
+      }
+    }
+  },
+  "background": {
+    "workers": [
+      {
+        "id": "poller",
+        "state": "stopped",
+        "cadence": "continuous",
+        "scope": "process"
+      },
+      {
+        "id": "job_runner",
+        "state": "running",
+        "cadence": "continuous",
+        "scope": "process"
+      },
+      {
+        "id": "update_audit_reconciler",
+        "state": "off",
+        "cadence": "continuous",
+        "scope": "process"
+      },
+      {
+        "id": "loop_lag_monitor",
+        "state": "stopped",
+        "cadence": "continuous",
+        "scope": "process"
+      },
+      {
+        "id": "health_sampler",
+        "state": "running",
+        "cadence": "continuous",
+        "scope": "process"
+      },
+      {
+        "id": "baseline_producer",
+        "state": "running",
+        "cadence": "on_ingest",
+        "processed": 0,
+        "scope": "process"
+      },
+      {
+        "id": "batch_jobs",
+        "state": "off",
+        "cadence": "continuous",
+        "processed": 0,
+        "scope": "process"
+      },
+      {
+        "id": "campaign_correlation",
+        "state": "stopped",
+        "cadence": "daily",
+        "processed": 0,
+        "scope": "process"
+      },
+      {
+        "id": "daily_event_review",
+        "state": "running",
+        "cadence": "daily",
+        "local_time": "06:00",
+        "zone": "Europe/London",
+        "last_attempt_at": "2026-12-16T06:00:00+00:00",
+        "last_success_at": "2026-12-16T06:00:00+00:00",
+        "next_run_at": "2026-12-17T06:00:00+00:00",
+        "processed": 412,
+        "scope": "process"
+      },
+      {
+        "id": "threshold_tuner",
+        "state": "failing",
+        "cadence": "nightly",
+        "last_attempt_at": "2026-12-16T10:30:59+00:00",
+        "processed": 0,
+        "error": "tuning ledger write failed",
+        "scope": "process"
+      }
+    ],
+    "jobs": {
+      "scope": "shared",
+      "readable": true,
+      "queued": 0,
+      "running": 0,
+      "succeeded_24h": 0,
+      "partial_24h": 0,
+      "failed_24h": 0,
+      "cancelled_24h": 0,
+      "oldest_queued_seconds": null,
+      "by_kind": []
+    },
+    "investigations": {
+      "scope": "process",
+      "queued": 0,
+      "running": 0,
+      "finished_recently": 0,
+      "slots_in_use": 0,
+      "slots_cap": 3,
+      "oldest_queued_seconds": null
+    },
+    "chat": {
+      "scope": "process",
+      "turns_running": 0,
+      "people": 0,
+      "per_user_limit": 12,
+      "global_limit": 48,
+      "refused_global_15m": 0,
+      "refused_person_15m": 0
+    },
+    "notifications": {
+      "scope": "process",
+      "channels_enabled": 0,
+      "window_minutes": 1,
+      "sent": 0,
+      "failed": 0,
+      "by_type": []
+    }
+  },
+  "realtime": {
+    "scope": "process",
+    "enabled": true,
+    "subscribers": 0,
+    "max_subscribers": 1024,
+    "published_15m": 0,
+    "dropped_15m": 0,
+    "evicted_15m": 0,
+    "history_topics": 0,
+    "heartbeat_seconds": 15
+  },
+  "caches": {
+    "cache": {
+      "scope": "process",
+      "backend": "memory",
+      "configured": false,
+      "connected": false,
+      "reachable": null,
+      "ping_ms": null,
+      "reads_15m": 0,
+      "hits_15m": 0,
+      "errors_15m": 0,
+      "hit_rate": null,
+      "memory_entries": 0,
+      "memory_cap": 10000,
+      "families": []
+    },
+    "enrichment": {
+      "enabled": true,
+      "providers_on": 11,
+      "providers_need_key": 2,
+      "keyless_on": 9
+    }
+  },
+  "audit": {
+    "scope": "process",
+    "writes_15m": 1,
+    "failed_15m": 0,
+    "writes_1h": 1,
+    "failed_1h": 0,
+    "last_write_at": "2026-12-16T10:30:58+00:00",
+    "last_failure_at": null,
+    "failing_since": null,
+    "failed_since_start": 0,
+    "view_rows_dropped": 0
+  },
+  "history": {
+    "window": "hour",
+    "step_seconds": 10,
+    "started_at": "2026-12-16T10:30:58+00:00",
+    "end_at": "2026-12-16T10:30:59+00:00",
+    "series": {
+      "rss_bytes": [
+        249696256,
+        270864384,
+        270872576,
+        270872576,
+        271220736,
+        271224832
+      ],
+      "cpu_percent": [
+        null,
+        98.8,
+        99.4,
+        100.0,
+        100.0,
+        99.8
+      ],
+      "loop_p99_ms": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "store_ms": [
+        0.4,
+        0.4,
+        0.4,
+        0.1,
+        0.1,
+        0.1
+      ],
+      "api_requests": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "api_server_errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "llm_calls": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "llm_errors": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "llm_p95_ms": [
+        null,
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "sse_subscribers": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "investigations_running": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "chat_turns": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "restricted": []
+}

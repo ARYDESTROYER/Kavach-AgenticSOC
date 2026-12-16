@@ -55,6 +55,7 @@ import json
 from collections import OrderedDict, deque
 from typing import Any, AsyncIterator, Iterable
 
+from .engine import runtime_health
 from .utils import iso_now, new_id
 
 # --------------------------------------------------------------------------- #
@@ -249,14 +250,17 @@ class _Subscriber:
         self._event = asyncio.Event()
         self._dropped = 0
 
-    def offer(self, event: _Event) -> None:
+    def offer(self, event: _Event) -> bool:
         """Enqueue an event for this subscriber (non-blocking). When the ring is full
         the OLDEST event is dropped (``deque(maxlen=...)`` evicts the left end), and a
-        drop counter is bumped so a later frame can tell the client it missed events."""
-        if len(self._queue) == self._maxlen and self._maxlen > 0:
+        drop counter is bumped so a later frame can tell the client it missed events.
+        Returns whether a frame was dropped (Round 20, the Health page's count)."""
+        dropped = len(self._queue) == self._maxlen and self._maxlen > 0
+        if dropped:
             self._dropped += 1
         self._queue.append(event)
         self._event.set()
+        return dropped
 
     def wants(self, event: _Event) -> bool:
         return not self.topics.isdisjoint(event.topics) and event.visible_to(self.user)
@@ -308,6 +312,9 @@ class EventBus:
         # OrderedDict whose least-recently-published topic is evicted past the cap, so a
         # flood of distinct cases:{id} topics can't grow history without bound.
         self._history: OrderedDict[str, deque[_Event]] = OrderedDict()
+        # Round 20 (HEALTH SPEC 4.10 item 2): events published, frames dropped for slow
+        # subscribers and subscribers evicted at the cap, in 60 one-minute buckets.
+        self._counts = runtime_health.MinuteCounters(("published", "dropped", "evicted"))
 
     # --- configuration (re-applied from Preferences.realtime on prefs reload) ---
     def configure(self, *, heartbeat_seconds: int | None = None) -> None:
@@ -324,6 +331,20 @@ class EventBus:
     @property
     def subscriber_count(self) -> int:
         return len(self._subscribers)
+
+    def stats(self) -> dict[str, int]:
+        """The Health page's live updates figures (Round 20): this process's subscribers
+        and the last 15 minutes' published, dropped and evicted counts."""
+        totals = self._counts.totals(runtime_health.window_minutes(15))
+        return {
+            "subscribers": len(self._subscribers),
+            "max_subscribers": self._max_subscribers,
+            "history_topics": len(self._history),
+            "heartbeat_seconds": self._heartbeat_seconds,
+            "published_15m": totals["published"],
+            "dropped_15m": totals["dropped"],
+            "evicted_15m": totals["evicted"],
+        }
 
     # --- publish (fire-and-forget, non-blocking) ---
     def publish(
@@ -406,9 +427,10 @@ class EventBus:
                     self._history.move_to_end(topic)  # mark most-recently-published
                 ring.append(event)
         # Fan out (non-blocking offer to each matching subscriber, once each).
+        self._counts.note("published")
         for sub in self._subscribers.values():
-            if sub.wants(event):
-                sub.offer(event)
+            if sub.wants(event) and sub.offer(event):
+                self._counts.note("dropped")
         return event.id
 
     # --- replay support ---
@@ -508,6 +530,7 @@ class EventBus:
         while len(self._subscribers) >= self._max_subscribers and self._subscribers:
             oldest_id = next(iter(self._subscribers))
             self._unregister(oldest_id)
+            self._counts.note("evicted")
         self._subscribers[sub.id] = sub
 
     def _unregister(self, sub_id: str) -> None:
@@ -522,6 +545,7 @@ class EventBus:
         for sub_id in list(self._subscribers):
             self._unregister(sub_id)
         self._history.clear()
+        self._counts.reset()
 
 
 def publish_chat_turn(

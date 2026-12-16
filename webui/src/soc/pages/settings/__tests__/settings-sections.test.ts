@@ -51,6 +51,7 @@ const EXPECTED_IDS = [
   'roles', // NEW (Round-5 Sett-B: split out of Users into Security & access)
   'security',
   'admin_sessions',
+  'health', // NEW (Round 20 HEALTH-D1: first in Organization, settings:read)
   'appearance',
   'release_updates',
   'advanced',
@@ -141,7 +142,10 @@ describe('grouped rail derivation (Round-5 Sett-B: 5 groups, Security promoted)'
     ]);
     // Organization group ends with the isolated Danger zone (last).
     const org = SECTION_GROUPS.find((g) => g.id === 'organization')!;
+    // Round 20 (HEALTH-D1): Health opens the group, the section opened first when
+    // something is wrong.
     expect(org.sections.map((s) => s.id)).toEqual([
+      'health',
       'appearance',
       'release_updates',
       'advanced',
@@ -195,7 +199,7 @@ describe('SECTION_KEYS is derived from ownedKeys (kills the 3-file hand-sync)', 
   it('leaves the embedded / self-saving sections out of the dirty map', () => {
     // These manage their own save lifecycle (embedded bodies, write-only keys,
     // enrichment's self-contained provider editor, roles matrix, danger-zone resets).
-    for (const id of ['profile', 'account_security', 'sessions', 'customization', 'keys', 'enrichment', 'admin_users', 'roles', 'admin_sessions', 'appearance', 'demo', 'data_export', 'danger']) {
+    for (const id of ['profile', 'account_security', 'sessions', 'customization', 'keys', 'enrichment', 'admin_users', 'roles', 'admin_sessions', 'health', 'appearance', 'demo', 'data_export', 'danger']) {
       expect(id in SECTION_KEYS).toBe(false);
     }
   });

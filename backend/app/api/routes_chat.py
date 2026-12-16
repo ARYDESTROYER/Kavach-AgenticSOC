@@ -107,6 +107,7 @@ from ..agents.chat_events import (
 from ..agents.chat_protocol import PriorExchange, render_replay, select_replay, turn_error_code
 from ..config import ModelConfig, Preferences
 from ..constants import ActionType
+from ..engine import runtime_health
 from ..engine.mutation_gate import MutationAdmissionClosed
 from ..models import (
     CHAT_TOPIC_MAX_CHARS,
@@ -674,12 +675,17 @@ class ChatTurnRegistry:
         # /chat/context cache: key -> (expires monotonic, info). Lives here so it is
         # per AppState and is invalidated when one of the owner's turns ends.
         self.context_cache: dict[tuple[Any, ...], tuple[float, ChatContextInfo]] = {}
+        # Round 20 (HEALTH SPEC 4.10 item 6): refused admissions by reason, for the
+        # Health page (a count only; admission is unchanged).
+        self.refusals = runtime_health.MinuteCounters(("global", "user"))
 
     # --- admission ---------------------------------------------------------- #
     def acquire(self, owner: str, *, per_user: int, global_limit: int) -> _Slot:
         if self._active >= max(1, int(global_limit)):
+            self.refusals.note("global")
             raise ChatTurnBusy("global")
         if self._per_owner.get(owner, 0) >= max(1, int(per_user)):
+            self.refusals.note("user")
             raise ChatTurnBusy("user")
         self._per_owner[owner] = self._per_owner.get(owner, 0) + 1
         self._active += 1
@@ -696,6 +702,11 @@ class ChatTurnRegistry:
     @property
     def active(self) -> int:
         return self._active
+
+    @property
+    def people(self) -> int:
+        """How many owners have a running turn (Round 20, the Health page)."""
+        return sum(1 for count in self._per_owner.values() if count > 0)
 
     # --- turns -------------------------------------------------------------- #
     def register(self, handle: ChatTurnHandle) -> None:

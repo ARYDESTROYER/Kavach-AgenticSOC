@@ -300,6 +300,33 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${kit}`));
   });
 
+  it('the Health page stays off first paint, in lazy chunks (Round 20, HEALTH SPEC A47)', () => {
+    // Its toolbar's action and its loading description are literals only the Health page
+    // (and the Settings wrapper that loads it) carry; the page is never preloaded.
+    const entry = readEntry();
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    for (const marker of ['Copy diagnostics', "Reading this server's figures."]) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+      const chunks = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes(marker));
+      expect(chunks.length, `${marker} is emitted in a lazy chunk`).toBeGreaterThan(0);
+      for (const chunk of chunks) {
+        expect(entryStaticImports()).not.toContain(chunk);
+        expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${chunk}`));
+      }
+    }
+    const page = assets.find((f) => /^HealthSection-[^/]+\.js$/.test(f));
+    expect(page, 'the Health page is its own lazy chunk').toBeDefined();
+    // The eight groups are a second lazy chunk the page fetches in parallel with its first
+    // read, so each Health chunk keeps the SPEC 9.4 budget (minified, uncompressed).
+    const groups = assets.find((f) => /^HealthGroups-[^/]+\.js$/.test(f));
+    expect(groups, 'the Health groups are their own lazy chunk').toBeDefined();
+    for (const chunk of [page as string, groups as string]) {
+      expect(fs.statSync(path.join(DIST, 'assets', chunk)).size, `${chunk} under 60 KB`).toBeLessThan(60_000);
+      expect(entryStaticImports()).not.toContain(chunk);
+      expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${chunk}`));
+    }
+  });
+
   it('the two-factor setup card stays off first paint (Round 16, package FXF)', () => {
     // Its acknowledgment line is a string literal only the card carries. The sign-in page
     // loads the card for an enrollment step; nearly every sign-in never enrolls.

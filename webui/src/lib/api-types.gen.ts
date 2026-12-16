@@ -3395,6 +3395,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runtime Health Read
+         * @description Every runtime signal this backend keeps, its verdict and reasons, for this
+         *     viewer (see the module docstring). Writes nothing. A source or worker row leaves
+         *     out its optional fields that are ``null``.
+         */
+        get: operations["runtime_health_read_api_health_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/health/runtime/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runtime Health Support
+         * @description The Copy diagnostics summary (HEALTH-D11): ids, enums, counts, durations,
+         *     versions and timestamps only, withholding what the page withholds for this viewer.
+         *     One coalesced ``health.support_copied`` audit row per viewer per 10 minutes, written
+         *     before the answer; a failed write is counted as a dropped view row and the read
+         *     still answers.
+         */
+        get: operations["runtime_health_support_api_health_runtime_support_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest/{source_id}": {
         parameters: {
             query?: never;
@@ -8343,6 +8389,30 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** AiBlock */
+        AiBlock: {
+            /**
+             * Breaker Enforcing
+             * @default false
+             */
+            breaker_enforcing: boolean;
+            /**
+             * Breaker Open Keys
+             * @default 0
+             */
+            breaker_open_keys: number;
+            budget?: components["schemas"]["BudgetReading"] | null;
+            calls?: components["schemas"]["CallStats"];
+            /** Providers */
+            providers?: components["schemas"]["ProviderRow"][] | null;
+            /** Runtime Provider */
+            runtime_provider?: string | null;
+            /**
+             * Runtime Ready
+             * @default false
+             */
+            runtime_ready: boolean;
+        };
         /**
          * AnalyzeSampleRequest
          * @description A pasted sample log/alert record for field-mapping suggestion (F9).
@@ -8355,6 +8425,91 @@ export interface components {
         AnalyzeSampleRequest: {
             /** Sample */
             sample?: Record<string, never>;
+        };
+        /** ApiReading */
+        ApiReading: {
+            /**
+             * Client Errors
+             * @default 0
+             */
+            client_errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /**
+             * Per Minute
+             * @default 0
+             */
+            per_minute: number;
+            /**
+             * Requests
+             * @default 0
+             */
+            requests: number;
+            /** Server Error Fraction */
+            server_error_fraction?: number | null;
+            /**
+             * Server Errors
+             * @default 0
+             */
+            server_errors: number;
+            /**
+             * Window Minutes
+             * @default 15
+             */
+            window_minutes: number;
+        };
+        /** ApplicationBlock */
+        ApplicationBlock: {
+            api: components["schemas"]["ApiReading"];
+            /** Asyncio Tasks */
+            asyncio_tasks: number;
+            /** Background Started */
+            background_started: boolean;
+            /** Build Time */
+            build_time: string;
+            /** Commit Sha */
+            commit_sha: string;
+            cpu: components["schemas"]["ProcessCpu"];
+            data_volume?: components["schemas"]["DiskReading"] | null;
+            event_loop: components["schemas"]["EventLoopReading"];
+            /** Libraries */
+            libraries?: {
+                [key: string]: string;
+            };
+            memory: components["schemas"]["ProcessMemory"];
+            /** Open Files */
+            open_files?: number | null;
+            /** Open Files Limit */
+            open_files_limit?: number | null;
+            /** Platform */
+            platform: string;
+            /** Provenance Complete */
+            provenance_complete: boolean;
+            /** Python Implementation */
+            python_implementation?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+            /**
+             * Release Channel
+             * @enum {string}
+             */
+            release_channel: "stable" | "testing";
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /** Started At */
+            started_at: string;
+            /** Threads */
+            threads: number;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+            /** Version */
+            version: string;
         };
         /**
          * AppliesWhen
@@ -8403,6 +8558,54 @@ export interface components {
              * @default
              */
             assignee: string;
+        };
+        /**
+         * AuditBlock
+         * @description Needs ``audit:view``; counts the real writer only (HEALTH-D12).
+         */
+        AuditBlock: {
+            /**
+             * Failed 15M
+             * @default 0
+             */
+            failed_15m: number;
+            /**
+             * Failed 1H
+             * @default 0
+             */
+            failed_1h: number;
+            /**
+             * Failed Since Start
+             * @default 0
+             */
+            failed_since_start: number;
+            /** Failing Since */
+            failing_since?: string | null;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /** Last Write At */
+            last_write_at?: string | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * View Rows Dropped
+             * @default 0
+             */
+            view_rows_dropped: number;
+            /**
+             * Writes 15M
+             * @default 0
+             */
+            writes_15m: number;
+            /**
+             * Writes 1H
+             * @default 0
+             */
+            writes_1h: number;
         };
         /**
          * AuditChange
@@ -8743,6 +8946,15 @@ export interface components {
              */
             avatar: string;
         };
+        /** BackgroundBlock */
+        BackgroundBlock: {
+            chat?: components["schemas"]["ChatReading"];
+            investigations?: components["schemas"]["InvestigationsReading"] | null;
+            jobs?: components["schemas"]["JobsReading"];
+            notifications?: components["schemas"]["NotificationsReading"];
+            /** Workers */
+            workers?: components["schemas"]["WorkerRow"][] | null;
+        };
         /**
          * BrandingConfig
          * @description Operator-customisable branding/appearance (UI-editable, persisted).
@@ -8900,6 +9112,42 @@ export interface components {
              */
             soft_warn_pct: number;
         };
+        /**
+         * BudgetReading
+         * @description Needs ``models:read``.
+         */
+        BudgetReading: {
+            /**
+             * Budget Enabled
+             * @default false
+             */
+            budget_enabled: boolean;
+            /** Daily Cap Usd */
+            daily_cap_usd?: number | null;
+            /** Events Share */
+            events_share?: number | null;
+            /**
+             * Events Share Reached
+             * @default false
+             */
+            events_share_reached: boolean;
+            /** Events Share Reached At */
+            events_share_reached_at?: string | null;
+            /** Monthly Cap Usd */
+            monthly_cap_usd?: number | null;
+            /**
+             * On Exceed
+             * @default block
+             */
+            on_exceed: string;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            spend?: components["schemas"]["SpendFigures"] | null;
+        };
         /** BuildInfoResponse */
         BuildInfoResponse: {
             /** Build Time */
@@ -8993,6 +9241,124 @@ export interface components {
             status?: string | null;
             /** Tags */
             tags?: string[] | null;
+        };
+        /** CacheFamily */
+        CacheFamily: {
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "enrichment" | "notifications" | "other";
+            /**
+             * Hits
+             * @default 0
+             */
+            hits: number;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+        };
+        /** CacheReading */
+        CacheReading: {
+            /**
+             * Backend
+             * @default memory
+             * @enum {string}
+             */
+            backend: "redis" | "memory";
+            /**
+             * Configured
+             * @default false
+             */
+            configured: boolean;
+            /**
+             * Connected
+             * @default false
+             */
+            connected: boolean;
+            /**
+             * Errors 15M
+             * @default 0
+             */
+            errors_15m: number;
+            /** Families */
+            families?: components["schemas"]["CacheFamily"][];
+            /** Hit Rate */
+            hit_rate?: number | null;
+            /**
+             * Hits 15M
+             * @default 0
+             */
+            hits_15m: number;
+            /**
+             * Memory Cap
+             * @default 10000
+             */
+            memory_cap: number;
+            /**
+             * Memory Entries
+             * @default 0
+             */
+            memory_entries: number;
+            /** Ping Ms */
+            ping_ms?: number | null;
+            /** Reachable */
+            reachable?: boolean | null;
+            /**
+             * Reads 15M
+             * @default 0
+             */
+            reads_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+        };
+        /** CachesBlock */
+        CachesBlock: {
+            cache?: components["schemas"]["CacheReading"];
+            enrichment?: components["schemas"]["EnrichmentReading"];
+        };
+        /** CallStats */
+        CallStats: {
+            /** By Role */
+            by_role?: components["schemas"]["RoleCalls"][];
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Capped
+             * @default 0
+             */
+            capped: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Window Minutes
+             * @default 60
+             */
+            window_minutes: number;
         };
         /** Case */
         Case: {
@@ -10435,6 +10801,45 @@ export interface components {
             /** Output Per Million */
             output_per_million: number;
         };
+        /** ChatReading */
+        ChatReading: {
+            /**
+             * Global Limit
+             * @default 48
+             */
+            global_limit: number;
+            /**
+             * People
+             * @default 0
+             */
+            people: number;
+            /**
+             * Per User Limit
+             * @default 12
+             */
+            per_user_limit: number;
+            /**
+             * Refused Global 15M
+             * @default 0
+             */
+            refused_global_15m: number;
+            /**
+             * Refused Person 15M
+             * @default 0
+             */
+            refused_person_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Turns Running
+             * @default 0
+             */
+            turns_running: number;
+        };
         /**
          * ChatReportSaveError
          * @description Why the report a chat answer asked for was NOT saved (SPEC D11; additive). The
@@ -10976,6 +11381,25 @@ export interface components {
              */
             untrusted: boolean;
         };
+        /** CollectionReading */
+        CollectionReading: {
+            /**
+             * Interval Seconds
+             * @default 30
+             */
+            interval_seconds: number;
+            /** Last Pass At */
+            last_pass_at?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("kill_switch" | "setup_incomplete" | "demo" | "polling_off" | "background_off") | null;
+            /**
+             * Pull Sources
+             * @default 0
+             */
+            pull_sources: number;
+            /** Running */
+            running: boolean;
+        };
         /**
          * ColumnState
          * @description Per-table column layout the user customised: the ordered column ids, the
@@ -11412,6 +11836,15 @@ export interface components {
              */
             time_to: string;
         };
+        /** DiskReading */
+        DiskReading: {
+            /** Free Bytes */
+            free_bytes: number;
+            /** Free Fraction */
+            free_fraction: number;
+            /** Total Bytes */
+            total_bytes: number;
+        };
         /**
          * Disposition
          * @description Investigative OUTCOME (verdict-class) axis — the analyst-confirmable,
@@ -11652,6 +12085,29 @@ export interface components {
              */
             ok: boolean;
         };
+        /** EnrichmentReading */
+        EnrichmentReading: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Keyless On
+             * @default 0
+             */
+            keyless_on: number;
+            /**
+             * Providers Need Key
+             * @default 0
+             */
+            providers_need_key: number;
+            /**
+             * Providers On
+             * @default 0
+             */
+            providers_on: number;
+        };
         /** Entity */
         Entity: {
             type: components["schemas"]["EntityType"];
@@ -11679,6 +12135,33 @@ export interface components {
             prompt: string;
             /** Prompt Chars */
             prompt_chars?: number | null;
+        };
+        /** EventLoopReading */
+        EventLoopReading: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** P99 Ms */
+            p99_ms?: number | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Samples
+             * @default 0
+             */
+            samples: number;
+            /**
+             * Window Seconds
+             * @default 60
+             */
+            window_seconds: number;
+            /** Worst Ms */
+            worst_ms?: number | null;
         };
         /**
          * EvidenceEventRef
@@ -11883,6 +12366,68 @@ export interface components {
             detail?: components["schemas"]["ValidationError"][];
         };
         /**
+         * HealthCheck
+         * @description One check that holds. ``title`` and ``detail`` are server sentences (times as
+         *     "09:31 UTC") for API clients and the Help Center tests; the Console builds its own
+         *     from ``id`` and ``args`` in the viewer's zone (HEALTH-D26).
+         */
+        HealthCheck: {
+            /** Args */
+            args?: {
+                [key: string]: number | string | boolean | null;
+            };
+            /** Detail */
+            detail: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused";
+            /** Key */
+            key: string;
+            /** Link */
+            link?: ("#/settings?s=health&a=health-application" | "#/settings?s=health&a=health-store" | "#/settings?s=health&a=health-sources" | "#/settings?s=health&a=health-ai" | "#/settings?s=health&a=health-background" | "#/settings?s=health&a=health-realtime" | "#/settings?s=health&a=health-caches" | "#/settings?s=health&a=health-audit" | "#/sources" | "#/batchjobs" | "#/audit" | "#/effectiveness" | "#/case_manager" | "#/tuning" | "#/baseline" | "#/campaigns" | "#/models" | "#/cost" | "#/settings?s=keys" | "#/settings?s=advanced" | "#/settings?s=general" | "#/settings?s=storage" | "#/settings?s=notifications") | null;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "unhealthy" | "degraded" | "note";
+            /** Since */
+            since?: string | null;
+            /** Since Basis */
+            since_basis?: ("data" | "observed") | null;
+            /** Title */
+            title: string;
+            /**
+             * Withheld
+             * @default false
+             */
+            withheld: boolean;
+        };
+        /** HealthHistory */
+        HealthHistory: {
+            /** End At */
+            end_at: string;
+            /** Series */
+            series: {
+                [key: string]: (number | null)[];
+            };
+            /** Started At */
+            started_at: string;
+            /** Step Seconds */
+            step_seconds: number;
+            /**
+             * Window
+             * @enum {string}
+             */
+            window: "hour" | "day";
+        };
+        /**
          * HealthResponse
          * @description The public health envelope (also read by the webui to detect an in-memory
          *     store, ``store_type``).
@@ -11926,6 +12471,96 @@ export interface components {
             store_type: string;
             /** Version */
             version: string;
+        };
+        /** HealthSectionState */
+        HealthSectionState: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "attention" | "failed" | "not_measured" | "hidden";
+        };
+        /** HealthSummary */
+        HealthSummary: {
+            /** Checks */
+            checks: components["schemas"]["HealthCheck"][];
+            /** Generated At */
+            generated_at: string;
+            /** Instance */
+            instance: string;
+            /** Sections */
+            sections: components["schemas"]["HealthSectionState"][];
+            /** Sentence */
+            sentence: string;
+            /** Started At */
+            started_at: string;
+            /** Unknowns */
+            unknowns: components["schemas"]["HealthUnknown"][];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "healthy" | "degraded" | "unhealthy";
+        };
+        /**
+         * HealthSupportSummary
+         * @description ``GET /api/health/runtime/support`` (Copy diagnostics, health SPEC 5.7).
+         */
+        HealthSupportSummary: {
+            ai: components["schemas"]["SupportAi"];
+            api: components["schemas"]["SupportApi"];
+            audit?: components["schemas"]["SupportAudit"] | null;
+            background: components["schemas"]["SupportBackground"];
+            caches: components["schemas"]["SupportCaches"];
+            /** Demo Active */
+            demo_active: boolean;
+            /** Generated At */
+            generated_at: string;
+            /** Instance */
+            instance: string;
+            process: components["schemas"]["SupportProcess"];
+            product: components["schemas"]["SupportProduct"];
+            realtime: components["schemas"]["SupportRealtime"];
+            /**
+             * Redactions
+             * @default 0
+             */
+            redactions: number;
+            runtime: components["schemas"]["SupportRuntime"];
+            /**
+             * Schema
+             * @default 1
+             * @constant
+             */
+            schema: 1;
+            sources: components["schemas"]["SupportSources"];
+            store: components["schemas"]["SupportStore"];
+            verdict: components["schemas"]["SupportVerdict"];
+        };
+        /** HealthUnknown */
+        HealthUnknown: {
+            /**
+             * Blocks Checks
+             * @default false
+             */
+            blocks_checks: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "process.memory" | "process.memory_limit" | "process.cpu" | "process.open_files" | "process.data_volume" | "event_loop" | "api.requests" | "store.probe" | "store.sizes" | "sources.read" | "sources.rows" | "sources.read_limiter" | "ai.readiness" | "ai.providers" | "ai.budget" | "background.workers" | "background.jobs" | "background.notifications" | "caches.ping" | "history";
+            /** Reason */
+            reason: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
         };
         /**
          * InvestigateRequest
@@ -12059,6 +12694,42 @@ export interface components {
             recent?: components["schemas"]["InvestigationView"][];
             slots?: components["schemas"]["InvestigationSlots"];
         };
+        /** InvestigationsReading */
+        InvestigationsReading: {
+            /**
+             * Finished Recently
+             * @default 0
+             */
+            finished_recently: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Slots Cap
+             * @default 1
+             */
+            slots_cap: number;
+            /**
+             * Slots In Use
+             * @default 0
+             */
+            slots_in_use: number;
+        };
         /** JobFailure */
         JobFailure: {
             /**
@@ -12078,6 +12749,21 @@ export interface components {
          * @enum {string}
          */
         JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export";
+        /** JobKindCount */
+        JobKindCount: {
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /**
+             * Failed 24H
+             * @default 0
+             */
+            failed_24h: number;
+            /** Kind */
+            kind: string;
+        };
         /** JobListResponse */
         JobListResponse: {
             /** Jobs */
@@ -12180,6 +12866,54 @@ export interface components {
             kind: components["schemas"]["JobKind"];
             /** Params */
             params: Record<string, never>;
+        };
+        /** JobsReading */
+        JobsReading: {
+            /** By Kind */
+            by_kind?: components["schemas"]["JobKindCount"][];
+            /**
+             * Cancelled 24H
+             * @default 0
+             */
+            cancelled_24h: number;
+            /**
+             * Failed 24H
+             * @default 0
+             */
+            failed_24h: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /**
+             * Partial 24H
+             * @default 0
+             */
+            partial_24h: number;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Readable
+             * @default true
+             */
+            readable: boolean;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Succeeded 24H
+             * @default 0
+             */
+            succeeded_24h: number;
         };
         /** LivenessResponse */
         LivenessResponse: {
@@ -13414,6 +14148,55 @@ export interface components {
             /** Channel Id */
             channel_id: string;
         };
+        /** NotificationTypeCounts */
+        NotificationTypeCounts: {
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "email" | "resend" | "webhook" | "slack" | "teams" | "pagerduty" | "telegram" | "other";
+        };
+        /** NotificationsReading */
+        NotificationsReading: {
+            /** By Type */
+            by_type?: components["schemas"]["NotificationTypeCounts"][];
+            /**
+             * Channels Enabled
+             * @default 0
+             */
+            channels_enabled: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Window Minutes
+             * @default 60
+             */
+            window_minutes: number;
+        };
         /** NotifyCaseBody */
         NotifyCaseBody: {
             /** Channel Id */
@@ -13607,6 +14390,34 @@ export interface components {
             /** Output Per Million */
             output_per_million: number;
         };
+        /** ProcessCpu */
+        ProcessCpu: {
+            /** Capacity Fraction */
+            capacity_fraction?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Percent 1M */
+            percent_1m?: number | null;
+        };
+        /** ProcessMemory */
+        ProcessMemory: {
+            /** Cgroup Usage Bytes */
+            cgroup_usage_bytes?: number | null;
+            /** Limit Bytes */
+            limit_bytes?: number | null;
+            /**
+             * Limit Source
+             * @default none
+             * @enum {string}
+             */
+            limit_source: "cgroup_v2" | "cgroup_v1" | "none";
+            /** Peak Rss Bytes */
+            peak_rss_bytes?: number | null;
+            /** Rss Bytes */
+            rss_bytes?: number | null;
+            /** Used Fraction */
+            used_fraction?: number | null;
+        };
         /**
          * ProposalBulkRejectRequest
          * @description Explicit ids plus one audited reason for clearing a review queue.
@@ -13619,6 +14430,29 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** ProviderRow */
+        ProviderRow: {
+            /** Channel */
+            channel: string;
+            /**
+             * Consecutive Failures
+             * @default 0
+             */
+            consecutive_failures: number;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /**
+             * Last Failure Class
+             * @default
+             */
+            last_failure_class: string;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Provider */
+            provider: string;
+            /** State */
+            state: string;
         };
         /**
          * ProviderSecretsBody
@@ -13782,6 +14616,24 @@ export interface components {
              */
             remove: boolean;
         };
+        /** ReadClassCounts */
+        ReadClassCounts: {
+            /**
+             * Granted
+             * @default 0
+             */
+            granted: number;
+            /**
+             * Refused
+             * @default 0
+             */
+            refused: number;
+            /**
+             * Waited
+             * @default 0
+             */
+            waited: number;
+        };
         /** ReadinessResponse */
         ReadinessResponse: {
             /** Checks */
@@ -13796,6 +14648,55 @@ export interface components {
             store_type: string;
             /** Version */
             version: string;
+        };
+        /** RealtimeBlock */
+        RealtimeBlock: {
+            /**
+             * Dropped 15M
+             * @default 0
+             */
+            dropped_15m: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Evicted 15M
+             * @default 0
+             */
+            evicted_15m: number;
+            /**
+             * Heartbeat Seconds
+             * @default 15
+             */
+            heartbeat_seconds: number;
+            /**
+             * History Topics
+             * @default 0
+             */
+            history_topics: number;
+            /**
+             * Max Subscribers
+             * @default 1024
+             */
+            max_subscribers: number;
+            /**
+             * Published 15M
+             * @default 0
+             */
+            published_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Subscribers
+             * @default 0
+             */
+            subscribers: number;
         };
         /** ReauthBody */
         ReauthBody: {
@@ -14686,6 +15587,21 @@ export interface components {
              * @default 0
              */
             volume: number;
+        };
+        /** RoleCalls */
+        RoleCalls: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /** Role */
+            role: string;
         };
         /**
          * RolePreviewBody
@@ -18314,6 +19230,32 @@ export interface components {
             /** Withdrawn Reason */
             withdrawn_reason?: string | null;
         };
+        /**
+         * RuntimeHealth
+         * @description ``GET /api/health/runtime`` (``settings:read``).
+         */
+        RuntimeHealth: {
+            ai: components["schemas"]["AiBlock"];
+            application: components["schemas"]["ApplicationBlock"];
+            audit?: components["schemas"]["AuditBlock"] | null;
+            background: components["schemas"]["BackgroundBlock"];
+            caches: components["schemas"]["CachesBlock"];
+            /** Demo Active */
+            demo_active: boolean;
+            history?: components["schemas"]["HealthHistory"] | null;
+            realtime: components["schemas"]["RealtimeBlock"];
+            /** Restricted */
+            restricted?: ("source_rows" | "providers" | "budget" | "spend" | "investigations" | "workers" | "audit" | "runtime_versions")[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            sources: components["schemas"]["SourcesBlock"];
+            store: components["schemas"]["StoreBlock"];
+            summary: components["schemas"]["HealthSummary"];
+        };
         /** SSOProviderSecretBody */
         SSOProviderSecretBody: {
             /** Client Secret */
@@ -18455,6 +19397,25 @@ export interface components {
             /** Running */
             running: boolean;
         };
+        /** SchemaMigrationReading */
+        SchemaMigrationReading: {
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
+            /**
+             * Remediation
+             * @default
+             */
+            remediation: string;
+            /**
+             * State
+             * @default not_applicable
+             * @enum {string}
+             */
+            state: "ok" | "failed" | "not_applicable";
+        };
         /**
          * SearchResponse
          * @description The command-palette search envelope. Result rows are loose typed dicts (each
@@ -18510,6 +19471,54 @@ export interface components {
              * @description the first super_admin's login username
              */
             username: string;
+        };
+        /** SourceRow */
+        SourceRow: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pull" | "push" | "unknown";
+            /** Lag Seconds */
+            lag_seconds?: number | null;
+            /** Last Event At */
+            last_event_at?: string | null;
+            /** Last Poll At */
+            last_poll_at?: string | null;
+            /** Name */
+            name: string;
+            /** Poll Error Kind */
+            poll_error_kind?: string | null;
+            /** Reads By Class */
+            reads_by_class?: {
+                [key: string]: components["schemas"]["ReadClassCounts"];
+            } | null;
+            /** Reads Granted 1H */
+            reads_granted_1h?: number | null;
+            /** Reads Refused 1H */
+            reads_refused_1h?: number | null;
+            /** Reads Waited 1H */
+            reads_waited_1h?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Receiver Restarts */
+            receiver_restarts?: number | null;
+            /** Source Id */
+            source_id: string;
+            /** Source Type */
+            source_type: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "collecting" | "waiting" | "failing" | "silent" | "off" | "paused" | "receiving" | "not_started" | "retrying" | "stopped";
         };
         /**
          * SourceSurface
@@ -18611,6 +19620,78 @@ export interface components {
             severity_scale_max?: number | null;
             /** Source Type */
             source_type: string;
+        };
+        /** SourcesBlock */
+        SourcesBlock: {
+            collection: components["schemas"]["CollectionReading"];
+            /**
+             * Enabled
+             * @default 0
+             */
+            enabled: number;
+            /**
+             * Events 24H
+             * @default 0
+             */
+            events_24h: number;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /**
+             * Failing
+             * @default 0
+             */
+            failing: number;
+            /** Reads Refused Sources 1H */
+            reads_refused_sources_1h?: number | null;
+            /**
+             * Retrying
+             * @default 0
+             */
+            retrying: number;
+            /** Rows */
+            rows?: components["schemas"]["SourceRow"][] | null;
+            /**
+             * Rows Total
+             * @default 0
+             */
+            rows_total: number;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Silent
+             * @default 0
+             */
+            silent: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Worst Last Event Seconds */
+            worst_last_event_seconds?: number | null;
+        };
+        /**
+         * SpendFigures
+         * @description Needs ``models:read`` and ``cost:view``.
+         */
+        SpendFigures: {
+            /** Chat Today Usd */
+            chat_today_usd?: number | null;
+            /** Daily Band */
+            daily_band?: ("ok" | "warn" | "over") | null;
+            /** Daily Fraction */
+            daily_fraction?: number | null;
+            /** Month Usd */
+            month_usd?: number | null;
+            /** Today Usd */
+            today_usd?: number | null;
         };
         /**
          * StatusHistoryEntry
@@ -18969,6 +20050,73 @@ export interface components {
              */
             warm_days: number;
         };
+        /** StoreBlock */
+        StoreBlock: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "postgres" | "sqlite" | "elasticsearch";
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** Last Probe At */
+            last_probe_at?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latency P95 Ms 5M */
+            latency_p95_ms_5m?: number | null;
+            /** Persistent */
+            persistent: boolean;
+            /**
+             * Probes
+             * @default 0
+             */
+            probes: number;
+            /** Reachable */
+            reachable?: boolean | null;
+            schema_migration?: components["schemas"]["SchemaMigrationReading"];
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            sizes?: components["schemas"]["StoreSizes"] | null;
+            /**
+             * Slow Probes
+             * @default 0
+             */
+            slow_probes: number;
+            /** Store Type */
+            store_type: string;
+            /**
+             * Top Bar
+             * @enum {string}
+             */
+            top_bar: "healthy" | "degraded" | "in_memory" | "unreachable";
+        };
+        /** StoreSizes */
+        StoreSizes: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Audit Rows */
+            audit_rows?: number | null;
+            /** Cases */
+            cases?: number | null;
+            /** Database Bytes */
+            database_bytes?: number | null;
+            /** Knowledge Chunks */
+            knowledge_chunks?: number | null;
+            /** Kv Documents */
+            kv_documents?: number | null;
+            /** Read At */
+            read_at: string;
+            /** Usage Rows */
+            usage_rows?: number | null;
+        };
         /** SupervisorIdentity */
         SupervisorIdentity: {
             /**
@@ -18985,6 +20133,464 @@ export interface components {
             protocol_version?: string | null;
             /** Updater Version */
             updater_version?: string | null;
+        };
+        /** SupportAi */
+        SupportAi: {
+            /** Breaker Enforcing */
+            breaker_enforcing: boolean;
+            /** Breaker Open Keys */
+            breaker_open_keys: number;
+            budget?: components["schemas"]["SupportBudget"] | null;
+            calls: components["schemas"]["SupportCalls"];
+            /** Providers */
+            providers?: components["schemas"]["SupportProvider"][] | null;
+            /** Runtime Ready */
+            runtime_ready: boolean;
+            spend?: components["schemas"]["SupportSpend"] | null;
+        };
+        /** SupportApi */
+        SupportApi: {
+            /** Client Errors */
+            client_errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /** Per Minute */
+            per_minute: number;
+            /** Requests */
+            requests: number;
+            /** Server Error Fraction */
+            server_error_fraction?: number | null;
+            /** Server Errors */
+            server_errors: number;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportAudit */
+        SupportAudit: {
+            /** Failed 15M */
+            failed_15m: number;
+            /** Failed 1H */
+            failed_1h: number;
+            /** Failed Since Start */
+            failed_since_start: number;
+            /** View Rows Dropped */
+            view_rows_dropped: number;
+            /** Writes 15M */
+            writes_15m: number;
+            /** Writes 1H */
+            writes_1h: number;
+        };
+        /** SupportBackground */
+        SupportBackground: {
+            chat: components["schemas"]["SupportChat"];
+            investigations?: components["schemas"]["SupportInvestigations"] | null;
+            jobs: components["schemas"]["SupportJobs"];
+            notifications: components["schemas"]["SupportNotifications"];
+            /** Workers */
+            workers?: components["schemas"]["SupportWorker"][] | null;
+        };
+        /** SupportBudget */
+        SupportBudget: {
+            /** Budget Enabled */
+            budget_enabled: boolean;
+            /** Events Share Reached */
+            events_share_reached: boolean;
+            /** On Exceed */
+            on_exceed: string;
+        };
+        /** SupportCacheFamily */
+        SupportCacheFamily: {
+            /** Family */
+            family: string;
+            /** Hits */
+            hits: number;
+            /** Reads */
+            reads: number;
+        };
+        /** SupportCaches */
+        SupportCaches: {
+            /** Backend */
+            backend: string;
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            enrichment: components["schemas"]["SupportEnrichment"];
+            /** Families */
+            families?: components["schemas"]["SupportCacheFamily"][];
+            /** Hit Rate */
+            hit_rate?: number | null;
+            /** Reachable */
+            reachable?: boolean | null;
+        };
+        /** SupportCalls */
+        SupportCalls: {
+            /** By Role */
+            by_role?: components["schemas"]["SupportRoleCalls"][];
+            /** Calls */
+            calls: number;
+            /** Capped */
+            capped: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /** Errors */
+            errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportChat */
+        SupportChat: {
+            /** Global Limit */
+            global_limit: number;
+            /** People */
+            people: number;
+            /** Per User Limit */
+            per_user_limit: number;
+            /** Refused Global 15M */
+            refused_global_15m: number;
+            /** Refused Person 15M */
+            refused_person_15m: number;
+            /** Turns Running */
+            turns_running: number;
+        };
+        /** SupportCheck */
+        SupportCheck: {
+            /** Id */
+            id: string;
+            /** Severity */
+            severity: string;
+            /** Since */
+            since?: string | null;
+            /** Since Basis */
+            since_basis?: string | null;
+        };
+        /** SupportEnrichment */
+        SupportEnrichment: {
+            /** Enabled */
+            enabled: boolean;
+            /** Keyless On */
+            keyless_on: number;
+            /** Providers Need Key */
+            providers_need_key: number;
+            /** Providers On */
+            providers_on: number;
+        };
+        /** SupportInvestigations */
+        SupportInvestigations: {
+            /** Finished Recently */
+            finished_recently: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+            /** Slots Cap */
+            slots_cap: number;
+            /** Slots In Use */
+            slots_in_use: number;
+        };
+        /** SupportJobs */
+        SupportJobs: {
+            /** Cancelled 24H */
+            cancelled_24h: number;
+            /** Failed 24H */
+            failed_24h: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /** Partial 24H */
+            partial_24h: number;
+            /** Queued */
+            queued: number;
+            /** Readable */
+            readable: boolean;
+            /** Running */
+            running: number;
+            /** Succeeded 24H */
+            succeeded_24h: number;
+        };
+        /** SupportNotificationType */
+        SupportNotificationType: {
+            /** Failed */
+            failed: number;
+            /** Sent */
+            sent: number;
+            /** Type */
+            type: string;
+        };
+        /** SupportNotifications */
+        SupportNotifications: {
+            /** By Type */
+            by_type?: components["schemas"]["SupportNotificationType"][];
+            /** Channels Enabled */
+            channels_enabled: number;
+            /** Failed */
+            failed: number;
+            /** Sent */
+            sent: number;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportProcess */
+        SupportProcess: {
+            /** Cgroup Usage Bytes */
+            cgroup_usage_bytes?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Cpu Percent 1M */
+            cpu_percent_1m?: number | null;
+            /** Data Volume Free Fraction */
+            data_volume_free_fraction?: number | null;
+            /** Event Loop P99 Ms */
+            event_loop_p99_ms?: number | null;
+            /**
+             * Event Loop Samples
+             * @default 0
+             */
+            event_loop_samples: number;
+            /** Event Loop Worst Ms */
+            event_loop_worst_ms?: number | null;
+            /** Limit Bytes */
+            limit_bytes?: number | null;
+            /** Limit Source */
+            limit_source: string;
+            /** Peak Rss Bytes */
+            peak_rss_bytes?: number | null;
+            /** Rss Bytes */
+            rss_bytes?: number | null;
+        };
+        /** SupportProduct */
+        SupportProduct: {
+            /** Build Time */
+            build_time?: string | null;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Provenance Complete */
+            provenance_complete: boolean;
+            /** Release Channel */
+            release_channel: string;
+            /** Version */
+            version: string;
+        };
+        /** SupportProvider */
+        SupportProvider: {
+            /** Channel */
+            channel: string;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Last Failure Class */
+            last_failure_class?: string | null;
+            /** Provider */
+            provider: string;
+            /** State */
+            state: string;
+        };
+        /** SupportRealtime */
+        SupportRealtime: {
+            /** Dropped 15M */
+            dropped_15m: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Evicted 15M */
+            evicted_15m: number;
+            /** Heartbeat Seconds */
+            heartbeat_seconds: number;
+            /** History Topics */
+            history_topics: number;
+            /** Max Subscribers */
+            max_subscribers: number;
+            /** Published 15M */
+            published_15m: number;
+            /** Subscribers */
+            subscribers: number;
+        };
+        /** SupportRoleCalls */
+        SupportRoleCalls: {
+            /** Calls */
+            calls: number;
+            /** Errors */
+            errors: number;
+            /** Role */
+            role: string;
+        };
+        /** SupportRuntime */
+        SupportRuntime: {
+            /** Asyncio Tasks */
+            asyncio_tasks: number;
+            /** Background Started */
+            background_started: boolean;
+            /** Libraries */
+            libraries?: {
+                [key: string]: string;
+            };
+            /** Open Files */
+            open_files?: number | null;
+            /** Open Files Limit */
+            open_files_limit?: number | null;
+            /** Platform */
+            platform: string;
+            /** Python Implementation */
+            python_implementation?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+            /** Threads */
+            threads: number;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+        };
+        /** SupportSection */
+        SupportSection: {
+            /** Id */
+            id: string;
+            /** State */
+            state: string;
+        };
+        /** SupportSourceRow */
+        SupportSourceRow: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /** Kind */
+            kind: string;
+            /** Lag Seconds */
+            lag_seconds?: number | null;
+            /** N */
+            n: number;
+            /** Poll Error Kind */
+            poll_error_kind?: string | null;
+            /** Reads Granted 1H */
+            reads_granted_1h?: number | null;
+            /** Reads Refused 1H */
+            reads_refused_1h?: number | null;
+            /** Reads Waited 1H */
+            reads_waited_1h?: number | null;
+            /** Source Type */
+            source_type: string;
+            /** State */
+            state: string;
+        };
+        /** SupportSources */
+        SupportSources: {
+            /** Collection Paused Reason */
+            collection_paused_reason?: string | null;
+            /** Collection Running */
+            collection_running: boolean;
+            /** Enabled */
+            enabled: number;
+            /** Events 24H */
+            events_24h: number;
+            /** Events Per Min */
+            events_per_min: number;
+            /** Failing */
+            failing: number;
+            /** Interval Seconds */
+            interval_seconds: number;
+            /** Reads Refused Sources 1H */
+            reads_refused_sources_1h?: number | null;
+            /** Retrying */
+            retrying: number;
+            /** Rows */
+            rows?: components["schemas"]["SupportSourceRow"][] | null;
+            /** Silent */
+            silent: number;
+            /** Total */
+            total: number;
+            /** Worst Last Event Seconds */
+            worst_last_event_seconds?: number | null;
+        };
+        /** SupportSpend */
+        SupportSpend: {
+            /** Daily Band */
+            daily_band?: string | null;
+            /** Daily Fraction */
+            daily_fraction?: number | null;
+        };
+        /** SupportStore */
+        SupportStore: {
+            /** Backend */
+            backend: string;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latency P95 Ms 5M */
+            latency_p95_ms_5m?: number | null;
+            /** Persistent */
+            persistent: boolean;
+            /**
+             * Probes
+             * @default 0
+             */
+            probes: number;
+            /** Reachable */
+            reachable?: boolean | null;
+            /** Schema Migration */
+            schema_migration: string;
+            sizes?: components["schemas"]["SupportStoreSizes"] | null;
+            /**
+             * Slow Probes
+             * @default 0
+             */
+            slow_probes: number;
+            /** Store Type */
+            store_type: string;
+            /** Top Bar */
+            top_bar: string;
+        };
+        /** SupportStoreSizes */
+        SupportStoreSizes: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Audit Rows */
+            audit_rows?: number | null;
+            /** Cases */
+            cases?: number | null;
+            /** Knowledge Chunks */
+            knowledge_chunks?: number | null;
+            /** Kv Documents */
+            kv_documents?: number | null;
+            /** Usage Rows */
+            usage_rows?: number | null;
+        };
+        /** SupportUnknown */
+        SupportUnknown: {
+            /** Id */
+            id: string;
+        };
+        /** SupportVerdict */
+        SupportVerdict: {
+            /** Checks */
+            checks: components["schemas"]["SupportCheck"][];
+            /** Sections */
+            sections: components["schemas"]["SupportSection"][];
+            /** Unknowns */
+            unknowns: components["schemas"]["SupportUnknown"][];
+            /** Verdict */
+            verdict: string;
+        };
+        /** SupportWorker */
+        SupportWorker: {
+            /** Cadence */
+            cadence: string;
+            /** Failing */
+            failing: boolean;
+            /** Id */
+            id: string;
+            /** Paused Reason */
+            paused_reason?: string | null;
+            /** State */
+            state: string;
         };
         /**
          * TableStateBody
@@ -20265,6 +21871,44 @@ export interface components {
              * @default 1440
              */
             objection_window_minutes: number;
+        };
+        /** WorkerRow */
+        WorkerRow: {
+            /**
+             * Cadence
+             * @default other
+             * @enum {string}
+             */
+            cadence: "nightly" | "daily" | "weekly" | "hourly" | "on_ingest" | "continuous" | "manual" | "other";
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Last Attempt At */
+            last_attempt_at?: string | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Local Time */
+            local_time?: string | null;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("demo" | "setup" | "kill_switch" | "owner_lost" | "manual") | null;
+            /** Processed */
+            processed?: number | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "off" | "failing" | "stopped" | "not_started";
+            /** Zone */
+            zone?: string | null;
         };
         /**
          * _PolicyIn
@@ -25154,6 +26798,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadinessResponse"];
+                };
+            };
+        };
+    };
+    runtime_health_read_api_health_runtime_get: {
+        parameters: {
+            query?: {
+                history?: "none" | "hour" | "day";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runtime_health_support_api_health_runtime_support_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthSupportSummary"];
                 };
             };
         };

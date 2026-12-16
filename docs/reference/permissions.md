@@ -235,6 +235,36 @@ The API can still combine these resources with a case/source permission where th
 operation acts on both domains. Always test the exact route with the role rather than
 inferring access solely from whether a navigation item is visible.
 
+## Health
+
+**Settings → Organization → Health** and its API (`GET /api/health/runtime` and
+`GET /api/health/runtime/support`) need `settings:read`, which every built-in role holds,
+so an analyst, a responder and an auditor can open Health even though the other
+Organization sections need `settings:manage`. Each part of the page follows the grant of
+the page that already shows the same figures:
+
+| Part of the page | Grant beyond `settings:read` |
+|---|---|
+| The verdict, every section state, the severity of every problem, the server, the state store, source counts and collection, AI readiness, the circuit breaker and model calls, jobs, chat, notifications, live updates and caches | none |
+| The interpreter and library versions under the server's Details | `settings:manage` |
+| Source names and rows, and the first failing source's reason | `sources:read` |
+| Provider rows, the provider named in a problem, the AI budget caps and the events share | `models:read` |
+| AI spend today and this month, the spend bar, and the budget problems | `models:read` and `cost:view` |
+| Investigation counts and the waiting investigations note | `cases:read` |
+| Background worker rows, their errors, and a failing worker's name | `automation:read` |
+| The audit trail group and the audit write problem's figures | `audit:view` |
+
+A part the viewer cannot read is left out and listed at the foot of the page as hidden
+for their role. A problem whose detail needs a grant the viewer lacks keeps its severity,
+so every reader learns that the deployment is unhealthy and where, but reads a neutral
+title ("Audit writes need attention", "A background worker needs attention", "The AI budget
+needs attention") without names or figures, and a link to the page that holds the detail
+when the viewer may open it. A note whose grant the viewer lacks is left out of their
+list. **Copy diagnostics** follows the same rules: nothing the viewer cannot read on the
+page reaches the copied summary. While role-based access is off, every signed-in account
+holds every grant and sees every part. See
+[The Health page](../operations/health-backup.md#the-health-page).
+
 ## Chat and reports
 
 Workspace Chat, the Case Manager **Chat** tab, and reports need `cases:read`. Each lookup

@@ -25,6 +25,7 @@ from typing import Any, Awaitable, Callable
 from ..build_identity import current_record_provenance
 from ..config import ModelConfig, Provider, Secrets
 from ..constants import Role, UsageOutcome
+from ..engine import runtime_health
 from ..models import UsageDoc
 from ..stores.usage import UsageStore
 from .pricing import (
@@ -1483,6 +1484,14 @@ class LLMGateway:
             await self._usage.write(doc)
         if receipt is not None:
             receipt.recorded = True
+        # Round 20 (HEALTH-D7): the Health page's model call counters, noted after the
+        # one ledger write (a strict write that failed raised above and is not counted).
+        # Fail-open: an observer can never reach the call (#6).
+        try:
+            runtime_health.note_llm_call(role=role, outcome=outcome.value, latency_ms=latency_ms,
+                                         demo=self._demo)
+        except Exception:  # noqa: BLE001
+            logger.debug("health model call note failed", exc_info=True)
         return price_src
 
     def reset_providers(self) -> None:

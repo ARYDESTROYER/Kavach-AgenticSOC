@@ -23,6 +23,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import {
+  Activity,
   Archive,
   Bell,
   BookOpenCheck,
@@ -69,6 +70,8 @@ export interface SectionPerm {
  * frozen object each instead of restating `{ resource, action }`.
  */
 const SETTINGS_MANAGE: SectionPerm = Object.freeze({ resource: 'settings', action: 'manage' });
+/** Round 20 (HEALTH-D1): Health is readable by every role that may read Settings. */
+const SETTINGS_READ: SectionPerm = Object.freeze({ resource: 'settings', action: 'read' });
 const USERS_MANAGE: SectionPerm = Object.freeze({ resource: 'users', action: 'manage' });
 
 /**
@@ -496,6 +499,19 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
   },
 
   /* ---- Organization (cosmetic + advanced + destructive) ---------------- */
+  // Round 20 (HEALTH-D1): first in Organization, the section an administrator opens first
+  // when something is wrong. A viewer with `settings:read` only sees it alone here.
+  {
+    id: 'health',
+    group: 'organization',
+    title: 'Health',
+    blurb: 'Whether this deployment is healthy and the figures behind it.',
+    help: 'A live reading of this deployment: a verdict with its reasons, a state for each part, and the server, store, sources, AI, background work, live updates, caches and audit trail behind it. Figures marked This process start again after a restart.',
+    icon: Activity,
+    perm: SETTINGS_READ,
+    width: 'full',
+    keywords: ['health', 'status', 'uptime', 'memory', 'cpu', 'processor', 'diagnostics', 'metrics', 'performance', 'event loop', 'requests', 'errors'],
+  },
   {
     id: 'appearance',
     group: 'organization',
@@ -696,6 +712,7 @@ export type SectionId =
   | 'knowledge'
   | 'runbooks'
   | 'enrichment'
+  | 'health'
   | 'appearance'
   | 'release_updates'
   | 'advanced'

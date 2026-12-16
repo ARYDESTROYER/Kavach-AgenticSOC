@@ -133,6 +133,14 @@ list shows only the Demo sources until Demo Mode is turned off.
 
 ### Sections new or moved in this release
 
+- **Organization → Health** comes first in its group. It is a live reading of the
+  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a
+  state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);
+  the other Organization sections need the settings management permission, so an
+  analyst's Organization group holds Health alone. Health needs no preferences: when the
+  preferences cannot be loaded, opening Health still shows it under the load error, and
+  any other section offers **Open Health**. See
+  [The Health page](../operations/health-backup.md#the-health-page).
 - **General → Discounted inference** moved here from the Jobs page. It holds the live
   Flex preference for compatible alert investigations, its standard fallback, and the
   optional asynchronous Batch queue. Anyone who can read models can open it. It saves

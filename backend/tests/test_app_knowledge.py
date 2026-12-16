@@ -1002,6 +1002,26 @@ async def test_app_help_defaults_its_topic_to_the_turns_topic():
     assert [c.doc for c in unknown.citations] == [c.doc for c in plain.citations]
 
 
+async def test_health_ask_about_this_leads_with_what_each_check_means():
+    """Round 20 HEALTH (review HX-10): "Ask about this" on Health asks what each check
+    means. Its topic pins the Health page and its check list ahead of the search, so the
+    answer quotes them whatever query the chat sends (the Demo planner shortens it to
+    "Settings › Organization › Health show"), and never an unrelated Settings section."""
+    question = topic_question("settings:health")
+    assert question == "What does Settings › Organization › Health show, and what does each check mean?"
+    for query in (question, "Settings › Organization › Health show"):
+        outcome = await AppHelpTool().run(_ctx(topic="settings:health"), query=query)
+        assert outcome.ok, query
+        docs = [c.doc or "" for c in outcome.citations]
+        assert docs[0].endswith("/operations/health-backup/#the-health-page"), docs
+        assert docs[1].endswith("/operations/health-backup/#what-each-check-means"), docs
+        assert not [d for d in docs if "/administration/customization/" in d], docs
+        assert outcome.console_links[0] == "settings:health"
+    # Without the topic, a plain question about the checks still finds the check list first.
+    (top, _score), *_ = search_docs("what does each health check mean", 3)
+    assert (top.page, top.anchor) == ("operations/health-backup.md", "what-each-check-means")
+
+
 async def test_zero_cost_answer_pins_the_turns_topic():
     from app.agents.chat import ChatEngine, TurnOutcome, _discover_app_knowledge
     from app.audit.audit_log import AuditLogger

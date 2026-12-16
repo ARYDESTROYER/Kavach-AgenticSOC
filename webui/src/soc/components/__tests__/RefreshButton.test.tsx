@@ -32,6 +32,26 @@ describe('RefreshButton', () => {
     expect(screen.getAllByText('Refresh')).toHaveLength(1);
   });
 
+  it('holdFocus keeps a busy button focusable and swallows a second press', () => {
+    const onClick = vi.fn();
+    const { rerender } = render(<RefreshButton onClick={onClick} refreshing holdFocus />);
+    const button = screen.getByRole('button', { name: 'Refresh' });
+    button.focus();
+    expect(button).toBeEnabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    fireEvent.click(button);
+    expect(onClick).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(button);
+    rerender(<RefreshButton onClick={onClick} refreshing={false} holdFocus />);
+    expect(button).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(button);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    // An explicit `disabled` still disables.
+    rerender(<RefreshButton onClick={onClick} disabled holdFocus />);
+    expect(button).toBeDisabled();
+  });
+
   it('preserves an explicit disabled state and custom visible label', () => {
     render(<RefreshButton disabled label="Reload evidence" />);
 

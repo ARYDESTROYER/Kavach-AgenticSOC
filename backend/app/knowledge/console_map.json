@@ -1459,6 +1459,37 @@
       "owned_keys": []
     },
     {
+      "id": "settings:health",
+      "kind": "settings",
+      "label": "Health",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Health"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "health"
+      },
+      "requires": "settings:read",
+      "blurb": "Whether this deployment is healthy and the figures behind it.",
+      "keywords": [
+        "health",
+        "status",
+        "uptime",
+        "memory",
+        "cpu",
+        "processor",
+        "diagnostics",
+        "metrics",
+        "performance",
+        "event loop",
+        "requests",
+        "errors"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:appearance",
       "kind": "settings",
       "label": "Branding",
@@ -2870,6 +2901,17 @@
       "question": "What does Settings › Security & access › Secret keys control, and who can change it?",
       "docs": [],
       "console": "settings:keys"
+    },
+    {
+      "id": "settings:health",
+      "kind": "settings",
+      "label": "Health",
+      "question": "What does Settings › Organization › Health show, and what does each check mean?",
+      "docs": [
+        "operations/health-backup/#what-each-check-means",
+        "operations/health-backup/#the-health-page"
+      ],
+      "console": "settings:health"
     },
     {
       "id": "settings:appearance",

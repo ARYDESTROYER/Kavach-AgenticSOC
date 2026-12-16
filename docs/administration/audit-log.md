@@ -31,8 +31,8 @@ type, because code, not the AI agent, decides whether a case closes.
 ## Finding events
 
 In **Platform → Audit log**, type in the search box (press `/` to reach it) and press
-Enter, or narrow the list with the time range and the filters below. Each runs on the server
-across the whole log, never only on the rows already loaded.
+Enter, or narrow the list with the time range and the filters below. Each search runs on the
+server across the whole audit log, never only on the rows already loaded.
 
 - **Time range.** The header offers the last hour, 24 hours, 7 days (the default), 30
   days and 90 days, calendar ranges such as Yesterday, and **Custom range**, all in your
@@ -401,6 +401,12 @@ approval from a SOC manager").
 Opening the audit log, searching it, counting it for an export and opening a record are
 recorded as "Audit log viewed", at most one row per person per filter set every five
 minutes. Recording a view never blocks the read.
+
+**Copy diagnostics** on Settings → Organization → Health is recorded as "Health
+diagnostics copied" (category Access and identity), before the summary is returned, at most
+one row per person every ten minutes. The row names the copy, never what it held. A failed
+write is counted as a dropped view row and the copy still works. Reading the Health page
+itself is not recorded.
 
 ## Refusals are recorded
 

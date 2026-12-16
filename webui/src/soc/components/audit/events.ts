@@ -278,6 +278,7 @@ export const AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   { action: 'logs.searched', category: 'access', label: 'Logs searched' },
   { action: 'team.viewed', category: 'access', label: 'Team activity viewed' },
   { action: 'logs.event_viewed', category: 'access', label: 'Log event viewed' },
+  { action: 'health.support_copied', category: 'access', label: 'Health diagnostics copied' },
 ];
 
 /** Legacy actor tokens, to derive an actor kind for a row that recorded none. */

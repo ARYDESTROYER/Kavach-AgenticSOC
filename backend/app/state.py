@@ -26,6 +26,7 @@ from .agents.standup import StandupService
 from .audit.audit_log import AuditLogger
 from .cache import Cache
 from .config import EnrichmentConfig, Preferences, Secrets
+from .engine import runtime_health
 from .engine.ingest import IngestService
 from .engine.mutation_gate import MutationAdmissionGate
 from .engine.release_discovery import ReleaseDiscoveryService
@@ -2271,6 +2272,8 @@ class AppState:
             self._kv = kv  # shared KV (also backs the operator MEMORY store)
             self._real_usage_store = SqlUsageRepository(engine)
             self._real_audit = SqlAuditRepository(engine)
+            # Round 20 (HEALTH-D12): the Health page counts the real writer's rows only.
+            self._real_audit.health_counter = runtime_health.AUDIT_COUNTER
             self._real_cases = SqlCaseRepository(engine)
             self.cursor_store = SqlCursorStore(kv)
             self.config_store = SqlConfigStore(kv)
@@ -2284,6 +2287,7 @@ class AppState:
         self._kv = EsKVStore(es)
         self._real_usage_store = UsageStore(es)
         self._real_audit = AuditLogger(es)
+        self._real_audit.health_counter = runtime_health.AUDIT_COUNTER
         self._real_cases = CaseStore(es)
         self.cursor_store = CursorStore(es)
         self.config_store = ConfigStore(es)
@@ -3708,6 +3712,9 @@ class AppState:
         return cls(secrets, es, provider_overrides)
 
     async def startup(self, *, start_poller: bool = True) -> None:
+        # Round 20 (HEALTH SPEC 4.10 item 7): this process's start, for the Health page's
+        # uptime, even when its sampler never starts.
+        runtime_health.mark_started()
         await self.cache.connect()
         await self._bootstrap_state_backend()
         # Round 20 (LOGS SPEC 4.4): point the process read limiter at the live settings.
@@ -3866,6 +3873,11 @@ class AppState:
                 start_loop_lag_monitor(self)
             except Exception as exc:  # noqa: BLE001 (a gauge never blocks startup)
                 logger.warning("Event-loop lag monitor did not start (%s); continuing", exc)
+            # Round 20 (HEALTH-D6): the Health page's sampler, beside the lag monitor.
+            try:
+                runtime_health.start_sampler(self)
+            except Exception as exc:  # noqa: BLE001 (a gauge never blocks startup)
+                logger.warning("Health sampler did not start (%s); continuing", exc)
         logger.info(
             "AppState started (es=%s, setup_complete=%s, polling_enabled=%s)",
             type(self.es).__name__, self.prefs.setup_complete, self.prefs.polling_enabled,
@@ -4867,6 +4879,10 @@ class AppState:
             from .api.routes_diagnostics import stop_loop_lag_monitor
 
             await stop_loop_lag_monitor(self)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            await runtime_health.stop_sampler(self)
         except Exception:  # noqa: BLE001
             pass
         try:
