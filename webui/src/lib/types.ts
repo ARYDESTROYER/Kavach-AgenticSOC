@@ -2623,6 +2623,8 @@ export interface InvestigationReadsView {
   window?: Record<string, string> | null;
   sources_visible?: boolean;
   partial?: boolean;
+  /** The sources the run could not read and why (the "No log source could be read" state). */
+  not_read?: Array<{ source_id?: string | null; source?: string | null; reason?: string | null }>;
 }
 
 /** Round 20 (LOGS SPEC 4.7): why the investigator log access comparison is unavailable. */

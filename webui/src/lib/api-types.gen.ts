@@ -1573,6 +1573,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/investigation-reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Investigation Reads
+         * @description What one investigation run of a case read (SPEC 4.7 route 1, LOGS-D21), built from the
+         *     case's audit rows. Queries, Logs links and event references need ``sources:read``. ``404``
+         *     for an unknown case or a run not among the rows read; ``503
+         *     investigation_reads_unavailable`` when the audit rows cannot be read. Never sent to a model;
+         *     not audited (it reads audit rows the case permission already covers).
+         */
+        get: operations["investigation_reads_api_cases__case_id__investigation_reads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/notify": {
         parameters: {
             query?: never;
@@ -12021,6 +12045,158 @@ export interface components {
             source_id?: string | null;
             /** @default investigate */
             source_surface: components["schemas"]["SourceSurface"];
+        };
+        /**
+         * InvestigationRead
+         * @description One source read of one investigation run (``R1``, ``R2``, ...).
+         */
+        InvestigationRead: {
+            /**
+             * Cited
+             * @default false
+             */
+            cited: boolean;
+            /** Entity */
+            entity?: {
+                [key: string]: string;
+            } | null;
+            /** Event Refs */
+            event_refs?: components["schemas"]["EvidenceEventRef"][];
+            /**
+             * Exact
+             * @default false
+             */
+            exact: boolean;
+            /** Hits */
+            hits?: number | null;
+            /** Language */
+            language?: string | null;
+            /** Logs Link */
+            logs_link?: Record<string, never> | null;
+            /** Query */
+            query?: string | null;
+            /** Read Id */
+            read_id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Record Kind
+             * @default any
+             * @enum {string}
+             */
+            record_kind: "alert" | "event" | "undeclared" | "any";
+            /** Record Kinds */
+            record_kinds?: {
+                [key: string]: number;
+            } | null;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /**
+             * Status
+             * @default no_outcome
+             * @enum {string}
+             */
+            status: "ok" | "timeout" | "error" | "busy" | "not_searchable" | "refused" | "audit_failed" | "no_outcome";
+            /** Tool */
+            tool: string;
+            /**
+             * Ts
+             * @default
+             */
+            ts: string;
+            /** Widen */
+            widen?: ("24h" | "7d" | "30d") | null;
+            /** Widen Note */
+            widen_note?: string | null;
+            /** Widen Reason */
+            widen_reason?: ("no_activity_in_window" | "need_baseline" | "need_first_seen_history" | "other") | null;
+            /** Window From */
+            window_from?: string | null;
+            /**
+             * Window Label
+             * @default
+             */
+            window_label: string;
+            /** Window To */
+            window_to?: string | null;
+        };
+        /**
+         * InvestigationReadsView
+         * @description ``GET /api/cases/{case_id}/investigation-reads``: one run's reads (newest run by default).
+         */
+        InvestigationReadsView: {
+            /** Cap */
+            cap?: number | null;
+            /** Case Id */
+            case_id: string;
+            /**
+             * Fail Safe
+             * @default false
+             */
+            fail_safe: boolean;
+            /** Mode */
+            mode?: ("v1" | "v2") | null;
+            /** Not Read */
+            not_read?: {
+                [key: string]: string | null;
+            }[];
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Read Nothing */
+            read_nothing?: ("router" | "no_source" | "killed") | null;
+            /** Reads */
+            reads?: components["schemas"]["InvestigationRead"][];
+            /** Run Id */
+            run_id?: string | null;
+            /** Runs */
+            runs?: components["schemas"]["InvestigationRunRef"][];
+            /**
+             * Sources Visible
+             * @default false
+             */
+            sources_visible: boolean;
+            /**
+             * Ungrounded
+             * @default 0
+             */
+            ungrounded: number;
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+            /** Window */
+            window?: {
+                [key: string]: string;
+            } | null;
+        };
+        /**
+         * InvestigationRunRef
+         * @description One investigation run of a case, for the run picker.
+         */
+        InvestigationRunRef: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "v1" | "v2";
+            /** Read Nothing */
+            read_nothing?: ("router" | "no_source" | "killed") | null;
+            /** Run Id */
+            run_id: string;
+            /** Ts */
+            ts: string;
         };
         /**
          * InvestigationSlots
@@ -22684,6 +22860,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigation_reads_api_cases__case_id__investigation_reads_get: {
+        parameters: {
+            query?: {
+                /** @description An investigation run of the case; the newest when absent. */
+                run_id?: string | null;
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationReadsView"];
                 };
             };
             /** @description Validation Error */

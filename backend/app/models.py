@@ -3009,6 +3009,10 @@ class InvestigationReadsView(BaseModel):
     window: dict[str, str] | None = None      # {from, to, label} of the case window (v2)
     sources_visible: bool = False             # the viewer holds sources:read
     partial: bool = False                     # the 500-row bound was reached without this run's CONTEXT row
+    #: Round 20 (LOGS part 2): the sources the run could not read and why (``{source_id, source,
+    #: reason}``, from its ``CONTEXT`` row; at most 50), the words of the "No log source could be
+    #: read" state.
+    not_read: list[dict[str, str | None]] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #

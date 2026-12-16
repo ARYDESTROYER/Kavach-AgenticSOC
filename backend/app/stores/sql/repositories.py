@@ -1606,8 +1606,9 @@ class SqlAuditRepository(AuditRepository):
             return
         await self.write(doc)
 
-    async def records_for_case(self, case_id: str, limit: int = 500) -> list[dict[str, Any]]:
-        """Newest bounded audit rows, returned oldest-first for the trace timeline."""
+    async def records_for_case(self, case_id: str, limit: int = 500, *, strict: bool = False) -> list[dict[str, Any]]:
+        """Newest bounded audit rows, returned oldest-first for the trace timeline. Round 20
+        (LOGS SPEC 4.7 route 1): with ``strict`` a failed read raises."""
         cap = max(1, min(int(limit or 500), 500))
         stmt = (
             select(AuditRow)
@@ -1622,6 +1623,8 @@ class SqlAuditRepository(AuditRepository):
             return [r.doc or {} for r in rows]
         except Exception as exc:  # noqa: BLE001
             logger.warning("Audit read for case %s failed: %s", case_id, exc)
+            if strict:
+                raise
             return []
 
     async def records_for_actor(self, actor: str, limit: int = 50) -> list[dict[str, Any]]:
