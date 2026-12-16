@@ -355,7 +355,8 @@ LOGS = [
       params=(P("log_stats", group_by="host", window="this_week"),)),
     G("Show failed logins by source IP in the last 24 hours", tools=("log_stats", "search_cases"),
       params=(P("log_stats", group_by="ip", contains="fail", time_from="now-24h"),),
-      contains=(r"re:\ALog events matching the text filter",)),
+      # Round 20 (CHATUI review X6): alerts and event logs counted together are records.
+      contains=(r"re:\ALog records matching the text filter",)),
     G("Search logs for mimikatz", tools=("search_logs",), params=(P("search_logs", contains="mimikatz"),)),
     G("Show me the logs for host dc01 in the last 7 days", tools=("search_logs",),
       params=(P("search_logs", host="dc01", time_from="now-7d", contains=None),)),
@@ -527,7 +528,7 @@ INVESTIGATION_ROUTES = [
       forbid=_NO_CASE_PICK, contains=("from rule `LP-ES-RISK-1004` this week",)),
     G("Investigate source Wazuh", tools=("source_health", "search_logs"),
       params=(P("search_logs", source_id="demo-wazuh"),), forbid=_NO_CASE_PICK,
-      contains=("Recent events from `Wazuh Manager (endpoint telemetry)`",)),
+      contains=("Recent records from `Wazuh Manager (endpoint telemetry)`",)),
     G("Investigate source wazuh-prod", tools=("source_health",), forbid=_NO_CASE_PICK,
       contains=("No log source named `wazuh-prod` is configured", "Configured sources: ")),
     G("Investigate ransomware", tools=("search_cases",), params=(P("search_cases", text="ransom"),),

@@ -1,4 +1,14 @@
 {
+  "entity_counts": [
+    {
+      "key": "events",
+      "label": "Records"
+    },
+    {
+      "key": "sources",
+      "label": "Sources answered"
+    }
+  ],
   "entity_table": [
     {
       "allowed_views": [
@@ -159,12 +169,135 @@
       "untrusted": true
     }
   ],
+  "entity_table_title": "Matching records",
   "kind_words": {
     "alert": "Alert",
     "event": "Event",
     "undeclared": "Undeclared"
   },
   "note": "Written by backend/tests/test_chat_record_kind_golden.py from LOGS's code; never edit by hand.",
+  "records_by_kind": {
+    "investigate_entity": {
+      "artifact": {
+        "data": {
+          "dimension": "Record kind",
+          "labels": [
+            "Alert",
+            "Event",
+            "Undeclared"
+          ],
+          "ordered": true,
+          "other": 0,
+          "unit": "count",
+          "values": [
+            1,
+            2,
+            1
+          ]
+        },
+        "title": "Records by kind",
+        "untrusted_labels": false
+      },
+      "blocks": [
+        {
+          "allowed_views": [
+            "hbar",
+            "bar",
+            "donut",
+            "table"
+          ],
+          "artifact_kind": "categories",
+          "caption": "last 7 days",
+          "id": "b1",
+          "kind": "hbar",
+          "provenance": "source",
+          "series": [
+            {
+              "key": "value",
+              "label": "Count",
+              "values": [
+                1,
+                2,
+                1
+              ]
+            }
+          ],
+          "title": "Records by kind",
+          "type": "chart",
+          "unit": "count",
+          "x": {
+            "kind": "category",
+            "label": "Record kind",
+            "values": [
+              "Alert",
+              "Event",
+              "Undeclared"
+            ]
+          }
+        }
+      ]
+    },
+    "log_stats": {
+      "artifact": {
+        "data": {
+          "dimension": "Record kind",
+          "labels": [
+            "Alert",
+            "Event",
+            "Undeclared"
+          ],
+          "ordered": true,
+          "other": 0,
+          "unit": "count",
+          "values": [
+            1,
+            2,
+            1
+          ]
+        },
+        "title": "Records by kind",
+        "untrusted_labels": false
+      },
+      "blocks": [
+        {
+          "allowed_views": [
+            "hbar",
+            "bar",
+            "donut",
+            "table"
+          ],
+          "artifact_kind": "categories",
+          "caption": "last 7 days",
+          "id": "b1",
+          "kind": "hbar",
+          "provenance": "source",
+          "series": [
+            {
+              "key": "value",
+              "label": "Count",
+              "values": [
+                1,
+                2,
+                1
+              ]
+            }
+          ],
+          "title": "Records by kind",
+          "type": "chart",
+          "unit": "count",
+          "x": {
+            "kind": "category",
+            "label": "Record kind",
+            "values": [
+              "Alert",
+              "Event",
+              "Undeclared"
+            ]
+          }
+        }
+      ]
+    }
+  },
   "search_table": [
     {
       "allowed_views": [
@@ -341,5 +474,9 @@
       "record_kind": "alert",
       "window": "now-7d"
     }
+  },
+  "step_summaries": {
+    "investigate_entity": "4 records matched the IP in 1 source (last 7 days)",
+    "log_stats": "4 records in 1 source (last 7 days); exact counts, grouped by record_kind"
   }
 }

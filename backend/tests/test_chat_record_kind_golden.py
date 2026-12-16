@@ -9,13 +9,18 @@ silently showing no token.
 This test builds, through LOGS's merged code: a fan-out entity table and a single-source
 ``search_logs`` table (``event_columns``, ``event_row``, ``table_cell``) materialised to
 answer blocks (``agents.blocks.to_blocks``), and the run log parameters of a step that
-filtered by kind (each log tool's ``display_params`` with ``record_kind="alert"``). It
-compares them with the fixture; ``UPDATE_GOLDEN=1`` rewrites it. A test only: no product
-code changes.
+filtered by kind (each log tool's ``display_params`` with ``record_kind="alert"``). Since the
+Round 20 integration it also runs ``log_stats`` (grouped by ``record_kind``) and
+``investigate_entity`` on a source whose feeds declare alerts, events and no role, and keeps
+their "Records by kind" blocks (CHATUI requests 4 and 5), the entity's count label
+("Records"), its table title ("Matching records") and each step's summary ("records" for a
+count that spans kinds, review X6). It compares them with the fixture; ``UPDATE_GOLDEN=1``
+rewrites it. A test only: no product code changes.
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from pathlib import Path
@@ -88,9 +93,53 @@ def _display(tool: Any, inp: dict[str, Any]) -> dict[str, Any]:
     return tool.display_params(inp)
 
 
+def _materialised(artifact: Artifact, block_id: str) -> list[dict[str, Any]]:
+    blocks = to_blocks(artifact, MaterialiseOptions(block_id=block_id))
+    for block in blocks:
+        block.pop("as_of", None)  # the materialisation time, not LOGS's contract
+        block.pop("open_in", None)  # the Logs link holds the read's instants, not the kind contract
+    return blocks
+
+
+async def _run_tools() -> dict[str, Any]:
+    """``log_stats`` by kind and ``investigate_entity`` on LOGS's mixed source (alerts, events
+    and a feed that declares no role), through the real tools (CHATUI requests 4 and 5, Q9, X6)."""
+    from app.connectors.elastic import clear_field_caps_cache
+    from app.engine import log_explore
+    from tests.test_chat_logs_record_kind import IP, _run
+
+    clear_field_caps_cache()
+    log_explore.clear_index_lists()
+    try:
+        stats, _sent, _ = await _run("log_stats", {"group_by": ["record_kind"], "window": "now-7d"})
+        entity, _sent, _ = await _run("investigate_entity", {"value": IP})
+    finally:
+        clear_field_caps_cache()
+        log_explore.clear_index_lists()
+
+    def by_kind(out: Any) -> dict[str, Any]:
+        (artifact,) = [a for a in out.artifacts if a.kind == "categories" and a.title == "Records by kind"]
+        # The read's instants (``open_in``) and the per-bucket ``trend`` move with the clock (the
+        # rows are minutes old, so a bucket edge can split them); neither is the kind contract.
+        data = {k: v for k, v in artifact.data.items() if k not in ("open_in", "trend")}
+        return {"artifact": {"title": artifact.title, "data": data,
+                             "untrusted_labels": artifact.untrusted_labels},
+                "blocks": _materialised(artifact, "b1")}
+
+    card = next(a for a in entity.artifacts if a.kind == "entity")
+    table = next(a for a in entity.artifacts if a.kind == "table")
+    return {
+        "records_by_kind": {"log_stats": by_kind(stats), "investigate_entity": by_kind(entity)},
+        "entity_counts": [{"key": c["key"], "label": c["label"]} for c in card.data["counts"]],
+        "entity_table_title": table.title,
+        "step_summaries": {"log_stats": stats.summary, "investigate_entity": entity.summary},
+    }
+
+
 def build() -> dict[str, Any]:
     alert = {"record_kind": "alert", "window": "now-7d"}
     return {
+        **asyncio.run(_run_tools()),
         "note": "Written by backend/tests/test_chat_record_kind_golden.py from LOGS's code; never edit by hand.",
         "kind_words": {kind: table_cell({"record_kind": kind}, "record_kind") for kind in ("alert", "event", "undeclared")},
         "search_table": _table(multi=False, entity=False, title="Matching records"),
@@ -124,3 +173,23 @@ def test_the_golden_holds_every_kind_word_and_the_kind_column() -> None:
         assert {row[kind_at] for row in blocks[0]["rows"]} == {"Alert", "Event", "Undeclared"}
     for params in built["step_params"].values():
         assert params.get("record_kind") == "alert"
+
+
+def test_the_golden_holds_records_by_kind_from_both_tools() -> None:
+    built = build()
+    words = [built["kind_words"][k] for k in ("alert", "event", "undeclared")]
+    for tool in ("log_stats", "investigate_entity"):
+        artifact = built["records_by_kind"][tool]["artifact"]
+        assert artifact["data"]["dimension"] == "Record kind" and artifact["data"]["ordered"] is True
+        assert artifact["data"]["labels"] == words and artifact["untrusted_labels"] is False
+        # Materialised in the producer's order (Alert, Event, Undeclared), not by size.
+        (block,) = built["records_by_kind"][tool]["blocks"]
+        assert block["type"] == "chart" and block["title"] == "Records by kind"
+        assert block["x"]["label"] == "Record kind"
+        assert block["x"]["values"] == words
+        assert block["series"][0]["values"] == [1, 2, 1]
+    assert built["entity_counts"][0] == {"key": "events", "label": "Records"}
+    assert built["entity_table_title"] == "Matching records"
+    # Review X6: a count that spans kinds says records.
+    assert built["step_summaries"]["log_stats"].startswith("4 records ")
+    assert built["step_summaries"]["investigate_entity"].startswith("4 records matched the IP")

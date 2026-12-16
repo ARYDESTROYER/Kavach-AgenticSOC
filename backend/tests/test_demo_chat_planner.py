@@ -244,7 +244,8 @@ def test_results_observations_and_refs_come_only_from_trusted_headers() -> None:
     assert results[0].observation["total"] == 77                  # numbers from the observation
     assert [a.ref for a in results[0].artifacts] == ["t1.a1"]
     header, body = final_of(plan_turn(msgs))
-    assert "**77 events**" in body and "1,000,000" not in body and "99,999" not in body
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert "**77 records**" in body and "1,000,000" not in body and "99,999" not in body
     assert {b["ref"] for b in header["blocks"]} == {"t1.a1"}
 
 
@@ -533,10 +534,11 @@ def test_top_hosts_final_is_one_hbar_and_honest_about_ties() -> None:
     header, body = final_of(plan_turn(msgs))
     # One block per figure set: the chart's own view switcher offers the table.
     assert [(b["ref"], b["view"]) for b in header["blocks"]] == [("t1.a1", "hbar")]
-    assert "`web-01` leads with 9 events, then `db-02` (4)" in body and "Counts are exact." in body
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert "`web-01` leads with 9 records, then `db-02` (4)" in body and "Counts are exact." in body
     tied = {**LOG_STATS_OBS, "top": {"host": [{"value": "a", "count": 1}, {"value": "b", "count": 1}]}}
     _, body = final_of(plan_turn(prompt("top hosts", [call("log_stats", tied, artifacts=LOG_STATS_ARTS)])))
-    assert "spread evenly at 1 event each across `a` and `b`" in body
+    assert "spread evenly at 1 record each across `a` and `b`" in body
 
 
 def test_case_final_explains_the_decision_from_the_policy_table() -> None:
@@ -689,7 +691,9 @@ def test_a_clamped_legacy_aggregate_gets_a_prose_answer_that_states_the_limit() 
     reply = plan_turn(msgs)
     parsed = parse_reply(reply)
     assert parsed.kind == "final" and parsed.header is None   # prose: the engine shows the table itself
-    assert "**3 events**" in reply and "`192.0.2.1` (3)" in reply
+    # Round 20 (CHATUI review X6): the compatibility mode does not count by kind, so its rows are
+    # records, never called events.
+    assert "**3 records**" in reply and "`192.0.2.1` (3)" in reply
     assert "limited to the range you selected" in reply
 
 
@@ -1210,9 +1214,16 @@ def test_a_log_search_with_matches_shows_the_matching_rows() -> None:
     msgs = prompt("Search logs for mimikatz", [call("search_logs", found, artifacts=[rows],
                                                     inp={"contains": "mimikatz"})])
     header, body = final_of(plan_turn(msgs))
-    assert body.startswith("**3 log events** match `mimikatz` in the last 24h") and "`web-01`" in body
-    assert header["blocks"] == [{"ref": "t1.a1", "view": "table", "title": "Matching log events"}]
+    # Round 20 (CHATUI review X6): kinds not counted are never called events, so these are records.
+    assert body.startswith("**3 log records** match `mimikatz` in the last 24h") and "`web-01`" in body
+    assert header["blocks"] == [{"ref": "t1.a1", "view": "table", "title": "Matching log records"}]
     assert header["follow_ups"][0] == "Break that down by user instead"
+    # Every counted record an event: "events" in the prose and the table's title alike.
+    events = {**found, "total_is_lower_bound": False, "record_kinds": {"event": 3}}
+    header, body = final_of(plan_turn(prompt("Search logs for mimikatz", [
+        call("search_logs", events, artifacts=[rows], inp={"contains": "mimikatz"})])))
+    assert body.startswith("**3 log events** match `mimikatz` in the last 24h")
+    assert header["blocks"] == [{"ref": "t1.a1", "view": "table", "title": "Matching log events"}]
 
 
 def test_an_unfiltered_log_request_counts_the_window_without_a_match_phrase() -> None:
@@ -1220,7 +1231,7 @@ def test_an_unfiltered_log_request_counts_the_window_without_a_match_phrase() ->
            "top_values": {}}
     msgs = prompt("Show me the logs for today", [call("search_logs", obs, inp={"window": "today"})])
     _header, body = final_of(plan_turn(msgs))
-    assert body.startswith("**12 log events** today (") and "match" not in body.split(".")[0]
+    assert body.startswith("**12 log records** today (") and "match" not in body.split(".")[0]
 
 
 def test_a_log_count_states_the_total_by_the_named_field() -> None:
@@ -1228,7 +1239,8 @@ def test_a_log_count_states_the_total_by_the_named_field() -> None:
     msgs = prompt("How many events mention zzqq?", [call("log_stats", stats, artifacts=LOG_STATS_ARTS,
                                                          inp={"contains": "zzqq", "group_by": ["host"], "top_n": 10})])
     header, body = final_of(plan_turn(msgs))
-    assert body.startswith("**77 events** matching `zzqq` in the last 7d")
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert body.startswith("**77 records** matching `zzqq` in the last 7d")
     assert [(b["ref"], b["view"]) for b in header["blocks"]] == [("t1.a1", "hbar")]
 
 
@@ -1394,8 +1406,9 @@ def test_brute_force_final_titles_the_text_filter_honestly() -> None:
         {"case_id": "case-1", "title": "rdp", "severity": "critical", "verdict": "TRUE_POSITIVE", "status": "resolved"}]}
     header, body = final_of(plan_turn(prompt("Any brute force today?", [
         call("log_stats", stats, artifacts=LOG_STATS_ARTS), call("search_cases", cases, artifacts=CASES_ARTS)])))
-    assert header["blocks"][0]["title"] == "Events matching 'fail' by source IP"
-    assert "Log events matching the text filter `fail`: **77 events**" in body
+    assert header["blocks"][0]["title"] == "Records matching 'fail' by source IP"
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert "Log records matching the text filter `fail`: **77 records**" in body
     assert "`192.0.2.9` stands out" in body and "Failed sign-ins" not in body
 
 
@@ -1567,7 +1580,7 @@ def test_a_hunt_report_states_the_finding_once_and_leaves_the_advice_to_next_ste
                             "2. Block or monitor the indicator under your containment policy.")
     # Still active: the figures, then what they mean; the step says what to review.
     summary, steps = report(_hunt_round(2, 4))
-    assert summary.endswith("4 log events matched it in the last 7d and 2 cases carry it as their entity, so it "
+    assert summary.endswith("4 log records matched it in the last 7d and 2 cases carry it as their entity, so it "
                             "is still active.")
     assert steps.startswith("1. Review the matching events and check the hosts they touch, alongside the related "
                             "cases.")
@@ -1655,7 +1668,7 @@ def test_a_hunt_report_keeps_partial_coverage_in_its_prose_and_summary() -> None
         SAVED]
     summary = envelope["sections"][0]["items"][0]["text"]
     assert envelope["sections"][0]["heading"] == "Hypothesis"
-    assert ("At least 4 log events matched it in the last 7d and 2 cases carry it as their entity, so it is still "
+    assert ("At least 4 log records matched it in the last 7d and 2 cases carry it as their entity, so it is still "
             "active. Only 1 of 3 log sources answered, so the counts are partial.") in summary
     # A behaviour (pivot) hunt keeps the same disclosures after its anchor and finding.
     anchor = {"case": {"case_id": "case-9", "entity": "ip:192.0.2.62", "title": "web", "verdict": "TRUE_POSITIVE",
@@ -1684,12 +1697,12 @@ def test_a_top_hosts_report_states_partial_coverage_once_in_prose_and_in_its_sum
     assert body.count("total is a lower bound") == 1
     assert body.endswith(SAVED)
     summary = envelope["sections"][0]["items"][0]["text"]
-    assert summary == ("At least 77 log events in the last 7d. Only 1 of 3 log sources answered, so the counts "
+    assert summary == ("At least 77 log records in the last 7d. Only 1 of 3 log sources answered, so the counts "
                        "are partial.")
     # Complete coverage and an exact count read as before.
     header, _ = final_of(plan_turn(prompt("Build a report on the hosts with the most alerts",
                                           [call("log_stats", LOG_STATS_OBS, artifacts=LOG_STATS_ARTS)])))
-    assert header["blocks"][0]["sections"][0]["items"][0]["text"] == "77 log events in the last 7d."
+    assert header["blocks"][0]["sections"][0]["items"][0]["text"] == "77 log records in the last 7d."
 
 
 def test_a_lower_bound_case_count_is_disclosed_in_the_answer_the_note_and_the_summary() -> None:

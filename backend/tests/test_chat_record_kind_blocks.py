@@ -177,3 +177,74 @@ async def test_the_demo_alert_count_keeps_its_words(demo_state) -> None:
     assert steps["log_stats"].params["record_kind"] == "alert"
     assert f"**9 alerts** match `{C2}` in the last 7 days" in response.answer
     assert "They involve hosts `appsrv02`" in response.answer
+
+
+# --------------------------------------------------------------------------- #
+# CHATUI review X6 (owner LOGS, done at the integration): a count that spans record kinds
+# says "records"; "events" only where every counted record is an event.
+# --------------------------------------------------------------------------- #
+def test_the_counted_noun_says_records_unless_one_kind_is_certain() -> None:
+    from app.agents.chat_tools.logs import observation_noun
+
+    exact = {"total": 3, "total_is_lower_bound": False, "record_kinds_basis": "exact"}
+    assert observation_noun({**exact, "record_kinds": {"alert": 1, "event": 2}}) == "records"
+    assert observation_noun({**exact, "record_kinds": {"event": 3}}) == "events"
+    assert observation_noun({**exact, "record_kinds": {"alert": 3}}) == "alerts"
+    assert observation_noun({**exact, "record_kinds": {"undeclared": 3}}) == "records"
+    # Kinds counted in the rows read cover the total here, so they are certain; counts short
+    # of the total say nothing certain about the rest.
+    assert observation_noun({**exact, "record_kinds": {"event": 3}, "record_kinds_basis": "rows"}) == "events"
+    assert observation_noun({**exact, "record_kinds": {"event": 2}, "record_kinds_basis": "rows"}) == "records"
+    assert observation_noun({**exact, "record_kinds": {"event": 2}}) == "records"
+    # No kind counted at all: never called events.
+    assert observation_noun({"total": 3, "total_is_lower_bound": False}) == "records"
+    assert observation_noun({**exact, "record_kinds": {"event": 3}, "total_is_lower_bound": True}) == "records"
+    assert observation_noun({"total": 0}) == "records"
+    # A kind filter names its own kind.
+    assert observation_noun({"record_kind": "alert", "total": 9}) == "alerts"
+    assert observation_noun({"record_kind": "event", "total": 9}) == "events"
+    assert observation_noun({"record_kind": "undeclared", "total": 9}) == "records"
+
+
+def test_a_count_phrase_is_singular_for_exactly_one() -> None:
+    from app.agents.chat_tools.logs import count_phrase
+
+    assert count_phrase(1, "alerts") == "1 alert"
+    assert count_phrase(12, "records") == "12 records"
+    assert count_phrase(10_000, "events", exact=False) == "at least 10,000 events"
+
+
+async def test_the_entity_step_and_timeline_say_records_across_kinds() -> None:
+    out, _sent, _ = await _run("investigate_entity", {"value": IP})
+    assert out.summary.startswith("4 records matched the IP")
+    titles = [a.title for a in out.artifacts]
+    assert "Events over time by role" not in titles
+    timeline = [t for t in titles if t and t.endswith("over time by role")]
+    assert timeline in ([], ["Records over time by role"])
+
+
+@pytest.mark.parametrize("kind,start", [("alert", "1 alert matched"), ("event", "2 events matched"),
+                                        ("undeclared", "1 record matched")])
+async def test_a_kind_filtered_entity_step_names_its_kind(kind: str, start: str) -> None:
+    out, _sent, _ = await _run("investigate_entity", {"value": IP, "record_kind": kind})
+    assert out.summary.startswith(start), out.summary
+
+
+async def test_the_log_tools_say_records_across_kinds() -> None:
+    out, _sent, _ = await _run("search_logs", {"entity": IP})
+    assert out.summary.startswith("4 records matched")
+    out, _sent, _ = await _run("search_logs", {"entity": IP, "record_kind": "event"})
+    assert out.summary.startswith("2 events matched")
+    out, _sent, _ = await _run("log_stats", {"group_by": ["record_kind"]})
+    assert out.summary.startswith("4 records ")
+
+
+async def test_the_demo_entity_answer_counts_records_not_events(demo_state) -> None:
+    response = await _turn(demo_state, f"Investigate all logs from {C2}", origin="user", prior=[])
+    assert response.answer.startswith("**12 records** hold the IP")
+    assert "leads with" in response.answer and " events" not in response.answer
+    assert "one record can hold it" in response.answer
+    step = next(s for s in response.steps if s.tool == "investigate_entity")
+    assert step.summary.startswith("12 records matched the IP")
+    titles = [b.get("title") for b in response.blocks]
+    assert "Records over time by role" in titles and "Events over time by role" not in titles

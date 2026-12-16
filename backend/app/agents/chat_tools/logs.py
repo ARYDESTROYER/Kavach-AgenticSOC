@@ -873,19 +873,47 @@ def _public_row(row: dict[str, Any], *, entity: bool = False) -> dict[str, Any]:
 RECORD_KIND_WORDS = ("alert", "event", "undeclared")
 
 
-def records_noun(kind: str | None, kinds_seen: Any = ()) -> str:
-    """Round 20 (CHATUI Q9, R20-D4): what a block counts, in one plural noun: ``alerts`` or
-    ``events`` for a kind filter or when every counted record is of that kind, ``records`` when
-    they mix kinds or include records whose feed declares no role (never called events), and
-    ``events`` (as before) when no kind is known."""
+def records_noun(kind: str | None, kinds_seen: Any = (), *, complete: bool = True) -> str:
+    """Round 20 (CHATUI Q9, review X6, R20-D4): what a block counts, in one plural noun:
+    ``alerts`` or ``events`` for a kind filter or when every counted record is of that kind,
+    ``records`` otherwise: when they mix kinds, include records whose feed declares no role
+    (never called events), or when no kind is known (a count that may span kinds is never
+    called events). ``complete`` false says the kinds were counted on part of the records only
+    (the rows read), so one kind seen there says nothing certain about the rest."""
     if kind in ("alert", "event", "undeclared"):
         return {"alert": "alerts", "event": "events", "undeclared": "records"}[kind]
     seen = {str(k) for k in (kinds_seen or ()) if k}
-    if not seen or seen <= {"event"}:
+    if complete and seen == {"event"}:
         return "events"
-    if seen <= {"alert"}:
+    if complete and seen == {"alert"}:
         return "alerts"
     return "records"
+
+
+def kinds_complete(observation: Mapping[str, Any]) -> bool:
+    """Round 20 (CHATUI review X6): whether an observation's counts by kind cover every record
+    it counted (an exact total that the counts by kind add up to)."""
+    kinds = observation.get("record_kinds")
+    total = observation.get("total")
+    if not isinstance(kinds, Mapping) or not isinstance(total, int) or observation.get("total_is_lower_bound"):
+        return False
+    return sum(v for v in kinds.values() if isinstance(v, int)) == total
+
+
+def observation_noun(observation: Mapping[str, Any], kind: str | None = None) -> str:
+    """The plural noun of what an observation counted (:func:`records_noun` over its counts by
+    kind, certain only when they cover the whole total)."""
+    kind = kind if kind is not None else observation.get("record_kind")
+    return records_noun(kind if isinstance(kind, str) else None, _kinds_of(observation),
+                        complete=kinds_complete(observation))
+
+
+def count_phrase(n: int, noun: str, *, exact: bool = True) -> str:
+    """Round 20 (CHATUI review X6): a count with its plural noun from :func:`records_noun`
+    ("12 records", "at least 10,000 events"), singular for exactly one ("1 alert")."""
+    if not exact:
+        return f"at least {fmt_int(n)} {noun}"
+    return f"{fmt_int(n)} {noun[:-1] if n == 1 and noun.endswith('s') else noun}"
 
 
 #: Round 20 (CHATUI request 4): the dimension of a by-kind breakdown.
@@ -2283,7 +2311,7 @@ class SearchLogsTool(ChatTool):
         table_data: dict[str, Any] = {"columns": columns, "rows": [[table_cell(r, k) for k in keys] for r in rows]}
         if any(ref is not None for ref in event_refs):
             table_data["event_refs"] = event_refs
-        noun = records_noun(args.record_kind, _kinds_of(observation))
+        noun = observation_noun(observation, args.record_kind)
         artifacts = [Artifact(
             id="a1", kind="table", title=f"Matching {noun}", title_trusted=True,
             data=table_data,
@@ -2311,7 +2339,7 @@ class SearchLogsTool(ChatTool):
                     id=f"a{len(artifacts) + 1}", kind="series", title=f"{noun.capitalize()} over time",
                     title_trusted=True,
                     data={"x": axis, "unit": "count", "bucket": interval,
-                          "series": [{"key": "events", "label": "Events",
+                          "series": [{"key": "events", "label": noun.capitalize(),
                                       "values": [counts.get(t, 0) for t in axis]}],
                           "last_in_progress": window.time_to == "now",
                           **_calendar_axis_data(axis, interval, window)},
@@ -2322,9 +2350,9 @@ class SearchLogsTool(ChatTool):
             where = f"across {len(answered)} of {len(status)} sources"
         else:
             where = "in 1 source"
-        count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         subject = f" {ENTITY_WORDS[match.kind]}" if match is not None else ""
-        summary = f"{count_text} events matched{subject} {where}"
+        # Round 20 (CHATUI review X6): the noun of what was counted ("records" when the kinds mix).
+        summary = f"{count_phrase(total, noun, exact=total_known)} matched{subject} {where}"
         summary += f" ({window.label})"
         if not complete:
             summary += f"; showing the newest {fmt_int(returned)}"
@@ -3117,7 +3145,7 @@ class LogStatsTool(ChatTool):
         if not_available:
             observation["not_available"] = not_available
         if MATCHED_AS_FIELD in group_by_shown:
-            observation["matched_as_note"] = ("one event can hold the value in more than one role, so the "
+            observation["matched_as_note"] = ("one record can hold the value in more than one role, so the "
                                               "matched-as counts overlap and do not add up to the total")
         if match is not None:
             observation["entity"] = entity_observation(match)
@@ -3197,10 +3225,13 @@ class LogStatsTool(ChatTool):
                 total=population.get(f), truncated=other[f] > 0 or merged_remainder,
                 window=window.label,
             ))
+        # Round 20 (CHATUI review X6): the noun of what was counted ("records" when the kinds mix),
+        # for the series, the KPI and the step summary alike.
+        noun = observation_noun(observation, args.record_kind)
         if len(axis) >= 2:
             series_data: dict[str, Any] = {
                 "x": axis, "unit": "count", "bucket": interval,
-                "series": [{"key": "events", "label": "Events", "values": series_values}],
+                "series": [{"key": "events", "label": noun.capitalize(), "values": series_values}],
                 "last_in_progress": window.time_to == "now",
                 **_calendar_axis_data(axis, interval, window),
             }
@@ -3215,7 +3246,7 @@ class LogStatsTool(ChatTool):
             # of the event count.
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="series",
-                title=f"{records_noun(args.record_kind, _kinds_of(observation)).capitalize()} over time",
+                title=f"{noun.capitalize()} over time",
                 title_trusted=True,
                 data=series_data,
                 provenance="source", basis=basis, window=window.label,
@@ -3223,7 +3254,7 @@ class LogStatsTool(ChatTool):
         # The match total is exact whenever every answering source reported one (a
         # sampled source still reports its exact match count); otherwise it is the
         # counted events, a lower bound (G4).
-        items = [kpi("events", f"Matching {records_noun(args.record_kind, _kinds_of(observation))}", total,
+        items = [kpi("events", f"Matching {noun}", total,
                      context=window.label, bound=not total_known)]
         for f in group_by[:3]:
             if f in distinct and not (f == "severity" and breakdown is not None):
@@ -3250,12 +3281,11 @@ class LogStatsTool(ChatTool):
                     provenance="source", untrusted_labels=True, basis=basis, window=window.label,
                 ))
 
-        count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         where = (f"across {len(answered)} of {len(per_source)} sources" if plan.mode == "fanout"
                  else "in 1 source")
-        summary = f"{count_text} events {where} ({window.label}); "
+        summary = f"{count_phrase(total, noun, exact=total_known)} {where} ({window.label}); "
         if basis != "exact":
-            summary += "top values from the newest events"
+            summary += f"top values from the newest {noun}"
         elif merged_remainder:
             summary += "exact counts; merged top values are lower bounds"
         else:

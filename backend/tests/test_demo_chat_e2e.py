@@ -335,7 +335,8 @@ async def test_report_leads_say_the_headline_and_name_the_case(demo_state) -> No
     # Round 14 FX3b2: a seeded case's Demo source keeps the case's own rows, so the hunt's
     # log search finds the anchor's sightings and the reading says what they mean.
     logs = next(s for s in _tool_steps(hunt) if s.tool == "search_logs")
-    assert re.match(r"[1-9]\d* events? matched", logs.summary), logs.summary
+    # Round 20 (CHATUI review X6): counted in the noun of what matched (these sightings are alerts).
+    assert re.match(r"[1-9]\d* (?:alerts?|events?|records?) matched", logs.summary), logs.summary
     assert f"scores {int(round(entity['risk']))}/100" in found and "It is still active in the logs" in found
     case = await _turn(demo_state, "Give me a report on case demo-00000539-0004", origin="user")
     # Round 13 A8: the case's display number leads, then what happened to which user;
@@ -453,8 +454,10 @@ async def test_an_explicit_log_search_runs_a_log_lookup_not_a_case_search(demo_s
 
     found = await _turn(demo_state, "Search logs for sql in the last 7 days", origin="user")
     assert [(s.tool, s.status) for s in _tool_steps(found)] == [("search_logs", "ok")]
-    assert re.match(r"\*\*\d+ log events?\*\* match `sql` in the last 7 days", found.answer), found.answer
-    assert _block(found, type="table", title="Matching log events")
+    # Round 20 (CHATUI review X6): alerts and event logs together are records, split by kind.
+    assert re.match(r"\*\*\d+ log records?\*\* match `sql` in the last 7 days", found.answer), found.answer
+    assert re.search(r"By kind: \d+ alerts? and \d+ events?\.", found.answer), found.answer
+    assert _block(found, type="table", title="Matching log records")
     # The breakdown follow-up regroups the same search (same text filter and window).
     question = "Break that down by user instead"
     assert question in found.follow_ups
@@ -464,7 +467,8 @@ async def test_an_explicit_log_search_runs_a_log_lookup_not_a_case_search(demo_s
     assert step.tool == "log_stats" and step.status == "ok"
     assert step.params["contains"] == "sql" and step.params["group_by"] in ("user", ["user"])
     # The re-run names the searched text as written, never the raw filter key.
-    assert re.search(r"\*\*\d+ events?\*\* matching `sql` in the last 7 days", regrouped.answer), regrouped.answer
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert re.search(r"\*\*\d+ records?\*\* matching `sql` in the last 7 days", regrouped.answer), regrouped.answer
     assert "contains `" not in regrouped.answer
     # Nothing matched: the longer window is offered, and its re-run reads the same way.
     question = "Same for the last 7 days"

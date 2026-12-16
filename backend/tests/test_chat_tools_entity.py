@@ -278,7 +278,9 @@ async def test_investigate_entity_is_one_call_profile() -> None:
     assert entity.provenance == "source" and entity.data["entity"] == {"kind": "ip", "value": IP}
     assert entity.data["first_seen"] and entity.data["last_seen"]
     titles = [a.title for a in out.artifacts]
-    assert "Events over time by role" in titles and "Top destination IPs" in titles
+    # Round 20 (CHATUI review X6): the timeline counts records of every kind.
+    assert "Records over time by role" in titles and "Top destination IPs" in titles
+    assert out.summary.startswith("4 records matched the IP")
     assert all(IP not in a.data["labels"] for a in out.artifacts
                if a.kind == "categories" and a.title in ("Top destination IPs", "Top source IPs (ECS)"))
     assert all(a.provenance == "source" for a in out.artifacts if a.kind != "case_list")

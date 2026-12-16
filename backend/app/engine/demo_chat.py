@@ -82,7 +82,7 @@ from ..agents.chat_tools.cases import (
     RUN_STANDING_WAITING,
 )
 from ..agents.chat_tools.common import console_num, fmt_pct, round_half_up, visible_text
-from ..agents.chat_tools.logs import records_noun
+from ..agents.chat_tools.logs import observation_noun
 from ..agents.chat_tools.taint import REFUSED_TAINT
 from ..constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ..config import CHAT_AGENT_BOUNDS, ChatAgentConfig
@@ -4629,10 +4629,30 @@ def _kinds_said(o: Mapping[str, Any]) -> str:
 
 def _undeclared_noun(o: Mapping[str, Any]) -> str:
     """The noun of an unfiltered log answer: "record" when every record's feed declares no role
-    (never "event", R20-D4), else the long-standing "log event"."""
+    (never "event", R20-D4); since the Round 20 integration (CHATUI review X6) "log event" or
+    "alert" only when every counted record is of that kind, else "log record" (kinds that mix, or
+    kinds counted on part of the records only)."""
     kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
     held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
-    return "record" if held == ["undeclared"] else "log event"
+    if held == ["undeclared"]:
+        return "record"
+    one, _many = _counted_nouns(o)
+    return {"event": "log event", "alert": "alert"}.get(one, "log record")
+
+
+def _log_noun(o: Mapping[str, Any]) -> str:
+    """The singular noun a log lookup counts in: a kind filter's own noun, else
+    :func:`_undeclared_noun` ("log event" only when every record is an event, Round 20 CHATUI
+    review X6)."""
+    return _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+
+
+def _log_title(o: Mapping[str, Any], *, matching: bool = True) -> str:
+    """A log table's title in the noun of what it holds: "Matching log records" when the kinds
+    mix, "Matching log events" only when every record is an event, "Matching alerts" for an alert
+    filter; "Log records" without a filter (Round 20 CHATUI review X6)."""
+    many = _plural_noun(_log_noun(o))
+    return f"Matching {many}" if matching else f"{many[:1].upper()}{many[1:]}"
 
 
 def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, default: int | None) -> list[Call]:
@@ -7275,6 +7295,15 @@ def _verdict_word(value: Any) -> str:
     return _VERDICT_WORDS.get(text.upper(), text.replace("_", " ").lower())
 
 
+def _counted_nouns(o: Mapping[str, Any]) -> tuple[str, str]:
+    """Round 20 (CHATUI review X6, R20-D4): the singular and plural noun of what a log count
+    holds, as the tool's own blocks name it ("Matching records"): ``alert`` or ``event`` when
+    every counted record is of that kind, else ``record`` (kinds that mix, a feed that declares
+    no role, or kinds not counted: an alert is never counted as an event)."""
+    many = observation_noun(o)
+    return many[:-1], many
+
+
 def _ranked(top: Sequence[Mapping[str, Any]], unit: str = "event") -> str:
     """``top`` (ranked ``{value, count}``) as a sentence fragment that is honest about
     ties: "`a` leads with 6 events, then `b` (5)" or "spread evenly, 1 event each"."""
@@ -7349,7 +7378,8 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         if not total:
             return _no_log_events(o, what)
         scope = f"matching {what}" if what else ""
-    lead = _with_coverage(f"**{_plural(total, 'event')}** {scope + ' ' if scope else ''}{_in(window)}", coverage)
+    one, many = _counted_nouns(o)
+    lead = _with_coverage(f"**{_plural(total, one, many)}** {scope + ' ' if scope else ''}{_in(window)}", coverage)
     levels = _say_severity_levels(o) if fld == "severity" and total else None
     if levels:
         # Round 14 (SPEC §4.7): a severity breakdown reads as named levels with the
@@ -7357,10 +7387,10 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         return f"{lead}; {levels}"
     if not total or not top:
         return lead + "."
-    lead += f"; by {label}, {_ranked(top)}."
+    lead += f"; by {label}, {_ranked(top, one)}."
     other = _num(_dig(o, "other", fld))
     if other:
-        lead += f" {_plural(other, 'more event')} fall outside the top {len(top)}."
+        lead += f" {_plural(other, f'more {one}')} fall outside the top {len(top)}."
     basis = _basis_phrase(o)
     return f"{lead} {basis}".strip()
 
@@ -7377,6 +7407,7 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
     levels = [lv for lv in (sev or {}).get("levels") or [] if isinstance(lv, Mapping)]
     if not levels:
         return None
+    one, many = _counted_nouns(o)
     named = [lv for lv in levels if (_num(lv.get("count")) or 0) > 0]
     busiest = sorted(named, key=lambda lv: -(_num(lv.get("count")) or 0))[:2]
     parts: list[str] = []
@@ -7385,7 +7416,7 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
         rules = [r for r in lv.get("top_rules") or [] if isinstance(r, Mapping)][:2]
         said = [_code(r.get("rule")) for r in rules]
         if index == 0:
-            text = f"**{name}** leads with {_plural(lv.get('count'), 'event')}"
+            text = f"**{name}** leads with {_plural(lv.get('count'), one, many)}"
             if said:
                 text += f", mostly {_join(said)}"
         else:
@@ -7396,11 +7427,11 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
     critical = next((lv for lv in levels if lv.get("level") == "critical"), None)
     tail = ""
     if critical is not None and not (_num(critical.get("count")) or 0):
-        tail = " No Critical events."
+        tail = f" No Critical {many}."
     sample = (sev or {}).get("sample")
     basis = f" The levels count {display_text(sample, 200)}." if isinstance(sample, str) and sample else ""
     if not parts:
-        return f"no event carries a severity.{tail}{basis}".strip()
+        return f"no {one} carries a severity.{tail}{basis}".strip()
     return f"by severity, {'; '.join(parts)}.{tail}{basis}"
 
 
@@ -7416,7 +7447,7 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
     if not total:
         return _no_log_events(o, what)
     matched = f" match {what}" if what else ""
-    noun = _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+    noun = _log_noun(o)
     text = _with_coverage(f"**{_plural(total, noun, _plural_noun(noun))}**{matched} {_in(_window(o))}",
                           coverage) + "."
     text += _kinds_said(o)
@@ -9448,13 +9479,15 @@ _OPEN_STATUS_WORDS = frozenset({"new", "open", "investigating", "escalated", "on
 
 def _log_figure(o: Mapping[str, Any], verb: str = "") -> str:
     """A log lookup's match count as a Summary clause, honest about its bound:
-    "at least 4 log events matched it in the last 7d", "no log event matched it…"."""
+    "at least 4 log events matched it in the last 7d", "no log event matched it…"; counted in
+    the noun of what matched ("log records" when the kinds mix, Round 20 CHATUI review X6)."""
     total = _num(o.get("total")) or 0
     verb = f" {verb}" if verb else ""
     if not total:
         return f"no log event{verb} {_in(_window(o))}"
     bound = "at least " if _log_total_is_lower_bound(o) else ""
-    return f"{bound}{_plural(total, 'log event')}{verb} {_in(_window(o))}"
+    noun = _log_noun(o)
+    return f"{bound}{_plural(total, noun, _plural_noun(noun))}{verb} {_in(_window(o))}"
 
 
 def _case_figure(o: Mapping[str, Any]) -> str:
@@ -9773,7 +9806,8 @@ def _final_logs(view: PromptView, ask: Ask) -> Final | None:
     total = _num(logs.obs.get("total")) or 0
     body = [_say_search_logs(logs, subject=_log_subject(ask) or None)]
     named = next((key for key, _value in ask.log_filter if key in ("user", "host")), None)
-    title = "Matching log events" if ask.log_filter else "Log events"
+    # Round 20 (CHATUI review X6): titled in the noun of what the table holds.
+    title = _log_title(logs.obs, matching=bool(ask.log_filter))
     return Final(body=body, blocks=_keep(
         _block(logs, "table", view="table", title=title) if total else None,
     ), follow_ups=_log_follow_ups(view, ask, total, named))
@@ -9790,7 +9824,9 @@ def _final_log_count(view: PromptView, ask: Ask) -> Final | None:
     body = [_say_log_stats(stats, subject=f"matching {subject}" if subject else "") if total
             else _no_log_events(stats.obs, subject)]
     label = _FIELD_LABEL.get(fld, fld)
-    title = f"{'Matching events' if ask.log_filter else 'Events'} by {label} ({_window(stats.obs)})"
+    # Round 20 (CHATUI review X6): "Matching records by host" when the counted kinds mix.
+    _one, many = _counted_nouns(stats.obs)
+    title = f"{f'Matching {many}' if ask.log_filter else many.capitalize()} by {label} ({_window(stats.obs)})"
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title=title) if total else None,
     ), follow_ups=_log_follow_ups(view, ask, total, fld))
@@ -9821,7 +9857,7 @@ def _final_brute(view: PromptView, ask: Ask) -> Final | None:
     if stats:
         top = [t for t in _dig(stats.obs, "top", by) or [] if isinstance(t, Mapping)]
         # A text filter, not a parsed outcome field: say what was matched, not "failed sign-ins".
-        log_part.append("Log events matching the text filter `fail`: " + _say_log_stats(stats, subject=""))
+        log_part.append("Log records matching the text filter `fail`: " + _say_log_stats(stats, subject=""))
         peak = _num(top[0].get("count")) if top else None
         where = "below" if logs_first else "above"
         if peak is not None and peak <= 3:
@@ -9832,7 +9868,8 @@ def _final_brute(view: PromptView, ask: Ask) -> Final | None:
                             "related cases.")
     body = log_part + case_part if logs_first else case_part + log_part
     return Final(body=body, blocks=_keep(
-        _block(stats, "categories", view="hbar", title=f"Events matching 'fail' by {label}"),
+        _block(stats, "categories", view="hbar",
+               title=f"{_counted_nouns(stats.obs)[1].capitalize()} matching 'fail' by {label}" if stats else None),
         _block(cases, "case_list", view="case_list", title="Brute-force cases"),
     ), follow_ups=_follow_ups(view, "brute", charts=True, field=by))
 
@@ -9955,7 +9992,7 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
     blocks = _keep(
         card,
         None if card else _block(lookup, "kpis", view="kpi_group", title="Reputation figures"),
-        _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        _block(logs, "table", view="table", title=_log_title(logs.obs)) if logs and _num(logs.obs.get("total")) else None,
         # The alert count's rules (its last categories block, "Top rules").
         _block(counted, "categories", nth=sum(1 for e in counted.artifacts if e.kind == "categories"),
                view="hbar") if counted and _num(counted.obs.get("total")) else None,
@@ -10941,7 +10978,9 @@ def _final_legacy(view: PromptView, ask: Ask) -> Final:
     the turn's artifacts in their default views."""
     agg = view.legacy or {}
     rows = _num(agg.get("returned_rows")) or 0
-    body = [f"The log search returned **{_plural(rows, 'event')}**."]
+    # Round 20 (CHATUI review X6): the compatibility mode does not count by kind, so its rows are
+    # records, never called events.
+    body = [f"The log search returned **{_plural(rows, 'record')}**."]
     for key, name in (("top_source_ips", "source IPs"), ("top_hosts", "hosts"), ("top_users", "users"),
                       ("top_rules", "rules")):
         values = [v for v in agg.get(key) or [] if isinstance(v, Mapping)][:3]
@@ -10949,7 +10988,7 @@ def _final_legacy(view: PromptView, ask: Ask) -> Final:
             body.append(f"Top {name}: " + _join([f"{_code(v.get('value'))} ({_count(v.get('count'))})"
                                                  for v in values]) + ".")
     if view.legacy_note:
-        body.append("The requested time window was limited to the range you selected, so events outside it "
+        body.append("The requested time window was limited to the range you selected, so records outside it "
                     "are not counted.")
     return Final(body=body)
 
@@ -12862,7 +12901,7 @@ def _final_deep(view: PromptView, ask: Ask) -> Final | None:
         *[_block(r, "categories", view="hbar") for r in log_results[:3]],
         _block_titled(next((r for r in log_results if (r.obs.get("group_by") or [""])[0] == "severity"), None),
                       "series", view="stacked_bar"),
-        _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        _block(logs, "table", view="table", title=_log_title(logs.obs)) if logs and _num(logs.obs.get("total")) else None,
         _block(cases, "case_list", view="case_list", title="Cases that carry it")
         if cases and _num(cases.obs.get("count")) else None,
         _block(stats, "categories", view="donut", title="Its cases by verdict") if stats and _num(stats.obs.get("total")) else None,
@@ -14067,7 +14106,8 @@ def _final_case_entity(view: PromptView, ask: Ask) -> Final | None:
         body.append(_say_entity_cases(others, "it", exclude=case.get("case_id")))
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title="The entity's log activity"),
-        _block(stats, "series", view="line", title="Its events over time"),
+        _block(stats, "series", view="line",
+               title=f"Its {_counted_nouns(stats.obs)[1]} over time" if stats is not None else None),
         _block(others, "case_list", view="case_list", title="Cases on the entity"),
     ))
 
@@ -14991,14 +15031,16 @@ def _final_top_entity(view: PromptView, ask: Ask) -> Final | None:
     # the search of this turn has the exact count, so that one is stated as exact.
     merged = bool(ranking.obs.get("top_values_are_lower_bounds"))
     exact_logs = logs is not None and not _log_total_is_lower_bound(logs.obs)
+    # Round 20 (CHATUI review X6): counted in the noun of what the ranking counted.
+    one, many = _counted_nouns(ranking.obs)
     shown = "" if not count or (merged and exact_logs) else (
-        f", with {'at least ' if merged else ''}{_plural(count, 'event')} {_in(_window(ranking.obs))}")
+        f", with {'at least ' if merged else ''}{_plural(count, one, many)} {_in(_window(ranking.obs))}")
     # Values with the same count share the top: all are named, and the answer says it
     # follows the first listed (PB5).
     tied = [str(r.get("value")) for r in rows if isinstance(r, Mapping) and isinstance(r.get("value"), str)
             and r.get("value") != value and count is not None and _num(r.get("count")) == count]
     if tied:
-        each = "" if not shown else shown.replace(_plural(count, "event"), _plural(count, "event") + " each", 1)
+        each = "" if not shown else shown.replace(_plural(count, one, many), _plural(count, one, many) + " each", 1)
         lead = (f"{_code(value)} and {_peers([_code(t) for t in tied])} share the top of that answer{each}; this "
                 f"answer follows {_code(value)}, listed first.")
     else:
@@ -15014,7 +15056,7 @@ def _final_top_entity(view: PromptView, ask: Ask) -> Final | None:
     return Final(body=body, blocks=_keep(
         _block(cases, "case_list", view="case_list", title=f"Cases on the {noun}")
         if cases is not None and _num(cases.obs.get("count")) else None,
-        _block(logs, "table", view="table", title="Matching log events")
+        _block(logs, "table", view="table", title=_log_title(logs.obs))
         if logs is not None and _num(logs.obs.get("total")) else None,
     ))
 
@@ -15037,7 +15079,7 @@ def _final_entity_more(view: PromptView, ask: Ask) -> Final | None:
         body.append(_say_entity_cases(cases, phrase, exclude=own))
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title="Its log activity") if stats is not None else None,
-        _block(logs, "table", view="table", title="Matching log events")
+        _block(logs, "table", view="table", title=_log_title(logs.obs))
         if logs is not None and _num(logs.obs.get("total")) else None,
         _block(cases, "case_list", view="case_list",
                title="Cases on it, with this one" if own and any(c.get("case_id") == own for c in listed)
@@ -15185,7 +15227,7 @@ def _final_source_events(view: PromptView, ask: Ask) -> Final | None:
         health = view.ok("source_health")
         names = [_code(display_text(r.get("name"), 80)) for r in (health.obs.get("sources") if health else None) or []
                  if isinstance(r, Mapping) and r.get("name")]
-        body = [f"No log source named {_code(name)} is configured, so there are no events to show."]
+        body = [f"No log source named {_code(name)} is configured, so there are no records to show."]
         if names:
             body.append(f"Configured sources: {_peers(names, limit=5)}.")
         return Final(body=body)
@@ -15195,10 +15237,14 @@ def _final_source_events(view: PromptView, ask: Ask) -> Final | None:
     health_line = ([f"{shown} is {_join(state)}."] if state else []) + (
         [f"The last poll of {shown} failed."] if row.get("last_poll_failed") else [])
     if logs is None:
-        return Final(body=[*health_line, f"The events of {shown} could not be read."])
-    return Final(body=[*health_line, f"Recent events from {shown}: " + _say_search_logs(logs)], blocks=_keep(
-        _block(logs, "table", view="table", title="Recent events") if _num(logs.obs.get("total")) else None,
-        _block(logs, "series", view="bar", title="Events over time") if _num(logs.obs.get("total")) else None,
+        return Final(body=[*health_line, f"The records of {shown} could not be read."])
+    # Round 20 (CHATUI review X6): a source's newest records are alerts, events or both.
+    many = _plural_noun(_log_noun(logs.obs))
+    bare = many.removeprefix("log ")
+    return Final(body=[*health_line, f"Recent {bare} from {shown}: " + _say_search_logs(logs)], blocks=_keep(
+        _block(logs, "table", view="table", title=f"Recent {bare}") if _num(logs.obs.get("total")) else None,
+        _block(logs, "series", view="bar", title=f"{bare.capitalize()} over time")
+        if _num(logs.obs.get("total")) else None,
     ))
 
 
@@ -15230,9 +15276,10 @@ def _entity_subject(kind: str, value: str) -> str:
     return f"the {_ENTITY_KIND_WORDS.get(kind, kind)} {_code(value)}"
 
 
-def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: str) -> list[str]:
+def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: str, unit: str = "event") -> list[str]:
     """One phrase per counterpart field with values ("Hosts: `appsrv02` leads with 7
-    events, then `web-portal` (2)"); the entity itself is left out of its own list."""
+    records, then `web-portal` (2)"), counted in ``unit`` (the profile's own noun, Round 20
+    CHATUI review X6); the entity itself is left out of its own list."""
     parts: list[str] = []
     for fld in fields:
         rows = [t for t in top.get(fld) or [] if isinstance(t, Mapping)
@@ -15240,7 +15287,7 @@ def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: s
         if not rows:
             continue
         _one, many = _ENTITY_GROUP_WORDS.get(fld, (fld, fld))
-        parts.append(f"{many[:1].upper()}{many[1:]}: {_ranked(rows[:4])}")
+        parts.append(f"{many[:1].upper()}{many[1:]}: {_ranked(rows[:4], unit)}")
     return parts
 
 
@@ -15264,18 +15311,22 @@ def _entity_profile_lines(o: Mapping[str, Any], kind: str, value: str) -> list[s
     few sentences, for an answer that reads it beside other lookups."""
     total = _num(o.get("total")) or 0
     subject = _entity_subject(kind, value)
+    # Round 20 (CHATUI review X6): counted in the profile's own noun, "records" when the kinds mix.
+    many = observation_noun(o)
+    one = many[:-1]
     if not total:
-        return [f"No log event holds {subject} {_in(_window(o))}."]
-    count = f"at least {_plural(total, 'event')}" if o.get("total_is_lower_bound") else _plural(total, "event")
+        return [f"No log {one} holds {subject} {_in(_window(o))}."]
+    count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
+             else _plural(total, one, many))
     lines = [f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(_window(o))}."]
     roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
     if roles:
         said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
-        lines.append(f"It appears as {_join(said)} (one event can hold it in more than one role, so these "
+        lines.append(f"It appears as {_join(said)} (one {one} can hold it in more than one role, so these "
                      "counts overlap).")
     top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
     fields = ("host", "dest_ip", "src_ip_any", "dest_port", "user", "domain", "process")
-    touched = _entity_top_sentence(top, fields, value)
+    touched = _entity_top_sentence(top, fields, value, one)
     if touched:
         lines.append(". ".join(touched[:3]) + ".")
     return lines
@@ -15295,8 +15346,13 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
     widened = o.get("widened")
     noun = _ENTITY_KIND_WORDS.get(kind, kind)
     body: list[str] = []
+    # Round 20 (CHATUI D18/Q9, review X6, R20-D4): counted in the noun of what the profile holds:
+    # events or alerts when every record is of that kind, else records (kinds that mix, or records
+    # whose feed declares no role).
+    many = observation_noun(o)
+    one = many[:-1]
     if not total:
-        text = f"No log event holds {subject} {_in(window)}"
+        text = f"No log {one} holds {subject} {_in(window)}"
         if isinstance(widened, str) and widened:
             text += " (nothing matched in the last 7 days, so the search widened once to the last 30 days)"
         body.append(text + ".")
@@ -15306,12 +15362,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
             body.append("Some sources have none of the fields this kind of value is searched in, so they could "
                         "not hold it.")
         return Final(body=body, blocks=_keep(*(_block(result, "query", nth=n) for n in range(1, 4))))
-    # Round 20 (CHATUI D18/Q9, R20-D4): counted in the noun of what the profile holds: events,
-    # alerts, or records when the kinds mix or include records whose feed declares no role.
     kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
-    many = records_noun(o.get("record_kind") if isinstance(o.get("record_kind"), str) else None,
-                        [k for k, v in kinds.items() if _num(v)])
-    one = many[:-1]
     count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
              else _plural(total, one, many))
     lead = f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(window)}"
@@ -15329,7 +15380,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
     top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
     fields = (("dest_ip", "src_ip_any", "dest_port", "host", "user", "domain", "process") if kind == "ip" else
               ("host", "user", "src_ip_any", "dest_ip", "dest_port", "process", "domain"))
-    touched = _entity_top_sentence(top, fields, value)
+    touched = _entity_top_sentence(top, fields, value, one)
     if touched:
         body.append(". ".join(touched[:4]) + ".")
     related = o.get("related_cases") if isinstance(o.get("related_cases"), Mapping) else {}
@@ -15393,8 +15444,9 @@ def _final_entity_touch(view: PromptView, ask: Ask) -> Final | None:
         return Final(body=[_no_log_events(o, f"holding {subject}")])
     groups = [g for g in o.get("group_by") or [] if isinstance(g, str)]
     top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
-    parts = _entity_top_sentence(top, groups, value)
-    lead = f"Across **{_plural(total, 'event')}** holding {subject} {_in(_window(o))}"
+    one, many = _counted_nouns(o)
+    parts = _entity_top_sentence(top, groups, value, one)
+    lead = f"Across **{_plural(total, one, many)}** holding {subject} {_in(_window(o))}"
     body = [lead + (": " + ". ".join(parts) + "." if parts else ", no other value was recorded in those fields.")]
     unavailable = o.get("not_available") if isinstance(o.get("not_available"), Mapping) else {}
     missing = [_ENTITY_GROUP_WORDS.get(g, (g, g))[1] for g in groups if g in unavailable]

@@ -67,6 +67,8 @@ from .logs import (
     _public_row,
     _rule_search,
     _stats_from_rows,
+    count_phrase,
+    observation_noun,
     record_kind_categories,
     _strip_private,
     _target_read,
@@ -572,7 +574,7 @@ class InvestigateEntityTool(ChatTool):
             "first_last_seen_within": window.label,
             **({"first_seen_note": seen["first_seen_note"]} if seen.get("first_seen_note") else {}),
             "matched_as": {LABEL_WORDS.get(k, k): v for k, v in roles.most_common()},
-            "matched_as_note": ("one event can hold the value in more than one role, so these counts overlap "
+            "matched_as_note": ("one record can hold the value in more than one role, so these counts overlap "
                                 "and do not add up to the total"),
             "top": top,
             "returned": len(rows),
@@ -628,10 +630,9 @@ class InvestigateEntityTool(ChatTool):
         artifacts: list[Artifact] = []
         # Round 20 (CHATUI Q9, decided): the profile counts records of every kind, so its count is
         # "Records" and its table "Matching records" in every case (alerts are never called events).
-        count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         facts = [{"label": "Window", "value": window.label}]
         if seen.get("first_seen_note") and last_seen:
-            facts.append({"label": "First seen", "value": "not known (sources read from their newest events)"})
+            facts.append({"label": "First seen", "value": "not known (sources read from their newest records)"})
         if roles:
             facts.append({"label": "Matched as",
                           "value": ", ".join(f"{LABEL_WORDS.get(k, k)} {fmt_int(v)}" for k, v in roles.most_common())})
@@ -684,13 +685,18 @@ class InvestigateEntityTool(ChatTool):
                 window=window.label, basis_caption=caption)
             if by_kind is not None:
                 artifacts.append(by_kind)
+        # Round 20 (CHATUI review X6, R20-D4): what the profile counted, in one plural noun, for the
+        # role timeline's title and the step summary: a kind filter's own noun, else the one kind
+        # every matching record is of when the counts by kind cover the whole total, else
+        # "records" (alerts and event logs alike, or a feed that declares no role).
+        noun = observation_noun(observation)
         if len(axis) >= 2 and by_role:
             ranked = [label for label, _n in roles.most_common(_TIMELINE_ROLES) if label in by_role]
             series = [{"key": label, "label": LABEL_WORDS.get(label, label),
                        "values": [int(by_role[label].get(t, 0)) for t in axis]} for label in ranked]
             if series:
                 artifacts.append(Artifact(
-                    id=f"a{len(artifacts) + 1}", kind="series", title="Events over time by role", title_trusted=True,
+                    id=f"a{len(artifacts) + 1}", kind="series", title=f"{noun.capitalize()} over time by role", title_trusted=True,
                     data={"x": axis, "unit": "count", "bucket": interval, "series": series,
                           "last_in_progress": window.time_to == "now", "overlapping": True, "rebin": False},
                     provenance="source", basis=basis, window=window.label,
@@ -722,12 +728,13 @@ class InvestigateEntityTool(ChatTool):
             ))
 
         where = f"across {len(answered)} of {len(profiles)} sources" if plan.mode == "fanout" else "in 1 source"
-        summary = f"{count_text} events matched {ENTITY_WORDS[match.kind]} {where} ({window.label})"
+        summary = (f"{count_phrase(total, noun, exact=total_known)} matched {ENTITY_WORDS[match.kind]} {where} "
+                   f"({window.label})")
         if widened:
             summary += "; widened from the last 7 days"
         coverage_parts = []
         if not all_exact:
-            coverage_parts.append("some sources were sampled from their newest events")
+            coverage_parts.append("some sources were sampled from their newest records")
         if len(profiles) > 1 or profiles[0].status != "ok":
             coverage_parts.append(f"{len(answered)} of {len(profiles)} sources answered")
         return ToolOutcome(
@@ -1034,7 +1041,8 @@ class LogFieldsTool(ChatTool):
         columns += [column("field", "Field", "code", untrusted=True), column("type", "Type"),
                     column("searchable", "Searchable"), column("aggregatable", "Aggregatable")]
         if args.exists:
-            columns.append(column("events_with_value", "Events with a value", "number", align="right"))
+            # Round 20 (CHATUI review X6): records of every kind, never called events.
+            columns.append(column("events_with_value", "Records with a value", "number", align="right"))
         keys = [c["key"] for c in columns]
         rows = []
         for f in answered:
@@ -1069,7 +1077,7 @@ class LogFieldsTool(ChatTool):
         where = f"in {len(answered)} of {len(listed)} sources" if multi else "in 1 source"
         summary = f"{fmt_int(total_fields)} fields {where}"
         if args.exists:
-            summary += f" with event counts ({window.label})"
+            summary += f" with record counts ({window.label})"
         return ToolOutcome(ok=True, summary=summary, observation=observation, artifacts=[artifact],
                            untrusted_params={k: str(v) for k, v in (("contains", args.contains),) if v},
                            rows=len(rows), basis=artifact.basis, sources=[f.name for f in listed], reads=reads)
