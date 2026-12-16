@@ -70,7 +70,7 @@ describe('hunt promptbooks', () => {
       for (const text of [p.title, ...p.steps]) {
         expect(text, text).not.toMatch(/[{}]/);
         expect(text.toLowerCase(), text).not.toContain('playbook');
-        expect(text, text).not.toMatch(/[–—]/);
+        expect(text, text).not.toMatch(/[\u2013\u2014]/);
       }
     }
   });
