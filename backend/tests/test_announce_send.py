@@ -15,6 +15,7 @@ its request leaves.
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -342,3 +343,130 @@ async def test_compat_mode_sends_nothing_when_the_audit_write_fails() -> None:
         tr = await EsQueryTool(conn, Preferences()).run(ip=IP, time_from="now-7d", time_to="now")
     assert not tr.ok and sends == []
     assert AuditWriteFailed.sentence in (tr.error or tr.summary or "")
+
+
+# =========================================================================== #
+# Part 1 step B: the investigator's reads (B1, B2, B3, B5 for v1 and v2)
+# =========================================================================== #
+from app.agents.investigator_logs import run_v1_es_query  # noqa: E402
+from app.tools.es_query import EsQueryTool  # noqa: E402
+
+from tests.investigator_logs_support import (  # noqa: E402
+    IP as _IP,
+    Audit as _Audit,
+    Sent as _Sent,
+    cluster as _cluster,
+    member as _member,
+    prefs_for as _prefs_for,
+    tenant_run as _tenant_run,
+    two_source_state as _two_source_state,
+)
+
+
+async def test_v2_pre_send_rows_exist_before_each_first_request_and_carry_their_fields() -> None:
+    state, sources, clients = _two_source_state()
+    audit = _Audit()
+    seen_rows_at_send: list[int] = []
+    for es in clients.values():
+        _Sent(es, hook=lambda _i, _b: seen_rows_at_send.append(len(audit.pre_send())))
+    run, _ = await _tenant_run(state, _cluster([_member("a0")]), _prefs_for(sources), audit=audit, opening="off")
+    out = await run.run_log_tool("search_logs", {"entity": _IP, "widen": "7d", "widen_reason": "need_baseline",
+                                                 "widen_note": "baseline"})
+    assert out.ok and seen_rows_at_send and min(seen_rows_at_send) >= 1
+    rows = audit.pre_send()
+    assert sorted(r["source_id"] for r in rows) == ["s1", "s2"]
+    for row in rows:
+        assert row["actor"] == "investigator" and row["actor_type"] == "agent" and row["outcome"] == "unknown"
+        ti = row["tool_input"]
+        assert ti["read_id"] == "R1" and ti["status"] == "sent" and ti["read_class"] == "investigation"
+        assert ti["widen"] == "7d" and ti["widen_reason"] == "need_baseline" and ti["widen_note"] == "baseline"
+        assert ti["window_from"] and ti["window_to"] and row["query_text"]
+        assert row["result_summary"].startswith("investigator read R1 sent to ")
+    assert [(e["read_id"], e["status"]) for e in out.meta["log_reads"]] == [("R1", "ok"), ("R1", "ok")]
+
+
+async def test_v2_a_failed_pre_send_write_sends_nothing() -> None:
+    state, sources, clients = _two_source_state()
+    sent = [_Sent(es) for es in clients.values()]
+    audit = _Audit(fail_strict=True)
+    run, _ = await _tenant_run(state, _cluster([_member("a0")]), _prefs_for(sources), audit=audit, opening="off")
+    out = await run.run_log_tool("search_logs", {"entity": _IP, "source_id": "s1"})
+    assert all(not s.bodies for s in sent)
+    assert [e["status"] for e in out.meta["log_reads"]] == ["audit_failed"]
+    assert out.meta["log_reads"][0]["reason"] == "Not read: the audit log could not be written."
+    assert not [r for r in audit.rows if str(getattr(r.get("action_type"), "value", r.get("action_type"))) == "error"]
+
+
+async def test_v2_paging_and_the_aggregate_ride_on_one_pre_send_row_per_source() -> None:
+    state, sources, _clients = _two_source_state()
+    run, audit = await _tenant_run(state, _cluster([_member("a0")]), _prefs_for(sources), opening="off")
+    await run.run_log_tool("investigate_entity", {"value": _IP, "kind": "ip", "source_id": "s1"})
+    await run.run_log_tool("log_stats", {"entity": _IP, "group_by": ["host"], "source_id": "s1"})
+    keys = [(r["tool_input"]["read_id"], r["source_id"]) for r in audit.pre_send()]
+    assert keys == [("R1", "s1"), ("R2", "s1")]
+
+
+class _QuietSource:
+    """A v1 query source whose connector cannot announce (a third-party primary)."""
+
+    connector_id = "third"
+    config: dict = {}
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def search(self, prefs, query):
+        from app.connectors.base import SearchResult
+
+        self.calls += 1
+        return SearchResult(events=[], total=0)
+
+
+async def test_v1_a_source_that_cannot_announce_gets_the_investigators_own_row() -> None:
+    from app.config import Preferences
+
+    audit = _Audit()
+    quiet = _QuietSource()
+    tool = EsQueryTool(quiet, Preferences())
+    order: list[str] = []
+    audit.on_strict = lambda fields: order.append("row")
+    original = quiet.search
+
+    async def search(prefs, query):
+        order.append("send")
+        return await original(prefs, query)
+
+    quiet.search = search  # type: ignore[method-assign]
+    out = await run_v1_es_query(tool, {"ip": _IP}, audit=audit, surface="investigate", case_id="c1", read_id="R1")
+    assert order == ["row", "send"]
+    row = audit.pre_send()[0]
+    assert row["source_id"] == "third" and row["query_text"] is None
+    assert row["tool_input"]["model_input"] == {"ip": _IP} and row["tool_input"]["read_id"] == "R1"
+    assert out.meta["log_reads"][0]["status"] == "ok"
+
+
+async def test_v1_es_query_is_audited_before_the_send_and_the_outcome_rides_on_tool_call(app_state,
+                                                                                         mock_provider) -> None:
+    from app.constants import ActionType, SourceSurface
+
+    from tests.investigator_logs_support import doc, final, formatter_echo, tool
+
+    app_state.es.add_log("all-logs-2026.06.16", doc(3), doc_id="v1a")
+    mock_provider.push("router", json.dumps({"bucket": "needs_strong_model", "confidence": 0.9, "reason": "x"}))
+    mock_provider.push("investigator", tool("es_query", ip=_IP))
+    mock_provider.push("investigator", tool("es_query", ip=_IP, time_from="now-2h"))
+    mock_provider.push("investigator", final("NEEDS_HUMAN", 0.4, []))
+    mock_provider.push("formatter", formatter_echo("NEEDS_HUMAN", 0.4, []))
+    the = _cluster([_member("v1a", source_id=None, index="all-logs-2026.06.16")], source_id=None)
+    case = await app_state.pipeline.investigate_cluster(the, SourceSurface.INVESTIGATE, app_state.prefs, force=True)
+    rows = await app_state.audit.records_for_case(case.case_id)
+    pre = [r for r in rows if r.get("action_type") == ActionType.ES_QUERY.value
+           and (r.get("tool_input") or {}).get("status") == "sent"]
+    assert [r["tool_input"]["read_id"] for r in pre] == ["R1", "R2"]
+    assert pre[0]["tool_input"]["window_label"] == "last 24 hours"
+    assert pre[1]["tool_input"]["window_from"] == "now-2h"
+    assert all(r["actor"] == "investigator" and r.get("run_id") for r in pre)
+    calls = [r for r in rows if r.get("action_type") == ActionType.TOOL_CALL.value and r.get("tool_name") == "es_query"]
+    assert [c["tool_input"]["log_reads"][0]["read_id"] for c in calls] == ["R1", "R2"]
+    assert calls[0]["tool_input"]["log_reads"][0]["status"] == "ok"
+    assert calls[0]["run_id"] == pre[0]["run_id"]
