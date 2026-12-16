@@ -1451,13 +1451,13 @@ export type BackgroundJobKind =
   | 'storage_lifecycle_apply'
   /** A replay experiment (submitted from the replay harness; never from a Console page). */
   | 'replay_experiment'
-  /** Round 14 (SPEC §4.5.6): params `AuditExportJobParams` (`types-audit.ts`). */
-  | 'audit_export'
   /**
    * Round 20 (HUNT-D24): one run of the daily event review. Listed and shown only: it is
    * started from the Hunts page, never submitted here (`POST /api/jobs` answers 422).
    */
-  | 'hunt_run';
+  | 'hunt_run'
+  /** Round 14 (SPEC §4.5.6): params `AuditExportJobParams` (`types-audit.ts`). */
+  | 'audit_export';
 
 export interface BackgroundJobProgress {
   done: number;

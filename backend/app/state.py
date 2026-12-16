@@ -3007,7 +3007,8 @@ class AppState:
         """Start the gated Wave-4 background schedulers (idempotent).
 
         Three loops modelled on the poller lifecycle: a nightly threshold-tuner pass, a
-        daily campaign-correlation pass, and a batch-jobs poller loop. Each is a
+        daily campaign-correlation pass, and a batch-jobs poller loop; since Round 20 a
+        fourth, the daily event review's wall-clock loop (HUNT SPEC 5.1). Each is a
         long-running task that, per tick, re-checks its gate flags (feature enabled +
         polling context + not kill_switch + not demo-active) and NO-OPs when its config is
         disabled. Fresh installations enable tuning and campaign correlation through the
