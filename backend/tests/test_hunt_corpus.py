@@ -14,6 +14,7 @@ from collections import Counter
 from datetime import UTC, datetime
 from functools import cache
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -111,6 +112,7 @@ def test_sizes() -> None:
 
 
 _DOMAIN_PATHS = ("url.domain", "destination.domain", "dns.question.name", "user.domain")
+_URL_RE = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://[^\s)\]\"'<>]+")
 
 
 @pytest.mark.parametrize("profile", ["full", "review"])
@@ -124,6 +126,12 @@ def test_every_address_is_documentation_and_every_domain_example(profile: str) -
                 assert is_example_domain(domain), (d.ref, path, value)
         for found in re.findall(r"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b", str(d.doc.get("message", ""))):
             assert in_documentation_range(found), (d.ref, found)
+        # Every URL anywhere in a document (a user agent's product link included) names
+        # a host under .example or a documentation address, never a real one.
+        for path, value in _leaves(d.doc):
+            for url in _URL_RE.findall(value) if isinstance(value, str) else ():
+                host = (urlsplit(url).hostname or "").lower()
+                assert is_example_domain(host) or in_documentation_range(host), (d.ref, path, value)
 
 
 # --------------------------------------------------------------------------- #

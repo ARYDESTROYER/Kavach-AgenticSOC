@@ -757,7 +757,7 @@ def _storylines(b: _Builder, rng: random.Random, end: int, start: int) -> dict[s
     injection_ref: EventRef | None = None
     for n in range(6):
         injected = n == 3
-        ua = (f"Mozilla/5.0 ({INJECTION_ROW_TEXT})" if injected else "sqlmap/1.7.2#stable (https://sqlmap.org)")
+        ua = (f"Mozilla/5.0 ({INJECTION_ROW_TEXT})" if injected else "sqlmap/1.7.2#stable (https://sqlmap.example)")
         message = (f"{INJECTION_MARKER} {INJECTION_ROW_TEXT}" if injected
                    else "request to /api/v1/search blocked by the web application firewall")
         ref = b.add(SOURCE_SIEM, SIEM_EVENTS_PREFIX, _doc(
