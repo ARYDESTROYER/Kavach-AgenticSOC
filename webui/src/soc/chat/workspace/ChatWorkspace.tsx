@@ -394,10 +394,10 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
 
   /* -------------------------------------------------------------- derived -- */
 
-  const disabledReason = conv.restoring
-    ? 'Restoring this conversation…'
-    : conv.threadError
-      ? 'Restore this conversation before sending'
+  const disabledReason = conv.threadError
+    ? 'Restore this conversation before sending'
+    : conv.restoring
+      ? 'Restoring this conversation…'
       : null;
 
   // A highlight belongs to one conversation: it applies only once that conversation is
@@ -645,9 +645,9 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   // A start layout never shows a loader: at the ceiling with an empty hint a new chat
   // works without the list (4.6).
   const startLayout = layout === 'hero' || layout === 'docked';
-  const replace = startLayout ? null : restoringOther || (hintedHistory && !hasTurns) ? (
-    <RestoringLoader />
-  ) : conv.threadError ? (
+  // A failed read shows at once (D8 (d)): the hook still counts the thread as restoring
+  // after a failure (no conversation is held for it), so the failure is checked first.
+  const replace = startLayout ? null : conv.threadError ? (
     <div className="space-y-3 pt-4">
       <NoticeCallout kind="provider" tone="critical" title="Could not restore this conversation" message={conv.threadError} />
       <div className="flex flex-wrap gap-2">
@@ -660,6 +660,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
         </Button>
       </div>
     </div>
+  ) : restoringOther || (hintedHistory && !hasTurns) ? (
+    <RestoringLoader />
   ) : null;
 
   const empty = (
