@@ -236,13 +236,20 @@ records, exact", "at least 200 events", Timed out, Source busy, "Not searchable:
 read: read limit", "Not read: the audit log could not be written", "No outcome recorded") and
 the counts by kind ("3 alerts, 38 events"). A search counts kinds in the events it returned,
 so when those are fewer than its total the counts end in "returned" ("5 events returned"). A
-read the AI cited is marked **Cited**.
+read the AI cited is marked **Cited**; a read on several sources is marked on the sources whose
+events the evidence holds (else where it found events), never on a source that returned
+nothing. The read count, each result and the counts by kind explain themselves: hover or
+select the figure (in a row, open its details) for what is counted and where the read cap is
+set. A case the AI investigated before this release lists its event lookups on the case's own
+source, by name, with their counts; one whose audit rows hold no reads says "No log reads
+were recorded for this case's investigation."
 
 - **Open in Logs** opens the read's source, window and entity on the Logs page; a read filtered
   by record kind has none, because the Logs query language cannot say a kind yet.
 - **Query** opens the read's window, entity, reason and query in its language, with Copy.
 - **View events** opens the event sheet on the read's events, with Previous and Next.
-- Queries and events need `sources:read`; without it the rows show the rest and say so.
+- Queries and events need `sources:read`; without it the rows show the rest and say so, and a
+  finding shows its event counts by source as text instead of chips.
 - A run that read nothing says why: the router decided without an investigation, no log
   source could be read (with each source's reason), or automated investigation was stopped.
 - The list is read from the case's newest 500 audit rows; when an older run's rows are past
@@ -263,7 +270,10 @@ Elastic, 1 on Firewall" as chips that open those events, "And 10 events from rea
 shown to the AI)" for the newest rows of a cited read the AI did not see, and each cited
 read's query by source with **Open in Logs**. A query longer than 4,000 characters is never
 cut: the finding says "Query too long to store; open the read in Logs". A finding that cites
-nothing reads "No cited event".
+nothing reads "No cited event". **Cites N events** counts every event the finding cites and
+opens the case's own events; a sample from another source is not among them, so the Evidence
+tab says how many are on another source ("1 is on another source; open it from the finding's
+Events").
 
 A citation of an event the investigation never saw is removed and counted under the list
 ("2 cited events were not among the events this investigation saw and were removed."). When
@@ -299,8 +309,12 @@ reads anything; the reading is one of **Reading all sources ahead**, **No clear 
 **Reading all sources behind** or **Not enough evidence yet**, beside the paired counts and a
 People column that is a comparison, not a cause. It needs runbook trials on (**Settings →
 Integrations → Runbooks → Trials**), does not run in Demo mode or under row-level data scope,
-and ends by itself when investigations start reading all sources. The live investigation is
-never changed by it.
+and ends by itself when investigations start reading all sources; while they do, a new one
+cannot start. Every figure of the panel explains itself. The live investigation is never
+changed by it.
+
+In Demo mode investigations always read all sources, so you can see how it works; the switch
+still shows your own setting, which Demo mode never changes.
 
 ## Work the runbook
 

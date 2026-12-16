@@ -54,8 +54,11 @@ The page reads, from the top:
   devices. With an entity condition in the query, **Matched as** joins the columns.
 - **The Kind column** says what each record is, from the role its feed declares: **Alert**
   (a bell), **Event** (a pulse) or **Undeclared** (a dashed circle: the record's feed declares
-  no role, so it is not known whether it is an alert or an event; the tooltip says so). With
-  Kind shown, the bell moves off the Level cell.
+  no role, so it is not known whether it is an alert or an event; the tooltip says so). A
+  record from a source without feeds (a push source) reads the kind its source declares, and
+  the tooltip says "Alert from a source without feeds." or "Event from a source without
+  feeds.". The event sheet is titled by the same kind (Alert, Event or Record) and names the
+  feed by its label. With Kind shown, the bell moves off the Level cell.
 - **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or
   the query.
 

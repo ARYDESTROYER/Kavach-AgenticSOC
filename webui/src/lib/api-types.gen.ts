@@ -3495,9 +3495,10 @@ export interface paths {
         };
         /**
          * Get Comparison
-         * @description Whether the investigator log access comparison can run, and its view. ``available`` is
+         * @description Whether the investigator log access comparison can start, and its view. ``available`` is
          *     false in Demo Mode (``demo``), with trials turned off (``trials_off``) and once
-         *     investigations read all sources when no comparison ever ran (``mode_is_v2``). ``409
+         *     investigations read all sources (``mode_is_v2``; the last comparison's view, if one ran,
+         *     stays readable). ``409
          *     investigator_logs_scope_unsupported`` under row-level data scope; ``503
          *     investigator_logs_comparison_unavailable`` when the trial store, its cases or the review
          *     ledger cannot be read.
@@ -12310,9 +12311,11 @@ export interface components {
         };
         /**
          * InvestigatorLogsComparison
-         * @description ``GET /api/investigator-logs/comparison``: whether the comparison can run, why not,
-         *     and its trial view (the runbook trial view's shape, blinding and cost withholding
-         *     included), ``None`` before any comparison ran or in Demo Mode.
+         * @description ``GET /api/investigator-logs/comparison``: whether a comparison can start now
+         *     (``available``), why not, and its trial view (the runbook trial view's shape, blinding and
+         *     cost withholding included), ``None`` before any comparison ran or in Demo Mode. Once
+         *     investigations read all sources the reason is ``mode_is_v2`` and the last comparison's view
+         *     stays readable.
          */
         InvestigatorLogsComparison: {
             /**

@@ -2633,6 +2633,8 @@ export type InvestigatorLogsComparisonReason = 'demo' | 'trials_off' | 'mode_is_
 /** `GET /api/investigator-logs/comparison` (and the start and stop answers): the runbook trial
  * view's shape for the comparison (subject `investigator_mode`), null before any ran. */
 export interface InvestigatorLogsComparison {
+  /** A comparison can start now (false in Demo, with trials off, and while investigations
+   *  read all sources, `mode_is_v2`, when the last comparison's view stays readable). */
   available: boolean;
   reason: InvestigatorLogsComparisonReason | null;
   view: RunbookTrialView | null;
