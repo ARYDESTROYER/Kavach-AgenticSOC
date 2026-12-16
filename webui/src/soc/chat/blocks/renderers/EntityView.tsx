@@ -240,7 +240,7 @@ export function EntityView({ block, idPrefix, framed = false, countsFramed = fal
 
       {block.reputation.length ? (
         <div>
-          <h5 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Reputation</h5>
+          <h5 className="mb-1 text-xs font-medium text-muted-foreground">Reputation</h5>
           <ul className="divide-y divide-border/60">
             {block.reputation.map((r, i) => {
               const meta = REPUTATION[r.verdict];
@@ -280,7 +280,7 @@ export function EntityView({ block, idPrefix, framed = false, countsFramed = fal
 
       {block.related_cases.length ? (
         <div>
-          <h5 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Related cases</h5>
+          <h5 className="mb-1 text-xs font-medium text-muted-foreground">Related cases</h5>
           <CaseHoverArm>
             <ul className="space-y-1">
               {block.related_cases.map((c, i) => (

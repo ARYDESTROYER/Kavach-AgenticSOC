@@ -273,7 +273,7 @@ export function SeveritySplitMenuGroup({ compact, ...menu }: SplitPlacementProps
   return (
     <>
       <DropdownMenuSeparator />
-      <DropdownMenuLabel className="text-2xs uppercase tracking-wide text-muted-foreground">Split by</DropdownMenuLabel>
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Split by</DropdownMenuLabel>
       <SeveritySplitItems {...menu} />
     </>
   );

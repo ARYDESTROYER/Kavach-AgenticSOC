@@ -69,11 +69,16 @@ describe('Message — running', () => {
     });
     const { rerender, engine } = renderMessage({ item });
     const header = screen.getByTestId('run-log-header');
-    // Round 13 T20: progress on the left, the live usage on the right (muted, tabular).
-    expect(header).toHaveTextContent(/^Working · 1 lookup$/);
+    // Round 20 D5: the process line carries the live header, its groups drawn apart by
+    // dots (the accessible text reads commas), the live usage on the right.
+    expect(header).toHaveTextContent(/^Working, 1 lookup$/);
     const usage = screen.getByTestId('run-log-usage');
-    expect(usage).toHaveTextContent(/^1\.2k tokens · \$0\.002$/);
-    expect(usage).toHaveClass('ml-auto', 'tabular-nums');
+    expect(usage).toHaveTextContent(/^1\.2k tokens, \$0\.002$/);
+    expect(usage).toHaveClass('ms-auto', 'tabular-nums');
+    // The mark leads the process line, in its working form (D13).
+    const line = screen.getByTestId('process-line');
+    expect(line.firstElementChild).toHaveAttribute('data-assistant-mark', '24');
+    expect(line.firstElementChild).toHaveAttribute('data-mark-state', 'working');
     expect(header).not.toContainElement(usage);
     expect(header).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(header.getAttribute('aria-controls') ?? '')).not.toHaveAttribute('hidden');
@@ -81,7 +86,7 @@ describe('Message — running', () => {
     expect(screen.getByText('Thinking')).toBeInTheDocument();
     // Done is the check icon with an sr-only word; the time follows the label.
     expect(screen.getByText('Done')).toHaveClass('sr-only');
-    expect(screen.getByText('· 1.2 s')).toBeInTheDocument();
+    expect(screen.getByText('1.2 s')).toBeInTheDocument();
     // The shared reduced-motion-aware glyph, never a page-local spinner.
     expect(screen.getAllByTestId('console-loading-glyph').length).toBeGreaterThan(0);
     // No actions or meta row while running.
@@ -107,12 +112,13 @@ describe('Message — running', () => {
 });
 
 describe('Message — completed', () => {
-  it('renders the answer and a one-line meta row whose disclosure reopens the run log', () => {
+  it('renders the answer under its process line, whose disclosure reopens the run log (Round 20 D5)', () => {
     renderMessage({ item: assistantItem() });
     expect(screen.getByRole('heading', { level: 3, name: 'Assistant' })).toHaveClass('sr-only');
     expect(screen.getByText(/Five failed logins came from/)).toBeInTheDocument();
     const meta = screen.getByTestId('meta-row');
-    const disclosure = within(meta).getByRole('button', { name: /2 lookups · 2\.4 s/ });
+    const line = screen.getByTestId('process-line');
+    const disclosure = within(line).getByRole('button', { name: /Searched logs, counted cases, 2 lookups, 2\.4 s/ });
     expect(disclosure).toHaveAttribute('aria-expanded', 'false');
     const list = document.getElementById(disclosure.getAttribute('aria-controls') ?? '');
     expect(list).toHaveAttribute('hidden');
@@ -128,12 +134,16 @@ describe('Message — completed', () => {
     // Its name STARTS with what it shows (WCAG 2.5.3), then the tokens (review F20).
     const cost = within(meta).getByRole('button', { name: '$0.004 · 2.1k tokens. Usage details' });
     expect(cost).toHaveTextContent(/^\$0\.004$/);
-    // Figures never truncate: the lead keeps "2 lookups · 2.4 s" whole at every width.
-    expect(disclosure).toHaveClass('shrink-0', 'whitespace-nowrap');
-    expect(disclosure).toHaveTextContent(/^2 lookups · 2\.4 s$/);
-    expect(meta.querySelector('.truncate')).toBeNull();
-    // The cost and Sources need the wide row; below 30rem they move into ⋯.
-    expect(within(meta).getByTestId('meta-wide')).toHaveClass('hidden', '@[30rem]/meta:inline-flex');
+    // Figures never truncate: each group stays whole; only the "what" may truncate.
+    const groups = Array.from(disclosure.querySelectorAll('[data-figure-group]'));
+    expect(groups.map((g) => g.textContent)).toEqual(['2 lookups', '2.4 s']);
+    for (const g of groups) expect(g).toHaveClass('shrink-0', 'whitespace-nowrap');
+    expect(within(line).getByTestId('process-what')).toHaveClass('truncate');
+    expect(disclosure).toHaveTextContent(/^Searched logs, counted cases, 2 lookups, 2\.4 s$/);
+    // D40: the action row keeps Sources and the cost at every width (it reverses its groups
+    // below 30rem, nothing moves into ⋯).
+    expect(meta).toHaveClass('flex-row-reverse', '@[30rem]/meta:flex-row');
+    expect(within(meta).getByTestId('answer-provenance')).toContainElement(cost);
   });
 
   it('reads "Answered in" without lookups, "Usage not recorded" for legacy turns and "simulated" in Demo', () => {
@@ -141,7 +151,7 @@ describe('Message — completed', () => {
       item: assistantItem({ response: response({ steps: [], usage: { ...USAGE, simulated: true } }) }),
     });
     const meta = screen.getByTestId('meta-row');
-    expect(meta).toHaveTextContent('Answered in 1.8 s');
+    expect(screen.getByTestId('process-line')).toHaveTextContent('Answered in 1.8 s');
     expect(meta).toHaveTextContent('simulated');
     // In a narrow lane the cost drops (the name and card keep it) and the Demo marker
     // sits outside the truncating figure, so it can never be cut away (390 px).
@@ -344,7 +354,7 @@ describe('Message — notices and failures', () => {
     expect(screen.getByText('Product help')).toBeInTheDocument();
     expect(screen.getByRole('note', { name: 'AI budget reached' })).toHaveTextContent(message);
     expect(screen.getByText('Open Settings › Sources and choose Add source.')).toBeInTheDocument();
-    expect(screen.getByTestId('meta-row')).not.toHaveTextContent(/Failed/);
+    expect(screen.getByTestId('process-line')).not.toHaveTextContent(/Failed/);
   });
 
   it('never calls the $0 Help Center answer Failed when the provider breaker is open', () => {
@@ -362,7 +372,7 @@ describe('Message — notices and failures', () => {
       }),
     });
     expect(screen.getByRole('note', { name: 'The model is paused after repeated failures' })).toHaveTextContent(message);
-    expect(screen.getByTestId('meta-row')).not.toHaveTextContent(/Failed/);
+    expect(screen.getByTestId('process-line')).not.toHaveTextContent(/Failed/);
   });
 
   it('never labels a capped answer Partial (a bounded-mode limit is said by its callout)', () => {
@@ -378,7 +388,7 @@ describe('Message — notices and failures', () => {
     });
     expect(screen.queryByRole('button', { name: /Continue/ })).toBeNull();
     expect(screen.getByRole('note', { name: 'Answer limit reached' })).toHaveTextContent('Reached this question’s limit.');
-    expect(screen.getByTestId('meta-row')).not.toHaveTextContent(/Partial/);
+    expect(screen.getByTestId('process-line')).not.toHaveTextContent(/Partial/);
   });
 
   it('keeps Stopped and Failed on a billed product answer', () => {
@@ -391,7 +401,8 @@ describe('Message — notices and failures', () => {
         }),
       }),
     });
-    expect(screen.getByTestId('meta-row')).toHaveTextContent(/^Stopped/);
+    expect(screen.getByTestId('process-line')).toHaveTextContent(/^Stopped/);
+    expect(screen.getByTestId('process-line').firstElementChild).toHaveAttribute('data-mark-state', 'stopped');
     unmount();
 
     renderMessage({
@@ -403,7 +414,8 @@ describe('Message — notices and failures', () => {
         }),
       }),
     });
-    expect(screen.getByTestId('meta-row')).toHaveTextContent(/^Failed/);
+    expect(screen.getByTestId('process-line')).toHaveTextContent(/^Failed/);
+    expect(screen.getByTestId('process-line').firstElementChild).toHaveAttribute('data-mark-state', 'failed');
   });
 
   it('puts a partial notice at the top with Retry only when retryable', () => {
@@ -414,7 +426,7 @@ describe('Message — notices and failures', () => {
     expect(note).toHaveTextContent('2 of 3 sources answered');
     fireEvent.click(within(note).getByRole('button', { name: 'Retry' }));
     expect(engine.retry).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('meta-row')).toHaveTextContent(/^Partial ·/);
+    expect(screen.getByTestId('process-line')).toHaveTextContent(/^Partial,/);
   });
 
   it('never offers Continue, even on the latest capped answer (Round 12: chat has no answer limits)', () => {
@@ -435,7 +447,7 @@ describe('Message — notices and failures', () => {
       }),
     });
     expect(screen.getByRole('note', { name: 'Stopped' })).toHaveTextContent(LOCAL_STOP_MESSAGE);
-    expect(screen.getByTestId('meta-row')).toHaveTextContent(/^Stopped/);
+    expect(screen.getByTestId('process-line')).toHaveTextContent(/^Stopped/);
     unmount();
 
     const message = 'The model is not configured or its key was rejected.';

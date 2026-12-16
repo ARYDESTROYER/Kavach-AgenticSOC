@@ -418,7 +418,9 @@ describe('Transcript', () => {
     // Round 20 (D2, D3, D6): the block column spans the data lane and places each block:
     // the column's width on its start edge, no hang; a model-written paragraph at the prose
     // measure; a wide block by `--chat-wide-max`.
-    expect(column.className).toBe(WIDE_COL);
+    // Round 20 D6: the block column is the `blocks` size container the panel padding reads,
+    // 24px under the prose (the 8px ladder).
+    expect(column.className).toBe(`${WIDE_COL} @container/blocks mt-6`);
     for (const cls of BLOCK_PLACEMENT.split(' ')) expect(column).toHaveClass(cls);
     expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=compact][data-block-type=markdown]]:max-w-[var(--chat-prose,38rem)]');
     expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=compact]]:max-w-[var(--chat-col,42rem)]');

@@ -95,6 +95,7 @@ import { isSafeCaseId } from '@/soc/case-result-route';
 import { navLabel } from '@/soc/nav';
 
 import { BlockBoundary } from './BlockBoundary';
+import { BLOCK_FRAME, BRIEF_FRAME, BRIEF_TITLE, FRAME_CAPTION, FRAME_HEADER, FRAME_TITLE, TYPE_TITLE } from './BlockFrame';
 import { ChartBlockView } from './charts/ChartBlockView';
 import { ChartControlsContext, ChartViewContext, type ChartControls, type ChartSeriesMenu, type ChartView } from './charts/export-context';
 import { downloadChartPng, downloadChartSvg } from './charts/export-image';
@@ -136,23 +137,6 @@ import { VIEW_LABEL, canShowTable, honestBlock, honestChart, switchableViews, ta
 /* -------------------------------------------------------------------------- */
 /* Labels and derived facts.                                                   */
 /* -------------------------------------------------------------------------- */
-const TYPE_TITLE: Record<AnswerBlock['type'], string> = {
-  markdown: 'Note',
-  kpi_group: 'Key figures',
-  chart: 'Chart',
-  heatmap: 'Heatmap',
-  table: 'Table',
-  case_list: 'Cases',
-  timeline: 'Timeline',
-  entity: 'Indicator',
-  mitre: 'ATT&CK techniques',
-  query: 'Query',
-  callout: 'Note',
-  citations: 'Sources',
-  guide: 'How to',
-  report: 'Brief',
-};
-
 /** The card's plain-text title (accessible names, menus, file names, the sheet). */
 export function blockTitle(block: AnswerBlock): string {
   if (block.type === 'report') return block.title;
@@ -277,6 +261,8 @@ export interface BlockBodyProps {
   severitySplit?: SeveritySplitChoice;
   /** A severity breakdown's view (the card's "Show as"). */
   severityView?: SeverityViewChoice;
+  /** No "Show as" choice was made (a record-kind count reads as Records by kind, D33). */
+  defaultView?: boolean;
 }
 
 export function BlockBody({
@@ -291,6 +277,7 @@ export function BlockBody({
   leafKey,
   severitySplit,
   severityView,
+  defaultView = false,
 }: BlockBodyProps) {
   const { compact, citationOwner } = useBlocks();
   // The body sits inside the card's own frame (border + 0.75rem padding) only in a
@@ -324,7 +311,9 @@ export function BlockBody({
       }
       return <KpiGroupView items={block.items} idPrefix={`chat-${index}`} staticMode={staticMode} framed={!inCardFrame} />;
     case 'chart':
-      return <ChartBlockView block={block} title={title} compact={compact} expanded={expanded} staticMode={staticMode} />;
+      return (
+        <ChartBlockView block={block} title={title} compact={compact} expanded={expanded} staticMode={staticMode} defaultView={defaultView} />
+      );
     case 'heatmap':
       return <HeatmapView block={block} title={title} staticMode={staticMode} />;
     case 'table':
@@ -488,10 +477,10 @@ function BlockReportToggle({
             className={cn(
               'inline-flex size-7 items-center justify-center rounded-md',
               inReport
-                ? 'text-primary hover:bg-muted'
+                ? 'text-primary hover:bg-hover'
                 : unavailable
                   ? 'cursor-not-allowed text-muted-foreground opacity-50'
-                  : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  : 'text-muted-foreground hover:bg-hover hover:text-foreground',
               focusRing,
             )}
           >
@@ -617,7 +606,7 @@ function BlockCardBody({
         className={cn(
           'min-w-0',
           !staticMode && '[contain-intrinsic-size:auto_80px] [content-visibility:auto]',
-          nested && !staticMode && (block.type === 'markdown' ? 'max-w-[38rem]' : 'max-w-[42rem]'),
+          nested && !staticMode && (block.type === 'markdown' ? 'max-w-[40rem]' : 'max-w-[42rem]'),
         )}
         data-block-type={block.type}
         data-block-width={width}
@@ -763,7 +752,7 @@ function BlockCardBody({
     <DropdownMenu onOpenChange={(open) => (open ? bleed.check() : undefined)}>
       <DropdownMenuTrigger
         aria-label={`More actions for ${title}`}
-        className={cn('inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground', focusRing)}
+        className={cn('inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground', focusRing)}
         data-testid="block-menu-trigger"
       >
         <MoreHorizontal className="size-4" aria-hidden />
@@ -953,10 +942,11 @@ function BlockCardBody({
       className={cn(
         'group/block min-w-0',
         !staticMode && '[contain-intrinsic-size:auto_320px] [content-visibility:auto]',
-        nested || bare ? 'pt-1' : 'rounded-lg border border-border/70 px-3 pb-3 pt-2',
+        // The Console's Panel surface (D6): tinted, borderless, 20px sides; a Brief 24px.
+        nested || bare ? 'pt-1' : isBrief ? BRIEF_FRAME : BLOCK_FRAME,
       )}
     >
-      <figcaption className="mb-2 flex items-start gap-2">
+      <figcaption className={FRAME_HEADER}>
         <div className="min-w-0 flex-1">
           {/* Title and caption are prose: proportional numerals, so Inter's tabular hyphen
               does not read "Highest - risk" under the answer (re-shoot PW3-3). */}
@@ -965,7 +955,7 @@ function BlockCardBody({
           <Heading
             ref={headingRef}
             id={titleId}
-            className={cn('max-w-full text-sm font-semibold text-foreground proportional-nums', staticMode ? 'break-words' : 'w-fit truncate')}
+            className={cn('max-w-full', isBrief && !nested ? BRIEF_TITLE : FRAME_TITLE, staticMode ? 'break-words' : 'w-fit truncate')}
             title={!staticMode && titleCut ? shownTitle : undefined}
             data-brief={isBrief || undefined}
           >
@@ -976,7 +966,7 @@ function BlockCardBody({
               // The answer's scope line says the rest once: the card shows its own parts,
               // while assistive tech still reads the whole caption with the card.
               <p
-                className={cn('break-words text-xs text-muted-foreground proportional-nums', !shownCaption.length && 'sr-only')}
+                className={cn(FRAME_CAPTION, !shownCaption.length && 'sr-only')}
                 data-testid="block-caption"
                 data-scoped=""
               >
@@ -984,14 +974,15 @@ function BlockCardBody({
                 <span className="sr-only">{viewCaption.join(CAPTION_SEPARATOR)}</span>
               </p>
             ) : (
-              <p className="break-words text-xs text-muted-foreground proportional-nums" data-testid="block-caption">
+              <p className={FRAME_CAPTION} data-testid="block-caption">
                 {viewCaption.join(CAPTION_SEPARATOR)}
               </p>
             )
           ) : null}
         </div>
         {staticMode ? null : (
-          <div className="flex shrink-0 items-center gap-0.5" data-print-hide>
+          // The controls hang 8px into the padding, so the ⋯ glyph sits on the text edge.
+          <div className="-me-2 -mt-1 flex shrink-0 items-center gap-0.5" data-print-hide>
             {splitShown && split ? (
               <SeveritySplitHeader compact={ctx.compact} value={split} choices={splitChoices} onChange={chooseSplit} />
             ) : null}
@@ -1030,6 +1021,7 @@ function BlockCardBody({
             staticMode={staticMode}
             severitySplit={split}
             severityView={shownSeverityView}
+            defaultView={view === null}
           />
         </ChartControlsContext.Provider>
       </ChartViewContext.Provider>
@@ -1064,6 +1056,7 @@ function BlockCardBody({
                         expanded
                         severitySplit={split}
                         severityView={shownSeverityView}
+                        defaultView={view === null}
                       />
                     </DrillNavigation>
                   </RuleDrillScope>

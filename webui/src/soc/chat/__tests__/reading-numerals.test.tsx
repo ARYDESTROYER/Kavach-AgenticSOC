@@ -20,7 +20,7 @@ import { parseBlock } from '../blocks/schema';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import { ChatMarkdown } from '../ChatMarkdown';
-import { SuggestionChip } from '../message/FollowUps';
+import { AnswerList } from '../message/AnswerList';
 import { UserTurn } from '../message/UserTurn';
 import { userItem } from '../message/__tests__/fixtures';
 import { CatchUpLine } from '../starters/CatchUpLine';
@@ -49,9 +49,17 @@ describe('reading surfaces set proportional numerals', () => {
     expect(screen.getByText('Is demo-synthetic data read-only?')).toHaveClass(PROPORTIONAL);
   });
 
-  it('follow-up and zero-result chips', () => {
-    render(<SuggestionChip label="Summarise CASE-000046 for a handoff note" onClick={vi.fn()} />);
+  it('the follow-up and widening rows of the one list (Round 20 D9)', () => {
+    render(
+      <AnswerList
+        followUps={['Summarise CASE-000046 for a handoff note']}
+        widen={[{ label: 'Without the source IP filter', question: 'Show the same without the source IP filter' }]}
+        onFollowUp={vi.fn()}
+        onWiden={vi.fn()}
+      />,
+    );
     expect(screen.getByRole('button', { name: 'Summarise CASE-000046 for a handoff note' })).toHaveClass(PROPORTIONAL);
+    expect(screen.getByRole('button', { name: /Without the source IP filter/ })).toHaveClass(PROPORTIONAL);
   });
 
   it('a starter card question and reason', () => {

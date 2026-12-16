@@ -4,41 +4,6 @@
   "entries": [
     {
       "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/renderers/EntityView.tsx",
-      "max": 2
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/renderers/KpiGroupView.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/renderers/MitreView.tsx",
-      "max": 2
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/renderers/SeverityBreakdownView.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/renderers/SimpleViews.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/blocks/renderers/TimelineView.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
-      "file": "soc/chat/composer/AccessPopover.tsx",
-      "max": 1
-    },
-    {
-      "rule": "uppercase-tracking",
       "file": "soc/components/BrandingEditor.tsx",
       "max": 2
     },

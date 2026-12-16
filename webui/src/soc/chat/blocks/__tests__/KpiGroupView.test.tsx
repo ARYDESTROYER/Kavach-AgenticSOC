@@ -134,7 +134,8 @@ describe('KpiGroupView', () => {
     show([{ key: 'o', label: 'Open cases', unit: 'count', value: 3, ref: { page: 'cases', opts: { status: 'open' } } } as KpiItem], { navigate });
     screen.getByRole('button', { name: /Open cases/ }).click();
     expect(navigate).toHaveBeenCalledWith({ page: 'cases', opts: { status: 'open' } });
-    expect(screen.getByTestId('kpi-t-0').className).not.toContain('flex-col');
+    // Only print puts the chip on its own line (the strip tile's own layout is a column).
+    expect(screen.getByTestId('kpi-t-0').className).not.toContain('[&_div:has(>[role=img])]:flex-col');
   });
 });
 
@@ -187,7 +188,8 @@ function entityWithLinkedCounts(): AnswerBlock {
 describe('KPI frame by host', () => {
   it('a top-level card is the frame: no frame of its own, hung to the card\'s content edge', () => {
     const { container } = card(galleryBlock('kpis'));
-    expect(container.querySelector('figure')).toHaveClass('border', 'px-3');
+    // Round 20 D6: the card is the Console's panel (tinted, borderless, 20px sides).
+    expect(container.querySelector('figure')).toHaveClass('surface-panel', 'rounded-xl');
     expect(kpiFrame(container)).toBe('bare');
     expect(kpiHung(container)).toBe(true);
   });
@@ -232,7 +234,8 @@ describe('KPI frame by host', () => {
 
   it('a period comparison follows the same rule: hung in a top-level card, its note on the same content edge', () => {
     const { container } = card(round12Block('compare-tiles'));
-    expect(container.querySelector('figure')).toHaveClass('border', 'px-3');
+    // Round 20 D6: the card is the Console's panel (tinted, borderless, 20px sides).
+    expect(container.querySelector('figure')).toHaveClass('surface-panel', 'rounded-xl');
     const cmp = screen.getByTestId('block-comparison');
     expect(kpiFrame(cmp)).toBe('bare');
     expect(kpiHung(cmp)).toBe(true);

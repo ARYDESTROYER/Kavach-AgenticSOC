@@ -446,9 +446,10 @@ describe('Workspace Chat page', () => {
       { type: 'step.start', step: { index: 1, ordinal: 1, kind: 'tool', tool: 'log_stats', label: 'Counted events', params: { window: 'last 24h' } } },
       { type: 'usage', totals: { calls: 1, total_tokens: 1200, cost: 0.002 } },
     );
-    // Round 13 T20: the running figures sit at the right of the header row.
-    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Working · 1 lookup');
-    expect(screen.getByTestId('run-log-usage')).toHaveTextContent('1.2k tokens · $0.002');
+    // Round 20 D5: the process line carries the header; the running figures sit at its right
+    // (the groups drawn apart by dots, read with commas).
+    expect(screen.getByTestId('run-log-header')).toHaveTextContent('Working, 1 lookup');
+    expect(screen.getByTestId('run-log-usage')).toHaveTextContent('1.2k tokens, $0.002');
     expect(screen.getByText('Counted events')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Stop' })).toBeInTheDocument();
 
@@ -470,7 +471,8 @@ describe('Workspace Chat page', () => {
       },
     );
     expect(await screen.findByText('Yes: 1,284 failed logins.')).toBeInTheDocument();
-    expect(screen.getByTestId('meta-row')).toHaveTextContent('1 lookup · 420 ms');
+    // Round 20 D5: the lookups and the duration lead the answer on the process line.
+    expect(screen.getByTestId('process-line')).toHaveTextContent(/1 lookup.*420 ms/);
     const row = await screen.findByRole('button', { name: /^Brute force review, / });
     expect(row).toHaveAttribute('aria-current', 'page');
     // The live transcript stays: the promoted thread is not re-fetched.

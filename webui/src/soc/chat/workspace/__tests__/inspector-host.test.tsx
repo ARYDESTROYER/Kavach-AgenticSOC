@@ -64,8 +64,9 @@ function Two({ beside = false, conversationKey = 'conv-1' }: { beside?: boolean;
 }
 
 async function openRunLogs(user: ReturnType<typeof userEvent.setup>) {
-  for (const row of screen.getAllByTestId('meta-row')) {
-    await user.click(within(row).getByRole('button', { name: /lookup/ }));
+  // Round 20 D5: the process line at the top of each answer opens its run log.
+  for (const lead of screen.getAllByTestId('process-lead')) {
+    await user.click(lead);
   }
 }
 

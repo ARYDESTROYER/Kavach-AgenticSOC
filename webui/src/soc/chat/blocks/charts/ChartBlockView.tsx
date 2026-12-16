@@ -8,12 +8,14 @@
  * invented total — this path is also the print/static path, so the guard lives here.
  */
 
+import { CHART_PLOT_H, CHART_PLOT_H_COMPACT } from '../placeholder-geometry';
 import type { ChartBlock } from '../schema';
 import { honestChart } from '../views';
 import { CartesianChart } from './CartesianChart';
 import { DonutChart } from './DonutChart';
 import { FunnelChart } from './FunnelChart';
 import { HBarChart } from './HBarChart';
+import { KindShare, kindShareOf } from './KindShare';
 import { SparklineChart } from './SparklineChart';
 
 export interface ChartBlockViewProps {
@@ -22,14 +24,23 @@ export interface ChartBlockViewProps {
   compact?: boolean;
   expanded?: boolean;
   staticMode?: boolean;
+  /**
+   * The block is shown in its own default view (no "Show as" choice): a count of records
+   * by kind then reads as the Records by kind panel (Round 20 CHATUI D33).
+   */
+  defaultView?: boolean;
 }
 
+/** The plot height; the placeholder reserves the same (`placeholder-geometry.ts`). */
 export function chartHeight(compact: boolean, expanded: boolean): number {
   if (expanded) return 360;
-  return compact ? 168 : 200;
+  return compact ? CHART_PLOT_H_COMPACT : CHART_PLOT_H;
 }
 
-export function ChartBlockView({ block: raw, title, compact = false, expanded = false, staticMode = false }: ChartBlockViewProps) {
+export function ChartBlockView({ block: raw, title, compact = false, expanded = false, staticMode = false, defaultView = false }: ChartBlockViewProps) {
+  // Records by kind (D33): a count LOGS made by kind, in its default view.
+  const kinds = defaultView ? kindShareOf(raw) : null;
+  if (kinds) return <KindShare entries={kinds} />;
   const block = honestChart(raw);
   if (!block.x.values.length) {
     return (

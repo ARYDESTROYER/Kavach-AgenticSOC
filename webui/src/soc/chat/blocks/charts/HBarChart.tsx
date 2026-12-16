@@ -32,7 +32,7 @@ import type { AnchorRect } from './ChartTooltipPortal';
 import { TooltipBody, type TooltipRow } from './ChartTooltipPortal';
 import { DataTableFallback, srValue } from './DataTableFallback';
 import { CHAR_W, extent, niceScale, roundedRightPath } from './geometry';
-import { Legend, useSeriesVisibility } from './Legend';
+import { Legend, legendSeverities, legendTotals, useSeriesVisibility } from './Legend';
 import { asSemantic, categoryStyles, seriesStyles } from './series';
 import { useChartNavigator, type ChartCursor } from './useChartNavigator';
 import { useChartSize } from './useChartSize';
@@ -297,7 +297,15 @@ function HBarSvg({ block, title, staticMode }: { block: ChartBlock; title: strin
   const ariaLabel = `${title}. Horizontal bar chart, ${unitLabel(unit)}.`;
   const legend =
     block.series.length >= 2 ? (
-      <Legend items={styles} hidden={staticMode ? undefined : hidden} onToggle={staticMode ? undefined : toggle} shape="rect" className="mt-1.5" />
+      <Legend
+        items={styles}
+        hidden={staticMode ? undefined : hidden}
+        onToggle={staticMode ? undefined : toggle}
+        shape="rect"
+        severities={styles.some((st) => st.icon) ? legendSeverities(block.series) : undefined}
+        totals={legendTotals(block.series, block.unit)}
+        className="mt-1.5"
+      />
     ) : null;
 
   return (

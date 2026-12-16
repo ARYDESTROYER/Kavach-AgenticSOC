@@ -49,7 +49,11 @@ describe('table', () => {
     const nav = vi.fn();
     const { container } = show(galleryBlock('signins'), { onNavigate: nav });
     expect(screen.getAllByText(/^2026-10-0[78] \d\d:\d\d UTC$/).length).toBeGreaterThan(0);
-    expect(container.querySelector('code')).toHaveTextContent(/svc-backup|corp\.example/);
+    // Round 20 D38: entity cells are mono at 12px without the inline-code chip.
+    const entity = Array.from(container.querySelectorAll('td span.font-mono')).find((el) => /svc-backup|corp\.example/.test(el.textContent ?? ''));
+    expect(entity).toBeTruthy();
+    expect(entity).toHaveClass('text-xs');
+    expect(entity?.tagName).toBe('SPAN');
     expect(screen.getAllByText('=HYPERLINK("http://evil.example","click")')[0].tagName).toBe('SPAN');
     const caseLink = screen.getAllByRole('link', { name: /case-10/ })[0];
     expect(caseLink.getAttribute('href')).toMatch(/^#\/case_manager\?caseId=case-10\d\d$/);

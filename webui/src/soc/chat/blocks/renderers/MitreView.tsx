@@ -82,7 +82,7 @@ export function MitreView({ block, title }: { block: MitreBlock; title: string }
         <MitreHeatmap columns={columns} ariaLabel={title} />
         {uncounted.length ? (
           <div className="mt-2">
-            <p className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Not counted</p>
+            <p className="mb-1 text-xs font-medium text-muted-foreground">Not counted</p>
             <ul className="flex flex-wrap gap-1.5">
               {uncounted.map((t, i) => (
                 <li key={`${t.id}-${i}`} className="min-w-0 max-w-full">
@@ -101,7 +101,7 @@ export function MitreView({ block, title }: { block: MitreBlock; title: string }
       {byTactic(block.techniques).map(([tactic, ts]) => (
         // A plain div: blocks never contribute sections/landmarks to the transcript.
         <div key={tactic} className="min-w-0">
-          <h5 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">{tactic}</h5>
+          <h5 className="mb-1 text-xs font-medium text-muted-foreground">{tactic}</h5>
           <ul className="flex flex-wrap gap-1.5">
             {ts.map((t, i) => (
               <li key={`${t.id}-${i}`} className="min-w-0 max-w-full">

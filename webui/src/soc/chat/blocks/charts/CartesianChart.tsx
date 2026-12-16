@@ -102,7 +102,7 @@ import {
   stackSegments,
   stackTotals,
 } from './geometry';
-import { Legend, useSeriesVisibility } from './Legend';
+import { Legend, legendSeverities, legendTotals, useSeriesVisibility } from './Legend';
 import { categoryStyles, seriesStyles } from './series';
 import { useChartNavigator, type ChartCursor } from './useChartNavigator';
 import { useChartSize } from './useChartSize';
@@ -717,6 +717,10 @@ export function CartesianChart({
         onToggle={staticMode ? undefined : toggle}
         shape={isLine ? 'line' : 'rect'}
         untrusted={block.untrusted}
+        // D36: severity series read as their words, and every series counts its total
+        // from the whole block (the zoom never changes a legend figure).
+        severities={styles.some((st) => st.icon) ? legendSeverities(full.series) : undefined}
+        totals={legendTotals(full.series, full.unit)}
         className="mt-1.5"
       />
     ) : null;

@@ -41,7 +41,7 @@ import {
   wideBreaksOut,
 } from '../lane';
 import { paramValue } from '../format';
-import { PLACEHOLDER_ROW_PX, placeholderHeight } from '../Message';
+import { CHART_CONTROLS_H, CHART_PLOT_H, KPI_TILE_H, TABLE_HEADER_H, TABLE_ROW_H, TABLE_VIEW_ALL_H, placeholderBodyHeight } from '../../blocks/placeholder-geometry';
 import { PENDING_TEXT, pendingLine, type RunLogStep } from '../RunLog';
 
 describe('the one column (Round 20 CHATUI D2, D3; it replaces the Round 13 reading column and block hang)', () => {
@@ -257,22 +257,22 @@ describe('the live run log before any lookup (T20)', () => {
   });
 });
 
-describe('block placeholders keep their height (T20)', () => {
-  it('reserves 112 px for KPIs, 280 px for a chart and 32 px a row (up to 10) for a table', () => {
+describe('block placeholders keep their height (T20; Round 20 D8 (e), placeholder-geometry)', () => {
+  it('derives the body height from the block: KPI tile rows, a chart’s controls and plot, a table’s rows up to 10', () => {
     const kpis = parseBlock({ id: 'k', type: 'kpi_group', provenance: 'code', artifact_kind: 'kpis', items: [{ key: 'a', label: 'A', value: 1, unit: 'count' }] });
-    expect(placeholderHeight(kpis)).toBe(112);
+    expect(placeholderBodyHeight(kpis, 768)).toBe(KPI_TILE_H);
     const chart = parseBlock({
       id: 'c', type: 'chart', kind: 'bar', provenance: 'code', artifact_kind: 'categories', unit: 'count',
       x: { kind: 'category', values: ['a', 'b'] }, series: [{ key: 's', label: 'S', values: [1, 2] }],
     });
-    expect(placeholderHeight(chart)).toBe(280);
+    expect(placeholderBodyHeight(chart, 768)).toBe(CHART_CONTROLS_H + CHART_PLOT_H);
     const table = (rows: number) =>
       parseBlock({
         id: `t${rows}`, type: 'table', provenance: 'source', artifact_kind: 'table', allowed_views: ['table'],
         columns: [{ key: 'h', label: 'Host', type: 'text' }],
         rows: Array.from({ length: rows }, (_, i) => [`h${i}`]),
       });
-    expect(placeholderHeight(table(3))).toBe(3 * PLACEHOLDER_ROW_PX);
-    expect(placeholderHeight(table(25))).toBe(10 * PLACEHOLDER_ROW_PX);
+    expect(placeholderBodyHeight(table(3), 768)).toBe(TABLE_HEADER_H + 3 * TABLE_ROW_H);
+    expect(placeholderBodyHeight(table(25), 768)).toBe(TABLE_HEADER_H + 10 * TABLE_ROW_H + TABLE_VIEW_ALL_H);
   });
 });

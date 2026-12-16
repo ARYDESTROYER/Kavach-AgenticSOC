@@ -75,7 +75,7 @@ export function ClarifyCard({ clarify, active, disabled = false, onPick, classNa
       role="group"
       aria-labelledby={`${id}-q`}
       aria-describedby={`${id}-state`}
-      className={cn('space-y-2 rounded-md border border-l-2 border-border border-l-warning bg-surface/50 px-3 py-2.5', className)}
+      className={cn('surface-panel space-y-2.5 rounded-xl px-4 py-3', className)}
       data-testid="clarify-card"
     >
       <p id={`${id}-state`} className="inline-flex items-center gap-1.5 text-2xs font-medium text-warning-text">

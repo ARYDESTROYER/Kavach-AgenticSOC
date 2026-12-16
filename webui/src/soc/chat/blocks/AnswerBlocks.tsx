@@ -165,7 +165,7 @@ export function AnswerBlocks({
   // muted, never framed: the lane caps it and never hangs it).
   const scopeLine = (key: string) =>
     scope ? (
-      <p key={key} className="text-xs text-muted-foreground proportional-nums" data-scope-line="" data-testid="answer-scope-line">
+      <p key={key} className="-mb-2 text-xs text-muted-foreground proportional-nums" data-scope-line="" data-testid="answer-scope-line">
         {scope.line}
       </p>
     ) : null;
@@ -173,7 +173,7 @@ export function AnswerBlocks({
   return (
     <BlocksContext.Provider value={ctx}>
       <div
-        className={cn('flex min-w-0 flex-col gap-3', className)}
+        className={cn('flex min-w-0 flex-col gap-4', className)}
         data-testid="answer-blocks"
         data-message-id={MESSAGE_ID_RE.test(messageId) ? messageId : undefined}
       >
@@ -186,7 +186,7 @@ export function AnswerBlocks({
               card(list[g.index], g.index)
             ) : (
               <div key={`ents-${g.indices[0]}`} className="@container min-w-0" data-block-width="wide">
-                <div className="grid grid-cols-1 gap-3 @[48rem]:grid-cols-2">{g.indices.map((i) => card(list[i], i))}</div>
+                <div className="grid grid-cols-1 gap-4 @[48rem]:grid-cols-2">{g.indices.map((i) => card(list[i], i))}</div>
               </div>
             ),
           ];

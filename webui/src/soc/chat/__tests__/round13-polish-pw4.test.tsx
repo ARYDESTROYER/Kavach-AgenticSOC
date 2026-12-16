@@ -185,14 +185,14 @@ describe('PW4-2: a wide table scrolls inside its frame with a fade', () => {
 });
 
 describe('PW4-7: prose inside a Brief keeps the reading measure', () => {
-  it('caps a markdown leaf at 38rem, a note at 42rem, and a section summary at 38rem', () => {
+  it('caps a markdown leaf at 40rem, a note at 42rem, and a section summary at 40rem (Round 20 D2 prose measure)', () => {
     show([galleryBlock('shift-brief')]);
     const report = screen.getByTestId('block-report');
     const markdown = report.querySelector('[data-block-type="markdown"]') as HTMLElement;
-    expect(markdown).toHaveClass('max-w-[38rem]');
+    expect(markdown).toHaveClass('max-w-[40rem]');
     expect(report.querySelector('[data-block-type="callout"]')).toHaveClass('max-w-[42rem]');
     const summary = within(report).getByText('Alert volume and case backlog over the shift.');
-    expect(summary).toHaveClass('max-w-[38rem]', 'proportional-nums');
+    expect(summary).toHaveClass('max-w-[40rem]', 'proportional-nums', 'text-lg', 'leading-7');
   });
 });
 

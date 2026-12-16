@@ -77,7 +77,8 @@ describe('grouped columns (a period comparison)', () => {
     // Two periods × four metrics, one of them zero (no column, never a stub).
     expect(container.querySelectorAll('[data-testid="chart-grouped_bar"] path[data-series]')).toHaveLength(7);
     const legend = screen.getByRole('list', { name: 'Series' });
-    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sep 2026', 'Oct 2026']);
+    // Round 20 D36: each item names its series, then its total from the block's own data.
+    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sep 20262,201', 'Oct 20262,377']);
     const table = screen.getByTestId('chart-data-table');
     expect(table).toHaveClass('sr-only');
     expect(within(table).getAllByRole('row')).toHaveLength(5);
@@ -796,7 +797,8 @@ describe('line legend vs end labels (Round 13 T16, review F2/F13)', () => {
     const user = userEvent.setup();
     show([twoGateways(['Authentication failures on vpn-gw-1', 'Authentication failures on vpn-gw-2'])]);
     const legend = screen.getByRole('list', { name: 'Series' });
-    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    // The label (its whole text in its title), before the series total (Round 20 D36).
+    expect(within(legend).getAllByRole('button').map((b) => b.querySelector('[title]')?.textContent)).toEqual([
       'Authentication failures on vpn-gw-1',
       'Authentication failures on vpn-gw-2',
     ]);
