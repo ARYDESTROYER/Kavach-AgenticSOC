@@ -27,7 +27,7 @@ from app.models_health import HealthSupportSummary, RuntimeHealth
 from app.rbac.policy import DEFAULT_MATRIX, can_for_roles
 from app.state import AppState
 from tests._auth_helpers import ready_user
-from tests.test_health_assess import HOLDS, base, run
+from tests.test_health_assess import HOLDS, run
 
 ROLES = [r.value for r in UserRole]
 

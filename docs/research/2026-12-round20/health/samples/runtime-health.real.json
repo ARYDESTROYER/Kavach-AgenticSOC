@@ -47,7 +47,7 @@
         "withheld": false,
         "title": "State is kept in memory",
         "detail": "Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch.",
-        "since": "2026-12-16T10:23:02+00:00",
+        "since": "2026-12-16T10:30:58+00:00",
         "since_basis": "data",
         "link": "#/settings?s=health&a=health-store"
       },
@@ -62,7 +62,7 @@
         "withheld": false,
         "title": "Investigations cannot call a model",
         "detail": "There is no usable key for openai. Cases go to a person until one is added.",
-        "since": "2026-12-16T10:23:02+00:00",
+        "since": "2026-12-16T10:30:58+00:00",
         "since_basis": "observed",
         "link": "#/settings?s=keys"
       },
@@ -78,7 +78,7 @@
         "withheld": false,
         "title": "1 source is failing to collect",
         "detail": "The first reason: The key was rejected (HTTP 401).",
-        "since": "2026-12-16T10:23:03+00:00",
+        "since": "2026-12-16T10:30:59+00:00",
         "since_basis": "data",
         "link": "#/sources"
       },
@@ -89,13 +89,13 @@
         "section": "background",
         "args": {
           "worker": "threshold_tuner",
-          "last_attempt_at": "2026-12-16T10:23:04+00:00",
+          "last_attempt_at": "2026-12-16T10:30:59+00:00",
           "last_success_at": null
         },
         "withheld": false,
         "title": "Threshold tuning is failing",
-        "detail": "Its last pass failed at 10:23 UTC. It has not succeeded since this server started.",
-        "since": "2026-12-16T10:23:04+00:00",
+        "detail": "Its last pass failed at 10:30 UTC. It has not succeeded since this server started.",
+        "since": "2026-12-16T10:30:59+00:00",
         "since_basis": "data",
         "link": "#/tuning"
       },
@@ -108,7 +108,7 @@
         "withheld": false,
         "title": "No cache server is configured",
         "detail": "This server keeps its cache in memory, and a restart empties it.",
-        "since": "2026-12-16T10:23:02+00:00",
+        "since": "2026-12-16T10:30:58+00:00",
         "since_basis": "data",
         "link": "#/settings?s=health&a=health-caches"
       },
@@ -121,7 +121,7 @@
         "withheld": false,
         "title": "This build is not fully stamped",
         "detail": "Its commit or build time is unknown, so supervised updates refuse it.",
-        "since": "2026-12-16T10:23:02+00:00",
+        "since": "2026-12-16T10:30:58+00:00",
         "since_basis": "data",
         "link": null
       },
@@ -136,7 +136,7 @@
         "withheld": false,
         "title": "The circuit breaker is open for 1 model key",
         "detail": "It is advisory unless enforcement is on; enforced, calls on those keys go to a person.",
-        "since": "2026-12-16T10:23:04+00:00",
+        "since": "2026-12-16T10:30:59+00:00",
         "since_basis": "observed",
         "link": "#/models"
       },
@@ -151,7 +151,7 @@
         "withheld": false,
         "title": "Reads from 1 source were turned away in the last hour",
         "detail": "The source was busy with other reads; chat, investigations and the daily review each keep a share.",
-        "since": "2026-12-16T10:23:05+00:00",
+        "since": "2026-12-16T10:30:59+00:00",
         "since_basis": "observed",
         "link": "#/sources"
       }
@@ -164,9 +164,9 @@
         "blocks_checks": true
       }
     ],
-    "instance": "0a12feb9bcaa",
-    "started_at": "2026-12-16T10:23:02+00:00",
-    "generated_at": "2026-12-16T10:23:05+00:00"
+    "instance": "476fc7328a61",
+    "started_at": "2026-12-16T10:30:58+00:00",
+    "generated_at": "2026-12-16T10:30:59+00:00"
   },
   "demo_active": false,
   "application": {
@@ -176,8 +176,8 @@
     "commit_sha": "unknown",
     "build_time": "unknown",
     "provenance_complete": false,
-    "started_at": "2026-12-16T10:23:02+00:00",
-    "uptime_seconds": 2,
+    "started_at": "2026-12-16T10:30:58+00:00",
+    "uptime_seconds": 0,
     "background_started": true,
     "python_version": "3.11.18",
     "python_implementation": "CPython",
@@ -192,17 +192,17 @@
       "langgraph": "0.0.48"
     },
     "memory": {
-      "rss_bytes": 273432576,
-      "peak_rss_bytes": 273186816,
+      "rss_bytes": 273489920,
+      "peak_rss_bytes": 273154048,
       "limit_bytes": 14338228224,
       "limit_source": "cgroup_v1",
       "used_fraction": 0.0191,
-      "cgroup_usage_bytes": 4433530880
+      "cgroup_usage_bytes": 4628873216
     },
     "cpu": {
-      "percent_1m": 2.15,
+      "percent_1m": 99.8,
       "cores": 4.0,
-      "capacity_fraction": 0.0054
+      "capacity_fraction": 0.2495
     },
     "event_loop": {
       "available": false,
@@ -228,8 +228,8 @@
     "open_files_limit": 20000,
     "data_volume": {
       "total_bytes": 270553174016,
-      "free_bytes": 52423774208,
-      "free_fraction": 0.1938
+      "free_bytes": 52208332800,
+      "free_fraction": 0.193
     }
   },
   "store": {
@@ -240,11 +240,11 @@
     "top_bar": "in_memory",
     "reachable": true,
     "latency_ms": 0.1,
-    "latency_p95_ms_5m": 0.1,
+    "latency_p95_ms_5m": 0.4,
     "slow_probes": 0,
-    "probes": 3,
-    "last_probe_at": "2026-12-16T10:23:04+00:00",
-    "last_ok_at": "2026-12-16T10:23:04+00:00",
+    "probes": 2,
+    "last_probe_at": "2026-12-16T10:30:59+00:00",
+    "last_ok_at": "2026-12-16T10:30:59+00:00",
     "schema_migration": {
       "state": "not_applicable",
       "failed": false,
@@ -258,7 +258,7 @@
       "knowledge_chunks": null,
       "approximate": false,
       "database_bytes": null,
-      "read_at": "2026-12-16T10:23:05+00:00"
+      "read_at": "2026-12-16T10:30:59+00:00"
     }
   },
   "sources": {
@@ -277,7 +277,7 @@
       "paused_reason": null,
       "pull_sources": 2,
       "interval_seconds": 30,
-      "last_pass_at": "2026-12-16T10:23:04.122754+00:00"
+      "last_pass_at": "2026-12-16T10:30:59.024846+00:00"
     },
     "rows": [
       {
@@ -289,7 +289,7 @@
         "state": "failing",
         "reason": "The key was rejected (HTTP 401).",
         "poll_error_kind": "unauthorized",
-        "last_poll_at": "2026-12-16T10:23:04+00:00",
+        "last_poll_at": "2026-12-16T10:30:59+00:00",
         "events_per_min": 0.0,
         "reads_granted_1h": 33,
         "reads_waited_1h": 1,
@@ -319,7 +319,7 @@
         "kind": "pull",
         "enabled": true,
         "state": "collecting",
-        "last_poll_at": "2026-12-16T10:23:03+00:00",
+        "last_poll_at": "2026-12-16T10:30:59+00:00",
         "events_per_min": 0.0,
         "reads_granted_1h": 33,
         "reads_waited_1h": 1,
@@ -356,7 +356,7 @@
         "consecutive_failures": 3,
         "last_failure_class": "unauthenticated",
         "last_success_at": null,
-        "last_failure_at": "2026-12-16T10:23:04+00:00"
+        "last_failure_at": "2026-12-16T10:30:59+00:00"
       }
     ],
     "breaker_enforcing": false,
@@ -459,7 +459,7 @@
         "id": "threshold_tuner",
         "state": "failing",
         "cadence": "nightly",
-        "last_attempt_at": "2026-12-16T10:23:04+00:00",
+        "last_attempt_at": "2026-12-16T10:30:59+00:00",
         "processed": 0,
         "error": "tuning ledger write failed",
         "scope": "process"
@@ -544,7 +544,7 @@
     "failed_15m": 0,
     "writes_1h": 1,
     "failed_1h": 0,
-    "last_write_at": "2026-12-16T10:23:02+00:00",
+    "last_write_at": "2026-12-16T10:30:58+00:00",
     "last_failure_at": null,
     "failing_since": null,
     "failed_since_start": 0,
@@ -552,36 +552,27 @@
   },
   "history": {
     "window": "hour",
-    "step_seconds": 0,
-    "started_at": "2026-12-16T10:23:02+00:00",
-    "end_at": "2026-12-16T10:23:05+00:00",
+    "step_seconds": 10,
+    "started_at": "2026-12-16T10:30:58+00:00",
+    "end_at": "2026-12-16T10:30:59+00:00",
     "series": {
       "rss_bytes": [
-        251043840,
-        270970880,
-        271384576,
-        271384576,
-        271388672,
-        271392768,
-        271396864,
-        271396864,
-        271405056
+        249696256,
+        270864384,
+        270872576,
+        270872576,
+        271220736,
+        271224832
       ],
       "cpu_percent": [
         null,
-        74.1,
-        41.5,
-        28.6,
-        21.9,
-        17.9,
-        15.4,
-        3.4,
-        2.1
+        98.8,
+        99.4,
+        100.0,
+        100.0,
+        99.8
       ],
       "loop_p99_ms": [
-        null,
-        null,
-        null,
         null,
         null,
         null,
@@ -590,20 +581,14 @@
         null
       ],
       "store_ms": [
-        0.1,
-        0.1,
-        0.1,
-        0.1,
-        0.1,
-        0.1,
+        0.4,
+        0.4,
+        0.4,
         0.1,
         0.1,
         0.1
       ],
       "api_requests": [
-        0,
-        0,
-        0,
         0,
         0,
         0,
@@ -617,15 +602,9 @@
         0,
         0,
         0,
-        0,
-        0,
-        0,
         0
       ],
       "llm_calls": [
-        0,
-        0,
-        0,
         0,
         0,
         0,
@@ -639,15 +618,9 @@
         0,
         0,
         0,
-        0,
-        0,
-        0,
         0
       ],
       "llm_p95_ms": [
-        null,
-        null,
-        null,
         null,
         null,
         null,
@@ -661,9 +634,6 @@
         0,
         0,
         0,
-        0,
-        0,
-        0,
         0
       ],
       "investigations_running": [
@@ -672,15 +642,9 @@
         0,
         0,
         0,
-        0,
-        0,
-        0,
         0
       ],
       "chat_turns": [
-        0,
-        0,
-        0,
         0,
         0,
         0,

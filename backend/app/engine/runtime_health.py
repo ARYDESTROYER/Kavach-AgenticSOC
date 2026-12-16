@@ -2347,7 +2347,7 @@ class HealthSampler:
         if window == "day":
             ring, ids, step = self.day, DAY_RESPONSE, 300
         else:
-            ring, ids, step = self.hour, HOUR_RESPONSE, int(self.interval)
+            ring, ids, step = self.hour, HOUR_RESPONSE, max(1, int(round(self.interval)))
         series = {}
         for name in ids:
             source = f"{name}_{flag}" if name.startswith("llm_") else name

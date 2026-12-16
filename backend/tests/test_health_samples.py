@@ -15,7 +15,6 @@ samples do not follow fails here (and the Console's sample test reads the same f
 
 from __future__ import annotations
 
-import asyncio
 import json
 import os
 from datetime import datetime, timedelta, timezone
@@ -94,16 +93,17 @@ def real_sample(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[s
         pollers = {getattr(getattr(p, "_source", None), "connector_id", None): p
                    for p in state.poller._all_pollers()}  # noqa: SLF001
         pollers["siem"].record_tick(ok=True, error=None, stats={"polled": 120})
+        sampler = rh.sampler_for(state)
         for _ in range(2):
             pollers["edr"].record_tick(ok=False, error="AuthenticationException(401, 'security_exception', 'unable to authenticate')",
                                        stats=None)
-            c.portal.call(asyncio.sleep, 0.6)
+            c.portal.call(sampler.tick)
         state._scheduler_attempt("threshold_tuner")  # noqa: SLF001
         state._scheduler_failure("threshold_tuner", RuntimeError("tuning ledger write failed"))  # noqa: SLF001
         for _ in range(3):
             state._provider_health.record_failure("openai", "unauthenticated", "gpt-x", role="router")  # noqa: SLF001
         rh.hub_for(state).cache.clear()
-        c.portal.call(asyncio.sleep, 0.6)
+        c.portal.call(sampler.tick)
         routes_health.reset()
         page = c.get("/api/health/runtime", params={"history": "hour"})
         support = c.get("/api/health/runtime/support")
@@ -113,8 +113,10 @@ def real_sample(monkeypatch: pytest.MonkeyPatch) -> tuple[dict[str, Any], dict[s
 
 
 async def _start(state: Any) -> None:
-    rh.start_sampler(state, interval=0.2)
-    await asyncio.sleep(0.5)
+    # The production cadence (10 s points), ticked by hand so the sample needs no wait.
+    sampler = rh.start_sampler(state)
+    for _ in range(3):
+        await sampler.tick()
 
 
 def test_the_real_sample_has_what_the_spec_lists(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -125,7 +127,8 @@ def test_the_real_sample_has_what_the_spec_lists(monkeypatch: pytest.MonkeyPatch
     assert {"sources_failing", "worker_failing", "store_in_memory", "source_reads_refused"} <= ids
     assert "provider_unauthenticated" in ids or "ai_not_ready" in ids
     assert any(w["id"] == "daily_event_review" and w["cadence"] == "daily" for w in page["background"]["workers"])
-    assert page["history"]["window"] == "hour" and page["application"]["background_started"] is True
+    assert page["history"]["window"] == "hour" and page["history"]["step_seconds"] == 10
+    assert page["application"]["background_started"] is True
     if os.environ.get("HEALTH_WRITE_SAMPLES") == "1":
         SAMPLES.mkdir(parents=True, exist_ok=True)
         (SAMPLES / "runtime-health.real.json").write_text(json.dumps(page, indent=2) + "\n")
