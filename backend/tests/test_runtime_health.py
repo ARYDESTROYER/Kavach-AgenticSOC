@@ -69,6 +69,35 @@ def test_minute_counters_sum_only_the_window() -> None:
     assert counters.totals(60) == {"a": 0, "b": 0}
 
 
+def test_a_note_in_the_start_up_minute_is_counted_while_the_process_is_young(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """A process started late in a minute spans one bucket more than its whole minutes
+    of uptime: the start-up bucket stays in every window until it ages out."""
+    clock = Clock(60 * 1_000 + 59.0)  # the last second of a minute
+    monkeypatch.setattr(rh.CLOCKS, "mono", clock)
+    rh.mark_started()
+    counters = rh.MinuteCounters(("calls",))
+    counters.note("calls")  # in the start-up minute
+    clock.now += 177  # 2 min 57 s later: four buckets, ceil(177 / 60) = 3
+    assert rh.window_minutes(60) == 4 and rh.window_minutes(15) == 4
+    assert counters.totals(rh.window_minutes(60)) == {"calls": 1}
+    llm = rh.LlmCounters()
+    clock.now = 60 * 1_000 + 59.0
+    llm.note(role="embedding", outcome="ok", latency_ms=50)
+    clock.now += 177
+    assert llm.stats(rh.window_minutes(60))["calls"] == 1
+    # A process older than the window counts the window only.
+    clock.now += 3_600
+    assert rh.window_minutes(60) == 60 and rh.window_minutes(15) == 15
+    # A start on a minute's first second spans exactly its whole minutes plus one.
+    rh.reset()
+    clock.now = 60 * 2_000.0
+    rh.mark_started()
+    assert rh.window_minutes(60) == 1
+    clock.now += 60
+    assert rh.window_minutes(60) == 2
+
+
 def test_a_bucket_is_reused_when_its_minute_comes_round_again() -> None:
     clock = Clock()
     counters = rh.MinuteCounters(("a",), clock=clock)
@@ -122,6 +151,72 @@ def test_the_bus_counts_published_dropped_and_evicted_and_clear_resets() -> None
     bus.clear()
     after = bus.stats()
     assert (after["published_15m"], after["dropped_15m"], after["evicted_15m"]) == (0, 0, 0)
+
+
+async def test_live_updates_count_the_demo_bus_while_demo_mode_is_on() -> None:
+    """In Demo mode ``GET /api/events`` subscribes browsers to the Demo's own bus; the
+    Health figures add it to the real one (both are this process)."""
+    state = await _state()
+    try:
+        await state.enable_demo(mode="seeded", seed=1337, history_days=1)
+        demo_bus = state.event_bus
+        assert demo_bus is not rh_event_bus()
+        before = rh._realtime_block(state)  # noqa: SLF001
+        sub = _Subscriber(None, frozenset({"cases"}), 4)
+        demo_bus._register(sub)  # noqa: SLF001 - one browser through the Demo bus
+        demo_bus.publish("cases", "case.changed", {"id": "c-1"})
+        during = rh._realtime_block(state)  # noqa: SLF001
+        assert during.subscribers == before.subscribers + 1
+        assert during.published_15m >= before.published_15m + 1
+        await state.disable_demo()
+        assert rh._realtime_block(state).subscribers == rh_event_bus().subscriber_count  # noqa: SLF001
+    finally:
+        await state.shutdown()
+
+
+async def test_the_hub_cache_keeps_one_demo_slot_whatever_the_demo_runs() -> None:
+    """Each Demo enable or reset is a new run id; the hub keeps one Demo readiness and
+    one Demo rows slot, tagged with the run, so memory stays bounded."""
+    state = await _state()
+    try:
+        hub = rh.hub_for(state)
+        await rh.collect(state, with_rows=True)
+        real_keys = set(hub.cache)
+        run_ids = []
+        for _ in range(3):
+            await state.enable_demo(mode="seeded", seed=1337, history_days=1)
+            run_ids.append(state.demo_run_id)
+            snap = await rh.collect(state, with_rows=True)
+            assert snap.demo_active is True
+            assert hub.cache["rows:demo"].tag == state.demo_run_id
+            assert hub.cache["readiness:demo"].tag == state.demo_run_id
+            await state.disable_demo()
+        assert len(set(run_ids)) == 3
+        assert set(hub.cache) == real_keys | {"rows:demo", "readiness:demo"}
+        assert not [k for k in hub.cache if any(str(r) in k for r in run_ids)]
+    finally:
+        await state.shutdown()
+
+
+async def test_a_new_demo_run_never_reads_the_last_runs_rows() -> None:
+    state = await _state()
+    try:
+        hub = rh.hub_for(state)
+        await state.enable_demo(mode="seeded", seed=1337, history_days=1)
+        await rh.collect(state, with_rows=True)
+        hub.cache["rows:demo"].value = [{"source_id": "stale-row"}]
+        await state.disable_demo()
+        await state.enable_demo(mode="seeded", seed=1337, history_days=1)
+        snap = await rh.collect(state, with_rows=True)
+        assert "stale-row" not in {r.source_id for r in snap.sources.rows or []}
+    finally:
+        await state.shutdown()
+
+
+def rh_event_bus() -> Any:
+    from app.realtime import get_event_bus
+
+    return get_event_bus()
 
 
 def test_offer_returns_whether_it_dropped() -> None:
@@ -212,7 +307,25 @@ def test_cgroup_v2_nested_path_from_proc_self_cgroup() -> None:
     assert limits["limit_source"] == "cgroup_v2" and limits["limit_bytes"] == 1073741824
     assert limits["usage_bytes"] == 209715200 and limits["cores"] == 1.5
     assert probe.rss_bytes() == 2560 * 4096
-    assert probe.peak_rss_bytes() == 2048 * 1024
+    # ``ru_maxrss`` (2 MiB here) lags the resident pages: the peak is never below them.
+    assert probe.peak_rss_bytes() == 2560 * 4096
+    assert probe.peak_rss_bytes(rss=1024) == 2048 * 1024
+
+
+def test_the_peak_is_never_below_the_current_memory() -> None:
+    files = {"/proc/self/statm": "1000 90000 0 0 0 0 0"}  # about 351 MiB resident
+    lagging = rh.ProcessProbe(read_text=files.get, listdir=lambda _p: [],
+                              getrusage=lambda: SimpleNamespace(ru_maxrss=359_860, ru_utime=0.0, ru_stime=0.0),
+                              nofile_limit=lambda: 1024, page_size=4096, platform="linux",
+                              cores_fallback=lambda: 2)
+    rss = lagging.rss_bytes()
+    assert rss == 90000 * 4096 and 359_860 * 1024 < rss
+    assert lagging.peak_rss_bytes() == rss and lagging.peak_rss_bytes(rss) == rss
+    higher = rh.ProcessProbe(read_text=files.get, listdir=lambda _p: [],
+                             getrusage=lambda: SimpleNamespace(ru_maxrss=500_000, ru_utime=0.0, ru_stime=0.0),
+                             nofile_limit=lambda: 1024, page_size=4096, platform="linux",
+                             cores_fallback=lambda: 2)
+    assert higher.peak_rss_bytes() == 500_000 * 1024
 
 
 def test_cgroup_v2_root_fallback_and_max_means_no_limit() -> None:

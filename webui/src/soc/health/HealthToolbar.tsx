@@ -6,6 +6,8 @@
  * Below 640 px the row stacks: the Checked line, the trend control at full width, then Copy
  * diagnostics and Refresh.
  */
+import * as React from 'react';
+
 import { StatusDot } from '@/design-system/status-dot';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
@@ -28,7 +30,13 @@ export interface HealthToolbarProps {
   loading: boolean;
 }
 
-function CheckedLine({ checkedAt, refreshFailed, plannedUpdate, onRefresh }: Pick<HealthToolbarProps, 'checkedAt' | 'refreshFailed' | 'plannedUpdate' | 'onRefresh'>) {
+function CheckedLine({
+  checkedAt,
+  refreshFailed,
+  plannedUpdate,
+  onRefresh,
+  onRetry,
+}: Pick<HealthToolbarProps, 'checkedAt' | 'refreshFailed' | 'plannedUpdate' | 'onRefresh'> & { onRetry: () => void }) {
   if (plannedUpdate && (refreshFailed || !checkedAt)) {
     return <span>{HEALTH_COPY.plannedUpdate}</span>;
   }
@@ -40,7 +48,10 @@ function CheckedLine({ checkedAt, refreshFailed, plannedUpdate, onRefresh }: Pic
         {HEALTH_COPY.refreshFailed} <TimeText value={checkedAt} kind="event" />{' '}
         <button
           type="button"
-          onClick={onRefresh}
+          onClick={() => {
+            onRetry();
+            onRefresh();
+          }}
           className="ml-1 rounded-sm font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {HEALTH_COPY.tryAgain}
@@ -66,6 +77,16 @@ export function HealthToolbar({
   onWindowChange,
   loading,
 }: HealthToolbarProps) {
+  const refreshRef = React.useRef<HTMLButtonElement | null>(null);
+  // "Try again" leaves the page once its read succeeds; a keyboard user who pressed it
+  // continues from Refresh instead of the top of the page.
+  const retriedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (refreshFailed || !retriedRef.current) return;
+    retriedRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) refreshRef.current?.focus();
+  }, [refreshFailed]);
   return (
     <div
       className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between"
@@ -73,7 +94,15 @@ export function HealthToolbar({
     >
       {/* Two lines kept below 640 px, where a failed refresh or a planned update wraps. */}
       <p className="min-h-10 text-sm tabular-nums text-muted-foreground sm:min-h-6" data-testid="health-checked">
-        <CheckedLine checkedAt={checkedAt} refreshFailed={refreshFailed} plannedUpdate={plannedUpdate} onRefresh={onRefresh} />
+        <CheckedLine
+          checkedAt={checkedAt}
+          refreshFailed={refreshFailed}
+          plannedUpdate={plannedUpdate}
+          onRefresh={onRefresh}
+          onRetry={() => {
+            retriedRef.current = true;
+          }}
+        />
       </p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-2">
         <SegmentedControl<TrendWindowName>
@@ -89,7 +118,15 @@ export function HealthToolbar({
         />
         <div className="flex items-center gap-2">
           <CopyDiagnostics disabled={loading} className="min-w-0 flex-1 sm:flex-none" />
-          <RefreshButton display="icon" refreshing={refreshing} onClick={onRefresh} label="Refresh health" />
+          <RefreshButton
+            ref={refreshRef}
+            display="icon"
+            refreshing={refreshing}
+            holdFocus
+            onClick={onRefresh}
+            label="Refresh health"
+            data-health-refresh=""
+          />
         </div>
       </div>
     </div>

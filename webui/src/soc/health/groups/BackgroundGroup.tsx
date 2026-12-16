@@ -84,7 +84,7 @@ export function BackgroundGroup({ health, t, can }: GroupProps) {
   const refusals = chatRefusals(bg.chat);
 
   return (
-    <HealthGroup section="background" state={sectionState(health, 'background')}>
+    <HealthGroup section="background" state={sectionState(health, 'background')} health={health}>
       {workers === null ? (
         <SettingRow variant="block">
           <p className="text-sm text-muted-foreground">{HEALTH_COPY.workersNeedAccess}</p>

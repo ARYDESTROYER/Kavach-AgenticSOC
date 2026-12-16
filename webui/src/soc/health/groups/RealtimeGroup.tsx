@@ -12,7 +12,7 @@ import { RowTrend, type GroupProps } from './shared';
 export function RealtimeGroup({ health, t, trends }: GroupProps) {
   const r = health.realtime;
   return (
-    <HealthGroup section="realtime" state={sectionState(health, 'realtime')}>
+    <HealthGroup section="realtime" state={sectionState(health, 'realtime')} health={health}>
       <SettingRow
         variant="status"
         label="Live updates"

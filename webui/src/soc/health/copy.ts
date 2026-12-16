@@ -74,6 +74,12 @@ export const HEALTH_COPY = {
   sourcesNeedAccess: 'The source list needs access to Sources.',
   workersNeedAccess: 'The worker list needs access to Automation.',
   noWorkers: 'No background workers in this process.',
+  groupsFailedTitle: 'Could not show the figures',
+  groupsFailedBody: 'This part of the Console did not load. Reload the page to try again.',
+  noProviderCalls: 'No calls to a real provider yet',
+  noProviderCallsDemo: "No calls to a real provider (the Demo's calls are simulated)",
+  neverPolled: 'Never polled',
+  noEventYet: 'No event yet',
 } as const;
 
 /* -------------------------------------------------------------- vocabularies -- */

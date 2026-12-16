@@ -15,7 +15,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 import type { SourceRow, SourceRowState } from '@/lib/types-health';
 
 import { HEALTH_COPY, SOURCE_STATE_WORDS } from '../copy';
-import { formatCount, formatDuration, formatOneDecimal, formatRate } from '../format';
+import { formatCount, formatDuration, formatRate, formatRateValue } from '../format';
 import { sectionState } from '../health-view';
 import { HealthGroup, PageLink, PhoneRow, RowValue } from '../parts';
 import type { GroupProps } from './shared';
@@ -35,7 +35,12 @@ const SOURCE_TONES: Record<SourceRowState, StatusTone> = {
 
 const CLASS_WORDS: Record<string, string> = { chat: 'Chat', investigation: 'Investigations', review: 'Daily review' };
 
-function LastSeen({ row }: { row: SourceRow }) {
+/**
+ * When the source was last polled (pull) or last sent an event (push). In the table the
+ * column header names it, so a pull source never polled reads "Never"; a phone row has no
+ * header, so it names what never happened ("Never polled", "No event yet").
+ */
+function LastSeen({ row, phone = false }: { row: SourceRow; phone?: boolean }) {
   if (row.kind === 'push') {
     const at = row.last_event_at ?? null;
     return at ? (
@@ -43,11 +48,18 @@ function LastSeen({ row }: { row: SourceRow }) {
         Last event <TimeText value={at} kind="relative" />
       </>
     ) : (
-      <>Never</>
+      <>{HEALTH_COPY.noEventYet}</>
     );
   }
   const at = row.last_poll_at ?? null;
-  return at ? <TimeText value={at} kind="relative" /> : <>Never</>;
+  if (!at) return <>{phone ? HEALTH_COPY.neverPolled : 'Never'}</>;
+  return phone ? (
+    <>
+      Polled <TimeText value={at} kind="relative" />
+    </>
+  ) : (
+    <TimeText value={at} kind="relative" />
+  );
 }
 
 function readsText(row: SourceRow): string {
@@ -104,7 +116,7 @@ export function SourcesGroup({ health, can }: GroupProps) {
   const more = rows ? Math.max(0, s.rows_total - rows.length) : 0;
 
   return (
-    <HealthGroup section="sources" state={sectionState(health, 'sources')}>
+    <HealthGroup section="sources" state={sectionState(health, 'sources')} health={health}>
       <SettingRow
         variant="status"
         label="Collection"
@@ -205,7 +217,7 @@ export function SourcesGroup({ health, can }: GroupProps) {
                       {row.lag_seconds != null ? formatDuration(row.lag_seconds) : '-'}
                     </TableCell>
                     <TableCell numeric className="text-right">
-                      {formatOneDecimal(row.events_per_min)}
+                      {formatRateValue(row.events_per_min)}
                     </TableCell>
                     <TableCell numeric className="text-right xl:pr-5">
                       <ReadsCell row={row} />
@@ -223,7 +235,7 @@ export function SourcesGroup({ health, can }: GroupProps) {
                 status={<StatusDot tone={SOURCE_TONES[row.state]}>{SOURCE_STATE_WORDS[row.state]}</StatusDot>}
               >
                 <p>
-                  <LastSeen row={row} /> · {formatOneDecimal(row.events_per_min)} a minute
+                  <LastSeen row={row} phone /> · {formatRate(row.events_per_min)}
                 </p>
                 {row.state === 'failing' && row.reason ? <p className="break-words">{row.reason}</p> : null}
               </PhoneRow>

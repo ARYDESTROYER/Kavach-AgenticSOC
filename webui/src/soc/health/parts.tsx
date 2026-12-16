@@ -17,13 +17,16 @@ import * as React from 'react';
 import { cn } from '@/lib/cn';
 import { PANEL_LINK_CLASS } from '@/design-system/panel-link';
 import { StatusDot, type StatusTone } from '@/design-system/status-dot';
+import { ExplainTrigger } from '@/design-system/explain';
 import { ArrowRight } from 'lucide-react';
-import type { HealthSectionId, HealthSectionStateWord } from '@/lib/types-health';
+import type { Explanation } from '@/lib/explain/types';
+import type { HealthSectionId, HealthSectionStateWord, RuntimeHealth } from '@/lib/types-health';
 import { HelpTip } from '@/soc/components/HelpTip';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 import { SettingsGroup } from '@/soc/pages/settings/primitives';
 
 import { HEALTH_COPY, SECTION_CAPTIONS, SECTION_TITLES, STATE_WORDS } from './copy';
+import { explainSection } from './explain';
 import { groupId, type LinkTarget } from './health-view';
 
 /** The tone of a section's state word (HEALTH SPEC 6.5: OK neutral, problems coloured). */
@@ -60,11 +63,18 @@ export function prefersReducedMotion(): boolean {
 export interface HealthGroupProps {
   section: HealthSectionId;
   state: HealthSectionStateWord;
+  /** The reading: the state word explains itself from it (what would change it). */
+  health?: RuntimeHealth;
   children: React.ReactNode;
   className?: string;
 }
 
-export function HealthGroup({ section, state, children, className }: HealthGroupProps) {
+export function HealthGroup({ section, state, health, children, className }: HealthGroupProps) {
+  const word = (
+    <StatusDot tone={STATE_TONES[state]} data-testid={`health-group-state-${section}`}>
+      {STATE_WORDS[state]}
+    </StatusDot>
+  );
   return (
     <SettingsGroup
       id={groupId(section)}
@@ -79,11 +89,7 @@ export function HealthGroup({ section, state, children, className }: HealthGroup
         '[&_[data-setting-row-content]]:max-w-none',
         className,
       )}
-      action={
-        <StatusDot tone={STATE_TONES[state]} data-testid={`health-group-state-${section}`}>
-          {STATE_WORDS[state]}
-        </StatusDot>
-      }
+      action={health ? <ExplainTrigger explanation={explainSection(health, section, state)}>{word}</ExplainTrigger> : word}
     >
       {children}
     </SettingsGroup>
@@ -146,21 +152,25 @@ export function RowValue({
   second,
   trend,
   tone,
+  explanation,
   className,
 }: {
   children: React.ReactNode;
   second?: React.ReactNode;
   trend?: React.ReactNode;
   tone?: StatusTone;
+  /** A computed figure explains its window, threshold and rounding (hover or select it). */
+  explanation?: Explanation | null;
   className?: string;
 }) {
+  const value = explanation ? <ExplainTrigger explanation={explanation}>{children}</ExplainTrigger> : children;
   const main =
     tone && tone !== 'neutral' ? (
       <StatusDot tone={tone} wrap>
-        {children}
+        {value}
       </StatusDot>
     ) : (
-      <span className="text-sm text-foreground">{children}</span>
+      <span className="text-sm text-foreground">{value}</span>
     );
   return (
     <span className={cn('flex min-w-0 flex-col items-start gap-1 sm:items-end', className)}>

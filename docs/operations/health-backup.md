@@ -76,7 +76,7 @@ rebuild and [troubleshooting](troubleshooting.md) for the diagnosis order.
 **Settings → Organization → Health** (`#/settings?s=health`) is a live reading of the
 deployment you are signed in to: a verdict with its reasons and since when, a state for
 each part, and the figures behind them. This section says what the page shows and, under
-[The checks](#the-checks), what each check means and what to do about it. It needs `settings:read`, which every built-in role
+[What each check means](#what-each-check-means), what each check means and what to do about it. It needs `settings:read`, which every built-in role
 holds, so an analyst's Organization group holds Health alone. The page reads; it never
 restarts, clears or runs anything, and reading it writes nothing.
 
@@ -175,11 +175,15 @@ the clipboard, a dialog shows the text selected, to copy with the keyboard.
 "Ask about this" on Health asks the Help Center what the page shows and what each check
 means. Chat does not read the live Health figures in this release.
 
-### The checks
+### What each check means
 
-Thresholds are fixed in this release. A check that reads a bursty signal holds only when the
-signal stays over its threshold across separate readings, so one slow answer never changes
-the verdict.
+Each check below is one line of the Health page's **Problems** or **Notes**: what it means,
+when it holds and what to do about it. An **Unhealthy** check makes the verdict Unhealthy
+and its part Failed; a **Degraded** check makes the verdict Degraded and its part Needs
+attention; a **Note** never changes either. Thresholds are fixed in this release. A check
+that reads a bursty signal holds only when the signal stays over its threshold across
+separate readings, so one slow answer never changes the verdict. Hover or select the verdict,
+a part's state word or a figure on the page for the same rule with that reading's numbers.
 
 | Check | Severity | Holds when | What to do |
 |---|---|---|---|

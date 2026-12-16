@@ -31,7 +31,7 @@ from __future__ import annotations
 import math
 import types
 import typing
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any, get_args, get_origin
@@ -1251,11 +1251,18 @@ def filter_check(check: HealthCheck, allows: Allows) -> HealthCheck | None:
         return check
     if spec.severity == "note" and spec.grant_mode == "all":
         return None
-    detail = _open_detail(check.link, allows)
     if spec.grant_mode == "all":
+        link = check.link
+        if check.key != check.id:
+            # A check held once per item (one per worker) names its item in its key and
+            # its link: both turn neutral, the link to the section's group, and
+            # ``filter_for_viewer`` numbers the keys (``worker_failing:1``, ``:2``).
+            link = spec.link or anchor(spec.section)
         return check.model_copy(update={
-            "withheld": True, "args": {}, "title": spec.neutral_title or check.title, "detail": detail,
+            "withheld": True, "args": {}, "title": spec.neutral_title or check.title,
+            "detail": _open_detail(link, allows), "key": check.id, "link": link,
         })
+    detail = _open_detail(check.link, allows)
     keep = {} if not spec.withheld_args else {
         k: v for k, v in check.args.items() if k not in spec.withheld_args}
     return check.model_copy(update={"withheld": True, "args": keep, "detail": detail})
@@ -1306,7 +1313,16 @@ def filter_for_viewer(health: RuntimeHealth, allows: Allows) -> RuntimeHealth:
         view.background.workers = None
     if "audit" in restricted:
         view.audit = None
-    checks = [c for c in (filter_check(c, allows) for c in view.summary.checks) if c is not None]
+    checks: list[HealthCheck] = []
+    numbered: dict[str, int] = {}
+    for original in view.summary.checks:
+        check = filter_check(original, allows)
+        if check is None:
+            continue
+        if check.withheld and original.key != original.id:
+            numbered[check.id] = numbered.get(check.id, 0) + 1
+            check.key = f"{check.id}:{numbered[check.id]}"
+        checks.append(check)
     view.summary.checks = checks
     if "audit" in restricted:
         view.summary.sections = [
@@ -1314,7 +1330,27 @@ def filter_for_viewer(health: RuntimeHealth, allows: Allows) -> RuntimeHealth:
             for s in view.summary.sections
         ]
     view.restricted = restricted  # type: ignore[assignment]
+    view.history = filter_history(view.history, restricted)
     return view
+
+
+#: The trend series a restriction withholds (HEALTH-D9): the running investigations
+#: need ``cases:read`` like the block they come from.
+HISTORY_RESTRICTED: dict[str, tuple[str, ...]] = {
+    "investigations": ("investigations_running",),
+}
+
+
+def filter_history(history: Any, restricted: Iterable[str]) -> Any:
+    """``history`` without the series this viewer may not read (left out, so the other
+    series keep their equal lengths). ``None`` stays ``None``."""
+    if history is None:
+        return None
+    drop = {name for r in restricted for name in HISTORY_RESTRICTED.get(r, ())}
+    if not drop or not (drop & set(history.series)):
+        return history
+    return history.model_copy(update={
+        "series": {name: points for name, points in history.series.items() if name not in drop}})
 
 
 # --------------------------------------------------------------------------- #
@@ -1591,13 +1627,13 @@ __all__ = [
     "CACHE_ERRORS_MIN", "CATALOGUE", "CHECK_ARGS", "CHECK_GRANTS", "CheckSpec",
     "DISK_DEGRADED_BYTES", "DISK_DEGRADED_FRACTION", "DISK_UNHEALTHY_BYTES",
     "DISK_UNHEALTHY_FRACTION", "FILES_CLEAR_FRACTION", "FILES_DEGRADED_FRACTION",
-    "HEALTH_CHECK_IDS", "HEALTH_LINKS", "HealthInputs", "HealthSnapshot", "LINK_PAGES",
+    "HEALTH_CHECK_IDS", "HEALTH_LINKS", "HISTORY_RESTRICTED", "HealthInputs", "HealthSnapshot", "LINK_PAGES",
     "LOOP_DEGRADED_MS", "LOOP_UNHEALTHY_MS", "MEMORY_DEGRADED_FRACTION",
     "MEMORY_UNHEALTHY_FRACTION", "MODEL_ERRORS_MIN_CALLS", "MODEL_ERRORS_RATE",
     "NOTIFY_FAILING_MIN_SENDS", "NOTIFY_FAILING_RATE", "ProbeResult", "QUEUE_WAIT_NOTE_SECONDS",
     "RECEIVER_RETRY_SECONDS", "SECTION_IDS", "SPECS", "STORE_SLOW_MIN", "STORE_SLOW_MS",
     "UNKNOWN_REASONS", "WORKER_LABELS", "anchor", "assess", "build_summary", "check_detail",
-    "check_title", "filter_check", "filter_for_viewer", "restrictions", "section_states",
+    "check_title", "filter_check", "filter_for_viewer", "filter_history", "restrictions", "section_states",
     "summary_sentence", "support_payload", "support_summary", "unknown",
     "unpatterned_support_fields", "verdict_of", "walk_support", "worker_label",
 ]

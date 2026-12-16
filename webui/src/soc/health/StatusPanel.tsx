@@ -12,6 +12,7 @@ import * as React from 'react';
 import { AlertTriangle, CheckCircle2, XCircle } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { ExplainTrigger } from '@/design-system/explain';
 import { Panel } from '@/design-system/panel';
 import { StatusDot } from '@/design-system/status-dot';
 import type { BoundTimeFormat } from '@/soc/appearance';
@@ -27,6 +28,7 @@ import {
   reasonClause,
   sinceLine,
 } from './copy';
+import { explainVerdict } from './explain';
 import { openablePage, splitChecks, viewerLink, type CanFn } from './health-view';
 import { CheckLink } from './parts';
 
@@ -123,8 +125,10 @@ export function StatusPanel({ health, t, can, restartAt, secondProcess }: Status
       </h3>
       <div className="flex items-center gap-2">
         <Icon className={cn('size-5 shrink-0', iconClass)} aria-hidden />
-        <p className="text-xl font-semibold text-foreground" data-testid="health-verdict">
-          {VERDICT_WORDS[verdict]}
+        <p className="text-xl font-semibold text-foreground">
+          <ExplainTrigger explanation={explainVerdict(health)}>
+            <span data-testid="health-verdict">{VERDICT_WORDS[verdict]}</span>
+          </ExplainTrigger>
         </p>
       </div>
       <p className="mt-1 text-base text-muted-foreground sm:pl-7" data-testid="health-sentence">

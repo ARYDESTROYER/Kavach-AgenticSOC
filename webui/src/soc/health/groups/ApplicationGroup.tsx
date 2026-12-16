@@ -10,6 +10,7 @@ import { ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { StatusDot } from '@/design-system/status-dot';
 import { SettingRow } from '@/soc/pages/settings/primitives';
+import type { DiskReading } from '@/lib/types-health';
 
 import {
   formatBytes,
@@ -20,6 +21,7 @@ import {
   formatRate,
   formatShare,
 } from '../format';
+import { explainApi, explainDisk, explainLoop, explainMemory } from '../explain';
 import { sectionState } from '../health-view';
 import { HealthGroup, NotMeasured, PageLink, RowValue } from '../parts';
 import { RowTrend, unknownReason, type GroupProps } from './shared';
@@ -34,6 +36,9 @@ const LIBRARY_NAMES: Record<string, string> = {
   langgraph: 'LangGraph',
 };
 
+const diskText = (disk: DiskReading) =>
+  `${formatBytes(disk.free_bytes)} free of ${formatBytes(disk.total_bytes)} (${formatPercent(disk.free_fraction)})`;
+
 const coresText = (cores: number) =>
   `${Number.isInteger(cores) ? cores : (Math.round(cores * 10) / 10).toString()} ${cores === 1 ? 'core' : 'cores'}`;
 
@@ -43,12 +48,26 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
   const started = app.started_at;
   const [detailsOpen, setDetailsOpen] = React.useState(false);
   const detailsId = React.useId();
-  const stepText = trends.window === 'day' ? '/ 5 min' : `/ ${trends.history?.step_seconds ?? 10} s`;
+  const stepText = trends.window === 'day' ? 'per 5 min' : `per ${trends.history?.step_seconds ?? 10} s`;
   const shortSha = app.commit_sha && app.commit_sha !== 'unknown' ? app.commit_sha.slice(0, 12) : null;
   const cores = cpu.cores ?? null;
+  const versions = Boolean(app.python_implementation && app.python_version);
+  const memoryText =
+    memory.limit_bytes !== null
+      ? `${formatBytes(memory.rss_bytes)} of ${formatBytes(memory.limit_bytes)} (${formatPercent(memory.used_fraction)})`
+      : `${formatBytes(memory.rss_bytes)} · no limit set${
+          memory.peak_rss_bytes !== null ? ` · peak ${formatBytes(memory.peak_rss_bytes)}` : ''
+        }`;
+  const loopText = `p99 ${formatMs(loop.p99_ms)} · worst ${formatMs(loop.worst_ms)}`;
+  const apiText =
+    api.requests === 0
+      ? 'No requests yet'
+      : `${formatRate(api.per_minute)} · ${formatShare(api.server_error_fraction)} server errors${
+          api.latency_p95_ms !== null ? ` · about ${formatMs(api.latency_p95_ms)} p95` : ''
+        }`;
 
   return (
-    <HealthGroup section="application" state={sectionState(health, 'application')}>
+    <HealthGroup section="application" state={sectionState(health, 'application')} health={health}>
       <SettingRow
         variant="status"
         label="Version"
@@ -92,6 +111,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
             <NotMeasured label="memory" reason={unknownReason(health, 'process.memory')} />
           ) : (
             <RowValue
+              explanation={explainMemory(memory, memoryText)}
               trend={
                 <RowTrend
                   trends={trends}
@@ -99,6 +119,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
                   series="rss_bytes"
                   label="Memory"
                   format={formatBytes}
+                  current={memory.rss_bytes}
                   fallbackSince={started}
                 />
               }
@@ -108,11 +129,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
                   : null
               }
             >
-              {memory.limit_bytes !== null
-                ? `${formatBytes(memory.rss_bytes)} of ${formatBytes(memory.limit_bytes)} (${formatPercent(memory.used_fraction)})`
-                : `${formatBytes(memory.rss_bytes)} · no limit set${
-                    memory.peak_rss_bytes !== null ? ` · peak ${formatBytes(memory.peak_rss_bytes)}` : ''
-                  }`}
+              {memoryText}
             </RowValue>
           )
         }
@@ -134,6 +151,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
                   label="Processor"
                   map={(v) => v / Math.max(cores, 0.01)}
                   format={(v) => `${Math.round(v)}%`}
+                  current={cpu.percent_1m / Math.max(cores, 0.01)}
                   fallbackSince={started}
                 />
               }
@@ -152,6 +170,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
             <NotMeasured label="the event loop delay" reason={unknownReason(health, 'event_loop') ?? loop.reason} />
           ) : (
             <RowValue
+              explanation={explainLoop(loop, loopText)}
               trend={
                 <RowTrend
                   trends={trends}
@@ -159,11 +178,12 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
                   series="loop_p99_ms"
                   label="Event loop delay"
                   format={formatMs}
+                  current={loop.p99_ms}
                   fallbackSince={started}
                 />
               }
             >
-              p99 {formatMs(loop.p99_ms)} · worst {formatMs(loop.worst_ms)}
+              {loopText}
             </RowValue>
           )
         }
@@ -174,6 +194,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
         help="Requests this process answered in the last 15 minutes, without live updates and health reads."
         status={
           <RowValue
+            explanation={api.requests === 0 ? null : explainApi(api, apiText)}
             trend={
               <RowTrend
                 trends={trends}
@@ -189,11 +210,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
               />
             }
           >
-            {api.requests === 0
-              ? 'No requests yet'
-              : `${formatRate(api.per_minute)} · ${formatShare(api.server_error_fraction)} server errors${
-                  api.latency_p95_ms !== null ? ` · about ${formatMs(api.latency_p95_ms)} p95` : ''
-                }`}
+            {apiText}
           </RowValue>
         }
       />
@@ -221,9 +238,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
           disk === null ? (
             <NotMeasured label="the data volume" reason={unknownReason(health, 'process.data_volume')} />
           ) : (
-            <RowValue>
-              {formatBytes(disk.free_bytes)} free of {formatBytes(disk.total_bytes)} ({formatPercent(disk.free_fraction)})
-            </RowValue>
+            <RowValue explanation={explainDisk(disk, diskText(disk))}>{diskText(disk)}</RowValue>
           )
         }
       />
@@ -240,7 +255,7 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
           <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground', detailsOpen && 'rotate-90')} aria-hidden />
           Details
           <span className="font-normal text-muted-foreground">
-            · threads and tasks, peak memory, Python{can('settings', 'manage') ? ' and libraries' : ''}
+            · threads and tasks, peak memory, {versions ? 'Python and libraries' : 'platform'}
           </span>
         </button>
         <dl
@@ -256,12 +271,12 @@ export function ApplicationGroup({ health, t, can, trends }: GroupProps) {
           <dd className="tabular-nums text-muted-foreground">
             {memory.peak_rss_bytes !== null ? formatBytes(memory.peak_rss_bytes) : 'Not measured'}
           </dd>
-          <dt className="font-medium text-foreground">Python</dt>
+          {/* The interpreter's version needs settings:manage (HEALTH-D9): without it the row
+              holds the platform alone and says so. */}
+          <dt className="font-medium text-foreground">{versions ? 'Python' : 'Platform'}</dt>
           <dd className="text-muted-foreground">
             <span className="block">
-              {app.python_implementation && app.python_version
-                ? `${app.python_implementation} ${app.python_version} · ${app.platform}`
-                : app.platform}
+              {versions ? `${app.python_implementation} ${app.python_version} · ${app.platform}` : app.platform}
             </span>
             {Object.keys(app.libraries).length ? (
               <span className="mt-0.5 block">

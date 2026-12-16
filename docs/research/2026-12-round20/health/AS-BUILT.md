@@ -73,7 +73,10 @@ The measured budgets are in `MEASURE.md`.
 | 6.5 Details | Collapsible | a plain disclosure button with `aria-expanded` | Radix Collapsible split a shared chunk that the entry names (+61 B) |
 | 6.4 strip words | the tile's value size | one size (`text-2xl`) for every word | "Needs attention" drew smaller than "OK" under the tile's numeral ladder |
 | tests | the argument table in `copy.ts` | read from `backend/app/engine/health_assess.py` by the contract test | 2 KB off the lazy chunk |
-| 9.4 chunk | under 60 KB | 72,275 B | see `MEASURE.md`, Not met |
+| 9.4 chunk | under 60 KB | two chunks after the review, 51,244 B and 35,111 B | the eight groups load as `HealthGroups` in parallel with the first read (`MEASURE.md`) |
+| 6.3 Refresh | disabled while it spins | spins with `aria-disabled` and ignores a second press (`RefreshButton` `holdFocus`, opt-in) | a disabled focused button drops keyboard focus (review HX-2) |
+| 6.6 trend label | "max {value}" | "highest {value}, last hour" in the value's unit, the current reading included; the failure legend only when the window holds a failure; "None, last hour" for a window of zero bars | the review's HX-4 and HX-6 |
+| Explain | (the SPEC is silent) | the verdict, each group's state word (and each strip tile on hover) and the computed figures (memory, event loop, API, data volume, store response time, cache hit rate, model calls) have an Explain, its thresholds pinned to `health_assess.py` by `explain.contract.test.ts` | the house rule "Every new figure has an Explain" (review HX-3) |
 
 ## Screenshots
 
@@ -104,11 +107,33 @@ SPEC section 10's lines stand, with these changes:
 - **Screenshots**: the five files of `rel/` above, with their alt texts; `health-degraded-light.png`
   is there too if the notes want a light example.
 
+## The review fixes
+
+Two reviewers (contract and experience) reported 17 findings; the fixer's report lists each.
+Fixed: the hour trend leaves out the running investigations series for a viewer without
+`cases:read` (C1); the three limiter fixture tests in `test_health_producers.py` strip
+LOGS' row field and patch `runtime_health._limiter_merged`, so they hold before and after
+LOGS merges (C2, checked on a tree built from `claude/round20` with LOGS part 1); a withheld
+`worker_failing` check gets a neutral key (`worker_failing:1`, `:2`), the Background group's
+link and no detail (C3); every windowed counter counts the buckets from the start-up minute
+on (C4); the Demo's readiness and rows are one cache slot each, tagged with the run (C5); the
+groups chunk (C6); Live updates add the Demo's own event bus while Demo mode is on (HX-1);
+keyboard focus survives Refresh, Copy diagnostics and Try again (HX-2); the Explains (HX-3);
+the trend label (HX-4); peak memory is never below the current figure (HX-5); the failure
+legend (HX-6); "No calls to a real provider" (HX-7); "Never polled" on a phone and one rate
+format (HX-8); the Details row reads Platform without the versions (HX-9); and "Ask about
+this" on Health leads with the Health page and the renamed "What each check means" section,
+pinned by the console map topic's `docs` (HX-10). HX-11 (a laptop Demo shows the Compose-only
+cache address as a problem) is a request to REL: `scripts/run-demo.sh` is not HEALTH's.
+
 ## Open at integration
 
 - `backend/tests/test_health_producer_contracts.py` skips with "producer merges at integration"
   until LOGS' `read_limiter` and HUNT's `daily_event_review` row exist; enable it on the merged
-  tree.
+  tree. On a tree with LOGS part 1 its three LOGS tests pass and the two HUNT tests skip.
+- `backend/tests/test_health_producers.py` runs before and after LOGS merges (its three
+  limiter fixture tests remove LOGS' row field and patch the merged check themselves); rerun
+  it on the merged tree.
 - The failing `daily_event_review` worker links to the Background group until HUNT's route id is
   final; add it to `WORKER_LINKS` and `HealthLink` in `engine/health_assess.py`.
 - Shared files in merge order: `AppShell.tsx` (the scope lines sit between the popover's help and

@@ -217,7 +217,35 @@ def test_the_read_limiter_row_field_in_logs_exact_shape(monkeypatch: pytest.Monk
         assert check["severity"] == "note" and check["args"] == {"count": 1}
 
 
-def test_without_the_limiter_the_reads_read_not_metered() -> None:
+def _rows_without_the_field(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The source rows as a build without LOGS' row field gives them. Once LOGS merges,
+    its ``enrich_health_rows`` adds a ``read_limiter`` field to every row (zero counts
+    included), which would win over the snapshot path these tests read; stripping it
+    keeps them meaningful on either side of the merge."""
+    from app.engine import source_insights
+
+    real = source_insights.enrich_health_rows
+
+    async def without(state: Any, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        out = await real(state, rows)
+        for row in out:
+            row.pop("read_limiter", None)
+        return out
+
+    monkeypatch.setattr(source_insights, "enrich_health_rows", without)
+
+
+def _limiter_not_merged(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A build without LOGS' limiter: Health reads whether it merged through
+    ``runtime_health._limiter_merged`` (``AppState.source_read_limiter`` exists), and
+    the state's own start-up reads that property once LOGS merges, so the seam is
+    patched rather than the property removed."""
+    monkeypatch.setattr(rh, "_limiter_merged", lambda _state: False)
+
+
+def test_without_the_limiter_the_reads_read_not_metered(monkeypatch: pytest.MonkeyPatch) -> None:
+    _rows_without_the_field(monkeypatch)
+    _limiter_not_merged(monkeypatch)
     with TestClient(_app()) as c:
         _configure(c, _siem())
         body = _read(c)
@@ -239,6 +267,7 @@ class _FakeLimiter:
 
 
 def test_the_limiter_snapshot_entry_when_the_rows_carry_no_field(monkeypatch: pytest.MonkeyPatch) -> None:
+    _rows_without_the_field(monkeypatch)
     monkeypatch.setattr(AppState, "source_read_limiter", property(lambda self: _FakeLimiter()), raising=False)
     with TestClient(_app()) as c:
         _configure(c, _siem())
@@ -253,6 +282,7 @@ def test_a_merged_limiter_with_no_counts_is_an_unknown(monkeypatch: pytest.Monke
         def snapshot(self) -> list:
             return []
 
+    _rows_without_the_field(monkeypatch)
     monkeypatch.setattr(AppState, "source_read_limiter", property(lambda self: Empty()), raising=False)
     with TestClient(_app()) as c:
         _configure(c, _siem())

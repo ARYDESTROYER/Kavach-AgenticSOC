@@ -9,11 +9,13 @@
  * A withheld group is not drawn; one line after the last group names what the viewer's
  * role does not see. A verdict change is announced once, politely (HEALTH-D22).
  *
- * Lazy: the Settings chunk carries only the wrapper (`pages/settings/health.tsx`).
+ * Lazy: the Settings chunk carries only the wrapper (`pages/settings/health.tsx`), and the
+ * eight groups are a second chunk (`HealthGroups`, SPEC 9.4) this section starts loading
+ * when it mounts, in parallel with the first read. The figures show once both have
+ * arrived, so the page never fills in two steps.
  */
 import * as React from 'react';
 
-import { cn } from '@/lib/cn';
 import { usePermission } from '@/soc/pages/PageAccess';
 import { useTimeFormat } from '@/soc/appearance';
 import { DemoNotice } from '@/soc/components/DemoNotice';
@@ -30,15 +32,39 @@ import { focusGroup, prefersReducedMotion } from './parts';
 import { StatusPanel } from './StatusPanel';
 import { SubsystemStrip } from './SubsystemStrip';
 import { useRuntimeHealth } from './useRuntimeHealth';
-import { AiGroup } from './groups/AiGroup';
-import { ApplicationGroup } from './groups/ApplicationGroup';
-import { AuditGroup } from './groups/AuditGroup';
-import { BackgroundGroup } from './groups/BackgroundGroup';
-import { CachesGroup } from './groups/CachesGroup';
-import { RealtimeGroup } from './groups/RealtimeGroup';
-import { SourcesGroup } from './groups/SourcesGroup';
-import { StoreGroup } from './groups/StoreGroup';
 import type { GroupProps } from './groups/shared';
+
+type GroupsComponent = React.ComponentType<GroupProps>;
+
+/** The groups chunk, kept once loaded (a later visit renders at once). */
+let loadedGroups: GroupsComponent | null = null;
+
+/** Load the groups chunk; `null` when it could not load (the page says so). */
+function loadGroups(): Promise<GroupsComponent | null> {
+  return import('./HealthGroups').then(
+    (m) => {
+      loadedGroups = m.default;
+      return m.default;
+    },
+    () => null,
+  );
+}
+
+/** The groups chunk: `undefined` while it loads, `null` if it failed. */
+function useGroups(): GroupsComponent | null | undefined {
+  const [groups, setGroups] = React.useState<GroupsComponent | null | undefined>(() => loadedGroups ?? undefined);
+  React.useEffect(() => {
+    if (groups !== undefined) return;
+    let live = true;
+    void loadGroups().then((g) => {
+      if (live) setGroups(() => g);
+    });
+    return () => {
+      live = false;
+    };
+  }, [groups]);
+  return groups;
+}
 
 /** Where the trend window choice is kept (a per-viewer convenience; Hour when unreadable). */
 export const TREND_WINDOW_KEY = 'soc.health.trend-window';
@@ -98,8 +124,10 @@ export default function HealthSection() {
   const hasPermission = usePermission();
   const [trendWindow, setTrendWindow] = React.useState<TrendWindowName>(readWindow);
   const state = useRuntimeHealth({ window: trendWindow });
+  const Groups = useGroups();
   const plannedUpdate = plannedUpdateNow();
-  const { data } = state;
+  // The figures show once the read and the groups chunk have both arrived.
+  const data = Groups === undefined ? null : state.data;
 
   // A deep link to a group scrolls there and moves focus once the figures are on screen.
   const anchoredRef = React.useRef(false);
@@ -108,6 +136,19 @@ export default function HealthSection() {
     anchoredRef.current = true;
     const section = anchorSection();
     if (section) window.requestAnimationFrame(() => focusGroup(section, prefersReducedMotion()));
+  }, [data]);
+
+  // A "Try again" on the error page leaves the page once its read succeeds: a keyboard user
+  // who pressed it continues from Refresh, never from the top of the page.
+  const retriedRef = React.useRef(false);
+  const sectionRef = React.useRef<HTMLDivElement | null>(null);
+  React.useEffect(() => {
+    if (!data || !retriedRef.current) return;
+    retriedRef.current = false;
+    const active = document.activeElement;
+    if (!active || active === document.body || !active.isConnected) {
+      sectionRef.current?.querySelector<HTMLButtonElement>('[data-health-refresh]')?.focus();
+    }
   }, [data]);
 
   const onWindowChange = (next: TrendWindowName) => {
@@ -136,9 +177,9 @@ export default function HealthSection() {
 
   if (!data) {
     return (
-      <div className="space-y-3" data-testid="health-section">
+      <div className="space-y-3" data-testid="health-section" ref={sectionRef}>
         {toolbar}
-        {state.error ? (
+        {state.error && !state.data ? (
           <div className="min-h-[36rem]">
             <EmptyState
               state="error"
@@ -151,7 +192,19 @@ export default function HealthSection() {
                     : HEALTH_COPY.readFailedNetwork
               }
               action={
-                <Button type="button" variant="outline" size="sm" onClick={state.refresh} disabled={state.manualRefreshing}>
+                // Busy stays focusable: disabling the focused button would drop the keyboard.
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-disabled={state.manualRefreshing || undefined}
+                  aria-busy={state.manualRefreshing || undefined}
+                  onClick={() => {
+                    if (state.manualRefreshing) return;
+                    retriedRef.current = true;
+                    state.refresh();
+                  }}
+                >
                   {HEALTH_COPY.tryAgain}
                 </Button>
               }
@@ -174,7 +227,7 @@ export default function HealthSection() {
   const restricted = data.restricted;
 
   return (
-    <div className="space-y-10" data-testid="health-section">
+    <div className="space-y-10" data-testid="health-section" ref={sectionRef}>
       <div className="space-y-3">
         {toolbar}
         {data.demo_active ? <DemoNotice data-testid="health-demo">{HEALTH_COPY.demoNotice}</DemoNotice> : null}
@@ -187,18 +240,11 @@ export default function HealthSection() {
         />
       </div>
       <SubsystemStrip health={data} t={t} />
-      <div className="@container/health">
-        <div className={cn('grid grid-cols-1 gap-10 @[75rem]/health:grid-cols-2 @[75rem]/health:gap-x-8')}>
-          <ApplicationGroup {...groupProps} />
-          <StoreGroup {...groupProps} />
-          <SourcesGroup {...groupProps} />
-          <AiGroup {...groupProps} />
-          <BackgroundGroup {...groupProps} />
-          <RealtimeGroup {...groupProps} />
-          <CachesGroup {...groupProps} />
-          {data.audit ? <AuditGroup {...groupProps} audit={data.audit} /> : null}
-        </div>
-      </div>
+      {Groups ? (
+        <Groups {...groupProps} />
+      ) : (
+        <EmptyState state="error" title={HEALTH_COPY.groupsFailedTitle} description={HEALTH_COPY.groupsFailedBody} />
+      )}
       {restricted.length ? (
         <p className="text-sm text-muted-foreground" data-testid="health-restricted">
           {HEALTH_COPY.hiddenForRole}: {restricted.map((r) => RESTRICTION_WORDS[r]).join(', ')}.

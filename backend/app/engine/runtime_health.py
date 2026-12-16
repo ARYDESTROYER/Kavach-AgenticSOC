@@ -291,9 +291,15 @@ class MinuteCounters:
 
 
 def window_minutes(wanted: int) -> int:
-    """``wanted`` minutes, or the minutes since this process started when fewer."""
-    up = uptime_seconds()
-    return max(1, min(int(wanted), int(math.ceil(up / 60)) if up else 1))
+    """``wanted`` minutes, or, while this process is younger than that, every one-minute
+    bucket from the one it started in to the current one, both included. The rings key
+    their buckets on the same monotonic minute, so a note made in the start-up minute
+    is counted until it ages out of ``wanted`` (a partial first minute is one bucket
+    more than the whole minutes of uptime)."""
+    mark_started()
+    now_bucket = int(_mono() // 60)
+    start_bucket = int(float(PROCESS.started_mono or 0.0) // 60)
+    return max(1, min(int(wanted), now_bucket - start_bucket + 1))
 
 
 # --------------------------------------------------------------------------- #
@@ -781,15 +787,27 @@ class ProcessProbe:
         pages = _int_or_none(parts[1])
         return pages * self._page if pages is not None else None
 
-    def peak_rss_bytes(self) -> int | None:
+    def peak_rss_bytes(self, rss: int | None = None) -> int | None:
+        """The process's highest resident memory, never below ``rss`` (the current
+        figure, read here when not given): Linux updates ``ru_maxrss`` lazily, so it can
+        lag the resident pages ``statm`` reads, and a peak below the current figure
+        reads wrong."""
         try:
             usage = self._getrusage()
-            if usage is None:
-                return None
-            peak = int(usage.ru_maxrss)
-            return peak if self._platform == "darwin" else peak * 1024
+            peak = None
+            if usage is not None:
+                raw = int(usage.ru_maxrss)
+                peak = raw if self._platform == "darwin" else raw * 1024
         except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
+            peak = None
+        if rss is None:
+            try:
+                rss = self.rss_bytes()
+            except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
+                rss = None
+        if peak is None:
             return None
+        return max(peak, rss) if rss is not None else peak
 
     def cpu_sample(self) -> float | None:
         """Processor percent of one core since the previous sample (kept, the last 6)."""
@@ -1001,6 +1019,9 @@ class _Cached:
     read_mono: float = -_INF
     reason: str = ""
     task: asyncio.Task | None = None
+    #: The Demo run the value belongs to (the Demo keys are one slot each, so the
+    #: cache stays bounded however many Demo runs this process sees).
+    tag: str | None = None
 
 
 class HealthHub:
@@ -1018,9 +1039,6 @@ class HealthHub:
         self._probe_task: asyncio.Task | None = None
         # Route-only state (no sampler): the dwell and "since" bookkeeping.
         self.assess_state: Any = None
-        # The route's snapshot cache (health SPEC 5.5, single flight).
-        self.snapshots: dict[str, tuple[float, Any]] = {}
-        self.building: dict[str, asyncio.Future] = {}
 
     def record_probe(self, result: Any) -> None:
         self.probes.append(result)
@@ -1029,12 +1047,16 @@ class HealthHub:
 
     async def cached(
         self, name: str, ttl: float, factory: Callable[[], Any], *, timeout: float = SUB_READ_TIMEOUT_S,
-        refresh: bool = True,
+        refresh: bool = True, tag: str | None = None,
     ) -> _Cached:
         """The value of ``factory()`` read at most every ``ttl`` seconds (one read at a
         time, each bounded by ``timeout``). ``refresh=False`` returns the last value
-        without reading again once one exists (the sampler between its 60 s reads)."""
-        entry = self.cache.setdefault(name, _Cached())
+        without reading again once one exists (the sampler between its 60 s reads). A
+        ``tag`` other than the stored one (a new Demo run) starts the slot afresh; a
+        read still running for the old tag writes only the replaced entry."""
+        entry = self.cache.get(name)
+        if entry is None or entry.tag != tag:
+            entry = self.cache[name] = _Cached(tag=tag)
         now = _mono()
         if entry.read_mono > -_INF and (not refresh or now - entry.read_mono < ttl):
             return entry
@@ -1213,8 +1235,8 @@ def _task_alive(task: Any) -> bool:
 
 # The reads that need I/O, each bounded and cached in the hub (health SPEC 5.5 step 2).
 # ``collect`` starts every one it needs at once, so the slowest bounds the whole read.
-def _read_defs(state: Any, *, with_rows: bool, demo: bool) -> dict[str, tuple[float, Callable[[], Any], float]]:
-    """``{cache key: (ttl, factory, timeout)}`` for this read."""
+def _read_defs(state: Any, *, with_rows: bool, demo: bool) -> dict[str, tuple[Any, ...]]:
+    """``{cache key: (ttl, factory, timeout, demo tag)}`` for this read."""
     from ..api.routes_models import _budget_gate, _events_share_reached_at
     from ..llm.readiness import ai_runtime_status_for
 
@@ -1244,15 +1266,24 @@ def _read_defs(state: Any, *, with_rows: bool, demo: bool) -> dict[str, tuple[fl
     }
     if with_rows:
         defs[_rows_key(state, demo)] = (ROWS_TTL_S, _rows_factory(state, demo), SUB_READ_TIMEOUT_S)
-    return defs
+    return {key: (*value, _demo_tag(state, key)) for key, value in defs.items()}  # type: ignore[misc]
 
 
 def _readiness_key(state: Any) -> str:
-    return f"readiness:{getattr(state, 'demo_run_id', None) or 'real'}"
+    """One slot for the real stack and one for the Demo (the run id is the slot's tag,
+    so the cache never grows with Demo runs, health SPEC 5.2)."""
+    return "readiness:demo" if getattr(state, "demo_run_id", None) else "readiness:real"
 
 
 def _rows_key(state: Any, demo: bool) -> str:
-    return f"rows:{getattr(state, 'demo_run_id', None)}" if demo else "rows:real"
+    return "rows:demo" if demo else "rows:real"
+
+
+def _demo_tag(state: Any, key: str) -> str | None:
+    """The Demo run a Demo slot's value must belong to (``None`` for the real slots)."""
+    if not key.endswith(":demo"):
+        return None
+    return str(getattr(state, "demo_run_id", None) or "")
 
 
 def _rows_factory(state: Any, demo: bool) -> Callable[[], Any]:
@@ -1270,10 +1301,10 @@ def _rows_factory(state: Any, demo: bool) -> Callable[[], Any]:
     return build
 
 
-async def _read(hub: HealthHub, defs: dict[str, tuple[float, Callable[[], Any], float]], key: str, *,
+async def _read(hub: HealthHub, defs: dict[str, tuple[Any, ...]], key: str, *,
                 refresh: bool) -> _Cached:
-    ttl, factory, timeout = defs[key]
-    return await hub.cached(key, ttl, factory, timeout=timeout, refresh=refresh)
+    ttl, factory, timeout, *tag = defs[key]
+    return await hub.cached(key, ttl, factory, timeout=timeout, refresh=refresh, tag=tag[0] if tag else None)
 
 
 def fail_open(read: Callable[[], Any], default: Any, failed: set[str], name: str) -> Any:
@@ -1315,7 +1346,8 @@ def _application_block(state: Any, hub: HealthHub, *, sample_cpu: bool, unknowns
         unknowns.append(unknown("process.memory_limit", "failed" if "limits" in failed else "platform"))
     limit = limits.get("limit_bytes")
     memory = ProcessMemory(
-        rss_bytes=rss, peak_rss_bytes=fail_open(probe.peak_rss_bytes, None, failed, "peak"), limit_bytes=limit,
+        rss_bytes=rss, peak_rss_bytes=fail_open(lambda: probe.peak_rss_bytes(rss), None, failed, "peak"),
+        limit_bytes=limit,
         limit_source=limits.get("limit_source") or "none",
         used_fraction=round(rss / limit, 4) if rss is not None and limit else None,
         cgroup_usage_bytes=limits.get("usage_bytes"),
@@ -1999,19 +2031,40 @@ async def _background_block(state: Any, hub: HealthHub, *, refresh: bool, demo: 
                            notifications=notifications)
 
 
+def _bus_stats(bus: Any) -> dict[str, int]:
+    if hasattr(bus, "stats"):
+        return dict(bus.stats())
+    return {"subscribers": int(getattr(bus, "subscriber_count", 0) or 0),
+            "heartbeat_seconds": int(getattr(bus, "heartbeat_seconds", 15) or 15)}
+
+
 def _realtime_block(state: Any) -> Any:
+    """This process's live updates. While Demo mode is on, ``GET /api/events`` subscribes
+    browsers to the Demo's own bus (``state.event_bus``), so the figures add up both
+    transports: a browser is on one of them, and both are this process (health SPEC
+    4.9). The cap and the heartbeat are the active transport's."""
     from ..models_health import RealtimeBlock
     from ..realtime import get_event_bus
 
-    bus = get_event_bus()
-    stats = bus.stats() if hasattr(bus, "stats") else {}
+    real = get_event_bus()
+    try:
+        active = getattr(state, "event_bus", None) or real
+    except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
+        active = real
+    buses = [real] if active is real else [real, active]
+    stats = [_bus_stats(bus) for bus in buses]
+    lead = stats[-1]
+
+    def total(name: str) -> int:
+        return sum(int(st.get(name, 0) or 0) for st in stats)
+
     enabled = bool(getattr(getattr(state.prefs, "realtime", None), "enabled", True))
     return RealtimeBlock(
-        enabled=enabled, subscribers=int(stats.get("subscribers", bus.subscriber_count)),
-        max_subscribers=int(stats.get("max_subscribers", 1024)),
-        published_15m=int(stats.get("published_15m", 0)), dropped_15m=int(stats.get("dropped_15m", 0)),
-        evicted_15m=int(stats.get("evicted_15m", 0)), history_topics=int(stats.get("history_topics", 0)),
-        heartbeat_seconds=int(stats.get("heartbeat_seconds", bus.heartbeat_seconds)),
+        enabled=enabled, subscribers=total("subscribers"),
+        max_subscribers=int(lead.get("max_subscribers", 1024)),
+        published_15m=total("published_15m"), dropped_15m=total("dropped_15m"),
+        evicted_15m=total("evicted_15m"), history_topics=total("history_topics"),
+        heartbeat_seconds=int(lead.get("heartbeat_seconds", 15)),
     )
 
 

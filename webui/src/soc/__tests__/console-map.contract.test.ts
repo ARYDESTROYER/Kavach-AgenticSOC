@@ -293,6 +293,15 @@ const SETTINGS_QUESTION_OVERRIDES: Record<string, string> = {
   health: 'What does Settings › Organization › Health show, and what does each check mean?',
 };
 
+/**
+ * Help Center sections a Settings topic's "Ask about this" leads with (pinned before the
+ * search results, as a KPI topic's glossary anchor is). Health's question asks what each
+ * check means, so its check list and its page section lead whatever the chat searches for.
+ */
+const SETTINGS_TOPIC_DOCS: Record<string, readonly string[]> = {
+  health: ['operations/health-backup/#what-each-check-means', 'operations/health-backup/#the-health-page'],
+};
+
 function settingsTopics(): Topic[] {
   const groupLabel = new Map(SECTION_GROUP_ORDER.map((g) => [g.id, g.label]));
   return SETTINGS_SECTIONS_META.map((s) => ({
@@ -302,7 +311,7 @@ function settingsTopics(): Topic[] {
     question:
       SETTINGS_QUESTION_OVERRIDES[s.id] ??
       `What does Settings › ${groupLabel.get(s.group) ?? s.group} › ${s.title} control, and who can change it?`,
-    docs: [],
+    docs: [...(SETTINGS_TOPIC_DOCS[s.id] ?? [])],
     console: `settings:${s.id}`,
   }));
 }
@@ -451,6 +460,7 @@ describe('console map contract (SPEC §5.4)', () => {
   it('curated overlays reference real ids', () => {
     const pages = new Set(expected.targets.filter((t) => t.kind === 'page').map((t) => t.page));
     expect(Object.keys(PAGE_KEYWORDS).filter((id) => !pages.has(id))).toEqual([]);
+    expect(Object.keys(SETTINGS_TOPIC_DOCS).filter((id) => !SETTINGS_SECTIONS_META.some((s) => s.id === id))).toEqual([]);
     const targetIds = new Set(expected.targets.map((t) => t.id));
     const topicIds = expected.topics.map((t) => t.id);
     expect(new Set(topicIds).size).toBe(topicIds.length);

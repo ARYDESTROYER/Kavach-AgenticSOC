@@ -6,6 +6,7 @@ import { SettingRow } from '@/soc/pages/settings/primitives';
 
 import { CACHE_FAMILY_WORDS } from '../copy';
 import { formatCount, formatMs, formatPercent } from '../format';
+import { explainCacheHits } from '../explain';
 import { linkTarget, sectionState } from '../health-view';
 import { HealthGroup, PageLink, RowValue } from '../parts';
 import type { GroupProps } from './shared';
@@ -29,9 +30,10 @@ export function CachesGroup({ health, can }: GroupProps) {
         : { text: `Cache server · answering${c.ping_ms !== null ? ` · ${formatMs(c.ping_ms)}` : ''}`, tone: 'neutral' as const };
 
   const families = c.families.filter((f) => f.reads > 0);
+  const hitText = `${formatPercent(c.hit_rate)} of ${formatCount(c.reads_15m)} ${c.reads_15m === 1 ? 'read' : 'reads'}`;
 
   return (
-    <HealthGroup section="caches" state={sectionState(health, 'caches')}>
+    <HealthGroup section="caches" state={sectionState(health, 'caches')} health={health}>
       <SettingRow
         variant="status"
         label="Cache"
@@ -43,11 +45,11 @@ export function CachesGroup({ health, can }: GroupProps) {
         label="Hit rate"
         help="Reads served from the cache, last 15 minutes."
         status={
-          <RowValue>
-            {c.reads_15m === 0 || c.hit_rate === null
-              ? 'No reads yet'
-              : `${formatPercent(c.hit_rate)} of ${formatCount(c.reads_15m)} ${c.reads_15m === 1 ? 'read' : 'reads'}`}
-          </RowValue>
+          c.reads_15m === 0 || c.hit_rate === null ? (
+            <RowValue>No reads yet</RowValue>
+          ) : (
+            <RowValue explanation={explainCacheHits(c, hitText)}>{hitText}</RowValue>
+          )
         }
       />
       <SettingRow

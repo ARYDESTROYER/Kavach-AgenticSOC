@@ -4,10 +4,13 @@
  * An inline SVG, 96 by 24 px (72 by 20 below 640 px), drawn as a line in `--chart-1` with a
  * dot on the last point, or as bars (calls, requests) with the failures stacked in
  * `--critical`. No axes, no fill, no animation. A `null` point is a gap (the line breaks).
- * After the SVG a muted "max {value}" label gives the shape a scale. The image is named in
- * words ("Memory, last hour: from 398 MB to 412 MB, highest 430 MB."). With fewer than three
- * points there is no SVG: "Collecting since {time}". In forced colours the marks are
- * `CanvasText`.
+ * After the SVG a muted "highest {value}, last hour" label gives the shape a scale in the
+ * value's own unit and names its window; the row's current reading counts towards that
+ * highest, so the label never reads below the figure beside it. The bar form's failure
+ * legend shows only when the window holds a failure, and a window of bars that are all zero
+ * says "None, last hour" instead of an empty chart. The image is named in words ("Memory,
+ * last hour: from 398 MB to 412 MB, highest 430 MB."). With fewer than three points there is
+ * no SVG: "Collecting since {time}". In forced colours the marks are `CanvasText`.
  */
 import * as React from 'react';
 
@@ -31,8 +34,10 @@ export interface HealthTrendProps {
   variant?: 'line' | 'bars';
   /** The failures' word in the bar form's name and legend ("Failed", "Server errors"). */
   failuresLabel?: string;
-  /** After the max value: the bar form's step ("/ 10 s"). */
+  /** After the highest value: the bar form's step ("per 10 s"). */
   maxSuffix?: string;
+  /** The row's current reading, in the drawn unit: it counts towards the highest value. */
+  current?: number | null;
   className?: string;
 }
 
@@ -88,10 +93,15 @@ export function HealthTrend({
   variant = 'line',
   failuresLabel = 'Failed',
   maxSuffix,
+  current,
   className,
 }: HealthTrendProps) {
   const series = points ?? [];
-  const s = stats(series);
+  const drawn = stats(series);
+  const s =
+    drawn && typeof current === 'number' && Number.isFinite(current) && current > drawn.max
+      ? { ...drawn, max: current }
+      : drawn;
   if (!s || s.count < 3) {
     return (
       <span className={cn('text-xs text-muted-foreground', className)} data-health-trend="collecting">
@@ -101,6 +111,17 @@ export function HealthTrend({
   }
   const windowText = windowWords(window);
   const failureMax = failures ? Math.max(0, ...failures.filter((v): v is number => typeof v === 'number')) : 0;
+  const highest = `highest ${format(s.max)}${maxSuffix ? ` ${maxSuffix}` : ''}, ${windowText}`;
+  if (variant === 'bars' && s.max <= 0) {
+    // Nothing happened in the window: no empty chart, no failure legend. The zero-width
+    // spacer keeps the chart's height, so the row does not move when a bar appears.
+    return (
+      <span className={cn('inline-flex items-center text-xs text-muted-foreground', className)} data-health-trend="none">
+        <span className="h-5 w-0 sm:h-6" aria-hidden="true" />
+        None, {windowText}
+      </span>
+    );
+  }
   const name =
     variant === 'bars' && failures
       ? `${label}, ${windowText}: from ${format(s.first)} to ${format(s.last)}, highest ${format(s.max)}; ${failuresLabel.toLowerCase()} up to ${format(failureMax)}.`
@@ -121,10 +142,9 @@ export function HealthTrend({
         )}
       </svg>
       <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground" aria-hidden="true">
-        max {format(s.max)}
-        {maxSuffix ? ` ${maxSuffix}` : null}
+        {highest}
       </span>
-      {variant === 'bars' && failures ? (
+      {variant === 'bars' && failures && failureMax > 0 ? (
         <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs text-muted-foreground" aria-hidden="true">
           <span className="size-2 shrink-0 rounded-sm bg-critical forced-colors:bg-[CanvasText]" />
           {failuresLabel}

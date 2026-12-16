@@ -7,8 +7,9 @@
 import { SettingRow } from '@/soc/pages/settings/primitives';
 import { TimeText } from '@/soc/components/TimeText';
 
-import { channelWord, providerStateWord } from '../copy';
+import { HEALTH_COPY, channelWord, providerStateWord } from '../copy';
 import { formatCount, formatMs, formatPercent, formatUsd } from '../format';
+import { explainModelCalls } from '../explain';
 import { sectionState } from '../health-view';
 import { HealthGroup, PageLink, RowValue } from '../parts';
 import { RowTrend, type GroupProps } from './shared';
@@ -18,7 +19,13 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
   const calls = ai.calls;
   const budget = ai.budget;
   const spend = budget?.spend ?? null;
-  const stepText = trends.window === 'day' ? '/ 5 min' : `/ ${trends.history?.step_seconds ?? 10} s`;
+  const stepText = trends.window === 'day' ? 'per 5 min' : `per ${trends.history?.step_seconds ?? 10} s`;
+  const callsText =
+    calls.calls === 0
+      ? 'No model calls in the last hour'
+      : `${calls.calls === 1 ? '1 call' : `${formatCount(calls.calls)} calls`} · ${formatCount(calls.errors)} failed${
+          calls.latency_p95_ms !== null ? ` · about ${formatMs(calls.latency_p95_ms)} p95` : ''
+        }`;
 
   const runtime = ai.runtime_ready
     ? health.demo_active
@@ -40,7 +47,7 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
         : 'Watching, not refusing';
 
   return (
-    <HealthGroup section="ai" state={sectionState(health, 'ai')}>
+    <HealthGroup section="ai" state={sectionState(health, 'ai')} health={health}>
       <SettingRow
         variant="status"
         label="Investigation runtime"
@@ -54,7 +61,8 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
           help="Consecutive failures per provider; three in a row is reported."
           status={
             ai.providers.length === 0 ? (
-              <RowValue>No provider calls yet</RowValue>
+              // The tracker counts calls to real providers only: the Demo's are simulated.
+              <RowValue>{health.demo_active ? HEALTH_COPY.noProviderCallsDemo : HEALTH_COPY.noProviderCalls}</RowValue>
             ) : (
               <span className="flex min-w-0 flex-col items-start gap-1 text-sm sm:items-end">
                 {ai.providers.map((p) => (
@@ -79,6 +87,7 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
         help="Calls recorded in the last hour, and how long they took."
         status={
           <RowValue
+            explanation={calls.calls === 0 ? null : explainModelCalls(calls, callsText)}
             trend={
               <RowTrend
                 trends={trends}
@@ -94,11 +103,7 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
               />
             }
           >
-            {calls.calls === 0
-              ? 'No model calls in the last hour'
-              : `${calls.calls === 1 ? '1 call' : `${formatCount(calls.calls)} calls`} · ${formatCount(calls.errors)} failed${
-                  calls.latency_p95_ms !== null ? ` · about ${formatMs(calls.latency_p95_ms)} p95` : ''
-                }`}
+            {callsText}
           </RowValue>
         }
       />

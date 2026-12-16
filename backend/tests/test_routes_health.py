@@ -134,6 +134,7 @@ EXPECTED_RESTRICTED = {
 def test_each_built_in_role_sees_what_section_4_4_says() -> None:
     assert set(EXPECTED_RESTRICTED) == set(ROLES)
     with TestClient(_app(auth=True)) as c:
+        _full_sampler(_state(c))
         for role in ROLES:
             if role != "super_admin":
                 _user(c, f"u_{role}", role)
@@ -154,6 +155,9 @@ def test_each_built_in_role_sees_what_section_4_4_says() -> None:
                           body["background"]["investigations"], body["background"]["workers"]):
                 assert field is not None, role
             assert body["ai"]["budget"]["spend"] is not None, role
+            # Every built-in role reads the running investigations, so its trend too.
+            series = c.get("/api/health/runtime", params={"history": "hour"}).json()["history"]["series"]
+            assert set(series) == set(rh.HOUR_RESPONSE), role
 
 
 # --------------------------------------------------------------------------- #
@@ -191,8 +195,17 @@ def _unfiltered_with_problems() -> RuntimeHealth:
                          audit=snap.audit)
 
 
+def _hour_history() -> Any:
+    from app.models_health import HealthHistory
+
+    return HealthHistory(window="hour", step_seconds=10, started_at="2026-12-16T09:00:00+00:00",
+                         end_at="2026-12-16T09:00:20+00:00",
+                         series={name: [1, 2, 3] for name in rh.HOUR_RESPONSE})
+
+
 def test_settings_read_only_withholds_every_restricted_figure() -> None:
     shared = _unfiltered_with_problems()
+    shared.history = _hour_history()
     held_ids = {c.id for c in shared.summary.checks}
     assert {"audit_failing", "worker_failing", "budget_reached", "events_share_reached",
             "investigations_waiting", "sources_failing", "provider_unauthenticated", "ai_not_ready"} <= held_ids
@@ -215,6 +228,15 @@ def test_settings_read_only_withholds_every_restricted_figure() -> None:
     assert checks["sources_failing"].args == {"count": 1} and checks["sources_failing"].withheld
     for note in ("budget_warning", "events_share_reached", "investigations_waiting"):
         assert note not in checks
+    # The trend follows the blocks: no running investigations without cases:read, and
+    # the other series keep their equal lengths.
+    assert "investigations_running" not in view.history.series
+    assert set(view.history.series) == set(rh.HOUR_RESPONSE) - {"investigations_running"}
+    assert {len(v) for v in view.history.series.values()} == {3}
+    # A worker's failure names no worker: not in its key, its link or its detail.
+    worker = checks["worker_failing"]
+    assert worker.key == "worker_failing:1" and worker.link == ha.anchor("background")
+    assert "threshold_tuner" not in worker.model_dump_json() and "tuning" not in worker.model_dump_json()
     # The verdict and the section states still say where the problems are.
     assert view.summary.verdict == "unhealthy"
     assert {s.id: s.state for s in view.summary.sections}["audit"] == "hidden"
@@ -223,8 +245,51 @@ def test_settings_read_only_withholds_every_restricted_figure() -> None:
         lowered = text.lower()
         for forbidden in ("hunter2", "db.internal", "postgresql://", "key was rejected", "12.34", "$",
                           "anthropic", "openai", "slots_in_use", "in_use", "writes_15m", "failed_15m",
-                          "daily_fraction", "today_usd"):
+                          "daily_fraction", "today_usd", "investigations_running", "threshold_tuner",
+                          "#/tuning"):
             assert forbidden.lower() not in lowered, forbidden
+
+
+def test_two_withheld_worker_failures_get_distinct_neutral_keys() -> None:
+    from app.models_health import WorkerRow
+
+    def two_workers(snap: Any, _step: int) -> None:
+        snap.background.workers = [
+            WorkerRow(id=wid, state="failing", cadence="nightly", last_attempt_at=snap.now.isoformat(),
+                      error="boom") for wid in ("threshold_tuner", "batch_jobs")]
+
+    checks, _st, snap = run(two_workers)
+    snap.unknowns = []
+    shared = RuntimeHealth(summary=ha.build_summary(snap, checks, ha.section_states(checks, [])),
+                           demo_active=False, application=snap.application, store=snap.store, sources=snap.sources,
+                           ai=snap.ai, background=snap.background, realtime=snap.realtime, caches=snap.caches,
+                           audit=snap.audit)
+    assert {c.key for c in shared.summary.checks if c.id == "worker_failing"} == {
+        "worker_failing:threshold_tuner", "worker_failing:batch_jobs"}
+    # Without automation:read, even a page the viewer may open (Jobs needs no grant)
+    # does not name the worker.
+    view = ha.filter_for_viewer(shared, _allows_only())
+    workers = [c for c in view.summary.checks if c.id == "worker_failing"]
+    assert [c.key for c in workers] == ["worker_failing:1", "worker_failing:2"]
+    assert {c.link for c in workers} == {ha.anchor("background")} and {c.detail for c in workers} == {""}
+    assert "batch" not in view.model_dump_json().lower()
+    # With the grant, the keys and the links name each worker.
+    full = ha.filter_for_viewer(shared, _allows_only(("automation", "read")))
+    assert {c.link for c in full.summary.checks if c.id == "worker_failing"} == {"#/tuning", "#/batchjobs"}
+
+
+def test_a_viewer_without_cases_read_gets_no_running_investigations_trend() -> None:
+    with TestClient(_app(auth=True, denies={"analyst_tier1": {"cases": ["read"]}})) as c:
+        _full_sampler(_state(c))
+        _user(c, "t1", "analyst_tier1")
+        _login(c, "t1", "t1-pass-12345")
+        for window in ("hour", "day"):
+            body = c.get("/api/health/runtime", params={"history": window}).json()
+            assert "investigations" in body["restricted"] and body["background"]["investigations"] is None
+            series = body["history"]["series"]
+            assert "investigations_running" not in series, window
+            assert len({len(v) for v in series.values()}) == 1, window
+            assert "investigations_running" not in json.dumps(body)
 
 
 def test_models_read_without_cost_view_gets_the_budget_without_spend() -> None:

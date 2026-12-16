@@ -44,6 +44,7 @@ export function CopyDiagnostics({ disabled, read = getHealthSupport, copy = copy
   );
 
   const run = async () => {
+    if (busy) return;
     setBusy(true);
     setFailed(false);
     setStatus('');
@@ -74,7 +75,10 @@ export function CopyDiagnostics({ disabled, read = getHealthSupport, copy = copy
           type="button"
           variant="outline"
           size="sm"
-          disabled={disabled || busy}
+          // Busy stays focusable (`aria-disabled`, a second press is ignored): disabling
+          // the focused button would drop a keyboard user to the top of the page.
+          disabled={disabled}
+          aria-disabled={busy || undefined}
           aria-busy={busy || undefined}
           onClick={() => void run()}
           className="w-full sm:w-auto"

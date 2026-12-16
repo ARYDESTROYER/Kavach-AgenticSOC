@@ -26,8 +26,8 @@ width; the table gives the median and the worst. The backend-only figures come f
 | Long tasks over 50 ms during 3 refreshes | 0 in 20 runs | 0 in 20 runs | 0 | yes |
 | axe violations, loaded, 1440 px and 390 px, both themes | 0 | 0 | 0 | yes |
 | Horizontal overflow at 360 px, both themes | 0 px | 0 px | 0 px | yes |
-| Health lazy chunk `HealthSection-*.js` (minified, uncompressed) | 72,275 B (22.8 kB gzip) | | under 60 KB | **no** |
-| Entry chunk, stamped build | 317,011 B (+389 B over 316,622 B) | | HEALTH's 400 B (DECISIONS) | yes |
+| Health lazy chunks (minified, uncompressed), after the review | `HealthSection-*.js` 51,244 B, `HealthGroups-*.js` 35,111 B | | each under 60 KB | yes |
+| Entry chunk, stamped build, after the review | 317,011 B (+389 B over 316,622 B) | | HEALTH's 400 B (DECISIONS) | yes |
 | Sampler tick, p95 of 360 ticks, part 1 | CPU 2.04 ms | | under 5 ms | yes |
 | Request middleware overhead, part 1 | 1.59 microseconds | | under 20 microseconds | yes |
 
@@ -47,9 +47,16 @@ width; the table gives the median and the worst. The backend-only figures come f
   frames), not to a Health refresh. The script now starts the refreshes 3 s after the verdict
   (`--settle`, recorded in its header); the live figures above use it, the seeded ones used 1 s.
 
-## Not met
+## The chunk budget, met after the review
 
-- **The Health chunk is 72,275 B against 60 KB.** All of it is Health's own code (source map
+The review (HEALTH-C6) asked for the split below. The eight groups are now their own lazy
+chunk, `HealthGroups-*.js`, which `HealthSection` starts loading when it mounts, in parallel
+with its first read, and the figures show once both have arrived (so nothing fills in two
+steps). `bundle-first-paint.test.ts` holds each Health chunk under 60,000 B and off the
+entry's static imports and preloads. The figures above include the review's Explain
+builders (`explain.ts`). The paragraph below is the part 2 record before the split.
+
+- **The Health chunk was 72,275 B against 60 KB.** All of it is Health's own code (source map
   attribution of the built chunk): `copy.ts` 15.5 KB (the 45 checks' title and detail builders,
   the 20 Not measured reasons and the closed word tables HEALTH-D26 requires the Console to hold),
   the eight groups 31 KB, `health-view.ts` 5.2 KB, the status panel 4.1 KB, the trend chart

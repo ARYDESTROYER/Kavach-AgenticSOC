@@ -207,7 +207,10 @@ async def runtime_health_read(
         sampler = runtime_health.sampler_for(state)
         if sampler is not None:
             try:
-                view.history = sampler.history(history, demo=shared.demo_active)
+                # The trend follows the blocks' grants (HEALTH-D9): a series whose
+                # block this viewer may not read is left out.
+                view.history = health_assess.filter_history(
+                    sampler.history(history, demo=shared.demo_active), view.restricted)
             except Exception as exc:  # noqa: BLE001 (trends are optional)
                 logger.debug("health history failed (%s)", type(exc).__name__)
     return JSONResponse(_body(view), headers={"Cache-Control": "no-store"})

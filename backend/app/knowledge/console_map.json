@@ -2907,7 +2907,10 @@
       "kind": "settings",
       "label": "Health",
       "question": "What does Settings › Organization › Health show, and what does each check mean?",
-      "docs": [],
+      "docs": [
+        "operations/health-backup/#what-each-check-means",
+        "operations/health-backup/#the-health-page"
+      ],
       "console": "settings:health"
     },
     {

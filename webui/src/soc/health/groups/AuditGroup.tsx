@@ -16,7 +16,7 @@ export function AuditGroup({ health, t, can, audit }: GroupProps & { audit: Audi
   const perm = pagePerm('audit');
   const canAudit = !perm || can(perm.resource, perm.action);
   return (
-    <HealthGroup section="audit" state={sectionState(health, 'audit')}>
+    <HealthGroup section="audit" state={sectionState(health, 'audit')} health={health}>
       <SettingRow
         variant="status"
         label="Rows saved"

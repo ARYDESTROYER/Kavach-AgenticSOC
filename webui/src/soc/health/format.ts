@@ -91,20 +91,17 @@ export function formatDuration(seconds: number | null | undefined): string {
   return h ? `${d} d ${h} h` : `${d} d`;
 }
 
+/** A per-minute figure without its unit, for a column headed "a minute": "0.4", "312", "0". */
+export function formatRateValue(perMinute: number | null | undefined): string {
+  if (!finite(perMinute)) return DASH;
+  const v = perMinute < 10 ? Math.round(perMinute * 10) / 10 : Math.round(perMinute);
+  return fmtNumber(v);
+}
+
 /** A per-minute rate: "0.4 a minute", "312 a minute". */
 export function formatRate(perMinute: number | null | undefined): string {
   if (!finite(perMinute)) return DASH;
-  const v = perMinute < 10 ? Math.round(perMinute * 10) / 10 : Math.round(perMinute);
-  return `${fmtNumber(v)} a minute`;
-}
-
-/** One decimal, grouped: "38.2", "0.0". */
-export function formatOneDecimal(value: number | null | undefined): string {
-  if (!finite(value)) return DASH;
-  return (Math.round(value * 10) / 10).toLocaleString('en-GB', {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
+  return `${formatRateValue(perMinute)} a minute`;
 }
 
 /** Dollars, as the Budget card shows them: "$3.12". */
