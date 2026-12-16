@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import importlib.util
+import inspect
 import json
 import re
 import shutil
@@ -335,6 +336,34 @@ def test_the_environment_allowlist_drops_keys_and_proxies() -> None:
                    "LANG": "C.UTF-8", "TZ": "UTC", "AUTH_ENABLED": "true"}
     caller.pop("PLAYWRIGHT_BROWSERS_PATH")
     assert "PLAYWRIGHT_BROWSERS_PATH" not in take.child_env(caller)
+
+
+def test_the_fresh_backend_has_no_cache_server(monkeypatch: pytest.MonkeyPatch) -> None:
+    """HEALTH HX-11 in the fresh scene: the backend's default cache address names the Compose
+    service ``redis``, which the scene does not run, so its Health figure (``health-degraded``)
+    would read a cache server that is not answering. The scene's backend gets an empty address,
+    whatever the caller has set, and the backend reads it as no cache server."""
+    from app.cache import Cache
+    from app.config import Secrets
+
+    caller = {"PATH": "/bin", "HOME": "/home/x", "REDIS_URL": "redis://cache.example.internal:6379/0",
+              "redis_url": "redis://cache.example.internal:6379/1", "TLSOC_REDIS_URL": "redis://cache.example.internal:6379/2"}
+    env = take.fresh_backend_env(caller, jwt="j" * 64, stamp={"TLSOC_VERSION": "0.2.1"}, stub_port=40001)
+    assert env["REDIS_URL"] == ""
+    assert not {key for key in env if key.lower().endswith("redis_url") and key != "REDIS_URL"}
+    assert {key: env[key] for key in ("AUTH_ENABLED", "AUTH_SEED_ADMIN", "AUTH_JWT_SECRET", "TLSOC_VERSION")} == {
+        "AUTH_ENABLED": "true", "AUTH_SEED_ADMIN": "false", "AUTH_JWT_SECRET": "j" * 64, "TLSOC_VERSION": "0.2.1"}
+    assert env["AGENTIC_SOC_SHOT_HOSTS"] == "elasticsearch:9200=172.18.0.4>127.0.0.1:40001"
+    # The scene starts its backend with exactly this environment.
+    assert "env=fresh_backend_env(os.environ" in inspect.getsource(take.Run.scene_fresh)
+
+    monkeypatch.delenv("redis_url", raising=False)
+    monkeypatch.setenv("REDIS_URL", env["REDIS_URL"])
+    secrets = Secrets(_env_file=None)
+    assert secrets.redis_url == ""
+    status = Cache(secrets.redis_url).status()
+    assert status["configured"] is False
+    assert status["backend"] == "memory"
 
 
 def test_the_preflight_refuses_a_backend_env_file(tmp_path: Path) -> None:

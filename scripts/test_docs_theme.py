@@ -20,20 +20,52 @@ DOCS_LINE = ".".join(
 class DocsThemeContractTests(unittest.TestCase):
     def test_help_center_preserves_the_established_shoo_visual_language(self) -> None:
         css = (ROOT / "docs/stylesheets/extra.css").read_text(encoding="utf-8")
-        override = (ROOT / "overrides/main.html").read_text(encoding="utf-8")
         config = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
 
         self.assertIn("Shoo-inspired documentation shell", css)
         self.assertIn("--tlsoc-accent: #ccff00", css)
         self.assertIn("--tlsoc-bg: #0a0a0a", css)
-        self.assertIn('"Space Mono"', css)
-        self.assertIn('"Unbounded"', css)
+        self.assertIn('--tlsoc-font-mono: "JetBrains Mono"', css)
+        self.assertIn('--tlsoc-font-display: "Inter Variable"', css)
         self.assertIn("body[data-md-color-scheme=\"slate\"]::before", css)
         self.assertIn("@keyframes tlsoc-marquee-scroll", css)
-        self.assertIn("fonts.googleapis.com", override)
-        self.assertIn("fonts.gstatic.com", override)
+        self.assertIn("font: false", config)
         self.assertEqual(2, len(re.findall(r"^\s+accent: lime$", config, re.MULTILINE)))
         self.assertNotRegex(config, r"^\s+accent: deep-purple$")
+
+    def test_help_center_fonts_are_the_consoles_self_hosted_faces(self) -> None:
+        """Round 20 (REL part 2a): the Help Center named Space Mono and Unbounded and
+        fetched them from a font host, so an offline or air-gapped install drew the
+        fallback fonts. It now ships the Console's own JetBrains Mono and Inter files
+        beside its stylesheet, with their licences, and names no font host anywhere."""
+        css = (ROOT / "docs/stylesheets/extra.css").read_text(encoding="utf-8")
+        override = (ROOT / "overrides/main.html").read_text(encoding="utf-8")
+        fonts = ROOT / "docs/stylesheets/fonts"
+
+        for retired in ("Space Mono", "Unbounded", "Space+Mono"):
+            self.assertNotIn(retired, css)
+            self.assertNotIn(retired, override)
+        for source in (css, override):
+            self.assertNotRegex(source, r"fonts\.(googleapis|gstatic)\.com")
+            self.assertNotRegex(source, r"url\(\s*[\"']?(https?:)?//")
+
+        families = set(re.findall(r'font-family:\s*"([^"]+)";', css))
+        self.assertEqual({"Inter Variable", "JetBrains Mono"}, families)
+        urls = re.findall(r'src:\s*url\("([^"]+)"\)', css)
+        self.assertEqual(9, len(urls))
+        for url in urls:
+            self.assertTrue(url.startswith("fonts/") and url.endswith(".woff2"), url)
+            self.assertTrue((fonts / url.removeprefix("fonts/")).is_file(), url)
+        shipped = sorted(path.name for path in fonts.glob("*.woff2"))
+        self.assertEqual(sorted(url.removeprefix("fonts/") for url in urls), shipped)
+        for licence in ("LICENSE-Inter.txt", "LICENSE-JetBrains-Mono.txt"):
+            self.assertIn("SIL Open Font License", (fonts / licence).read_text(encoding="utf-8"))
+        # Every font-family declaration names one of the two stacks, never a bare face.
+        for declaration in re.findall(r"^\s+font-family:\s*([^;]+);", css, re.MULTILINE):
+            if declaration.startswith('"'):
+                continue  # inside an @font-face rule
+            self.assertIn(declaration, ("var(--tlsoc-font-mono)", "var(--tlsoc-font-display)"))
+        self.assertIn("stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2", override)
 
     def test_the_channel_banner_has_no_long_dashes(self) -> None:
         override = (ROOT / "overrides/main.html").read_text(encoding="utf-8")
@@ -87,8 +119,13 @@ class DocsThemeContractTests(unittest.TestCase):
             self.assertLess(head_end, body_start)
             self.assertLess(bridge, palette_engine)
             self.assertIn('data-md-color-accent="lime"', index)
-            self.assertIn("fonts.googleapis.com", index)
-            self.assertIn("family=Space+Mono", index)
+            self.assertNotIn("fonts.googleapis.com", index)
+            self.assertNotIn("fonts.gstatic.com", index)
+            self.assertIn('href="stylesheets/fonts/jetbrains-mono-latin-400-normal.woff2"', index)
+            built_fonts = output / DOCS_LINE / "stylesheets" / "fonts"
+            for name in ("inter-latin-wght-normal.woff2", "jetbrains-mono-latin-400-normal.woff2",
+                         "LICENSE-Inter.txt", "LICENSE-JetBrains-Mono.txt"):
+                self.assertTrue((built_fonts / name).is_file(), name)
 
 
 if __name__ == "__main__":

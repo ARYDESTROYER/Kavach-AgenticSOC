@@ -64,12 +64,14 @@ small `sitecustomize` module (`hosts_shim/`) makes the backend resolve `elastics
 stand-in, so the Console shows the address an operator types, `https://elasticsearch:9200`,
 and Test connection runs every check for real. The backend runs under uvicorn `--loop asyncio`
 (uvloop resolves and connects without the functions the shim replaces), from an empty working
-folder, so it reads no `.env`. The scene walks: create the first administrator, the second
-factor offer, sign out and sign in, the four setup stages with the stepped Add a source flow
-(Connect, Test, Choose data, Review and save, the saved source), the empty Console after
-launch, then an account enrolled in two-factor sign-in through the API (`totp.py` computes its
-codes) for the Enter your code step. Before the AI runtime capture it checks that no provider
-key reads configured.
+folder, so it reads no `.env`. It runs with no cache server (`REDIS_URL` set empty), as
+`scripts/run-demo.sh` does: the backend's default cache address names the Compose service the
+scene does not run, so Health would otherwise read a cache server that is not answering. The
+scene walks: create the first administrator, the second factor offer, sign out and sign in,
+the four setup stages with the stepped Add a source flow (Connect, Test, Choose data, Review
+and save, the saved source), the empty Console after launch, then an account enrolled in
+two-factor sign-in through the API (`totp.py` computes its codes) for the Enter your code
+step. Before the AI runtime capture it checks that no provider key reads configured.
 
 **Demo** starts `scripts/run-demo.sh` with `DEMO_MODE=seeded`, signs in with the Demo account
 and visits each page a target needs, setting the theme through the personal preferences.

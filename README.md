@@ -673,7 +673,8 @@ at `/usr/share/doc/agentic-soc/LICENSE` and the label
 Some bundled material keeps its own license:
 
 - The Console bundles the Inter and JetBrains Mono fonts (`@fontsource-variable/inter`,
-  `@fontsource/jetbrains-mono`) under the SIL Open Font License 1.1.
+  `@fontsource/jetbrains-mono`) under the SIL Open Font License 1.1. The Help Center ships
+  copies of the same files in `docs/stylesheets/fonts/`, beside their licence texts.
 - `backend/app/agents/chat_role_lookalikes.py` holds data derived from the Unicode
   `confusables.txt` of UTS #39. Unicode data is © Unicode, Inc. and used under the
   [Unicode License](https://www.unicode.org/terms_of_use.html).
