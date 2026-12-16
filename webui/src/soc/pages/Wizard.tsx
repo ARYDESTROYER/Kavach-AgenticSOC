@@ -1325,8 +1325,10 @@ function SourcesStep({
         </div>
       ) : null}
 
+      {/* No rule of its own: the list is hidden while the flow is open, so the stage
+          heading's rule is the one above it (a second framed an empty band, REL 2a). */}
       {connectors.length && editorOpen ? (
-        <section className="border-t border-border pt-6" aria-label="Source editor">
+        <section aria-label="Source editor">
           <div className="mb-6">
             <p className="text-sm text-muted-foreground">{editing ? 'Edit source' : 'New source'}</p>
             <h2 className="mt-1 text-lg font-semibold text-foreground">
