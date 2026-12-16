@@ -13,6 +13,7 @@ the last 48 hours") and the report summary through the demo gateway.
 
 from __future__ import annotations
 
+import json
 import re
 from types import SimpleNamespace
 from typing import Any
@@ -335,8 +336,12 @@ async def test_report_leads_say_the_headline_and_name_the_case(demo_state) -> No
     # Round 14 FX3b2: a seeded case's Demo source keeps the case's own rows, so the hunt's
     # log search finds the anchor's sightings and the reading says what they mean.
     logs = next(s for s in _tool_steps(hunt) if s.tool == "search_logs")
-    # Round 20 (CHATUI review X6): counted in the noun of what matched (these sightings are alerts).
-    assert re.match(r"[1-9]\d* (?:alerts?|events?|records?) matched", logs.summary), logs.summary
+    # Round 20 (CHATUI review X6): counted in the noun of what matched. These sightings are all
+    # alerts, so they are called alerts: never events (review of the integration, F3).
+    assert re.match(r"[1-9]\d* alerts? matched", logs.summary), logs.summary
+    # F4: the report's advice names them alerts too, as its figure and its Findings table do.
+    report_text = json.dumps(hunt.blocks)
+    assert "Review the matching alerts" in report_text and "matching events" not in report_text
     assert f"scores {int(round(entity['risk']))}/100" in found and "It is still active in the logs" in found
     case = await _turn(demo_state, "Give me a report on case demo-00000539-0004", origin="user")
     # Round 13 A8: the case's display number leads, then what happened to which user;

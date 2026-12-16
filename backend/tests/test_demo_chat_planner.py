@@ -862,7 +862,7 @@ def test_reference_parser_keeps_excerpt_text_that_looks_like_facts_or_notes() ->
 # Review fixes: each test pins one reviewer finding.
 # --------------------------------------------------------------------------- #
 def _hunt_round(cases: int, sightings: int, *, verdict: str = "TRUE_POSITIVE",
-                lookup: bool = True) -> list[dict[str, Any]]:
+                lookup: bool = True, kinds: dict[str, int] | None = None) -> list[dict[str, Any]]:
     rows = [{"case_id": f"case-{i}", "title": "x", "verdict": verdict, "status": "new"} for i in range(cases)]
     calls = []
     if lookup:
@@ -874,7 +874,8 @@ def _hunt_round(cases: int, sightings: int, *, verdict: str = "TRUE_POSITIVE",
                           summary="Not looked up: private, reserved, loopback or link-local addresses are never "
                                   "sent to third parties"))
     calls.append(call("search_logs", {"window": "last 7d", "filters": {"ip": "203.0.113.7"}, "total": sightings,
-                                      "sources": [{"status": "ok"}]},
+                                      "sources": [{"status": "ok"}],
+                                      **({"record_kinds": kinds, "record_kinds_basis": "exact"} if kinds else {})},
                       artifacts=[art("a1", "table", {"columns": [], "rows": []})]))
     calls.append(call("search_cases", {"filters": {"entity": "203.0.113.7"}, "count": cases, "exact": True,
                                        "cases": rows}, artifacts=CASES_ARTS))
@@ -888,9 +889,11 @@ def _hunt_round(cases: int, sightings: int, *, verdict: str = "TRUE_POSITIVE",
     # The case count is already stated ("Cases with it as their entity: **3**"), so
     # the reading names it in words, never as the figure again.
     (3, 0, "It is quiet in the logs but tied to several cases, so treat them as one incident", "single case"),
-    (0, 4, "It is still active in the logs: review the matching events and check the hosts they touch.",
+    # Round 20 (review of the integration, F4): the advice names what matched, as the count does
+    # (these sightings declare no kind, so they are records).
+    (0, 4, "It is still active in the logs: review the matching records and check the hosts they touch.",
      "single case"),
-    (2, 4, "It is still active in the logs: review the matching events and check the hosts they touch, and read "
+    (2, 4, "It is still active in the logs: review the matching records and check the hosts they touch, and read "
            "them alongside the related cases.", "single case"),
 ])
 def test_hunt_conclusion_distinguishes_zero_one_and_many_cases(cases: int, sightings: int, expected: str,
@@ -1582,8 +1585,16 @@ def test_a_hunt_report_states_the_finding_once_and_leaves_the_advice_to_next_ste
     summary, steps = report(_hunt_round(2, 4))
     assert summary.endswith("4 log records matched it in the last 7d and 2 cases carry it as their entity, so it "
                             "is still active.")
-    assert steps.startswith("1. Review the matching events and check the hosts they touch, alongside the related "
+    # Round 20 (review of the integration, F4): the advice counts in the figure's noun beside it.
+    assert steps.startswith("1. Review the matching records and check the hosts they touch, alongside the related "
                             "cases.")
+    # Sightings that are all alerts are alerts in the figure and in the advice alike.
+    summary, steps = report(_hunt_round(2, 4, kinds={"alert": 4}))
+    assert summary.endswith("4 alerts matched it in the last 7d and 2 cases carry it as their entity, so it "
+                            "is still active.")
+    assert steps.startswith("1. Review the matching alerts and check the hosts they touch, alongside the related "
+                            "cases.")
+    assert "events" not in summary + steps
 
 
 def test_a_behaviour_hunt_report_leads_with_what_the_hunt_found() -> None:
