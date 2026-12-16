@@ -1,0 +1,670 @@
+/**
+ * A lead's actions (Round 20, HUNT SPEC 6.3): Promote (a case held for a person), Investigate
+ * (a case investigated now, shown only with `cases:reinvestigate`), the three grades and Mark
+ * benign (a suppression per method family, at the manage floor). Each write is one request;
+ * each dialog is a `ConfirmDialog`. In Demo mode every write is disabled with the Demo reason
+ * (the server refuses them too, `409 hunt_demo_readonly`). On a phone the actions sit in one
+ * overflow menu (`compact`).
+ *
+ * A promoted lead keeps its case: Promote and Investigate are gone and the state says "Promoted
+ * to case {n}" (the number is the operator's template, text). Mark benign stays for a lead that
+ * is not promoted.
+ */
+import * as React from "react";
+import { MoreHorizontal } from "lucide-react";
+import { toast } from "sonner";
+
+import {
+  addHuntSuppression,
+  gradeHuntLead,
+  investigateHuntLead,
+  promoteHuntLead,
+} from "@/lib/api-hunts";
+import { cn } from "@/lib/cn";
+import type {
+  HuntEntity,
+  HuntGrade,
+  HuntLeadRow,
+  HuntLeadState,
+  HuntMethodFamily,
+} from "@/lib/types-hunts";
+import { useOptionalAuth } from "@/soc/auth";
+import { ConfirmDialog } from "@/soc/components/ConfirmDialog";
+import { NumberField } from "@/soc/components/NumberField";
+import {
+  listPickableUsers,
+  type PickableUser,
+} from "@/soc/pages/CaseDetail.api";
+import { usePermission } from "@/soc/pages/PageAccess";
+import { useNavigateOptional } from "@/soc/router";
+import { Button } from "@/ui/button";
+import { Checkbox } from "@/ui/checkbox";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/ui/dropdown-menu";
+import { Input } from "@/ui/input";
+import { Label } from "@/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/ui/select";
+
+import { entityWords, writeErrorText } from "./parts";
+import {
+  DEMO_DISABLED_REASON,
+  FAMILY_WORDS,
+  GRADE_WORDS,
+  methodFamily,
+} from "./text";
+
+/** What the actions need of a lead (a report lead or a Leads row). */
+export interface LeadActionTarget {
+  lead_id: string;
+  entity: HuntEntity;
+  pair?: HuntEntity | null;
+  methods?: readonly string[];
+  state?: HuntLeadState;
+  grade?: HuntGrade | null;
+  case_id?: string | null;
+  case_number?: string | null;
+}
+
+/** A change a write made, for the caller to show at once (the frame follows). */
+export interface LeadPatch {
+  lead_id: string;
+  state?: HuntLeadState;
+  grade?: HuntGrade | null;
+  case_id?: string | null;
+  case_number?: string | null;
+  suppressed_until?: string | null;
+}
+
+export interface LeadActionsProps {
+  lead: LeadActionTarget;
+  demo: boolean;
+  /** The plan's default suppression length in days (30 by default). */
+  suppressionDays?: number;
+  onChanged?: (patch: LeadPatch) => void;
+  /** One overflow menu (the phone layout). */
+  compact?: boolean;
+  className?: string;
+}
+
+const ME = "__me__";
+
+/** The grants each action needs (HUNT SPEC 4.3, 4.5). */
+export function useLeadGrants() {
+  const can = usePermission();
+  return {
+    grade: can("hunts", "run"),
+    promote: can("hunts", "run") && can("cases", "write"),
+    investigate:
+      can("hunts", "run") &&
+      can("cases", "write") &&
+      can("cases", "reinvestigate"),
+    assignOthers: can("cases", "assign"),
+    suppress: can("hunts", "manage"),
+  };
+}
+
+export function LeadActions({
+  lead,
+  demo,
+  suppressionDays = 30,
+  onChanged,
+  compact = false,
+  className,
+}: LeadActionsProps) {
+  const grants = useLeadGrants();
+  const navigate = useNavigateOptional();
+  const auth = useOptionalAuth();
+  const [busy, setBusy] = React.useState<string | null>(null);
+  const [dialog, setDialog] = React.useState<
+    "promote" | "investigate" | "benign" | null
+  >(null);
+  const returnRef = React.useRef<HTMLButtonElement>(null);
+  const promoted = lead.state === "promoted";
+  const subject = entityWords(lead.entity, lead.pair);
+  const disabledReason = demo ? DEMO_DISABLED_REASON : undefined;
+
+  const grade = async (g: HuntGrade) => {
+    setBusy(`grade:${g}`);
+    try {
+      const row: HuntLeadRow = await gradeHuntLead(lead.lead_id, g);
+      onChanged?.({
+        lead_id: lead.lead_id,
+        state: row.state,
+        grade: row.grade ?? g,
+      });
+      toast.success(`Graded ${GRADE_WORDS[g]}.`);
+    } catch (e) {
+      toast.error(writeErrorText(e, "The grade could not be saved."));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const items: {
+    key: string;
+    label: string;
+    run: () => void;
+    show: boolean;
+  }[] = [
+    {
+      key: "promote",
+      label: "Promote",
+      run: () => setDialog("promote"),
+      show: grants.promote && !promoted,
+    },
+    {
+      key: "investigate",
+      label: "Investigate",
+      run: () => setDialog("investigate"),
+      show: grants.investigate && !promoted,
+    },
+    {
+      key: "benign",
+      label: "Mark benign",
+      run: () => setDialog("benign"),
+      show: grants.suppress && !promoted,
+    },
+  ];
+  const anyAction = grants.grade || items.some((i) => i.show);
+  if (!anyAction) return null;
+
+  const dialogs = (
+    <>
+      <PromoteDialog
+        open={dialog === "promote"}
+        onOpenChange={(o) => setDialog(o ? "promote" : null)}
+        lead={lead}
+        subject={subject}
+        canAssign={grants.assignOthers}
+        me={auth?.username ?? ""}
+        returnFocusRef={returnRef}
+        onDone={(caseId, caseNumber, policyMatched) => {
+          onChanged?.({
+            lead_id: lead.lead_id,
+            state: "promoted",
+            case_id: caseId,
+            case_number: caseNumber,
+          });
+          const opened = `Case ${caseNumber || caseId} opened.`;
+          const policy = policyMatched
+            ? " A declared-benign policy matches these events. The case stays open because you opened it."
+            : "";
+          toast.success(`${opened}${policy}`, {
+            action: {
+              label: "Open case",
+              onClick: () => navigate("case_manager", { caseId }),
+            },
+          });
+        }}
+      />
+      <InvestigateDialog
+        open={dialog === "investigate"}
+        onOpenChange={(o) => setDialog(o ? "investigate" : null)}
+        lead={lead}
+        subject={subject}
+        returnFocusRef={returnRef}
+        onDone={(caseId) => {
+          onChanged?.({
+            lead_id: lead.lead_id,
+            state: "promoted",
+            case_id: caseId,
+          });
+          toast.success(
+            "The investigation started. Follow the AI run on the case.",
+            {
+              action: {
+                label: "Open case",
+                onClick: () => navigate("case_manager", { caseId }),
+              },
+            },
+          );
+        }}
+      />
+      <BenignDialog
+        open={dialog === "benign"}
+        onOpenChange={(o) => setDialog(o ? "benign" : null)}
+        lead={lead}
+        defaultDays={suppressionDays}
+        returnFocusRef={returnRef}
+        onDone={(until) =>
+          onChanged?.({
+            lead_id: lead.lead_id,
+            state: "suppressed",
+            suppressed_until: until,
+          })
+        }
+      />
+    </>
+  );
+
+  if (compact) {
+    return (
+      <div className={className}>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              ref={returnRef}
+              type="button"
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              aria-label={`Actions for the lead on ${subject}`}
+            >
+              <MoreHorizontal className="size-4" aria-hidden />
+              Actions
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56">
+            {items
+              .filter((i) => i.show)
+              .map((i) => (
+                <DropdownMenuItem
+                  key={i.key}
+                  disabled={demo || busy !== null}
+                  onSelect={i.run}
+                >
+                  {i.label}
+                </DropdownMenuItem>
+              ))}
+            {grants.grade ? (
+              <>
+                {items.some((i) => i.show) ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+                  Grade
+                </DropdownMenuLabel>
+                {(Object.keys(GRADE_WORDS) as HuntGrade[]).map((g) => (
+                  <DropdownMenuItem
+                    key={g}
+                    disabled={demo || busy !== null}
+                    onSelect={() => void grade(g)}
+                  >
+                    {GRADE_WORDS[g]}
+                    {lead.grade === g ? (
+                      <span className="ml-auto text-xs text-muted-foreground">
+                        Current
+                      </span>
+                    ) : null}
+                  </DropdownMenuItem>
+                ))}
+              </>
+            ) : null}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {demo ? (
+          <p className="mt-1 text-xs text-muted-foreground">
+            {DEMO_DISABLED_REASON}
+          </p>
+        ) : null}
+        {dialogs}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={cn("flex flex-wrap items-center gap-2", className)}
+      data-testid="lead-actions"
+    >
+      {items
+        .filter((i) => i.show)
+        .map((i, n) => (
+          <Button
+            key={i.key}
+            ref={n === 0 ? returnRef : undefined}
+            type="button"
+            size="sm"
+            variant={i.key === "promote" ? "default" : "outline"}
+            disabled={demo || busy !== null}
+            title={disabledReason}
+            onClick={i.run}
+          >
+            {i.label}
+          </Button>
+        ))}
+      {grants.grade ? (
+        <div
+          role="group"
+          aria-label="Grade this lead"
+          className="inline-flex flex-wrap items-center gap-1"
+        >
+          <span className="mr-1 text-xs text-muted-foreground">Grade</span>
+          {(Object.keys(GRADE_WORDS) as HuntGrade[]).map((g) => (
+            <Button
+              key={g}
+              type="button"
+              size="sm"
+              variant={lead.grade === g ? "secondary" : "ghost"}
+              aria-pressed={lead.grade === g}
+              disabled={demo || busy !== null}
+              title={disabledReason}
+              onClick={() => void grade(g)}
+            >
+              {GRADE_WORDS[g]}
+            </Button>
+          ))}
+        </div>
+      ) : null}
+      {demo ? (
+        <p
+          className="basis-full text-xs text-muted-foreground"
+          data-testid="lead-actions-demo"
+        >
+          {DEMO_DISABLED_REASON}
+        </p>
+      ) : null}
+      {dialogs}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------------ dialogs -- */
+
+function PromoteDialog({
+  open,
+  onOpenChange,
+  lead,
+  subject,
+  canAssign,
+  me,
+  returnFocusRef,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  lead: LeadActionTarget;
+  subject: string;
+  canAssign: boolean;
+  me: string;
+  returnFocusRef: React.RefObject<HTMLElement | null>;
+  onDone: (
+    caseId: string,
+    caseNumber: string | null,
+    policyMatched: boolean,
+  ) => void;
+}) {
+  const [assignee, setAssignee] = React.useState(ME);
+  const [users, setUsers] = React.useState<PickableUser[]>([]);
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    setAssignee(ME);
+    setError(null);
+    if (canAssign)
+      void listPickableUsers().then((u) =>
+        setUsers(u.filter((x) => x.active !== false && x.username !== me)),
+      );
+  }, [open, canAssign, me]);
+  const who =
+    assignee === ME
+      ? "you"
+      : users.find((u) => u.username === assignee)?.display_name || assignee;
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Open a case for ${subject}?`}
+      description={`The case is held for ${who} and is never investigated or closed automatically.`}
+      confirmLabel="Open case"
+      busy={busy}
+      returnFocusRef={returnFocusRef}
+      onConfirm={async () => {
+        setBusy(true);
+        setError(null);
+        try {
+          const res = await promoteHuntLead(
+            lead.lead_id,
+            assignee === ME ? null : assignee,
+          );
+          onOpenChange(false);
+          onDone(
+            res.case_id,
+            res.case_number ?? null,
+            Boolean(res.policy_matched),
+          );
+        } catch (e) {
+          setError(writeErrorText(e, "The case could not be opened."));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="space-y-2">
+        <Label htmlFor="hunt-promote-assignee">Assignee</Label>
+        <Select value={assignee} onValueChange={setAssignee}>
+          <SelectTrigger id="hunt-promote-assignee" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ME}>Me</SelectItem>
+            {canAssign
+              ? users.map((u) => (
+                  <SelectItem key={u.username} value={u.username}>
+                    {u.display_name
+                      ? `${u.display_name} (${u.username})`
+                      : u.username}
+                  </SelectItem>
+                ))
+              : null}
+          </SelectContent>
+        </Select>
+        {!canAssign ? (
+          <p className="text-xs text-muted-foreground">
+            Holding a case for someone else needs the permission to assign
+            cases.
+          </p>
+        ) : null}
+        {error ? (
+          <p role="alert" className="text-sm text-critical-text">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </ConfirmDialog>
+  );
+}
+
+function InvestigateDialog({
+  open,
+  onOpenChange,
+  lead,
+  subject,
+  returnFocusRef,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  lead: LeadActionTarget;
+  subject: string;
+  returnFocusRef: React.RefObject<HTMLElement | null>;
+  onDone: (caseId: string) => void;
+}) {
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (open) setError(null);
+  }, [open]);
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Open a case for ${subject} and investigate it now?`}
+      description="The auto-close policy applies, as for any investigation a person starts."
+      confirmLabel="Investigate"
+      busy={busy}
+      returnFocusRef={returnFocusRef}
+      onConfirm={async () => {
+        setBusy(true);
+        setError(null);
+        try {
+          const res = await investigateHuntLead(lead.lead_id);
+          onOpenChange(false);
+          onDone(res.case_id);
+        } catch (e) {
+          setError(writeErrorText(e, "The investigation could not start."));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {error ? (
+        <p role="alert" className="text-sm text-critical-text">
+          {error}
+        </p>
+      ) : null}
+    </ConfirmDialog>
+  );
+}
+
+/** A reason may not hold `<` (the server refuses it) and is at most 120 characters. */
+export function reasonProblem(reason: string): string | null {
+  if (reason.length > 120) return "At most 120 characters.";
+  if (reason.includes("<")) return 'A reason cannot contain "<".';
+  return null;
+}
+
+function BenignDialog({
+  open,
+  onOpenChange,
+  lead,
+  defaultDays,
+  returnFocusRef,
+  onDone,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  lead: LeadActionTarget;
+  defaultDays: number;
+  returnFocusRef: React.RefObject<HTMLElement | null>;
+  onDone: (until: string | null) => void;
+}) {
+  const families = React.useMemo(
+    () =>
+      Array.from(
+        new Set((lead.methods ?? []).map(methodFamily)),
+      ) as HuntMethodFamily[],
+    [lead.methods],
+  );
+  const [chosen, setChosen] = React.useState<Set<HuntMethodFamily>>(
+    () => new Set(families),
+  );
+  const [days, setDays] = React.useState(defaultDays);
+  const [reason, setReason] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [error, setError] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!open) return;
+    setChosen(new Set(families));
+    setDays(defaultDays);
+    setReason("");
+    setError(null);
+  }, [open, families, defaultDays]);
+  const problem = reasonProblem(reason);
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Hide this lead from later reports for ${days} ${days === 1 ? "day" : "days"}?`}
+      description="Each method you choose stops reporting this lead until the suppression ends. You can remove a suppression on the Leads tab."
+      confirmLabel="Mark benign"
+      busy={busy}
+      returnFocusRef={returnFocusRef}
+      onConfirm={async () => {
+        if (problem || !chosen.size) {
+          setError(problem ?? "Choose at least one method.");
+          return;
+        }
+        setBusy(true);
+        setError(null);
+        let until: string | null = null;
+        try {
+          // One request per method family (HUNT-D: a suppression names one method).
+          for (const method of families.filter((f) => chosen.has(f))) {
+            const sup = await addHuntSuppression({
+              lead_id: lead.lead_id,
+              method,
+              days,
+              reason: reason.trim() || undefined,
+            });
+            if (!until || sup.expires_at > until) until = sup.expires_at;
+          }
+          onOpenChange(false);
+          onDone(until);
+          toast.success("The lead is hidden from later reports.");
+        } catch (e) {
+          setError(writeErrorText(e, "The suppression could not be saved."));
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <div className="space-y-4">
+        {families.length > 1 ? (
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium text-foreground">
+              Methods
+            </legend>
+            {families.map((f) => (
+              <label key={f} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={chosen.has(f)}
+                  onCheckedChange={(v) =>
+                    setChosen((prev) => {
+                      const next = new Set(prev);
+                      if (v === true) next.add(f);
+                      else next.delete(f);
+                      return next;
+                    })
+                  }
+                />
+                {FAMILY_WORDS[f]}
+              </label>
+            ))}
+          </fieldset>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Method: {families.map((f) => FAMILY_WORDS[f]).join(", ")}
+          </p>
+        )}
+        <NumberField
+          label="Days"
+          value={days}
+          min={1}
+          max={180}
+          onChange={(v) => setDays(v)}
+          unit="days"
+        />
+        <div className="space-y-1.5">
+          <Label htmlFor="hunt-benign-reason">Reason (optional)</Label>
+          <Input
+            id="hunt-benign-reason"
+            value={reason}
+            maxLength={120}
+            onChange={(e) => setReason(e.target.value)}
+            aria-invalid={problem ? true : undefined}
+          />
+          {problem ? (
+            <p className="text-xs text-critical-text">{problem}</p>
+          ) : null}
+        </div>
+        {error ? (
+          <p role="alert" className="text-sm text-critical-text">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </ConfirmDialog>
+  );
+}
