@@ -11,7 +11,11 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
-const h = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn(), get: vi.fn(() => new Promise(() => undefined)) }));
+const h = vi.hoisted(() => ({ start: vi.fn(), stop: vi.fn(), get: vi.fn(() => new Promise(() => undefined)), demo: { active: false } }));
+vi.mock('@/soc/demo', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/soc/demo')>();
+  return { ...actual, useDemo: () => ({ ...actual.useDemo(), active: h.demo.active }) };
+});
 vi.mock('@/lib/api-investigator-logs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-investigator-logs')>()),
   getInvestigatorLogsComparison: h.get,
@@ -25,13 +29,16 @@ import type { RunbookTrialView } from '@/lib/types-runbooks';
 import { TooltipProvider } from '@/ui/tooltip';
 
 import { AdvancedSection } from '../advanced';
-import { INVESTIGATOR_LOGS_CAPTION, InvestigatorLogsGroup, MODE_SWITCH_HELP, tokensHelp } from '../investigator-logs';
+import { DEMO_MODE_SWITCH_NOTE, INVESTIGATOR_LOGS_CAPTION, InvestigatorLogsGroup, MODE_SWITCH_HELP, tokensHelp } from '../investigator-logs';
 import {
   COMPARISON_READING_WORDS,
+  DEMO_COMPARISON_TEXT,
   InvestigatorLogsComparison,
   collectingText,
   comparisonState,
+  startBoundError,
 } from '../investigator-logs-comparison';
+import { comparisonText, explainComparisonReading } from '../investigator-logs-explain';
 import { SettingsSectionContext } from '../primitives';
 import { SETTING_ANCHORS, SETTINGS_SECTIONS_META } from '../settings-sections-meta';
 
@@ -40,7 +47,15 @@ expect.extend(toHaveNoViolations);
 afterEach(() => {
   h.start.mockReset();
   h.stop.mockReset();
+  h.demo.active = false;
 });
+
+/** Text without the Explain triggers' screen-reader suffix. */
+function seen(el: HTMLElement): string {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
 
 function prefs(over: Partial<Preferences> = {}): Preferences {
   return {
@@ -176,6 +191,22 @@ describe('Investigator log access group', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('says under the switch, in Demo mode, that investigations read all sources there (SPEC 5.13)', async () => {
+    h.demo.active = true;
+    const { container } = group(prefs());
+    const note = screen.getByTestId('investigator-logs-demo-note');
+    expect(note).toHaveTextContent(`Demo mode: ${DEMO_MODE_SWITCH_NOTE}`);
+    expect(note).toHaveTextContent('Investigations always read all sources here, so you can see how it works.');
+    // The switch still shows the real setting, which the note says Demo never changes.
+    expect(screen.getByRole('switch', { name: 'Read all log sources during investigations' })).not.toBeChecked();
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('draws no Demo note outside Demo mode', () => {
+    group(prefs());
+    expect(screen.queryByTestId('investigator-logs-demo-note')).toBeNull();
+  });
+
   it('shows a refused save at the field it names', () => {
     const p = prefs({ investigator_logs: { ...prefs().investigator_logs, mode: 'v2' } });
     group(p, 'Invalid settings: investigator_logs.max_tokens must be at least 1000 (received 10)');
@@ -222,7 +253,7 @@ describe('the comparison panel', () => {
     expect(comparisonState({ available: true, reason: null, view: null }).kind).toBe('not_started');
     expect(comparisonState({ available: false, reason: 'demo', view: null })).toEqual({
       kind: 'unavailable',
-      text: 'The comparison does not run in Demo mode.',
+      text: 'Not available in Demo mode: the comparison runs on your live cases.',
     });
     expect(comparisonState({ available: true, reason: null, view: trialView() }).kind).toBe('collecting');
     expect(comparisonState({ available: true, reason: null, view: trialView({}, 'complete') }).kind).toBe('complete');
@@ -230,6 +261,8 @@ describe('the comparison panel', () => {
     expect(ended).toMatchObject({ kind: 'ended', text: 'Ended: investigations now read all sources' });
     expect(collectingText(trialView())).toBe('Collecting: 37 of 100 classified pairs');
     expect(COMPARISON_READING_WORDS.trial_ahead).toBe('Reading all sources ahead');
+    // SPEC 5.13's sentence, after the Demo notice's own "Demo mode:".
+    expect(DEMO_COMPARISON_TEXT).toBe('Not available here, because the comparison runs on your live cases.');
   });
 
   it('offers Start when none ran, and starts with the three numbers', async () => {
@@ -278,20 +311,108 @@ describe('the comparison panel', () => {
 
   it('reads the reading word and the paired counts when complete', async () => {
     panel({ available: true, reason: null, view: trialView({}, 'complete') });
-    expect(await screen.findByTestId('comparison-reading')).toHaveTextContent('Reading all sources ahead');
+    expect(seen(await screen.findByTestId('comparison-reading'))).toBe('Reading all sources ahead');
     const figures = screen.getByTestId('comparison-figures');
-    expect(figures).toHaveTextContent('37 paired cases; the two disagreed on 7, of which 5 are classified.');
+    expect(seen(screen.getByTestId('comparison-paired'))).toBe('37 paired cases; the two disagreed on 7, of which 5 are classified.');
     expect(within(figures).getByRole('row', { name: /Reading all sources/ })).toHaveTextContent('35 of 40');
+  });
+
+  it('gives every figure an Explain, in the comparison\'s words', async () => {
+    const view = trialView({}, 'complete');
+    const { container } = panel({ available: true, reason: null, view });
+    await screen.findByTestId('comparison-reading');
+    const metrics = Array.from(container.querySelectorAll<HTMLElement>('[data-explain-trigger]')).map(
+      (el) => el.dataset.explainMetric,
+    );
+    expect(metrics).toEqual([
+      'trial_reading',
+      'investigator_logs_comparison_paired',
+      'trial_discordant',
+      'investigator_logs_comparison_classified',
+      'investigator_logs_comparison_right_calls_v2',
+      'investigator_logs_comparison_agreed_v2',
+      'trial_missed_threats_trial',
+      'investigator_logs_comparison_right_calls_v1',
+      'investigator_logs_comparison_agreed_v1',
+      'trial_missed_threats_normal',
+      'investigator_logs_comparison_people',
+    ]);
+    const reading = explainComparisonReading(view)!;
+    expect(reading.display).toBe('Reading all sources ahead');
+    const words = JSON.stringify(reading);
+    expect(words).not.toMatch(/Trial (ahead|behind|right)|normal investigation/);
+    expect(words).toContain('Original access right more often');
+    expect(comparisonText('A confirmed threat the trial would close')).toBe('A confirmed threat reading all sources would close');
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('says the comparison ended when investigations read all sources', async () => {
     panel({ available: false, reason: 'mode_is_v2', view: trialView({}, 'ended') });
     expect(await screen.findByTestId('comparison-ended')).toHaveTextContent('Ended: investigations now read all sources');
     expect(screen.queryByRole('button', { name: 'Start comparison' })).toBeNull();
+    // The ended line already says why: no second sentence.
+    expect(screen.queryByTestId('comparison-ended-why')).toBeNull();
+  });
+
+  it('offers no Start after a stopped comparison once investigations read all sources (review LOGS2-R4)', async () => {
+    const stopped = trialView({ trial: { ...trialView().trial!, phase: 'ended', end_reason: 'stopped' } }, 'ended');
+    panel({ available: false, reason: 'mode_is_v2', view: stopped });
+    expect(await screen.findByTestId('comparison-ended')).toHaveTextContent('Ended: the comparison was stopped');
+    expect(screen.getByTestId('comparison-ended-why')).toHaveTextContent('Investigations already read all sources, so there is nothing to compare.');
+    expect(screen.queryByRole('button', { name: 'Start comparison' })).toBeNull();
+  });
+
+  it('returns focus to the opener on Cancel and Escape, and to the new primary button after a start or stop', async () => {
+    h.start.mockResolvedValue({ available: true, reason: null, view: trialView() });
+    h.stop.mockResolvedValue({ available: true, reason: null, view: trialView({ trial: { ...trialView().trial!, phase: 'ended', end_reason: 'stopped' } }, 'ended') });
+    panel({ available: true, reason: null, view: null });
+    const opener = await screen.findByRole('button', { name: 'Start comparison' });
+    opener.focus();
+    fireEvent.click(opener);
+    const dialog = await screen.findByTestId('comparison-start-dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByTestId('comparison-start-dialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    fireEvent.click(opener);
+    fireEvent.keyDown(await screen.findByTestId('comparison-start-dialog'), { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+    fireEvent.click(opener);
+    fireEvent.click(within(await screen.findByTestId('comparison-start-dialog')).getByRole('button', { name: 'Start' }));
+    const stop = await screen.findByRole('button', { name: 'Stop comparison' });
+    await waitFor(() => expect(document.activeElement).toBe(stop));
+    fireEvent.click(stop);
+    const stopDialog = await screen.findByTestId('comparison-stop-dialog');
+    fireEvent.click(within(stopDialog).getByRole('button', { name: 'Stop comparison' }));
+    await screen.findByTestId('comparison-ended');
+    const again = await screen.findByRole('button', { name: 'Start comparison' });
+    await waitFor(() => expect(document.activeElement).toBe(again));
+  });
+
+  it('keeps a typed number as typed, says its bound and keeps Start off until it is in range (review LOGS2-X13)', async () => {
+    expect(startBoundError('target_pairs', 5)).toBe('At least 30');
+    expect(startBoundError('target_pairs', 2001)).toBe('At most 2,000');
+    expect(startBoundError('min_days', 14)).toBeNull();
+    expect(startBoundError('max_cases_per_day', 2.5)).toBe('A whole number');
+    panel({ available: true, reason: null, view: null });
+    fireEvent.click(await screen.findByRole('button', { name: 'Start comparison' }));
+    const dialog = await screen.findByTestId('comparison-start-dialog');
+    expect(within(dialog).getByText('Classified cases both investigations saw, 30 to 2,000.')).toBeInTheDocument();
+    const field = within(dialog).getByRole('spinbutton', { name: 'Target pairs' });
+    fireEvent.change(field, { target: { value: '5' } });
+    fireEvent.blur(field);
+    expect(field).toHaveValue('5');
+    expect(within(dialog).getByText('At least 30')).toBeInTheDocument();
+    const start = within(dialog).getByRole('button', { name: 'Start' });
+    expect(start).toBeDisabled();
+    fireEvent.click(start);
+    expect(h.start).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: '40' } });
+    fireEvent.blur(field);
+    expect(within(dialog).getByRole('button', { name: 'Start' })).toBeEnabled();
   });
 
   it.each([
-    ['demo', /Demo mode:.*does not run here/],
+    ['demo', /Demo mode:.*Not available here, because the comparison runs on your live cases/],
     ['trials_off', /Runbook trials are off/],
     ['mode_is_v2', /already read all sources/],
   ] as const)('says why it is unavailable: %s', async (reason, words) => {

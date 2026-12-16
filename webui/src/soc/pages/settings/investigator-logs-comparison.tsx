@@ -13,12 +13,15 @@
  * optional note), Complete (the reading, the paired counts and the People column, which is a
  * comparison, not a cause), Ended (investigations now read all sources, or stopped), and the
  * reasons it is unavailable (Demo Mode, trials off, already reading all sources, row-level
- * data scope). A refusal (409, 422 at its field, 503) is said in words. Nothing here is read
- * by the close or escalate decision (#3).
+ * data scope). A refusal (409, 422 at its field, 503) is said in words. Every figure has an
+ * Explain (`investigator-logs-explain`, the runbook trial's builders in the comparison's
+ * words). Closing a dialog returns focus to its opener, or after a start or stop to the new
+ * primary button. Nothing here is read by the close or escalate decision (#3).
  */
 import * as React from 'react';
 
 import { Callout } from '@/design-system';
+import { ExplainTrigger } from '@/design-system/explain';
 import {
   fieldErrors,
   getInvestigatorLogsComparison,
@@ -38,6 +41,16 @@ import { Label } from '@/ui/label';
 import { Progress } from '@/ui/progress';
 import { Textarea } from '@/ui/textarea';
 
+import {
+  explainComparisonClassified,
+  explainComparisonDiscordant,
+  explainComparisonMissed,
+  explainComparisonPaired,
+  explainComparisonPeople,
+  explainComparisonReading,
+  explainComparisonShare,
+} from './investigator-logs-explain';
+
 export const COMPARISON_TITLE = "Compare with your analysts' classifications";
 
 export const NOT_STARTED_HELP =
@@ -51,8 +64,11 @@ export const COMPARISON_READING_WORDS: Readonly<Record<RunbookTrialReading, stri
   not_enough_evidence: 'Not enough evidence yet',
 };
 
+/** The Demo sentence (SPEC 5.13), after the Demo notice's own "Demo mode:". */
+export const DEMO_COMPARISON_TEXT = 'Not available here, because the comparison runs on your live cases.';
+
 export const UNAVAILABLE_WORDS: Readonly<Record<string, string>> = {
-  demo: 'The comparison does not run in Demo mode.',
+  demo: 'Not available in Demo mode: the comparison runs on your live cases.',
   trials_off: 'Runbook trials are off, so the comparison cannot run. Turn them on in Settings, Integrations, Runbooks, Trials.',
   mode_is_v2: 'Investigations already read all sources, so there is nothing to compare.',
   scope: 'The comparison is not available while row-level data scope is on.',
@@ -77,6 +93,28 @@ export const START_BOUNDS = {
   min_days: { min: 1, max: 90, value: 14 },
   max_cases_per_day: { min: 1, max: 1000, value: 20 },
 } as const;
+
+type StartField = keyof typeof START_BOUNDS;
+
+/**
+ * The bound a start number breaks, in words ("At least 30", "At most 2,000", "A whole
+ * number"), or null when it is in range. The dialog says it under the field and keeps Start
+ * off until every number is in range, rather than changing a typed number silently.
+ */
+export function startBoundError(field: StartField, value: number | null | undefined): string | null {
+  const { min, max } = START_BOUNDS[field];
+  if (typeof value !== 'number' || !Number.isFinite(value)) return `Between ${min.toLocaleString('en-US')} and ${max.toLocaleString('en-US')}`;
+  if (!Number.isInteger(value)) return 'A whole number';
+  if (value < min) return `At least ${min.toLocaleString('en-US')}`;
+  if (value > max) return `At most ${max.toLocaleString('en-US')}`;
+  return null;
+}
+
+/** "30 to 2,000": a start number's range, said under its field. */
+function rangeWords(field: StartField): string {
+  const { min, max } = START_BOUNDS[field];
+  return `${min.toLocaleString('en-US')} to ${max.toLocaleString('en-US')}`;
+}
 
 /** A refusal in words: a known code's sentence, else the error's own message. */
 export function refusalText(error: unknown): string {
@@ -119,20 +157,34 @@ function shareText(share: RunbookTrialShare | null | undefined): string {
   return `${share.count.toLocaleString('en-US')} of ${share.of.toLocaleString('en-US')}`;
 }
 
-function ArmRow({ label, arm }: { label: string; arm: RunbookTrialArm | null }) {
+function ArmRow({ label, arm, allSources }: { label: string; arm: RunbookTrialArm | null; allSources: boolean }) {
   return (
     <tr className="border-t border-border/60">
       <th scope="row" className="py-1.5 pr-3 text-left font-medium text-foreground">
         {label}
       </th>
-      <td className="py-1.5 pr-3 tabular-nums">{shareText(arm?.right_calls)}</td>
-      <td className="py-1.5 pr-3 tabular-nums">{shareText(arm?.agreed_with_people)}</td>
-      <td className="py-1.5 tabular-nums">{arm ? arm.missed_threats.toLocaleString('en-US') : 'Not recorded'}</td>
+      <td className="py-1.5 pr-3 tabular-nums">
+        <ExplainTrigger explanation={arm?.right_calls ? explainComparisonShare(arm.right_calls, 'Right calls', allSources) : null}>
+          {shareText(arm?.right_calls)}
+        </ExplainTrigger>
+      </td>
+      <td className="py-1.5 pr-3 tabular-nums">
+        <ExplainTrigger
+          explanation={arm?.agreed_with_people ? explainComparisonShare(arm.agreed_with_people, 'Agreed with people', allSources) : null}
+        >
+          {shareText(arm?.agreed_with_people)}
+        </ExplainTrigger>
+      </td>
+      <td className="py-1.5 tabular-nums">
+        <ExplainTrigger explanation={arm ? explainComparisonMissed(arm, allSources) : null}>
+          {arm ? arm.missed_threats.toLocaleString('en-US') : 'Not recorded'}
+        </ExplainTrigger>
+      </td>
     </tr>
   );
 }
 
-/** The reading, the paired counts and the People column. */
+/** The reading, the paired counts and the People column, each figure with its Explain. */
 function ComparisonFigures({ view }: { view: RunbookTrialView }) {
   const reading = view.reading?.reading ?? 'not_enough_evidence';
   const people = view.people;
@@ -140,11 +192,16 @@ function ComparisonFigures({ view }: { view: RunbookTrialView }) {
   return (
     <div className="space-y-3" data-testid="comparison-figures">
       <p className="text-sm font-semibold text-foreground" data-testid="comparison-reading">
-        {COMPARISON_READING_WORDS[reading]}
+        <ExplainTrigger explanation={explainComparisonReading(view)}>{COMPARISON_READING_WORDS[reading]}</ExplainTrigger>
       </p>
       {d ? (
-        <p className="text-xs text-muted-foreground">
-          {`${d.paired.toLocaleString('en-US')} paired cases; the two disagreed on ${d.discordant.toLocaleString('en-US')}, of which ${d.classified.toLocaleString('en-US')} are classified.`}
+        <p className="text-xs text-muted-foreground" data-testid="comparison-paired">
+          <ExplainTrigger explanation={explainComparisonPaired(d)}>{d.paired.toLocaleString('en-US')}</ExplainTrigger>
+          {' paired cases; the two disagreed on '}
+          <ExplainTrigger explanation={explainComparisonDiscordant(d)}>{d.discordant.toLocaleString('en-US')}</ExplainTrigger>
+          {', of which '}
+          <ExplainTrigger explanation={explainComparisonClassified(d)}>{d.classified.toLocaleString('en-US')}</ExplainTrigger>
+          {' are classified.'}
         </p>
       ) : null}
       <div className="overflow-x-auto">
@@ -167,14 +224,18 @@ function ComparisonFigures({ view }: { view: RunbookTrialView }) {
             </tr>
           </thead>
           <tbody>
-            <ArmRow label="Reading all sources" arm={view.with_trial} />
-            <ArmRow label="Original access" arm={view.normal} />
+            <ArmRow label="Reading all sources" arm={view.with_trial} allSources />
+            <ArmRow label="Original access" arm={view.normal} allSources={false} />
           </tbody>
         </table>
       </div>
       {people ? (
         <p className="text-xs text-muted-foreground" data-testid="comparison-people">
-          {`People: ${people.classified.toLocaleString('en-US')} of ${people.cases.toLocaleString('en-US')} cases classified by your analysts. ${PEOPLE_NOTE}.`}
+          {'People: '}
+          <ExplainTrigger explanation={explainComparisonPeople(people)}>
+            {`${people.classified.toLocaleString('en-US')} of ${people.cases.toLocaleString('en-US')}`}
+          </ExplainTrigger>
+          {` cases classified by your analysts. ${PEOPLE_NOTE}.`}
         </p>
       ) : null}
     </div>
@@ -185,10 +246,12 @@ function StartDialog({
   open,
   onOpenChange,
   onStarted,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStarted: (answer: ComparisonResponse) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const [target, setTarget] = React.useState<number>(START_BOUNDS.target_pairs.value);
   const [minDays, setMinDays] = React.useState<number>(START_BOUNDS.min_days.value);
@@ -202,7 +265,14 @@ function StartDialog({
       setFields({});
     }
   }, [open]);
+  const bounds = {
+    target_pairs: startBoundError('target_pairs', target),
+    min_days: startBoundError('min_days', minDays),
+    max_cases_per_day: startBoundError('max_cases_per_day', perDay),
+  };
+  const invalid = Object.values(bounds).some(Boolean);
   const start = async () => {
+    if (invalid) return;
     setBusy(true);
     setError(null);
     setFields({});
@@ -220,7 +290,7 @@ function StartDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" data-testid="comparison-start-dialog">
+      <DialogContent className="max-w-lg" data-testid="comparison-start-dialog" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Start the comparison</DialogTitle>
           <DialogDescription>{NOT_STARTED_HELP}</DialogDescription>
@@ -232,37 +302,38 @@ function StartDialog({
             </p>
           ) : null}
           <div className="grid gap-4 sm:grid-cols-3">
+            {/* No min or max on the fields: a typed number is kept as typed, its bound is said
+                under it, and Start stays off until it is in range (never a silent clamp). */}
             <NumberField
               label="Target pairs"
-              description="Classified cases both investigations saw."
+              description={`Classified cases both investigations saw, ${rangeWords('target_pairs')}.`}
               value={target}
               onChange={setTarget}
-              min={START_BOUNDS.target_pairs.min}
-              max={START_BOUNDS.target_pairs.max}
-              step={10}
+              stepperStep={10}
+              size="sm"
               empty="keep"
-              error={fields.target_pairs}
+              error={fields.target_pairs ?? bounds.target_pairs}
             />
             <NumberField
               label="Minimum days"
-              description="No reading before this many days."
+              description={`No reading before this many days, ${rangeWords('min_days')}.`}
               value={minDays}
               onChange={setMinDays}
-              min={START_BOUNDS.min_days.min}
-              max={START_BOUNDS.min_days.max}
+              stepperStep={1}
+              size="sm"
               unit="days"
               empty="keep"
-              error={fields.min_days}
+              error={fields.min_days ?? bounds.min_days}
             />
             <NumberField
               label="Cases per day"
-              description="At most this many separate investigations a day."
+              description={`At most this many separate investigations a day, ${rangeWords('max_cases_per_day')}.`}
               value={perDay}
               onChange={setPerDay}
-              min={START_BOUNDS.max_cases_per_day.min}
-              max={START_BOUNDS.max_cases_per_day.max}
+              stepperStep={1}
+              size="sm"
               empty="keep"
-              error={fields.max_cases_per_day}
+              error={fields.max_cases_per_day ?? bounds.max_cases_per_day}
             />
           </div>
         </div>
@@ -270,7 +341,7 @@ function StartDialog({
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Button type="button" onClick={() => void start()} disabled={busy} aria-busy={busy || undefined}>
+          <Button type="button" onClick={() => void start()} disabled={busy || invalid} aria-busy={busy || undefined}>
             Start
           </Button>
         </DialogFooter>
@@ -283,10 +354,12 @@ function StopDialog({
   open,
   onOpenChange,
   onStopped,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStopped: (answer: ComparisonResponse) => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   const [note, setNote] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -310,7 +383,7 @@ function StopDialog({
   };
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="comparison-stop-dialog">
+      <DialogContent data-testid="comparison-stop-dialog" onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle>Stop the comparison</DialogTitle>
           <DialogDescription>Its figures so far are kept. A run under way finishes and is recorded.</DialogDescription>
@@ -348,6 +421,29 @@ export function InvestigatorLogsComparison({ load = getInvestigatorLogsCompariso
   const [tick, setTick] = React.useState(0);
   const [startOpen, setStartOpen] = React.useState(false);
   const [stopOpen, setStopOpen] = React.useState(false);
+  const sectionRef = React.useRef<HTMLElement>(null);
+  const headingRef = React.useRef<HTMLHeadingElement>(null);
+  const openerRef = React.useRef<HTMLElement | null>(null);
+  const openDialog = (which: 'start' | 'stop', event: React.MouseEvent<HTMLElement>) => {
+    openerRef.current = event.currentTarget;
+    if (which === 'start') setStartOpen(true);
+    else setStopOpen(true);
+  };
+  // Closing a dialog returns focus to the button that opened it. After a start or a stop the
+  // opener is gone (Start becomes Stop, and the other way round): focus goes to the panel's
+  // new primary button, else its heading, never to the page body.
+  const returnFocus = React.useCallback((event: Event) => {
+    event.preventDefault();
+    window.setTimeout(() => {
+      const opener = openerRef.current;
+      if (opener && opener.isConnected) {
+        opener.focus();
+        return;
+      }
+      const primary = sectionRef.current?.querySelector<HTMLElement>('[data-comparison-primary]');
+      (primary ?? headingRef.current)?.focus();
+    }, 0);
+  }, []);
   React.useEffect(() => {
     const controller = new AbortController();
     setError(null);
@@ -390,9 +486,7 @@ export function InvestigatorLogsComparison({ load = getInvestigatorLogsCompariso
       case 'unavailable':
         body =
           answer.reason === 'demo' ? (
-            <DemoNotice data-testid="comparison-unavailable">
-              The comparison does not run here: it compares live investigations of new cases.
-            </DemoNotice>
+            <DemoNotice data-testid="comparison-unavailable">{DEMO_COMPARISON_TEXT}</DemoNotice>
           ) : (
             <p className="text-sm text-muted-foreground" data-testid="comparison-unavailable">
               {state.text}
@@ -403,7 +497,7 @@ export function InvestigatorLogsComparison({ load = getInvestigatorLogsCompariso
         body = (
           <div className="space-y-2" data-testid="comparison-not-started">
             <p className="text-sm text-muted-foreground">{NOT_STARTED_HELP}</p>
-            <Button type="button" size="sm" onClick={() => setStartOpen(true)}>
+            <Button type="button" size="sm" data-comparison-primary="" onClick={(event) => openDialog('start', event)}>
               Start comparison
             </Button>
           </div>
@@ -417,7 +511,7 @@ export function InvestigatorLogsComparison({ load = getInvestigatorLogsCompariso
             <p className="text-sm text-foreground">{collectingText(state.view)}</p>
             <Progress value={Math.round((paired / Math.max(target, 1)) * 100)} aria-label="Classified pairs collected" className="h-1.5" />
             <ComparisonFigures view={state.view} />
-            <Button type="button" variant="outline" size="sm" onClick={() => setStopOpen(true)}>
+            <Button type="button" variant="outline" size="sm" data-comparison-primary="" onClick={(event) => openDialog('stop', event)}>
               Stop comparison
             </Button>
           </div>
@@ -435,12 +529,24 @@ export function InvestigatorLogsComparison({ load = getInvestigatorLogsCompariso
       case 'ended':
       default: {
         const ended = state as Extract<ComparisonState, { kind: 'ended' }>;
+        // Why no new comparison can start, unless the ended line already says it (an end
+        // because investigations now read all sources is the mode_is_v2 reason itself).
+        const why =
+          !answer.available && answer.reason && answer.reason !== 'demo'
+            && !(answer.reason === 'mode_is_v2' && ended.view.trial?.end_reason === 'mode_changed')
+            ? UNAVAILABLE_WORDS[answer.reason] ?? null
+            : null;
         body = (
           <div className="space-y-2" data-testid="comparison-ended">
             <p className="text-sm text-foreground">{ended.text}</p>
             <ComparisonFigures view={ended.view} />
+            {why ? (
+              <p className="text-sm text-muted-foreground" data-testid="comparison-ended-why">
+                {why}
+              </p>
+            ) : null}
             {answer.available ? (
-              <Button type="button" size="sm" onClick={() => setStartOpen(true)}>
+              <Button type="button" size="sm" data-comparison-primary="" onClick={(event) => openDialog('start', event)}>
                 Start comparison
               </Button>
             ) : null}
@@ -451,13 +557,23 @@ export function InvestigatorLogsComparison({ load = getInvestigatorLogsCompariso
   }
 
   return (
-    <section aria-labelledby="investigator-logs-comparison-title" className="space-y-3 rounded-md border border-border/70 p-4" data-testid="investigator-logs-comparison">
-      <h3 id="investigator-logs-comparison-title" className="text-sm font-semibold text-foreground">
+    <section
+      ref={sectionRef}
+      aria-labelledby="investigator-logs-comparison-title"
+      className="space-y-3 rounded-md border border-border/70 p-4"
+      data-testid="investigator-logs-comparison"
+    >
+      <h3
+        ref={headingRef}
+        id="investigator-logs-comparison-title"
+        tabIndex={-1}
+        className="text-sm font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
         {COMPARISON_TITLE}
       </h3>
       {body}
-      <StartDialog open={startOpen} onOpenChange={setStartOpen} onStarted={setAnswer} />
-      <StopDialog open={stopOpen} onOpenChange={setStopOpen} onStopped={setAnswer} />
+      <StartDialog open={startOpen} onOpenChange={setStartOpen} onStarted={setAnswer} onCloseAutoFocus={returnFocus} />
+      <StopDialog open={stopOpen} onOpenChange={setStopOpen} onStopped={setAnswer} onCloseAutoFocus={returnFocus} />
       {error && answer ? (
         <Callout intent="warning" title="The comparison could not be refreshed">
           {refusalText(error)}

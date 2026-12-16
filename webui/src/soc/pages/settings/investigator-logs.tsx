@@ -9,12 +9,16 @@
  * with your analysts' classifications is the last part of the group, its own lazy chunk.
  *
  * The section needs `settings:manage` to open, so every control here is editable by whoever
- * sees it. A value the server refuses (422) is shown at its field. Nothing here is read by
- * the close or escalate decision (#3).
+ * sees it. A value the server refuses (422) is shown at its field. In Demo mode investigations
+ * always read all sources while the switch keeps showing the real setting (Demo never changes
+ * it), so a Demo notice under the switch says so (SPEC 5.13). Nothing here is read by the
+ * close or escalate decision (#3).
  */
 import * as React from 'react';
 
 import type { InvestigatorLogsConfig, Preferences } from '@/lib/types';
+import { useDemo } from '@/soc/demo';
+import { DemoNotice } from '@/soc/components/DemoNotice';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
 
 import { NumPref, SettingRow, SettingsGroup, useSaveErrorFor } from './primitives';
@@ -37,6 +41,10 @@ export const INVESTIGATOR_LOGS_CAPTION = 'Reads more of your SIEM and costs more
 
 export const MODE_SWITCH_HELP =
   "Off: the original access (the case's own source, the last 24 hours). On: an opening read of the case's entity, host and user on your sources, a window around the case that the investigator may widen with a reason, and citations of the events it read.";
+
+/** The Demo note under the switch (SPEC 5.13), after the notice's own "Demo mode:". */
+export const DEMO_MODE_SWITCH_NOTE =
+  'Investigations always read all sources here, so you can see how it works. The switch shows your own setting, which Demo mode never changes.';
 
 export const ENRICH_HELP = 'Sends up to 3 addresses per investigation to your enrichment providers. Off by default.';
 
@@ -80,6 +88,7 @@ export function InvestigatorLogsGroup({ prefs, update, comparison = true }: Inve
   const config = { ...INVESTIGATOR_LOGS_DEFAULTS, ...stored };
   const set = (patch: Partial<InvestigatorLogsConfig>) => update({ investigator_logs: { ...stored, ...patch } });
   const on = config.mode === 'v2';
+  const { active: demoActive } = useDemo();
   return (
     <SettingsGroup id="advanced-investigator-logs" title="Investigator log access" caption={INVESTIGATOR_LOGS_CAPTION}>
       <SettingRow
@@ -89,6 +98,11 @@ export function InvestigatorLogsGroup({ prefs, update, comparison = true }: Inve
         checked={on}
         onCheckedChange={(value) => set({ mode: value ? 'v2' : 'v1' })}
       />
+      {demoActive ? (
+        <SettingRow variant="block">
+          <DemoNotice data-testid="investigator-logs-demo-note">{DEMO_MODE_SWITCH_NOTE}</DemoNotice>
+        </SettingRow>
+      ) : null}
       {on ? (
         <>
           <SettingRow
