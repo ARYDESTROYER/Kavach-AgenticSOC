@@ -16,8 +16,10 @@ classes in priority order:
 Capacity ``C = max(10, R // 4, F)`` where ``F`` is ``chat_agent.max_log_reads_per_turn`` (40),
 so one chat question at its own read bound on an otherwise idle source is never refused. Both
 ``R`` and ``F`` are read at each acquire, so a settings change applies at once. Waiters queue
-FIFO within a class and a higher class is always served first; a cancelled waiter leaves its
-queue before ``CancelledError`` propagates.
+FIFO within a class and a higher class is always served first; a waiter sleeps until the next
+token's arrival when it is at the head of the line, and otherwise until a waiter ahead of it leaves
+a queue (granted, refused or cancelled), never polling; a cancelled waiter leaves its queue before
+``CancelledError`` propagates.
 
 :func:`read_scope` is THE one place a permit is taken: every metered read enters it before
 its per-source timer starts (so a wait never eats the read's own time and an expired wait is
@@ -69,10 +71,16 @@ class SourceBusy(Exception):
     sentence = "The source is busy. Try again in a moment."
 
 
+#: The shortest timed sleep of a waiter at the head of the line (a guard against float rounding).
+_MIN_STEP_S = 0.01
+
+
 @dataclass
 class _Waiter:
     cls: str
     seq: int
+    #: Resolved when a waiter ahead of this one leaves a queue at its source (:meth:`_wake`).
+    woken: asyncio.Future | None = None
 
 
 @dataclass
@@ -182,11 +190,59 @@ class SourceReadLimiter:
         for old in [s for s in bucket.slots if s < oldest]:
             del bucket.slots[old]
 
-    def _time_to_token(self, bucket: _Bucket, cls: str, now: float) -> float:
-        need = 1.0 + (self._reserve(bucket, now) if cls != READ_CLASS_CHAT else 0)
-        missing = max(0.0, need - bucket.tokens)
+    def _wake_after(self, bucket: _Bucket, waiter: _Waiter, cls: str, now: float) -> float | None:
+        """Seconds until ``waiter`` could take a token with no other waiter moving: the next
+        token's arrival (holding the chat reserve until it lapses) and, for a review read, a
+        review grant leaving the 60 s window. ``None`` while a waiter is ahead of it (a queued
+        higher class, an earlier waiter of its class, an investigation waiter for a review read):
+        then only that waiter leaving its queue can let it through, and :meth:`_wake` says so."""
+        order = READ_CLASSES.index(cls)
+        if any(bucket.queues[higher] for higher in READ_CLASSES[:order]):
+            return None
+        queue = bucket.queues[cls]
+        if queue and queue[0] is not waiter:
+            return None
+        if cls == READ_CLASS_REVIEW and bucket.queues[READ_CLASS_INVESTIGATION]:
+            return None
         per_s = self.rate() / 60.0
-        return missing / per_s if missing > 0 else 0.0
+        step = max(0.0, 1.0 - bucket.tokens) / per_s
+        reserve = self._reserve(bucket, now) if cls != READ_CLASS_CHAT else 0
+        if reserve:
+            held = max(0.0, 1.0 + reserve - bucket.tokens) / per_s
+            step = min(held, max(step, bucket.chat_reserve_until - now))
+        if cls == READ_CLASS_REVIEW and len(bucket.review_grants) >= math.floor(REVIEW_SHARE * self.rate()):
+            if not bucket.review_grants:
+                return None  # a rate this low grants no review read: wait out the bound
+            step = max(step, bucket.review_grants[0] + 60.0 - now)
+        return step
+
+    @staticmethod
+    def _wake(bucket: _Bucket) -> None:
+        """A waiter left a queue: wake the waiter now at the head of each class's line (the only
+        ones whose turn can have come)."""
+        for queue in bucket.queues.values():
+            if not queue:
+                continue
+            fut = queue[0].woken
+            if fut is not None and not fut.done() and not fut.get_loop().is_closed():
+                fut.set_result(None)
+
+    async def _pause(self, waiter: _Waiter, timeout: float | None, left: float) -> None:
+        """Sleep until ``timeout`` (the next token's arrival, bounded by ``left``; ``left`` alone
+        when another waiter is ahead) or until :meth:`_wake` wakes this waiter, whichever is
+        first. The sleep is the injected one, so a test clock drives it."""
+        woken = asyncio.get_running_loop().create_future()
+        waiter.woken = woken
+        span = left if timeout is None else min(left, max(timeout, _MIN_STEP_S))
+        sleeper = asyncio.ensure_future(self._sleep(span))
+        try:
+            await asyncio.wait((sleeper, woken), return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            # A loop closing under a pending waiter (shutdown) must not raise from here.
+            with contextlib.suppress(RuntimeError):
+                sleeper.cancel()
+                woken.cancel()
+            waiter.woken = None
 
     # -- acquire ------------------------------------------------------------- #
     async def acquire(self, source_id: str, cls: str, *, max_wait_s: float) -> float:
@@ -223,18 +279,21 @@ class SourceReadLimiter:
                         self._count(bucket, cls, 1, now)
                         if cls == READ_CLASS_CHAT:
                             bucket.chat_reserve_until = now + CHAT_RESERVE_S
+                    self._wake(bucket)
                     return waited
                 left = deadline - now
                 if left <= 0:
                     bucket.queues[cls].remove(waiter)
                     self._refuse(bucket, cls, now)
+                    self._wake(bucket)
                     raise SourceBusy(SourceBusy.sentence)
-                step = self._time_to_token(bucket, cls, now)
-                # Wake at the next token's arrival (or soon, when another waiter is ahead).
-                await self._sleep(min(left, max(step, 0.01)))
+                # At the head of the line: sleep until the next token's arrival; behind another
+                # waiter: sleep until a waiter ahead leaves its queue (never polling).
+                await self._pause(waiter, self._wake_after(bucket, waiter, cls, now), left)
         except asyncio.CancelledError:
             with contextlib.suppress(ValueError):
                 bucket.queues[cls].remove(waiter)
+            self._wake(bucket)
             raise
 
     def _refuse(self, bucket: _Bucket, cls: str, now: float) -> None:
@@ -350,16 +409,21 @@ async def read_scope(source_id: str | None, *, read_class: str | None = None,
     marked ``status: "busy"``). Inside the block the source counts as permitted for
     ``announce_send``. ``record`` (an existing read record, the exact recount's case) that is
     already permitted takes no second permit and is watched again, so its one pre-send audit
-    row is not written twice. Without ``record``, the watched record is used, else a fresh one
-    is opened and watched, so the ``before_send`` callback runs once for every request of the
-    read."""
+    row is not written twice. Without ``record``, the watched record is used when it is this
+    source's (a read nested in another source's read is its own read: its own permit, its own
+    record, its own pre-send row), else a fresh one is opened and watched, so the
+    ``before_send`` callback runs once for every request of the read."""
     lim = limiter or LIMITER
     sid = str(source_id or "")
     info = current_read_class_info()
     cls = read_class or (info[0] if info else None)
     if deadline is None and info is not None:
         deadline = info[1]
-    rec = record if record is not None else watched_read_record()
+    rec = record
+    if rec is None:
+        watched = watched_read_record()
+        if watched is not None and str(watched.get("source_id") or "") == sid:
+            rec = watched
     already = rec is not None and bool(rec.get("_permitted"))
     waited = 0.0
     if cls is not None and metered and not already:

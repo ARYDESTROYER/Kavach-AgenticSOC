@@ -27,7 +27,9 @@ from app.agents.chat_tools.taint import TaintLedger
 from app.config import Preferences, SourceInstance
 from app.connectors.base import (
     AuditWriteFailed,
+    PullConnector,
     ReadNotScoped,
+    SearchResult,
     StructuredQuery,
     announce_send,
     before_send_scope,
@@ -312,6 +314,97 @@ async def test_a_busy_source_sends_nothing_and_writes_no_pre_send_row(monkeypatc
     ctx = make_ctx(log_source=ElasticConnector(es, connector_id="es-main"), audit=audit)
     out = await _run(ctx, "search_logs", {"entity": IP})
     assert sends == [] and audit.strict == []
+    assert out.status == "skipped" and "busy" in (out.error or "")
+
+
+class _Quiet(PullConnector):
+    """A third-party pull connector that does not announce its sends (no ``announces_sends``)."""
+
+    def __init__(self, connector_id: str, order: list[str]) -> None:
+        self.connector_id = connector_id
+        self.config = {"display_name": connector_id.title()}
+        self.order = order
+
+    @classmethod
+    def manifest(cls):  # pragma: no cover - never read here
+        return None
+
+    async def ping(self) -> bool:  # pragma: no cover
+        return True
+
+    async def poll(self, prefs, cursor, from_millis):  # pragma: no cover
+        return []
+
+    async def search(self, prefs, query) -> SearchResult:
+        self.order.append(f"send:{self.connector_id}")
+        return SearchResult(events=[], total=0)
+
+    async def fetch_by_ids(self, prefs, ids, size) -> SearchResult:  # pragma: no cover
+        self.order.append(f"send:{self.connector_id}")
+        return SearchResult(events=[], total=0)
+
+
+class _OrderedAudit(StrictAudit):
+    def __init__(self, order: list[str]) -> None:
+        super().__init__()
+        self.order = order
+
+    async def record_strict(self, **kwargs: Any) -> None:
+        await super().record_strict(**kwargs)
+        self.order.append(f"row:{kwargs.get('source_id')}")
+
+
+async def test_a_connector_that_cannot_announce_still_gets_its_row_before_the_send() -> None:
+    """R20-D5 and LOGS-D7: a chat read of a pull connector without ``announces_sends`` (a
+    third-party ``tlsoc.connectors`` one) is announced for before the read, once."""
+    order: list[str] = []
+    audit = _OrderedAudit(order)
+    ctx = make_ctx(log_source=_Quiet("third", order), audit=audit)
+    out = await _run(ctx, "search_logs", {"ip": "10.0.0.5"})
+    assert out.status == "ok"
+    assert order == ["row:third", "send:third"]
+    (row,) = [c for c in audit.calls if _pre(c)]
+    assert row["query_text"] is None and _READ_ID.fullmatch(row["tool_input"]["read_id"])
+    end = _end_rows(audit)
+    assert [r["tool_input"].get("read_id") for r in end] == [row["tool_input"]["read_id"]]
+    # The other tools' single-source reads too.
+    order.clear()
+    await _run(ctx, "log_stats", {"group_by": "host"})
+    assert order[:2] == ["row:third", "send:third"]
+
+
+async def test_a_fan_out_target_that_cannot_announce_gets_its_row_before_the_send() -> None:
+    order: list[str] = []
+    audit = _OrderedAudit(order)
+    quiet = {sid: _Quiet(sid, order) for sid in ("alpha", "beta")}
+
+    def reader(sid: str):
+        async def read(sq: StructuredQuery):
+            result = await quiet[sid].search(Preferences(), sq)
+            return [], result.total
+        return read
+
+    targets = [BrowseTarget(sid, sid.title(), "search", reader(sid)) for sid in ("alpha", "beta")]
+    assert not any(t.announces for t in targets)
+    ctx = make_ctx(browse_sources=lambda: targets, source_resolver=lambda sid: (quiet[sid], sid.title()),
+                   audit=audit)
+    out = await _run(ctx, "search_logs", {"ip": "10.0.0.5", "all_sources": True})
+    assert out.status == "ok"
+    for sid in ("alpha", "beta"):
+        assert order.index(f"row:{sid}") < order.index(f"send:{sid}")
+        assert order.count(f"row:{sid}") == 1
+
+
+async def test_a_busy_connector_that_cannot_announce_writes_no_row(monkeypatch) -> None:
+    order: list[str] = []
+    audit = _OrderedAudit(order)
+
+    async def refuse(source_id, cls, *, max_wait_s):
+        raise SourceBusy(source_id)
+
+    monkeypatch.setattr(srl.LIMITER, "acquire", refuse)
+    out = await _run(make_ctx(log_source=_Quiet("third", order), audit=audit), "search_logs", {"ip": "10.0.0.5"})
+    assert order == [] and audit.strict == []
     assert out.status == "skipped" and "busy" in (out.error or "")
 
 

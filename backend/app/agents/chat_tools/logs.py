@@ -64,6 +64,7 @@ from ...connectors.base import (
     RECORD_KIND_FIELD,
     AuditWriteFailed,
     StructuredQuery,
+    announce_send,
     watch_sent_query,
 )
 from ...connectors.entity_fields import (
@@ -1316,12 +1317,19 @@ def connector_metered(conn: Any) -> bool:
     return not is_simulator(conn)
 
 
+def connector_announces(conn: Any) -> bool:
+    """Whether ``conn`` announces each send itself (``announces_sends``, LOGS-D5). A chat read of
+    a connector that does not (a third-party pull connector) is announced for once, before the
+    read (:func:`scoped_read`), so its pre-send audit row is still written before the send."""
+    return bool(getattr(conn, "announces_sends", False))
+
+
 def target_scope(window: Window | None, sink: dict[str, dict[str, Any]]):
     """The ``fan_out`` scope of a chat read (Round 20): each target's read record and permit,
     opened before its per-source timer starts (LOGS-D31)."""
     def scope(target: BrowseTarget):
         return scoped_read(target.source_id, target.source_name, window,
-                           metered=target.metered, sink=sink)
+                           metered=target.metered, sink=sink, announces=target.announces)
     return scope
 
 
@@ -1604,18 +1612,26 @@ def refused_read_outcome(exc: BaseException, source_id: Any, source_name: Any,
 @contextlib.asynccontextmanager
 async def scoped_read(source_id: Any, source_name: Any, window: Window | None, *, metered: bool = True,
                       announce_id: Any = None, sink: dict[str, dict[str, Any]] | None = None,
-                      ) -> AsyncIterator[dict[str, Any]]:
+                      announces: bool = True) -> AsyncIterator[dict[str, Any]]:
     """Round 20 (LOGS SPEC 4.4, 4.5): one chat source read: its read record
     (:func:`source_read`, begun before the send) and its read limiter permit
     (``engine.source_read_limiter.read_scope``, taken before the read's own timer), so the
     connector's ``announce_send`` writes the read's one pre-send row. ``announce_id`` is the id
     the connector announces with (its ``connector_id``) when it differs from ``source_id``;
     ``metered=False`` for a memory read (a push ring, a Demo simulator). ``sink`` collects the
-    record by source id. ``SourceBusy`` propagates (the record reads ``busy``)."""
+    record by source id. ``SourceBusy`` propagates (the record reads ``busy``).
+
+    ``announces=False`` (a connector or target that does not announce its sends, LOGS-D5): the
+    read is announced here once, after the permit and before the read, so the pre-send row is
+    written before the send all the same (it names no query: the connector never said it), as
+    v1's ``run_v1_es_query`` does for such a source. ``AuditWriteFailed`` propagates."""
+    sid = str(announce_id or source_id or "")
     with source_read(source_id, source_name, window) as record:
         if sink is not None:
             sink[str(source_id)] = record
-        async with read_scope(str(announce_id or source_id or ""), record=record, metered=metered):
+        async with read_scope(sid, record=record, metered=metered):
+            if not announces:
+                await announce_send(None, "other", source_id=sid, metered=metered)
             yield record
 
 
@@ -1864,7 +1880,8 @@ class SearchLogsTool(ChatTool):
         recount_note: str | None = None
         try:
             async with scoped_read(source_id, plan.name, window, metered=connector_metered(conn),
-                                   announce_id=getattr(conn, "connector_id", None) or source_id) as sent:
+                                   announce_id=getattr(conn, "connector_id", None) or source_id,
+                                   announces=connector_announces(conn)) as sent:
                 try:
                     searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
                                                   name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
@@ -2670,7 +2687,7 @@ class LogStatsTool(ChatTool):
         try:
             async with scoped_read(source_id, plan.name, window, metered=connector_metered(plan.connector),
                                    announce_id=getattr(plan.connector, "connector_id", None) or source_id,
-                                   sink=sink):
+                                   sink=sink, announces=connector_announces(plan.connector)):
                 try:
                     stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by,
                                                        interval, scale_max=source_scale_max(ctx.prefs, source_id),
@@ -2833,7 +2850,7 @@ class LogStatsTool(ChatTool):
             # Begun before the send, so a source that never answers is audited too; the read
             # record and its permit (Round 20) are opened before the source's own timer.
             async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
-                                   sink=sent):
+                                   sink=sent, announces=target.announces):
                 return await asyncio.wait_for(one(target), timeout=timeout)
 
         async def guarded(target: BrowseTarget) -> _SourceStats:

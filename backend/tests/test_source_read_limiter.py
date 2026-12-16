@@ -38,7 +38,9 @@ class FakeClock:
 
     async def run_until(self, end: float) -> None:
         while True:
-            for _ in range(5):
+            # Let every woken task run to its next sleep (a woken waiter takes a few hops:
+            # its wake-up, its own grant or its next timed sleep).
+            for _ in range(20):
                 await asyncio.sleep(0)
             if not self._sleepers:
                 self.now = end
@@ -187,6 +189,88 @@ async def test_waited_counter_and_health_entry() -> None:
     assert lim.health_entry("never-read")["granted"] == {"chat": 0, "investigation": 0, "review": 0}
     snap = lim.snapshot()
     assert snap[0]["source_id"] == "siem" and snap[0]["classes"]["investigation"]["granted"] == 16
+
+
+def _counting(clock: FakeClock, sleeps: list[float], rate: int = 120, floor: int = 40) -> SourceReadLimiter:
+    async def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        await clock.sleep(seconds)
+
+    return SourceReadLimiter(lambda: rate, lambda: floor, clock=clock, sleep=sleep)
+
+
+async def test_a_waiter_held_back_while_tokens_sit_unused_sleeps_until_its_turn() -> None:
+    """SPEC 4.4: a waiter sleeps until the next token's arrival or until woken, never polling. A
+    review read over its 60 s share waits while 16 tokens sit unused: one sleep to its bound."""
+    clock = FakeClock()
+    sleeps: list[float] = []
+    lim = _counting(clock, sleeps)
+    for _ in range(24):  # floor(0.2 * 120): the review share is used up
+        await lim.acquire("siem", "review", max_wait_s=0.0)
+    task = asyncio.create_task(lim.acquire("siem", "review", max_wait_s=20.0))
+    await clock.run_until(25.0)
+    with pytest.raises(SourceBusy):
+        await task
+    assert sleeps == [20.0]
+    # Once a review grant leaves the window, a waiter is granted when it does.
+    clock.now = 50.0
+    task = asyncio.create_task(lim.acquire("siem", "review", max_wait_s=20.0))
+    await clock.run_until(70.0)
+    assert await task == pytest.approx(10.0)
+
+
+async def test_waiters_behind_the_head_sleep_until_a_waiter_ahead_leaves() -> None:
+    """Fifty investigation waiters on an empty bucket: only the head sleeps until the next token;
+    the rest are woken in turn, so the sleeps grow with the grants, not with waiters times grants,
+    and the line is served first in, first out."""
+    clock = FakeClock()
+    sleeps: list[float] = []
+    lim = _counting(clock, sleeps)
+    for _ in range(40):
+        await lim.acquire("siem", "investigation", max_wait_s=0.0)
+    served: list[int] = []
+
+    async def wait(n: int) -> None:
+        try:
+            await lim.acquire("siem", "investigation", max_wait_s=20.0)
+            served.append(n)
+        except SourceBusy:
+            pass
+
+    tasks = [asyncio.create_task(wait(n)) for n in range(50)]
+    await clock.run_until(10.0)
+    assert served == list(range(len(served))) and len(served) == 20  # two tokens a second
+    assert len(sleeps) <= 50 + 3 * len(served)  # polling every 10 ms would be about 50,000
+    await clock.run_until(30.0)
+    await asyncio.gather(*tasks)
+    assert len(served) == 40 and lim.counters("siem")["refused"]["investigation"] == 10
+    assert all(not q for q in lim._buckets["siem"].queues.values())
+
+
+async def test_a_read_nested_in_another_sources_read_takes_its_own_permit_and_row() -> None:
+    """A ``read_scope`` for source B inside an open ``read_scope`` for source A is its own read:
+    B takes its own permit and its own record, so B's send writes B's own pre-send row."""
+    from app.connectors.base import before_send_scope
+
+    clock = FakeClock()
+    lim = _limiter(clock)
+    rows: list[str] = []
+
+    async def callback(source_id, record, query, language) -> None:
+        rows.append(f"{source_id}:{record.get('source_id')}")
+
+    with read_class_scope("review"), before_send_scope(callback):
+        async with read_scope("A", limiter=lim) as outer:
+            await announce_send("qa", source_id="A")
+            async with read_scope("B", limiter=lim) as inner:
+                assert inner.record is not outer.record
+                await announce_send("qb", source_id="B")
+                await announce_send("qb2", source_id="B")  # a second page of B: no second row
+            async with read_scope("A", limiter=lim) as again:  # the same source re-enters A's read
+                assert again.record is outer.record
+                await announce_send("qa2", source_id="A")
+    assert rows == ["A:A", "B:B"]
+    assert lim.counters("A")["granted"]["review"] == 1 and lim.counters("B")["granted"]["review"] == 1
 
 
 # --------------------------------------------------------------------------- #

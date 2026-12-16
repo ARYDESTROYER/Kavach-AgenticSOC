@@ -92,6 +92,7 @@ from .logs import (
     seen_bounds,
     shows_query,
     BUSY_SENTENCE,
+    connector_announces,
     connector_metered,
     refusal_status,
     scoped_read,
@@ -330,7 +331,7 @@ class InvestigateEntityTool(ChatTool):
             try:
                 async with scoped_read(source_id, plan.name, window, metered=connector_metered(plan.connector),
                                        announce_id=getattr(plan.connector, "connector_id", None) or source_id,
-                                       sink=sink):
+                                       sink=sink, announces=connector_announces(plan.connector)):
                     try:
                         profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match,
                                                                 window)
@@ -371,7 +372,7 @@ class InvestigateEntityTool(ChatTool):
             # Begun before the send, so a source that never answers is audited too; the read
             # record and its permit (Round 20) are opened before the source's own timer.
             async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
-                                   sink=sent_reads):
+                                   sink=sent_reads, announces=target.announces):
                 return await asyncio.wait_for(one(target), timeout=timeout)
 
         async def guarded(target: BrowseTarget) -> _Profile:
@@ -845,7 +846,7 @@ class LogFieldsTool(ChatTool):
                     async with scoped_read(source_id, plan.name, window,
                                            metered=connector_metered(plan.connector),
                                            announce_id=getattr(plan.connector, "connector_id", None) or source_id,
-                                           sink=sink):
+                                           sink=sink, announces=connector_announces(plan.connector)):
                         try:
                             one = await self._connector_fields(ctx, plan.connector, plan.name, args, window)
                         except (SourceBusy, AuditWriteFailed):
@@ -974,7 +975,7 @@ class LogFieldsTool(ChatTool):
             # Begun before the send, so a source that never answers is audited too (Round 20:
             # with its permit, before the source's own timer).
             async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
-                                   sink=sent):
+                                   sink=sent, announces=target.announces):
                 return await asyncio.wait_for(one(target), timeout=_aggregate_source_timeout(ctx))
 
         async def guarded(target: BrowseTarget) -> _Fields:
