@@ -10,12 +10,15 @@
  *      case is open, "Recommended at triage" once it ended; Round 17), the findings it recorded (`FindingsList`, whose "Cites N
  *      events" opens the Evidence tab narrowed to those events) and the query to
  *      reproduce them, with the full assessment evidence (<WhyPanel>) one disclosure away.
- *   2. INPUTS: the knowledge and procedures the investigator consulted.
- *   3. TRACE: the ReAct <TraceTimeline>, with its step and tool counts (once, beside
+ *   2. WHAT THE INVESTIGATOR READ (Round 20, LOGS SPEC 6.1): each source read of the
+ *      run, from `GET /api/cases/{id}/investigation-reads` (`reads/InvestigationReads`),
+ *      read again only when a run ends.
+ *   3. INPUTS: the knowledge and procedures the investigator consulted.
+ *   4. TRACE: the ReAct <TraceTimeline>, with its step and tool counts (once, beside
  *      the heading; the card repeats a count only while a filter narrows it), an actor
  *      filter and "Jump to decision"; collapsed, and open while an AI run is under way.
  *      A person opening the Evidence tab is not a step of it (`investigationSpans`).
- *   4. PREVIOUS GRADINGS, when any.
+ *   5. PREVIOUS GRADINGS, when any.
  *
  * Moved out (Round 16): the Decision and the automation applied (the Summary's Decision
  * module and its Decision record since Round 17; the Situation band's decision line since
@@ -42,6 +45,8 @@ import { WhyPanel } from './WhyPanel';
 import { InvestigationInputs } from './InvestigationInputs';
 import { GradingHistory } from './grading';
 import { FindingsList } from './records/FindingsList';
+import { InvestigationReads } from './reads/InvestigationReads';
+import { useInvestigationReads, type LoadReads } from './reads/useInvestigationReads';
 import {
   TRACE_FILTERS,
   TraceTimeline,
@@ -136,7 +141,10 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
   onTraceRequestHandled,
   aiRunning = false,
   onShowEvents,
+  loadReads,
+  canManageSettings = false,
 }) => {
+  const reads = useInvestigationReads(c.case_id, { running: aiRunning, load: loadReads });
   const [traceOpen, setTraceOpen] = React.useState(false);
   const [evidenceOpen, setEvidenceOpen] = React.useState(false);
   const [actor, setActor] = React.useState<TraceActor>('all');
@@ -241,7 +249,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
             </p>
           ) : null}
 
-          <FindingsList findings={findings} onShowEvents={onShowEvents} />
+          <FindingsList findings={findings} onShowEvents={onShowEvents} reads={reads.latest} />
 
           {reproduce ? (
             <div className="space-y-1.5">
@@ -272,7 +280,10 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
         </div>
       </PanelSection>
 
-      {/* 2. The inputs the latest run selected and actually consulted. */}
+      {/* 2. What the investigator read: each source read of the run (Round 20). */}
+      <InvestigationReads caseId={c.case_id} reads={reads} running={aiRunning} canManageSettings={canManageSettings} />
+
+      {/* 3. The inputs the latest run selected and actually consulted. */}
       <InvestigationInputs
         rationale={rationale}
         loading={rationaleLoading}
@@ -282,7 +293,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
         showSelectionStatus
       />
 
-      {/* 3. TRACE: collapsed by default and open while an AI run is under way. */}
+      {/* 4. TRACE: collapsed by default and open while an AI run is under way. */}
       <section
         ref={traceSectionRef}
         aria-labelledby="case-manager-trace-title"
@@ -357,7 +368,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
         </Collapsible>
       </section>
 
-      {/* 4. Earlier gradings of the AI on this case. */}
+      {/* 5. Earlier gradings of the AI on this case. */}
       {c.feedback && c.feedback.length ? (
         <PanelSection title="Previous gradings" testId="investigation-gradings">
           <GradingHistory feedback={c.feedback} className="max-w-3xl" />
@@ -400,6 +411,10 @@ export interface InvestigationPanelProps {
   aiRunning?: boolean;
   /** A finding's "Cites N events": open the Evidence tab narrowed to those events. */
   onShowEvents?: (eventIds: string[]) => void;
+  /** Injectable for tests: the reads route (default `getInvestigationReads`). */
+  loadReads?: LoadReads;
+  /** The viewer holds `settings:manage` (the reads module's "Read all sources" link). */
+  canManageSettings?: boolean;
 }
 
 /**

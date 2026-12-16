@@ -7,13 +7,21 @@
  * opens the Evidence tab's event table narrowed to those events; without it the ids are
  * listed in `InlineCode` with Copy. Renders nothing when there is no finding.
  *
+ * Round 20 (LOGS SPEC 6.2): a finding with event references shows them by source ("Events:
+ * 3 on Corporate Elastic, 1 on Firewall"), each chip opening the one event sheet on that
+ * source's references; the rows of a cited read the AI was not shown read apart ("And 10
+ * events from read R2 (not shown to the AI)"); each stored query names its source and
+ * language, with Open in Logs where the read's Logs view can express it; a cited source
+ * whose query was too long to store says so; a finding that cites nothing reads "No cited
+ * event". "Cites N events" still counts `event_ids` (the members and samples the AI saw).
+ *
  * Every summary, query and event id is UNTRUSTED model or source text: plain text only
  * (#9).
  */
 import * as React from 'react';
 import { ChevronDown } from 'lucide-react';
 
-import type { Evidence } from '@/lib/types';
+import type { Evidence, InvestigationReadsView } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { copyText } from '@/lib/clipboard';
 
@@ -21,9 +29,13 @@ import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { InlineCode } from '@/soc/components/CodeBlock';
 
+import { FindingRefs, hasCitation } from './FindingRefs';
+
 export interface FindingsListProps {
   findings: readonly Evidence[];
   onShowEvents?: (eventIds: string[]) => void;
+  /** The newest run's reads (Round 20): a query's Open in Logs reads its read's link. */
+  reads?: InvestigationReadsView | null;
 }
 
 /** A finding the agent recorded as clean (a ruled-out check), not a positive finding. */
@@ -43,11 +55,12 @@ function citedIds(finding: Evidence): string[] {
   return Array.from(new Set((finding.event_ids ?? []).map(String).filter(Boolean)));
 }
 
-const Finding: React.FC<{ finding: Evidence; index: number; onShowEvents?: (eventIds: string[]) => void }> = ({
-  finding,
-  index,
-  onShowEvents,
-}) => {
+const Finding: React.FC<{
+  finding: Evidence;
+  index: number;
+  onShowEvents?: (eventIds: string[]) => void;
+  reads?: InvestigationReadsView | null;
+}> = ({ finding, index, onShowEvents, reads }) => {
   const [more, setMore] = React.useState(false);
   const [idsOpen, setIdsOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
@@ -79,8 +92,8 @@ const Finding: React.FC<{ finding: Evidence; index: number; onShowEvents?: (even
         ) : (
           <p className="text-sm text-foreground/90">{lead}</p>
         )}
-        {finding.query ? (
-          /* UNTRUSTED query: inside an InlineCode fence. */
+        {finding.query && !(finding.queries && finding.queries.length) ? (
+          /* UNTRUSTED query: inside an InlineCode fence (the per-source queries replace it). */
           <InlineCode className="block w-fit max-w-full break-all text-xs">{finding.query}</InlineCode>
         ) : null}
         {hasMore || ids.length ? (
@@ -121,6 +134,14 @@ const Finding: React.FC<{ finding: Evidence; index: number; onShowEvents?: (even
             ) : null}
           </div>
         ) : null}
+        {(finding.event_refs && finding.event_refs.length) || (finding.queries && finding.queries.length) ? (
+          <FindingRefs finding={finding} reads={reads} />
+        ) : null}
+        {!hasCitation(finding) ? (
+          <p className="text-xs text-muted-foreground" data-testid="finding-no-citation">
+            No cited event
+          </p>
+        ) : null}
         {!onShowEvents && idsOpen && ids.length ? (
           <div className="flex flex-wrap items-center gap-1.5" data-testid="finding-event-ids">
             {ids.map((id) => (
@@ -145,14 +166,14 @@ const Finding: React.FC<{ finding: Evidence; index: number; onShowEvents?: (even
   );
 };
 
-export const FindingsList: React.FC<FindingsListProps> = ({ findings, onShowEvents }) => {
+export const FindingsList: React.FC<FindingsListProps> = ({ findings, onShowEvents, reads }) => {
   if (!findings.length) return null;
   return (
     <div className="space-y-2" data-testid="investigation-findings">
       <h3 className="text-xs font-medium text-muted-foreground">Findings</h3>
       <ul className="divide-y divide-border/60">
         {findings.map((finding, index) => (
-          <Finding key={`${finding.summary}-${index}`} finding={finding} index={index} onShowEvents={onShowEvents} />
+          <Finding key={`${finding.summary}-${index}`} finding={finding} index={index} onShowEvents={onShowEvents} reads={reads} />
         ))}
       </ul>
     </div>

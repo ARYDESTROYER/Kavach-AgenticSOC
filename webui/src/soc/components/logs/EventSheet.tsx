@@ -108,6 +108,8 @@ export interface EventSheetBodyProps {
   back?: React.ReactNode;
   /** Told when Surrounding events opens or closes (the sheet widens for its table). */
   onWideChange?: (wide: boolean) => void;
+  /** Why an event cannot be shown, in the host's words (default `logEventReasonText`). */
+  reasonText?: (reason: LogEventView['reason']) => string;
 }
 
 export interface EventSheetProps extends Omit<EventSheetBodyProps, 'eventRef' | 'headless' | 'back' | 'onWideChange'> {
@@ -204,6 +206,7 @@ function EventView({
   headless = false,
   back,
   onWideChange,
+  reasonText = logEventReasonText,
 }: EventSheetBodyProps) {
   const time = useTimeFormat();
   const navigate = useNavigateOptional();
@@ -457,8 +460,19 @@ function EventView({
             ) : undefined
           }
         >
-          {logEventReasonText(ready.reason)}
+          {reasonText(ready.reason)}
         </Callout>
+      ) : null}
+      {/* Round 20 (LOGS): a list of references steps on past one that cannot be shown. */}
+      {(loaded.state === 'error' || (ready && !ready.available)) && (onPrev || onNext) ? (
+        <span className="flex items-center justify-end gap-1" data-testid="event-sheet-steps">
+          <IconButton label="Previous event" variant="outline" size="sm" disabled={!onPrev} onClick={onPrev}>
+            <ChevronLeft className="size-4" aria-hidden />
+          </IconButton>
+          <IconButton label="Next event" variant="outline" size="sm" disabled={!onNext} onClick={onNext}>
+            <ChevronRight className="size-4" aria-hidden />
+          </IconButton>
+        </span>
       ) : null}
       {ready?.available && row ? (
         <div

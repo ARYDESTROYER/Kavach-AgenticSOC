@@ -40,8 +40,13 @@ const SPANS: TraceSpan[] = [
 
 const TIMELINE: TimelineResponse = { case_id: 'c1', total: SPANS.length, totals: { cost: 0, tokens: 0 }, spans: SPANS };
 
+// Round 20 (LOGS): the reads module's read never settles here; its own tests are in
+// reads/__tests__/InvestigationReads.test.tsx.
+const NO_READS: NonNullable<InvestigationPanelProps['loadReads']> = () => new Promise(() => undefined);
+
 function props(over: Partial<InvestigationPanelProps> = {}): InvestigationPanelProps {
   return {
+    loadReads: NO_READS,
     c: CASE,
     rationale: { case_id: 'c1', reasoning: 'Credential stuffing.' } as unknown as CaseRationale,
     rationaleLoading: false,

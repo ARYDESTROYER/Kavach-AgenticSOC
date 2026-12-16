@@ -72,8 +72,13 @@ const TIMELINE: TimelineResponse = {
   spans: [decisionSpan],
 };
 
+// Round 20 (LOGS): the reads module's read never settles here; its own tests are in
+// reads/__tests__/InvestigationReads.test.tsx.
+const NO_READS: NonNullable<InvestigationPanelProps['loadReads']> = () => new Promise(() => undefined);
+
 function props(over: Partial<InvestigationPanelProps> = {}): InvestigationPanelProps {
   return {
+    loadReads: NO_READS,
     c: CASE,
     rationale: RATIONALE,
     rationaleLoading: false,

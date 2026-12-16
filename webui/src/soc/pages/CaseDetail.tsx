@@ -2930,6 +2930,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           onTraceRequestHandled={traceRequestHandled}
                           aiRunning={aiRunning}
                           onShowEvents={showFindingEvents}
+                          canManageSettings={hasPermission('settings', 'manage')}
                         />
                       </TabPanelMotion>
                     </TabsContent>
