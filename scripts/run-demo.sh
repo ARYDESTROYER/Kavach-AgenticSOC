@@ -22,9 +22,10 @@
 # A provider key supplied at startup is used only AFTER you exit Demo Mode and
 # deliberately run non-demo triage; it never changes the $0 demo investigation.
 #
-# Override ports/mode/secret via env:
+# Override ports/mode/secret/cache via env:
 #   BACKEND_PORT (8088)  WEBUI_PORT (5173)  DEMO_MODE (live|seeded)
 #   TLSOC_AUTH_JWT_SECRET (auto-dev)
+#   TLSOC_REDIS_URL or REDIS_URL (none: the backend keeps its cache in memory)
 # =============================================================================
 set -euo pipefail
 
@@ -143,6 +144,26 @@ export SECURITY_HEADERS_ENABLED="${TLSOC_SECURITY_HEADERS_ENABLED:-${SECURITY_HE
 ADMIN_USER="${AUTH_SEED_ADMIN_USERNAME:-Admin}"
 ADMIN_PASS="${AUTH_SEED_ADMIN_PASSWORD:-Admin@123}"
 
+# --- Cache server ------------------------------------------------------------
+# The backend's built-in cache address (redis://redis:6379/0) names the Compose
+# service, which this launcher never starts, so a demo would report a cache server
+# that is not answering. Unless the operator named a cache server (TLSOC_REDIS_URL
+# or REDIS_URL in the environment, or REDIS_URL in backend/.env, which the backend
+# reads from its working folder), the demo backend keeps its cache in memory and
+# its Health page reads "No cache server is configured". The address itself is
+# never printed: it may carry a password.
+DEMO_CACHE_NOTE="this server's memory (set TLSOC_REDIS_URL to use a cache server)"
+if [[ -n "${TLSOC_REDIS_URL:-}" ]]; then
+  export REDIS_URL="${TLSOC_REDIS_URL}"
+  DEMO_CACHE_NOTE="the cache server you configured"
+# The backend reads its settings case-insensitively, so a lowercase name counts too.
+elif [[ -n "${REDIS_URL+set}${redis_url+set}" ]] \
+  || grep -Eqi '^[[:space:]]*(export[[:space:]]+)?REDIS_URL[[:space:]]*=' "${BACKEND_DIR}/.env" 2>/dev/null; then
+  DEMO_CACHE_NOTE="the cache server you configured"
+else
+  export REDIS_URL=""
+fi
+
 # --- Track child PIDs so Ctrl-C tears the whole demo down -------------------
 PIDS=()
 cleanup() {
@@ -255,6 +276,7 @@ cat <<BANNER
 
   Auth is ENABLED and deterministic Demo Mode is ${DEMO_MODE} (forced \$0 mock LLM).
   Release:    v${TLSOC_VERSION} · ${TLSOC_RELEASE_CHANNEL} (${SOURCE_BRANCH:-detached})
+  Cache:      ${DEMO_CACHE_NOTE}
   Both services are bound to loopback only; they are not exposed on your LAN.
   Press Ctrl-C to stop both services.
 
