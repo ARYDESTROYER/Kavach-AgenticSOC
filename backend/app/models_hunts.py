@@ -507,6 +507,10 @@ class HuntScheduleState(_Hunt):
     plan_reads: HuntPlanReads = Field(default_factory=HuntPlanReads)
     readiness: list[HuntSourceReadiness] = Field(default_factory=list, max_length=MAX_REPORT_SOURCES)
     cost_withheld: bool = False
+    #: Whether lead triage (slot 7, REV-08) can be turned on in this version (LOGS' lead mode
+    #: and ``engine/hunt_triage.py`` present); false, the switch reads "Not available in this
+    #: version" and turning it on answers ``409 hunt_triage_unavailable``.
+    triage_available: bool = True
 
 
 class HuntLeadRow(_Hunt):

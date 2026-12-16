@@ -14016,6 +14016,11 @@ export interface components {
              * @default 0
              */
             state_revision: number;
+            /**
+             * Triage Available
+             * @default true
+             */
+            triage_available: boolean;
         };
         /** HuntScoreComponent */
         HuntScoreComponent: {

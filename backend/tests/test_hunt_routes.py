@@ -87,9 +87,11 @@ def test_the_plan_saves_once_per_revision(box) -> None:
                                                      "expected_plan_revision": 1})
     assert bad.status_code == 422 and _code(bad) == "hunt_schedule_invalid"
     assert bad.json()["detail"]["message"].startswith("schedule.local_time:")
+    # HUNT part 3 (REV-08): lead triage is available in this version, so the switch saves.
+    assert box.client.get("/api/hunts/schedule").json()["triage_available"] is True
     triage = box.client.put("/api/hunts/schedule", json={"plan": {"slots": {"lead_triage": True}},
                                                         "expected_plan_revision": 1})
-    assert triage.status_code == 409 and _code(triage) == "hunt_triage_unavailable"
+    assert triage.status_code == 200 and triage.json()["plan"]["slots"]["lead_triage"] is True
 
 
 def test_the_settings_route_answers_hunting_moved(box) -> None:

@@ -342,8 +342,17 @@ def view(doc: Mapping[str, Any], rev: int, prefs: Any, *, now: datetime, auth_en
         days=days, active_run=HuntActiveRun.model_validate(active) if isinstance(active, dict) else None,
         manual_runs_today=manual_runs_today(doc, now), plan=plan,
         plan_reads=plan_reads if plan_reads is not None else HuntPlanReads(),
-        readiness=list(readiness or []), cost_withheld=not cost_view,
+        readiness=list(readiness or []), cost_withheld=not cost_view, triage_available=_triage_available(),
     )
+
+
+def _triage_available() -> bool:
+    """Whether lead triage can be turned on (``engine/hunt_triage.available``)."""
+    try:
+        from .hunt_triage import available
+    except Exception:  # noqa: BLE001 - the triage module is absent
+        return False
+    return bool(available())
 
 
 # --------------------------------------------------------------------------- #

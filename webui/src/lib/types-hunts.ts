@@ -430,6 +430,8 @@ export interface HuntScheduleState {
   plan_reads?: HuntPlanReads;
   readiness?: HuntSourceReadiness[];
   cost_withheld?: boolean;
+  /** Lead triage (slot 7) can be turned on in this version; false: "Not available in this version". */
+  triage_available?: boolean;
 }
 
 export interface HuntRunStarted {
