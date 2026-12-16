@@ -237,9 +237,10 @@ export const STARTER_PROMPTS: readonly LibraryPrompt[] = [
   starter('how-to', 'app_help', 'How do I…', 'How do I {task} in this console? Give me the steps.', ['app_help']),
   starter('metric', 'app_help', 'Explain a metric', 'What does the {metric} metric mean, and how is it calculated?', ['app_help']),
   // Round 20 (CHATUI D19, HUNT-D13): HUNT's six hunt promptbooks, plain data from
-  // `@/lib/hunt-prompts`, each mapped through `book(slug, 'hunt', title, steps, tools)`. The
-  // library groups by category, so they list under Hunt wherever the array holds them, and
-  // each is offered only when every tool it names is allowed (fail closed).
+  // `@/lib/hunt-prompts`, each mapped through `book(slug, 'hunt', title, steps, tools)`. They
+  // carry the Hunt category, so the Hunt filter lists them with the other hunt starters and
+  // All lists them last, in this order; each is offered only when every tool it names is
+  // allowed (fail closed).
   ...HUNT_PROMPTS.map((p) => book(p.slug, 'hunt', p.title, p.steps, p.tools)),
 ];
 
