@@ -75,6 +75,7 @@ import { OrgSecuritySection } from './security';
 import { DataExportSection } from './data-export';
 import { StorageLifecycleSection } from './storage';
 import { ReleaseUpdatesSection } from './release-updates';
+import { HealthSettingsSection } from './health';
 
 // Embedded page bodies re-hosted as Settings sub-sections (unchanged wiring).
 import { AccountInner } from '@/soc/pages/Account';
@@ -236,6 +237,8 @@ const SECTION_COMPONENTS: Record<string, SectionRenderer> = {
       saving: ctx.saving,
       readOnly: ctx.readOnly,
     }),
+  // Round 20 (HEALTH SPEC 6.1): a lazy wrapper; Health reads no preferences.
+  health: () => h(HealthSettingsSection),
   appearance: (ctx) => h(BrandingEditor, { readOnly: ctx.readOnly }),
   release_updates: (ctx) =>
     h(ReleaseUpdatesSection, {

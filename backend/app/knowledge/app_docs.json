@@ -5503,8 +5503,9 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "- **General → Discounted inference** moved here from the Jobs page. It holds the live\n  Flex preference for compatible alert investigations, its standard fallback, and the\n  optional asynchronous Batch queue. Anyone who can read models can open it. It saves\n  with the rest of Settings, so changing it needs the settings management permission;\n  on the Jobs page it saved on its own and needed model management. Every built-in\n  role holds both permissions or neither, so only a custom role that holds one without\n  the other notices. Without settings management the section is read-only. The usage ledger\n  records the tier each call actually used, and neither path changes a verdict or a case\n  decision.\n- **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a\n  link to the runbook library, attaching the matching runbook to a case and the\n  **Generic incident** fallback (a checklist for people, never given to the agent as\n  guidance), guiding the agent with the runbook that specifically matches a case, using\n  Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and\n  **Draft note** on Check steps, each one model call in the cost ledger), and the\n  publishing rules (the publisher must differ from the author, step approvals, and the\n  review interval for new runbooks, from 30 to 730 days). Only Published runbook text is",
+   "text": "- **Organization → Health** comes first in its group. It is a live reading of the\n  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a\n  state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);\n  the other Organization sections need the settings management permission, so an\n  analyst's Organization group holds Health alone. Health needs no preferences: when the\n  preferences cannot be loaded, opening Health still shows it under the load error, and\n  any other section offers **Open Health**. See\n  The Health page.\n- **General → Discounted inference** moved here from the Jobs page. It holds the live\n  Flex preference for compatible alert investigations, its standard fallback, and the\n  optional asynchronous Batch queue. Anyone who can read models can open it. It saves\n  with the rest of Settings, so changing it needs the settings management permission;\n  on the Jobs page it saved on its own and needed model management. Every built-in\n  role holds both permissions or neither, so only a custom role that holds one without\n  the other notices. Without settings management the section is read-only. The usage ledger\n  records the tier each call actually used, and neither path changes a verdict or a case\n  decision.",
    "console": [
+    "settings:health",
     "settings:discounted-inference",
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -5524,8 +5525,9 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "trusted, and a runbook never closes or escalates a case, although guidance can change\n  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows\n  whether Published runbooks are in retrieval and links here. See Runbooks.\n- **General → Data scope** starts with **Connected sources**, one row that shows how\n  many sources are enabled (\"5 of 5 enabled\") and opens the Sources page.\n- **Account → Security & two-factor** is one row, **Two-factor authentication**, with\n  its state (On or Off) and a **Turn on** (or **Turn off**) button; the enrollment or\n  turn-off steps open under the row and **Cancel** closes them. The last enrollment step\n  is **Verify and turn on**. **Profile** shows the same state with a **Turn on** (or\n  **Manage**) button that opens this section.\n- **General → SLA, priority & suppression** shows one row per priority in one panel,\n  each with its respond and resolve minutes and a plain reading (for example \"P1\n  Critical: respond within 15 minutes, resolve within 4 hours\"), followed by the clock\n  settings.\n- **Organization → All settings** shows every schema key with readable labels: group\n  titles in sentence case, and known acronyms stay in upper case (IP, URL, ID, TTL,\n  SLA, RAG).\n- **Security & access → Single sign-on & policy** lists each OIDC provider as a group",
+   "text": "- **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a\n  link to the runbook library, attaching the matching runbook to a case and the\n  **Generic incident** fallback (a checklist for people, never given to the agent as\n  guidance), guiding the agent with the runbook that specifically matches a case, using\n  Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and\n  **Draft note** on Check steps, each one model call in the cost ledger), and the\n  publishing rules (the publisher must differ from the author, step approvals, and the\n  review interval for new runbooks, from 30 to 730 days). Only Published runbook text is\n  trusted, and a runbook never closes or escalates a case, although guidance can change\n  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows\n  whether Published runbooks are in retrieval and links here. See Runbooks.\n- **General → Data scope** starts with **Connected sources**, one row that shows how\n  many sources are enabled (\"5 of 5 enabled\") and opens the Sources page.\n- **Account → Security & two-factor** is one row, **Two-factor authentication**, with\n  its state (On or Off) and a **Turn on** (or **Turn off**) button; the enrollment or\n  turn-off steps open under the row and **Cancel** closes them. The last enrollment step",
    "console": [
+    "settings:health",
     "settings:discounted-inference",
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -5545,8 +5547,9 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "of labelled rows (display name, client ID, the client secret, allowed domains and\n  tenants, the group claim, the default role, the group to role map, account creation\n  and the callback URL to register). Allowed domains and tenants are lists: press Enter,\n  a comma or a space to add each one, and a pasted list becomes one entry per item. A\n  group to role map line that does not read as `group=role` with one of the six roles is\n  reported when you leave the field and is not saved; the text stays as you typed it. The\n  client secret is saved on its own with **Save secret**; only whether one is set ever\n  comes back, and a failed save keeps what you typed so you can try again. The session\n  policy ends with an\n  **Access tokens** group whose one value is not enforced in this version.\n- **Security & access → Roles & permissions** opens with a **Role-based access** group:\n  its **Enforcement** row shows **On** or **Off: every signed-in account is treated as\n  Super admin**, its caption lists the active accounts per role (for an account that may\n  manage users), and its button turns role-based access on or off after a confirmation.\n  Only an account whose stored role is Super admin can use it, after a recent sign-in;\n  otherwise the button is unavailable and the reason shows under the state. The change",
+   "text": "is **Verify and turn on**. **Profile** shows the same state with a **Turn on** (or\n  **Manage**) button that opens this section.\n- **General → SLA, priority & suppression** shows one row per priority in one panel,\n  each with its respond and resolve minutes and a plain reading (for example \"P1\n  Critical: respond within 15 minutes, resolve within 4 hours\"), followed by the clock\n  settings.\n- **Organization → All settings** shows every schema key with readable labels: group\n  titles in sentence case, and known acronyms stay in upper case (IP, URL, ID, TTL,\n  SLA, RAG).\n- **Security & access → Single sign-on & policy** lists each OIDC provider as a group\n  of labelled rows (display name, client ID, the client secret, allowed domains and\n  tenants, the group claim, the default role, the group to role map, account creation\n  and the callback URL to register). Allowed domains and tenants are lists: press Enter,\n  a comma or a space to add each one, and a pasted list becomes one entry per item. A\n  group to role map line that does not read as `group=role` with one of the six roles is\n  reported when you leave the field and is not saved; the text stays as you typed it. The\n  client secret is saved on its own with **Save secret**; only whether one is set ever\n  comes back, and a failed save keeps what you typed so you can try again. The session\n  policy ends with an",
    "console": [
+    "settings:health",
     "settings:discounted-inference",
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -5566,8 +5569,9 @@
    "page": "administration/settings.md",
    "anchor": "sections-new-or-moved-in-this-release",
    "heading": "Sections new or moved in this release",
-   "text": "is saved at once, not through the save bar, and is recorded in the audit log as a\n  settings change to **RBAC**. The **Role-based access** row in the Posture group of\n  **Single sign-on & policy** has a **Manage** button that opens it. The settings API no\n  longer changes `rbac.enabled` (`409 rbac_switch_moved`); use `PUT /api/rbac`. See\n  Turn on role-based access.\n- **Security & access → Single sign-on & policy** has a **Team activity** group after\n  Posture with one switch, **Team activity page** (on by default). Off, nobody can open\n  **Analytics → Team activity**, and its API answers `409 team_activity_off`. See\n  Team activity.\n- **General → Correlation, risk, auto-close** has an **Auto-close review** group beside\n  the auto-close controls: **Send automatic closes for review** (on by default), **Share\n  of automatic closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to\n  200, default 10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50,\n  default 3) and **Days before a review expires** (1 to 30, default 7). A value outside\n  its range is refused when you save. See Auto-close review.\n- **Security & access → Users**: **Change roles** keeps only custom roles that still\n  exist. A custom role deleted after it was assigned grants nothing; the dialog names it\n  and removes it from the account when you save.",
+   "text": "**Access tokens** group whose one value is not enforced in this version.\n- **Security & access → Roles & permissions** opens with a **Role-based access** group:\n  its **Enforcement** row shows **On** or **Off: every signed-in account is treated as\n  Super admin**, its caption lists the active accounts per role (for an account that may\n  manage users), and its button turns role-based access on or off after a confirmation.\n  Only an account whose stored role is Super admin can use it, after a recent sign-in;\n  otherwise the button is unavailable and the reason shows under the state. The change\n  is saved at once, not through the save bar, and is recorded in the audit log as a\n  settings change to **RBAC**. The **Role-based access** row in the Posture group of\n  **Single sign-on & policy** has a **Manage** button that opens it. The settings API no\n  longer changes `rbac.enabled` (`409 rbac_switch_moved`); use `PUT /api/rbac`. See\n  Turn on role-based access.\n- **Security & access → Single sign-on & policy** has a **Team activity** group after\n  Posture with one switch, **Team activity page** (on by default). Off, nobody can open\n  **Analytics → Team activity**, and its API answers `409 team_activity_off`. See\n  Team activity.\n- **General → Correlation, risk, auto-close** has an **Auto-close review** group beside\n  the auto-close controls: **Send automatic closes for review** (on by default), **Share\n  of automatic closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to\n  200, default 10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50,\n  default 3) and **Days before a review expires** (1 to 30, default 7). A value outside\n  its range is refused when you save. See Auto-close review.\n- **Security & access → Users**: **Change roles** keeps only custom roles that still\n  exist. A custom role deleted after it was assigned grants nothing; the dialog names it\n  and removes it from the account when you save.",
    "console": [
+    "settings:health",
     "settings:discounted-inference",
     "settings:runbooks",
     "settings:knowledge.knowledge-rag",
@@ -5943,7 +5947,7 @@
    "page": "administration/audit-log.md",
    "anchor": "finding-events",
    "heading": "Finding events",
-   "text": "In **Platform → Audit log**, type in the search box (press `/` to reach it) and press\nEnter, or narrow the list with the time range and the filters below. Each runs on the server\nacross the whole log, never only on the rows already loaded.\n\n- **Time range.** The header offers the last hour, 24 hours, 7 days (the default), 30\n  days and 90 days, calendar ranges such as Yesterday, and **Custom range**, all in your\n  time zone.\n- **Search.** The search box matches the event name, the actor, the target and the stored\n  summaries. You can narrow with qualifiers, which become filters (shown as chips) rather\n  than search text:\n\n  | Qualifier | Filter |\n  |---|---|\n  | `actor:trao` | actor name contains `trao` |\n  | `event:auth.login_failed` | one event, an event family (`event:auth`) or a category (`event:config`) |\n  | `outcome:failed` | `success`, `failed`, `denied`, `partial` or `not recorded` |\n  | `case:` | rows about one case |\n  | `target:` | rows about one user, source, setting, runbook, job or other target |\n  | `ip:203.0.113.24` | rows from one client address |",
+   "text": "In **Platform → Audit log**, type in the search box (press `/` to reach it) and press\nEnter, or narrow the list with the time range and the filters below. Each search runs on the\nserver across the whole audit log, never only on the rows already loaded.\n\n- **Time range.** The header offers the last hour, 24 hours, 7 days (the default), 30\n  days and 90 days, calendar ranges such as Yesterday, and **Custom range**, all in your\n  time zone.\n- **Search.** The search box matches the event name, the actor, the target and the stored\n  summaries. You can narrow with qualifiers, which become filters (shown as chips) rather\n  than search text:\n\n  | Qualifier | Filter |\n  |---|---|\n  | `actor:trao` | actor name contains `trao` |\n  | `event:auth.login_failed` | one event, an event family (`event:auth`) or a category (`event:config`) |\n  | `outcome:failed` | `success`, `failed`, `denied`, `partial` or `not recorded` |\n  | `case:` | rows about one case |\n  | `target:` | rows about one user, source, setting, runbook, job or other target |\n  | `ip:203.0.113.24` | rows from one client address |",
    "console": [
     "page:audit"
    ]
@@ -6155,7 +6159,7 @@
    "page": "administration/audit-log.md",
    "anchor": "viewing-is-recorded",
    "heading": "Viewing is recorded",
-   "text": "Opening the audit log, searching it, counting it for an export and opening a record are\nrecorded as \"Audit log viewed\", at most one row per person per filter set every five\nminutes. Recording a view never blocks the read.",
+   "text": "Opening the audit log, searching it, counting it for an export and opening a record are\nrecorded as \"Audit log viewed\", at most one row per person per filter set every five\nminutes. Recording a view never blocks the read.\n\n**Copy diagnostics** on Settings → Organization → Health is recorded as \"Health\ndiagnostics copied\" (category Access and identity), before the summary is returned, at most\none row per person every ten minutes. The row names the copy, never what it held. A failed\nwrite is counted as a dropped view row and the copy still works. Reading the Health page\nitself is not recorded.",
    "console": []
   },
   {
@@ -7839,7 +7843,7 @@
    "page": "operations/health-backup.md",
    "anchor": "health-endpoints",
    "heading": "Health endpoints",
-   "text": "| Endpoint | Meaning | Expected use |\n|---|---|---|\n| `/api/health/live` | The process can serve requests | Restart/liveness probe |\n| `/api/health/ready` | Agentic SOC can use the selected state store, including a bounded write-path probe | Traffic/readiness gate; returns 503 when unavailable |\n| `/api/health` | Backward-compatible aggregate status used by the web UI | Human/UI summary |\n| `/api/health/build-info` | Version, release channel, commit/build metadata, state backend, and OCSF version | Support and deployment inventory |\n\nReadiness does not prove that every connector, model provider, enrichment service, or\nnotification channel is healthy. Use source health/coverage, provider tests, and\nnotification tests for those dependencies.",
+   "text": "| Endpoint | Meaning | Expected use |\n|---|---|---|\n| `/api/health/live` | The process can serve requests | Restart/liveness probe |\n| `/api/health/ready` | Agentic SOC can use the selected state store, including a bounded write-path probe | Traffic/readiness gate; returns 503 when unavailable |\n| `/api/health` | Backward-compatible aggregate status used by the web UI | Human/UI summary |\n| `/api/health/build-info` | Version, release channel, commit/build metadata, state backend, and OCSF version | Support and deployment inventory |\n| `/api/health/runtime` | Authenticated, `settings:read`: the Health page's reading (verdict, checks, figures, trends) | The Health page; support |\n| `/api/health/runtime/support` | Authenticated, `settings:read`: the secret-free Copy diagnostics summary | Support requests |\n\nReadiness does not prove that every connector, model provider, enrichment service, or\nnotification channel is healthy. Use the Health page, source\nhealth/coverage, provider tests, and notification tests for those dependencies.",
    "console": []
   },
   {
@@ -7856,6 +7860,128 @@
    "anchor": "subsystem-degradation-on-apihealth",
    "heading": "Subsystem degradation on /api/health",
    "text": "- `case_population` says when the case figures in the response were read: `read_at`,\n  `age_seconds`, and `stale`, true while the last reading is shown and a new one is\n  read. The all-time case figures are read at most once a minute.\n- `event_loop` measures how late the backend's event loop runs a 100 ms timer:\n  `worst_ms` and `p99_ms` over the last `window_seconds` (60), the `samples` measured,\n  whether the timer is `running`, and a `reason` when there is no value yet. It is a\n  measurement, never an alert. Sustained values of hundreds of milliseconds mean\n  CPU-bound work is delaying chat streams, live updates and receivers.\n\nIt also reports the SQL schema migration (`state` of `ok`, `failed` or `not_applicable`,\nwith the statements to run when it failed); see\nUpgrades.\n\nOn PostgreSQL and SQLite, knowledge search ranks chunks from an in-memory copy of their\nembeddings, rebuilt when the corpus changes and at least once a minute. The results are\nthe same as a full exact search, near ties included. With the pgvector extension\ninstalled, a corpus too large for memory (more than 25 million stored numbers) is ranked\nin the database. Without pgvector, search still works the same way.\n\nA degradation raised by a genuinely empty corpus resolves automatically once the\nunderlying cause clears; see background jobs for the explicit\nrebuild and troubleshooting for the diagnosis order.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-health-page:0",
+   "page": "operations/health-backup.md",
+   "anchor": "the-health-page",
+   "heading": "The Health page",
+   "text": "**Settings → Organization → Health** (`#/settings?s=health`) is a live reading of the\ndeployment you are signed in to: a verdict with its reasons and since when, a state for\neach part, and the figures behind them. This section says what the page shows and, under\nThe checks, what each check means and what to do about it. It needs `settings:read`, which every built-in role\nholds, so an analyst's Organization group holds Health alone. The page reads; it never\nrestarts, clears or runs anything, and reading it writes nothing.\n\nThe page refreshes every 15 seconds while its tab is visible and stops while the tab is\nhidden. **Hour** or **Day** picks the trend window (the last hour in 10 second points, or\nthe last 24 hours in 5 minute points); your choice is kept in this browser.",
+   "console": [
+    "settings:health"
+   ]
+  },
+  {
+   "id": "operations/health-backup#the-verdict:0",
+   "page": "operations/health-backup.md",
+   "anchor": "the-verdict",
+   "heading": "The verdict",
+   "text": "- **Unhealthy** when any check of severity Unhealthy holds;\n- **Degraded** when any Degraded check holds and none is Unhealthy;\n- **Healthy** otherwise.\n\nNotes never change the verdict. A figure that could not be read is listed apart, under\n**Not measured**, and the sentence under the verdict says how many: \"Every check that could\nbe run passed. 1 could not be measured.\" is not a clean bill of health. The verdict is three\nwords and no number, so it cannot be averaged or trended as a score; every word is backed\nby the checks that produced it. Agent quality (the knowledge corpus composition, precedent\nand auto-close health) stays on **Agent effectiveness**, which has no verdict.\n\nEach problem shows its title, what it means, and when it started:\n\n- **Since {time}**: the onset comes from a record (the first failed poll of a failing source,\n  the first failed store probe, the process start for a condition that holds from start).\n- **Noticed {time}**: when this backend process first saw the condition. After a restart\n  it is the restart.\n\nEvery time is in your own zone, named after it, as everywhere in the Console.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-subsystem-strip-and-the-groups:0",
+   "page": "operations/health-backup.md",
+   "anchor": "the-subsystem-strip-and-the-groups",
+   "heading": "The subsystem strip and the groups",
+   "text": "Under the status panel, one tile per part reads **OK**, **Needs attention**, **Failed**,\n**Not measured** or **Hidden** (your role does not see that part), with its most telling\nfigure. Select a tile to jump to its group. Each group repeats its state in its title row\nand says where its figures come from:",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-subsystem-strip-and-the-groups:1",
+   "page": "operations/health-backup.md",
+   "anchor": "the-subsystem-strip-and-the-groups",
+   "heading": "The subsystem strip and the groups",
+   "text": "| Group | Scope | What it shows |\n|---|---|---|\n| Application | This process | Version and build, uptime, memory against the container limit, processor share of the cores it may use, event loop delay, the API this process serves (requests a minute, server errors, latency), open files, free space on the data volume, and (in Details) threads, tasks, peak memory, the Python runtime and libraries |\n| State store | Shared by every process | What the top bar's pill reads, the backend, a read probe every 30 seconds, the response time, the database upgrade and the store size |\n| Log sources and collection | Configuration shared; collection by this process | Whether collection runs, the source counts, events in 24 hours, reads turned away, and the sources table |\n| AI and models | Calls by this process; budget from the shared ledger | Whether the investigation models can be called, provider failures, model calls and their latency by role, the circuit breaker, the AI budget and today's spend |\n| Background work | Jobs shared; the rest by this process | The background workers (including the daily event review), jobs, running investigations, chat answers being written and notification delivery |\n| Live updates | This process | Connected browsers, updates sent, dropped and disconnected in 15 minutes |\n| Caches and enrichment | This process | The cache server, its hit rate by use, the memory cache and the enrichment providers |\n| Audit trail | Writes by this process | Rows saved and failed writes by this server's own audit writer, and view rows that could not be saved |",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-subsystem-strip-and-the-groups:2",
+   "page": "operations/health-backup.md",
+   "anchor": "the-subsystem-strip-and-the-groups",
+   "heading": "The subsystem strip and the groups",
+   "text": "Figures marked **This process** belong to the backend process that answered and start\nagain when it restarts; the trends start empty after a restart and read \"Collecting since\n{time}\" until three points exist. After a restart the status sentence says so once.\nWhen answers alternate between two backend processes, a warning row says so: the supported\nruntime is one backend process.\n\nModel call and request latencies are the upper bound of a histogram bin, so the page says\n\"about\". PostgreSQL store sizes are the planner's estimates (\"about\"); Elasticsearch sizes\nin bytes are not measured. Memory limits and processor quotas are read from the process's\nLinux cgroup; elsewhere they read Not measured.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#who-sees-what:0",
+   "page": "operations/health-backup.md",
+   "anchor": "who-sees-what",
+   "heading": "Who sees what",
+   "text": "The verdict, the part states and every problem's severity are visible to every reader of\nthe page, so nobody misses that the deployment is unhealthy. The detail follows the grant\nof the page that already shows it: see Permissions.\nA problem whose detail your role does not see keeps a neutral title (\"A background worker\nneeds attention\") and points at the page that holds the detail when you may open it.\n**Hidden for your role** at the end of the page lists what was withheld.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#in-demo-mode:0",
+   "page": "operations/health-backup.md",
+   "anchor": "in-demo-mode",
+   "heading": "In Demo mode",
+   "text": "Sources, model calls, spend and investigations are the Demo's; the server, store, API,\ncache, notifications and audit figures are the real server's, and the page says so. \"State\nis kept in memory\" becomes a note, because the Demo always runs in memory.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-top-bar-pill-and-the-health-page:0",
+   "page": "operations/health-backup.md",
+   "anchor": "the-top-bar-pill-and-the-health-page",
+   "heading": "The top bar pill and the Health page",
+   "text": "The top bar's status pill covers the state store and the knowledge corpus only, and also\nchecks that the store accepts writes. The Health page checks everything and reads. Its\n**Top bar status** row under State store shows what the pill reads, computed from this page's\nread probe: when the pill says the store is unreachable while this row says it answers, the\nstore accepts reads but refuses writes. The pill's popover says what it covers and links\n**Open Health for every check** for a reader of Settings.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#copy-diagnostics:0",
+   "page": "operations/health-backup.md",
+   "anchor": "copy-diagnostics",
+   "heading": "Copy diagnostics",
+   "text": "**Copy diagnostics** copies a JSON summary for a support request: ids, states, counts,\ndurations, versions and times only. It never holds a key, an address, a host name, a URL, a\nsource or user name, a case id, a time zone name or an error text; sources are numbered.\nEvery string in it is checked against the shape its field allows, and anything else is\nreplaced with `redacted` (the summary counts them). It withholds what the page withholds for\nyou and never carries a dollar figure. Copying is recorded in the audit log as **Health\ndiagnostics copied**, at most once per person every ten minutes. When the browser refuses\nthe clipboard, a dialog shows the text selected, to copy with the keyboard.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#ask-about-this:0",
+   "page": "operations/health-backup.md",
+   "anchor": "ask-about-this",
+   "heading": "Ask about this",
+   "text": "\"Ask about this\" on Health asks the Help Center what the page shows and what each check\nmeans. Chat does not read the live Health figures in this release.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-checks:0",
+   "page": "operations/health-backup.md",
+   "anchor": "the-checks",
+   "heading": "The checks",
+   "text": "Thresholds are fixed in this release. A check that reads a bursty signal holds only when the\nsignal stays over its threshold across separate readings, so one slow answer never changes\nthe verdict.",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-checks:1",
+   "page": "operations/health-backup.md",
+   "anchor": "the-checks",
+   "heading": "The checks",
+   "text": "| Check | Severity | Holds when | What to do |\n|---|---|---|---|\n| The state store is not answering | Unhealthy | Two read probes in a row failed (30 seconds apart) | Check the store and its credentials; cases, audit rows and settings cannot be saved until it answers |\n| The database upgrade did not finish | Unhealthy | The schema upgrade failed at start | Run the statements shown under State store, then restart the backend |\n| Audit rows are not being saved | Unhealthy | 3 audit writes failed in 15 minutes and the newest failed | Check the state store |\n| Log collection has stopped | Unhealthy | Polling is on, a pull source is enabled, and the collection loop is not running in two readings | Restart the backend |\n| Memory is nearly used up | Unhealthy | Resident memory at 90% of the container limit | Restart the backend or raise its memory limit |\n| The data volume is nearly full | Unhealthy | Under 2% free, or under 512 MiB and under 20% free | Free space on the data volume or move job artifacts |\n| The server is stalling | Unhealthy | The event loop p99 at 2 s or more in two separate minutes | Restart the backend if it lasts |\n| State is kept in memory | Degraded (a note in Demo mode) | The store is the in-memory client | Set the state backend to PostgreSQL or Elasticsearch |",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-checks:2",
+   "page": "operations/health-backup.md",
+   "anchor": "the-checks",
+   "heading": "The checks",
+   "text": "| The state store is slow | Degraded | 3 of the last 10 probes took 1 s or more | Check the store's load and network |\n| Investigations cannot call a model | Degraded | No usable key for the investigation models | Add a key in Secret keys |\n| A model provider is rejecting its key | Degraded | Three calls in a row refused as unauthenticated | Check the key on Models |\n| A model provider's quota is used up | Degraded | Three calls in a row refused for quota or rate limits | Check the provider plan |\n| A model provider is not answering | Degraded | Three calls in a row failed | Check the provider's status and egress |\n| Most model calls are failing | Degraded | At least 5 calls and half failed in 15 minutes | See the provider rows |\n| The knowledge corpus is empty | Degraded | The knowledge corpus holds nothing | See Agent effectiveness |\n| A knowledge rebuild was refused | Degraded | A rebuild would have emptied the corpus | See Agent effectiveness |\n| Sources are failing to collect | Degraded | A pull source's last two polls failed | Open Sources for the reason |\n| Sources have gone quiet | Degraded | No events for longer than the source's silence threshold | Open Sources |\n| Receivers are restarting | Degraded | A push receiver retrying for 60 s | Open Sources |",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-checks:3",
+   "page": "operations/health-backup.md",
+   "anchor": "the-checks",
+   "heading": "The checks",
+   "text": "| A background worker is failing | Degraded | Its last pass failed | Open its page (Auto-tuning, Baseline, Campaigns, Jobs) |\n| Today's AI budget is spent | Degraded | The daily budget blocks and is spent | Open Cost; it resets at 00:00 UTC |\n| The cache server is not answering | Degraded | A cache server is set and never connected, or 3 errors in 15 minutes after a failed ping | Check the cache server; the backend uses its own memory meanwhile |\n| Memory is running high | Degraded | Resident memory at 80% of the container limit | Watch it; raise the limit if it keeps climbing |\n| The data volume is running low | Degraded | Under 10% and under 5 GiB free | Free space on the data volume |\n| The server is slow to respond | Degraded | The event loop p99 at 250 ms or more in two separate minutes | Look for CPU-bound work |\n| Open files are near the limit | Degraded | Open files at 80% of the soft limit | Raise the limit |\n| Background jobs cannot be read | Degraded | Two reads of the jobs registry failed | Check the state store |\n| Live updates are at capacity | Degraded | Browsers disconnected at the subscriber cap in 15 minutes | Close idle Console tabs |\n| The API is returning server errors | Degraded | At least 20 requests and 5% server errors in 15 minutes | Read the backend's logs |",
+   "console": []
+  },
+  {
+   "id": "operations/health-backup#the-checks:4",
+   "page": "operations/health-backup.md",
+   "anchor": "the-checks",
+   "heading": "The checks",
+   "text": "| Notifications are failing | Degraded | At least 2 sends and half failed in the last hour | Check the channels in Alerting & notifications |\n| Demo mode is on | Note | Demo mode is on | |\n| The kill switch is on | Note | Automated investigation is stopped | Advanced settings |\n| Polling is off | Note | Pull sources are not collected | Data scope settings |\n| Setup is not finished | Note | Collection and scheduled work wait for setup | |\n| Background work is off in this process | Note | The process started without collection, receivers or schedulers | |\n| No cache server is configured | Note | The cache lives in this server's memory | |\n| AI spend has passed its warning share | Note | Today's spend is in the warning band | Open Cost |\n| Event investigations reached their share | Note | Event clusters wait until tomorrow | Open Cost |\n| Chat is at capacity | Note | The global chat limit was reached in 15 minutes | |\n| Some live updates were dropped | Note | Slow browsers missed updates in 15 minutes | |\n| Investigations are waiting for a slot | Note | The oldest queued run waited 10 minutes | Open Case Manager |\n| Background jobs failed | Note | A job failed in the last 24 hours | Open Jobs |\n| This build is not fully stamped | Note | Its commit or build time is unknown | Supervised updates refuse it |\n| The circuit breaker is open | Note | A model key's breaker is open | Open Models |\n| Reads from sources were turned away | Note | A source refused a read in the last hour | Open Sources |",
    "console": []
   },
   {
@@ -8573,6 +8699,16 @@
    "console": []
   },
   {
+   "id": "operations/troubleshooting#start-with-settings-health:0",
+   "page": "operations/troubleshooting.md",
+   "anchor": "start-with-settings-health",
+   "heading": "Start with Settings, Health",
+   "text": "Open **Settings → Organization → Health** first. It reads every part of this backend\nevery 15 seconds, gives a Healthy, Degraded or Unhealthy verdict with each problem's reason and since when,\nand links each problem to the page that fixes it. The top bar's platform health pill\ncovers only the state store and the knowledge corpus; Health checks everything. Every\nbuilt-in role can open it. See The Health page.",
+   "console": [
+    "settings:health"
+   ]
+  },
+  {
    "id": "operations/troubleshooting#backend-is-live-but-not-ready:0",
    "page": "operations/troubleshooting.md",
    "anchor": "backend-is-live-but-not-ready",
@@ -8771,6 +8907,16 @@
    "heading": "Escalation package",
    "text": "Provide sanitized build info, deployment shape, state backend, failing endpoint/status,\nreproduction steps, relevant timestamps, expected/actual behavior, and whether the\nproblem reproduces with synthetic data. See Security hardening before\nsharing diagnostics.",
    "console": []
+  },
+  {
+   "id": "operations/troubleshooting#attach-copy-diagnostics-to-a-support-request:0",
+   "page": "operations/troubleshooting.md",
+   "anchor": "attach-copy-diagnostics-to-a-support-request",
+   "heading": "Attach Copy diagnostics to a support request",
+   "text": "On **Settings → Organization → Health**, **Copy diagnostics** puts a JSON summary of the\nreading on the clipboard: the verdict, each problem with its figures, each part's figures\nand the counters. It holds no host name, address, URL, environment value, secret, user\nname, case id or log value, and nothing your role cannot read on the page. Paste it into\nthe support request beside the build info. Copying is recorded as \"Health diagnostics\ncopied\". When the browser refuses the clipboard, the summary opens in\na dialog to select and copy by hand.",
+   "console": [
+    "settings:health"
+   ]
   },
   {
    "id": "concepts/architecture#:0",
@@ -9845,6 +9991,26 @@
    "heading": "Settings and narrow administration grants",
    "text": "**Enrichment** (the provider switches, fusion, the cache lifetime and provider keys)\nsaves at once and needs `enrichment:manage`. Before Round 14 its switches and cache\nlifetime saved with the other preferences under `settings:manage`; as above, only a\ncustom role that holds one of the two grants without the other sees a difference. The\nsettings lock applies to the switches, fusion and the cache lifetime too, whatever the\nrole. Provider keys are handled like source and notification channel credentials: the\nserver does not check the lock for them. The Console disables the key fields while the\nlock is on, but a direct API call with `enrichment:manage` can still set or clear a key,\nand the audit log records it. **All settings** no longer lists the `enrichment`\nsettings: the Enrichment section is their one editor.\n\nThe API can still combine these resources with a case/source permission where the\noperation acts on both domains. Always test the exact route with the role rather than\ninferring access solely from whether a navigation item is visible.",
    "console": []
+  },
+  {
+   "id": "reference/permissions#health:0",
+   "page": "reference/permissions.md",
+   "anchor": "health",
+   "heading": "Health",
+   "text": "**Settings → Organization → Health** and its API (`GET /api/health/runtime` and\n`GET /api/health/runtime/support`) need `settings:read`, which every built-in role holds,\nso an analyst, a responder and an auditor can open Health even though the other\nOrganization sections need `settings:manage`. Each part of the page follows the grant of\nthe page that already shows the same figures:\n\n| Part of the page | Grant beyond `settings:read` |\n|---|---|\n| The verdict, every section state, the severity of every problem, the server, the state store, source counts and collection, AI readiness, the circuit breaker and model calls, jobs, chat, notifications, live updates and caches | none |\n| The interpreter and library versions under the server's Details | `settings:manage` |\n| Source names and rows, and the first failing source's reason | `sources:read` |\n| Provider rows, the provider named in a problem, the AI budget caps and the events share | `models:read` |\n| AI spend today and this month, the spend bar, and the budget problems | `models:read` and `cost:view` |\n| Investigation counts and the waiting investigations note | `cases:read` |\n| Background worker rows, their errors, and a failing worker's name | `automation:read` |\n| The audit trail group and the audit write problem's figures | `audit:view` |",
+   "console": [
+    "settings:health"
+   ]
+  },
+  {
+   "id": "reference/permissions#health:1",
+   "page": "reference/permissions.md",
+   "anchor": "health",
+   "heading": "Health",
+   "text": "A part the viewer cannot read is left out and listed at the foot of the page as hidden\nfor their role. A problem whose detail needs a grant the viewer lacks keeps its severity,\nso every reader learns that the deployment is unhealthy and where, but reads a neutral\ntitle (\"Audit writes need attention\", \"A background worker needs attention\", \"The AI budget\nneeds attention\") without names or figures, and a link to the page that holds the detail\nwhen the viewer may open it. A note whose grant the viewer lacks is left out of their\nlist. **Copy diagnostics** follows the same rules: nothing the viewer cannot read on the\npage reaches the copied summary. While role-based access is off, every signed-in account\nholds every grant and sees every part. See\nThe Health page.",
+   "console": [
+    "settings:health"
+   ]
   },
   {
    "id": "reference/permissions#chat-and-reports:0",

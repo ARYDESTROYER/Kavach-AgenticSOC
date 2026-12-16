@@ -284,13 +284,24 @@ function settingsTargets(): ConsoleTarget[] {
   return [...sections, ...cards];
 }
 
+/**
+ * A section whose "Ask about this" question is not the template's (Round 20, HEALTH-D34):
+ * Health controls nothing and chat does not read its live figures this release, so its
+ * question asks what the page shows and what each check means.
+ */
+const SETTINGS_QUESTION_OVERRIDES: Record<string, string> = {
+  health: 'What does Settings › Organization › Health show, and what does each check mean?',
+};
+
 function settingsTopics(): Topic[] {
   const groupLabel = new Map(SECTION_GROUP_ORDER.map((g) => [g.id, g.label]));
   return SETTINGS_SECTIONS_META.map((s) => ({
     id: `settings:${s.id}`,
     kind: 'settings',
     label: s.title,
-    question: `What does Settings › ${groupLabel.get(s.group) ?? s.group} › ${s.title} control, and who can change it?`,
+    question:
+      SETTINGS_QUESTION_OVERRIDES[s.id] ??
+      `What does Settings › ${groupLabel.get(s.group) ?? s.group} › ${s.title} control, and who can change it?`,
     docs: [],
     console: `settings:${s.id}`,
   }));

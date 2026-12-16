@@ -9,6 +9,14 @@ Start with the narrowest failing layer. Preserve timestamps, build information, 
 ID, request path/status, and sanitized logs. Never paste credentials, tokens, raw
 sensitive events, or complete environment files into an issue.
 
+## Start with Settings, Health
+
+Open **Settings → Organization → Health** first. It reads every part of this backend
+every 15 seconds, gives a Healthy, Degraded or Unhealthy verdict with each problem's reason and since when,
+and links each problem to the page that fixes it. The top bar's platform health pill
+covers only the state store and the knowledge corpus; Health checks everything. Every
+built-in role can open it. See [The Health page](health-backup.md#the-health-page).
+
 ## Backend is live but not ready
 
 Check `/api/health/ready` and `/api/health/build-info`. A 503 readiness response means
@@ -293,3 +301,13 @@ Provide sanitized build info, deployment shape, state backend, failing endpoint/
 reproduction steps, relevant timestamps, expected/actual behavior, and whether the
 problem reproduces with synthetic data. See [Security hardening](security.md) before
 sharing diagnostics.
+
+### Attach Copy diagnostics to a support request
+
+On **Settings → Organization → Health**, **Copy diagnostics** puts a JSON summary of the
+reading on the clipboard: the verdict, each problem with its figures, each part's figures
+and the counters. It holds no host name, address, URL, environment value, secret, user
+name, case id or log value, and nothing your role cannot read on the page. Paste it into
+the support request beside the build info. Copying is recorded as "Health diagnostics
+copied". When the browser refuses the clipboard, the summary opens in
+a dialog to select and copy by hand.

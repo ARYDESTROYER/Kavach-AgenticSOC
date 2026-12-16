@@ -74,4 +74,8 @@ export const UIX_FILES: readonly string[] = [
   'soc/hooks/useDelayedFlag.ts',
   'soc/hooks/useRowPad.ts',
   'lib/api-nav.ts',
+  // New in Round 20 (HEALTH): the Health page, its Settings wrapper and its client.
+  'soc/health/',
+  'soc/pages/settings/health.tsx',
+  'lib/api-health.ts',
 ];

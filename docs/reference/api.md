@@ -152,7 +152,7 @@ the exact request model and every operation under a prefix.
 
 | Area | Principal operations | Purpose |
 |---|---|---|
-| Service and health | `GET /`, `GET /api/health`, `/live`, `/ready`, `/build-info` | Service discovery, probes, dependency readiness, and release identity |
+| Service and health | `GET /`, `GET /api/health`, `/live`, `/ready`, `/build-info`, `/runtime`, `/runtime/support` | Service discovery, probes, dependency readiness, release identity, and the Health page's reading (`settings:read`) |
 | First-run setup | `GET /api/setup/status`; `POST /api/setup/account`, `/secrets`, `/complete` | Bootstrap the first account, submit runtime secrets, report whether the AI runtime can be called, and complete setup; see [First-run setup readiness](#first-run-setup-readiness) |
 | Authentication | `/api/auth/login`, `/logout`, `/reauth`, `/change-password`; `/api/auth/mfa/*`; `/api/auth/sso/*`; the deprecated `/refresh` | Password sessions, MFA, step-up authentication, and OIDC; `/refresh` answers `401 session_invalid` |
 | Account and sessions | `/api/account/*`, `/api/me/avatar`, `/api/sessions*`, `/api/admin/sessions*` | Profile, effective permissions, activity, and session revocation |
@@ -1162,6 +1162,29 @@ OpenAPI.
 Smaller additions (Round 19): `GET /api/rag/documents` adds `case_label` and
 `case_closed_at` to each resolved-case document, `GET /api/roles` adds
 `modified_builtin_roles`, and `GET /api/nav/counts` serves the Approvals rail count.
+
+## Runtime health
+
+| Route | Contract |
+| --- | --- |
+| `GET /api/health/runtime` | `settings:read`. The Health page's reading: `summary` (the verdict `healthy`, `degraded` or `unhealthy`, its `since`, the state of each of the eight sections, and every check with its id, severity, section, `args`, `withheld`, server-worded `title` and `detail`, `since` and `since_basis`), then `demo_active`, `application`, `store`, `sources`, `ai`, `background`, `realtime`, `caches`, `audit`, `history` and `restricted`. `history` is `none`, `hour` (the default: the last hour at 10 second points) or `day` (the last 24 hours at 5 minute points, for the eight series the Day trend draws); any other value answers `422`. Reading it writes no audit row. `Cache-Control: no-store` |
+| `GET /api/health/runtime/support` | `settings:read`. The secret-free diagnostics summary behind **Copy diagnostics**: the verdict, the checks with their arguments, each section's figures and the counters, under the same withholding as the page. It writes one `health.support_copied` audit row ("Health diagnostics copied") per person every ten minutes, before it answers; a failed write is counted as a dropped view row and the summary is still returned. `Cache-Control: no-store` |
+
+Both routes filter one shared reading per viewer. A block the viewer's grants do not reach
+is `null` (or empty) and named in `restricted` (`runtime_versions`, `source_rows`,
+`providers`, `budget`, `spend`, `investigations`, `workers`, `audit`; the grants are in
+[Permissions](permissions.md#health)). A
+check whose grant the viewer lacks keeps its id, severity and section, carries
+`withheld: true` and `args: {}`, and reads its section's neutral title; a note whose grant the
+viewer lacks is left out. Each check's `args` are typed per id, so a client can word its own
+sentence (the Console does, with times in the viewer's zone); the server's `title` and
+`detail` write times as UTC. A figure that could not be measured is `null` with a reason in
+`summary.unknowns`, never an error. Neither answer carries a host name, URL, IP address,
+environment value, secret, user name, case id, raw provider response or log value. Only a
+defect in the assembler answers `503 {"detail": {"code": "health_unavailable"}}`. Every
+figure is process-local: each backend process answers for itself, and a restart empties the
+trends and counters. The catalogue of the 45 checks is in
+[The Health page](../operations/health-backup.md#the-health-page).
 
 ## Explained numbers
 

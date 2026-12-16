@@ -1238,6 +1238,20 @@ export const AppShell: React.FC<AppShellProps> = ({
   // when the answer arrives (the Demo chip reserves its own place the same way).
   const healthPillHidden = demoExpected && baseHv.tone !== 'critical';
   const HealthIcon = hv.icon;
+  // Round 20 (HEALTH-D33): the pill covers the store and the knowledge corpus only; its
+  // popover and the phone sheet say so and link Health for every check (never while the
+  // backend is unreachable or updating). The sentence is the spec's shortened form, to
+  // stay inside HEALTH's entry allowance (HEALTH-D17).
+  const healthScope =
+    baseHv.tone !== 'critical' && !plannedReconnect ? (
+      <p className="text-xs text-muted-foreground">This covers the state store and knowledge corpus only.</p>
+    ) : null;
+  const healthLink =
+    healthScope && hasPermission('settings', 'read') ? (
+      <a href="#/settings?s=health" onClick={() => setCompactControlsOpen(false)} className="block py-1 text-sm text-primary">
+        Open Health for every check
+      </a>
+    ) : null;
 
   // AGENT HEALTH (Round-12) — hoisted out of the Cyber Defence Center and into the shell,
   // ONCE, at a FIXED 24h window. The dashboard had a time range to hand it; the shell does
@@ -1740,6 +1754,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                     {hv.title}
                   </p>
                   <p className="whitespace-pre-line text-muted-foreground">{hv.help}</p>
+                  {healthScope}
+                  {healthLink}
                   <p className="border-t border-border pt-1.5 font-mono text-2xs text-muted-foreground">
                     {hv.detail}
                   </p>
@@ -1913,6 +1929,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                         {hv.detail}
                       </p>
                     </div>
+                    {healthScope}
+                    {healthLink}
                   </section>
 
                   {username ? (
@@ -2001,6 +2019,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           id="socMain"
           role="main"
           tabIndex={-1}
+          // Round 20 (HEALTH SPEC 6.8): Health reads a planned, supervised restart here.
+          data-updating={plannedReconnect || undefined}
           className="min-w-0 flex-1 overflow-x-clip outline-none"
         >
           {/* Once a real navigation has engaged motion (the lazy chunk was loaded AT the
