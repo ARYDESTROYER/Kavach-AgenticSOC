@@ -121,8 +121,16 @@ async def test_password_spraying_is_validated_with_its_source_and_query_blocks(d
     assert re.search(r"- Context `then_success`: \*\*(at least )?[\d,]+ candidates?\*\*", answer)
     assert "This hunt read event logs only." in answer
     assert "It read 1 of 6 sources." in answer and NOT_HUNTED in answer
-    assert _blocks(first) == [("table", "Finding: spray"), ("table", "Context: then_success"), ("query", "Query"),
-                              ("query", "ES|QL")]
+    # HUNT-07: the outcome first, as the assistant's reading, then the tables and queries.
+    assert _blocks(first) == [("callout", None), ("table", "Finding: spray"), ("table", "Context: then_success"),
+                              ("query", "Query"), ("query", "ES|QL")]
+    callout = first.blocks[0]
+    assert (callout["provenance"], callout["tone"]) == ("ai", "warning")
+    assert callout["text"] == "Hunt outcome: Validated. Found what the hypothesis describes."
+    assert first.hunt is not None and first.hunt.state == "validated" and first.hunt.matches_code is True
+    assert [c.model_dump() for c in first.hunt.code_outcomes] == [{"hunt_id": "hunt-auth-spray", "state": "validated"}]
+    assert first.hunt.mitre == ["T1110.003", "T1110.001"] and len(first.hunt.findings) == 1
+    assert first.hunt.hypothesis.behavior == "Failed sign-ins from one source across several accounts"
     esql = [b for b in first.blocks if b.get("type") == "query"][-1]
     assert esql.get("language") == "esql" and "// hunt-auth-spray: spray (finding)" in esql.get("query", "")
     assert first.follow_ups[:2] == ["Run the hunt hunt-auth-fail-then-success over the last 7 days",
@@ -153,6 +161,11 @@ async def test_a_hunt_that_finds_nothing_says_it_is_not_the_same_as_no_threat(
                              "matched in these sources, fields and window, which is not the same as no threat.")
     assert f"- Finding `{finding}`: **0 candidates**." in answer
     assert ("query", "ES|QL") in _blocks(response)
+    # Invalidated: an info callout and no finding (nothing matched).
+    assert _blocks(response)[0] == ("callout", None)
+    assert (response.blocks[0]["tone"], response.blocks[0]["text"]) == (
+        "info", "Hunt outcome: Invalidated. Looked and found nothing that matches.")
+    assert response.hunt is not None and (response.hunt.state, response.hunt.findings) == ("invalidated", [])
 
 
 async def test_the_web_tier_scan_shows_the_scan_and_no_access_after_it(demo_state) -> None:
@@ -161,7 +174,8 @@ async def test_the_web_tier_scan_shows_the_scan_and_no_access_after_it(demo_stat
     assert "is **not validated**" in answer
     assert "- Context `ports`: **1 candidate**, the top one `192.0.2.200` (80 events, 80 distinct values)." in answer
     assert "- Finding `access`: **0 candidates**." in answer
-    assert _blocks(response)[0] == ("table", "Context: ports")
+    assert _blocks(response)[:2] == [("callout", None), ("table", "Context: ports")]
+    assert response.hunt is not None and response.hunt.state == "invalidated" and response.hunt.matches_code is True
 
 
 async def test_rare_process_names_list_the_rarest_with_their_hosts(demo_state) -> None:
@@ -173,6 +187,7 @@ async def test_rare_process_names_list_the_rarest_with_their_hosts(demo_state) -
     assert "- `php-fpm` (on 1 host, 1 event)" in answer and "- `rundll32.exe` (on 1 host, 7 events)" in answer
     assert re.search(r"This hunt read [\d,]+ alerts? and [\d,]+ events\.", answer) and NOT_HUNTED in answer
     assert _blocks(response)[:2] == [("table", "Rare process names"), ("chart", "Top candidates")]
+    assert response.hunt is None
     assert response.follow_ups[:1] == ["Run the hunt hunt-multi-technique-source over the last 7 days"]
 
 

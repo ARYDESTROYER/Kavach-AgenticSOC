@@ -8846,6 +8846,9 @@ class Final:
     report_request: dict[str, str] | None = None
     #: Round 13 (SPEC-chat T6): the conversation's title, on its first answer only.
     title: str = ""
+    #: Round 20 (HUNT-07): the header's ``hunt`` field of a hypothesis hunt's answer
+    #: (``{state, hypothesis, mitre, findings, data_gaps}``).
+    hunt: dict[str, Any] | None = None
 
 
 def _keep(*blocks: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -13829,7 +13832,31 @@ def _final_hunt_run(view: PromptView, ask: Ask) -> Final | None:
     body.extend(_hunt_sources_said(o))
     tables = [_block(result, "table", nth=n, view="table") for n in range(1, 5)]
     return Final(body=body, blocks=_keep(*tables, *_hunt_query_blocks(result, "run_hunt"))[:8], lead=body[:2],
-                 follow_ups=_hunt_follow_ups(view, o.get("hunt_id") or ask.hunt_id, window))
+                 follow_ups=_hunt_follow_ups(view, o.get("hunt_id") or ask.hunt_id, window),
+                 hunt=_hunt_header(result, outcome))
+
+
+def _hunt_header(result: Result, outcome: str) -> dict[str, Any] | None:
+    """The header's ``hunt`` field for a library hunt's answer (HUNT-07): the state is the
+    hunt's own outcome, the findings are its "Finding" tables, the gaps its data gaps."""
+    if outcome not in _HUNT_OUTCOME_WORDS:
+        return None
+    o = result.obs
+    hypothesis = o.get("hypothesis") if isinstance(o.get("hypothesis"), Mapping) else {}
+    gaps: list[dict[str, Any]] = []
+    for gap in [g for g in o.get("data_gaps") or [] if isinstance(g, Mapping)][:8]:
+        fields = [f for f in gap.get("fields") or [] if isinstance(f, str)][:8]
+        gaps.append({"source": display_text(gap.get("source"), 120) or "all sources", "fields": fields})
+    found = {f"Finding: {q.get('id')}" for q in o.get("queries") or []
+             if isinstance(q, Mapping) and q.get("role") == "finding" and (_num(q.get("candidates_total")) or 0) > 0}
+    findings = [e.ref for e in result.artifacts if e.kind == "table" and e.title in found]
+    return {
+        "state": outcome,
+        "hypothesis": {k: display_text(hypothesis.get(k), 300) for k in ("actor", "behavior", "location", "evidence")},
+        "mitre": [m for m in o.get("mitre") or [] if isinstance(m, str)][:8],
+        "findings": findings[:12],
+        "data_gaps": gaps,
+    }
 
 
 #: The library hunt each hunt's answer offers next (the promptbooks' stories: a spray,
@@ -15639,6 +15666,8 @@ def _render_final(final: Final) -> str:
         header["report"] = final.report_request
     if final.title:
         header["title"] = final.title
+    if final.hunt:
+        header["hunt"] = final.hunt
     body = "\n\n".join(_join_lists(final.body)).strip() or "No answer could be written."
     return json.dumps(header, ensure_ascii=True) + "\n" + ANSWER_SEPARATOR + "\n" + body
 
