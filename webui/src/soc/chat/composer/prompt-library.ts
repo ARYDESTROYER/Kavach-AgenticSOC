@@ -235,6 +235,10 @@ export const STARTER_PROMPTS: readonly LibraryPrompt[] = [
   starter('setting', 'app_help', 'What a setting does', 'What does the {setting} setting do in this console, and who can change it?', ['app_help']),
   starter('how-to', 'app_help', 'How do I…', 'How do I {task} in this console? Give me the steps.', ['app_help']),
   starter('metric', 'app_help', 'Explain a metric', 'What does the {metric} metric mean, and how is it calculated?', ['app_help']),
+  // Round 20 (CHATUI D19, HUNT-D13): HUNT's promptbooks join here, after CHATUI part 1,
+  // with one import of `HUNT_PROMPTS` from `@/lib/hunt-prompts` and one spread mapping each
+  // entry through `book(slug, 'hunt', title, steps, tools)`. The library groups by category,
+  // so they list under Hunt wherever the array holds them.
 ];
 
 /** The starters this user can run: every tool allowed and switched on. */
