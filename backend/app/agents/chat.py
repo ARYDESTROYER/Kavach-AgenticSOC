@@ -66,6 +66,7 @@ from ..models import (
     TurnUsage,
     display_params,
 )
+from ..models_hunts import HuntCodeOutcome, HuntOutcome
 from ..stores.case_thread import CaseThreadStore, CaseThreadWriteFailed
 from ..stores.cases import CaseStore
 from ..stores.memory import MemoryStore
@@ -105,6 +106,7 @@ from .chat_events import (
     UsageEvent,
     mark_user_turn,
 )
+from .chat_hunt import add_code_outcome, hunt_blocks, parse_hunt_outcome
 from .chat_protocol import (
     CHAT_CAP_WINDOW,
     COMPACT_PROMPT_SHARE,
@@ -1606,6 +1608,9 @@ class _AgentTurn:
         self.final_only_sent = False
         self.product_help_tools = 0
         self.data_tools = 0
+        # Round 20 (HUNT-07): the outcomes code computed for this turn's ``run_hunt``
+        # calls, compared with the state the answer's ``hunt`` header field states.
+        self.hunt_code_outcomes: list[HuntCodeOutcome] = []
         # Results of the latest model step (async generators cannot return values).
         self._result: Any = None
         self._error: BaseException | None = None
@@ -3243,6 +3248,8 @@ class _AgentTurn:
             self.product_help_tools += 1
         else:
             self.data_tools += 1
+        if call.request.tool == "run_hunt":
+            add_code_outcome(self.hunt_code_outcomes, outcome.observation)
         valid = [a for a in outcome.artifacts if isinstance(a, Artifact) and not a.problems()]
         call.artifacts = valid
         if valid:
@@ -3718,6 +3725,7 @@ class _AgentTurn:
         sources = sorted({s for step in self.steps for s in step.sources})
         blocks: list[dict[str, Any]] = []
         shown_refs: list[str] = []
+        hunt: HuntOutcome | None = None
         protocol_header = header is not None and reply is not None and not reply.legacy
         if protocol_header:
             requests, dropped = parse_final_block_requests(header.get("blocks"))
@@ -3728,6 +3736,12 @@ class _AgentTurn:
             )
             blocks = materialised.blocks
             shown_refs = list(materialised.resolved_refs)
+            # HUNT-07: a hypothesis hunt's stated outcome, compared with code's and shown
+            # as blocks that already render (the callout is the assistant's reading).
+            hunt = parse_hunt_outcome(header, self.artifacts, self.hunt_code_outcomes)
+            if hunt is not None:
+                blocks, added = hunt_blocks(hunt, blocks, self.artifacts, shown_refs)
+                shown_refs += added
         elif self.artifacts:
             # No header (prose, a legacy reply, a stopped or synthesised turn): show
             # every artifact of the turn in its default view, in call order.
@@ -3802,7 +3816,7 @@ class _AgentTurn:
             follow_ups=follow_ups,
             answer_kind=answer_kind, notice=notice, stream_mode=self.stream_mode,
             turn_id=self.turn_id, memory_proposal=proposal,
-            clarify=clarify, continued=self.continued, compacted=self.compacted,
+            clarify=clarify, continued=self.continued, compacted=self.compacted, hunt=hunt,
         )
         response = await self._with_case_save(response)
         self.outcome.notice = response.notice
