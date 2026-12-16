@@ -1554,7 +1554,10 @@ class LogAccessRun:
         held = record.renderings.get(str(origin)) if origin else None
         if held is None and len(record.renderings) == 1 and not self.targets:
             held = next(iter(record.renderings.values()))
-        if held is None or len(held[0]) >= EVIDENCE_QUERY_CHARS or held[1] == "ring":
+        # The reproduce query (and an item's legacy query) is KQL; a source that speaks another
+        # language (a Demo simulator's request body, a ring) leaves it to the next cited read or
+        # the entity KQL, as the original access does.
+        if held is None or len(held[0]) >= EVIDENCE_QUERY_CHARS or str(held[1]).lower() not in ("kql", "kuery"):
             return None
         return held[0]
 

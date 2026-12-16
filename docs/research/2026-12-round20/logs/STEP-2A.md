@@ -30,7 +30,7 @@ Commits, in order:
 - `engine/investigator_mode_trial.py` (new, `MT`): `MODE_SUBJECT`, `MODE_TRIAL_ID`,
   `MODE_TRIAL_TIER`, `MODE_TRIAL_VERSION`, `SKIP_INVESTIGATOR_MODE` (`"investigator_mode"`),
   `END_MODE_CHANGED`, `EXCLUDED_GUIDANCE`, `SETTINGS_URL`
-  (`/settings?section=advanced#advanced-investigator-logs`), the audit target (`setting`,
+  (`/settings?s=advanced&a=advanced-investigator-logs`, the router's form since the part 2 review), the audit target (`setting`,
   `investigator_logs`, "Investigator log access"), the reading words ("Reading all sources ahead",
   "Reading all sources behind", "No clear difference", "Not enough evidence yet") and the notice
   titles and bodies; `is_mode_trial`, `target()`, `live_mode(prefs)`, `settings_for(config, *,

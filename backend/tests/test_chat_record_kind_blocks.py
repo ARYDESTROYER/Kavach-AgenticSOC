@@ -133,6 +133,20 @@ async def test_the_demo_entity_answer_shows_records_by_kind(demo_state) -> None:
     assert ("table", "Matching records") in titles
     # The counterparts are still the counterparts: no block is drawn twice.
     assert len(titles) == len(set(titles))
+    # The counts by kind cover all 12 records here, so no caption says otherwise.
+    assert "Counted in" not in (kinds.get("caption") or "")
+
+
+async def test_counts_by_kind_that_cover_fewer_records_say_so(demo_state) -> None:
+    """Records 36 beside "Records by kind" of 16: the block's caption says how many records the
+    kinds were counted in, so the two figures never read as one total (review LOGS2-X10)."""
+    response = await _turn(demo_state, "Investigate all logs for user pnair", origin="user", prior=[])
+    entity = next(b for b in response.blocks if b.get("type") == "entity")
+    records = int(entity["counts"][0]["value"])
+    kinds = next(b for b in response.blocks if b.get("title") == "Records by kind")
+    counted = sum(kinds["series"][0]["values"])
+    assert counted < records
+    assert kinds["caption"].startswith(f"Counted in {counted} of the {records} records")
 
 
 # --------------------------------------------------------------------------- #

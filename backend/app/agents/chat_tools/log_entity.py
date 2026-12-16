@@ -595,6 +595,10 @@ class InvestigateEntityTool(ChatTool):
             if p.record_kinds:
                 kind_total.update(p.record_kinds)
                 kind_exact = kind_exact and p.record_kinds_basis == "exact"
+            elif p.total:
+                # A source that found records but counted none by kind: the counts by kind
+                # cover less than the total, so they are not exact.
+                kind_exact = False
         if kind_total:
             observation["record_kinds"] = {k: kind_total[k] for k in RECORD_KIND_WORDS if kind_total.get(k)}
             observation["record_kinds_basis"] = "exact" if kind_exact else "rows"
@@ -666,10 +670,18 @@ class InvestigateEntityTool(ChatTool):
             # Round 20 (CHATUI request 5): the counts by kind the profile computed, as the same
             # "Records by kind" block log_stats draws, when the records hold more than one kind.
             # After the counterparts, so their order among the categories blocks is unchanged.
+            counted = sum(int(v) for v in kinds.values() if isinstance(v, int))
+            covers = total_known and counted == total
+            kind_exact = observation.get("record_kinds_basis") == "exact" and covers
+            # When the counts by kind cover fewer records than the Records figure beside them,
+            # the caption says how many they cover, so the two never read as one total that
+            # does not add up (review LOGS2-X10).
+            caption = (None if covers else
+                       f"Counted in {fmt_int(counted)} of the {fmt_int(total)} records" if total_known else
+                       f"Counted in {fmt_int(counted)} of at least {fmt_int(total)} records")
             by_kind = record_kind_categories(
-                kinds, artifact_id=f"a{len(artifacts) + 1}",
-                basis="exact" if observation.get("record_kinds_basis") == "exact" else "sample",
-                window=window.label)
+                kinds, artifact_id=f"a{len(artifacts) + 1}", basis="exact" if kind_exact else "sample",
+                window=window.label, basis_caption=caption)
             if by_kind is not None:
                 artifacts.append(by_kind)
         if len(axis) >= 2 and by_role:

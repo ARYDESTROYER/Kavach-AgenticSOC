@@ -37,7 +37,14 @@ from ..audit.context import audit_context
 from ..audit.views import ViewRecorder
 from ..connectors.registry import get_registry
 from ..constants import DEFAULT_SEVERITY_SCALE_MAX, ActionType
-from ..engine.log_rows import BUFFER_FILTER_SCAN, is_simulator, log_row, open_pull_connector, source_can_browse
+from ..engine.log_rows import (
+    BUFFER_FILTER_SCAN,
+    feed_labels_of,
+    is_simulator,
+    log_row,
+    open_pull_connector,
+    source_can_browse,
+)
 from ..engine.severity_levels import scale_max_for_source
 from ..models import AuditTarget, LogEventView, RawEvent, make_cursor_event_key
 from ..state import AppState
@@ -145,12 +152,12 @@ async def _read_connector(conn: Any, prefs: Any, event_id: str, index: str | Non
 
 def _view(source_id: str, name: str, event_id: str, index: str | None, ev: RawEvent | None,
           reason: str | None = None, scale_max: float = DEFAULT_SEVERITY_SCALE_MAX,
-          simulated: bool = False) -> LogEventView:
+          simulated: bool = False, feed_labels: dict[str, str] | None = None) -> LogEventView:
     if ev is None:
         return LogEventView(source_id=source_id, source_name=name, id=event_id, index=index, available=False,
                             reason=reason or "not_found")
     # Round 20 (LOGS-D20): a Demo simulator's record reads as the kind it plays.
-    row = log_row(ev, scale_max=scale_max, simulated=simulated)
+    row = log_row(ev, scale_max=scale_max, simulated=simulated, feed_labels=feed_labels)
     raw = row.pop("_raw", {}) or {}
     row["source_id"], row["source_name"] = source_id, name
     return LogEventView(source_id=source_id, source_name=name, id=event_id, index=ev.index or index,
@@ -172,7 +179,7 @@ async def _demo_event(state: AppState, source_id: str, event_id: str, index: str
     except Exception as exc:  # noqa: BLE001 (a failed read is reported, never raised)
         logger.info("demo log event read failed on %s: %s", source_id, exc)
         return _view(source_id, name, event_id, index, None, "source_unavailable")
-    return _view(source_id, name, event_id, index, ev, simulated=is_simulator(conn))
+    return _view(source_id, name, event_id, index, ev, simulated=is_simulator(conn), feed_labels=feed_labels_of(conn))
 
 
 async def _tenant_event(state: AppState, source_id: str, event_id: str, index: str | None) -> LogEventView:
@@ -200,8 +207,11 @@ async def _tenant_event(state: AppState, source_id: str, event_id: str, index: s
         ev = _pick(list(ring), event_id, index)
         return _view(source_id, name, event_id, index, ev, None if ev is not None else "aged_out", scale)
 
+    labels: dict[str, str] = {}
+
     async def read() -> RawEvent | None:
         async with open_pull_connector(src, state.es_client_for_source) as conn:
+            labels.update(feed_labels_of(conn))
             return await _read_connector(conn, prefs, event_id, index)
 
     try:
@@ -209,7 +219,7 @@ async def _tenant_event(state: AppState, source_id: str, event_id: str, index: s
     except Exception as exc:  # noqa: BLE001 (a failed or slow source is reported, not raised)
         logger.info("log event read failed on %s: %s", source_id, exc)
         return _view(source_id, name, event_id, index, None, "source_unavailable", scale)
-    return _view(source_id, name, event_id, index, ev, scale_max=scale)
+    return _view(source_id, name, event_id, index, ev, scale_max=scale, feed_labels=labels)
 
 
 @router.get("/logs/event", response_model=LogEventView)

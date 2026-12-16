@@ -7853,9 +7853,11 @@ InvestigatorLogsComparisonReason = Literal["demo", "trials_off", "mode_is_v2"]
 
 
 class InvestigatorLogsComparison(BaseModel):
-    """``GET /api/investigator-logs/comparison``: whether the comparison can run, why not,
-    and its trial view (the runbook trial view's shape, blinding and cost withholding
-    included), ``None`` before any comparison ran or in Demo Mode."""
+    """``GET /api/investigator-logs/comparison``: whether a comparison can start now
+    (``available``), why not, and its trial view (the runbook trial view's shape, blinding and
+    cost withholding included), ``None`` before any comparison ran or in Demo Mode. Once
+    investigations read all sources the reason is ``mode_is_v2`` and the last comparison's view
+    stays readable."""
 
     available: bool = False
     reason: InvestigatorLogsComparisonReason | None = None

@@ -901,17 +901,22 @@ def record_kind_pairs(pairs: Any) -> list[tuple[str, int]]:
     return [(k, counts[k]) for k in RECORD_KIND_WORDS if counts.get(k)]
 
 
-def record_kind_categories(counts: Any, *, artifact_id: str, basis: str | None, window: str | None) -> Artifact | None:
+def record_kind_categories(counts: Any, *, artifact_id: str, basis: str | None, window: str | None,
+                           basis_caption: str | None = None) -> Artifact | None:
     """The "Records by kind" categories artifact (CHATUI requests 4 and 5): code-built words,
-    ``ordered`` in the fixed order. ``None`` when no kind has a record."""
+    ``ordered`` in the fixed order. ``basis_caption`` is an engine template saying what was
+    counted when the counts do not cover every matching record. ``None`` when no kind has a
+    record."""
     pairs = record_kind_pairs(counts)
     if not pairs:
         return None
+    data: dict[str, Any] = {"labels": [kind_label(k) for k, _v in pairs], "values": [v for _k, v in pairs],
+                            "unit": "count", "dimension": RECORD_KIND_DIMENSION, "other": 0, "ordered": True}
+    if basis_caption:
+        data["basis_caption"] = basis_caption
     return Artifact(
         id=artifact_id, kind="categories", title=GROUP_TITLES[RECORD_KIND_FIELD], title_trusted=True,
-        data={"labels": [kind_label(k) for k, _v in pairs], "values": [v for _k, v in pairs], "unit": "count",
-              "dimension": RECORD_KIND_DIMENSION, "other": 0, "ordered": True},
-        provenance="source", untrusted_labels=False, basis=basis, window=window,
+        data=data, provenance="source", untrusted_labels=False, basis=basis, window=window,
     )
 
 

@@ -289,6 +289,19 @@ async def test_reproduce_query_from_the_cited_read_with_most_refs_on_the_origin(
     assert only_other.reproduce_query == entity_kql(the, run.prefs)
 
 
+async def test_a_rendering_in_another_language_never_becomes_the_reproduce_query() -> None:
+    """G3: the reproduce query is KQL. A cited read on the origin whose rendering is another
+    language (a Demo simulator's request body) gives way to the next cited read, then to the
+    entity KQL, never to text no Logs page can run (review LOGS2-X14)."""
+    from app.agents.common import entity_kql
+
+    run, the, r1, r2 = await _run_with_reads()
+    run.read_refs[r1].renderings["s1"] = ('{"ids": [], "size": 5, "sort_desc": true}', "other")
+    out = run.ground(_v([f"{r1}.1", f"{r1}.2"]), the)
+    assert out.reproduce_query == entity_kql(the, run.prefs)
+    assert out.evidence[0].query is None
+
+
 async def test_a_rendering_over_the_limit_is_never_cut() -> None:
     from app.agents.common import entity_kql
 

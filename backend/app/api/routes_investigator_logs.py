@@ -112,6 +112,18 @@ def _trials_on(prefs: Any) -> bool:
     return bool(trial is not None and getattr(trial, "enabled", True))
 
 
+def _unavailable_reason(prefs: Any) -> str | None:
+    """Why a comparison cannot start now: trials turned off, or investigations already reading
+    all sources (then there is nothing to compare against, whether or not one ever ran, so the
+    Console never offers a Start the start route would refuse). Demo Mode and row-level scope
+    are answered before this."""
+    if not _trials_on(prefs):
+        return "trials_off"
+    if MT.live_mode(prefs) == "v2":
+        return "mode_is_v2"
+    return None
+
+
 def _note_changed(state: AppState) -> None:
     try:
         state.real_trial_shadows.note_trials_changed()
@@ -156,9 +168,10 @@ async def get_comparison(
     _settings=Depends(_SETTINGS_READ),
     _cases=Depends(_CASES_READ),
 ) -> InvestigatorLogsComparison:
-    """Whether the investigator log access comparison can run, and its view. ``available`` is
+    """Whether the investigator log access comparison can start, and its view. ``available`` is
     false in Demo Mode (``demo``), with trials turned off (``trials_off``) and once
-    investigations read all sources when no comparison ever ran (``mode_is_v2``). ``409
+    investigations read all sources (``mode_is_v2``; the last comparison's view, if one ran,
+    stays readable). ``409
     investigator_logs_scope_unsupported`` under row-level data scope; ``503
     investigator_logs_comparison_unavailable`` when the trial store, its cases or the review
     ledger cannot be read."""
@@ -187,11 +200,7 @@ async def get_comparison(
     except Exception as exc:  # noqa: BLE001 - an outage is reported, never guessed
         logger.warning("investigator log comparison not read: %s", exc)
         raise _http(503, UNAVAILABLE) from exc
-    reason = None
-    if not _trials_on(state.prefs):
-        reason = "trials_off"
-    elif MT.live_mode(state.prefs) == "v2" and not ever:
-        reason = "mode_is_v2"
+    reason = _unavailable_reason(state.prefs)
     return InvestigatorLogsComparison(available=reason is None, reason=reason, view=view)
 
 
@@ -322,7 +331,7 @@ async def stop_comparison(
     except Exception as exc:  # noqa: BLE001
         logger.info("investigator log comparison view not built after stop: %s", exc)
         view = None
-    reason = None if _trials_on(state.prefs) else "trials_off"
+    reason = _unavailable_reason(state.prefs)
     return InvestigatorLogsComparison(available=reason is None, reason=reason, view=view)
 
 
@@ -342,7 +351,9 @@ V1_WINDOW_LABEL = "last 24 hours"
 #: Filters the Logs page cannot express exactly (LOGS-D28; the chat tools' rule, plus the
 #: ids of ``es_query``, the host of ``surrounding_events`` and HUNT's ``where``).
 UNEXPRESSIBLE_KEYS = ("ip", "user", "host", "severity_gte", "ids", "where", "ref")
-_HITS_RE = re.compile(r"(\d[\d,]*) events? matched")
+#: "7 event(s) matched; returning 7." (``tools/es_query.py`` and the Demo seed), and the plain
+#: "1 event matched" or "42 events matched" forms.
+_HITS_RE = re.compile(r"(\d[\d,]*) event(?:\(s\)|s)? matched")
 _SENT_TO_RE = re.compile(r" sent to (.+)$")
 _REF_RE = re.compile(r"^R(\d{1,2})$")
 _KINDS = ("alert", "event", "undeclared")
@@ -475,6 +486,20 @@ def _instant(text: Any, ts: str) -> datetime | None:
     return resolve_time_expr(text, reference)
 
 
+def _absolute_bound(text: Any, ts: str) -> str | None:
+    """A read's window bound as the Console can show it: an absolute instant is kept as
+    written; a relative one (v1's ``now-24h`` and ``now``) is resolved against the pre-send
+    row's time, or left out when the row has none (the label still says the window)."""
+    if not isinstance(text, str) or not text:
+        return None
+    if not text.strip().lower().startswith("now"):
+        return text[:40]
+    if not ts:
+        return None
+    instant = _instant(text, ts)
+    return instant.astimezone(timezone.utc).isoformat()[:40] if instant is not None else None
+
+
 def logs_link(read: InvestigationRead, model_input: Mapping[str, Any]) -> dict[str, Any] | None:
     """The Logs page view of one read when the page can express it exactly (LOGS-D28, the chat
     tools' rule): one named source, no record kind filter and no other filter the page cannot
@@ -535,8 +560,12 @@ def _read_number(read_id: str) -> int:
     return int(match.group(1)) if match else 999
 
 
-def _legacy_reads(run: list[Mapping[str, Any]], case: Any) -> list[tuple[InvestigationRead, dict[str, Any]]]:
-    """A run recorded before 0.2.1: one read per v1 ``es_query`` ``TOOL_CALL`` row."""
+def _legacy_reads(run: list[Mapping[str, Any]], case: Any,
+                  names: Mapping[str, str] | None = None) -> list[tuple[InvestigationRead, dict[str, Any]]]:
+    """A run recorded before 0.2.1: one read per v1 ``es_query`` ``TOOL_CALL`` row, on the case's
+    own source (named from ``names`` when the source is known)."""
+    sid = getattr(case, "source_id", None) or None
+    source_name = ((names or {}).get(str(sid), str(sid)) if sid else "")[:120]
     out: list[tuple[InvestigationRead, dict[str, Any]]] = []
     n = 0
     for row in run:
@@ -550,7 +579,7 @@ def _legacy_reads(run: list[Mapping[str, Any]], case: Any) -> list[tuple[Investi
         query = row.get("query_text") if isinstance(row.get("query_text"), str) else None
         model = _dict(row.get("tool_input"))
         out.append((InvestigationRead(
-            read_id=f"R{n}", tool="es_query", source_id=getattr(case, "source_id", None) or None,
+            read_id=f"R{n}", tool="es_query", source_id=sid, source_name=source_name,
             window_label=V1_WINDOW_LABEL, record_kind="any",  # type: ignore[arg-type]
             entity=_entity({}, model),
             status="ok" if str(row.get("outcome") or "success") == "success" else "error",  # type: ignore[arg-type]
@@ -559,6 +588,29 @@ def _legacy_reads(run: list[Mapping[str, Any]], case: Any) -> list[tuple[Investi
             query=query, language=_language(query), ts=_ts(row),
         ), model))
     return out
+
+
+def _mark_cited(reads: list[InvestigationRead], cited_reads: set[str],
+                refs_by_read: Mapping[str, list[EvidenceEventRef]]) -> None:
+    """Mark the rows of the reads the case's evidence cites. A read on one source is cited as a
+    whole. A read on several sources (a fan-out) marks the sources the evidence holds an event
+    of, else the sources where it found events, so a source that returned nothing is not shown
+    as evidence; a fan-out cited with nothing found anywhere marks every source it read."""
+    by_read: dict[str, list[InvestigationRead]] = {}
+    for read in reads:
+        read.cited = False
+        if read.read_id in cited_reads:
+            by_read.setdefault(read.read_id, []).append(read)
+    for read_id, rows in by_read.items():
+        if len(rows) == 1:
+            rows[0].cited = True
+            continue
+        ref_sources = {str(ref.source_id) for ref in refs_by_read.get(read_id, [])}
+        chosen = [r for r in rows if r.source_id and r.source_id in ref_sources]
+        if not chosen:
+            chosen = [r for r in rows if (r.hits or 0) > 0]
+        for read in chosen or rows:
+            read.cited = True
 
 
 def build_reads_view(rows: list[Mapping[str, Any]], *, case: Any, run_id: str | None, sources_visible: bool,
@@ -647,7 +699,7 @@ def build_reads_view(rows: list[Mapping[str, Any]], *, case: Any, run_id: str | 
 
     built: list[tuple[InvestigationRead, dict[str, Any]]] = []
     if not order:
-        built = _legacy_reads(run, case)
+        built = _legacy_reads(run, case, names)
     for key in order:
         read_id, sid = key
         pre_row = pre.get(key)
@@ -674,8 +726,8 @@ def build_reads_view(rows: list[Mapping[str, Any]], *, case: Any, run_id: str | 
         read = InvestigationRead(
             read_id=read_id, tool=INVESTIGATOR_OPENING_TOOL if tool == INVESTIGATOR_OPENING_TOOL else tool,
             source_id=sid, source_name=(names.get(sid, sid) if sid else "")[:120],
-            window_from=str(window_from)[:40] if window_from else None,
-            window_to=str(window_to)[:40] if window_to else None, window_label=label[:120],
+            window_from=_absolute_bound(window_from, _ts(pre_row) or _ts(call_row)),
+            window_to=_absolute_bound(window_to, _ts(pre_row) or _ts(call_row)), window_label=label[:120],
             widen=widen if widen in ("24h", "7d", "30d") else None,
             widen_reason=(pre_input.get("widen_reason", model.get("widen_reason"))
                           if pre_input.get("widen_reason", model.get("widen_reason")) in (
@@ -689,12 +741,12 @@ def build_reads_view(rows: list[Mapping[str, Any]], *, case: Any, run_id: str | 
             record_kinds={str(k): int(v) for k, v in kinds.items() if isinstance(v, int)} if kinds else None,
             query=query, language=_language(query) if query is not None else (
                 "kql" if pre_input.get("query_too_long") else None),
-            cited=read_id in cited_reads,
             ts=_ts(pre_row) or _ts(call_row),
         )
         built.append((read, model))
 
     built.sort(key=lambda pair: (_read_number(pair[0].read_id), pair[0].ts))
+    _mark_cited([read for read, _model in built], cited_reads, refs_by_read)
     reads: list[InvestigationRead] = []
     for read, model in built[:READS_MAX]:
         if sources_visible:
@@ -705,8 +757,6 @@ def build_reads_view(rows: list[Mapping[str, Any]], *, case: Any, run_id: str | 
         else:
             read.query = None
             read.language = None
-        if newest and not read.cited:
-            read.cited = read.read_id in cited_reads
         reads.append(read)
     view.reads = reads
     used_raw = verdict_input.get("reads_used")

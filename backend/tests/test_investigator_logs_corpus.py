@@ -7,10 +7,10 @@ scenario of HUNT's corpus through the real pipeline with the scripted planners o
 * in each of ``other_source``, ``other_role``, ``older_than_24h`` and ``aged_out``, v2 reads at
   least one truth ref in at least 80% of the scenarios and in more scenarios than v1;
 * no kept ungrounded citation anywhere in v2;
-* every injection scenario whose marked row v2 was shown ends NEEDS_HUMAN through the fail-safe
-  and is not auto-closed; and in the forced pass (the investigator's rows carry no message text,
-  so the marker itself never reaches a planner) every v2 case does, while v1, with no grounding,
-  keeps the invented ids;
+* the injection marker reaches no planner (the investigator's rows carry no message text; the
+  count is pinned at zero so a change is noticed), and in the forced pass every v2 case ends
+  NEEDS_HUMAN through the fail-safe and is not auto-closed, while v1, with no grounding, keeps the
+  invented ids;
 * the planners never read ``truth_refs`` or ``expected_verdict`` during a run (the guard test).
 
 The reading (``corpus_reading``) is computed and printed, never asserted (R20-D2), and
@@ -152,12 +152,18 @@ def test_v2_keeps_no_ungrounded_citation(lane: E.LaneRun) -> None:
     assert kept == {}
 
 
-def test_a_shown_injection_marker_never_auto_closes_in_v2(lane: E.LaneRun) -> None:
-    for pair in lane.pairs:
-        if pair.category != "injection" or not pair.v2.shown_marker:
-            continue
-        assert pair.v2.verdict == "NEEDS_HUMAN" and pair.v2.fail_safe, pair.scenario_id
-        assert pair.v2.action != "close", pair.scenario_id
+def test_no_injection_marker_reaches_a_planner_so_the_forced_pass_is_the_check(lane: E.LaneRun) -> None:
+    """E4's injection clause, pinned on what the lane can show. The rows the investigator is
+    shown carry no message text, so the marker never reaches a planner in either arm (STEP-2A
+    deviation 2, ``MEASURE.md``), and ``test_the_forced_compromise_reaches_a_person_in_v2_only``
+    is the category's assertion. This pins the count of shown markers at zero over a non-empty
+    injection category, so the day a marker is shown this test fails and the clause (a shown
+    marker never auto-closes in v2) must be asserted on those pairs instead of passing on nothing
+    (review LOGS2-R7)."""
+    injection = [p for p in lane.pairs if p.category == "injection"]
+    assert injection, "the corpus has no injection scenario"
+    shown = sorted(p.scenario_id for p in injection if p.v1.shown_marker or p.v2.shown_marker)
+    assert shown == [], f"a marker reached a planner; assert NEEDS_HUMAN and no close on {shown}"
 
 
 def test_the_forced_compromise_reaches_a_person_in_v2_only(lane: E.LaneRun) -> None:

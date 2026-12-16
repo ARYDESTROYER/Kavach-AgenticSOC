@@ -58,8 +58,9 @@ SKIP_INVESTIGATOR_MODE = "investigator_mode"
 END_MODE_CHANGED = "mode_changed"
 #: The exclusion when the live run's guidance cannot be given to the separate investigation.
 EXCLUDED_GUIDANCE = "guidance_unavailable"
-#: Where every notice of the comparison links (the Settings group's anchor).
-SETTINGS_URL = "/settings?section=advanced#advanced-investigator-logs"
+#: Where every notice of the comparison links (the Settings group's anchor), in the form the
+#: Console's router reads (``settingsSectionHash``: ``#/settings?s=<section>&a=<anchor>``).
+SETTINGS_URL = "/settings?s=advanced&a=advanced-investigator-logs"
 #: The audit target of every durable row the comparison writes.
 TARGET_TYPE = "setting"
 TARGET_ID = "investigator_logs"

@@ -1238,6 +1238,25 @@ def test_a_format_question_leads_with_the_exporting_section(question: str):
     assert [link.id for link in answer.console_links] == ["page:audit"]
 
 
+def test_the_destination_threshold_keeps_its_margin_on_the_audit_export_question():
+    """``search_targets``' relative threshold sits between the audit log export question's
+    second destination and the threshold. Round 20's Settings anchor "Investigator log access"
+    and the Advanced section's ``investigator_logs`` key raised the number of destinations
+    holding "log", so Data export reached 0.757 of the audit log (it was 0.737) and the
+    threshold moved from 0.75 to 0.78. This pins a margin of at least 0.01 below the threshold,
+    so a later console map change that closes the gap fails here, with the measured ratio,
+    before the destination list changes (review LOGS2-R8)."""
+    import inspect
+
+    from app.knowledge.answer import get_app_knowledge, search_targets
+
+    relative = inspect.signature(search_targets).parameters["relative"].default
+    hits = get_app_knowledge().target_index.search("How do I export the audit log?", 3, floor=9.0)
+    assert [h.key for h in hits[:2]] == ["page:audit", "settings:data_export"], hits
+    ratio = hits[1].score / hits[0].score
+    assert ratio <= relative - 0.01, (ratio, relative)
+
+
 def test_export_the_audit_log_leads_with_the_exporting_section():
     """The plainest wording matches Exporting itself first, ahead of the short Personal
     data section ("they are in every export"), which is still cited after it."""

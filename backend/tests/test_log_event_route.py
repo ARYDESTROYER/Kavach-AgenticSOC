@@ -129,6 +129,21 @@ def test_the_row_names_its_level_on_the_source_scale(client) -> None:
     assert (body["row"]["level"], body["row"]["scale_max"]) == ("critical", 15.0)
 
 
+def test_a_feed_row_names_its_feed_label(client) -> None:
+    """The event sheet says "Event, ECS event logs feed", never the feed's id: the row carries
+    the feed's label beside its id (review LOGS2-X12)."""
+    es = _state(client).es
+    es.add_log("logs-feed-1", make_log_event(ip="203.0.113.8"), doc_id="f1")
+    r = client.post("/api/sources", json={"id": "ecs", "source_type": "elasticsearch", "config": {
+        "data_view_pattern": "logs-feed-*",
+        "index_patterns": [{"id": "fw", "pattern": "logs-feed-*", "role": "events", "label": "Firewall events"}]}})
+    assert r.status_code == 200, r.text
+    body = client.get("/api/logs/event", params={"source_id": "ecs", "id": "f1", "index": "logs-feed-1"}).json()
+    assert body["available"] is True
+    assert body["row"]["feed_id"] == "fw" and body["row"]["feed_label"] == "Firewall events"
+    assert body["row"]["record_kind"] == "event"
+
+
 def test_a_missing_event_is_not_found_and_writes_no_row(client) -> None:
     _source(client)
     body = client.get("/api/logs/event", params={"source_id": "ecs", "id": "nope", "index": INDEX}).json()

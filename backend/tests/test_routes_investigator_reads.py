@@ -123,6 +123,13 @@ def test_a_v1_run_lists_its_es_query_read(box) -> None:
     assert read["window_label"] == "last 24 hours" and read["query"]
     # An ip filter is not one the Logs page can carry: Copy query instead of a link.
     assert read["logs_link"] is None
+    # v1's relative bounds ("now-24h", "now") are resolved against the pre-send row's time, so
+    # the row's disclosure shows the instants it read (review LOGS2-R5).
+    from datetime import datetime, timedelta
+
+    start = datetime.fromisoformat(read["window_from"])
+    end = datetime.fromisoformat(read["window_to"])
+    assert end - start == timedelta(hours=24) and start.tzinfo is not None
 
 
 def test_an_unknown_case_and_an_unknown_run_answer_404(box) -> None:
@@ -296,18 +303,62 @@ def test_partial_only_at_the_row_bound_without_the_runs_context_row() -> None:
 
 
 def test_a_run_from_before_this_release_lists_its_es_query_calls() -> None:
+    """The summaries are the real writers' text: ``tools/es_query.py`` ("7 event(s) matched;
+    returning 7.", with a thousands separator past 999) and the Demo seed's (the same form);
+    the source is named from the configured names (review LOGS2-R1, X2, X3)."""
     rows = [
         _row("tool_call", tool_name="es_query", tool_input={"ip": "198.51.100.7"}, query_text='source.ip : "x"',
-             tool_output_summary="42 events matched", outcome="success"),
+             tool_output_summary="42 event(s) matched; returning 20.", outcome="success"),
         _row("tool_call", tool_name="es_query", tool_input={"user": "root"}, outcome="failure",
              tool_output_summary="search failed"),
+        _row("tool_call", tool_name="es_query", tool_input={"host": "web-1"},
+             tool_output_summary="1,204 event(s) matched; returning 20. 3 further returned row(s) were withheld",
+             outcome="success"),
     ]
-    view = build_reads_view(rows, case=_case(), run_id=None, sources_visible=True)
-    assert view.mode == "v1" and [r.read_id for r in view.reads] == ["R1", "R2"]
-    first, second = view.reads
+    view = build_reads_view(rows, case=_case(), run_id=None, sources_visible=True,
+                            source_names={"s1": "Corporate Elastic"})
+    assert view.mode == "v1" and [r.read_id for r in view.reads] == ["R1", "R2", "R3"]
+    first, second, third = view.reads
     assert first.hits == 42 and first.status == "ok" and first.source_id == "s1"
+    assert first.source_name == "Corporate Elastic" and third.source_name == "Corporate Elastic"
     assert first.window_label == "last 24 hours" and first.query == 'source.ip : "x"'
-    assert second.status == "error" and second.reason == "search failed"
+    assert second.status == "error" and second.reason == "search failed" and second.hits is None
+    assert third.hits == 1204
+    # Without a configured name the id stands in, never an empty name.
+    (only,) = build_reads_view(rows[:1], case=_case(), run_id=None, sources_visible=True).reads
+    assert only.source_name == "s1"
+
+
+def test_the_demo_seed_summary_is_parsed() -> None:
+    from app.engine import demo_generator
+
+    members = 7
+    summary = f"{members} event(s) matched; returning {min(members, demo_generator._DEMO_INVESTIGATION_QUERY_SIZE)}."
+    rows = [_row("tool_call", tool_name="es_query", tool_input={"user": "dsingh"}, tool_output_summary=summary,
+                 outcome="success")]
+    (read,) = build_reads_view(rows, case=_case(), run_id=None, sources_visible=True).reads
+    assert read.hits == members
+
+
+def test_a_cited_fan_out_marks_only_the_sources_its_evidence_holds() -> None:
+    """A fan-out read the evidence cites marks the sources holding a cited event; a source that
+    returned nothing is not badged Cited (review LOGS2-R10, X7)."""
+    rows = [_context(), _pre("R7", "s1"), _pre("R7", "s2"), _pre("R7", "s3"),
+            _call("search_logs", [_outcome("R7", "s1", "ok", hits=3), _outcome("R7", "s2", "ok", hits=0),
+                                  _outcome("R7", "s3", "ok", hits=2)], entity="203.0.113.9")]
+    sample = EvidenceEventRef(source_id="s1", index="logs-1", id="e1", cited="sample", read_ref="R7.1")
+    case = _case(evidence=[EvidenceItem(summary="seen", event_refs=[sample])])
+    view = build_reads_view(rows, case=case, run_id=None, sources_visible=True)
+    assert {r.source_id: r.cited for r in view.reads} == {"s1": True, "s2": False, "s3": False}
+    # Cited as a whole read with no event ref: the sources where it found events.
+    whole = _case(evidence=[EvidenceItem(summary="seen", read_refs=["R7"])])
+    view = build_reads_view(rows, case=whole, run_id=None, sources_visible=True)
+    assert {r.source_id: r.cited for r in view.reads} == {"s1": True, "s2": False, "s3": True}
+    # Cited with nothing found anywhere (an absence the AI relied on): every source it read.
+    empty = [_context(), _pre("R7", "s1"), _pre("R7", "s2"),
+             _call("search_logs", [_outcome("R7", "s1", "ok", hits=0), _outcome("R7", "s2", "ok", hits=0)])]
+    view = build_reads_view(empty, case=whole, run_id=None, sources_visible=True)
+    assert all(r.cited for r in view.reads)
 
 
 def test_the_run_picker_lists_runs_newest_first_and_evidence_marks_only_the_newest() -> None:

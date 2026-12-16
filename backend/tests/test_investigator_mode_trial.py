@@ -331,7 +331,9 @@ async def test_switching_to_v2_ends_the_comparison_at_the_next_sampling_read_wit
     notices, _total = await app_state._real_inbox.list_for_user("admin")  # noqa: SLF001
     (notice,) = [n for n in notices if (n.ref or {}).get("event") == "mode_changed"]
     assert notice.title == MT.MODE_CHANGED_TITLE and notice.body == MT.MODE_CHANGED_BODY
-    assert notice.url == MT.SETTINGS_URL == "/settings?section=advanced#advanced-investigator-logs"
+    # The form the Console's router reads (``settingsSectionHash``), not a second shape
+    # (review LOGS2-X15).
+    assert notice.url == MT.SETTINGS_URL == "/settings?s=advanced&a=advanced-investigator-logs"
 
 
 @pytest.mark.asyncio

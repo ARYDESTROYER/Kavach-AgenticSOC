@@ -170,9 +170,13 @@ def test_switching_to_v2_ends_a_running_comparison_on_read(box) -> None:
 
     _call(client, mode)
     read = client.get("/api/investigator-logs/comparison").json()
-    # A comparison ran, so the view stays readable; it ended mode_changed.
-    assert read["available"] is True and read["reason"] is None
+    # A comparison ran, so the view stays readable; it ended mode_changed. A new one cannot
+    # start while investigations read all sources, so the answer says so and the Console offers
+    # no Start the start route would refuse (review LOGS2-R4).
+    assert read["available"] is False and read["reason"] == "mode_is_v2"
     assert read["view"]["trial"]["phase"] == "ended" and read["view"]["trial"]["end_reason"] == "mode_changed"
+    refused = client.post("/api/investigator-logs/comparison/start", json={})
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "investigator_logs_mode_is_v2"
 
 
 def test_demo_mode_reads_unavailable_and_refuses_writes(box, monkeypatch) -> None:
@@ -287,4 +291,4 @@ def test_the_route_grants_are_declared() -> None:
 
 
 def test_the_comparison_constants() -> None:
-    assert MT.MODE_TRIAL_ID == "@investigator-logs" and MT.SETTINGS_URL.endswith("#advanced-investigator-logs")
+    assert MT.MODE_TRIAL_ID == "@investigator-logs" and MT.SETTINGS_URL.endswith("&a=advanced-investigator-logs")
