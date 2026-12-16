@@ -992,9 +992,10 @@ class ChatEngine:
             from ..engine.source_read_limiter import SourceBusy
             from ..tools.base import ToolResult
 
+            read: dict[str, Any] = {}
             try:
                 async with compat_read_scope(log_source, self._audit, actor=Role.CHAT.value, case_id=case_id,
-                                             prefix=""):
+                                             prefix="") as read:
                     tr = await tool.run(**{k: v for k, v in query_params.items() if v not in (None, "")})
             except SourceBusy:
                 tr = ToolResult(ok=False, error="Not read: the source is busy.",
@@ -1003,6 +1004,7 @@ class ChatEngine:
                 action_type=ActionType.ES_QUERY, surface=Role.CHAT.value, actor=Role.CHAT.value,
                 case_id=case_id, query_text=tr.query, tool_name="es_query",
                 tool_output_summary=tr.summary,
+                tool_input={"read_id": read["read_id"]} if read.get("read_id") else None,
                 outcome="success" if tr.ok else "failure", actor_type="agent",
             )
             if tr.ok and tr.data:
@@ -3519,10 +3521,11 @@ class _AgentTurn:
         log_source = self.source or self.ctx.log_source or self.engine._source
         started = time.monotonic()
         failure = "error"
+        read: dict[str, Any] = {}
         try:
             # Round 20 (LOGS-D7, SPEC 5.14): audited before the send, with the source's permit.
             async with compat_read_scope(log_source, self._audit_logger(), actor=self.ctx.user or "default",
-                                         case_id=self.case_id, prefix=f"turn={self.turn_id} step={index}"):
+                                         case_id=self.case_id, prefix=f"turn={self.turn_id} step={index}") as read:
                 tr = await asyncio.wait_for(EsQueryTool(log_source, self.prefs).run(**params),
                                             timeout=self.cfg.tool_timeout_s)
         except asyncio.CancelledError:
@@ -3537,7 +3540,8 @@ class _AgentTurn:
         await self._audit(
             action_type=ActionType.ES_QUERY, source_id=self.ctx.source_id, tool_name="search_logs",
             query_text=tr.query if tr is not None else None,
-            tool_input=chips, outcome="success" if ok else "failure",
+            tool_input={**chips, "read_id": read["read_id"]} if read.get("read_id") else chips,
+            outcome="success" if ok else "failure",
             result_summary=f"turn={self.turn_id} step={index} status={'ok' if ok else 'error'}",
         )
         if not ok:
@@ -4125,7 +4129,8 @@ async def compat_read_scope(log_source: Any, audit: Any, *, actor: str, case_id:
     as the chat tools (the ``chat`` read class, the pre-send callback) and one ``read_scope`` on
     its source: one durable ``ES_QUERY`` row (``tool_input.status`` ``"sent"``, ``read_id``
     ``c-`` and 12 hex characters) written before the read is sent. A failed write sends nothing
-    (``AuditWriteFailed``, which ``EsQueryTool`` answers as its error)."""
+    (``AuditWriteFailed``, which ``EsQueryTool`` answers as its error). Yields the read record,
+    whose ``read_id`` the end-of-call row names."""
     from ..connectors.base import AuditWriteFailed, before_send_scope
     from ..constants import PRE_SEND_STATUS, READ_CLASS_CHAT
     from ..engine.log_rows import is_simulator
@@ -4154,8 +4159,8 @@ async def compat_read_scope(log_source: Any, audit: Any, *, actor: str, case_id:
     sid = str(getattr(log_source, "connector_id", None) or "")
     with read_class_scope(READ_CLASS_CHAT):
         with before_send_scope(before_send) if audit is not None else contextlib.nullcontext():
-            async with read_scope(sid, metered=not is_simulator(log_source)):
-                yield
+            async with read_scope(sid, metered=not is_simulator(log_source)) as scope:
+                yield scope.record
 
 
 def _rows_to_table(hits: list[dict[str, Any]]) -> dict[str, Any]:

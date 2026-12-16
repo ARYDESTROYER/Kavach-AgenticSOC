@@ -48,7 +48,7 @@ from ..constants import ActionType, CaseStatus, DecisionBy, Role, Verdict
 from ..engine import mitre as mitre_module
 from ..engine.case_manager import decide
 from ..engine.case_rationale import LEGACY_SELECTOR_ACTOR, is_selection_row
-from ..engine.read_audit import fold_for_display
+from ..engine.read_audit import ORPHAN_LABEL, fold_for_display, is_pre_send_row
 from ..engine.priority import advisory_bands, band_of_case, derive_triage
 from ..engine.runbook_model import builtin_runbook, resolve_legacy_runbook_id
 from ..engine.case_members import case_member_count
@@ -1559,7 +1559,8 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
     for r in tool_rows:
         at = str(_get(r, "action_type", "") or "")
         tool = _get(r, "tool_name") or ("es_query" if at == ActionType.ES_QUERY.value else "tool")
-        inv_steps.append(StageStep(kind="tool", label=str(tool),
+        # Round 20 (LOGS-D25): a read sent with no outcome recorded says so in its label.
+        inv_steps.append(StageStep(kind="tool", label=ORPHAN_LABEL if is_pre_send_row(r) else str(tool),
                                    body=str(_get(r, "query_text", "") or ""), trusted=False,
                                    ts=str(_get(r, "ts", "")) or None))
     inv_steps.extend(StageStep(kind="knowledge", label=(k["source"] or "knowledge"),
