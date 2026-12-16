@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-08"
 title = "Phishing, then a sign-in from the lure's infrastructure"
-status = "draft"
+status = "tested"
 mitre = ["T1566.002", "T1078"]
 hunt_type = "hypothesis"
 trigger = "technique"

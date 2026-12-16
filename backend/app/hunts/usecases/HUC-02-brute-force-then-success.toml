@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-02"
 title = "Brute force followed by a successful sign-in"
-status = "draft"
+status = "tested"
 mitre = ["T1110", "T1078", "T1021.001"]
 hunt_type = "hypothesis"
 trigger = "technique"

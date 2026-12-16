@@ -1,7 +1,7 @@
 [usecase]
 id = "HUC-14"
 title = "Internet scanning of the web tier"
-status = "draft"
+status = "tested"
 mitre = ["T1595", "T1595.002"]
 hunt_type = "hypothesis"
 trigger = "technique"
