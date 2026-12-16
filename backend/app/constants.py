@@ -819,6 +819,10 @@ class NotificationCategory(str, Enum):
     APPROVAL = "approval"
     SYSTEM = "system"
     DIGEST = "digest"
+    # Round 20 (HUNT-D16): the daily event review finished or was paused. On for the
+    # review's owner and whoever started a run; off for every other reader until they
+    # turn it on (``engine/hunt_notify.py``).
+    HUNT_REPORT = "hunt_report"
 
 
 # Visual "material" / density mode for the themed UI shell (Round 3 theming). The
@@ -870,6 +874,9 @@ class JobKind(str, Enum):
     # Round 14 (SPEC §4.5.6): one CSV or JSON Lines file of the audit rows that match
     # the Audit page's filters, oldest first, at most 100,000 rows.
     AUDIT_EXPORT = "audit_export"
+    # Round 20 (HUNT-D24): one run of the daily event review. Created only by the
+    # schedule loop and ``POST /api/hunts/runs``, never through ``POST /api/jobs``.
+    HUNT_RUN = "hunt_run"
 
 
 class JobStatus(str, Enum):
@@ -970,6 +977,19 @@ OPENING_READ_CHARS = 2_500
 PROMPT_DIGEST_TOKENS = 12_000
 #: A backing index of a data stream (LOGS-D26).
 DATA_STREAM_BACKING_INDEX_PATTERN = r"^\.ds-(?P<stream>.+)-\d{4}\.\d{2}\.\d{2}-\d{6}$"
+
+# --------------------------------------------------------------------------- #
+# Round 20 (HUNT): the daily event review (HUNT SPEC 4.2). ``JobKind.HUNT_RUN`` and
+# ``NotificationCategory.HUNT_REPORT`` are members of their enums above.
+# --------------------------------------------------------------------------- #
+#: The KV namespace of the review's schedule, reports, leads, metrics and suppressions
+#: (``stores/hunts.py``).
+HUNTS_NS = "hunts"
+#: The ledger surface of the review's model calls (REV-08 lead triage): never ``chat``, so
+#: the AI budget always counts it.
+HUNT_LEDGER_SURFACE = "hunt"
+#: The audit actor of the review's reads and service rows (actor_type ``service``).
+HUNT_ACTOR = "daily_event_review"
 
 
 class UsageOutcome(str, Enum):

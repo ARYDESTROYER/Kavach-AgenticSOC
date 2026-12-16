@@ -2426,6 +2426,9 @@ AuditTargetType = Literal[
     "case", "user", "role", "source", "setting", "job", "rule", "runbook", "dashboard", "export",
     # Round 19 (EVT SPEC 4.9): the Logs explorer, the target of a ``logs.searched`` row.
     "logs",
+    # Round 20 (HUNT SPEC 4.2, 4.7): the daily event review; the target id is a run id, a
+    # lead id, a suppression id or ``schedule``.
+    "hunt",
 ]
 AUDIT_TARGET_TYPES: tuple[str, ...] = get_args(AuditTargetType)
 #: ``AuditDoc.action``: ``<resource>.<verb>`` (``auth.login``, ``runbook.publish_failed``).

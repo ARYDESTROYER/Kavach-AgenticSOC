@@ -30,7 +30,9 @@ export type AuditTargetType =
   | 'dashboard'
   | 'export'
   /** Round 19 (EVT): the Logs explorer, the target of a `logs.searched` row. */
-  | 'logs';
+  | 'logs'
+  /** Round 20 (HUNT): the daily event review (a run, a lead, a suppression or `schedule`). */
+  | 'hunt';
 
 /** The page's scope control (D4: People and settings is the default). */
 export type AuditScope = 'people' | 'agent' | 'all';
