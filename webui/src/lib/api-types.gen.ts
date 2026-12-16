@@ -12847,7 +12847,7 @@ export interface components {
             /** Key */
             key: string;
             /** Link */
-            link?: ("#/settings?s=health&a=health-application" | "#/settings?s=health&a=health-store" | "#/settings?s=health&a=health-sources" | "#/settings?s=health&a=health-ai" | "#/settings?s=health&a=health-background" | "#/settings?s=health&a=health-realtime" | "#/settings?s=health&a=health-caches" | "#/settings?s=health&a=health-audit" | "#/sources" | "#/batchjobs" | "#/audit" | "#/effectiveness" | "#/case_manager" | "#/tuning" | "#/baseline" | "#/campaigns" | "#/models" | "#/cost" | "#/settings?s=keys" | "#/settings?s=advanced" | "#/settings?s=general" | "#/settings?s=storage" | "#/settings?s=notifications") | null;
+            link?: ("#/settings?s=health&a=health-application" | "#/settings?s=health&a=health-store" | "#/settings?s=health&a=health-sources" | "#/settings?s=health&a=health-ai" | "#/settings?s=health&a=health-background" | "#/settings?s=health&a=health-realtime" | "#/settings?s=health&a=health-caches" | "#/settings?s=health&a=health-audit" | "#/sources" | "#/batchjobs" | "#/audit" | "#/effectiveness" | "#/case_manager" | "#/tuning" | "#/baseline" | "#/campaigns" | "#/hunts" | "#/models" | "#/cost" | "#/settings?s=keys" | "#/settings?s=advanced" | "#/settings?s=general" | "#/settings?s=storage" | "#/settings?s=notifications") | null;
             /**
              * Section
              * @enum {string}
@@ -13355,6 +13355,8 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
         };
         /**
          * HuntLeadRow
@@ -13412,6 +13414,8 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
         };
         /** HuntLeadScore */
         HuntLeadScore: {
@@ -14016,6 +14020,16 @@ export interface components {
              * @default 0
              */
             state_revision: number;
+            /**
+             * Triage Available
+             * @default true
+             */
+            triage_available: boolean;
+            /**
+             * Zone
+             * @default UTC
+             */
+            zone: string;
         };
         /** HuntScoreComponent */
         HuntScoreComponent: {

@@ -160,6 +160,7 @@ WORKER_LINKS: dict[str, str] = {
     "baseline_producer": "#/baseline",
     "campaign_correlation": "#/campaigns",
     "batch_jobs": "#/batchjobs",
+    "daily_event_review": "#/hunts",
 }
 
 

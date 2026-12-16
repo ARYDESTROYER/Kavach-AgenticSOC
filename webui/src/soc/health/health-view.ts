@@ -56,6 +56,7 @@ const PAGE_NAMES: Record<string, string> = {
   tuning: 'Auto-tuning',
   baseline: 'Baseline',
   campaigns: 'Campaigns',
+  hunts: 'Hunts',
   models: 'Models',
   cost: 'Cost',
 };

@@ -265,6 +265,11 @@ GOLDEN: list[tuple[str, set[str]]] = [
     ("how do I read an audit record", {"administration/audit-log.md"}),
     ("how do I duplicate a dashboard", {"analyst/dashboards.md"}),
     ("how do I open a rule's picture", {"analyst/logs-search.md", "analyst/chat.md"}),
+    # Round 20 (HUNT part 3): the daily event review and hunting pages.
+    ("how do I turn on the daily event review", {"analyst/daily-event-review.md"}),
+    ("how do I mark a lead benign", {"analyst/daily-event-review.md"}),
+    ("what are the built-in hunts", {"intelligence/hunt-library.md"}),
+    ("what does hunt outcome inconclusive mean", {"analyst/threat-hunting.md", "intelligence/hunt-library.md"}),
 ]
 
 

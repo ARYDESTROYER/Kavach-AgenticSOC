@@ -114,6 +114,7 @@ export type HealthLink =
   | '#/tuning'
   | '#/baseline'
   | '#/campaigns'
+  | '#/hunts'
   | '#/models'
   | '#/cost'
   | '#/settings?s=keys'

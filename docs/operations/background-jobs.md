@@ -28,7 +28,8 @@ The current job registry covers:
 - knowledge-corpus rebuild (`rag_rebuild`);
 - cases, sources, and factory reset;
 - Storage & retention policy apply;
-- replay experiments over frozen investigation fixtures (`replay_experiment`); and
+- replay experiments over frozen investigation fixtures (`replay_experiment`);
+- the daily event review's runs (`hunt_run`), scheduled or started with **Run now**; and
 - read-only projections of related asynchronous LLM Batch work and scheduler health.
 
 Each submission snapshots its validated parameters. Changing a Case Manager selection,
@@ -102,6 +103,28 @@ stack. It writes no production case row, and no audit row beyond its own lifecyc
 transitions plus one keyed spend-accountability row. Full detail, including what each
 reported statistic does NOT prove, is in
 [`docs/development/replay-harness.md`](../development/replay-harness.md).
+
+### The daily event review's runs
+
+`hunt_run` is one run of the [daily event review](../analyst/daily-event-review.md). Only the
+review's schedule and **Run now** on the Hunts page (`POST /api/hunts/runs`) create one;
+`POST /api/jobs` refuses the kind (`422 hunt_run_not_submittable`: "Start the daily event
+review from the Hunts page."). A scheduled run's actor is the review's owner and it carries the
+grants `sources:read`, `hunts:run` and `hunts:manage`; a Run now run's actor is the person who
+started it, with `sources:read` and `hunts:run`. A scheduled run never fails on an expired
+sign-in, but it stops at the next method when its owner loses a grant or their account is
+turned off.
+
+The job keeps one item per method plus a final step, and the report is written as the run
+goes, so a restart loses at most the method in flight: another worker resumes the job, fails
+that method closed and finishes the rest, and the report reads Partial. The job's status
+follows its report: Succeeded, Partial (`partial`) or Failed with the review's own code
+(`error` reads `<code>: <sentence>`, for example `hunt_time_limit: The run reached its 30
+minute limit.`). Cancelling it ends the run as Failed (cancelled) and keeps what it read.
+
+The Jobs page names it **Daily event review**, and its row opens the report
+(`#/hunts?run=<run id>`). It writes no generic "Background job" Inbox row and shows no pop-up
+when it ends: the review's own Inbox notice is the one notification.
 
 ### Rebuilding the knowledge corpus
 
@@ -281,8 +304,9 @@ The Jobs page has three distinct scopes:
    `models:read`. They have their own provider lifecycle and do not gain application-job
    cancellation, artifact, or completion-toast actions.
 3. **System workers** are read-only scheduler health shown only with `automation:read`.
-   Rows cover `threshold_tuner`, `campaign_correlation`, `baseline_producer`, and
-   `batch_jobs`; they never create personal Inbox entries. `baseline_producer` is
+   Rows cover `threshold_tuner`, `campaign_correlation`, `baseline_producer`, `batch_jobs`
+   and `daily_event_review` (its next run, its zone and why it is paused); they never
+   create personal Inbox entries. `baseline_producer` is
    event-driven (`cadence=on_ingest`) and reports ready/running when learning is enabled
    outside Demo. The page-level `scheduler_runtime_running` flag applies only to the
    cadence loops, not this ingest-driven producer.

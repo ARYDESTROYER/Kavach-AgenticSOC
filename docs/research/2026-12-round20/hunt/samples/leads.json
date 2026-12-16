@@ -32,7 +32,8 @@
         "case_id": null,
         "case_number": null,
         "promoted_by": null,
-        "promoted_at": null
+        "promoted_at": null,
+        "suppressed_until": null
       },
       {
         "lead_id": "hunt-5f6fae835d6f.5f473db0532b841a",
@@ -59,7 +60,8 @@
         "case_id": null,
         "case_number": null,
         "promoted_by": null,
-        "promoted_at": null
+        "promoted_at": null,
+        "suppressed_until": null
       },
       {
         "lead_id": "hunt-5f6fae835d6f.7f6b6f2d81bd085c",
@@ -86,7 +88,8 @@
         "case_id": null,
         "case_number": null,
         "promoted_by": null,
-        "promoted_at": null
+        "promoted_at": null,
+        "suppressed_until": null
       },
       {
         "lead_id": "hunt-5f6fae835d6f.9c20db64bb5198cf",
@@ -113,7 +116,8 @@
         "case_id": null,
         "case_number": null,
         "promoted_by": null,
-        "promoted_at": null
+        "promoted_at": null,
+        "suppressed_until": null
       },
       {
         "lead_id": "hunt-5f6fae835d6f.1f9aea24cdce0998",
@@ -140,7 +144,8 @@
         "case_id": null,
         "case_number": null,
         "promoted_by": null,
-        "promoted_at": null
+        "promoted_at": null,
+        "suppressed_until": null
       }
     ],
     "next": "2026-12-15:5",

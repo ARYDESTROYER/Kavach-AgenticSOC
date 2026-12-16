@@ -193,6 +193,8 @@ export interface HuntLead {
   grade?: HuntGrade | null;
   case_id?: string | null;
   case_number?: string | null;
+  /** Served only: until when a suppressed lead stays out of later reports. */
+  suppressed_until?: string | null;
 }
 
 export interface HuntMissingFields {
@@ -420,6 +422,8 @@ export interface HuntScheduleState {
   generation?: number;
   enabled_at?: string | null;
   changed_at?: string | null;
+  /** The zone the review runs in: the plan's `schedule.timezone`, else the SLA policy's. */
+  zone?: string;
   next_fire?: HuntNextFire | null;
   last_attempt?: HuntDayRecord | null;
   last_success?: HuntDayRecord | null;
@@ -430,6 +434,8 @@ export interface HuntScheduleState {
   plan_reads?: HuntPlanReads;
   readiness?: HuntSourceReadiness[];
   cost_withheld?: boolean;
+  /** Lead triage (slot 7) can be turned on in this version; false: "Not available in this version". */
+  triage_available?: boolean;
 }
 
 export interface HuntRunStarted {
@@ -471,6 +477,8 @@ export interface HuntLeadRow {
   case_number?: string | null;
   promoted_by?: string | null;
   promoted_at?: string | null;
+  /** While suppressed: the latest expiry of the lead's suppressions (an expired one reads open). */
+  suppressed_until?: string | null;
 }
 
 export interface HuntLeadsPage {

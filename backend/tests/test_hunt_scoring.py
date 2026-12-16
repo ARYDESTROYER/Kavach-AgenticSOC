@@ -97,6 +97,36 @@ def test_the_caps_per_method_stratum_entity_and_run() -> None:
     assert len(sc.cap_run(sc.merge(lots), seed)) == sc.MAX_LEADS
 
 
+def _pair_finding(user: str, kind_rank: int, prevalence: int, *, success: bool) -> sc.Finding:
+    pair = {"kind": "network", "value": f"10.{prevalence}.0.0/24"} if kind_rank == 0 else \
+        {"kind": "host", "value": f"host-{user}"}
+    f = sc.Finding("first_seen", "first_seen", 2, {"kind": "user", "value": user}, pair=pair,
+                   rank=(kind_rank, prevalence))
+    f.score.add(sc.Component("first_seen", 25, "new"))
+    if success:
+        f.score.add(sc.Component("first_seen_success", 10, "success"))
+    return f
+
+
+def test_slot_two_takes_its_pair_kinds_in_turn_under_the_cap() -> None:
+    """HUNT2-R9: five new sign-in pairs and two new host pairs; the cap of four keeps two of
+    each, sign-in first (HUNT-D10 order), each kind by prevalence."""
+    signins = [_pair_finding(f"s{i}", 0, i, success=True) for i in range(5)]
+    hosts = [_pair_finding("r.alvarez", 1, 0, success=False), _pair_finding("b.lee", 1, 3, success=False)]
+    seed = "seed"
+    plain = sc.cap_slot([*signins, *hosts], 4, seed)
+    assert [f.rank[0] for f in plain] == [0, 0, 0, 0]
+    kept = sc.cap_slot([*hosts, *signins], 4, seed, interleave=True)
+    assert [(f.rank[0], f.entity["value"]) for f in kept] == [(0, "s0"), (1, "r.alvarez"), (0, "s1"), (1, "b.lee")]
+    # One kind alone, or one host pair, still fills the cap from the other kind.
+    assert [f.entity["value"] for f in sc.cap_slot(signins, 4, seed, interleave=True)] == ["s0", "s1", "s2", "s3"]
+    one = sc.cap_slot([*signins, hosts[0]], 4, seed, interleave=True)
+    assert [f.entity["value"] for f in one] == ["s0", "r.alvarez", "s1", "s2"]
+    # The order inside a kind is the slot's own: prevalence, then the hash; the input order is irrelevant.
+    assert sc.interleave_findings(list(reversed([*signins, *hosts])), seed) == \
+        sc.interleave_findings([*signins, *hosts], seed)
+
+
 def test_the_review_sample_is_three_by_the_smallest_hash() -> None:
     keys = [sc.lead_key("user", f"u{i}") for i in range(10)]
     picked = sc.review_sample(keys, "seed-1")

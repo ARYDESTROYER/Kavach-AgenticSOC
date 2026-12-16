@@ -13,7 +13,8 @@
  * Playwright from the script's resolution path, else `PLAYWRIGHT_MODULE`, else
  * `/opt/node-tools/node_modules/playwright`, and axe-core from `webui/node_modules`.
  *
- * For every page (the 33 routes of the Round 19 sweep) it records, as medians of `--runs`:
+ * For every page (the 33 routes of the Round 19 sweep and the Round 20 Hunts page) it
+ * records, as medians of `--runs`:
  *
  *   cold ready     `page.reload()` to the moment the page is ready (below)
  *   route header   from a settled `#/whats_new` (`#/memory` for What's new itself), the
@@ -27,7 +28,8 @@
  *                  from navigation to ready plus one second, on the cold load
  *   INP            the worst interaction (event entries grouped by interactionId, the
  *                  longest event of each) during the listed interactions (Cases, Case
- *                  Manager, Logs, Audit); a missing selector reports "not measured"
+ *                  Manager, Logs, Audit, and the Hunts page's Leads table: Space on ten
+ *                  rows, then the grading key 1); a missing selector reports "not measured"
  *
  * Ready (UIX critique CR-13) is all three of: no `[data-loading-layout]` element in the
  * DOM (visible or not, so a delayed invisible loader still counts as loading), no
@@ -76,7 +78,10 @@ import process from 'node:process';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, '../../../..');
 
-/** The 33 routes of the sweep: [id, hash, owner]. `UIX` pages carry the UIX budgets. */
+/**
+ * The 33 routes of the sweep and, since Round 20, the Hunts page (HUNT SPEC 6.6): [id, hash,
+ * owner]. `UIX` pages carry the UIX budgets.
+ */
 const PAGES = [
   ['overview', '#/overview', 'UIX'],
   ['dashboards', '#/dashboards', 'UIX'],
@@ -88,6 +93,7 @@ const PAGES = [
   ['chat', '#/chat', 'backlog'],
   ['investigate', '#/investigate', 'UIX'],
   ['reports', '#/reports', 'backlog'],
+  ['hunts', '#/hunts', 'HUNT'],
   ['approvals', '#/approvals', 'UIX'],
   ['knowledge', '#/knowledge', 'UIX'],
   ['runbooks', '#/runbooks', 'TRIAL'],
@@ -142,6 +148,8 @@ const READY = {
   memory: 'main section, ' + DEFAULT_READY,
   runbooks: 'main section, ' + DEFAULT_READY,
   approvals: 'main section, ' + DEFAULT_READY,
+  // Round 20 (HUNT): the newest report's lead cards, or the never-run state.
+  hunts: 'main [data-testid="lead-card"], main [data-empty-state]',
 };
 
 /** Budgets (unthrottled `--cpu 1`), UIX SPEC 7.3. `uix` gates; `all` is reported. */
@@ -585,6 +593,34 @@ const INTERACTIONS = {
     await page.waitForTimeout(800);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(500);
+    return true;
+  },
+  /**
+   * Round 20 (HUNT SPEC 6.6): the Leads table. Space selects ten rows one after another
+   * (each a re-render of the table and its selection bar), then the grading key 1 grades
+   * them (in the Demo the grade is refused and the key changes nothing, so the measure is
+   * the selection's).
+   */
+  async hunts(page) {
+    await page.evaluate(() => {
+      location.hash = '#/hunts?tab=leads';
+    });
+    const rows = page.locator('[data-testid="hunt-lead-row"]');
+    try {
+      await rows.first().waitFor({ timeout: 15_000 });
+    } catch {
+      return false;
+    }
+    if ((await rows.count()) < 10) return false;
+    await rows.first().focus();
+    for (let i = 0; i < 10; i += 1) {
+      await page.keyboard.press(' ');
+      await page.waitForTimeout(150);
+      await page.keyboard.press('ArrowDown');
+      await page.waitForTimeout(150);
+    }
+    await page.keyboard.press('1');
+    await page.waitForTimeout(800);
     return true;
   },
   async audit(page, args) {

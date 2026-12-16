@@ -27,7 +27,14 @@ Fresh v0.1 preferences enable:
 - the case-automation engine with an empty rule set.
 
 Batch inference is off by default. Notifications and case-automation rules (including
-rules that attach a runbook) are operator choices rather than hidden defaults. Attaching
+rules that attach a runbook) are operator choices rather than hidden defaults.
+
+The [daily event review](../analyst/daily-event-review.md) is the one automatic job that
+stays **off** by default: every morning at 06:00 it would read a whole day of your SIEM's event
+logs, so a SOC manager turns it on, after a passing source test, from **Triage → Workspace →
+Hunts → Schedule**, and becomes its owner. **Settings → General → Automation → Daily event
+review** shows whether it is on and when it runs next. It never closes a case and calls no AI
+model unless its lead triage is turned on too. Attaching
 the matching runbook to cases that need a person is on by default; a runbook is a
 checklist and never decides a case.
 

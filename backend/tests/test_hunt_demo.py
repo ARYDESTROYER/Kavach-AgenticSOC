@@ -8,10 +8,9 @@ first reads compute once, and drive the Hunts routes in the seeded Demo: reads s
 data, every write answers ``409 hunt_demo_readonly``, the metrics month shows 30 graded sample
 leads and no row lands in the real audit log.
 
-The reviewed-date ``S - 6`` pin of 4.13 (a first-seen lead on ``r.alvarez`` with ``srv-dc03``) is
-not asserted: slot 2 ranks sign-in pairs before host pairs (HUNT-D10, 9.1 item 71) and that day
-has at least four new sign-in pairs, so the host pair falls under the slot's cap of four. The
-hand-off (``HANDOFF-part3.md``) records it as a deviation; the table below shows that day."""
+The reviewed-date ``S - 6`` pin of 4.13 (a first-seen lead on ``r.alvarez`` with ``srv-dc03``)
+holds since HUNT part 3 (HUNT2-R9): slot 2 takes its two pair kinds in turn under its cap of four,
+so the day's new sign-in pairs no longer leave the host pair out."""
 
 from __future__ import annotations
 
@@ -146,6 +145,9 @@ def _pin_failures(start_ms: int, snap: dict[str, Any]) -> list[str]:
     if not any(_value(lead.get("entity")) == "192.0.2.150" and "indicators" in (lead.get("methods") or [])
                for lead in s3):
         failures.append("S-3: no indicator lead on 192.0.2.150")
+    if not any(_value(lead.get("entity")) == "r.alvarez" and _value(lead.get("pair")) == "srv-dc03"
+               and "first_seen" in (lead.get("methods") or []) for lead in leads(6)):
+        failures.append("S-6: no first-seen lead on r.alvarez with the pair srv-dc03")
     s2 = [lead for lead in leads(2) if _value(lead.get("entity")) == "ws-0142" and "random" in (lead.get("methods") or [])]
     names = {str(c.get("name")) for lead in s2 for c in (lead.get("score") or {}).get("components") or []}
     if not s2 or not {"rarity", "busy"} <= names:
@@ -206,6 +208,14 @@ def test_the_metrics_month_shows_thirty_graded_sample_leads(weekly) -> None:
         folded = hl.fold_metrics(months, today=s_day, technique_of=hl.library_techniques())
         precision = folded["precision"]
         assert precision["graded_sample"] == demo_hunts.DEMO_GRADED and precision["precision"] is not None
+        # The Metrics tab agrees with the Reports tab: runs, leads and per-run figures are those of
+        # the seven reports (the earlier graded leads are sample counts only, never runs).
+        reports = _reports(snap)
+        assert folded["runs"] == len(reports) == 7
+        assert precision["leads"] == sum(len(c.get("leads") or []) for c in reports.values())
+        random_row = next(m for m in folded["by_method"] if m["method"] == "random")
+        assert random_row["runs"] == 7 and random_row["graded_sample"] <= random_row["leads"]
+        assert folded["reads_per_run"]["median"] > 0 and folded["seconds_per_run"]["median"] > 0
 
 
 def _strip(value: Any) -> Any:

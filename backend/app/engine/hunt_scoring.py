@@ -15,7 +15,8 @@ never becomes a sentence's wording beyond being quoted as data (#9).
   ``busy`` 15. A candidate whose history read was cut scores 0 for every component the
   history feeds (HUNT-D8).
 * **Caps** (4.8.4): per method, at most 5 random-review leads per stratum, 3 leads per entity
-  and 40 in all; remaining ties break by a hash of the run seed and the lead key.
+  and 40 in all; remaining ties break by a hash of the run seed and the lead key. Slot 2's
+  cap takes its two pair kinds in turn (HUNT2-R9, :func:`interleave_findings`).
 """
 
 from __future__ import annotations
@@ -359,13 +360,36 @@ def order_findings(findings: Sequence[Finding], seed: str) -> list[Finding]:
     return sorted(findings, key=lambda f: (f.rank, -f.score.total, tie_hash(seed, f.key)))
 
 
+def interleave_findings(findings: Sequence[Finding], seed: str) -> list[Finding]:
+    """A slot's findings in round robin over their kinds (HUNT2-R9, slot 2's pair kinds): the
+    kind is the first element of ``rank`` (a pair kind's place in HUNT-D10's order), the kinds
+    take turns in that order, and within a kind the findings keep :func:`order_findings`'s
+    order (prevalence, then the hash). So no pair kind starves another under the slot's cap,
+    as ``precedent.stratified_selection`` keeps one rule from starving the rest."""
+    groups: dict[Any, list[Finding]] = {}
+    for f in order_findings(findings, seed):
+        groups.setdefault(f.rank[0] if f.rank else 0, []).append(f)
+    queues = [groups[k] for k in sorted(groups)]
+    out: list[Finding] = []
+    turn = 0
+    while any(queues):
+        for queue in queues:
+            if turn < len(queue):
+                out.append(queue[turn])
+        turn += 1
+        queues = [q for q in queues if turn < len(q)]
+    return out
+
+
 def cap_slot(findings: Sequence[Finding], cap: int, seed: str, *, per_stratum: int | None = None,
-             floor: int | None = None) -> list[Finding]:
+             floor: int | None = None, interleave: bool = False) -> list[Finding]:
     """At most ``cap`` of one method's findings (and ``per_stratum`` of one stratum, and only
-    those reaching ``floor`` points, for the random review)."""
+    those reaching ``floor`` points, for the random review). ``interleave`` takes the findings
+    in round robin over their kinds (:func:`interleave_findings`, slot 2)."""
     out: list[Finding] = []
     strata: dict[str, int] = {}
-    for f in order_findings(findings, seed):
+    ordered = interleave_findings(findings, seed) if interleave else order_findings(findings, seed)
+    for f in ordered:
         if len(out) >= max(0, cap):
             break
         if floor is not None and f.score.total < floor:
@@ -456,7 +480,8 @@ __all__ = [
     "BUSY_FACTOR", "BUSY_MIN_EVENTS", "CANDIDATE_POINTS", "Component", "EntityRef", "FIXED_FAMILIES", "Finding",
     "HISTORY_COMPONENTS", "Lead", "MAX_LEADS", "PER_ENTITY", "PER_STRATUM", "POINTS", "PRE_RANK_COMPONENTS",
     "REVIEW_SAMPLE", "Score", "busy", "cap_run", "cap_slot", "categories", "dotted", "entity_of", "family_of",
-    "first_value", "hour_counts", "is_internal", "kind_of_field", "lead_key", "merge", "network_of",
+    "first_value", "hour_counts", "interleave_findings", "is_internal", "kind_of_field", "lead_key", "merge",
+    "network_of",
     "order_findings", "outside_hours", "pre_rank", "rarity_component", "rarity_points", "review_sample",
     "text_of", "tie_hash",
 ]

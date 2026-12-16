@@ -220,14 +220,12 @@ def _invalid(problems: list[tuple[str, str]]) -> HTTPException:
 
 def triage_available() -> bool:
     """Lead triage needs LOGS' lead mode and HUNT's triage stack (``engine/hunt_triage.py``,
-    HUNT part 3); until both exist, turning it on is refused."""
+    HUNT part 3, REV-08); without both, turning it on is refused."""
     try:
-        from ..agents.investigator_logs import LogAccessOptions  # noqa: F401
-        import importlib.util
-
-        return importlib.util.find_spec("app.engine.hunt_triage") is not None
-    except Exception:  # noqa: BLE001
+        from ..engine.hunt_triage import available
+    except Exception:  # noqa: BLE001 - the triage module is absent
         return False
+    return bool(available())
 
 
 @router.put("/schedule", response_model=HuntScheduleState)

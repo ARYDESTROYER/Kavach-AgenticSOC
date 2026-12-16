@@ -18,8 +18,10 @@ written is not sent. ``max_reads_per_run`` is never passed: a method whose reads
 what is left reads "Not run: read limit". Three consecutive failed reads on a source open its
 breaker.
 
-Nothing here calls a model or writes a case (#3, #6): lead triage (slot 7) is part 3. Every
-value read from a log is data (#9): sentences are built in code.
+Nothing here calls a model or writes a case (#3, #6): lead triage (slot 7, off by default) is
+``engine/hunt_triage.py``, which calls the investigator through its own gateway on the ``hunt``
+ledger surface and writes only a lead's ``ai_note``. Every value read from a log is data (#9):
+sentences are built in code.
 """
 
 from __future__ import annotations
@@ -290,9 +292,9 @@ def _publish_run(state: Any, payload: Mapping[str, Any]) -> None:
     if QUIET.get():
         return
     try:
-        from ..realtime import get_event_bus
+        from ..realtime import HUNT_RUN_EVENT, HUNTS_TOPIC, get_event_bus
 
-        get_event_bus().publish("hunts", "hunt.run", dict(payload))
+        get_event_bus().publish(HUNTS_TOPIC, HUNT_RUN_EVENT, dict(payload))
     except Exception:  # noqa: BLE001 - a frame is never required
         pass
 
@@ -423,10 +425,13 @@ class Run:
                             then=then, source_id=src.source_id)
 
     # -- the review's pre-send callback (HUNT SPEC 4.7 "Review reads") ------- #
-    def callback(self) -> Any:
+    def callback(self, extra: Mapping[str, Any] | None = None) -> Any:
+        """``extra`` joins each row's ``tool_input`` (lead triage's member re-read names its
+        lead, ``engine/hunt_triage.py``)."""
         audit = self.state.control_audit
         run_id = self.run_id
         principal = self.principal
+        added = dict(extra or {})
 
         async def before_send(source_id: str | None, record: dict[str, Any], query: str | None,
                               language: str) -> None:
@@ -438,7 +443,7 @@ class Run:
                 "primitive": record.get("primitive"), "window": record.get("window"),
                 "phases": record.get("phases"), "request_budget": record.get("request_budget"),
                 "kql": (str(record.get("kql"))[:2_000] if record.get("kql") else None), "record_kind": "event",
-                "on_behalf_of": principal, "status": "sent", "read_class": READ_CLASS_REVIEW,
+                "on_behalf_of": principal, "status": "sent", "read_class": READ_CLASS_REVIEW, **added,
             }
             name = str(record.get("source_name") or source_id or "a source")[:120]
             try:
@@ -834,8 +839,12 @@ async def slot_first_seen(run: Run, slot: SlotState) -> None:
                 f = sc.Finding("first_seen", "first_seen", 2, _entity("user", user, pair[0]),
                                pair=_entity(pair_kind, second, pair[1]), refs=list(cand.refs)[:5],
                                event_total=int(cand.count), basis=result.result.basis,
+                               # HUNT-D10 and HUNT2-R9: the pair kind, the second value's
+                               # prevalence (fewest first), then the pair's events in the
+                               # window (most first) before the hash, so a new pair with more
+                               # activity on an untouched host outranks a single stray event.
                                rank=(rank, cand.detail.get("prevalence") if cand.detail.get("prevalence")
-                                     is not None else 10 ** 9))
+                                     is not None else 10 ** 9, -int(cand.count)))
                 f.score.add(sc.Component("first_seen", sc.POINTS["first_seen"],
                                          f"This pair was not seen in {days if isinstance(days, int) else run.plan.history_days} "
                                          "days of history."))
@@ -1258,7 +1267,9 @@ def _keep(run: Run, slot: SlotState, suppressed: set[tuple[str, str]]) -> list[s
     if slot.item == "random":
         return sc.cap_slot(kept, _cap_for(run, slot.item), run.seed, per_stratum=sc.PER_STRATUM,
                            floor=int(run.plan.lead_floor_points))
-    return sc.cap_slot(kept, _cap_for(run, slot.item), run.seed)
+    # Slot 2 takes its pair kinds in turn (HUNT2-R9): a day of new sign-in pairs never leaves
+    # no room for a first-time account on a host.
+    return sc.cap_slot(kept, _cap_for(run, slot.item), run.seed, interleave=slot.item == "first_seen")
 
 
 def _provisional_leads(run: Run, findings: Sequence[sc.Finding]) -> list[dict[str, Any]]:
@@ -1273,7 +1284,9 @@ def _lead_dict(run: Run, lead: sc.Lead, *, new: bool, earlier: int, first: str |
         "entity": lead.entity, "pair": lead.pair, "score": lead.score.as_dict(), "new": new,
         "earlier_reports": earlier, "first_report_date": first, "labels": lead.labels[:4],
         "event_refs": refs[:5], "refs_dropped": max(0, len(refs) - 5), "event_total": lead.event_total,
-        "event_total_basis": lead.basis, "record_kind": "event", "review_sample": sample, "ai_note": None,
+        "event_total_basis": lead.basis, "record_kind": "event", "review_sample": sample,
+        # Slot 7's note (REV-08, ``engine/hunt_triage.py``), kept by lead key until finalize.
+        "ai_note": (run.core.get("_ai_notes") or {}).get(lead.key),
     }
 
 
@@ -1281,8 +1294,20 @@ def _lead_dict(run: Run, lead: sc.Lead, *, new: bool, earlier: int, first: str |
 # The report documents
 # --------------------------------------------------------------------------- #
 def _scope_entry(run: Run, src: Any, last: Mapping[str, Any] | None) -> dict[str, Any]:
+    """A source's scope row. ``feeds`` names the feeds the review reads, its declared Events
+    feeds only (HUNT-D3): an alerts feed of the same source is never read, so it is not
+    listed."""
+    from .record_kind import feed_record_kind
+
     feeds = []
-    for f in list(getattr(src, "feeds", []) or [])[:16]:
+    for f in list(getattr(src, "feeds", []) or []):
+        if len(feeds) >= 16:
+            break
+        try:
+            if feed_record_kind(f) != "event":
+                continue
+        except ValueError:  # an ignore feed is never read
+            continue
         fid = str(getattr(f, "id", "") or "")[:64]
         if fid:
             feeds.append({"feed_id": fid, "label": str(getattr(f, "label", "") or getattr(f, "name", "") or "")[:80]})
@@ -1298,6 +1323,10 @@ def _report_state(run: Run, slots: Sequence[dict[str, Any]]) -> str:
     if run.flags:
         return "partial"
     for s in slots:
+        if int(s.get("slot") or 0) == 7:
+            # Lead triage never makes a run partial (HUNT SPEC 4.14): a lead it could not
+            # triage reads "Not triaged" with the reason.
+            continue
         if s.get("outcome") == "not_run" and s.get("not_run_reason") not in (None, "off"):
             return "partial"
         if s.get("sources_failed"):
@@ -1624,6 +1653,10 @@ async def _run_items(run: Run) -> None:
                         library = await _rotation(run)
                     pick = library[0 if item == "library_1" else 1] if len(library) > (item == "library_2") else None
                     await slot_library(run, slot, pick)
+                elif item == "lead_triage":
+                    from .hunt_triage import slot_lead_triage
+
+                    await slot_lead_triage(run, slot, _provisional_leads(run, _pending(run)))
                 else:
                     slot.outcome, slot.not_run_reason = "not_run", "off"
             except _TimeLimit:
@@ -1748,6 +1781,7 @@ async def finalize(run: Run) -> None:
         out.append(_lead_dict(run, lead, new=new, earlier=earlier, first=first, sample=lead.key in sample))
     run.core["leads"] = out
     run.core.pop("_pending", None)
+    run.core.pop("_ai_notes", None)
     history = run.core.pop("_history_days", None)
     if history is not None:
         run.core["history_days"] = int(history)

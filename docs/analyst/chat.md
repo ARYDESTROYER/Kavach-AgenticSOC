@@ -129,6 +129,7 @@ see.
 | A chat to continue | One of your other conversations has a new answer, or a question waiting for you, from the last 24 hours |
 | A saved prompt | You starred a saved prompt or promptbook |
 | A hunt | An ATT&CK technique appeared in 3 or more cases in the last 7 days |
+| The daily event review | A scheduled [daily event review](daily-event-review.md) finished in the last 36 hours with at least one lead (needs `hunts:read`): "Walk me through this morning's daily event review: 4 leads, 2 new." |
 | Approvals | Tuning changes are waiting for approval |
 | Auto-close health | The auto-close health check reports auto-close as degraded or collapsed |
 | Demo Mode | Demo Mode is on |
@@ -972,6 +973,29 @@ the audit log cannot be written, the read is refused ("not read: the audit log c
 written") rather than made unaudited. A shared per-source read limit keeps chat ahead of
 investigations; a read refused by it says "not read: the source was busy".
 
+### Hunt for a behaviour
+
+Ask for a hunt ("Hunt for password spraying this week", "Is anyone signing in from networks
+they never used?", "Run the hunt hunt-web-tier-scan over the last 7 days") and the assistant
+runs a hypothesis hunt with four read-only tools whose queries are built by code:
+
+- `hunt_analyze`: one hunt primitive over your event logs (`distinct`, `sequence`,
+  `first_seen`, `rare` or `sample`), with conditions in the Logs query language;
+- `run_hunt`: one of the six built-in [library hunts](../intelligence/hunt-library.md), with
+  its outcome, its candidates, the record kinds it read, its data gaps and the native query
+  sent to each source;
+- `hunt_library`: the built-in hunts and whether each source has the fields they need;
+- `hunt_reports`: the [daily event review](daily-event-review.md)'s reports and leads, read
+  from Agentic SOC's own store (no log read; needs `hunts:read`).
+
+A hunt answer opens with its outcome, marked as the assistant's reading: "Hunt outcome:
+Validated. Found what the hypothesis describes." (or Invalidated, Inconclusive, Failed (no
+data)). When the turn ran a library hunt and the hunt's own outcome differs, the callout adds
+"The hunt's own outcome was invalidated."; it then shows the findings and a **Data gaps**
+block when a source lacks a field. "No candidates" is never "no threat". The **Hunt**
+category of the prompt library holds six hunt promptbooks. See
+[Threat hunting](threat-hunting.md) for the loop, the primitives and the limits.
+
 ### Severity breakdowns
 
 In **Triage → Workspace → Chat**, a question such as "Show alerts by severity for the
@@ -1448,11 +1472,11 @@ Each lookup needs the same permission as the console page that shows the same da
 
 | Scope | Lookups |
 |---|---|
-| `logs` | Search logs (one source or every browsable source), log statistics such as top values and counts over time by any interval up to a year, an entity's events in every role field ([Investigate an IP, user or host](#investigate-an-ip-user-or-host-in-your-logs)), and the fields a source holds |
+| `logs` | Search logs (one source or every browsable source), log statistics such as top values and counts over time by any interval up to a year, an entity's events in every role field ([Investigate an IP, user or host](#investigate-an-ip-user-or-host-in-your-logs)), the fields a source holds, and hunts ([Hunt for a behaviour](#hunt-for-a-behaviour)) |
 | `cases` | Search cases, exact case counts and breakdowns (by month, week, severity, status, verdict, rule, assignee, source, ATT&CK, and more, with comparisons between periods), read a case, explain a case decision, the shift report, and campaigns |
 | `metrics` | Posture, trends, the noise funnel, case mix, timing, ATT&CK coverage, auto-close health, agent improvement, analyst feedback, and your own chat answer ratings. Alert stages the counters do not cover read "not measured" (see the [KPI glossary](kpi-glossary.md#noise-reduction-funnel)) |
 | `intel` | Indicator reputation from your enrichment providers, ATT&CK techniques, and the knowledge corpus |
-| `platform` | AI cost and usage, source health, automation status, and the audit log |
+| `platform` | AI cost and usage, source health, automation status, the audit log, and the daily event review's reports and leads (`hunts:read`) |
 | `docs` | The bundled Help Center and the status of this deployment |
 
 Questions about "my cases" or cases "assigned to me" read the open cases assigned to
@@ -1620,7 +1644,10 @@ Client), and an answer in a DNS lookup (Related only); its records are alerts an
 logs, so the answer counts **12 records** and shows **Records by kind** (Alert 9, Event 3).
 "Everything about" a value named
 with its kind ("everything about host dc01") or an IP address keeps the in-depth look
-described above. When cases, rules or periods tie
+described above. Hunts read the same Elasticsearch source (the simulators answer that hunting
+does not read them): "Run the hunt hunt-auth-spray over the last 7 days" finds the Demo's
+spray, and "Walk me through this morning's daily event review" reads the Demo's seven review
+reports. When cases, rules or periods tie
 for the highest risk, the most or the oldest, as the answer writes the figure, the
 answer says so and names each of them rather than presenting one as the only one. A
 demo conversation's name carries one

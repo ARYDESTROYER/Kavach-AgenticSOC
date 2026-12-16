@@ -12,7 +12,9 @@
  *   (c) a clear link card routes to the Detection & rules home via `onOpenRules`
  *       (wired by the Settings page to `setSection('detection_rules')`).
  *
- * The section imports no api client anymore, so the test is fully offline.
+ * The section's one read (Round 20: the daily event review's line reads the schedule through
+ * the shared request helper) is held pending here, so the test stays offline and nothing
+ * updates after an assertion; the line itself is covered by the Hunts mirrors spec.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -21,6 +23,11 @@ import { TooltipProvider } from '@/ui/tooltip';
 import type { AutomationRule, Preferences } from '@/lib/types';
 
 import { AutomationSection } from '../automation';
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return { ...actual, request: vi.fn(() => new Promise(() => {})) };
+});
 
 function prefsWithRules(rules: AutomationRule[], enabled = false): Preferences {
   return { threshold_automation: { enabled, rules } } as unknown as Preferences;

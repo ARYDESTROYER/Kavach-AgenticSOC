@@ -8705,6 +8705,7 @@
                   "#/tuning",
                   "#/baseline",
                   "#/campaigns",
+                  "#/hunts",
                   "#/models",
                   "#/cost",
                   "#/settings?s=keys",
@@ -9873,6 +9874,17 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "suppressed_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppressed Until"
           }
         },
         "required": [
@@ -10038,6 +10050,17 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "suppressed_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppressed Until"
           }
         },
         "required": [
@@ -11329,6 +11352,17 @@
             "default": 0,
             "title": "State Revision",
             "type": "integer"
+          },
+          "triage_available": {
+            "default": true,
+            "title": "Triage Available",
+            "type": "boolean"
+          },
+          "zone": {
+            "default": "UTC",
+            "maxLength": 64,
+            "title": "Zone",
+            "type": "string"
           }
         },
         "title": "HuntScheduleState",

@@ -84,6 +84,7 @@ export type PageId =
   | 'investigate'
   | 'chat'
   | 'reports'
+  | 'hunts'
   | 'intelligence'
   | 'analytics'
   | 'metrics'
@@ -320,6 +321,8 @@ export const FEATURES: FeatureNode[] = [
       { id: 'chat', label: 'Chat', icon: MessageSquare },
       { id: 'investigate', label: 'Entity investigation', icon: SearchIcon },
       { id: 'reports', label: 'Reports', icon: FileText, perm: CASES_READ },
+      // Round 20 (HUNT SPEC 6.1): the daily event review's reports, leads and schedule.
+      { id: 'hunts', label: 'Hunts', icon: ScanLine, perm: { resource: 'hunts', action: 'read' } },
     ],
   },
   {
@@ -593,6 +596,7 @@ const WhatsNewPage = React.lazy(loadWhatsNew);
 // shows the shared `UnifiedLogsBody` browser.
 const UnifiedLogs = React.lazy(() => import('./pages/UnifiedLogs'));
 const Reports = React.lazy(() => import('./pages/Reports'));
+const Hunts = React.lazy(() => import('./hunts/HuntsPage'));
 const Campaigns = React.lazy(() => import('./pages/Campaigns'));
 const Tuning = React.lazy(() => import('./pages/Tuning'));
 const BatchJobs = React.lazy(() => import('./pages/BatchJobs'));
@@ -703,6 +707,8 @@ export const ROUTES: Record<PageId, RouteDef> = {
   // Both read their deep-link opts from the router (no render thunk: entry budget).
   logs: { element: UnifiedLogs },
   reports: { element: Reports },
+  // Reads `tab`, `run` and `lead` from the router (no render thunk: entry budget).
+  hunts: { element: Hunts },
   campaigns: { element: Campaigns },
   tuning: { element: Tuning },
   batchjobs: { element: BatchJobs },

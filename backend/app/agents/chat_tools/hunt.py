@@ -1221,6 +1221,10 @@ NO_REVIEW = "The daily event review has no report yet. Turn it on in Hunts, Sche
 SLOT_WORDS: dict[str, str] = {"validated": "found something", "invalidated": "found nothing",
                               "inconclusive": "could not decide", "failed_no_data": "had no data",
                               "not_run": "did not run"}
+#: Slot 7 (lead triage, REV-08) writes notes, not an outcome (HUNT SPEC 4.12.5b).
+TRIAGE_SLOT_WORDS: dict[str, str] = {"validated": "wrote a note on each lead it read",
+                                     "inconclusive": "wrote notes on some leads", "invalidated": "had no lead to read",
+                                     "not_run": "did not run"}
 
 
 class HuntReportsInput(ToolInput):
@@ -1332,7 +1336,8 @@ class HuntReportsTool(ChatTool):
         report = report_payload(*found)
         leads = [x for x in report.get("leads") or [] if isinstance(x, dict)]
         slots = [{"slot": s.get("slot"), "method": s.get("hunt_id") or s.get("method"), "outcome": s.get("outcome"),
-                  "outcome_words": SLOT_WORDS.get(str(s.get("outcome")), str(s.get("outcome"))),
+                  "outcome_words": (TRIAGE_SLOT_WORDS if s.get("slot") == 7 else SLOT_WORDS).get(
+                      str(s.get("outcome")), str(s.get("outcome"))),
                   **({"not_run_reason": s.get("not_run_reason")} if s.get("not_run_reason") else {}),
                   "reads": s.get("reads"), "leads": s.get("leads")} for s in report.get("slots") or []]
         observation = {

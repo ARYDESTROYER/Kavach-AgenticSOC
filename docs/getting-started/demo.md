@@ -44,7 +44,10 @@ A sixth source, **Elasticsearch (ECS logs)**, listed under **Sources** with the 
 of synthetic ECS events from the same storylines and is read through the same
 Elasticsearch connector a real deployment uses. It is read only, never polled into cases:
 chat's entity questions ("Investigate all logs from 198.51.100.77"), **Logs** and **View
-event** read it, so their answers show the real Query DSL.
+event** read it, so their answers show the real Query DSL. The
+[daily event review](../analyst/daily-event-review.md) on **Triage → Workspace → Hunts** shows
+seven read-only morning reports computed from it, one for each of the seven days before the
+Demo started, and chat's hunts read it too.
 
 Demo-generated cases, events, usage, retrieval data, and polling cursors are kept in
 an isolated demo store. Demo spend is simulated: the mock model is never billed, and
@@ -83,11 +86,13 @@ undo the change.
    generate its summary. Demo answers and summaries are deterministic and cost nothing.
 4. Open **Sources** and inspect the six sources (the five simulated source types and the
    read-only Elasticsearch source) and their recent activity.
-5. Open **Detection & Rules**, Campaigns, Baseline, and Tuning to see the advisory
+5. Open **Hunts** (under Workspace) and read a morning report: its leads, the query each
+   method sent, and the random review. Lead grades and actions are read-only in the Demo.
+6. Open **Detection & Rules**, Campaigns, Baseline, and Tuning to see the advisory
    automation loop.
-6. Open **Cost**. Every Demo figure there is simulated spend, and nothing is billed.
+7. Open **Cost**. Every Demo figure there is simulated spend, and nothing is billed.
    A case's investigation cost matches its rows in the cost ledger.
-7. Open **Audit** and trace the demo actions.
+8. Open **Audit** and trace the demo actions.
 
 Use **Generate incident** in the Demo settings for an on-demand, cooldown-aware
 five-source storyline. A successful request emits exactly eight native records:

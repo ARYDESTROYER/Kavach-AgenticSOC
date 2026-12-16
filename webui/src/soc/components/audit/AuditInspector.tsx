@@ -89,6 +89,8 @@ export interface AuditInspectorProps {
   canOpenCase: boolean;
   /** The source links to its logs (`sources:read`, the Logs page's grant). */
   canOpenSource: boolean;
+  /** A `hunt` target opens the Hunts page (`hunts:read`, Round 20). Absent reads as false. */
+  canOpenHunts?: boolean;
   /** Announce a short message in the page's polite live region. */
   announce: (message: string) => void;
 }
@@ -460,15 +462,28 @@ function RawSection({ record }: { record: AuditRecord }) {
   );
 }
 
+/**
+ * Where a `hunt` target opens on the Hunts page (Round 20, HUNT SPEC 6.1): the schedule, a
+ * report (`hunt-<12 hex>`), or a lead (`hunt-<12 hex>.<16 hex>`: its report, the lead in view).
+ */
+export function huntTargetOpts(id: string): NavOpts | null {
+  if (id === 'schedule') return { tab: 'schedule' };
+  const m = /^(hunt-[0-9a-f]{6,32})(?:\.([0-9a-f]{16}))?$/.exec(id);
+  if (!m) return null;
+  return m[2] ? { run: m[1], lead: m[2] } : { run: m[1] };
+}
+
 function RecordSection({
   record,
   canOpenCase,
   canOpenSource,
+  canOpenHunts,
   announce,
 }: {
   record: AuditRecord;
   canOpenCase: boolean;
   canOpenSource: boolean;
+  canOpenHunts: boolean;
   announce: (m: string) => void;
 }) {
   const caseText = recordCaseText(record);
@@ -487,9 +502,15 @@ function RecordSection({
         ) : null}
         {record.target ? (
           <Fact label="Target">
-            <span>
-              {humanizeToken(record.target.type)}: {record.target.label}
-            </span>
+            {canOpenHunts && record.target.type === 'hunt' && huntTargetOpts(record.target.id) ? (
+              <RouteLink href={pageHash('hunts', huntTargetOpts(record.target.id) ?? undefined)}>
+                {humanizeToken(record.target.type)}: {record.target.label}
+              </RouteLink>
+            ) : (
+              <span>
+                {humanizeToken(record.target.type)}: {record.target.label}
+              </span>
+            )}
             {record.target.id !== record.target.label ? (
               <span className="font-mono text-xs text-muted-foreground">{record.target.id}</span>
             ) : null}
@@ -633,6 +654,7 @@ export function AuditInspector({
   relatedOpts,
   canOpenCase,
   canOpenSource,
+  canOpenHunts = false,
   announce,
 }: AuditInspectorProps) {
   const copyLink = () => {
@@ -765,7 +787,7 @@ export function AuditInspector({
               {record.changes?.length ? <ChangesSection changes={record.changes} /> : null}
               {hasDetails(record) ? <DetailsSection record={record} announce={announce} /> : null}
               <RawSection record={record} />
-              <RecordSection record={record} canOpenCase={canOpenCase} canOpenSource={canOpenSource} announce={announce} />
+              <RecordSection record={record} canOpenCase={canOpenCase} canOpenSource={canOpenSource} canOpenHunts={canOpenHunts} announce={announce} />
               <RelatedSection record={record} relatedOpts={relatedOpts} canOpenCase={canOpenCase} onFollowRelated={onFollowRelated} />
             </div>
           ) : null}

@@ -248,6 +248,8 @@ class HuntLead(_Hunt):
     grade: HuntGrade | None = None
     case_id: str | None = Field(default=None, max_length=128)
     case_number: str | None = Field(default=None, max_length=64)
+    #: Served only: until when a suppressed lead stays out of later reports (its latest expiry).
+    suppressed_until: str | None = None
 
 
 class HuntMissingFields(_Hunt):
@@ -497,6 +499,10 @@ class HuntScheduleState(_Hunt):
     generation: int = 0
     enabled_at: str | None = None
     changed_at: str | None = None
+    #: The zone the review runs in (HUNT part 3, the Console): the plan's
+    #: ``schedule.timezone``, else the SLA policy's, as ``schedule_zone`` resolves it (UTC
+    #: when neither is a known zone). The plan keeps an empty zone empty; this names it.
+    zone: str = Field(default="UTC", max_length=64)
     next_fire: HuntNextFire | None = None
     last_attempt: HuntDayRecord | None = None
     last_success: HuntDayRecord | None = None
@@ -507,6 +513,10 @@ class HuntScheduleState(_Hunt):
     plan_reads: HuntPlanReads = Field(default_factory=HuntPlanReads)
     readiness: list[HuntSourceReadiness] = Field(default_factory=list, max_length=MAX_REPORT_SOURCES)
     cost_withheld: bool = False
+    #: Whether lead triage (slot 7, REV-08) can be turned on in this version (LOGS' lead mode
+    #: and ``engine/hunt_triage.py`` present); false, the switch reads "Not available in this
+    #: version" and turning it on answers ``409 hunt_triage_unavailable``.
+    triage_available: bool = True
 
 
 class HuntLeadRow(_Hunt):
@@ -531,6 +541,9 @@ class HuntLeadRow(_Hunt):
     case_number: str | None = Field(default=None, max_length=64)
     promoted_by: str | None = Field(default=None, max_length=128)
     promoted_at: str | None = None
+    #: While ``state`` is ``suppressed``: the latest expiry of the lead's suppressions (an expired
+    #: one is served as open, or graded, without rewriting the row).
+    suppressed_until: str | None = None
 
 
 class HuntLeadsPage(_Hunt):

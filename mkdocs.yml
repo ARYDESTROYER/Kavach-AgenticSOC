@@ -143,6 +143,9 @@ nav:
           - Investigation: analyst/investigation.md
           - Workspace Chat: analyst/chat.md
           - Logs and search: analyst/logs-search.md
+          - Threat hunting: analyst/threat-hunting.md
+          - Daily event review: analyst/daily-event-review.md
+          - Hunt use cases: analyst/hunt-use-cases.md
           - Collaboration: analyst/collaboration.md
           - Campaigns: analyst/campaigns.md
           - Analytics: analyst/analytics.md
@@ -159,6 +162,7 @@ nav:
       - Threat intelligence:
           - Knowledge and memory: intelligence/knowledge-memory.md
           - Runbooks: intelligence/runbooks.md
+          - Hunt library: intelligence/hunt-library.md
           - Enrichment: intelligence/enrichment.md
           - MITRE and threat context: intelligence/mitre-threat-context.md
   - Administer:
@@ -212,6 +216,7 @@ nav:
           - Extensions: development/extensions.md
           - Testing and contracts: development/testing.md
           - Replay harness: development/replay-harness.md
+          - Hunt evaluation: development/hunt-evaluation.md
           - Documentation screenshots: development/screenshots.md
   - Releases and versions:
       - What's new: releases/whats-new.md

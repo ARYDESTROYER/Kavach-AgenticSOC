@@ -86,6 +86,9 @@ const CURATED_SECTIONS: ReadonlySet<string> = new Set([
   // Round 15 (SPEC D6.2): the Detection section's "Auto-close review" group is its one
   // editor.
   'auto_close_review',
+  // Round 20 (HUNT SPEC 6.1): the daily event review's plan is edited on the Hunts page,
+  // Schedule tab (`PUT /api/settings` answers `409 hunting_moved`).
+  'hunting',
 ]);
 
 /**

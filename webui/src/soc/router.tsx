@@ -190,6 +190,9 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
   whats_new: { v: navId, h: navId },
   // Round 19 (UIX 6): Team activity's range, a server window token (a preset or `A..B` days).
   team: { range: re(/^(today|yesterday|now-(7|30)d|\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d)$/) },
+  // Round 20 (HUNT SPEC 6.1): the Hunts tab, a report's run id and a lead's key (16 hex).
+  // The page reads an unknown tab as Reports and finds a lead only by its key in the report.
+  hunts: { tab: navId, run: navId, lead: navId },
   audit: {
     scope: re(/^(people|agent|all)$/),
     from: navTime,
@@ -424,7 +427,7 @@ function replaceHash(hash: string): void {
  * page and changes only these replaces the history entry, so tab clicks never stack Back
  * steps: Back leaves the page.
  */
-const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'], team: ['range'] };
+const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'], team: ['range'], hunts: ['tab'] };
 
 /** True when `to` is `from` with only a {@link VIEW_KEYS} value changed, on `page`. */
 function changesOnlyView(page: PageId, from: string, to: string): boolean {

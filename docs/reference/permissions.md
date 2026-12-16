@@ -56,6 +56,7 @@ The names describe defaults, not organizational job titles. Notably, the built-i
 | `users` | `manage` | `*` | `manage` | None | None | None | None |
 | `proposals` | `read`, `approve` | `*` | `*` | `read` | `read` | `read`, `approve` | `read` |
 | `runbooks` | `read`, `run`, `manage`, `publish` | `*` | `*` | `read`, `run` | `read`, `run` | `read`, `run` | `read` |
+| `hunts` | `read`, `run`, `manage` | `*` | `*` | `read`, `run` | `read`, `run` | `read`, `run` | `read` |
 | `rag` | `read`, `manage` | `*` | `*` | `read` | `read` | `read` | `read` |
 | `memory` | `read`, `manage` | `*` | `*` | `read` | `read` | `read` | `read` |
 | `cost` | `view` | `*` | `view` | `view` | `view` | `view` | `view` |
@@ -144,6 +145,41 @@ same rows in the Audit log or change its own role (an audited `user.role_changed
 Turn RBAC on to keep per-person work private. The page never shows an IP address, user
 agent, session or settings row; those stay in the audit log under `audit:view`. See
 [Team activity](../analyst/team-activity.md).
+
+## Hunts
+
+The `hunts` resource (Round 20) covers the [daily event review](../analyst/daily-event-review.md)
+on **Triage → Workspace → Hunts** and its API (`/api/hunts/*`):
+
+| Action | Allows |
+|---|---|
+| `hunts:read` | Reading the reports, leads, schedule, metrics, suppressions and the hunt library, the Standup line, the Inbox category, and chat's `hunt_reports` |
+| `hunts:run` | **Run now**, grading a lead, and Promote (with `cases:write`, and `cases:assign` to hold the case for someone else) and Investigate (with `cases:write` and `cases:reinvestigate`) |
+| `hunts:manage` | Changing the schedule and its plan, turning the review on (also `sources:read` and a fresh sign-in) or off, Mark benign and removing a suppression, and deleting the reports |
+
+Reading a lead's events, the queries in a report and the library's readiness and ES|QL also
+needs `sources:read`; a cost figure needs `cost:view`. Seeing the hours a time zone change
+left unreviewed needs `audit:view`. The chat hunt tools (`hunt_analyze`, `run_hunt`,
+`hunt_library`) need `sources:read` like every log lookup.
+
+The person who turns the review on becomes its **owner**: scheduled runs read as made on
+their behalf and run only while the owner holds `hunts:manage`, `hunts:run` and
+`sources:read`. When the owner loses one of them, or their account is turned off, the review
+pauses until someone turns it on again.
+
+While RBAC is off every signed-in account holds every grant, so the review applies role
+floors of its own, action by action as the default matrix grants them, and answers `403
+hunts_role_required` with an Access denied row to anyone else:
+
+| Floor | Stored roles | Used by |
+|---|---|---|
+| Manage | `super_admin`, `soc_manager` | Schedule changes, turning on and off, Mark benign, suppressions, deleting reports |
+| Run | the manage floor, `analyst_tier2`, `analyst_tier1`, `responder` | Run now, grading, Promote |
+| Investigate | `super_admin`, `soc_manager`, `analyst_tier2` | Investigate from a lead |
+| Read | the run floor and `auditor` | Every read |
+
+So turning RBAC on with the default matrix changes nothing for any of them. With sign-in off
+the floors do not apply, as for every page.
 
 ## Screenshots and reviews on a case
 

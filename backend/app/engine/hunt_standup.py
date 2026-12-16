@@ -53,7 +53,7 @@ async def daily_review(state: Any, *, now: datetime | None = None) -> dict[str, 
     scheduled report finished in the last 36 hours, or ``None``."""
     now = now or datetime.now(timezone.utc)
     if bool(getattr(state, "demo_active", False)):
-        return None
+        return await _demo_line(state)
     for row in await _rows(state):
         if row.get("kind") != "scheduled" or row.get("state") == "running":
             continue
@@ -62,6 +62,29 @@ async def daily_review(state: Any, *, now: datetime | None = None) -> dict[str, 
             continue
         return {k: row.get(k) for k in ("reviewed_date", "zone", "state", "leads", "new_leads", "data_problems",
                                         "run_id")}
+    return None
+
+
+_FIELDS = ("reviewed_date", "zone", "state", "leads", "new_leads", "data_problems", "run_id")
+
+
+async def _demo_line(state: Any) -> dict[str, Any] | None:
+    """The Demo's newest seeded report while Demo Mode is on (Round 20 HUNT part 3): read from
+    the Demo's own computed store only, never the real ``hunts`` store, and never starting the
+    Demo's computation (the Hunts page or chat starts it), so the line appears once the seeded
+    reports exist. The seeded reports are pinned to the Demo's days, so no age check applies."""
+    try:
+        from . import demo_hunts
+
+        store = demo_hunts.computed_store(state)
+        if store is None:
+            return None
+        index = await store.read("index")
+    except Exception:  # noqa: BLE001 - the Standup never fails on the review
+        return None
+    for row in index.get("rows") or []:
+        if isinstance(row, dict) and row.get("kind") in ("scheduled", "demo") and row.get("state") != "running":
+            return {k: row.get(k) for k in _FIELDS}
     return None
 
 

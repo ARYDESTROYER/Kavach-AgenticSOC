@@ -8,7 +8,9 @@ off, paused or gated), ``paused_reason`` from the closed set ``demo``, ``setup``
 ``kill_switch``, ``owner_lost``, ``manual`` (``no_sources`` has no word in that set and
 reads ``null``), ``last_attempt_at`` and ``last_success_at`` (from the day ring, so a new
 process recovers them), ``last_error`` (the loop's error, else the newest failed day's
-sentence) and ``processed`` (the leads of the newest finished run).
+sentence) and ``processed`` (the leads of the newest finished run). While Demo Mode is on the
+row is ``enabled`` and gated with ``demo`` (the Demo's review is on), and the loop's tick counts as
+an attempt only while the review is on.
 """
 
 from __future__ import annotations
@@ -72,8 +74,13 @@ async def health_row(state: Any, loop: dict[str, Any], *, gated: bool) -> dict[s
         fire = next_fire(prefs, now=now_utc(), enabled_at=parse_iso(doc.get("enabled_at")),
                          recorded=recorded_dates(doc))
     running = bool(getattr(state, "_scheduler_running", False))
+    # While Demo Mode is on the Hunts page and Settings show the Demo's review as on, so the row
+    # reads paused for the Demo as the other workers do, never "Off" beside "On" in Settings.
+    demo = gate == "demo"
+    # The loop's tick is an attempt only while the review is on: an off review attempts nothing.
+    loop_attempt = loop.get("last_attempt_at") if schedule_state == "on" and gate is None else ""
     return {
-        "enabled": schedule_state in ("on", "paused"),
+        "enabled": schedule_state in ("on", "paused") or demo,
         "gated": bool(gated or paused or gate is not None),
         "running": bool(running and schedule_state == "on" and gate is None),
         "cadence": "daily",
@@ -81,7 +88,7 @@ async def health_row(state: Any, loop: dict[str, Any], *, gated: bool) -> dict[s
         "zone": zone,
         "next_run_at": fire.at if fire is not None else None,
         "paused_reason": reason if (paused or gate is not None) else None,
-        "last_attempt_at": str((last_attempt or {}).get("claimed_at") or loop.get("last_attempt_at") or ""),
+        "last_attempt_at": str((last_attempt or {}).get("claimed_at") or loop_attempt or ""),
         "last_success_at": str((last_success or {}).get("finished_at") or ""),
         "last_error": error[:500],
         "processed": int((last_success or {}).get("leads") or 0),

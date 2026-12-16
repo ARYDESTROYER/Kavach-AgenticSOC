@@ -336,14 +336,24 @@ def view(doc: Mapping[str, Any], rev: int, prefs: Any, *, now: datetime, auth_en
         paused_sentence=pause_sentence(doc), owner=owner, owner_display=display,
         owner_generation=doc.get("owner_generation"), generation=int(doc.get("generation") or 0),
         enabled_at=doc.get("enabled_at"), changed_at=doc.get("changed_at"),
+        zone=schedule_zone(prefs)[1],
         next_fire=next_fire(prefs, now=now, enabled_at=enabled_at, recorded=recorded_dates(doc))
         if doc["state"] == "on" else None,
         last_attempt=attempts[-1] if attempts else None, last_success=successes[-1] if successes else None,
         days=days, active_run=HuntActiveRun.model_validate(active) if isinstance(active, dict) else None,
         manual_runs_today=manual_runs_today(doc, now), plan=plan,
         plan_reads=plan_reads if plan_reads is not None else HuntPlanReads(),
-        readiness=list(readiness or []), cost_withheld=not cost_view,
+        readiness=list(readiness or []), cost_withheld=not cost_view, triage_available=_triage_available(),
     )
+
+
+def _triage_available() -> bool:
+    """Whether lead triage can be turned on (``engine/hunt_triage.available``)."""
+    try:
+        from .hunt_triage import available
+    except Exception:  # noqa: BLE001 - the triage module is absent
+        return False
+    return bool(available())
 
 
 # --------------------------------------------------------------------------- #
@@ -575,11 +585,11 @@ async def pause(state: Any, store: Any, *, reason: str, now: datetime, result: T
 def publish_schedule(state: Any, doc: Mapping[str, Any], *, now: datetime) -> None:
     """The ``hunt.schedule`` frame (ids, enums and counts only, 4.9.1)."""
     try:
-        from ..realtime import get_event_bus
+        from ..realtime import HUNT_SCHEDULE_EVENT, HUNTS_TOPIC, get_event_bus
 
         fire = next_fire(state.prefs, now=now, enabled_at=parse_iso(doc.get("enabled_at")),
                          recorded=recorded_dates(doc)) if doc.get("state") == "on" else None
-        get_event_bus().publish("hunts", "hunt.schedule", {
+        get_event_bus().publish(HUNTS_TOPIC, HUNT_SCHEDULE_EVENT, {
             "state": doc.get("state"), "generation": int(doc.get("generation") or 0),
             "next_fire_at": fire.at if fire is not None else None,
         })

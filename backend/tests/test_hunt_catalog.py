@@ -218,6 +218,9 @@ def test_the_generator_is_deterministic_and_checks_staleness(tmp_path: Path) -> 
     assert first == gen.render(gen.load(REPO))
     assert first.count("\n## HUC-") == 18
     assert "\u2014" not in first and "\u2013" not in first
+    # A Help Center page: YAML front matter first and exactly one H1 (scripts/check_docs.py).
+    assert first.startswith("---\ntitle: Hunt use cases\ndescription: ")
+    assert first.count("\n# ") == 1
     out = tmp_path / "hunt-use-cases.md"
     assert gen.main(["--out", str(out)]) == 0
     assert gen.main(["--check", "--out", str(out)]) == 0

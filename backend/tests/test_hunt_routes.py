@@ -77,6 +77,19 @@ def test_the_schedule_reads_off_and_never_serves_the_salt(box) -> None:
     assert [r["source_id"] for r in body["readiness"]] == ["siem"] and body["readiness"][0]["ready"] is False
 
 
+def test_the_schedule_names_the_zone_it_runs_in(box) -> None:
+    """HUNT part 3 (the Console): an empty plan zone means the SLA policy's zone, and the
+    schedule names it, so the enable dialog and the Schedule tab never print "()"."""
+    from app.engine.hunt_schedule import schedule_zone
+
+    body = box.client.get("/api/hunts/schedule").json()
+    assert body["plan"]["schedule"]["timezone"] == ""
+    assert body["zone"] == schedule_zone(box.state.prefs)[1]
+    saved = box.client.put("/api/hunts/schedule", json={"plan": {"schedule": {"timezone": "Europe/London"}},
+                                                        "expected_plan_revision": 0})
+    assert saved.status_code == 200 and saved.json()["zone"] == "Europe/London"
+
+
 def test_the_plan_saves_once_per_revision(box) -> None:
     first = box.client.put("/api/hunts/schedule", json={"plan": {"history_days": 21}, "expected_plan_revision": 0})
     assert first.status_code == 200 and first.json()["plan"]["plan_revision"] == 1
@@ -87,9 +100,11 @@ def test_the_plan_saves_once_per_revision(box) -> None:
                                                      "expected_plan_revision": 1})
     assert bad.status_code == 422 and _code(bad) == "hunt_schedule_invalid"
     assert bad.json()["detail"]["message"].startswith("schedule.local_time:")
+    # HUNT part 3 (REV-08): lead triage is available in this version, so the switch saves.
+    assert box.client.get("/api/hunts/schedule").json()["triage_available"] is True
     triage = box.client.put("/api/hunts/schedule", json={"plan": {"slots": {"lead_triage": True}},
                                                         "expected_plan_revision": 1})
-    assert triage.status_code == 409 and _code(triage) == "hunt_triage_unavailable"
+    assert triage.status_code == 200 and triage.json()["plan"]["slots"]["lead_triage"] is True
 
 
 def test_the_settings_route_answers_hunting_moved(box) -> None:
@@ -235,6 +250,61 @@ def test_the_health_row_has_the_agreed_shape(box) -> None:
     for key in ("enabled", "gated", "running", "next_run_at", "last_attempt_at", "last_success_at", "last_error",
                 "processed"):
         assert key in row
+
+
+def test_the_health_row_reads_paused_for_the_demo_and_an_off_review_attempts_nothing() -> None:
+    """HUNT part 3 (X3X-14): while Demo Mode is on the row is enabled and paused for the Demo
+    (Settings shows the Demo's review as on); an off review never takes the loop's tick as an
+    attempt."""
+    from app.config import Preferences
+    from app.engine.hunt_health import health_row
+
+    class _Store:
+        def __init__(self, doc: dict[str, Any]) -> None:
+            self.doc = doc
+
+        async def read(self, _key: str) -> dict[str, Any]:
+            return dict(self.doc)
+
+    tick = {"last_attempt_at": "2026-12-16T09:00:00+00:00", "last_error": ""}
+    prefs = Preferences()
+    prefs.setup_complete = True
+    demo = SimpleNamespace(prefs=prefs, demo_active=True, hunt_store=_Store({"state": "off"}))
+    row = asyncio.run(health_row(demo, dict(tick), gated=False))
+    assert (row["enabled"], row["gated"], row["paused_reason"], row["running"]) == (True, True, "demo", False)
+    assert row["next_run_at"] is None and row["last_attempt_at"] == ""
+    off = SimpleNamespace(prefs=prefs, demo_active=False, hunt_store=_Store({"state": "off"}))
+    row = asyncio.run(health_row(off, dict(tick), gated=False))
+    assert (row["enabled"], row["paused_reason"], row["last_attempt_at"]) == (False, None, "")
+    on = SimpleNamespace(prefs=prefs, demo_active=False, hunt_store=_Store({"state": "on"}),
+                         _scheduler_running=True)
+    row = asyncio.run(health_row(on, dict(tick), gated=False))
+    assert row["enabled"] and row["last_attempt_at"] == tick["last_attempt_at"]
+
+
+def test_the_hunts_topic_is_served_with_hunts_read_and_its_frames_are_typed() -> None:
+    """HUNT part 3 (the Console, SPEC 4.9.1): the stream serves the ``hunts`` topic, only
+    with ``hunts:read``, and each frame names its channel so the browser can listen for it."""
+    from app.api.routes import _REALTIME_TOPICS, gate_realtime_topics
+    from app.realtime import (
+        HUNT_LEAD_EVENT, HUNT_RUN_EVENT, HUNT_SCHEDULE_EVENT, HUNTS_TOPIC, SSE_EVENT_TYPES, EventBus,
+    )
+
+    assert HUNTS_TOPIC in _REALTIME_TOPICS
+    assert gate_realtime_topics([HUNTS_TOPIC, "jobs"], lambda r, a: (r, a) != ("hunts", "read")) == ["jobs"]
+    assert {HUNT_RUN_EVENT, HUNT_SCHEDULE_EVENT, HUNT_LEAD_EVENT} <= SSE_EVENT_TYPES
+
+    import app.realtime as realtime
+    from app.engine.hunt_leads import publish_lead
+
+    realtime.reset_event_bus()
+    try:
+        publish_lead({"lead_id": "hunt-a.0123456789abcdef", "state": "graded", "grade": "useful", "case_id": None})
+        replayed = realtime.get_event_bus().replay(frozenset({HUNTS_TOPIC}), None, "0")
+        assert [e.event_type for e in replayed] == [HUNT_LEAD_EVENT]
+        assert isinstance(realtime.get_event_bus(), EventBus)
+    finally:
+        realtime.reset_event_bus()
 
 
 # --------------------------------------------------------------------------- #

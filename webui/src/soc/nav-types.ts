@@ -135,6 +135,12 @@ export type NavOpts = {
    * (`#/team?range=now-7d`). The page re-reads it with `teamRangeFromToken`.
    */
   range?: string;
+  /**
+   * Hunts (Round 20 HUNT SPEC 6.1): the report to open (`#/hunts?run=<run_id>`) and the lead
+   * whose sheet opens (`lead=<lead key>`, 16 hex); the tab is `tab`.
+   */
+  run?: string;
+  lead?: string;
   /*
    * Runbooks (Round 19 TRIAL, SPEC §5): in-memory requests only. The router never writes
    * them to the hash (an href carries `id` alone), so a refresh, a new tab or a typed link
