@@ -242,11 +242,12 @@ describe('answer prose (T7, T17)', () => {
     const prose = container.querySelector('[data-chat-markdown]') as HTMLElement;
     expect(prose).toHaveClass('text-md', 'leading-6');
     expect(prose.querySelector('p')).not.toHaveClass('leading-relaxed');
-    // Round 20 (D2): the prose measure (`--chat-prose`, 40rem in the Workspace) from the
-    // column's start edge replaces the column's cap on its wrapper.
+    // Round 20 (D2): the prose measure (`--chat-prose`, 40rem in the Workspace) sits on the
+    // prose itself, from the column's start edge; the wrapper is the (centred) column.
+    expect(prose).toHaveClass('max-w-[var(--chat-prose,100%)]');
     const wrapper = prose.parentElement as HTMLElement;
-    expect(wrapper).toHaveClass('max-w-[var(--chat-prose,100%)]', 'col-start-2', 'col-end-3');
-    expect(wrapper).not.toHaveClass('max-w-[var(--chat-col,42rem)]');
+    expect(wrapper).toHaveClass('max-w-[var(--chat-col,42rem)]', 'col-start-2', 'col-end-3');
+    expect(wrapper).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
   });
 
   it('keeps the compact chat’s own size with relaxed paragraphs', () => {
@@ -257,6 +258,7 @@ describe('answer prose (T7, T17)', () => {
     expect(prose).not.toHaveClass('leading-6');
     expect(prose.querySelector('p')).toHaveClass('leading-relaxed');
     // The slim case panel keeps the reading column (it is narrower than either measure).
+    expect(prose).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
     expect(prose.parentElement).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
   });
 

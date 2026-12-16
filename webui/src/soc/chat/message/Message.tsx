@@ -740,19 +740,16 @@ function MessageView({
       {showAnswer ? (
         <div
           ref={answerRef}
-          className={cn(
-            CHAT_COL,
-            // Prose keeps its own measure inside the column: 86 to 90 characters (§5.1).
-            !compact && PROSE_COL,
-            highlighted && 'rounded-sm ring-2 ring-primary/60 ring-offset-4 ring-offset-background',
-          )}
+          className={cn(CHAT_COL, highlighted && 'rounded-sm ring-2 ring-primary/60 ring-offset-4 ring-offset-background')}
         >
           <ChatMarkdown
             text={answer}
             headingBase={3}
             citationIds={running ? null : citationIds}
             onCitation={running ? null : onCitation}
-            className={compact ? 'text-sm' : undefined}
+            // Prose keeps its own measure from the column's START edge (D2): on the inner
+            // box, since the column itself is centred and a capped column would centre too.
+            className={compact ? 'text-sm' : PROSE_COL}
           />
         </div>
       ) : null}
