@@ -1260,6 +1260,60 @@ def _demo_cluster_block(content: str) -> str:
     return content[start:] if end < 0 else content[start:end]
 
 
+_DEMO_ENTITY_RE = re.compile(
+    r"^- entity: (\w+) = <<<UNTRUSTED_LOG_DATA>>>[^\n]*\n(.*?)\n<<<END_UNTRUSTED_LOG_DATA>>>",
+    re.MULTILINE | re.DOTALL,
+)
+_DEMO_READ_RE = re.compile(r'"read": "(R\d{1,2})"')
+_DEMO_ID_RE = re.compile(r'"id": "([^"]{1,200})"')
+_DEMO_ENTITY_KINDS = {"ip": "ip", "user": "user", "host": "host", "domain": "domain", "file_hash": "hash"}
+
+
+def _demo_v2_tools(messages: list[dict[str, str]]) -> bool:
+    """Round 20: the system prompt lists the v2 investigator's ``investigate_entity`` tool."""
+    return any(str(m.get("content", "")).find("\n- investigate_entity:") >= 0
+               for m in messages if m.get("role") == "system")
+
+
+def _demo_entity(messages: list[dict[str, str]]) -> tuple[str, str] | None:
+    """``(kind, value)`` of the cluster's entity from the first user message's context line."""
+    for message in messages:
+        if message.get("role") != "user":
+            continue
+        match = _DEMO_ENTITY_RE.search(_demo_cluster_block(str(message.get("content", ""))))
+        if match:
+            kind = _DEMO_ENTITY_KINDS.get(match.group(1))
+            return (kind, match.group(2).strip()) if kind else None
+        return None
+    return None
+
+
+def _demo_search_ref(messages: list[dict[str, str]]) -> str | None:
+    """The ref of the ``search_logs`` read (its observation's ``read`` key)."""
+    for message in reversed(messages):
+        content = str(message.get("content", ""))
+        if content.startswith("Tool 'search_logs' result:"):
+            match = _DEMO_READ_RE.search(content)
+            return match.group(1) if match else None
+    return None
+
+
+def _demo_first_member_id(messages: list[dict[str, str]]) -> str | None:
+    """The first member event id in the Sample events block of the first user message."""
+    from ..agents.prompts import SAMPLE_EVENTS_HEADING
+
+    for message in messages:
+        if message.get("role") != "user":
+            continue
+        block = _demo_cluster_block(str(message.get("content", "")))
+        start = block.find(SAMPLE_EVENTS_HEADING)
+        if start < 0:
+            return None
+        match = _DEMO_ID_RE.search(block, start)
+        return match.group(1) if match else None
+    return None
+
+
 class DemoMockProvider(MockProvider):
     """A deterministic provider whose verdict is KEYED to the storyline a cluster
     belongs to, so the SAME synthetic storyline always yields the SAME verdict /
@@ -1572,6 +1626,23 @@ class DemoMockProvider(MockProvider):
             "recommended_action": action,
             "reproduce_query": "",
         }
+        if role == "investigator" and _demo_v2_tools(messages):
+            # Round 20 (LOGS SPEC 5.13): investigator log access v2. One search of the event logs
+            # for the cluster's entity across the Demo sources (after the opening read code made),
+            # then the same verdict and confidence the v1 path gives this cluster, citing the ref
+            # of that read and the first member event id (grounded by code, LOGS-D10).
+            blob = "\n".join(str(m.get("content", "")) for m in messages)
+            if "Tool 'search_logs' result:" not in blob:
+                entity = _demo_entity(messages)
+                if entity is not None:
+                    kind, value = entity
+                    tool_input: dict[str, Any] = {"entity": value, "record_kind": "event", "size": 5}
+                    if kind in ("user", "host", "domain"):
+                        tool_input["entity_kind"] = kind
+                    return json.dumps({"action": "tool", "tool": "search_logs", "input": tool_input})
+            cites = [c for c in (_demo_search_ref(messages), _demo_first_member_id(messages)) if c]
+            payload["evidence"] = [{"summary": summary, "event_ids": cites}]
+            return json.dumps({"action": "final", "reasoning": summary, "verdict": payload})
         if role == "investigator":
             # A polished demo should prove the agent can read the originating native
             # source, not merely reason over the alert envelope already in the cluster.

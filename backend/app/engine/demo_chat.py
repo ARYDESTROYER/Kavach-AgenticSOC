@@ -82,6 +82,7 @@ from ..agents.chat_tools.cases import (
     RUN_STANDING_WAITING,
 )
 from ..agents.chat_tools.common import console_num, fmt_pct, round_half_up, visible_text
+from ..agents.chat_tools.logs import records_noun
 from ..agents.chat_tools.taint import REFUSED_TAINT
 from ..constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ..config import CHAT_AGENT_BOUNDS, ChatAgentConfig
@@ -1550,6 +1551,8 @@ _LOG_SEARCH_RE = re.compile(
     r"^\s*(?:please\s+)?(?:(?:can|could|would) (?:you|we|i)\s+)?(?:please\s+)?"
     r"(?:search|grep|query|scan|filter|find|look|check|show|see|list|get|pull)(?:\s+me)?"
     r"(?:\s+(?:in|through|at|into|across))?\s+(?:the\s+|our\s+|all\s+(?:the\s+)?)?(?:raw\s+)?"
+    # Round 20 (LOGS SPEC 5.12): "show me the event logs for host web-01", "the alert logs for ...".
+    r"(?:(?:event|alert)\s+)?"
     rf"{_LOG_NOUN}\s+"
     r"(?:for|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
     r"that match|which match|with|about|including|that include)\s+(?P<term>.+?)\s*$",
@@ -4562,6 +4565,52 @@ def _entity_log_call(kind: str, value: str, ask: Ask, view: PromptView, *, defau
     return Call("log_stats", {fld: value, "group_by": [group], **_log_window(ask, view, default)})
 
 
+#: Round 20 (LOGS SPEC 5.12, R20-D4): the words that ask for one record kind. "Alerts" and
+#: "detections" ask for alerts; "event logs", raw logs, activity logs and telemetry for events.
+_KIND_ALERT_RE = re.compile(r"\b(?:alerts?|detections?)\b")
+_KIND_EVENT_RE = re.compile(r"\b(?:event logs?|raw (?:logs?|events?)|telemetry|activity logs?)\b")
+#: The noun a kind-filtered log answer counts in.
+_KIND_NOUNS = {"alert": "alert", "event": "event log entry", "undeclared": "record"}
+
+
+def _question_kind(lowered: str) -> str | None:
+    """``alert`` or ``event`` when the question names one record kind (never both), else None."""
+    alert, event = bool(_KIND_ALERT_RE.search(lowered or "")), bool(_KIND_EVENT_RE.search(lowered or ""))
+    if alert != event:
+        return "alert" if alert else "event"
+    return None
+
+
+def _kind_arg(ask: Ask) -> dict[str, str]:
+    """The ``record_kind`` input of a log lookup the question asks for by kind."""
+    kind = _question_kind(ask.lowered)
+    return {"record_kind": kind} if kind else {}
+
+
+def _kinds_said(o: Mapping[str, Any]) -> str:
+    """Round 20 (R20-D4): the records' kinds in a sentence ("By kind: 3 alerts and 41 events.") when
+    they hold more than one kind, or when none is declared; never calls an undeclared record an
+    alert or an event."""
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
+    sentence = o.get("record_kinds_sentence")
+    if not held or not isinstance(sentence, str) or not sentence:
+        return ""
+    if len(held) > 1:
+        return f" By kind: {_plain(sentence)}."
+    if held == ["undeclared"] and not o.get("record_kind"):
+        return " Their feed declares no role, so they are not called alerts or events."
+    return ""
+
+
+def _undeclared_noun(o: Mapping[str, Any]) -> str:
+    """The noun of an unfiltered log answer: "record" when every record's feed declares no role
+    (never "event", R20-D4), else the long-standing "log event"."""
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
+    return "record" if held == ["undeclared"] else "log event"
+
+
 def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, default: int | None) -> list[Call]:
     """SPEC §5.5: ``lookup_indicator`` ∥ ``search_logs(value)`` ∥ ``search_cases(entity)``."""
     calls: list[Call] = []
@@ -4572,7 +4621,7 @@ def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, defau
     # often as the source of a scan); a host or a user on its mapped field.
     log_filter = {"ip": _deep_log_filter("ip", value), "host": {"host": value}, "user": {"user": value}}.get(
         kind, {"contains": value})
-    calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default)}))
+    calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default), **_kind_arg(ask)}))
     calls.append(Call("search_cases", {"entity": value, "limit": 10}))
     return calls
 
@@ -6750,9 +6799,10 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     "top": _top_calls,
     # An explicit log search: the tool's own window (the chip, else 24 h) unless the
     # question names one.
-    "logs": lambda v, a: [Call("search_logs", {**dict(a.log_filter), **_log_window(a, v)})],
+    "logs": lambda v, a: [Call("search_logs", {**dict(a.log_filter), **_log_window(a, v), **_kind_arg(a)})],
     "log_count": lambda v, a: [Call("log_stats", {**dict(a.log_filter), "group_by": [a.field or "host"],
-                                                  "top_n": _top_n(a.lowered), **_log_window(a, v)})],
+                                                  "top_n": _top_n(a.lowered), **_log_window(a, v),
+                                                  **_kind_arg(a)})],
     "summary": lambda v, a: [
         Call("case_stats", {"group_by": ["severity"], **_windowed(a, v)}),
         Call("case_stats", {"bucket": _natural_bucket(a.win), **_windowed(a, v)}),
@@ -6771,7 +6821,8 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     # Round 18 (LOGQ SPEC §9): an entity's own log events in one lookup (its 7-day
     # default, widened once to 30 days by the tool), and a counterpart follow-up.
     "entity_logs": lambda v, a: [Call("investigate_entity", {
-        "value": a.entity[1], "kind": a.entity[0], **_win_args("search_logs", a, v)})] if a.entity else [],
+        "value": a.entity[1], "kind": a.entity[0], **_win_args("search_logs", a, v), **_kind_arg(a)})]
+    if a.entity else [],
     "entity_touch": lambda v, a: [Call("log_stats", {
         "entity": a.entity[1], "entity_kind": a.entity[0], "group_by": list(a.groups or ("host", "user")),
         "top_n": 10, **_win_args("log_stats", a, v)})] if a.entity else [],
@@ -7253,7 +7304,10 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
     if not total:
         return _no_log_events(o, what)
     matched = f" match {what}" if what else ""
-    text = _with_coverage(f"**{_plural(total, 'log event')}**{matched} {_in(_window(o))}", coverage) + "."
+    noun = _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+    text = _with_coverage(f"**{_plural(total, noun, _plural_noun(noun))}**{matched} {_in(_window(o))}",
+                          coverage) + "."
+    text += _kinds_said(o)
     tops = o.get("top_values") if isinstance(o.get("top_values"), Mapping) else {}
     parts = []
     for fld in ("host", "user", "rule"):
@@ -14834,7 +14888,14 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
             body.append("Some sources have none of the fields this kind of value is searched in, so they could "
                         "not hold it.")
         return Final(body=body, blocks=_keep(*(_block(result, "query", nth=n) for n in range(1, 4))))
-    count = f"at least {_plural(total, 'event')}" if o.get("total_is_lower_bound") else _plural(total, "event")
+    # Round 20 (CHATUI D18/Q9, R20-D4): counted in the noun of what the profile holds: events,
+    # alerts, or records when the kinds mix or include records whose feed declares no role.
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    many = records_noun(o.get("record_kind") if isinstance(o.get("record_kind"), str) else None,
+                        [k for k, v in kinds.items() if _num(v)])
+    one = many[:-1]
+    count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
+             else _plural(total, one, many))
     lead = f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(window)}"
     if isinstance(widened, str) and widened:
         lead += ": nothing matched in the last 7 days, so the search widened once to the last 30 days"
@@ -14842,7 +14903,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
     roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
     if roles:
         said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
-        body.append(f"It appears as {_join(said)} (one event can hold it in more than one role, so these "
+        body.append(f"It appears as {_join(said)} (one {one} can hold it in more than one role, so these "
                     "counts overlap).")
     when = _entity_when(o)
     if when:
@@ -14859,8 +14920,8 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
         body.append(f"Cases with it as their entity: {_join([_code(n) for n in numbers[:5]])}.")
     shown = _num(o.get("returned")) or 0
     if shown and shown < total:
-        body.append(f"The table lists the newest {_count(shown)} events; the counts above cover every matching "
-                    "event, and Open in Logs shows the same population.")
+        body.append(f"The table lists the newest {_count(shown)} {many}; the counts above cover every matching "
+                    f"{one}, and Open in Logs shows the same population.")
     # One query block per source that held the value (the sources that answered with
     # nothing are said in words), in the order the sources answered.
     answered = [src for src in o.get("sources") or [] if isinstance(src, Mapping) and src.get("status") == "ok"]
@@ -14871,7 +14932,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
                     "below is the one that matched." if len(holding) == 1 else
                     f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, and their "
                     "queries are below.")
-    table = _block(result, "table", view="table", title="Matching events")
+    table = _block(result, "table", view="table", title=f"Matching {many}")
     roles_block = _block(result, "categories", nth=1, view="hbar") if roles else None
     start = 2 if roles else 1
     counterparts = [_block(result, "categories", nth=n, view="hbar") for n in range(start, start + 3)]

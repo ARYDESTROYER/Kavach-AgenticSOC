@@ -292,7 +292,14 @@ def reconstruct_cluster_from_case(case: Case) -> Cluster | None:
     raw_ids: list[str] = list(case.member_event_ids or [])
     if not raw_ids:
         for item in case.evidence:
-            raw_ids.extend(item.event_ids or [])
+            refs = list(getattr(item, "event_refs", None) or [])
+            if refs:
+                # Round 20 (LOGS SPEC 5.7, G7): an item with references names its member events
+                # as ``cited: member``; a cited sample from another source never becomes a
+                # synthetic member of this case.
+                raw_ids.extend(str(ref.id) for ref in refs if getattr(ref, "cited", "") == "member")
+            else:
+                raw_ids.extend(item.event_ids or [])
     ordered_ids: list[str] = []
     seen: set[str] = set()
     for eid in raw_ids:

@@ -62,7 +62,10 @@ def _ledger() -> TaintLedger:
 
 
 def _rows(audit: RecordingAudit) -> list[dict[str, Any]]:
-    return [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY]
+    # Round 20 (LOGS-D7): the end-of-call rows; each read's pre-send row (``tool_input.status``
+    # "sent") is asserted in ``test_announce_send.py``.
+    return [c for c in audit.calls if c["action_type"] == ActionType.ES_QUERY
+            and (c.get("tool_input") or {}).get("status") != "sent"]
 
 
 def _prefs(tool_timeout_s: float | None = None) -> Preferences:

@@ -17,7 +17,14 @@ from typing import Any, Iterable, Mapping
 from ..audit.audit_log import AuditLogger
 from ..audit.changes import redact_text
 from ..config import Preferences, runbook_guidance_budget
-from ..constants import ActionType, Role, ToolTier, Verdict
+from ..constants import (
+    INVESTIGATOR_OPENING_TOOL,
+    READ_CLASS_INVESTIGATION,
+    ActionType,
+    Role,
+    ToolTier,
+    Verdict,
+)
 from ..engine.cost_gate import CaseBudget
 from ..engine.precedent import PrecedentSignal
 from ..engine.runbook_match import (
@@ -41,6 +48,7 @@ from ..utils import extract_json, truncate
 from .common import coerce_verdict, entity_kql
 from .formatter import Formatter
 from .personas import AgentPersona
+from .investigator_logs import OPENING_HEADING, digest_needed, run_v1_es_query
 from .prompts import (
     build_investigator_system,
     fence_block,
@@ -365,6 +373,11 @@ class Investigator:
         self._tools = tools
         self._audit = audit
         self._formatter = formatter
+        # Round 20 (LOGS-D20): the Demo simulators' source ids (their records are declared by
+        # construction), and the read class of this stack's reads (LOGS-D6: ``review`` for a
+        # trial's separate investigation). Set by the pipeline.
+        self.simulated_source_ids: frozenset[str] = frozenset()
+        self.read_class: str = READ_CLASS_INVESTIGATION
 
     async def investigate(
         self,
@@ -381,7 +394,13 @@ class Investigator:
         memory: list[MemoryEntry] | None = None,
         precedent: PrecedentSignal | None = None,
         cost_sink: list[float] | None = None,
+        logs: Any = None,
     ) -> tuple[VerdictResult, float]:
+        """Run the ReAct loop for one cluster. Round 20 (LOGS SPEC 5.2): ``logs`` (an
+        ``agents.investigator_logs.LogAccessRun``) switches the run to investigator log access
+        v2 whatever ``investigator_logs.mode`` says (HUNT's lead mode passes one too): the v2
+        tools, the opening read, the digest rule and grounding. Without it, v1 as before, with
+        every ``es_query`` read audited before it is sent (LOGS-D4)."""
         cost = 0.0
 
         def _account(value: float) -> None:
@@ -402,8 +421,16 @@ class Investigator:
             # Multi-agent roster: the assigned persona specialises the system prompt
             # (focus + methodology) without relaxing any read-only / fencing rule.
             addendum = persona.system_addendum if persona else ""
+            registry = self._tools
+            if logs is not None:
+                # v2 (LOGS SPEC 4.10): the adapter's tools (every one ToolTier.SAFE) plus the
+                # knowledge retrieval tool as it is; enrich only behind the egress allowlist.
+                v2_tools = logs.tools(enrich=self._tools.get("enrich"))
+                rag_tool = self._tools.get("rag_retrieve")
+                registry = ToolRegistry(v2_tools + ([rag_tool] if rag_tool is not None else []))
             system = build_investigator_system(
-                tool_defs_text(self._tools.definitions()), addendum
+                tool_defs_text(registry.definitions()), addendum,
+                log_access=logs.prompt_values() if logs is not None else None,
             )
             # The active runbook (a Published version's investigator rendering, chosen
             # by the deterministic matcher) is injected as a distinct TRUSTED block,
@@ -426,14 +453,21 @@ class Investigator:
                 precedent=precedent,
                 evidence_fields=prefs.evidence_fields_for(cluster.contributing_source_ids()),
                 evidence_max_chars=prefs.evidence_budget_for(cluster.contributing_source_ids()),
+                simulated_source_ids=self.simulated_source_ids,
             )
+            # v2: the opening read runs before the first model step (5.3); its observation is
+            # appended to the first user message, fenced, so the PROMPT row holds what the
+            # model saw.
+            opening = await logs.opening_read() if logs is not None else None
+            first_user = _first_user_content(context, opening)
             messages = [
                 {"role": "system", "content": system},
-                {"role": "user", "content": context + "\n\nBegin the investigation. Respond with JSON only."},
+                {"role": "user", "content": first_user},
             ]
             await self._audit.record(
                 action_type=ActionType.PROMPT, surface=surface, actor=Role.INVESTIGATOR.value,
-                case_id=case_id, model=model_cfg.model, prompt_excerpt=context,
+                case_id=case_id, model=model_cfg.model,
+                prompt_excerpt=context if logs is None else first_user.rsplit("\n\nBegin", 1)[0],
                 result_summary=(
                     f"persona={persona.id if persona else 'generalist'} "
                     f"runbook={runbook.label if runbook is not None and runbook.selected else 'none'}"
@@ -500,12 +534,19 @@ class Investigator:
                         if enrichment is not None
                         else None
                     ),
+                    # Round 20 (LOGS SPEC 5.2 step 3): v2's reads, window and sources.
+                    **({"log_access": logs.log_access_block()} if logs is not None else {}),
                 },
             )
 
             draft: VerdictResult | None = None
             reasoning = ""
-            max_steps = prefs.caps.max_tool_calls + 3
+            # Round 20 (LOGS-D14): the budget's own cap (v2 runs under investigation_caps()).
+            max_steps = budget.max_tool_calls + 3
+            # v2's tool observations by message index, for the digest rule (5.2 step 5).
+            tool_messages: list[list[Any]] = []
+            opening_digested = False
+            v1_reads = 0
 
             for _step in range(max_steps):
                 # Token/tool/kill-switch caps AND the case TIME budget. The time check
@@ -525,6 +566,11 @@ class Investigator:
                 if budget.exceeded() or budget.time_exhausted():
                     reasoning += f"\n[capped] {budget.capped_reason}"
                     break
+                if logs is not None and digest_needed(
+                    messages, tokens_used=budget.tokens, max_tokens=getattr(budget, "max_tokens", 0) or 0,
+                ):
+                    opening_digested = _apply_digest(
+                        messages, tool_messages, logs, context, opening, opening_digested)
                 # Bound THIS request by the configured per-request timeout, itself bounded
                 # by the case time actually left. ``None`` == nothing configured and no
                 # deadline stamped, i.e. the pre-change behaviour (the provider client's
@@ -629,12 +675,12 @@ class Investigator:
                         reasoning += f"\n[capped] {budget.capped_reason}"
                         break
                     name = str(obj.get("tool", ""))
-                    tool = self._tools.get(name)
+                    tool = registry.get(name)
                     budget.record_tool_call()
                     if tool is None:
                         messages.append({"role": "assistant", "content": res.text})
                         messages.append({"role": "user",
-                                         "content": f"Unknown tool '{name}'. Available: {self._tools.names()}"})
+                                         "content": f"Unknown tool '{name}'. Available: {registry.names()}"})
                         continue
                     # Capability firewall (#3 generalised): an autonomous agent may
                     # only call SAFE/MANAGED tools. Outward/irreversible tools must be
@@ -661,16 +707,31 @@ class Investigator:
                         messages.append({"role": "user", "content": guidance})
                         continue
                     tool_input = obj.get("input") or {}
-                    tr = await tool.run(**tool_input)
+                    if logs is None and name == "es_query":
+                        # Round 20 (LOGS-D4): v1's read, audited before it is sent.
+                        v1_reads += 1
+                        tr = await run_v1_es_query(
+                            tool, tool_input, audit=self._audit, surface=surface, case_id=case_id,
+                            read_id=f"R{v1_reads}", read_class=self.read_class, budget=budget,
+                        )
+                    else:
+                        tr = await tool.run(**tool_input)
+                    log_reads = (tr.meta or {}).get("log_reads") if isinstance(tr.meta, dict) else None
+                    row_input = (
+                        {**tool_input, "log_reads": list(log_reads)}
+                        if log_reads is not None and isinstance(tool_input, dict) else tool_input
+                    )
                     await self._audit.record(
                         action_type=ActionType.TOOL_CALL, surface=surface,
                         actor=Role.INVESTIGATOR.value, case_id=case_id,
-                        tool_name=name, tool_input=tool_input,
+                        tool_name=name, tool_input=row_input,
                         tool_output_summary=tr.summary, query_text=tr.query,
                         outcome="success" if tr.ok else "failure",
                     )
                     observation = {"ok": tr.ok, "summary": tr.summary, "data": tr.data, "error": tr.error}
                     messages.append({"role": "assistant", "content": res.text})
+                    if logs is not None:
+                        tool_messages.append([len(messages), name, observation, False])
                     messages.append({
                         "role": "user",
                         "content": (
@@ -701,7 +762,16 @@ class Investigator:
             )
             cost += fcost
             _account(fcost)  # leaf: the formatter gateway call is now on the ledger
-            if not verdict.reproduce_query:
+            grounding: dict[str, Any] | None = None
+            if logs is not None:
+                # Round 20 (LOGS SPEC 5.7, LOGS-D30): citations grounded by code; a verdict whose
+                # cited evidence did not hold up goes to a person (never decide(), #3).
+                verdict = logs.ground(verdict, cluster)
+                grounding = {
+                    "ungrounded": logs.ungrounded, "reads_used": logs.reads_used,
+                    "grounding_fail_safe": logs.fail_safe,
+                }
+            elif not verdict.reproduce_query:
                 verdict.reproduce_query = entity_kql(cluster, prefs)
 
             # Carry the reasoning onto the VERDICT record (the investigator's own analysis
@@ -719,7 +789,10 @@ class Investigator:
                     f"verdict={verdict.verdict.value} confidence={verdict.confidence}"
                     + (f" reasoning={reasoning_excerpt}" if reasoning_excerpt else "")
                 ),
-                tool_input=({"reasoning": reasoning_full} if reasoning_full else None),
+                tool_input=(
+                    {**({"reasoning": reasoning_full} if reasoning_full else {}), **(grounding or {})}
+                    or None
+                ),
             )
             return verdict, cost
         except Exception as exc:  # noqa: BLE001 — never drop an alert
@@ -731,6 +804,35 @@ class Investigator:
                 result_summary=truncate(redact_text(f"investigator crash: {exc}")[0], 1000),
             )
             return _fail_to_human(redact_text(f"investigator error: {exc}")[0], cluster, prefs), cost
+
+
+def _first_user_content(context: str, opening: Mapping[str, Any] | None) -> str:
+    """The first user message: the cluster context and, in v2, the opening read under its own
+    heading inside ``fence_block`` (UNTRUSTED data, #9), before the instruction to begin."""
+    parts = [context]
+    if opening is not None:
+        parts.append(f"{OPENING_HEADING}\n{fence_block(opening, source='tool', tool=INVESTIGATOR_OPENING_TOOL)}")
+    return "\n\n".join(parts) + "\n\nBegin the investigation. Respond with JSON only."
+
+
+def _apply_digest(messages: list[dict[str, Any]], tool_messages: list[list[Any]], logs: Any, context: str,
+                  opening: Mapping[str, Any] | None, opening_digested: bool) -> bool:
+    """The digest rule (LOGS SPEC 5.2 step 5): every tool observation except the newest two, and
+    the opening read block, are replaced by their digests (refs stay citable). Returns whether
+    the opening read is now digested."""
+    for entry in tool_messages[:-2]:
+        index, name, observation, done = entry
+        if done or not isinstance(observation, dict) or not isinstance(observation.get("data"), dict):
+            continue
+        short = {**observation, "data": logs.digest(observation["data"])}
+        messages[index]["content"] = (
+            f"Tool '{name}' result:\n{fence_block(short, source='tool', tool=name)}"
+        )
+        entry[3] = True
+    if opening is not None and not opening_digested and len(messages) > 1:
+        messages[1]["content"] = _first_user_content(context, logs.digest(opening))
+        return True
+    return opening_digested
 
 
 def _fail_to_human(reason: str, cluster: Cluster, prefs: Preferences) -> VerdictResult:

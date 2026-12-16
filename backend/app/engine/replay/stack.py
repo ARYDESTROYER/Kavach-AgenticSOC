@@ -396,6 +396,11 @@ class ReplayLogSource(PullConnector):
     """
 
     source_type = ElasticConnector.source_type
+    #: Round 20 (LOGS SPEC 4.5): its delegate is an ``ElasticConnector`` over the fixture, which
+    #: announces every send, so its reads write pre-send rows into the cell's isolated audit.
+    announces_sends = True
+    #: A frozen fixture in memory, not a source: its reads take no read limiter permit.
+    metered_reads = False
 
     def __init__(self, fixture: LoadedFixture, connector_id: str = "replay") -> None:
         self._es = InMemoryESClient()
@@ -468,6 +473,10 @@ def replay_prefs(base: Preferences, fixture: LoadedFixture, arm: Any) -> Prefere
         "realtime": base.realtime.model_copy(update={"enabled": False}),
         "threshold_automation": base.threshold_automation.model_copy(update={"enabled": False}),
         "notifications": base.notifications.model_copy(update={"enabled": False}),
+        # Round 20 (LOGS-D32, SPEC 5.10): replay cells run investigator log access v1, so results
+        # stay comparable with Rounds 17 to 19 and the ``caps_max_tool_calls`` arm knob keeps its
+        # meaning (replay arms for the log access mode are a later item).
+        "investigator_logs": base.investigator_logs.model_copy(update={"mode": "v1"}),
     })
     updates: dict[str, Any] = {}
     models = dict(getattr(arm, "models", {}) or {})

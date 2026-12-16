@@ -35,6 +35,9 @@ class Router:
     def __init__(self, gateway: LLMGateway, audit: AuditLogger) -> None:
         self._gateway = gateway
         self._audit = audit
+        # Round 20 (LOGS-D20): the Demo simulators' ids (their records are declared by
+        # construction), so the cluster block names their kind; set by the pipeline.
+        self.simulated_source_ids: frozenset[str] = frozenset()
 
     async def triage(
         self,
@@ -60,6 +63,7 @@ class Router:
                 prefs.evidence_budget_for(cluster.contributing_source_ids()),
                 ROUTER_EVIDENCE_MAX_CHARS,
             ),
+            simulated_source_ids=self.simulated_source_ids,
         )
         messages = [
             {"role": "system", "content": ROUTER_SYSTEM},

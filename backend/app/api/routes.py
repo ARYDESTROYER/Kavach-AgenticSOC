@@ -34,6 +34,7 @@ from ..auth.session_limits import (
 from ..build_identity import build_identity_advisories, build_stamp
 from ..config import (
     AUTO_CLOSE_REVIEW_BOUNDS,
+    CAPS_MAXIMUMS,
     CAPS_MINIMUMS,
     RUNBOOK_GUIDANCE_CHARS_MAX,
     RUNBOOK_GUIDANCE_CHARS_MIN,
@@ -2165,8 +2166,10 @@ def _reject_out_of_range_caps(body: Any) -> None:
     It inspects the BODY, never the merged document, so an already-poisoned stored
     configuration stays loadable and repairable. The floors are read off
     :data:`CAPS_MINIMUMS` (derived from ``CapsConfig`` itself) rather than restated, so
-    this can never drift from what it enforces. There is no upper bound to check — one
-    would encode a single vendor's latency/context envelope as product policy.
+    this can never drift from what it enforces. Most caps have no upper bound (one would
+    encode a single vendor's latency/context envelope as product policy); Round 20
+    (LOGS-D18): the two log read caps guard the SIEM and carry a maximum, read off
+    :data:`CAPS_MAXIMUMS` the same way.
     """
     if not isinstance(body, dict):
         return
@@ -2179,15 +2182,23 @@ def _reject_out_of_range_caps(body: Any) -> None:
         raw = caps[key]
         if isinstance(raw, bool) or not isinstance(raw, (int, float)):
             continue  # let normal field validation report a non-numeric value
-        if float(raw) >= floor:
-            continue
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"Invalid settings: caps.{key} must be at least {floor} "
-                f"(received {raw!r})"
-            ),
-        )
+        if float(raw) < floor:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Invalid settings: caps.{key} must be at least {floor} "
+                    f"(received {raw!r})"
+                ),
+            )
+        ceiling = CAPS_MAXIMUMS.get(key)
+        if ceiling is not None and float(raw) > ceiling:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Invalid settings: caps.{key} must be at most {ceiling} "
+                    f"(received {raw!r})"
+                ),
+            )
 
 
 def _reject_out_of_range_remember_me(body: Any) -> None:
@@ -2618,6 +2629,13 @@ async def put_settings(
         )
 
         reject_out_of_range_events_routing(body)
+        # Round 20 (LOGS SPEC 4.1): investigator log access.
+        from .investigator_logs_settings import (
+            keep_mode_version,
+            reject_out_of_range_investigator_logs,
+        )
+
+        reject_out_of_range_investigator_logs(body)
         # Round 16 (B51): values that would save but cannot work answer 422.
         _reject_incoherent_settings(body, current)
         # Round 14 (SPEC §4.10.19): a retired runbook key the body CHANGES
@@ -2628,6 +2646,8 @@ async def put_settings(
         merged = _deep_update(current.model_dump(mode="json"), mapped)
         # Round 19 (EVR, C34): ``changed_on_upgrade`` clears when the body saves the mode.
         keep_changed_on_upgrade(body, merged, current)
+        # Round 20 (LOGS SPEC 4.1): ``mode_version`` is a migration marker, never an edit.
+        keep_mode_version(merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -9589,7 +9609,11 @@ async def case_trace(
     are replaced (Round 16, WP16: ``api.cost_text``); tool output is never changed."""
     rows = await state.audit.records_for_case(case_id)
     include_prompts = state.prefs.trace.include_prompts
-    steps = [_trace_step(row, include_prompts) for row in rows]
+    # Round 20 (LOGS-D25): a read's pre-send row folds into the row recording its outcome; an
+    # orphan reads "Read sent; no outcome recorded".
+    from ..engine.read_audit import fold_for_display
+
+    steps = [_trace_step(row, include_prompts) for row in fold_for_display(rows)]
     if not await _case_spend_visible(request):
         from .cost_text import withhold_row_cost_text
 
