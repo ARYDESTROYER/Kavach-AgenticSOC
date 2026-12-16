@@ -51,17 +51,21 @@ async def test_a_v2_live_run_gets_a_v2_separate_investigation_with_its_reads_aud
     for i in range(3):
         app_state.es.add_log("all-logs-2026.06.16", doc(3 + i, ip="203.0.113.70"), doc_id=f"t{i}")
     meta = await _trial(app_state)
-    sends: list[int] = []
+    from app.connectors.base import current_read_class_info
+
+    # Each request the fake receives, with its read class and the durable read rows written so far:
+    # the separate investigation's reads are the review class's (the live run's, investigation's).
+    sends: list[tuple[str | None, int]] = []
     original = app_state.es.search_logs
 
     async def search_logs(index: str, body: dict[str, Any]) -> dict[str, Any]:
-        sends.append(len(_shadow_reads(app_state.es)))
+        info = current_read_class_info()
+        sends.append((info[0] if info else None, len(_shadow_reads(app_state.es))))
         return await original(index, body)
 
     app_state.es.search_logs = search_logs  # type: ignore[method-assign]
     calls_before = len(mock_provider.calls)
     live = await _investigate(app_state, ip="203.0.113.70")
-    live_sends = len(sends)
     await _drain(app_state)
 
     (record,) = await _records(app_state, meta)
@@ -71,7 +75,7 @@ async def test_a_v2_live_run_gets_a_v2_separate_investigation_with_its_reads_aud
     # Both arms ran in v2 (the live run first, then the separate investigation).
     assert len(systems) == 2 and all(V2_SECTION in s for s in systems)
     rows = _shadow_reads(app_state.es)
-    trial_sends = sends[live_sends:]
+    trial_sends = [count for cls, count in sends if cls == READ_CLASS_REVIEW]
     assert rows and trial_sends
     # Every request the separate investigation sent left after at least one durable read row.
     assert min(trial_sends) >= 1
