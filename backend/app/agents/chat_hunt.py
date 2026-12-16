@@ -58,6 +58,9 @@ STATE_SENTENCES: dict[str, str] = {
 FAILED_FIELDS_SENTENCE = "Could not look: {fields} are missing on {source}."
 FAILED_FIELD_SENTENCE = "Could not look: {fields} is missing on {source}."
 FAILED_NO_EVENTS_SENTENCE = "No source declares event logs."
+#: A gap that names a source but no field (a push source that holds none of the records the
+#: hunt reads: none in the window, or no history), worded as the data-gaps block words it.
+FAILED_SOURCE_SENTENCE = "Could not look: {source} holds none of the records the hunt reads."
 FAILED_GENERIC_SENTENCE = "Could not look: the data the hunt needs is missing."
 #: The mismatch sentence (HUNT-D12), once per differing hunt, at most three.
 CODE_DIFFERS_SENTENCE = "The hunt's own outcome was {state}."
@@ -270,8 +273,10 @@ def state_sentence(outcome: HuntOutcome) -> str:
     if named is not None:
         template = FAILED_FIELD_SENTENCE if len(named.fields) == 1 else FAILED_FIELDS_SENTENCE
         return template.format(fields=_join(named.fields), source=named.source)
-    if outcome.data_gaps:
+    if any(g.source == "all sources" for g in outcome.data_gaps):
         return FAILED_NO_EVENTS_SENTENCE
+    if outcome.data_gaps:
+        return FAILED_SOURCE_SENTENCE.format(source=outcome.data_gaps[0].source)
     return FAILED_GENERIC_SENTENCE
 
 
@@ -306,9 +311,11 @@ def data_gaps_text(outcome: HuntOutcome) -> str:
     return "Data gaps: " + "; ".join(lines) + "."
 
 
-def _shows_outcome(blocks: Sequence[Mapping[str, Any]]) -> bool:
-    return any(b.get("type") == "callout" and isinstance(b.get("text"), str)
-               and b["text"].startswith(CALLOUT_PREFIX) for b in blocks)
+def _is_outcome_callout(block: Mapping[str, Any]) -> bool:
+    """A callout that speaks for the hunt outcome (its text starts with the reserved
+    :data:`CALLOUT_PREFIX`)."""
+    return (block.get("type") == "callout" and isinstance(block.get("text"), str)
+            and block["text"].lstrip().startswith(CALLOUT_PREFIX))
 
 
 def _next_ids(blocks: Sequence[Mapping[str, Any]]) -> Iterable[str]:
@@ -333,7 +340,11 @@ def hunt_blocks(outcome: HuntOutcome, blocks: Sequence[dict[str, Any]], artifact
     """The answer's blocks with the hunt outcome materialised (HUNT SPEC 4.10.3):
 
     * a callout first (``provenance: ai``, the tones of HUNT-D12), unless a block already
-      shows the outcome;
+      shows the outcome. The prefix "Hunt outcome:" speaks for the outcome, so a callout the
+      model wrote with it stands only when it names the stated state and code does not
+      disagree, and then with the tone of HUNT-D12 (never ``success``, which reads as
+      "safe"); any other such callout is replaced by code's, which says "The hunt's own
+      outcome was ..." when the stated state differs from code's;
     * then each finding the blocks do not show yet, as its artifact's default view;
     * then a markdown block "Data gaps: ..." when the outcome names gaps.
 
@@ -341,14 +352,21 @@ def hunt_blocks(outcome: HuntOutcome, blocks: Sequence[dict[str, Any]], artifact
     raises: on any failure the blocks come back unchanged."""
     try:
         ids = _next_ids(blocks)
+        own = [b for b in blocks if _is_outcome_callout(b)]
+        stands = (bool(own) and outcome.matches_code is not False
+                  and own[0]["text"].lstrip().startswith(f"{CALLOUT_PREFIX} {STATE_WORDS[outcome.state]}."))
         head: list[dict[str, Any]] = []
-        if not _shows_outcome(blocks):
+        if stands:
+            kept = [dict(b, tone=STATE_TONES[outcome.state], provenance="ai") if b is own[0] else b
+                    for b in blocks if b is own[0] or not _is_outcome_callout(b)]
+        else:
+            kept = [b for b in blocks if not _is_outcome_callout(b)]
             head.append({"type": "callout", "id": next(ids), "provenance": "ai",
                          "tone": STATE_TONES[outcome.state], "text": callout_text(outcome)})
         tail: list[dict[str, Any]] = []
         added: list[str] = []
         shown = set(shown_refs)
-        room = MAX_BLOCKS_PER_MESSAGE - len(blocks) - len(head) - (1 if outcome.data_gaps else 0)
+        room = MAX_BLOCKS_PER_MESSAGE - len(kept) - len(head) - (1 if outcome.data_gaps else 0)
         for ref in outcome.findings:
             base = ref.split("#", 1)[0]
             if base in shown or base in added or room <= 0:
@@ -365,9 +383,7 @@ def hunt_blocks(outcome: HuntOutcome, blocks: Sequence[dict[str, Any]], artifact
         if outcome.data_gaps:
             tail.append({"type": "markdown", "id": next(ids), "provenance": "ai", "title": DATA_GAPS_TITLE,
                          "text": data_gaps_text(outcome)})
-        if not head and not tail:
-            return list(blocks), []
-        validated, _dropped = validate_blocks([*head, *blocks, *tail])
+        validated, _dropped = validate_blocks([*head, *kept, *tail])
         return validated, added
     except Exception:  # noqa: BLE001 -- presentation only: the answer keeps its own blocks
         logger.warning("the hunt outcome blocks could not be built", exc_info=True)

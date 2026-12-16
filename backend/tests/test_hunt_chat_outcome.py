@@ -142,6 +142,9 @@ def test_a_failed_hunt_names_the_missing_fields_or_the_missing_event_logs() -> N
     assert ch.state_sentence(two) == "Could not look: url.path and event.action are missing on EDR."
     none = HuntOutcome(state="failed_no_data", data_gaps=[{"source": "all sources", "fields": []}])
     assert ch.state_sentence(none) == "No source declares event logs."
+    # A source named without fields (a push source holding none of the records) is named.
+    ring = HuntOutcome(state="failed_no_data", data_gaps=[{"source": "Corpus ring", "fields": []}])
+    assert ch.state_sentence(ring) == "Could not look: Corpus ring holds none of the records the hunt reads."
 
 
 def test_a_mismatch_with_code_adds_the_hunts_own_outcome() -> None:
@@ -174,6 +177,34 @@ def test_an_answer_that_already_shows_the_outcome_gets_no_second_callout() -> No
             "text": "Hunt outcome: Invalidated. My own words."}]
     blocks, _ = ch.hunt_blocks(HuntOutcome(state="invalidated"), own, {}, [])
     assert blocks == own
+
+
+def test_a_model_callout_never_hides_the_codes_outcome_or_reads_as_safe() -> None:
+    """Review HUNT1-R3: a callout the model wrote with the reserved prefix stands only when
+    it names the stated state and code agrees, retoned to HUNT-D12; on a mismatch, or when it
+    names another state, code's callout (with "The hunt's own outcome was ...") replaces it."""
+    own = [{"id": "b1", "type": "callout", "provenance": "ai", "tone": "success",
+            "text": "Hunt outcome: Validated. The spray is confirmed."},
+           {"id": "b2", "type": "markdown", "provenance": "ai", "text": "Details."}]
+    differs = ch.parse_hunt_outcome(_header(), {}, [HuntCodeOutcome(hunt_id="hunt-auth-spray", state="invalidated")])
+    assert differs is not None and differs.matches_code is False
+    blocks, _ = ch.hunt_blocks(differs, own, {}, [])
+    callouts = [b for b in blocks if b["type"] == "callout"]
+    assert [(c["tone"], c["text"]) for c in callouts] == [
+        ("warning", ("Hunt outcome: Validated. Found what the hypothesis describes. The hunt's own outcome was "
+                     "invalidated."))]
+    assert blocks[0] is not own[0] and [b["type"] for b in blocks] == ["callout", "markdown"]
+    # Code agrees: the model's words stand, never with the "success" tone.
+    agrees = ch.parse_hunt_outcome(_header(), {}, [HuntCodeOutcome(hunt_id="hunt-auth-spray", state="validated")])
+    blocks, _ = ch.hunt_blocks(agrees, own, {}, [])
+    assert (blocks[0]["type"], blocks[0].get("tone"), blocks[0].get("text")) == (
+        "callout", "warning", "Hunt outcome: Validated. The spray is confirmed.")
+    assert len(blocks) == 2
+    # A callout naming another state than the header's is code's to write.
+    other = [{"id": "b1", "type": "callout", "provenance": "ai", "tone": "info",
+              "text": "Hunt outcome: Invalidated. Nothing here."}]
+    blocks, _ = ch.hunt_blocks(HuntOutcome(state="validated"), other, {}, [])
+    assert [b["text"] for b in blocks] == ["Hunt outcome: Validated. Found what the hypothesis describes."]
 
 
 def test_the_data_gap_text_names_the_missing_event_logs() -> None:
