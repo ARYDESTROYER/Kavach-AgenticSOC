@@ -94,6 +94,7 @@ import {
 } from './report-sync';
 import { useReportExport } from './useReportExport';
 import type { ReportExportFormat } from './export/formats';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export interface ReportPanelProps {
   /** The conversation whose draft this is (null for a new, unsaved chat). */
@@ -726,7 +727,7 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
               maxLength={120}
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the operator just chose Rename; the field is the target
               autoFocus
-              className="h-7 text-sm"
+              className={cn('h-7', CHAT_FIELD_TEXT)}
               onChange={(e) => setEditingTitle(e.target.value)}
               onBlur={() => void commitTitle()}
               onKeyDown={(e) => {
@@ -1054,7 +1055,7 @@ export function ReportPanel({ conversationId, reportId, mode, onClose, onCountCh
                         value={note}
                         maxLength={NOTE_LIMIT}
                         rows={note ? 2 : 1}
-                        className="min-h-8 resize-y py-1.5 text-sm"
+                        className={cn('min-h-8 resize-y py-1.5', CHAT_FIELD_TEXT)}
                         onChange={(e) => onNoteChange(item.id, e.target.value)}
                         onBlur={() => {
                           const pending = timers.current.get(item.id);

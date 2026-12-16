@@ -60,6 +60,7 @@ import {
   type LibraryPrompt,
 } from './prompt-library';
 import type { PromptDraft, SavedPromptsController } from './SavedPrompts';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export interface PromptLibraryDialogProps {
   open: boolean;
@@ -394,7 +395,7 @@ export function PromptLibraryDialog({
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Search prompts"
-              className="pl-8"
+              className={cn('pl-8', CHAT_FIELD_TEXT)}
             />
           </div>
           <div role="group" aria-label="Show" className="flex flex-wrap gap-1.5">
