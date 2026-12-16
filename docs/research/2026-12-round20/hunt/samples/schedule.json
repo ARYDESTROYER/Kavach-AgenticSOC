@@ -237,6 +237,7 @@
         "reasons": []
       }
     ],
-    "cost_withheld": false
+    "cost_withheld": false,
+    "triage_available": true
   }
 }
