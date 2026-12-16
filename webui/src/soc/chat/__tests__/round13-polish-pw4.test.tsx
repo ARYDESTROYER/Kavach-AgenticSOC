@@ -83,14 +83,14 @@ describe('PW4-1: short references never break inside', () => {
     expect(softBreakLongTokens(`${id} open`, { breakLong: false })).toBe(`${id} open`);
   });
 
-  it('balances a starter question so a last word never stands alone', () => {
+  it('sets a starter question pretty so a last word never stands alone (Round 20 6.4: text-pretty)', () => {
     render(
       <TooltipProvider>
         <StarterCard starter={{ ...NEEDS_HUMAN, prompt: 'What links the 5 cases in the campaign that includes CASE-000082?' }} tabIndex={0} onActivate={vi.fn()} />
       </TooltipProvider>,
     );
     const question = document.querySelector('[data-starter] [id$="-q"]') as HTMLElement;
-    expect(question).toHaveClass('text-balance');
+    expect(question).toHaveClass('text-pretty');
     expect(kept(question)).toEqual(['CASE-000082?']);
   });
 
@@ -221,13 +221,15 @@ describe('PW4-8: text values on blocks set proportional numerals', () => {
 });
 
 describe('PW4-9: the widths only where one changes the lane', () => {
-  it('needs a lane wider than Comfortable (64rem) once the gutters are taken', () => {
-    expect(LANE_CHOICE_FROM_PX).toBe(1024);
+  it('needs a lane of the column plus 8rem (56rem) once the gutters are taken (Round 20 D3)', () => {
+    expect(LANE_CHOICE_FROM_PX).toBe(896);
     expect(laneWidthChoiceMatters(390)).toBe(false);
-    // 1440 with a docked rail: a 936 px conversation, all three widths the same lane.
+    // 1440 with a docked rail: a 936 px conversation, all three widths the same page.
     expect(laneWidthChoiceMatters(936)).toBe(false);
-    expect(laneWidthChoiceMatters(1077)).toBe(false);
-    expect(laneWidthChoiceMatters(1078)).toBe(true);
+    expect(laneWidthChoiceMatters(943)).toBe(false);
+    expect(laneWidthChoiceMatters(944)).toBe(true);
+    // 1440 with the navigation collapsed: an 1,111 px conversation, the View group shows.
+    expect(laneWidthChoiceMatters(1111)).toBe(true);
     expect(laneWidthChoiceMatters(1416)).toBe(true);
   });
 

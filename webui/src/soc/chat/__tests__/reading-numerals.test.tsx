@@ -63,7 +63,8 @@ describe('reading surfaces set proportional numerals', () => {
     // The question element holds the exact prompt ("case-0042" sits in its own no-wrap span).
     const question = document.querySelector('[data-starter] [id$="-q"]') as HTMLElement;
     expect(question.textContent).toBe(NEEDS_HUMAN.prompt);
-    expect(question.parentElement).toHaveClass(PROPORTIONAL);
+    // Round 20 (D37): the question is its own line under the family eyebrow.
+    expect(question).toHaveClass(PROPORTIONAL);
     expect(screen.getByText(NEEDS_HUMAN.reason!).closest(`.${PROPORTIONAL}`)).not.toBeNull();
   });
 

@@ -37,8 +37,8 @@ vi.mock('../../chat-api', async (importOriginal) => {
 import type { ChatResponse } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 import { FOLLOW_UPS_IGNORED_KEY, resetFollowUpBackoffForTests } from '../follow-up-backoff';
-import { META_COL, READING_COL } from '../lane';
-import { META_FOLLOWS_WIDE, Message, PLACEHOLDER_ROW_PX, type MessageProps } from '../Message';
+import { CHAT_COL, READING_COL } from '../lane';
+import { Message, PLACEHOLDER_ROW_PX, type MessageProps } from '../Message';
 import type { RunLogStep } from '../RunLog';
 import { StepInspector } from '../StepInspector';
 import type { ChatLiveTurn } from '../../useChatEngine';
@@ -216,15 +216,14 @@ describe('the narrow meta row (T10, T36)', () => {
   });
 });
 
-describe('the meta row column (§5.1)', () => {
-  it('stays in the reading column next to compact cards, and takes the lane with a wide one', async () => {
+describe('the meta row column (§5.1; Round 20 D2)', () => {
+  it('sits in the one column whatever its blocks\' widths: a block has its own ⋯ (Round 20 D2, 3.3)', async () => {
     const compact = renderMessage({ item: assistantItem({ response: withBlocks([KPIS, TABLE]) }) });
-    // Round 14: it widens with a card the person switches to a wide view (round14-meta-follows-wide).
-    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${READING_COL} ${META_FOLLOWS_WIDE} space-y-1.5`);
+    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${CHAT_COL} space-y-1.5`);
     await screen.findByText('Open cases');
     compact.unmount();
     renderMessage({ item: assistantItem({ response: withBlocks([KPIS, LINE]) }) });
-    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${META_COL} space-y-1.5`);
+    expect(screen.getByTestId('meta-row').parentElement?.className).toBe(`${CHAT_COL} space-y-1.5`);
     await screen.findByText('Open cases');
   });
 
@@ -243,10 +242,11 @@ describe('answer prose (T7, T17)', () => {
     const prose = container.querySelector('[data-chat-markdown]') as HTMLElement;
     expect(prose).toHaveClass('text-md', 'leading-6');
     expect(prose.querySelector('p')).not.toHaveClass('leading-relaxed');
-    // The prose measure (38rem) replaces the reading column's 42rem cap on its wrapper.
+    // Round 20 (D2): the prose measure (`--chat-prose`, 40rem in the Workspace) from the
+    // column's start edge replaces the column's cap on its wrapper.
     const wrapper = prose.parentElement as HTMLElement;
-    expect(wrapper).toHaveClass('max-w-[38rem]', 'justify-self-start');
-    expect(wrapper).not.toHaveClass('max-w-[42rem]');
+    expect(wrapper).toHaveClass('max-w-[var(--chat-prose,100%)]', 'col-start-2', 'col-end-3');
+    expect(wrapper).not.toHaveClass('max-w-[var(--chat-col,42rem)]');
   });
 
   it('keeps the compact chat’s own size with relaxed paragraphs', () => {
@@ -257,7 +257,7 @@ describe('answer prose (T7, T17)', () => {
     expect(prose).not.toHaveClass('leading-6');
     expect(prose.querySelector('p')).toHaveClass('leading-relaxed');
     // The slim case panel keeps the reading column (it is narrower than either measure).
-    expect(prose.parentElement).not.toHaveClass('max-w-[38rem]');
+    expect(prose.parentElement).not.toHaveClass('max-w-[var(--chat-prose,100%)]');
   });
 
   it('draws inline code as a borderless chip that wraps piece by piece', () => {

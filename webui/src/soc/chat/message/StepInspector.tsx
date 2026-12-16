@@ -38,6 +38,7 @@ import { LoadingState } from '@/design-system/loading';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { Button } from '@/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/ui/sheet';
+import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 import { apiErrorCode, getStepObservation, isSafeChatId, type ChatStepObservation } from '../chat-api';
 import { CAPABILITY_LABELS } from '../composer/access-copy';
 import { displayText, INVISIBLE_TEXT_CLASS } from '../stream-events';
@@ -285,6 +286,13 @@ export interface StepInspectorProps {
   question?: string | null;
   /** Which of several answers to the same question this is (`answerRecencies`; 0 = unique). */
   questionRecency?: number;
+  /**
+   * Round 20 (CHATUI D14): rendered by the Workspace's one inspector host as a SideSheet
+   * inspector at the `record` width, beside the conversation when `beside` (the host
+   * measures it), else modal. Omitted: today's per-turn modal sheet (the Case Manager
+   * embed). The content and copy are the same either way.
+   */
+  host?: { beside: boolean } | null;
 }
 
 function Field({ name, children }: { name: string; children: React.ReactNode }) {
@@ -385,9 +393,11 @@ export function StepInspector({
   busy = false,
   question = null,
   questionRecency = 0,
+  host = null,
 }: StepInspectorProps) {
   const result = step.result ?? null;
   const titleRef = React.useRef<HTMLHeadingElement>(null);
+  const bodyRef = React.useRef<HTMLDivElement>(null);
   const ref = result?.observation_ref ?? null;
   const readable = !!ref && isSafeChatId(conversationId) && isSafeChatId(messageId);
   const [load, setLoad] = React.useState<Load>({ state: 'idle' });
@@ -396,6 +406,12 @@ export function StepInspector({
   // A question asked from the sheet is sent once it has closed, so the host can hand
   // focus to the composer (the sheet would otherwise return it to the Inspect button).
   const pending = React.useRef<(() => void) | null>(null);
+
+  // Another step swapped in while the sheet is open (the host keeps one sheet): its
+  // record starts at the top (D14). Focus stays on the Inspect button that swapped it.
+  React.useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [step, messageId]);
 
   React.useEffect(() => {
     if (!open || !readable || !conversationId || !messageId) {
@@ -444,177 +460,198 @@ export function StepInspector({
     onOpenChange(false);
   };
 
+  // Open on the step's name, never on a footer action that sends a (billed) turn: a
+  // screen-reader user hears what opened first, and a repeated Enter is harmless.
+  const onOpenAutoFocus = (event: Event) => {
+    event.preventDefault();
+    titleRef.current?.focus();
+  };
+  const onCloseAutoFocus = (event: Event) => {
+    const send = pending.current;
+    pending.current = null;
+    if (send) {
+      // The host moves focus to the composer as it sends.
+      event.preventDefault();
+      send();
+      return;
+    }
+    const target = returnFocus?.();
+    if (target) {
+      event.preventDefault();
+      target.focus();
+    }
+  };
+
+  const content = (
+    <>
+      <SheetHeader className="p-5 pr-14">
+        <SheetTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className="-mx-1 rounded-sm px-1 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          data-testid="step-inspector-title"
+        >
+          Step {step.index}: {step.label}
+        </SheetTitle>
+        <SheetDescription>
+          {[status, duration, rows ?? result?.coverage ?? null].filter(Boolean).join(' · ')}
+        </SheetDescription>
+      </SheetHeader>
+      <div ref={bodyRef} className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
+        <section aria-labelledby="step-inspector-sent" className="space-y-2">
+          <h3 id="step-inspector-sent" className="text-sm font-semibold text-foreground">
+            What was sent
+          </h3>
+          <dl className="space-y-1">
+            {step.tool ? (
+              <Field name="Lookup">
+                <span data-testid="step-inspector-lookup">{lookupLabel(step.tool)}</span>
+                {lookupLabel(step.tool) !== step.tool ? (
+                  // The tool's id stays visible for an administrator (never only a tooltip).
+                  <span className="ml-1.5 font-mono text-2xs text-muted-foreground" data-testid="step-inspector-tool-id">
+                    ({step.tool})
+                  </span>
+                ) : null}
+              </Field>
+            ) : null}
+            {params.map(([key, value]) => (
+              <Field key={key} name={paramKeyLabel(key)}>
+                {paramValue(value, key)}
+              </Field>
+            ))}
+            {untrusted.map(([key, value]) => (
+              <Field key={`u-${key}`} name={paramKeyLabel(key)}>
+                <span className="font-mono text-xs" data-testid="step-inspector-untrusted">
+                  {visibleText(value)}
+                </span>{' '}
+                <span className="text-2xs text-muted-foreground">untrusted</span>
+              </Field>
+            ))}
+            {!params.length && !untrusted.length && !step.tool ? <p className="text-sm text-muted-foreground">No parameters.</p> : null}
+          </dl>
+          {result?.query ? (
+            <CodeBlock
+              value={visibleText(result.query)}
+              caption="Query as run · untrusted text"
+              // Lines keep their shape and scroll sideways (T28).
+              wrap={false}
+              maxHeightClassName="max-h-48"
+              data-testid="step-inspector-query"
+            />
+          ) : null}
+        </section>
+
+        <section aria-labelledby="step-inspector-cost" className="space-y-2">
+          <h3 id="step-inspector-cost" className="text-sm font-semibold text-foreground">
+            {result?.sources?.length ? 'Sources and tokens' : rows && result?.coverage ? 'Coverage and tokens' : 'Tokens'}
+          </h3>
+          <dl className="space-y-1">
+            {/* The status, time and rows are in the header (one status line, T28). */}
+            {rows && result?.coverage ? <Field name="Coverage">{result.coverage}</Field> : null}
+            {result?.sources?.length ? <Field name="Sources">{result.sources.join(', ')}</Field> : null}
+            <Field name="Tokens">
+              {embedding ?? 'No model tokens (a lookup does not call the model)'}
+              {load.state === 'ready' && observationTokensLine(load.data.observation, load.data.truncated) ? (
+                <span className="block text-xs text-muted-foreground" data-testid="step-inspector-tokens">
+                  {observationTokensLine(load.data.observation, load.data.truncated)}
+                </span>
+              ) : null}
+            </Field>
+          </dl>
+        </section>
+
+        <section aria-labelledby="step-inspector-saw" className="space-y-2">
+          <h3 id="step-inspector-saw" className="text-sm font-semibold text-foreground">
+            What the model saw
+          </h3>
+          {result?.summary ? <p className="text-sm text-muted-foreground">{result.summary}</p> : null}
+          {!readable ? (
+            <p className="text-sm text-muted-foreground">
+              {ref
+                ? 'The result the model saw is kept for saved Workspace answers only.'
+                : 'No result was stored for this lookup.'}
+            </p>
+          ) : load.state === 'loading' || load.state === 'idle' ? (
+            <LoadingState label="Loading the stored result" layout="inline" />
+          ) : load.state === 'error' ? (
+            <div className="space-y-2" role="note">
+              <p className="text-sm text-muted-foreground">{load.message}</p>
+              {load.retryable ? (
+                <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => setAttempt((n) => n + 1)}>
+                  <RotateCcw aria-hidden />
+                  Try again
+                </Button>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <ObservationView observation={load.data.observation} />
+              {load.data.truncated ? (
+                <p className="text-xs text-muted-foreground" data-testid="step-inspector-truncated">
+                  {OBSERVATION_TRUNCATED_NOTE}
+                </p>
+              ) : null}
+            </>
+          )}
+        </section>
+      </div>
+      {onAsk ? (
+        <SheetFooter className={cn('gap-2 p-4 sm:justify-start')}>
+          {canRetry ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => ask(retryStepQuestion(step, question, questionRecency), 'retry_step')}
+            >
+              <RotateCcw aria-hidden />
+              Retry step
+            </Button>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            disabled={busy}
+            onClick={() => ask(explainStepQuestion(step, question, questionRecency), 'follow_up')}
+          >
+            <MessageCircleQuestion aria-hidden />
+            Explain this step
+          </Button>
+          {busy ? <p className="self-center text-xs text-muted-foreground">Available once the current answer is ready.</p> : null}
+        </SheetFooter>
+      ) : null}
+    </>
+  );
+
+  if (host) {
+    return (
+      <SideSheet kind="inspector" beside={host.beside} open={open} onOpenChange={onOpenChange}>
+        <SideSheetContent
+          width="record"
+          className="flex flex-col gap-0 p-0"
+          onOpenAutoFocus={onOpenAutoFocus}
+          onCloseAutoFocus={onCloseAutoFocus}
+          data-testid="step-inspector"
+        >
+          {content}
+        </SideSheetContent>
+      </SideSheet>
+    );
+  }
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
         size="lg"
         className="flex flex-col gap-0 p-0"
-        // Open on the step's name, never on a footer action that sends a (billed) turn:
-        // a screen-reader user hears what opened first, and a repeated Enter is harmless.
-        onOpenAutoFocus={(event) => {
-          event.preventDefault();
-          titleRef.current?.focus();
-        }}
-        onCloseAutoFocus={(event) => {
-          const send = pending.current;
-          pending.current = null;
-          if (send) {
-            // The host moves focus to the composer as it sends.
-            event.preventDefault();
-            send();
-            return;
-          }
-          const target = returnFocus?.();
-          if (target) {
-            event.preventDefault();
-            target.focus();
-          }
-        }}
+        onOpenAutoFocus={onOpenAutoFocus}
+        onCloseAutoFocus={onCloseAutoFocus}
         data-testid="step-inspector"
       >
-        {(
-          <>
-            <SheetHeader className="p-5 pr-14">
-              <SheetTitle
-                ref={titleRef}
-                tabIndex={-1}
-                className="-mx-1 rounded-sm px-1 text-base outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                data-testid="step-inspector-title"
-              >
-                Step {step.index}: {step.label}
-              </SheetTitle>
-              <SheetDescription>
-                {[status, duration, rows ?? result?.coverage ?? null].filter(Boolean).join(' · ')}
-              </SheetDescription>
-            </SheetHeader>
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-              <section aria-labelledby="step-inspector-sent" className="space-y-2">
-                <h3 id="step-inspector-sent" className="text-sm font-semibold text-foreground">
-                  What was sent
-                </h3>
-                <dl className="space-y-1">
-                  {step.tool ? (
-                    <Field name="Lookup">
-                      <span data-testid="step-inspector-lookup">{lookupLabel(step.tool)}</span>
-                      {lookupLabel(step.tool) !== step.tool ? (
-                        // The tool's id stays visible for an administrator (never only a tooltip).
-                        <span className="ml-1.5 font-mono text-2xs text-muted-foreground" data-testid="step-inspector-tool-id">
-                          ({step.tool})
-                        </span>
-                      ) : null}
-                    </Field>
-                  ) : null}
-                  {params.map(([key, value]) => (
-                    <Field key={key} name={paramKeyLabel(key)}>
-                      {paramValue(value, key)}
-                    </Field>
-                  ))}
-                  {untrusted.map(([key, value]) => (
-                    <Field key={`u-${key}`} name={paramKeyLabel(key)}>
-                      <span className="font-mono text-xs" data-testid="step-inspector-untrusted">
-                        {visibleText(value)}
-                      </span>{' '}
-                      <span className="text-2xs text-muted-foreground">untrusted</span>
-                    </Field>
-                  ))}
-                  {!params.length && !untrusted.length && !step.tool ? <p className="text-sm text-muted-foreground">No parameters.</p> : null}
-                </dl>
-                {result?.query ? (
-                  <CodeBlock
-                    value={visibleText(result.query)}
-                    caption="Query as run · untrusted text"
-                    // Lines keep their shape and scroll sideways (T28).
-                    wrap={false}
-                    maxHeightClassName="max-h-48"
-                    data-testid="step-inspector-query"
-                  />
-                ) : null}
-              </section>
-
-              <section aria-labelledby="step-inspector-cost" className="space-y-2">
-                <h3 id="step-inspector-cost" className="text-sm font-semibold text-foreground">
-                  {result?.sources?.length ? 'Sources and tokens' : rows && result?.coverage ? 'Coverage and tokens' : 'Tokens'}
-                </h3>
-                <dl className="space-y-1">
-                  {/* The status, time and rows are in the header (one status line, T28). */}
-                  {rows && result?.coverage ? <Field name="Coverage">{result.coverage}</Field> : null}
-                  {result?.sources?.length ? <Field name="Sources">{result.sources.join(', ')}</Field> : null}
-                  <Field name="Tokens">
-                    {embedding ?? 'No model tokens (a lookup does not call the model)'}
-                    {load.state === 'ready' && observationTokensLine(load.data.observation, load.data.truncated) ? (
-                      <span className="block text-xs text-muted-foreground" data-testid="step-inspector-tokens">
-                        {observationTokensLine(load.data.observation, load.data.truncated)}
-                      </span>
-                    ) : null}
-                  </Field>
-                </dl>
-              </section>
-
-              <section aria-labelledby="step-inspector-saw" className="space-y-2">
-                <h3 id="step-inspector-saw" className="text-sm font-semibold text-foreground">
-                  What the model saw
-                </h3>
-                {result?.summary ? <p className="text-sm text-muted-foreground">{result.summary}</p> : null}
-                {!readable ? (
-                  <p className="text-sm text-muted-foreground">
-                    {ref
-                      ? 'The result the model saw is kept for saved Workspace answers only.'
-                      : 'No result was stored for this lookup.'}
-                  </p>
-                ) : load.state === 'loading' || load.state === 'idle' ? (
-                  <LoadingState label="Loading the stored result" layout="inline" />
-                ) : load.state === 'error' ? (
-                  <div className="space-y-2" role="note">
-                    <p className="text-sm text-muted-foreground">{load.message}</p>
-                    {load.retryable ? (
-                      <Button type="button" size="sm" variant="outline" className="h-7" onClick={() => setAttempt((n) => n + 1)}>
-                        <RotateCcw aria-hidden />
-                        Try again
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : (
-                  <>
-                    <ObservationView observation={load.data.observation} />
-                    {load.data.truncated ? (
-                      <p className="text-xs text-muted-foreground" data-testid="step-inspector-truncated">
-                        {OBSERVATION_TRUNCATED_NOTE}
-                      </p>
-                    ) : null}
-                  </>
-                )}
-              </section>
-            </div>
-            {onAsk ? (
-              <SheetFooter className={cn('gap-2 p-4 sm:justify-start')}>
-                {canRetry ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    disabled={busy}
-                    onClick={() => ask(retryStepQuestion(step, question, questionRecency), 'retry_step')}
-                  >
-                    <RotateCcw aria-hidden />
-                    Retry step
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  disabled={busy}
-                  onClick={() => ask(explainStepQuestion(step, question, questionRecency), 'follow_up')}
-                >
-                  <MessageCircleQuestion aria-hidden />
-                  Explain this step
-                </Button>
-                {busy ? <p className="self-center text-xs text-muted-foreground">Available once the current answer is ready.</p> : null}
-              </SheetFooter>
-            ) : null}
-          </>
-        )}
+        {content}
       </SheetContent>
     </Sheet>
   );

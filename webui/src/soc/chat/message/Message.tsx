@@ -54,7 +54,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 import { ChatMarkdown } from '../ChatMarkdown';
 import { isSafeChatId } from '../chat-api';
-import { blockWidth, widestBlock } from '../blocks/layout';
+import { blockWidth } from '../blocks/layout';
 import { legacyTableBlock, parseBlocks, type AnswerBlock } from '../blocks/schema';
 import { isUnsavedTurn, type ChatAssistantItem, type ChatEngine } from '../useChatEngine';
 import { AddToCaseDialog } from './AddToCaseDialog';
@@ -65,7 +65,7 @@ import { CommandNote } from './CommandNote';
 import { useAnswerFeedback } from './feedback';
 import { noteFollowUpUsed, useFollowUpLimit } from './follow-up-backoff';
 import { FollowUps } from './FollowUps';
-import { LANE_SUBGRID, META_COL, PROSE_COL, READING_COL, WIDE_COL } from './lane';
+import { BLOCKS_COL, CHAT_COL, LANE_SUBGRID, PROSE_COL } from './lane';
 import { MemoryLine, hasMemoryLine } from './MemoryLine';
 import { MetaRow } from './MetaRow';
 import { CALLOUT_NOTICE_KINDS, NoticeCallout } from './NoticeCallout';
@@ -83,11 +83,14 @@ import {
 import { ReportSaveErrorLine, SavedReportLine } from './SavedReportLine';
 import { SourcesDisclosure, sourceEntryId } from './SourcesDisclosure';
 import { StepInspector } from './StepInspector';
+import { useInspectorHost } from '../workspace/InspectorHost';
 import { COPY_LAST_ANSWER_KEYS, useCopyLastAnswer } from './useCopyLastAnswer';
 import { ZeroResultChips, useZeroResultChips } from './ZeroResultChips';
 import { chipsNotInFollowUps } from './zero-suggestions';
 
-const AnswerBlocks = React.lazy(() => import('../blocks/AnswerBlocks'));
+/** The lazy blocks chunk (the Workspace preloads it at idle, Round 20 D8 (f)). */
+export const loadAnswerBlocks = () => import('../blocks/AnswerBlocks');
+const AnswerBlocks = React.lazy(loadAnswerBlocks);
 
 /** What a locally stopped turn says (the server's saved version may differ). */
 export const LOCAL_STOP_MESSAGE = 'Stopped. The saved version appears after refresh.';
@@ -391,18 +394,6 @@ function BlocksPlaceholder({ blocks }: { blocks: readonly AnswerBlock[] }) {
 /** The per-answer storage hint (SPEC A22): a restored answer compacted to fit storage. */
 export const ANSWER_TRIMMED_HINT = 'Trimmed to fit storage';
 
-/**
- * The meta row's column when every block of the answer is compact at rest: the reading
- * column, which takes the whole lane (as `META_COL` does) as soon as a card of the same
- * turn SHOWS itself wide, a view the person picks after the answer is drawn (a severity
- * breakdown's "Rules by level" matrix: BlockCard sets `data-block-width="wide"`). The
- * row's actions then end on that card's right edge again, and what follows the row keeps
- * the reading measure (SPEC-chat §5.1: the meta row and the blocks it acts on never
- * disagree). CSS only (`:has()` on this turn's `group/turn`), so the card's view stays its
- * own state. Literal, so Tailwind's compiler sees it.
- */
-export const META_FOLLOWS_WIDE = 'group-has-[[data-block-width=wide]]/turn:max-w-none [&>*+*]:max-w-[42rem]';
-
 function MessageView({
   item,
   latest,
@@ -535,14 +526,36 @@ function MessageView({
   const [inspected, setInspected] = React.useState<RunLogStep | null>(null);
   const [inspectOpen, setInspectOpen] = React.useState(false);
   const inspectOpener = React.useRef<HTMLElement | null>(null);
-  const onInspect = React.useCallback((step: RunLogStep, opener: HTMLElement) => {
-    inspectOpener.current = opener;
-    setInspected(step);
-    setInspectOpen(true);
-  }, []);
   const ask = React.useCallback(
     (text: string, origin: ChatOrigin) => engine.send(text, { origin }),
     [engine],
+  );
+  // Round 20 (D14): the Workspace's one inspector host swaps the record in its one sheet;
+  // without a host (the Case Manager embed) the turn keeps its own modal sheet.
+  const inspectorHost = useInspectorHost();
+  const inspectConversation = savedAnswer ? conversationId : null;
+  const inspectMessage = savedAnswer ? persistedMessageId : null;
+  const onInspect = React.useCallback(
+    (step: RunLogStep, opener: HTMLElement) => {
+      if (inspectorHost) {
+        inspectorHost.open(
+          {
+            step,
+            conversationId: inspectConversation,
+            messageId: inspectMessage,
+            onAsk: (text, origin) => ask(text, origin),
+            question,
+            questionRecency,
+          },
+          opener,
+        );
+        return;
+      }
+      inspectOpener.current = opener;
+      setInspected(step);
+      setInspectOpen(true);
+    },
+    [ask, inspectConversation, inspectMessage, inspectorHost, question, questionRecency],
   );
 
   // Feedback (P1-4): the stored rating of a saved Workspace answer.
@@ -643,10 +656,6 @@ function MessageView({
         <InReportChip report={reportBinding} onRemoved={() => window.setTimeout(() => wideMoreRef.current?.focus(), 0)} />
       </span>
     ) : null;
-  // The meta row follows the widest block of its answer (SPEC-chat §5.1): the lane when
-  // one block is wide, else the reading column next to the prose and cards it acts on,
-  // widening with a card the person switches to a wide view (`META_FOLLOWS_WIDE`).
-  const metaWide = !compact && blocks.length > 0 && widestBlock(blocks) === 'wide';
   const suggestions = shownFollowUps.length > 0 || (!running && latest && chips.length > 0);
 
   return (
@@ -664,7 +673,7 @@ function MessageView({
       </h3>
 
       {productHelp ? (
-        <p className={cn(READING_COL, 'inline-flex items-center gap-1.5 text-2xs font-medium text-muted-foreground')}>
+        <p className={cn(CHAT_COL, 'inline-flex items-center gap-1.5 text-2xs font-medium text-muted-foreground')}>
           <BookOpen className="size-3.5" aria-hidden />
           Product help
         </p>
@@ -672,7 +681,7 @@ function MessageView({
 
       {item.status === 'error' && item.failure ? (
         <NoticeCallout
-          className={READING_COL}
+          className={CHAT_COL}
           kind={item.failure.notice?.kind ?? 'provider'}
           tone="critical"
           title={item.failure.kind === 'connection_lost' ? 'Connection lost' : 'The assistant could not answer'}
@@ -687,7 +696,7 @@ function MessageView({
 
       {calloutNotice && calloutView ? (
         <NoticeCallout
-          className={READING_COL}
+          className={CHAT_COL}
           kind={calloutNotice.kind}
           tone={calloutView.tone}
           title={stoppedLocally ? undefined : calloutView.title}
@@ -702,7 +711,7 @@ function MessageView({
       {compacted ? (
         <p
           role="note"
-          className={cn(READING_COL, 'inline-flex items-center gap-1.5 text-2xs text-muted-foreground')}
+          className={cn(CHAT_COL, 'inline-flex items-center gap-1.5 text-2xs text-muted-foreground')}
           data-testid="answer-compacted"
         >
           <ListCollapse className="size-3.5 shrink-0" aria-hidden />
@@ -711,7 +720,7 @@ function MessageView({
       ) : null}
 
       {running && live ? (
-        <div className={cn(READING_COL, 'space-y-1.5')}>
+        <div className={cn(CHAT_COL, 'space-y-1.5')}>
           <RunLogHeader live={live} open={logOpen} onToggle={() => setLogOpen((open) => !open)} controls={logId} />
           <RunLogList steps={steps} id={logId} hidden={!logOpen} />
         </div>
@@ -719,7 +728,7 @@ function MessageView({
 
       {longAnswer ? (
         <AnswerContents
-          className={READING_COL}
+          className={CHAT_COL}
           headings={headings}
           answerRef={answerRef}
           showJump={longAnswer}
@@ -727,13 +736,13 @@ function MessageView({
         />
       ) : null}
 
-      {command && response ? <CommandNote className={READING_COL} response={response} /> : null}
+      {command && response ? <CommandNote className={CHAT_COL} response={response} /> : null}
 
       {showAnswer ? (
         <div
           ref={answerRef}
           className={cn(
-            READING_COL,
+            CHAT_COL,
             // Prose keeps its own measure inside the column: 86 to 90 characters (§5.1).
             !compact && PROSE_COL,
             highlighted && 'rounded-sm ring-2 ring-primary/60 ring-offset-4 ring-offset-background',
@@ -751,7 +760,7 @@ function MessageView({
 
       {clarify ? (
         <ClarifyCard
-          className={READING_COL}
+          className={CHAT_COL}
           clarify={clarify}
           active={latest}
           disabled={busy}
@@ -760,7 +769,7 @@ function MessageView({
       ) : null}
 
       {!running && blocks.length ? (
-        <div className={compact ? READING_COL : WIDE_COL}>
+        <div className={compact ? CHAT_COL : BLOCKS_COL}>
           <React.Suspense fallback={<BlocksPlaceholder blocks={blocks} />}>
             <AnswerBlocks
               blocks={blocks}
@@ -785,10 +794,12 @@ function MessageView({
         </div>
       ) : null}
 
-      {longAnswer ? <AnswerEnd ref={endRef} className={READING_COL} /> : null}
+      {longAnswer ? <AnswerEnd ref={endRef} className={CHAT_COL} /> : null}
 
       {!running && response && !command ? (
-        <div className={cn(metaWide ? META_COL : READING_COL, !metaWide && !compact && META_FOLLOWS_WIDE, 'space-y-1.5')}>
+        // The meta row belongs to the answer and sits in the column, whatever its blocks'
+        // widths (Round 20 D2: one edge; a block has its own ⋯).
+        <div className={cn(CHAT_COL, 'space-y-1.5')}>
           <MetaRow
             response={response}
             steps={steps}
@@ -844,7 +855,7 @@ function MessageView({
       {suggestions ? (
         // ONE row of suggestions in the reading column (SPEC-chat §4.2): the follow-ups,
         // then the zero-result chips behind "Widen the search:".
-        <div className={cn(READING_COL, 'flex flex-wrap items-center gap-x-1 gap-y-1')} data-testid="answer-suggestions">
+        <div className={cn(CHAT_COL, 'flex flex-wrap items-center gap-x-1 gap-y-1')} data-testid="answer-suggestions">
           {shownFollowUps.length ? (
             <FollowUps
               items={shownFollowUps}
@@ -862,7 +873,7 @@ function MessageView({
         </div>
       ) : null}
 
-      {inspected ? (
+      {inspected && !inspectorHost ? (
         <StepInspector
           step={inspected}
           open={inspectOpen}

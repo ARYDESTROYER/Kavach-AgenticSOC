@@ -43,6 +43,13 @@
  *    the top instead of the latest turn; Retry resumes the read. A message more than two
  *    screens away is jumped to (a smooth scroll over turns that have not rendered yet
  *    lands short) and re-aligned while the turns above it render at their real height.
+ *  - Round 20 (CHATUI D2, D8 (d), 6.5): every row sits in the one centred column
+ *    (`CHAT_COL`: the Workspace's 48rem, the embed's 42rem on its start edge), the
+ *    question bubble's right edge on the column's end edge; "Jump to latest" is a 32px
+ *    pill centred on the column, 12px above the dock, and the lane fades over 40px above
+ *    it; a restored conversation stays under the "Restoring conversation" loader
+ *    (`revealing`, the host's reveal gate) until it is scrolled to its end and its blocks
+ *    chunk has settled, at most 1,000ms, so it appears once, in place.
  *  - Older messages (Round 12, `earlier`): a long conversation opens on its newest
  *    messages with a quiet "Show earlier messages" control above the first turn. A page
  *    loaded there goes ABOVE the reader without moving what they are reading: the first
@@ -57,7 +64,8 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { usePrefersReducedMotion } from '@/soc/hooks/usePrefersReducedMotion';
 import type { ChatAssistantItem, ChatEngine, ChatTranscriptItem, ChatUserItem } from '../useChatEngine';
-import { CONTENT_COL, LANE_COL, LANE_EXCHANGE, LANE_GRID, LANE_SUBGRID } from './lane';
+import { LoadingState } from '@/design-system/loading';
+import { CHAT_COL, CONTENT_COL, LANE_EXCHANGE, LANE_GRID, LANE_SUBGRID } from './lane';
 import { Message, type MessageEngine, type MessageReportBinding } from './Message';
 import { answerRecencies } from './StepInspector';
 import { UserTurn } from './UserTurn';
@@ -75,8 +83,8 @@ export const ANCHOR_PEEK_PX = 48;
 export const HIGHLIGHT_MS = 2000;
 
 /**
- * The "Jump to latest" pill zone (Round 13, SPEC-chat T18): the 28 px pill, 8 px below it
- * and 12 px above it, 48 px in all. The lane's bottom padding is this zone WHENEVER the
+ * The "Jump to latest" pill zone (Round 13, SPEC-chat T18; Round 20 6.5): the 32 px pill,
+ * 12 px below it and 4 px above it, 48 px in all. The lane's bottom padding is this zone WHENEVER the
  * transcript has turns, not only while the pill shows: the last line can always scroll
  * fully clear of the pill, and the pill hiding (at 8 px from the end) never changes the
  * scroll height, so the content never snaps back against the reader's scroll. While the
@@ -100,8 +108,10 @@ export const JUMP_ZONE_PADDING = 'pb-12';
  * strings so Tailwind's compiler sees them.
  */
 export const JUMP_MASK = [
-  '[-webkit-mask-image:linear-gradient(to_top,transparent_0,transparent_3rem,#000_3.5rem),linear-gradient(#000,#000),linear-gradient(#000,#000)]',
-  '[mask-image:linear-gradient(to_top,transparent_0,transparent_3rem,#000_3.5rem),linear-gradient(#000,#000),linear-gradient(#000,#000)]',
+  // Round 20 (6.10): the content comes back over 40px (2.5rem) above the pill zone, so
+  // the composer reads as the one floating object without a second shadow.
+  '[-webkit-mask-image:linear-gradient(to_top,transparent_0,transparent_3rem,#000_5.5rem),linear-gradient(#000,#000),linear-gradient(#000,#000)]',
+  '[mask-image:linear-gradient(to_top,transparent_0,transparent_3rem,#000_5.5rem),linear-gradient(#000,#000),linear-gradient(#000,#000)]',
   '[-webkit-mask-size:100%_100%,var(--chat-sbw,0px)_100%,var(--chat-sbw,0px)_100%]',
   '[mask-size:100%_100%,var(--chat-sbw,0px)_100%,var(--chat-sbw,0px)_100%]',
   '[-webkit-mask-position:0_0,0_0,100%_0]',
@@ -121,8 +131,8 @@ export function scrollbarGutter(el: HTMLElement): number {
  * bottom edge, never covers the scrollbar, and wheel or touch over it still scrolls.
  */
 export const JUMP_BAND_GUARD = 'pointer-events-auto sticky bottom-0 z-10 -mt-12 h-12';
-/** Focus scrolled into view clears the masked band (4rem: the band and its fade). */
-export const JUMP_SCROLL_PADDING = 'scroll-pb-16';
+/** Focus scrolled into view clears the masked band (5.5rem: the band and its 40px fade). */
+export const JUMP_SCROLL_PADDING = 'scroll-pb-[5.5rem]';
 
 /** The round "Jump to latest" pill (a solid control; only it takes pointer events). */
 function jumpButton(onClick: () => void) {
@@ -131,7 +141,7 @@ function jumpButton(onClick: () => void) {
       type="button"
       size="sm"
       variant="outline"
-      className="pointer-events-auto h-7 origin-bottom gap-1.5 rounded-full bg-background px-3 text-xs shadow-sm motion-safe:animate-scale-in"
+      className="pointer-events-auto h-8 origin-bottom gap-1.5 rounded-full border-border bg-card px-3 text-xs font-medium shadow-menu motion-safe:animate-scale-in [&_svg]:size-3.5"
       onClick={onClick}
     >
       <ArrowDown aria-hidden />
@@ -364,7 +374,18 @@ export interface TranscriptProps {
   /** Report state for one assistant message (Workspace only). */
   reportFor?: (item: ChatAssistantItem) => MessageReportBinding | null;
   onSavePrompt?: (item: ChatUserItem) => void;
+  /**
+   * Round 20 (D8 (d)): a restored conversation is being revealed. The transcript is laid
+   * out and scrolled to its end beneath the "Restoring conversation" loader, unseen, so it
+   * appears once, in place.
+   */
+  revealing?: boolean;
   className?: string;
+}
+
+/** The loader a restored conversation stays under until it is revealed (D8 (d)). */
+export function RestoringLoader() {
+  return <LoadingState label="Restoring conversation" description="Loading the saved answers and their evidence." layout="panel" />;
 }
 
 function scrollToTop(el: HTMLElement, top: number, smooth: boolean) {
@@ -399,6 +420,7 @@ export function Transcript({
   onFocusComposer,
   reportFor,
   onSavePrompt,
+  revealing = false,
   className,
 }: TranscriptProps) {
   const reduceMotion = usePrefersReducedMotion();
@@ -817,6 +839,8 @@ export function Transcript({
           ref={contentRef}
           className={cn(
             LANE_GRID,
+            // Revealed in one class change, no transition (D8 (d)).
+            revealing && 'invisible',
             compact ? 'gap-y-4 px-1 py-3' : 'gap-y-6 py-6',
             // The bottom padding is the pill zone whether or not the pill shows (T18).
             zonePadded && JUMP_ZONE_PADDING,
@@ -826,14 +850,14 @@ export function Transcript({
             emptyStart && 'min-h-full pb-5',
           )}
         >
-          {header ? <div className={cn(CONTENT_COL, 'space-y-2')}>{header}</div> : null}
+          {header ? <div className={cn(compact ? CONTENT_COL : CHAT_COL, 'space-y-2')}>{header}</div> : null}
           {!replace && hasTurns && earlier && (earlier.remaining > 0 || earlier.loadedAny) ? (
-            <div className={LANE_COL}>
+            <div className={compact ? CONTENT_COL : CHAT_COL}>
               <EarlierMessagesControl earlier={earlier} onLoad={loadEarlier} />
             </div>
           ) : null}
           {replace ? (
-            <div className={CONTENT_COL}>{replace}</div>
+            <div className={compact ? CONTENT_COL : CHAT_COL}>{replace}</div>
           ) : hasTurns ? (
             <div
               role="log"
@@ -860,10 +884,10 @@ export function Transcript({
                     style={anchored && minAnchorHeight ? { minHeight: minAnchorHeight } : undefined}
                   >
                     {exchange.user ? (
-                      // The whole lane: the bubble sits on the lane's RIGHT edge. The compact
+                      // The column (D2): the bubble ends on the column's end edge. The compact
                       // embed keeps everything (its composer too) in one 42rem reading column.
                       <UserTurn
-                        className={compact ? CONTENT_COL : LANE_COL}
+                        className={compact ? CONTENT_COL : CHAT_COL}
                         item={exchange.user}
                         headingId={`${baseId}-u${index}`}
                         compact={compact}
@@ -891,13 +915,24 @@ export function Transcript({
               })}
             </div>
           ) : (
-            <div className={cn(LANE_COL, emptyStart && 'self-end')} data-chat-empty="">
+            <div className={cn(compact ? CONTENT_COL : CHAT_COL, emptyStart && 'self-end')} data-chat-empty="">
               {empty}
             </div>
           )}
         </div>
         {jumpShown ? <div aria-hidden="true" className={JUMP_BAND_GUARD} data-testid="jump-band-guard" /> : null}
       </div>
+      {revealing ? (
+        // The same loader in the same place as while the thread was read (the restore's
+        // `replace`), over the unseen transcript.
+        <div className="pointer-events-none absolute inset-x-0 top-0 [scrollbar-gutter:stable_both-edges]" data-testid="restore-reveal">
+          <div className={cn(LANE_GRID, compact ? 'px-1 py-3' : 'py-6')}>
+            <div className={compact ? CONTENT_COL : CHAT_COL}>
+              <RestoringLoader />
+            </div>
+          </div>
+        </div>
+      ) : null}
       {jumpShown ? (
         // Outside the content: a round pill centred on the lane's bottom edge, over the
         // band the lane's scroll-edge mask has faded out (JUMP_MASK), so it never covers
@@ -910,10 +945,12 @@ export function Transcript({
         <div
           className={cn(
             'pointer-events-none absolute inset-x-0',
-            compact ? 'bottom-0 overflow-hidden px-1 py-1.5 [scrollbar-gutter:stable_both-edges]' : 'bottom-2 flex justify-center',
+            compact ? 'bottom-0 overflow-hidden px-1 py-1.5 [scrollbar-gutter:stable_both-edges]' : 'bottom-3 flex justify-center',
           )}
           data-testid="jump-to-latest-bar"
         >
+          {/* Centred on the column: the embed's 42rem one on its start edge; the
+              Workspace's column is centred, so the lane's centre is the column's. */}
           {compact ? (
             <div className={LANE_GRID}>
               <div className={cn(CONTENT_COL, 'flex justify-center')}>{jumpButton(jumpToLatest)}</div>

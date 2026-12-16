@@ -1,34 +1,33 @@
 /**
- * The conversation lane: "one lane, two edges" (Round 12 SPEC D12, diagnosis/layout.md
- * §3), refined by Round 13 (SPEC-chat §5.1) into ONE reading column inside the lane.
+ * The conversation lane and its one column (Round 20 CHATUI D2, D3; it replaces the
+ * Round 13 left-anchored reading column and its block hang).
  *
- *   gutter │◀──────────── lane L = min(conversation − 2·gutter, cap) ────────────▶│ gutter
- *          │ prose, notices, run log, follow-ups (READING column, ≤ 42rem, LEFT)  │
- *          │ compact blocks (≤ 42rem of text; the frame hangs into the gutter)    │
- *          │ wide blocks (the whole lane; the frame hangs into the gutter)        │
- *          │                                  user bubble (on the RIGHT edge) ▶│
- *          │ meta row (the widest block's edge) · composer (the whole lane)       │
+ *   gutter │◀────────────── data lane L = min(conversation − 2·gutter, cap) ──────────────▶│ gutter
+ *          │              ┌──────────── column C = 48rem, centred ────────────┐          │
+ *          │              │ the process line, prose (≤ 40rem from the edge),  │          │
+ *          │              │ notices, the action row, follow-ups, the composer │          │
+ *          │              │ every block, the question bubble (end edge)       │          │
+ *          │              └────────────────────────────────────────────────────┘          │
+ *          │ a WIDE block breaks out to the whole data lane only when L ≥ C + 8rem          │
+ *
+ * ONE edge: every element of a conversation starts on the column's start edge, and the
+ * bubble, the composer and every block that does not break out end on its end edge.
+ * Text outside a box starts on the edge; a box spans the column and pads its own text.
+ * There is no hang and no text inset.
+ *
+ * The host (ChatWorkspace) sets the variables on the conversation section:
+ *   --chat-col 48rem, --chat-align center, --chat-prose 40rem, --chat-block-ms (the
+ *   margin that centres a column-wide block in the data lane), and, from the measured
+ *   lane width (`wideBreaksOut`), --chat-wide-max / --chat-wide-ms for wide blocks.
+ * Without a host (the Case Manager embed, D20) every variable falls back to today's
+ * geometry: a 42rem column on the lane's start edge, wide blocks the whole lane, prose
+ * the whole column.
  *
  * Three tracks: two side tracks of at least the gutter that share any free space (so the
- * lane is centred once it reaches its cap), and the lane itself, which grows to the cap.
- * The cap is the viewer's width preference (`--chat-lane-max`: Full width 100%, the
- * default, so the lane fills whatever the side menus leave; Comfortable 64rem and Wide
- * 88rem on request) and the gutter is `--chat-gutter` (`clamp(1rem, 2.5cqi, 2.5rem)`
- * of the conversation zone), both set by the host (ChatWorkspace). Without a host
- * (the Case Manager embed) the lane is the whole width with no gutter: the embed brings
- * its own 4 px inset. However wide the lane, the reading column keeps its 42rem measure
- * on the lane's left edge, and answer prose inside it its 38rem prose measure (about 86
- * to 90 characters a line at 15/24, `PROSE_COL`); wide blocks, the composer and the user
- * bubble reach the right edge.
- *
- * A block is COMPACT or WIDE (`data-block-width`, set by AnswerBlocks from the block's
- * type and size, `blocks/layout.ts`): a compact block (a few KPIs, an indicator, a case
- * list, a short table or a categorical chart) stays in the reading column so a label and
- * its value never sit a lane apart; every other block takes the lane.
- *
- * Exchanges and messages repeat the lane tracks (messages subgrid their exchange), so
- * every row of every turn shares the same edges as the composer below (which uses the
- * same grid).
+ * lane is centred once it reaches its cap), and the lane itself, which grows to the cap
+ * (the viewer's width preference, `--chat-lane-max`). Exchanges and messages repeat the
+ * lane tracks (messages subgrid their exchange), so every row of every turn shares the
+ * same edges as the composer below (which uses the same grid).
  */
 
 /** The three tracks (shared by the lane grid and every exchange). */
@@ -51,105 +50,81 @@ export const LANE_SUBGRID = 'col-span-full grid grid-cols-subgrid';
  */
 export const LANE_EXCHANGE = `col-span-full grid ${LANE_TRACKS}`;
 
-/** The whole lane, edge to edge: composer, follow-ups, a meta row under blocks, the user turn. */
+/** The whole data lane, edge to edge (wide blocks, the "Show earlier messages" row). */
 export const LANE_COL = 'col-start-2 col-end-3 min-w-0';
 
-/** The reading column (SPEC-chat §5.1): 42rem, the right edge of compact cards, notices and the run log. */
-export const READING_MEASURE = '42rem';
-
 /**
- * The PROSE measure inside the reading column: 38rem. Inter at 15/24 averages about
- * 6.8 px a character, so a 42rem line held up to 99 characters (measured, 1920 dark),
- * past the §8.3 bound of 92; at 38rem (608 px) a full line holds about 86 to 90, the
- * range §5.1 asks for. Prose is ragged right, so its shorter measure never shows as a
- * second edge; compact cards still end on the reading column's 42rem edge.
+ * The column (D2): `--chat-col` wide, aligned by `--chat-align`. The Workspace sets
+ * 48rem and `center`; the Case Manager embed sets nothing and keeps 42rem on the start
+ * edge (D20). Literal, so Tailwind's compiler sees it.
  */
-export const PROSE_MEASURE = '38rem';
-/** Answer prose (and model-written `markdown` blocks) at the prose measure. Literal for Tailwind. */
-export const PROSE_COL = 'max-w-[38rem]';
-/** The prose measure in px (38rem). */
-export const PROSE_PX = 608;
+export const CHAT_COL =
+  'col-start-2 col-end-3 w-full min-w-0 max-w-[var(--chat-col,42rem)] [justify-self:var(--chat-align,start)]';
+
+/** The Round 13 name of the column, kept for the modules and tests that import it. */
+export const READING_COL = CHAT_COL;
 
 /**
- * The reading column: at most 42rem, on the lane's LEFT edge (never centred), so prose,
- * blocks and the composer share one left edge. Answer prose, notices, the run log, the
- * meta row of an answer without wide blocks, follow-ups and the clarify card use it.
+ * The Case Manager embed's column, byte for byte as before Round 20 (D20): `CaseChat.tsx`
+ * imports it for its chip row and composer, and `CaseChat.width.test.tsx` pins it.
  */
-export const READING_COL = 'col-start-2 col-end-3 min-w-0 w-full max-w-[42rem] justify-self-start';
+export const CONTENT_COL = 'col-start-2 col-end-3 min-w-0 w-full max-w-[42rem] justify-self-start';
+
+/** The Workspace column in rem and px (D2). */
+export const COLUMN_MEASURE = '48rem';
+export const COLUMN_PX = 768;
+/** The Workspace prose measure from the column edge (D2), in rem and px. */
+export const PROSE_MEASURE = '40rem';
+export const PROSE_PX = 640;
+/** The embed's column when no host sets `--chat-col` (D20). */
+export const EMBED_COLUMN_PX = 672;
 
 /**
- * The Round 12 name of the reading column, kept for the hosts that import it (the Case
- * Manager embed keeps its composer and bubble in the same column).
+ * Answer prose (and model-written `markdown` blocks) at the prose measure, from the
+ * column's start edge. Without a host it fills its column (the embed, D20).
  */
-export const CONTENT_COL = READING_COL;
+export const PROSE_COL = 'max-w-[var(--chat-prose,100%)]';
 
 /**
- * The block hang: `[&>*>*]` = the answer-blocks list's children (the block column's only
- * child is the lazy AnswerBlocks root, or its placeholder). A FRAMED card (anything but
- * the bare prose blocks, `markdown` and `callout`, and the answer's shared scope line)
- * hangs into the gutter by its border and padding (1px + BlockCard's 0.75rem `px-3`), so
- * its title, table and chart text start exactly on the prose edge (optical alignment).
+ * The block column (D2, D3, D6): the whole data lane, and each block of the lazy
+ * AnswerBlocks list (`[&>*>*]`) placed in it. A block that is not WIDE (and the shared
+ * scope line) is the column's width, on the column's start edge (`--chat-block-ms`
+ * centres it in the lane where the column is centred). A WIDE block takes
+ * `--chat-wide-max` from `--chat-wide-ms`: the whole data lane where the lane is at least
+ * the column plus 8rem (`wideBreaksOut`), else the column, like any other block. A
+ * model-written `markdown` block is prose: the prose measure from the column edge. No
+ * block hangs into the gutter. Without a host: compact blocks 42rem on the start edge,
+ * wide blocks the whole lane (the embed's geometry, D20).
  *
- * Only from a conversation of 40rem (Round 13, T5): the gutter is then at least 1rem
- * against a 13px hang. Below it (a phone) the cards sit inside the lane, so no frame is
- * ever clipped by the scroll lane's edge. The container is the conversation zone (the
- * host's `@container`). A literal, so Tailwind's compiler sees it.
+ * Selectors are written so no two of them tie on a property: every max-width rule
+ * matches a different attribute value, the markdown rule adds a second attribute (so it
+ * outranks the compact rule it refines), and the wide margin rule outranks the general
+ * one by its attribute. Literals, so Tailwind's compiler sees them.
  */
-export const BLOCK_HANG =
-  '@[40rem]:[&>*>*:not([data-block-type=markdown]):not([data-block-type=callout]):not([data-scope-line])]:-mx-[calc(0.75rem+1px)]';
-
-/**
- * The reading-column cap inside the block column: the bare prose blocks (a model-written
- * `markdown` block is prose, at the 38rem prose measure; a `callout` a note like the
- * message's notices), the shared scope line, and every COMPACT framed block. A compact card's frame is 42rem of text
- * plus its hang on each side once the hang applies, so its text ends exactly on the
- * reading column's right edge. The prose blocks are marked compact too (so an answer of
- * prose alone keeps its meta row in the reading column), so the two compact caps leave
- * `markdown` and `callout` out: Tailwind emits these rules with equal specificity in its
- * own order, and a compact cap that matched a prose block would replace its prose cap
- * (the computed cascade is pinned by `lane-cascade.test.ts`). Literals, so Tailwind's
- * compiler sees them.
- */
-export const BLOCK_PROSE_CAP = [
-  '[&>*>*[data-block-type=markdown]]:max-w-[38rem]',
-  '[&>*>*[data-block-type=callout]]:max-w-[42rem]',
-  '[&>*>*[data-scope-line]]:max-w-[42rem]',
-  '[&>*>*[data-block-width=compact]:not([data-block-type=markdown]):not([data-block-type=callout])]:max-w-[42rem]',
-  '@[40rem]:[&>*>*[data-block-width=compact]:not([data-block-type=markdown]):not([data-block-type=callout])]:max-w-[calc(42rem+1.5rem+2px)]',
+export const BLOCK_PLACEMENT = [
+  '[&>*>*]:[margin-inline-start:var(--chat-block-ms,0px)]',
+  '[&>*>*[data-block-width=compact]]:max-w-[var(--chat-col,42rem)]',
+  '[&>*>*[data-scope-line]]:max-w-[var(--chat-col,42rem)]',
+  '[&>*>*[data-block-width=compact][data-block-type=markdown]]:max-w-[var(--chat-prose,38rem)]',
+  '[&>*>*[data-block-width=wide]]:max-w-[var(--chat-wide-max,100%)]',
+  '[&>*>*[data-block-width=wide]]:[margin-inline-start:var(--chat-wide-ms,var(--chat-block-ms,0px))]',
 ].join(' ');
 
-/** Answer blocks: the whole lane, framed cards hanging into the gutter, compact blocks and prose capped (above). */
-export const WIDE_COL = `${LANE_COL} ${BLOCK_HANG} ${BLOCK_PROSE_CAP}`;
+/** The block column: the data lane, its blocks placed by {@link BLOCK_PLACEMENT}. */
+export const BLOCKS_COL = `col-start-2 col-end-3 w-full min-w-0 ${BLOCK_PLACEMENT}`;
 
-/**
- * The meta row under an answer with a WIDE block: the whole lane, so its actions end on
- * the blocks' right edge (it follows the widest block of its answer, SPEC-chat §5.1).
- * What follows it in the same column (the run log, Sources, the memory line) keeps the
- * reading measure. An answer whose blocks are all compact (or that has none) puts its
- * meta row in the reading column, next to the prose and cards it acts on.
- */
-export const META_COL = `${LANE_COL} [&>*+*]:max-w-[42rem]`;
+/** The Round 13 name of the block column, kept for the tests that import it. */
+export const WIDE_COL = BLOCKS_COL;
 
 /** The lane gutter (the host sets it as `--chat-gutter`). */
 export const LANE_GUTTER = 'clamp(1rem, 2.5cqi, 2.5rem)';
 
-/* Geometry the classes above encode, in px (1rem = 16 px), for tests and measurement. */
-
-/** The conversation width from which framed cards hang into the gutter (`@[40rem]`, T5). */
-export const HANG_FROM_PX = 640;
-/** A framed card's hang: its border plus BlockCard's `px-3` (0.75rem + 1px). */
-export const CARD_HANG_PX = 13;
-/** The reading column (`READING_MEASURE`) in px. */
-export const READING_PX = 672;
+/** A wide block leaves the column only from a lane this much wider than it (8rem, D3). */
+export const BREAKOUT_EXTRA_PX = 128;
 
 /** The lane gutter for a conversation width (`clamp(1rem, 2.5cqi, 2.5rem)`). */
 export function laneGutterPx(conversation: number): number {
   return Math.min(40, Math.max(16, conversation * 0.025));
-}
-
-/** How far a framed card hangs into the gutter at a conversation width (0 below 40rem). */
-export function cardHangPx(conversation: number): number {
-  return conversation >= HANG_FROM_PX ? CARD_HANG_PX : 0;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -167,11 +142,21 @@ export const LANE_WIDTHS: readonly ChatLaneWidth[] = ['comfortable', 'wide', 'fu
  */
 export const DEFAULT_LANE_WIDTH: ChatLaneWidth = 'full';
 
-/** The lane cap per preference (`--chat-lane-max`). Full = the whole conversation. */
+/**
+ * The data lane's cap per preference (`--chat-lane-max`, D3): Comfortable is the column
+ * itself, Wide 72rem, Full width the whole conversation. Text never follows it.
+ */
 export const LANE_MAX: Record<ChatLaneWidth, string> = {
-  comfortable: '64rem',
-  wide: '88rem',
+  comfortable: '48rem',
+  wide: '72rem',
   full: '100%',
+};
+
+/** The caps in px (Full width: no cap). */
+export const LANE_MAX_PX: Record<ChatLaneWidth, number> = {
+  comfortable: 768,
+  wide: 1152,
+  full: Number.POSITIVE_INFINITY,
 };
 
 /** Menu labels and one-line descriptions (sentence case). */
@@ -181,31 +166,63 @@ export const LANE_WIDTH_LABEL: Record<ChatLaneWidth, string> = {
   full: 'Full width',
 };
 
-/** One line each in the Width menu (it is 15rem wide); the default says so. */
+/** One line each in the View group: the choice says how wide data may grow (D3). */
 export const LANE_WIDTH_HINT: Record<ChatLaneWidth, string> = {
-  comfortable: 'Narrower, easier to read',
-  wide: 'Wider, centred',
-  full: 'Fills the space (default)',
+  comfortable: 'Charts and tables stay in the column',
+  wide: 'Charts and tables wider, centred',
+  full: 'Charts and tables fill the space (default)',
 };
 
-/** The narrowest lane cap (Comfortable, 64rem) in px. */
-export const LANE_CHOICE_FROM_PX = 1024;
+/** From this lane width a choice can change anything: the column plus 8rem (56rem). */
+export const LANE_CHOICE_FROM_PX = COLUMN_PX + BREAKOUT_EXTRA_PX;
+
+/** The data lane for a conversation width and a preference (gutters taken off, capped). */
+export function lanePx(conversation: number, width: ChatLaneWidth = DEFAULT_LANE_WIDTH): number {
+  const free = Math.max(0, conversation - 2 * laneGutterPx(conversation));
+  return Math.min(free, LANE_MAX_PX[width]);
+}
 
 /**
- * Whether a width choice changes anything at a conversation width (third re-shoot PW4-9):
- * only when the lane (the conversation less its two gutters) is wider than Comfortable's
- * 64rem cap. Narrower (a phone, a docked rail at 1440), Comfortable, Wide and Full width
- * all give the same lane, so the thread menu leaves its View group out.
+ * Whether a wide block leaves the column (D3, G9): only where the lane is at least the
+ * column plus 8rem, so a block either shares the column's edges or stands out by at
+ * least 4rem a side.
+ */
+export function wideBreaksOut(lane: number, column: number = COLUMN_PX): boolean {
+  return lane >= column + BREAKOUT_EXTRA_PX;
+}
+
+/**
+ * Whether a width choice changes anything at a conversation width: only when the
+ * uncapped lane (the conversation less its two gutters) is at least the column plus 8rem
+ * (56rem, 896 px), where a wide block can break out. Narrower (a phone, a docked rail at
+ * 1440 with the navigation open), the three choices give the same page, so the thread
+ * menu leaves its View group out.
  */
 export function laneWidthChoiceMatters(conversation: number): boolean {
-  return conversation - 2 * laneGutterPx(conversation) > LANE_CHOICE_FROM_PX;
+  return lanePx(conversation, 'full') >= LANE_CHOICE_FROM_PX;
 }
 
 export function isLaneWidth(value: unknown): value is ChatLaneWidth {
   return value === 'comfortable' || value === 'wide' || value === 'full';
 }
 
-/** The CSS variables a host sets on the conversation zone (an `@container`). */
-export function laneVars(width: ChatLaneWidth): Record<string, string> {
-  return { '--chat-gutter': LANE_GUTTER, '--chat-lane-max': LANE_MAX[width] };
+/**
+ * The CSS variables a host sets on the conversation zone (an `@container`): the lane's
+ * gutter and cap, the column, its alignment, the prose measure, the block placement and,
+ * when the measured conversation width is known, whether a wide block breaks out.
+ */
+export function laneVars(width: ChatLaneWidth, conversation?: number): Record<string, string> {
+  const vars: Record<string, string> = {
+    '--chat-gutter': LANE_GUTTER,
+    '--chat-lane-max': LANE_MAX[width],
+    '--chat-col': COLUMN_MEASURE,
+    '--chat-align': 'center',
+    '--chat-prose': PROSE_MEASURE,
+    // Percentages resolve on the block itself, against the data lane it sits in.
+    '--chat-block-ms': `max(0px, calc((100% - ${COLUMN_MEASURE}) / 2))`,
+  };
+  const breaksOut = conversation !== undefined && conversation > 0 && wideBreaksOut(lanePx(conversation, width));
+  vars['--chat-wide-max'] = breaksOut ? '100%' : COLUMN_MEASURE;
+  vars['--chat-wide-ms'] = breaksOut ? '0px' : `max(0px, calc((100% - ${COLUMN_MEASURE}) / 2))`;
+  return vars;
 }

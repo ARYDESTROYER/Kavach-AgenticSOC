@@ -1,6 +1,11 @@
 /**
- * UserTurn — the operator's message: a compact, muted, right-aligned bubble (max
- * 36rem) with a hidden `<h3>` for heading navigation (chat revamp SPEC §10.1a, §10.3).
+ * UserTurn — the operator's message: a compact, muted, right-aligned bubble with a hidden
+ * `<h3>` for heading navigation (chat revamp SPEC §10.1a, §10.3).
+ *
+ * Round 20 (CHATUI D2, 6.5): the bubble is a box in the one column, its right edge on the
+ * column's end edge, at most 80% of the column (88% below a 30rem conversation, a phone),
+ * on `bg-secondary` with 14px corners all round and 15/22 text; no tail corner (the
+ * answer has no avatar to point at). The Case Manager embed keeps its compact bubble.
  *
  * It renders `ChatUserItem.content` — the DISPLAY form with invisible, bidi and
  * control characters already stripped — and never `.prompt` (the exact stored text
@@ -68,8 +73,10 @@ function UserTurnView({ item, headingId, onSavePrompt, compact = false, highligh
       <div
         className={cn(
           // Proportional numerals, as in the answer prose (tabular ones set hyphens wide).
-          'min-w-0 max-w-[min(36rem,100%)] whitespace-pre-wrap break-words rounded-lg bg-muted text-foreground proportional-nums',
-          compact ? 'px-3 py-1.5 text-sm' : 'px-3.5 py-2 text-md leading-relaxed',
+          'min-w-0 whitespace-pre-wrap break-words text-foreground proportional-nums',
+          compact
+            ? 'max-w-[min(36rem,100%)] rounded-lg bg-muted px-3 py-1.5 text-sm'
+            : 'max-w-[88%] rounded-xl bg-secondary px-4 py-2.5 text-md @[30rem]:max-w-[80%]',
           highlighted && 'ring-2 ring-primary/60 ring-offset-2 ring-offset-background',
         )}
         data-highlighted={highlighted || undefined}
