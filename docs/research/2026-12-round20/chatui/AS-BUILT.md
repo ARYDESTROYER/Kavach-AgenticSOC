@@ -238,9 +238,9 @@ limitations, in the words for REL:
   when the list arrives (desktop is exact).
 - The chat's accessibility check does not cover the brief frame drawn before the conversation list
   loads.
-- An entity answer in the Demo shows the Kind column, "Rows shown" and the phone event list, but
-  not the Records by kind panel, until the investigator's log reads return record kinds as a
-  breakdown (LOGS requests 4 and 5).
+- (Resolved at the integration, section 4.) An entity answer in the Demo showed the Kind column,
+  "Rows shown" and the phone event list but not the Records by kind panel until LOGS requests 4
+  and 5 landed; it now shows the panel (Alert 9, Event 3).
 
 ## 4. Record kind and LOGS
 
@@ -272,6 +272,46 @@ over LOGS's contract pinned by the golden fixture. When LOGS lands:
 Until requests 4 and 5 land the Demo's entity answer shows "Rows shown", the Kind column and the
 phone event list but not the Records by kind panel; the panel renders from a categories block, which
 the tests and M10 inject.
+
+**Done at the integration (`r20/int-chat`).** Steps 1 to 3 are in: `record-kind-words.ts` keeps
+only `RECORD_KIND_COLUMN`, `recordKindOfCell` and `isRecordKindDimension` (the dimension fallback
+and the raw-label acceptance are gone, and the run log reads only stored filter values, `any` as
+"All kinds"); every importer reads the words, the type and the dimension from `@/lib/record-kind`;
+`RecordKindCell` draws `RecordKindGlyph` and the chat's own glyph map is deleted. The golden
+fixture now carries "Records", "Matching records", each step's summary and the Records by kind
+block from both `log_stats` and `investigate_entity` (its clock-dependent `trend` left out). The
+seeded Demo's "Investigate all logs from 198.51.100.77" shows Records by kind (Alert 9, Event 3).
+Review X6 (LOGS's words) is done there too: a count over more than one kind reads "records" in
+the step summaries, the series and the Demo prose ("12 records matched the IP", "Records over
+time by role", "leads with 7 records"), and "alerts" or "events" only when every record counted
+is of that kind. The review of the integration (F1, F4) carried the rule to the titles and words
+the first pass left: the period comparison ("Records compared", "Matching records"), the
+severity breakdown (`group_title`: "Records by severity", its count column and sample caption,
+with the severity subjects `alerts` and `records` added to the blocks contract beside `events`
+and `cases`), "Records by outcome" and "Records by category", the `log_stats` step ("Counted log
+records"), the Demo's severity and suspicious-activity titles and the Demo hunt report's advice
+("Review the matching alerts").
+
+**The hunt promptbooks run to their end in the Demo** (review of the integration, F2; HUNT
+SPEC item 29 asked for the first step only). The Demo planner (`engine/demo_chat.py`) reads an
+earlier answer only through its digest, so a later step about "what it found" re-runs the hunt
+earlier in the conversation from its digest arguments and follows its top candidate with
+`investigate_entity` (the account in the most new sign-in pairs, the scanning source when the
+finding matched nothing, the first host that ran a rare process name, found with a count by host
+on the source the analysis read), and says so when the hunt found nothing; the report step
+re-runs the same hunt and wraps it in the sections the step lists (a heading such as "Scope and
+data" now stays whole: "and" separates only the last two headings), with an Outcome, Scope and
+Data gaps paragraph in engine words, instead of a report anchored on the highest-risk open case.
+`tests/test_chat_hunt_promptbooks.py` runs all six promptbooks to their end in the seeded Demo.
+
+**For REL (known limitations wording).** Only `search_logs`, `investigate_entity` and a
+`log_stats` count filtered by kind or grouped by kind learn the kinds they counted, so only
+they can say "alerts" or "events". An unfiltered, ungrouped `log_stats` count (log volume, top
+hosts, severity, a comparison of periods) does not read the kinds and always says "records",
+even on a source whose feeds hold one kind; asking for alerts or event logs by name, or for a
+count by kind, names them. That is safe under R20-D4 (an alert is never called an event), not a
+claim that the kinds were seen to mix. A comparison of periods without a kind filter always
+says "records", since an earlier period's kinds are never read.
 
 ## 5. Measurement
 

@@ -863,25 +863,28 @@ One lookup (**Investigated an entity**) answers with:
   last time it was seen within the window. First seen is given only when every source
   counted every matching event; when a source could only read its newest events, the card
   reads "First seen: not known" instead of a date that is only the oldest event read.
-- **Matched as**: how many events hold it as Source, Destination, Client, Server, Host,
-  User or only in the related fields. One event can hold a value in two roles (a web
+- **Matched as**: how many records hold it as Source, Destination, Client, Server, Host,
+  User or only in the related fields. One record can hold a value in two roles (a web
   request records the client both as Source and as Client), so these counts overlap and
   are not added up.
 - What it touched: the top destination and source addresses, destination ports, hosts,
   users, domains, URL paths, processes and outcomes, without the value itself (Matched
   as counts it; a network leaves out every address inside it). A field the source does
   not record reads "not available in this source", and a field it records that no
-  matching event holds reads "no value in the matching events", never an empty list.
-- **Events over time by role**, a line per role.
+  matching record holds reads "no value in the matching events", never an empty list.
+- **Records over time by role**, a line per role. The run log ("12 records matched the
+  IP") and the answer ("leads with 7 records") count records too; a profile whose records
+  are all of one kind says alerts or events instead.
 - **Records by kind**, when the records hold more than one kind: Alert, Event and
   Undeclared, in that order (see [Alerts, event logs and undeclared
   records](#alerts-event-logs-and-undeclared-records)).
 - **Matching records**: the newest records, with their Kind, Matched as, Source IP, Dest IP, Port, User,
-  Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or
-  the row itself) to open the whole event in a side sheet, read again from its source:
-  every field as a searchable tree, with **Copy JSON** and **Download**. When a source no
-  longer holds the event (a live-tail buffer keeps only its newest events, or the
-  retention removed it), the sheet says so.
+  Host, Rule, Action, Outcome and Message. Select the open button at the end of a row
+  (**Open alert**, **Open event** or **Open record**, with the row's time, by the row's
+  kind), or the row itself, to open the whole record in a side sheet, read again from its
+  source: every field as a searchable tree, with **Copy JSON** and **Download**. When a
+  source no longer holds the record (a live-tail buffer keeps only its newest records, or
+  the retention removed it), the sheet says so.
 - One **Query** block per source that searched for the value: the readable query (KQL),
   and **Query DSL**, the request body the source actually ran, to copy into Kibana Dev
   Tools or your own scripts. **Open in Logs** opens the Logs page on exactly that
@@ -896,12 +899,12 @@ One lookup (**Investigated an entity**) answers with:
 last 30 days and says so.
 
 **What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top
-values and first and last seen cover every matching event in the window. A source that
+values and first and last seen cover every matching record in the window. A source that
 matches the value on its newest events reads "at least" and gives no first seen. The
-**Matching events** table lists the newest 200 at most, so "all logs" means all of them
+**Matching records** table lists the newest 200 at most, so "all logs" means all of them
 counted and the newest shown; **Open in Logs** shows the same filter. When a source could
 only answer in part (it timed out, or capped its count), the figure reads "at least". A
-`search_logs` lookup over a very busy value counts at most 10,000 events quickly and then
+`search_logs` lookup over a very busy value counts at most 10,000 records quickly and then
 tries the exact count within the lookup's own time; when that does not finish, the answer
 says "at least 10,000" and that Investigated an entity counts it exactly.
 
@@ -939,7 +942,13 @@ role its feed declares on the source:
 
 Ask for one kind by naming it: "how many alerts did that address trigger" counts alerts only,
 "show the event logs for that user" reads event logs only, and a question that names neither reads
-every kind and gives each kind's count when more than one appears. The log tools take a
+every kind and gives each kind's count when more than one appears. A count over more than one
+kind says **records** (in the answer, the run log and the block titles, such as "Matching
+records", "Records over time", "Records by severity" and "Records compared"); it says
+**alerts** or **events** only when every record it counts is of that kind. A count that names
+no kind and is not grouped by kind does not learn the kinds it counted, so it says records
+even on a source whose feeds hold one kind; ask for alerts or event logs by name, or for a
+count by kind, to have them named. The log tools take a
 `record_kind` filter (`alert`, `event`, `undeclared` or `any`), and a count by kind
 (**Records by kind**, dimension "Record kind") is exact on a source that can count it in one
 request. A table lists the kind in its **Kind** column, with the same glyph as the Logs page:
@@ -1607,7 +1616,9 @@ an **Elasticsearch (ECS logs)** source beside its five simulators: a week of syn
 events read through the same Elasticsearch connector a real deployment uses, so these
 answers show the real Query DSL. In it, 198.51.100.77 is the address appsrv02's beacons
 went to (Destination), the source of an inbound scan and two web requests (Source,
-Client), and an answer in a DNS lookup (Related only). "Everything about" a value named
+Client), and an answer in a DNS lookup (Related only); its records are alerts and event
+logs, so the answer counts **12 records** and shows **Records by kind** (Alert 9, Event 3).
+"Everything about" a value named
 with its kind ("everything about host dc01") or an IP address keeps the in-depth look
 described above. When cases, rules or periods tie
 for the highest risk, the most or the oldest, as the answer writes the figure, the

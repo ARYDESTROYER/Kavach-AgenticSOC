@@ -82,7 +82,7 @@ from ..agents.chat_tools.cases import (
     RUN_STANDING_WAITING,
 )
 from ..agents.chat_tools.common import console_num, fmt_pct, round_half_up, visible_text
-from ..agents.chat_tools.logs import records_noun
+from ..agents.chat_tools.logs import observation_noun
 from ..agents.chat_tools.taint import REFUSED_TAINT
 from ..constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ..config import CHAT_AGENT_BOUNDS, ChatAgentConfig
@@ -1109,6 +1109,9 @@ class Ask:
     # Round 20 (HUNT SPEC 4.10.4): the library hunt a "Run the hunt hunt-..." question names
     # (a library id the planner matched, never a log value).
     hunt_id: str | None = None
+    # Round 20 (review of the integration, F2): the window of the hunt earlier in the
+    # conversation that a promptbook's later step follows up ("now-7d", from the digest).
+    hunt_window: str | None = None
 
     def slot(self, name: str) -> Any:
         return next((value for key, value in self.starter_slots if key == name), None)
@@ -2868,8 +2871,12 @@ def _report_request(lowered: str, question: str = "") -> tuple[str | None, tuple
     headings: tuple[str, ...] = ()
     match = _SECTIONS_RE.search(question or lowered)
     if match:
-        # Headings keep the analyst's own casing ("IOC", "Next steps").
-        parts = [p.strip(" .") for p in re.split(r",|\band\b", match.group(1)) if p.strip(" .")]
+        # Headings keep the analyst's own casing ("IOC", "Next steps"). Commas separate them;
+        # "and" separates only the last two ("Summary, Findings and Next steps"), so a heading
+        # such as "Scope and data" inside the list stays whole.
+        items = match.group(1).split(",")
+        items[-1:] = re.split(r"\band\b", items[-1])
+        parts = [p.strip(" .") for p in items if p.strip(" .")]
         headings = tuple(_sentence(display_text(p, 60)).rstrip(".") for p in parts[:8])
     return template or "custom", headings
 
@@ -3999,6 +4006,11 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
         hunted = _hunt_ask(q, low, ask)
         if hunted is not None:
             return hunted
+        # Review of the integration (F2): a promptbook's later step, about the hunt earlier in
+        # this conversation (what it found, then its report).
+        followed = _hunt_follow_ask(q, low, view, ask, template)
+        if followed is not None:
+            return followed
     remember = _REMEMBER_RE.match(q)
     if remember and not re.search(r"\?\s*$", q):
         return ask("remember", memory=display_text(remember.group(1).strip(), 500))
@@ -4629,10 +4641,37 @@ def _kinds_said(o: Mapping[str, Any]) -> str:
 
 def _undeclared_noun(o: Mapping[str, Any]) -> str:
     """The noun of an unfiltered log answer: "record" when every record's feed declares no role
-    (never "event", R20-D4), else the long-standing "log event"."""
+    (never "event", R20-D4); since the Round 20 integration (CHATUI review X6) "log event" or
+    "alert" only when every counted record is of that kind, else "log record" (kinds that mix, or
+    kinds counted on part of the records only)."""
     kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
     held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
-    return "record" if held == ["undeclared"] else "log event"
+    if held == ["undeclared"]:
+        return "record"
+    one, _many = _counted_nouns(o)
+    return {"event": "log event", "alert": "alert"}.get(one, "log record")
+
+
+def _log_noun(o: Mapping[str, Any]) -> str:
+    """The singular noun a log lookup counts in: a kind filter's own noun, else
+    :func:`_undeclared_noun` ("log event" only when every record is an event, Round 20 CHATUI
+    review X6)."""
+    return _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+
+
+def _matching_noun(o: Mapping[str, Any]) -> str:
+    """What a log lookup matched, in the plural and without "log": "alerts", "events" or
+    "records" (review of the Round 20 integration, F4: advice beside a count says the same
+    noun as the count)."""
+    return _plural_noun(_log_noun(o)).removeprefix("log ")
+
+
+def _log_title(o: Mapping[str, Any], *, matching: bool = True) -> str:
+    """A log table's title in the noun of what it holds: "Matching log records" when the kinds
+    mix, "Matching log events" only when every record is an event, "Matching alerts" for an alert
+    filter; "Log records" without a filter (Round 20 CHATUI review X6)."""
+    many = _plural_noun(_log_noun(o))
+    return f"Matching {many}" if matching else f"{many[:1].upper()}{many[1:]}"
 
 
 def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, default: int | None) -> list[Call]:
@@ -4946,8 +4985,15 @@ def _is_step_label(label: str) -> bool:
     return _model_step_purpose(label) is not None or bool(_tools_for_label(label))
 
 
+#: Run-log labels a tool wrote before it was renamed, so a step of an older stored answer
+#: is still recognised ("Counted log events" until Round 20, when a count that may span
+#: alerts and event logs became "Counted log records", CHATUI review X6).
+_FORMER_TOOL_LABELS: dict[str, str] = {"counted log events": "log_stats"}
+
+
 def _tools_for_label(label: str) -> tuple[str, ...]:
-    """The chat tools whose run-log label is ``label`` (the registry's own labels)."""
+    """The chat tools whose run-log label is ``label`` (the registry's own labels, and a
+    label a tool wrote before it was renamed)."""
     try:
         from ..agents.chat_tools import recall as recall_tool
         from ..agents.chat_tools.registry import catalogue
@@ -4955,6 +5001,9 @@ def _tools_for_label(label: str) -> tuple[str, ...]:
         return ()
     low = label.strip().lower()
     names = [t.name for t in catalogue() if str(getattr(t, "label", "")).strip().lower() == low]
+    former = _FORMER_TOOL_LABELS.get(low)
+    if former and former not in names:
+        names.append(former)
     if recall_tool.LABEL.lower() == low:
         names.append(recall_tool.NAME)
     return tuple(names)
@@ -6140,7 +6189,76 @@ def _rare_hosts(ask: Ask) -> int:
 
 
 def _hunt_window_args(tool: str, ask: Ask, view: PromptView) -> dict[str, Any]:
-    return _win_args(tool, ask, view, _HUNT_DEFAULT_WINDOW)
+    # A promptbook's later step re-reads the earlier hunt over that hunt's own window.
+    return _win_args(tool, ask, view, ask.hunt_window or _HUNT_DEFAULT_WINDOW)
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (review of the integration, F2): a hunt promptbook's later steps. Step 2 asks
+# about what the hunt earlier in the conversation found ("For each source address it found,
+# ...", "the hosts that ran them"); step 3 asks for the hunt report. The planner reads earlier
+# answers only through the digest (the module rules), so it re-runs the earlier hunt from its
+# digest arguments and follows its top candidate in the logs with ``investigate_entity``; the
+# report re-runs the hunt and wraps its outcome in the sections the question lists.
+# --------------------------------------------------------------------------- #
+#: A question about what the conversation's hunt found.
+_HUNT_FOLLOW_RE = re.compile(
+    r"\b(?:it|the\s+hunt|this\s+hunt|that\s+hunt)\s+found\b|\bthe\s+(?:hunt'?s\s+)?candidates?\b|"
+    r"\bthat\s+ran\s+them\b|\bscanning\s+sources?\b|"
+    r"\bwith\s+the\s+most\s+(?:new\s+sign-in\s+networks?|kinds\s+of\s+attacks?)\b")
+#: A hunt report that names its own subject ("a hunt report on lateral movement") is a new hunt.
+_HUNT_REPORT_SUBJECT_RE = re.compile(r"\bhunt\s+reports?\s+(?:on|about|for|into|of|from)\b")
+_HUNT_ID_RE = re.compile(r"hunt-[a-z0-9][a-z0-9-]{1,46}[a-z0-9]")
+_HUNT_WINDOW_RE = re.compile(r"now-\d{1,4}[mhdw]")
+#: The candidate fields a hunt follow-up can investigate, as ``investigate_entity`` kinds.
+_HUNT_ENTITY_FIELDS = {
+    "source.ip": "ip", "destination.ip": "ip", "client.ip": "ip", "server.ip": "ip", "host.ip": "ip",
+    "related.ip": "ip", "user.name": "user", "host.name": "host", "url.domain": "domain",
+    "destination.domain": "domain", "dns.question.name": "domain", "file.hash.sha256": "hash",
+}
+#: A rare process name the follow-up may put in a filter (anything else is not followed).
+_RARE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+
+def _prior_hunt(view: PromptView) -> PriorCall | None:
+    """The newest hunt earlier in this conversation (its digest call), else None."""
+    return next((c for c in reversed(view.prior_calls) if c.tool in ("run_hunt", "hunt_analyze")), None)
+
+
+def _names_its_own_subject(q: str) -> bool:
+    """A report request that names an indicator or a case is about that, not the earlier hunt."""
+    before = q.split(":", 1)[0]
+    return bool(_IPV4_RE.search(q) or _HASH_RE.search(q) or _URL_RE.search(q) or _case_id(q)
+                or _DOMAIN_RE.search(before))
+
+
+def _hunt_follow_ask(q: str, low: str, view: PromptView, ask: Callable[..., Ask],
+                     template: str | None) -> Ask | None:
+    """A hunt promptbook's later step about the hunt earlier in the conversation, else None:
+    the hunt report (the hunt again, wrapped in the listed sections) or a question about what
+    it found (``hunt_follow``)."""
+    prior = _prior_hunt(view)
+    if prior is None:
+        return None
+    window = prior.arg("window") or ""
+    window = window if _HUNT_WINDOW_RE.fullmatch(window) else None
+    if prior.tool == "run_hunt":
+        hunt_id = (prior.arg("id") or "").strip().lower()
+        if not _HUNT_ID_RE.fullmatch(hunt_id):
+            return None
+        rerun: dict[str, Any] = {"hunt_id": hunt_id}
+        intent = "hunt_run"
+    else:
+        # The planner runs one analysis, the rare process names; another is not followed.
+        if prior.arg("primitive") != "rare" or prior.arg("field") != "process.name":
+            return None
+        rerun = {"field": "process.name"}
+        intent = "hunt_rare"
+    if template == "hunt" and not _HUNT_REPORT_SUBJECT_RE.search(low) and not _names_its_own_subject(q):
+        return ask(intent, hunt_window=window, **rerun)
+    if _HUNT_FOLLOW_RE.search(low):
+        return ask("hunt_follow", hunt_window=window, report=None, headings=(), save=False, **rerun)
+    return None
 
 
 def _hunt_run_calls(view: PromptView, ask: Ask) -> list[Call]:
@@ -6152,6 +6270,114 @@ def _hunt_run_calls(view: PromptView, ask: Ask) -> list[Call]:
 def _hunt_rare_calls(view: PromptView, ask: Ask) -> list[Call]:
     return [Call("hunt_analyze", {"primitive": "rare", "field": ask.field or "process.name",
                                   "max_hosts": _rare_hosts(ask), **_hunt_window_args("hunt_analyze", ask, view)})]
+
+
+@dataclass(frozen=True)
+class _HuntTarget:
+    """The candidate a hunt follow-up investigates: from which query, of which kind, and how
+    many candidates the query found (the target is its top one)."""
+    query: str
+    finding: bool
+    kind: str
+    value: str
+    field: str
+    rows: int
+    candidates: int
+
+
+def _hunt_target(o: Mapping[str, Any]) -> _HuntTarget | None:
+    """The top candidate a ``run_hunt`` outcome holds, for a follow-up: a finding query's
+    first, else a context query's. Candidates are grouped by their first entity field and
+    ranked by how many rows each value has (the account with the most new sign-in networks),
+    then by its events. Log values, read from the observation as data; None when no query
+    found a candidate the entity investigation can take."""
+    queries = [q for q in o.get("queries") or [] if isinstance(q, Mapping)]
+    ordered = ([q for q in queries if q.get("role") == "finding"]
+               + [q for q in queries if q.get("role") != "finding"])
+    for query in ordered:
+        rows = [r for r in query.get("top") or [] if isinstance(r, Mapping)]
+        if not rows or not (_num(query.get("candidates_total")) or 0):
+            continue
+        field_name = next((k for k in rows[0] if isinstance(k, str) and k in _HUNT_ENTITY_FIELDS), None)
+        if field_name is None:
+            continue
+        kind = _HUNT_ENTITY_FIELDS[field_name]
+        groups: dict[str, list[float]] = {}
+        for row in rows:
+            value = row.get(field_name)
+            if isinstance(value, str) and value.strip():
+                groups.setdefault(value.strip(), []).append(_num(row.get("count")) or 0)
+        ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), -sum(kv[1]), kv[0]))
+        for value, counts in ranked:
+            found = _valid_entity(kind, value)
+            if found is not None:
+                return _HuntTarget(query=str(query.get("id") or ""), finding=query.get("role") == "finding",
+                                   kind=found[0], value=value, field=field_name, rows=len(counts),
+                                   candidates=int(_num(query.get("candidates_total")) or len(rows)))
+    return None
+
+
+def _rare_names(o: Mapping[str, Any]) -> list[str]:
+    """The rare process names a ``hunt_analyze`` outcome found that a filter can carry."""
+    names: list[str] = []
+    for row in o.get("candidates") or []:
+        value = row.get("process.name") if isinstance(row, Mapping) else None
+        if isinstance(value, str) and _RARE_NAME_RE.fullmatch(value) and value not in names:
+            names.append(value)
+    return names[:5]
+
+
+def _rare_hosts_call(view: PromptView, ask: Ask) -> Call | None:
+    """The hosts that ran the rare process names: a count by host on the source the
+    analysis read, filtered to those names (the filter grammar reads one named source)."""
+    rare = view.ok("hunt_analyze")
+    if rare is None:
+        return None
+    names = _rare_names(rare.obs)
+    rows = [r for r in rare.obs.get("candidates") or [] if isinstance(r, Mapping)]
+    source = next((r.get("source") for r in rows if isinstance(r.get("source"), str)), None)
+    row = _named_source(view, source) if isinstance(source, str) else None
+    if not names or row is None or not isinstance(row.get("source_id"), str):
+        return None
+    where = "process.name:(" + " OR ".join(f'"{n}"' for n in names) + ")"
+    return Call("log_stats", {"where": where, "source_id": row["source_id"], "group_by": ["host"], "top_n": 5,
+                              **_hunt_window_args("log_stats", ask, view)})
+
+
+def _rare_host_values(view: PromptView) -> list[str]:
+    stats = view.ok("log_stats")
+    top = _dig(stats.obs, "top", "host") if stats is not None else None
+    hosts = [str(t.get("value")) for t in top or [] if isinstance(t, Mapping) and isinstance(t.get("value"), str)]
+    return [h for h in hosts if _valid_entity("host", h) is not None]
+
+
+def _plan_hunt_follow(view: PromptView, ask: Ask, done: int) -> list[Call]:
+    """A promptbook's question about what the earlier hunt found: that hunt again (the
+    planner reads earlier answers only through their digest), then its top candidate in the
+    logs; for the rare process names, the hosts that ran them first, then the first host."""
+    rare = ask.hunt_id is None
+    if done == 0:
+        calls = _hunt_rare_calls(view, ask) if rare else _hunt_run_calls(view, ask)
+        if rare and view.can("source_health"):
+            calls.append(Call("source_health", {}))
+        return calls
+    if rare:
+        if done == 1:
+            call = _rare_hosts_call(view, ask)
+            return [call] if call is not None else []
+        if done == 2:
+            hosts = _rare_host_values(view)
+            return [Call("investigate_entity", {"value": hosts[0], "kind": "host",
+                                                **_hunt_window_args("search_logs", ask, view)})] if hosts else []
+        return []
+    if done == 1:
+        hunt = view.ok("run_hunt")
+        target = _hunt_target(hunt.obs) if hunt is not None else None
+        if target is None:
+            return []
+        return [Call("investigate_entity", {"value": target.value, "kind": target.kind,
+                                            **_hunt_window_args("search_logs", ask, view)})]
+    return []
 
 
 def _plan_case_entity(view: PromptView, ask: Ask, done: int) -> list[Call]:
@@ -7012,6 +7238,7 @@ _PLANS: dict[str, Callable[[PromptView, Ask, int], list[Call]]] = {
         "compare_cases": _plan_compare_cases,
         "case_related": _plan_case_related,
         "mitre": _plan_mitre,
+        "hunt_follow": _plan_hunt_follow,
         **{name: _plan_simple(build) for name, build in _SIMPLE_PLANS.items()},
     }.items()
 }
@@ -7052,6 +7279,8 @@ _INTENT_TOOLS: dict[str, tuple[str, ...]] = {
     # Round 20 (HUNT SPEC 4.10.4).
     "hunt_run": ("run_hunt",), "hunt_rare": ("hunt_analyze",), "hunt_library": ("hunt_library",),
     "daily_review": ("hunt_reports",),
+    # Review of the integration (F2): a promptbook's question about what the hunt found.
+    "hunt_follow": ("investigate_entity",),
 }
 _DATA_INTENTS = frozenset(_INTENT_TOOLS) - {"rerun"}
 #: Intents whose lookups take a window: only they date a period named without its
@@ -7275,6 +7504,15 @@ def _verdict_word(value: Any) -> str:
     return _VERDICT_WORDS.get(text.upper(), text.replace("_", " ").lower())
 
 
+def _counted_nouns(o: Mapping[str, Any]) -> tuple[str, str]:
+    """Round 20 (CHATUI review X6, R20-D4): the singular and plural noun of what a log count
+    holds, as the tool's own blocks name it ("Matching records"): ``alert`` or ``event`` when
+    every counted record is of that kind, else ``record`` (kinds that mix, a feed that declares
+    no role, or kinds not counted: an alert is never counted as an event)."""
+    many = observation_noun(o)
+    return many[:-1], many
+
+
 def _ranked(top: Sequence[Mapping[str, Any]], unit: str = "event") -> str:
     """``top`` (ranked ``{value, count}``) as a sentence fragment that is honest about
     ties: "`a` leads with 6 events, then `b` (5)" or "spread evenly, 1 event each"."""
@@ -7349,7 +7587,8 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         if not total:
             return _no_log_events(o, what)
         scope = f"matching {what}" if what else ""
-    lead = _with_coverage(f"**{_plural(total, 'event')}** {scope + ' ' if scope else ''}{_in(window)}", coverage)
+    one, many = _counted_nouns(o)
+    lead = _with_coverage(f"**{_plural(total, one, many)}** {scope + ' ' if scope else ''}{_in(window)}", coverage)
     levels = _say_severity_levels(o) if fld == "severity" and total else None
     if levels:
         # Round 14 (SPEC §4.7): a severity breakdown reads as named levels with the
@@ -7357,10 +7596,10 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         return f"{lead}; {levels}"
     if not total or not top:
         return lead + "."
-    lead += f"; by {label}, {_ranked(top)}."
+    lead += f"; by {label}, {_ranked(top, one)}."
     other = _num(_dig(o, "other", fld))
     if other:
-        lead += f" {_plural(other, 'more event')} fall outside the top {len(top)}."
+        lead += f" {_plural(other, f'more {one}')} fall outside the top {len(top)}."
     basis = _basis_phrase(o)
     return f"{lead} {basis}".strip()
 
@@ -7377,6 +7616,7 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
     levels = [lv for lv in (sev or {}).get("levels") or [] if isinstance(lv, Mapping)]
     if not levels:
         return None
+    one, many = _counted_nouns(o)
     named = [lv for lv in levels if (_num(lv.get("count")) or 0) > 0]
     busiest = sorted(named, key=lambda lv: -(_num(lv.get("count")) or 0))[:2]
     parts: list[str] = []
@@ -7385,7 +7625,7 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
         rules = [r for r in lv.get("top_rules") or [] if isinstance(r, Mapping)][:2]
         said = [_code(r.get("rule")) for r in rules]
         if index == 0:
-            text = f"**{name}** leads with {_plural(lv.get('count'), 'event')}"
+            text = f"**{name}** leads with {_plural(lv.get('count'), one, many)}"
             if said:
                 text += f", mostly {_join(said)}"
         else:
@@ -7396,11 +7636,11 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
     critical = next((lv for lv in levels if lv.get("level") == "critical"), None)
     tail = ""
     if critical is not None and not (_num(critical.get("count")) or 0):
-        tail = " No Critical events."
+        tail = f" No Critical {many}."
     sample = (sev or {}).get("sample")
     basis = f" The levels count {display_text(sample, 200)}." if isinstance(sample, str) and sample else ""
     if not parts:
-        return f"no event carries a severity.{tail}{basis}".strip()
+        return f"no {one} carries a severity.{tail}{basis}".strip()
     return f"by severity, {'; '.join(parts)}.{tail}{basis}"
 
 
@@ -7416,7 +7656,7 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
     if not total:
         return _no_log_events(o, what)
     matched = f" match {what}" if what else ""
-    noun = _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+    noun = _log_noun(o)
     text = _with_coverage(f"**{_plural(total, noun, _plural_noun(noun))}**{matched} {_in(_window(o))}",
                           coverage) + "."
     text += _kinds_said(o)
@@ -9287,6 +9527,11 @@ def _template_subject(view: PromptView, ask: Ask) -> str:
     if ask.report == "investigation":
         return display_text(case_id, 60)
     if ask.report == "hunt":
+        if ask.intent == "hunt_run" and ask.hunt_id:
+            # A library hunt's report names the hunt by its library id (review of the integration, F2).
+            return display_text(ask.hunt_id, 60)
+        if ask.intent == "hunt_rare":
+            return "rare process names"
         if ask.keyword and ask.topic:
             return display_text(ask.topic, 60)
         return display_text(case_id, 60)
@@ -9335,6 +9580,8 @@ _SECTION_VIEWS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("timeline", "history"), ("timeline",)),
     (("related case", "open work", "cases"), ("case_list",)),
     (("att&ck", "mitre", "technique"), ("mitre",)),
+    # Review of the integration (F2): a hunt report's "Queries run" holds the query blocks.
+    (("quer",), ("query",)),
 )
 _CATCH_ALL_WORDS = ("sighting", "finding", "evidence", "detail")
 
@@ -9359,11 +9606,14 @@ def _report_steps(view: PromptView, ask: Ask) -> list[str]:
         reading = _hunt_reading(view, _pivot_source(view, ask))
         logs = view.ok("search_logs")
         active = bool(logs and _num(logs.obs.get("total")))
-        steps = [reading.advice or ("Review the matching events and the hosts they touch." if active
+        steps = [reading.advice or (f"Review the matching {_matching_noun(logs.obs)} and the hosts they touch."
+                                    if logs is not None and active
                                     else "Keep watching for the indicator; it is quiet in the logs.")]
         if reading.contain:
             steps.append("Block or monitor the indicator under your containment policy.")
         return steps + ["Re-run this hunt at the next shift."]
+    if ask.intent in ("hunt_run", "hunt_rare"):
+        return _hunt_report_steps(view, ask)
     return _figure_steps(view, ask)
 
 
@@ -9448,13 +9698,15 @@ _OPEN_STATUS_WORDS = frozenset({"new", "open", "investigating", "escalated", "on
 
 def _log_figure(o: Mapping[str, Any], verb: str = "") -> str:
     """A log lookup's match count as a Summary clause, honest about its bound:
-    "at least 4 log events matched it in the last 7d", "no log event matched it…"."""
+    "at least 4 log events matched it in the last 7d", "no log event matched it…"; counted in
+    the noun of what matched ("log records" when the kinds mix, Round 20 CHATUI review X6)."""
     total = _num(o.get("total")) or 0
     verb = f" {verb}" if verb else ""
     if not total:
         return f"no log event{verb} {_in(_window(o))}"
     bound = "at least " if _log_total_is_lower_bound(o) else ""
-    return f"{bound}{_plural(total, 'log event')}{verb} {_in(_window(o))}"
+    noun = _log_noun(o)
+    return f"{bound}{_plural(total, noun, _plural_noun(noun))}{verb} {_in(_window(o))}"
 
 
 def _case_figure(o: Mapping[str, Any]) -> str:
@@ -9511,6 +9763,9 @@ def _report_summary(final: Final, view: PromptView, ask: Ask) -> str:
             parts.append(f"{figures[:1].upper()}{figures[1:]}" + (f", {meaning}" if meaning else "") + ".")
         if logs:
             parts.append(_partial_sources(logs.obs))
+    elif ask.intent in ("hunt_run", "hunt_rare"):
+        # Review of the integration (F2): a hunt report states the hunt's outcome and counts.
+        parts.extend(_hunt_report_summary(view, ask))
     elif ask.intent in ("top", "regroup", "brute", "log_count", "logs"):
         result = view.ok("search_logs" if ask.intent == "logs" else "log_stats")
         if result:
@@ -9569,11 +9824,14 @@ def _report_lead(final: Final, view: PromptView) -> list[str]:
 
 
 def _as_report(final: Final, view: PromptView, ask: Ask, *, title: str, subtitle: str | None,
-               summary: str, steps: Sequence[str] = ()) -> Final:
+               summary: str, steps: Sequence[str] = (),
+               texts: Sequence[tuple[tuple[str, ...], str]] = ()) -> Final:
     """Wrap a final's blocks into a report envelope with the requested sections (the
     analyst's headings when the question lists them, else the template's). A blank
     ``subtitle`` is left out: the envelope validator rejects an empty one, and that
-    would lose the whole envelope."""
+    would lose the whole envelope. ``texts`` are engine-worded paragraphs for headings that
+    hold no lookup block (a hunt report's Outcome, Scope and Data gaps), each placed under
+    the first heading whose words it names."""
     template = ask.report if ask.report in _REPORT_TEMPLATES else "custom"
     headings = list(ask.headings) or list(_TEMPLATE_HEADINGS.get(template, _TEMPLATE_HEADINGS["custom"]))
     leaves = [b for b in final.blocks if "ref" in b]
@@ -9599,6 +9857,7 @@ def _as_report(final: Final, view: PromptView, ask: Ask, *, title: str, subtitle
     home = next((h for h in headings if any(w in h.lower() for w in ("summary", "hypothesis"))),
                 headings[0] if headings else None)
     sections: list[dict[str, Any]] = []
+    placed_texts: set[str] = set()
     for heading in headings:
         low = heading.lower()
         items = claimed[heading]
@@ -9607,6 +9866,10 @@ def _as_report(final: Final, view: PromptView, ask: Ask, *, title: str, subtitle
         if any(w in low for w in ("next", "step", "recommend")):
             items.append({"type": "markdown", "text": "\n".join(
                 f"{i}. {step}" for i, step in enumerate(steps or ["Re-run this report at the next handoff."], 1))})
+        for words, text in texts:
+            if text and any(w in low for w in words) and text not in placed_texts:
+                items.append({"type": "markdown", "text": _plain(text, 1100)})
+                placed_texts.add(text)
         if items:
             sections.append({"heading": heading, "items": items})
     rest = [leaf for index, leaf in enumerate(leaves) if index not in placed]
@@ -9720,7 +9983,10 @@ def _final_top(view: PromptView, ask: Ask, intent: str = "top") -> Final | None:
         body.insert(0, f"Re-ran the earlier lookup grouped by {label} (same filters).")
     # One block per figure set: the chart's view switcher already offers the table. A
     # severity breakdown is a table of named levels first (Round 14 SPEC §4.7.3).
-    title = (f"Events by severity ({window.split(' (')[0]})" if fld == "severity"
+    # Round 20 (CHATUI review X6): a severity table names what it counts ("Records by severity"
+    # when the counted kinds mix or are not known), as the tool's own title does.
+    counted = _counted_nouns(stats.obs)[1].capitalize()
+    title = (f"{counted} by severity ({window.split(' (')[0]})" if fld == "severity"
              else f"Top {_plural_noun(label)} ({window.split(' (')[0]})")
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="table" if fld == "severity" else "hbar", title=title),
@@ -9736,7 +10002,7 @@ _SUSPICIOUS_NOTE = ("Each row counts a detection rule's hits, not confirmed thre
 def _final_suspicious(view: PromptView, ask: Ask) -> Final | None:
     """"Any suspicious activity in the last 3 days?" (Round 14): the detection rules
     that fired, as a table whose rows open each rule's sheet over the answer's window,
-    and the events over time. The same shape a live model gives this question; the
+    and the records over time. The same shape a live model gives this question; the
     builders are the rule answer's (``_final_top``)."""
     stats = view.ok("log_stats")
     if stats is None:
@@ -9748,7 +10014,7 @@ def _final_suspicious(view: PromptView, ask: Ask) -> Final | None:
     window = _window(stats.obs).split(" (")[0]
     return Final(body=[_say_log_stats(stats), _SUSPICIOUS_NOTE], blocks=_keep(
         _block(stats, "categories", view="table", title=f"Top detection rules ({window})"),
-        _block(stats, "series", title="Events over time"),
+        _block(stats, "series", title=f"{_counted_nouns(stats.obs)[1].capitalize()} over time"),
     ), follow_ups=_follow_ups(view, "suspicious", charts=True, field="rule"))
 
 
@@ -9773,7 +10039,8 @@ def _final_logs(view: PromptView, ask: Ask) -> Final | None:
     total = _num(logs.obs.get("total")) or 0
     body = [_say_search_logs(logs, subject=_log_subject(ask) or None)]
     named = next((key for key, _value in ask.log_filter if key in ("user", "host")), None)
-    title = "Matching log events" if ask.log_filter else "Log events"
+    # Round 20 (CHATUI review X6): titled in the noun of what the table holds.
+    title = _log_title(logs.obs, matching=bool(ask.log_filter))
     return Final(body=body, blocks=_keep(
         _block(logs, "table", view="table", title=title) if total else None,
     ), follow_ups=_log_follow_ups(view, ask, total, named))
@@ -9790,7 +10057,9 @@ def _final_log_count(view: PromptView, ask: Ask) -> Final | None:
     body = [_say_log_stats(stats, subject=f"matching {subject}" if subject else "") if total
             else _no_log_events(stats.obs, subject)]
     label = _FIELD_LABEL.get(fld, fld)
-    title = f"{'Matching events' if ask.log_filter else 'Events'} by {label} ({_window(stats.obs)})"
+    # Round 20 (CHATUI review X6): "Matching records by host" when the counted kinds mix.
+    _one, many = _counted_nouns(stats.obs)
+    title = f"{f'Matching {many}' if ask.log_filter else many.capitalize()} by {label} ({_window(stats.obs)})"
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title=title) if total else None,
     ), follow_ups=_log_follow_ups(view, ask, total, fld))
@@ -9821,7 +10090,7 @@ def _final_brute(view: PromptView, ask: Ask) -> Final | None:
     if stats:
         top = [t for t in _dig(stats.obs, "top", by) or [] if isinstance(t, Mapping)]
         # A text filter, not a parsed outcome field: say what was matched, not "failed sign-ins".
-        log_part.append("Log events matching the text filter `fail`: " + _say_log_stats(stats, subject=""))
+        log_part.append("Log records matching the text filter `fail`: " + _say_log_stats(stats, subject=""))
         peak = _num(top[0].get("count")) if top else None
         where = "below" if logs_first else "above"
         if peak is not None and peak <= 3:
@@ -9832,7 +10101,8 @@ def _final_brute(view: PromptView, ask: Ask) -> Final | None:
                             "related cases.")
     body = log_part + case_part if logs_first else case_part + log_part
     return Final(body=body, blocks=_keep(
-        _block(stats, "categories", view="hbar", title=f"Events matching 'fail' by {label}"),
+        _block(stats, "categories", view="hbar",
+               title=f"{_counted_nouns(stats.obs)[1].capitalize()} matching 'fail' by {label}" if stats else None),
         _block(cases, "case_list", view="case_list", title="Brute-force cases"),
     ), follow_ups=_follow_ups(view, "brute", charts=True, field=by))
 
@@ -9955,7 +10225,7 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
     blocks = _keep(
         card,
         None if card else _block(lookup, "kpis", view="kpi_group", title="Reputation figures"),
-        _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        _block(logs, "table", view="table", title=_log_title(logs.obs)) if logs and _num(logs.obs.get("total")) else None,
         # The alert count's rules (its last categories block, "Top rules").
         _block(counted, "categories", nth=sum(1 for e in counted.artifacts if e.kind == "categories"),
                view="hbar") if counted and _num(counted.obs.get("total")) else None,
@@ -10038,12 +10308,14 @@ def _hunt_reading(view: PromptView, source_case: Mapping[str, Any] | None = None
     reputation = view.ok("lookup_indicator")
     if sightings:
         alongside = ", alongside the related cases" if cases else ""
+        # Round 20 (review of the integration, F4): the advice names what matched, as its count does.
+        matched = _matching_noun(logs.obs)
         return _HuntReading(
-            text=("It is still active in the logs: review the matching events and check the hosts they touch"
+            text=(f"It is still active in the logs: review the matching {matched} and check the hosts they touch"
                   + (", and read them alongside the related cases" if cases else "") + "."),
             finding="It is still active in the logs" + (", and cases already carry it" if cases else "") + ".",
             meaning="so it is still active",
-            advice=f"Review the matching events and check the hosts they touch{alongside}.")
+            advice=f"Review the matching {matched} and check the hosts they touch{alongside}.")
     if not cases and source_case is None:
         if reputation is None:
             text = ("Nothing in the logs or the case store links it to activity here, and no reputation was "
@@ -10941,7 +11213,9 @@ def _final_legacy(view: PromptView, ask: Ask) -> Final:
     the turn's artifacts in their default views."""
     agg = view.legacy or {}
     rows = _num(agg.get("returned_rows")) or 0
-    body = [f"The log search returned **{_plural(rows, 'event')}**."]
+    # Round 20 (CHATUI review X6): the compatibility mode does not count by kind, so its rows are
+    # records, never called events.
+    body = [f"The log search returned **{_plural(rows, 'record')}**."]
     for key, name in (("top_source_ips", "source IPs"), ("top_hosts", "hosts"), ("top_users", "users"),
                       ("top_rules", "rules")):
         values = [v for v in agg.get(key) or [] if isinstance(v, Mapping)][:3]
@@ -10949,7 +11223,7 @@ def _final_legacy(view: PromptView, ask: Ask) -> Final:
             body.append(f"Top {name}: " + _join([f"{_code(v.get('value'))} ({_count(v.get('count'))})"
                                                  for v in values]) + ".")
     if view.legacy_note:
-        body.append("The requested time window was limited to the range you selected, so events outside it "
+        body.append("The requested time window was limited to the range you selected, so records outside it "
                     "are not counted.")
     return Final(body=body)
 
@@ -12862,7 +13136,7 @@ def _final_deep(view: PromptView, ask: Ask) -> Final | None:
         *[_block(r, "categories", view="hbar") for r in log_results[:3]],
         _block_titled(next((r for r in log_results if (r.obs.get("group_by") or [""])[0] == "severity"), None),
                       "series", view="stacked_bar"),
-        _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        _block(logs, "table", view="table", title=_log_title(logs.obs)) if logs and _num(logs.obs.get("total")) else None,
         _block(cases, "case_list", view="case_list", title="Cases that carry it")
         if cases and _num(cases.obs.get("count")) else None,
         _block(stats, "categories", view="donut", title="Its cases by verdict") if stats and _num(stats.obs.get("total")) else None,
@@ -14040,7 +14314,208 @@ def _final_hunt_rare(view: PromptView, ask: Ask) -> Final | None:
     body.extend(_hunt_sources_said(o))
     blocks = _keep(_block(result, "table", view="table", title="Rare process names"),
                    _block(result, "categories", view="hbar"), *_hunt_query_blocks(result, "hunt_analyze"))
-    return Final(body=body, blocks=blocks, lead=body[:2], follow_ups=_hunt_follow_ups(view, None, window))
+    # A report's lead is the count as a sentence, never a list heading cut from its list
+    # (review of the integration, F2).
+    lead = [body[0].removesuffix(", the rarest first:") + "." if body[0].endswith(", the rarest first:")
+            else body[0]]
+    return Final(body=body, blocks=blocks, lead=lead, follow_ups=_hunt_follow_ups(view, None, window))
+
+
+#: A follow-up that asks whether something succeeded: its answer adds the outcomes.
+_OUTCOME_ASK_RE = re.compile(r"\bsucce(?:ed|eded|eds|ss|ssful)\b|\boutcomes?\b|\bfail(?:ed|ure|ures|s)?\b")
+
+
+def _followed_entity_final(view: PromptView, ask: Ask, kind: str, value: str, lead: str) -> Final:
+    """A hunt follow-up's answer: the lead (what the hunt found and which candidate this
+    follows), the outcomes when the question asks whether it succeeded, then the candidate's
+    entity profile as an entity investigation answers it."""
+    inner = _final_entity_logs(view, replace(ask, entity=(kind, value)))
+    extra: list[str] = []
+    profile = view.ok("investigate_entity")
+    if profile is not None and _OUTCOME_ASK_RE.search(ask.lowered):
+        rows = [t for t in _dig(profile.obs, "top", "outcome") or [] if isinstance(t, Mapping) and t.get("value")]
+        if rows:
+            extra.append("Outcomes: " + _join([f"{_code(t.get('value'))} in {_count(t.get('count'))}"
+                                               for t in rows[:4]]) + ".")
+        else:
+            extra.append("Its records carry no outcome, so whether a later attempt succeeded is not recorded.")
+    if inner is None:
+        return Final(body=[lead, *extra])
+    inner.body = [lead, *extra, *inner.body]
+    inner.lead = [lead, *extra][:2]
+    return inner
+
+
+def _final_hunt_follow(view: PromptView, ask: Ask) -> Final | None:
+    """Review of the integration (F2): a promptbook's question about what the hunt earlier in
+    the conversation found. The hunt read again (the planner reads earlier answers only
+    through their digest), then its top candidate in the logs; a hunt that found nothing says
+    so and follows nothing."""
+    if ask.hunt_id is None:
+        return _final_rare_follow(view, ask)
+    hunt = view.ok("run_hunt")
+    if hunt is None:
+        return None
+    o = hunt.obs
+    hunt_id = o.get("hunt_id") or ask.hunt_id
+    name = display_text(o.get("name"), 120) or display_text(hunt_id, 60)
+    outcome = o.get("outcome") if isinstance(o.get("outcome"), str) else ""
+    word = _HUNT_OUTCOME_WORDS.get(outcome, "inconclusive")
+    window = _window(o)
+    chips = _hunt_follow_ups(view, hunt_id, window)
+    head = f"The hunt **{name}** ({_code(hunt_id)}) {_in(window)}"
+    target = _hunt_target(o)
+    if target is None:
+        body = [f"{head} is **{word}** and found no candidate to follow up, so there is nothing from it to look "
+                "at in the logs. That means nothing matched in these sources, fields and window, never that "
+                "there is no threat."]
+        return Final(body=body, lead=body[:1], follow_ups=chips)
+    subject = f"{_ENTITY_KIND_WORDS.get(target.kind, target.kind)} {_code(target.value)}"
+    # One candidate is named as it; of several, the top one (with how many it appears in).
+    which = (f": {subject}" if target.candidates == 1 else
+             f"; the top one is {subject}" + (f", in {_count(target.rows)} of them" if target.rows > 1 else ""))
+    if target.finding:
+        lead = f"{head} found {_plural(target.candidates, 'candidate')} for its finding {_code(target.query)}{which}"
+    else:
+        findings = [_code(q.get("id")) for q in o.get("queries") or []
+                    if isinstance(q, Mapping) and q.get("role") == "finding"]
+        lead = (f"{head} is **{word}**: no candidate matched its finding {_join(findings) or 'queries'}. Its "
+                f"context query {_code(target.query)} found {_plural(target.candidates, 'candidate')}{which}")
+    lead += ". What the logs hold for it follows"
+    if target.candidates > target.rows:
+        lead += "; ask about any other candidate by name to follow it too"
+    final = _followed_entity_final(view, ask, target.kind, target.value, lead + ".")
+    final.follow_ups = chips + [c for c in final.follow_ups if c not in chips]
+    return final
+
+
+def _final_rare_follow(view: PromptView, ask: Ask) -> Final | None:
+    """What the hosts that ran the rare process names did: the names, the hosts that ran
+    them (a count by host on the source the analysis read), then the first host's profile."""
+    rare = view.ok("hunt_analyze")
+    if rare is None:
+        return None
+    o = rare.obs
+    window = _window(o)
+    names = _rare_names(o)
+    hosts_limit = _num(rare.input.get("max_hosts")) or _rare_hosts(ask)
+    chips = _hunt_follow_ups(view, None, window)
+    if not names:
+        body = [f"No process name ran on at most {_plural(hosts_limit, 'host')} {_in(window)}, so there is no host "
+                "to follow up. That means nothing matched in these sources, fields and window, never that there "
+                "is no threat."]
+        return Final(body=body, lead=body[:1], follow_ups=chips)
+    said = _join([_code(n) for n in names])
+    hosts = _rare_host_values(view)
+    if not hosts:
+        body = [f"The rare process names {said} {_in(window)} ran on hosts the logs did not name, so there is no "
+                "host to follow up."]
+        return Final(body=body, lead=body[:1], follow_ups=chips)
+    lead = (f"The rare process names {said} ran on {_plural(len(hosts), 'host')} {_in(window)}: "
+            f"{_join([_code(h) for h in hosts[:4]])}. What the logs hold for {_code(hosts[0])} follows")
+    if len(hosts) > 1:
+        lead += "; ask about the other hosts by name to follow them too"
+    final = _followed_entity_final(view, ask, "host", hosts[0], lead + ".")
+    final.follow_ups = chips + [c for c in final.follow_ups if c not in chips]
+    return final
+
+
+def _hunt_report_summary(view: PromptView, ask: Ask) -> list[str]:
+    """A hunt report's Summary (review of the integration, F2): the hunt's outcome and its
+    candidate counts, in engine words and numbers (the hunt id is a library id); never a
+    candidate value."""
+    if ask.intent == "hunt_run":
+        result = view.ok("run_hunt")
+        if result is None:
+            return []
+        o = result.obs
+        word = _HUNT_OUTCOME_WORDS.get(o.get("outcome") if isinstance(o.get("outcome"), str) else "",
+                                       "inconclusive")
+        queries = [q for q in o.get("queries") or [] if isinstance(q, Mapping)]
+        found = sum(int(_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") == "finding")
+        context = sum(int(_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") != "finding")
+        hunt_id = display_text(o.get("hunt_id") or ask.hunt_id, 60)
+        text = (f"The hunt {hunt_id} {_in(_window(o))} is {word}, with {_plural(found, 'finding candidate')}"
+                + (f" and {_plural(context, 'context candidate')}" if context else "") + ".")
+        return [text]
+    result = view.ok("hunt_analyze")
+    if result is None:
+        return []
+    o = result.obs
+    hosts = _num(result.input.get("max_hosts")) or _rare_hosts(ask)
+    total = int(_num(o.get("candidates_total")) or 0)
+    bound = "at least " if o.get("basis") == "at_least" and total else ""
+    text = f"{bound}{_plural(total, 'process name')} ran on at most {_plural(hosts, 'host')} {_in(_window(o))}."
+    return [text[:1].upper() + text[1:]]
+
+
+def _hunt_report_steps(view: PromptView, ask: Ask) -> list[str]:
+    """A hunt report's next steps, from its outcome (engine words only)."""
+    if ask.intent == "hunt_rare":
+        return ["Investigate the hosts that ran the rare process names, and whether each name is expected there.",
+                "Re-run this analysis at the next shift."]
+    result = view.ok("run_hunt")
+    outcome = result.obs.get("outcome") if result is not None else None
+    if outcome == "validated":
+        return ["Investigate the top finding candidates in the logs and the cases that carry them.",
+                "Decide for each candidate whether it is expected, and open a case for any that is not.",
+                "Re-run this hunt at the next shift."]
+    return ["Check the data gaps and the sources the hunt could not read before taking no match as no threat.",
+            "Re-run this hunt at the next shift."]
+
+
+#: A hunt outcome as a report's Outcome section says it (engine words).
+_HUNT_OUTCOME_TEXTS = {
+    "validated": "Validated: a finding query matched what the hypothesis describes.",
+    "invalidated": "Not validated: nothing matched in these sources, fields and window, which is not the same as "
+                   "no threat.",
+    "inconclusive": "Inconclusive: part of the hunt could not be read, so it neither confirms nor rules out the "
+                    "hypothesis.",
+    "failed_no_data": "Not run for lack of data: the sources do not hold the fields this hunt needs.",
+}
+
+
+def _hunt_report_texts(view: PromptView, ask: Ask) -> list[tuple[tuple[str, ...], str]]:
+    """The text a hunt report's Outcome, Scope and Data gaps sections hold, by the heading
+    words that claim it: engine words and counts only (no source name, no log value)."""
+    if ask.intent not in ("hunt_run", "hunt_rare"):
+        return []
+    result = view.ok("run_hunt" if ask.intent == "hunt_run" else "hunt_analyze")
+    if result is None:
+        return []
+    o = result.obs
+    sources = [src for src in o.get("sources") or [] if isinstance(src, Mapping)]
+    read = sum(1 for src in sources if src.get("status") == "ok")
+    scope = f"It read {_count(read)} of {_plural(len(sources), 'source')} {_in(_window(o))}." if sources else ""
+    kinds = _plain(o.get("record_kinds_sentence"), 300)
+    if kinds:
+        scope = f"{scope} {kinds if kinds.endswith('.') else kinds + '.'}".strip()
+    gaps = [g for g in o.get("data_gaps") or [] if isinstance(g, Mapping)]
+    gap_text = (f"{_plural(len(gaps), 'data gap')}: a source lacks fields this hunt needs; the answer names them."
+                if gaps else "No data gap: every source read holds the fields this hunt needs.")
+    texts: list[tuple[tuple[str, ...], str]] = []
+    if ask.intent == "hunt_run":
+        outcome = o.get("outcome") if isinstance(o.get("outcome"), str) else ""
+        texts.append((("outcome",), _HUNT_OUTCOME_TEXTS.get(outcome, _HUNT_OUTCOME_TEXTS["inconclusive"])))
+        queries = [q for q in o.get("queries") or [] if isinstance(q, Mapping)]
+        if not any((_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") == "finding"):
+            # A Findings heading the analyst asked for says what was found, also when nothing was.
+            context = any((_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") != "finding")
+            texts.append((("finding",), "No candidate matched a finding query"
+                          + ("; the table lists the context the hunt found." if context else ".")))
+    else:
+        total = int(_num(o.get("candidates_total")) or 0)
+        texts.append((("outcome",), f"{_plural(total, 'candidate')}: a rare process name is something to look at, "
+                                    "not a finding." if total else
+                                    "No candidate: nothing matched in these sources, fields and window, which is "
+                                    "not the same as no threat."))
+        unread = len(sources) - read
+        gap_text = (f"{_plural(unread, 'source')} could not be read for this analysis." if unread
+                    else "No data gap: every source was read.")
+    if scope:
+        texts.append((("scope",), scope))
+    texts.append((("gap",), gap_text))
+    return texts
 
 
 def _final_case_entity(view: PromptView, ask: Ask) -> Final | None:
@@ -14067,7 +14542,8 @@ def _final_case_entity(view: PromptView, ask: Ask) -> Final | None:
         body.append(_say_entity_cases(others, "it", exclude=case.get("case_id")))
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title="The entity's log activity"),
-        _block(stats, "series", view="line", title="Its events over time"),
+        _block(stats, "series", view="line",
+               title=f"Its {_counted_nouns(stats.obs)[1]} over time" if stats is not None else None),
         _block(others, "case_list", view="case_list", title="Cases on the entity"),
     ))
 
@@ -14539,7 +15015,7 @@ _INTENT_TITLES: dict[str, str] = {
     "entity_logs": "Entity log investigation", "entity_touch": "What an entity touched",
     # Round 20 (HUNT SPEC 4.10.4).
     "hunt_run": "Hypothesis hunt", "hunt_rare": "Rare process names", "hunt_library": "Hunt library",
-    "daily_review": "Daily event review",
+    "daily_review": "Daily event review", "hunt_follow": "Hunt follow-up",
 }
 #: The intents only an earlier answer leads to (a re-run, a view change, a step of an
 #: earlier answer) or no question at all: they never title a conversation.
@@ -14637,7 +15113,7 @@ _WINDOWED_INTENTS = frozenset({
     "posture", "noise", "cost", "brute", "tp", "logs", "log_count", "top", "metric", "rate", "trend",
     "breakdown", "regroup_cases", "cases", "summary", "deep", "hunt", "entity_cases", "audit", "verdict_cases",
     "source_cases", "new_since", "these_open", "top_group_cases", "source_events", "regroup",
-    "entity_logs", "entity_touch", "hunt_run", "hunt_rare",
+    "entity_logs", "entity_touch", "hunt_run", "hunt_rare", "hunt_follow",
 })
 
 
@@ -14991,14 +15467,16 @@ def _final_top_entity(view: PromptView, ask: Ask) -> Final | None:
     # the search of this turn has the exact count, so that one is stated as exact.
     merged = bool(ranking.obs.get("top_values_are_lower_bounds"))
     exact_logs = logs is not None and not _log_total_is_lower_bound(logs.obs)
+    # Round 20 (CHATUI review X6): counted in the noun of what the ranking counted.
+    one, many = _counted_nouns(ranking.obs)
     shown = "" if not count or (merged and exact_logs) else (
-        f", with {'at least ' if merged else ''}{_plural(count, 'event')} {_in(_window(ranking.obs))}")
+        f", with {'at least ' if merged else ''}{_plural(count, one, many)} {_in(_window(ranking.obs))}")
     # Values with the same count share the top: all are named, and the answer says it
     # follows the first listed (PB5).
     tied = [str(r.get("value")) for r in rows if isinstance(r, Mapping) and isinstance(r.get("value"), str)
             and r.get("value") != value and count is not None and _num(r.get("count")) == count]
     if tied:
-        each = "" if not shown else shown.replace(_plural(count, "event"), _plural(count, "event") + " each", 1)
+        each = "" if not shown else shown.replace(_plural(count, one, many), _plural(count, one, many) + " each", 1)
         lead = (f"{_code(value)} and {_peers([_code(t) for t in tied])} share the top of that answer{each}; this "
                 f"answer follows {_code(value)}, listed first.")
     else:
@@ -15014,7 +15492,7 @@ def _final_top_entity(view: PromptView, ask: Ask) -> Final | None:
     return Final(body=body, blocks=_keep(
         _block(cases, "case_list", view="case_list", title=f"Cases on the {noun}")
         if cases is not None and _num(cases.obs.get("count")) else None,
-        _block(logs, "table", view="table", title="Matching log events")
+        _block(logs, "table", view="table", title=_log_title(logs.obs))
         if logs is not None and _num(logs.obs.get("total")) else None,
     ))
 
@@ -15037,7 +15515,7 @@ def _final_entity_more(view: PromptView, ask: Ask) -> Final | None:
         body.append(_say_entity_cases(cases, phrase, exclude=own))
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title="Its log activity") if stats is not None else None,
-        _block(logs, "table", view="table", title="Matching log events")
+        _block(logs, "table", view="table", title=_log_title(logs.obs))
         if logs is not None and _num(logs.obs.get("total")) else None,
         _block(cases, "case_list", view="case_list",
                title="Cases on it, with this one" if own and any(c.get("case_id") == own for c in listed)
@@ -15185,7 +15663,7 @@ def _final_source_events(view: PromptView, ask: Ask) -> Final | None:
         health = view.ok("source_health")
         names = [_code(display_text(r.get("name"), 80)) for r in (health.obs.get("sources") if health else None) or []
                  if isinstance(r, Mapping) and r.get("name")]
-        body = [f"No log source named {_code(name)} is configured, so there are no events to show."]
+        body = [f"No log source named {_code(name)} is configured, so there are no records to show."]
         if names:
             body.append(f"Configured sources: {_peers(names, limit=5)}.")
         return Final(body=body)
@@ -15195,10 +15673,14 @@ def _final_source_events(view: PromptView, ask: Ask) -> Final | None:
     health_line = ([f"{shown} is {_join(state)}."] if state else []) + (
         [f"The last poll of {shown} failed."] if row.get("last_poll_failed") else [])
     if logs is None:
-        return Final(body=[*health_line, f"The events of {shown} could not be read."])
-    return Final(body=[*health_line, f"Recent events from {shown}: " + _say_search_logs(logs)], blocks=_keep(
-        _block(logs, "table", view="table", title="Recent events") if _num(logs.obs.get("total")) else None,
-        _block(logs, "series", view="bar", title="Events over time") if _num(logs.obs.get("total")) else None,
+        return Final(body=[*health_line, f"The records of {shown} could not be read."])
+    # Round 20 (CHATUI review X6): a source's newest records are alerts, events or both.
+    many = _plural_noun(_log_noun(logs.obs))
+    bare = many.removeprefix("log ")
+    return Final(body=[*health_line, f"Recent {bare} from {shown}: " + _say_search_logs(logs)], blocks=_keep(
+        _block(logs, "table", view="table", title=f"Recent {bare}") if _num(logs.obs.get("total")) else None,
+        _block(logs, "series", view="bar", title=f"{bare.capitalize()} over time")
+        if _num(logs.obs.get("total")) else None,
     ))
 
 
@@ -15230,9 +15712,10 @@ def _entity_subject(kind: str, value: str) -> str:
     return f"the {_ENTITY_KIND_WORDS.get(kind, kind)} {_code(value)}"
 
 
-def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: str) -> list[str]:
+def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: str, unit: str = "event") -> list[str]:
     """One phrase per counterpart field with values ("Hosts: `appsrv02` leads with 7
-    events, then `web-portal` (2)"); the entity itself is left out of its own list."""
+    records, then `web-portal` (2)"), counted in ``unit`` (the profile's own noun, Round 20
+    CHATUI review X6); the entity itself is left out of its own list."""
     parts: list[str] = []
     for fld in fields:
         rows = [t for t in top.get(fld) or [] if isinstance(t, Mapping)
@@ -15240,7 +15723,7 @@ def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: s
         if not rows:
             continue
         _one, many = _ENTITY_GROUP_WORDS.get(fld, (fld, fld))
-        parts.append(f"{many[:1].upper()}{many[1:]}: {_ranked(rows[:4])}")
+        parts.append(f"{many[:1].upper()}{many[1:]}: {_ranked(rows[:4], unit)}")
     return parts
 
 
@@ -15264,18 +15747,22 @@ def _entity_profile_lines(o: Mapping[str, Any], kind: str, value: str) -> list[s
     few sentences, for an answer that reads it beside other lookups."""
     total = _num(o.get("total")) or 0
     subject = _entity_subject(kind, value)
+    # Round 20 (CHATUI review X6): counted in the profile's own noun, "records" when the kinds mix.
+    many = observation_noun(o)
+    one = many[:-1]
     if not total:
-        return [f"No log event holds {subject} {_in(_window(o))}."]
-    count = f"at least {_plural(total, 'event')}" if o.get("total_is_lower_bound") else _plural(total, "event")
+        return [f"No log {one} holds {subject} {_in(_window(o))}."]
+    count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
+             else _plural(total, one, many))
     lines = [f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(_window(o))}."]
     roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
     if roles:
         said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
-        lines.append(f"It appears as {_join(said)} (one event can hold it in more than one role, so these "
+        lines.append(f"It appears as {_join(said)} (one {one} can hold it in more than one role, so these "
                      "counts overlap).")
     top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
     fields = ("host", "dest_ip", "src_ip_any", "dest_port", "user", "domain", "process")
-    touched = _entity_top_sentence(top, fields, value)
+    touched = _entity_top_sentence(top, fields, value, one)
     if touched:
         lines.append(". ".join(touched[:3]) + ".")
     return lines
@@ -15295,8 +15782,13 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
     widened = o.get("widened")
     noun = _ENTITY_KIND_WORDS.get(kind, kind)
     body: list[str] = []
+    # Round 20 (CHATUI D18/Q9, review X6, R20-D4): counted in the noun of what the profile holds:
+    # events or alerts when every record is of that kind, else records (kinds that mix, or records
+    # whose feed declares no role).
+    many = observation_noun(o)
+    one = many[:-1]
     if not total:
-        text = f"No log event holds {subject} {_in(window)}"
+        text = f"No log {one} holds {subject} {_in(window)}"
         if isinstance(widened, str) and widened:
             text += " (nothing matched in the last 7 days, so the search widened once to the last 30 days)"
         body.append(text + ".")
@@ -15306,12 +15798,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
             body.append("Some sources have none of the fields this kind of value is searched in, so they could "
                         "not hold it.")
         return Final(body=body, blocks=_keep(*(_block(result, "query", nth=n) for n in range(1, 4))))
-    # Round 20 (CHATUI D18/Q9, R20-D4): counted in the noun of what the profile holds: events,
-    # alerts, or records when the kinds mix or include records whose feed declares no role.
     kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
-    many = records_noun(o.get("record_kind") if isinstance(o.get("record_kind"), str) else None,
-                        [k for k, v in kinds.items() if _num(v)])
-    one = many[:-1]
     count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
              else _plural(total, one, many))
     lead = f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(window)}"
@@ -15329,7 +15816,7 @@ def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
     top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
     fields = (("dest_ip", "src_ip_any", "dest_port", "host", "user", "domain", "process") if kind == "ip" else
               ("host", "user", "src_ip_any", "dest_ip", "dest_port", "process", "domain"))
-    touched = _entity_top_sentence(top, fields, value)
+    touched = _entity_top_sentence(top, fields, value, one)
     if touched:
         body.append(". ".join(touched[:4]) + ".")
     related = o.get("related_cases") if isinstance(o.get("related_cases"), Mapping) else {}
@@ -15393,8 +15880,9 @@ def _final_entity_touch(view: PromptView, ask: Ask) -> Final | None:
         return Final(body=[_no_log_events(o, f"holding {subject}")])
     groups = [g for g in o.get("group_by") or [] if isinstance(g, str)]
     top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
-    parts = _entity_top_sentence(top, groups, value)
-    lead = f"Across **{_plural(total, 'event')}** holding {subject} {_in(_window(o))}"
+    one, many = _counted_nouns(o)
+    parts = _entity_top_sentence(top, groups, value, one)
+    lead = f"Across **{_plural(total, one, many)}** holding {subject} {_in(_window(o))}"
     body = [lead + (": " + ". ".join(parts) + "." if parts else ", no other value was recorded in those fields.")]
     unavailable = o.get("not_available") if isinstance(o.get("not_available"), Mapping) else {}
     missing = [_ENTITY_GROUP_WORDS.get(g, (g, g))[1] for g in groups if g in unavailable]
@@ -15436,6 +15924,7 @@ _FINALS: dict[str, Callable[[PromptView, Ask], Final | None]] = {
     # Round 18 (LOGQ SPEC §9).
     "entity_logs": _final_entity_logs, "entity_touch": _final_entity_touch,
     "hunt_run": _final_hunt_run, "hunt_rare": _final_hunt_rare, "hunt_library": _final_hunt_library,
+    "hunt_follow": _final_hunt_follow,
     "daily_review": _final_daily_review,
 }
 _FINALS["case"] = _final_starter_case
@@ -15693,7 +16182,8 @@ def _compose_final(view: PromptView, ask: Ask) -> Final:
         final = _as_report(
             final, view, ask, title=_report_title(view, ask),
             subtitle=_report_window(view, ask),
-            summary=_report_summary(final, view, ask), steps=_report_steps(view, ask))
+            summary=_report_summary(final, view, ask), steps=_report_steps(view, ask),
+            texts=_hunt_report_texts(view, ask))
     if not generic:
         lead, advice = _missing_lead(view, ask) if ask.intent in _DATA_INTENTS else ("", "")
         primary = (_INTENT_TOOLS.get(ask.intent) or ("",))[0]

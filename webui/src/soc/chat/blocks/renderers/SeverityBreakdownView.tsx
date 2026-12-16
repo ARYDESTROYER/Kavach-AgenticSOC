@@ -7,7 +7,8 @@
  *   included. A level's label names the raw source values it holds ("High (73, 8)"), with
  *   a help tip naming each source's own scale; its badge sits on an opaque chip so it keeps
  *   its contrast on an opened (tinted) row.
- * - Columns: Severity, Events (or Cases), Share (one decimal), Trend (a sparkline over the
+ * - Columns: Severity, the count (Alerts, Events, Records or Cases, by subject), Share (one
+ *   decimal), Trend (a sparkline over the
  *   window) and Top rules: up to three rule names that open the rule sheet, with counts,
  *   then "+7 more rules". "Split by Source" (the card's header control, shown only when the
  *   server returned more than one split) swaps that column to the top sources; "None"
@@ -50,7 +51,7 @@ import { severityLabel } from '@/soc/components/semantic-labels';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 
 import { RefIconLink, RefLink } from '../context';
-import { levelRawText, levelScaleText, sampleSentence, shareText, subjectNoun } from '../labels';
+import { levelRawText, levelScaleText, sampleSentence, shareText, subjectHeading, subjectNoun } from '../labels';
 import { AnswerRuleLink } from '../rule-drill';
 import type {
   InternalRef,
@@ -444,7 +445,7 @@ function LevelsTable({
 }) {
   const [open, setOpen] = React.useState<SeverityKey | null>(null);
   const rawId = React.useId().replace(/[^A-Za-z0-9_-]/g, '');
-  const noun = severity.subject === 'cases' ? 'Cases' : 'Events';
+  const noun = subjectHeading(severity.subject);
   const hasTrend = severity.levels.some((l) => l.trend && l.trend.length > 0);
   const top = split !== 'none';
   const listing: SeverityContentSplit = split === 'source' ? 'source' : 'rule';
@@ -714,7 +715,7 @@ export interface SeverityBreakdownViewProps {
 /** The footnote: how levels are named, what a share is of, and any sampling the caption does not state. */
 export function severityFootnote(severity: SeverityBreakdown, caption: string | undefined): string {
   const parts: string[] = [];
-  if (severity.subject === 'events') {
+  if (severity.subject !== 'cases') {
     const raws = severity.levels.some((l) => l.raw_values.length > 0);
     parts.push(raws ? "Levels use each source's own scale; the raw value is in brackets." : "Levels use each source's own scale.");
   }

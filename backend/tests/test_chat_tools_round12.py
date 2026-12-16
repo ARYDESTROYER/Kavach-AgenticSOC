@@ -455,7 +455,9 @@ async def test_log_stats_compare_returns_computed_changes() -> None:
     assert events["periods"] == list(reversed(_whole_days(30)))
     assert events["rows"][0]["values"] == [5, 5]
     assert events["rows"][0]["change"] == 0 and events["rows"][0]["small_sample"] is True
-    total = _artifact(out, "comparison", "Events compared")
+    # Round 20 (CHATUI review X6): the periods' kinds are not known, so they compare records.
+    total = _artifact(out, "comparison", "Records compared")
+    assert total.data["rows"][0]["label"] == "Matching records"
     assert _blocks(total)[0]["type"] == "kpi_group"                    # a total compares as a tile
     values = _artifact(out, "comparison", "Top values compared")
     assert values.untrusted_labels is True

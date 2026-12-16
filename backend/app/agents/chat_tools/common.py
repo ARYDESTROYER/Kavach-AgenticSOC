@@ -1080,7 +1080,7 @@ def _ranked(counter: dict[str, int] | None) -> list[tuple[str, int]]:
 
 
 def severity_categories(
-    levels: dict[str, SeverityLevelCounts], *, subject: Literal["events", "cases"],
+    levels: dict[str, SeverityLevelCounts], *, subject: Literal["events", "alerts", "records", "cases"],
     level_drill: Any = None, rule_drill_of: Any = None, source_drill_of: Any = None,
     source_label_of: Any = None,
     sample: dict[str, Any] | None = None, basis_caption: str | None = None,
@@ -1094,7 +1094,10 @@ def severity_categories(
     the RAW value and is ``None`` when the value cannot be carried exactly:
     ``level_drill(level)``, ``rule_drill_of(rule)`` and ``source_drill_of(level, source)``.
     ``source_label_of(source)`` names a source key for display (keys are then ids, so
-    two sources that share a name never merge into one row); the key itself by default."""
+    two sources that share a name never merge into one row); the key itself by default.
+    ``subject`` names what the levels count: ``cases``, or log records as ``alerts`` or
+    ``events`` when every one is of that kind and ``records`` otherwise (Round 20, CHATUI
+    review X6)."""
     counts = [int((levels.get(level) or SeverityLevelCounts()).count) for level in SEVERITY_LEVELS]
     shares = shares_one_decimal(counts)
     out_levels: list[dict[str, Any]] = []

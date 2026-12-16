@@ -11,7 +11,8 @@
  */
 import { cn } from '@/lib/cn';
 import { ExplainTrigger } from '@/design-system/explain';
-import { RECORD_KINDS, isRecordKindDimension, recordKindOf, recordKindWord, type RecordKind } from '../../record-kind-words';
+import { RECORD_KINDS, recordKindWord, type RecordKind } from '@/lib/record-kind';
+import { isRecordKindDimension, recordKindOfCell } from '../../record-kind-words';
 import { kindShareExplanation } from '../explain-figures';
 import { RecordKindCell } from '../renderers/RecordKind';
 import type { ChartBlock } from '../schema';
@@ -43,7 +44,7 @@ export function kindShareOf(block: ChartBlock): Array<{ kind: RecordKind; count:
   if (block.x.kind !== 'category' || !isRecordKindDimension(block.x.label) || block.series.length !== 1) return null;
   const counts = new Map<RecordKind, number>();
   for (let i = 0; i < block.x.values.length; i += 1) {
-    const kind = recordKindOf(block.x.values[i]);
+    const kind = recordKindOfCell(block.x.values[i]);
     const value = block.series[0].values[i];
     if (!kind || typeof value !== 'number' || !Number.isFinite(value) || value < 0) return null;
     counts.set(kind, (counts.get(kind) ?? 0) + value);

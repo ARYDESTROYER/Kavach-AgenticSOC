@@ -10,7 +10,7 @@
 import type { ChatStep, ChatStepStatus, TurnUsage } from '@/lib/types';
 import { verdictLabel } from '@/soc/components/semantic-labels';
 import { KIND_LABEL, caseStatusWord, kindLabel } from '../display';
-import { recordKindFilterWord, recordKindOf } from '../record-kind-words';
+import { isRecordKind, recordKindFilterWord } from '@/lib/record-kind';
 
 /** "820", "1.2k", "12.4k", "184k", "1.3M" (lower-case k, as in SPEC §8). */
 export function compactTokens(value: number | null | undefined): string {
@@ -240,9 +240,9 @@ export function paramValue(value: string | number | boolean | null, key?: string
     return Object.prototype.hasOwnProperty.call(KIND_LABEL, value.toLowerCase()) ? kindLabel(value) : enumWords(value);
   }
   if (key === 'record_kind') {
-    // LOGS's filter word ("Alerts", "Events", "Undeclared"); anything else as sent.
-    const kind = recordKindOf(value);
-    return kind ? recordKindFilterWord(kind) : value;
+    // The tool's stored filter value in LOGS's filter word ("Alerts", "Events", "Undeclared",
+    // "All kinds" for `any`); anything else as sent.
+    return isRecordKind(value) || value === 'any' ? recordKindFilterWord(value) : value;
   }
   // A count grouped by kind reads "Group by record kind", never the field name.
   if (key === 'group_by') return value.replace(/\brecord_kind\b/g, 'record kind');

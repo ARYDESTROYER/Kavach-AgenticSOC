@@ -12,6 +12,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import pytest
@@ -177,3 +178,183 @@ async def test_the_demo_alert_count_keeps_its_words(demo_state) -> None:
     assert steps["log_stats"].params["record_kind"] == "alert"
     assert f"**9 alerts** match `{C2}` in the last 7 days" in response.answer
     assert "They involve hosts `appsrv02`" in response.answer
+
+
+# --------------------------------------------------------------------------- #
+# CHATUI review X6 (owner LOGS, done at the integration): a count that spans record kinds
+# says "records"; "events" only where every counted record is an event.
+# --------------------------------------------------------------------------- #
+def test_the_counted_noun_says_records_unless_one_kind_is_certain() -> None:
+    from app.agents.chat_tools.logs import observation_noun
+
+    exact = {"total": 3, "total_is_lower_bound": False, "record_kinds_basis": "exact"}
+    assert observation_noun({**exact, "record_kinds": {"alert": 1, "event": 2}}) == "records"
+    assert observation_noun({**exact, "record_kinds": {"event": 3}}) == "events"
+    assert observation_noun({**exact, "record_kinds": {"alert": 3}}) == "alerts"
+    assert observation_noun({**exact, "record_kinds": {"undeclared": 3}}) == "records"
+    # Kinds counted in the rows read cover the total here, so they are certain; counts short
+    # of the total say nothing certain about the rest.
+    assert observation_noun({**exact, "record_kinds": {"event": 3}, "record_kinds_basis": "rows"}) == "events"
+    assert observation_noun({**exact, "record_kinds": {"event": 2}, "record_kinds_basis": "rows"}) == "records"
+    assert observation_noun({**exact, "record_kinds": {"event": 2}}) == "records"
+    # No kind counted at all: never called events.
+    assert observation_noun({"total": 3, "total_is_lower_bound": False}) == "records"
+    assert observation_noun({**exact, "record_kinds": {"event": 3}, "total_is_lower_bound": True}) == "records"
+    assert observation_noun({"total": 0}) == "records"
+    # A kind filter names its own kind.
+    assert observation_noun({"record_kind": "alert", "total": 9}) == "alerts"
+    assert observation_noun({"record_kind": "event", "total": 9}) == "events"
+    assert observation_noun({"record_kind": "undeclared", "total": 9}) == "records"
+
+
+def test_a_count_phrase_is_singular_for_exactly_one() -> None:
+    from app.agents.chat_tools.logs import count_phrase
+
+    assert count_phrase(1, "alerts") == "1 alert"
+    assert count_phrase(12, "records") == "12 records"
+    assert count_phrase(10_000, "events", exact=False) == "at least 10,000 events"
+
+
+async def test_the_entity_step_and_timeline_say_records_across_kinds() -> None:
+    out, _sent, _ = await _run("investigate_entity", {"value": IP})
+    assert out.summary.startswith("4 records matched the IP")
+    titles = [a.title for a in out.artifacts]
+    assert "Events over time by role" not in titles
+    timeline = [t for t in titles if t and t.endswith("over time by role")]
+    assert timeline in ([], ["Records over time by role"])
+
+
+@pytest.mark.parametrize("kind,start", [("alert", "1 alert matched"), ("event", "2 events matched"),
+                                        ("undeclared", "1 record matched")])
+async def test_a_kind_filtered_entity_step_names_its_kind(kind: str, start: str) -> None:
+    out, _sent, _ = await _run("investigate_entity", {"value": IP, "record_kind": kind})
+    assert out.summary.startswith(start), out.summary
+
+
+async def test_the_log_tools_say_records_across_kinds() -> None:
+    out, _sent, _ = await _run("search_logs", {"entity": IP})
+    assert out.summary.startswith("4 records matched")
+    out, _sent, _ = await _run("search_logs", {"entity": IP, "record_kind": "event"})
+    assert out.summary.startswith("2 events matched")
+    out, _sent, _ = await _run("log_stats", {"group_by": ["record_kind"]})
+    assert out.summary.startswith("4 records ")
+
+
+async def test_the_demo_entity_answer_counts_records_not_events(demo_state) -> None:
+    response = await _turn(demo_state, f"Investigate all logs from {C2}", origin="user", prior=[])
+    assert response.answer.startswith("**12 records** hold the IP")
+    assert "leads with" in response.answer and " events" not in response.answer
+    assert "one record can hold it" in response.answer
+    step = next(s for s in response.steps if s.tool == "investigate_entity")
+    assert step.summary.startswith("12 records matched the IP")
+    titles = [b.get("title") for b in response.blocks]
+    assert "Records over time by role" in titles and "Events over time by role" not in titles
+
+
+# --------------------------------------------------------------------------- #
+# Review of the integration, F1: the comparison, the severity breakdown and the other titles
+# that name what a count holds follow the same rule as the step summary.
+# --------------------------------------------------------------------------- #
+def test_a_counted_title_names_the_counted_noun() -> None:
+    from app.agents.chat_tools.logs import group_title
+
+    assert group_title("severity", "records") == "Records by severity"
+    assert group_title("severity", "alerts") == "Alerts by severity"
+    assert group_title("outcome", "events") == "Events by outcome"
+    assert group_title("category", "records") == "Records by category"
+    # A title that does not name the count keeps its fixed words.
+    assert group_title("host", "alerts") == "Top hosts" and group_title("record_kind", "events") == "Records by kind"
+    # The fixed default never calls a count that may span kinds events.
+    assert not any(t.startswith("Events") for t in GROUP_TITLES.values())
+
+
+def _severity_block(out: Any) -> Any:
+    return next(a for a in out.artifacts if a.kind == "categories" and a.data.get("kind") == "severity")
+
+
+@pytest.mark.parametrize("inp,title,subject,column", [
+    ({}, "Records by severity", "records", "Records"),
+    ({"record_kind": "alert"}, "Alerts by severity", "alerts", "Alerts"),
+    ({"record_kind": "event"}, "Events by severity", "events", "Events"),
+    ({"record_kind": "undeclared"}, "Records by severity", "records", "Records"),
+])
+async def test_a_severity_breakdown_names_what_its_levels_count(
+        inp: dict[str, Any], title: str, subject: str, column: str) -> None:
+    from app.agents import blocks as B
+
+    out, _sent, _ = await _run("log_stats", {"group_by": ["severity"], **inp})
+    assert out.status == "ok"
+    sev = _severity_block(out)
+    assert sev.title == title and sev.data["subject"] == subject
+    table = B.to_blocks(sev, B.MaterialiseOptions(block_id="b1"))[0]
+    assert table["columns"][1]["label"] == column and table["severity"]["subject"] == subject
+    assert out.summary.split(" ", 2)[1] in (subject, subject[:-1])
+
+
+@pytest.mark.parametrize("inp,title,row", [
+    ({}, "Records compared", "Matching records"),
+    ({"record_kind": "alert"}, "Alerts compared", "Matching alerts"),
+    ({"record_kind": "event"}, "Events compared", "Matching events"),
+])
+async def test_a_comparison_names_what_every_period_counts(inp: dict[str, Any], title: str, row: str) -> None:
+    out, _sent, _ = await _run("log_stats", {"group_by": ["host"], "window": "now-7d",
+                                              "compare": "previous_period", **inp})
+    assert out.status == "ok"
+    total = next(a for a in out.artifacts if a.kind == "comparison" and a.title != "Top values compared")
+    assert total.title == title and total.data["rows"][0]["label"] == row
+    assert out.observation["comparison"]["events"]["rows"][0]["label"] == row
+
+
+async def test_an_outcome_count_names_its_noun() -> None:
+    out, _sent, _ = await _run("log_stats", {"group_by": ["outcome"]})
+    assert [a.title for a in out.artifacts if a.kind == "categories"] == ["Records by outcome"]
+    out, _sent, _ = await _run("log_stats", {"group_by": ["outcome"], "record_kind": "event"})
+    assert [a.title for a in out.artifacts if a.kind == "categories"] == ["Events by outcome"]
+
+
+def test_the_log_count_step_counts_records() -> None:
+    from app.agents.chat_tools.logs import LogStatsTool
+
+    assert LogStatsTool.label == "Counted log records" and LogStatsTool.running_label == "Counting log records"
+
+
+def _says_events(response: Any) -> list[str]:
+    """Every block title, series, column and comparison row label that says events."""
+    found: list[str] = []
+    for block in response.blocks:
+        words = [block.get("title") or ""]
+        words += [c.get("label") or "" for c in block.get("columns") or [] if isinstance(c, dict)]
+        words += [s.get("label") or "" for s in block.get("series") or [] if isinstance(s, dict)]
+        words += [str(r.get("label") or "") for r in block.get("rows") or [] if isinstance(r, dict)]
+        words += [str(i.get("label") or "") for i in block.get("items") or [] if isinstance(i, dict)]
+        found += [w for w in words if re.search(r"\bevents?\b", w, re.IGNORECASE)]
+    return found
+
+
+async def test_the_demo_compare_answer_counts_records_in_prose_and_blocks(demo_state) -> None:
+    response = await _turn(demo_state, "Compare log volume this week with last week", origin="user", prior=[])
+    assert re.match(r"\*\*[\d,]+ records\*\* this week", response.answer), response.answer[:120]
+    assert "- Matching records: **" in response.answer and "Matching events" not in response.answer
+    titles = [b.get("title") for b in response.blocks]
+    assert "Records compared" in titles and "Events compared" not in titles
+    assert not _says_events(response)
+    step = next(s for s in response.steps if s.tool == "log_stats")
+    assert step.label == "Counted log records" and re.match(r"[\d,]+ records across", step.summary)
+
+
+async def test_the_demo_severity_answer_counts_records_in_prose_and_blocks(demo_state) -> None:
+    response = await _turn(demo_state, "Show log events by severity this week", origin="user", prior=[])
+    assert re.match(r"\*\*[\d,]+ records\*\* this week", response.answer), response.answer[:120]
+    assert re.search(r"leads with [\d,]+ records", response.answer)
+    table = next(b for b in response.blocks if b.get("type") == "table")
+    assert table["title"].startswith("Records by severity (")
+    assert table["columns"][1]["label"] == "Records" and table["severity"]["subject"] == "records"
+    assert not _says_events(response)
+
+
+async def test_the_demo_suspicious_answer_charts_records(demo_state) -> None:
+    response = await _turn(demo_state, "Any suspicious activity in the last 3 days?", origin="user", prior=[])
+    assert re.match(r"\*\*[\d,]+ records\*\* in the last 3 days", response.answer), response.answer[:120]
+    titles = [b.get("title") for b in response.blocks]
+    assert "Records over time" in titles and "Events over time" not in titles
+    assert not _says_events(response)

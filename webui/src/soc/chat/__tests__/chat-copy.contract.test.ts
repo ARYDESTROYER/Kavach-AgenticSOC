@@ -16,7 +16,7 @@ import { metaLead } from '../message/process-text';
 import type { RunLogStep } from '../message/RunLog';
 import { paramValue } from '../message/format';
 import { ROWS_SHOWN, ROWS_SHOWN_NAME, kindChoiceWord, kindViewAnnouncement } from '../blocks/renderers/KindView';
-import { ALL_KINDS_WORD } from '../record-kind-words';
+import { ALL_KINDS_WORD } from '@/lib/record-kind';
 
 const CHAT = path.resolve(__dirname, '..');
 const source = (file: string) => readFileSync(path.join(CHAT, file), 'utf8');
@@ -107,5 +107,10 @@ describe('the answer’s list and the kind view (A28)', () => {
   it('reads the run log’s Group by value as "record kind"', () => {
     expect(paramValue('record_kind', 'group_by')).toBe('record kind');
     expect(paramValue('alert', 'record_kind')).toBe('Alerts');
+    // The tool's stored values only (LOGS's `@/lib/record-kind`); `any` reads "All kinds", and a
+    // cell word is no stored value, so it reads as sent (the part 1 raw-label acceptance is gone).
+    expect(paramValue('any', 'record_kind')).toBe(ALL_KINDS_WORD);
+    expect(paramValue('undeclared', 'record_kind')).toBe('Undeclared');
+    expect(paramValue('Alert', 'record_kind')).toBe('Alert');
   });
 });

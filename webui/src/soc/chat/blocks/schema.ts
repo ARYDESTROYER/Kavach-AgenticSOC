@@ -271,8 +271,11 @@ export const DRILL_KEYS = ['rule', 'severity'] as const;
 /** The second dimensions a severity breakdown may carry ("Split by"). */
 export const SEVERITY_SPLIT_KEYS = ['rule', 'source'] as const;
 export type SeveritySplitKey = (typeof SEVERITY_SPLIT_KEYS)[number];
-/** What a severity breakdown counts. */
-export const SEVERITY_SUBJECTS = ['events', 'cases'] as const;
+/**
+ * What a severity breakdown counts: cases, or log records (`alerts` or `events` when every
+ * record is of that kind, `records` when the kinds mix or are not known; Round 20).
+ */
+export const SEVERITY_SUBJECTS = ['events', 'alerts', 'records', 'cases'] as const;
 export type SeveritySubject = (typeof SEVERITY_SUBJECTS)[number];
 /** The drill and severity bounds (`blocks.py` `MAX_ROW_TREND_POINTS` and the rest). */
 export const DRILL_LIMITS = {

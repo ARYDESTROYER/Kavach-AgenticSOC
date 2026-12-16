@@ -385,6 +385,19 @@ describe('the severity breakdown', () => {
     expect(within(top).getByRole('button', { name: `Open rule ${SSH}` })).toBeInTheDocument();
   });
 
+  it('heads the count column with what the levels count (Round 20: alerts, events or records)', () => {
+    const block = severityBlock();
+    for (const [subject, head] of [['records', 'Records'], ['alerts', 'Alerts'], ['events', 'Events']] as const) {
+      const { unmount } = show({ ...block, severity: { ...block.severity!, subject } });
+      const view = screen.getByTestId('severity-breakdown');
+      expect(view).toHaveAttribute('data-subject', subject);
+      expect(within(view).getAllByRole('columnheader')[1]).toHaveTextContent(head);
+      // A log breakdown of any kind keeps the note on each source's own scale.
+      expect(view.textContent).toMatch(/Levels use each source's own scale/);
+      unmount();
+    }
+  });
+
   it('splits by source without a request, and back to rules', async () => {
     const user = userEvent.setup();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
