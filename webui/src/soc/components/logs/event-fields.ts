@@ -8,6 +8,7 @@
  * `@/lib/query-text`.
  */
 import type { CaseEventRow, LogEventView } from '@/lib/types';
+import { isRecordKind } from '@/lib/record-kind';
 import type { LogExploreRow, LogLevel, LogRole } from '@/lib/types-logs';
 
 /** One leaf of a record: the printed path, its text and the leaf value. */
@@ -148,6 +149,8 @@ export function eventRowFromLogRow(
   assign('index', text(row.index));
   assign('source_name', text(extra.source_name ?? row.source_name));
   assign('role', role);
+  // Round 20 (LOGS): the record's kind from its feed's declared role, when the read sent it.
+  assign('record_kind', isRecordKind(row.record_kind) ? row.record_kind : undefined);
   assign('feed_id', text(row.feed_id));
   assign('feed_label', text(row.feed_label));
   assign('level', level);

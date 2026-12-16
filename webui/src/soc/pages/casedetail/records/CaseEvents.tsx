@@ -40,7 +40,7 @@ import { useAuth } from '@/soc/auth';
 import { EventSheet } from '@/soc/components/logs/EventSheet';
 import { EventTable } from '@/soc/components/logs/EventTable';
 import { eventRowFromLogRow } from '@/soc/components/logs/event-fields';
-import type { EventColumnId } from '@/soc/components/logs/event-columns';
+import type { EventColumnId, EventColumnWidths } from '@/soc/components/logs/event-columns';
 import { pageHash } from '@/soc/router';
 
 export interface CaseEventsProps {
@@ -103,6 +103,12 @@ export function logsHrefFor(rows: readonly CaseEventRow[]): string | null {
 }
 
 const CASE_EVENT_COLUMNS: readonly EventColumnId[] = ['time', 'source', 'role', 'level', 'rule', 'message'];
+/**
+ * Round 20 (LOGS): the Kind column needs 100px for "Undeclared", so the Rule column gives up
+ * 25px here and the six columns still fit the 1440 layout's events pane (779px) with the
+ * message at its minimum. A rule name longer than the cell truncates with its tooltip.
+ */
+const CASE_EVENT_WIDTHS: EventColumnWidths = { rule: 127 };
 
 interface LoadedEvents {
   rows: CaseEventRow[];
@@ -261,6 +267,7 @@ export const CaseEvents: React.FC<CaseEventsProps> = ({ caseId, filterEventIds =
           <EventTable
             rows={shownRows}
             columns={CASE_EVENT_COLUMNS}
+            columnWidths={CASE_EVENT_WIDTHS}
             caption="Events behind this case"
             // A case's events often span days and have no time range around them: every
             // day is labelled, the first one too, and the rows' names carry their day.
