@@ -314,6 +314,8 @@ export interface EvidencePanelProps {
   threatContext?: React.ReactNode;
   /** The event ids one finding cites (its "Cites N events"); null shows every event. */
   filterEventIds?: string[] | null;
+  /** How many of that finding's cited events are on another source (Round 20). */
+  filterElsewhere?: number;
   onClearEventFilter?: () => void;
   /** The triage read's related cases (the same entity or rule, or linked by correlation). */
   related?: readonly TriageRelatedCase[] | null;
@@ -325,6 +327,7 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
   sourceStory = null,
   threatContext = null,
   filterEventIds = null,
+  filterElsewhere = 0,
   onClearEventFilter,
   related = null,
 }) => {
@@ -345,7 +348,12 @@ export const EvidencePanel: React.FC<EvidencePanelProps> = ({
           </p>
         ) : null}
         {sourceStory}
-        <CaseEvents caseId={c.case_id} filterEventIds={filterEventIds} onClearFilter={onClearEventFilter} />
+        <CaseEvents
+          caseId={c.case_id}
+          filterEventIds={filterEventIds}
+          filterElsewhere={filterElsewhere}
+          onClearFilter={onClearEventFilter}
+        />
       </PanelSection>
 
       {/* ============================================================ 2. ENTITIES */}

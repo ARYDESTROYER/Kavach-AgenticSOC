@@ -79,7 +79,11 @@ describe('the Kind column', () => {
     expect(eventColumn('role').width).toBe(100);
     expect(eventTableMinWidth(['time', 'source', 'role', 'level', 'rule', 'message'])).toBe(104 + 132 + 100 + 96 + 152 + 220);
     expect(eventColumn('role').text(ROWS[2], {} as never)).toBe('Undeclared');
-    expect(roleTooltip(row('x', { record_kind: 'event', feed_id: '' }))).toBe('This source has no feeds, so its records read as events.');
+    // A source without feeds: the kind it declares, never "reads as events" for an alert
+    // (review LOGS2-R6, X8); a row of an older build keeps the sentence of before.
+    expect(roleTooltip(row('x', { record_kind: 'event', feed_id: '' }))).toBe('Event from a source without feeds.');
+    expect(roleTooltip(row('x', { record_kind: 'alert', feed_id: '' }))).toBe('Alert from a source without feeds.');
+    expect(roleTooltip(row('x', { record_kind: undefined, feed_id: '' }))).toBe('This source has no feeds, so its records read as events.');
   });
 
   it('draws the bell on Level only for an alert while the Kind column is hidden', () => {

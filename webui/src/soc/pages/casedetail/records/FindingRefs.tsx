@@ -12,6 +12,10 @@
  *   route, LOGS-D28); a cited source with no stored query reads "Query too long to store;
  *   open the read in Logs".
  *
+ * The event sheet reads `GET /api/logs/event`, which needs `sources:read`: without it (the
+ * reads route's `sources_visible` false, or the grant missing) the chips and the unseen line
+ * are plain counts, the queries are left out, and one line says why, as the read list does.
+ *
  * Every id, index, source name and query is UNTRUSTED text: text nodes and `CodeBlock`
  * only (#9). Nothing here changes the case (#3).
  */
@@ -20,12 +24,13 @@ import { ExternalLink } from 'lucide-react';
 
 import type { Evidence, EvidenceEventRef, InvestigationReadsView } from '@/lib/types';
 
+import { useOptionalAuth } from '@/soc/auth';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { useSourceNames } from '@/soc/components/logs/source-types';
 import { pageHash } from '@/soc/router';
 
 import { RefsEventSheet, useRefsSheet } from '../reads/RefsEventSheet';
-import { languageWord, logsLinkOpts } from '../reads/reads-model';
+import { NO_SOURCES_READ_TEXT, languageWord, logsLinkOpts } from '../reads/reads-model';
 
 /** The most queries a finding stores (`EVIDENCE_QUERIES_MAX`). */
 const QUERIES_MAX = 4;
@@ -137,9 +142,20 @@ const CHIP_CLASS =
   'inline-flex min-h-6 items-center rounded-sm border border-border bg-muted/40 px-1.5 text-xs font-medium text-foreground ' +
   'hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
 
+/**
+ * Whether the viewer may open events and queries: the reads route's own answer when it is
+ * loaded (`sources_visible`), and the `sources:read` grant (when an auth context is mounted).
+ */
+export function useSourcesVisible(reads?: InvestigationReadsView | null): boolean {
+  const auth = useOptionalAuth();
+  const granted = auth ? auth.hasPermission('sources', 'read') : true;
+  return granted && reads?.sources_visible !== false;
+}
+
 export function FindingRefs({ finding, reads }: { finding: Evidence; reads?: InvestigationReadsView | null }) {
   const names = useSourceNames();
   const sheet = useRefsSheet();
+  const visible = useSourcesVisible(reads);
   const nameOf = React.useCallback(
     (sourceId: string): string => {
       const fromReads = (reads?.reads ?? []).find((r) => r.source_id === sourceId && r.source_name)?.source_name;
@@ -150,28 +166,46 @@ export function FindingRefs({ finding, reads }: { finding: Evidence; reads?: Inv
   );
   const seen = seenGroups(finding);
   const unseen = unseenGroups(finding);
-  const queries = finding.queries ?? [];
-  const tooLong = tooLongSources(finding);
+  const queries = visible ? finding.queries ?? [] : [];
+  const tooLong = visible ? tooLongSources(finding) : [];
   return (
     <div className="space-y-1.5" data-testid="finding-refs">
       {seen.length ? (
         <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground" data-testid="finding-ref-groups">
           <span>Events:</span>
-          {seen.map((group) => (
-            <button
-              key={group.sourceId}
-              type="button"
-              className={CHIP_CLASS}
-              onClick={() => sheet.open(group.refs)}
-              data-testid="finding-ref-chip"
-            >
-              {/* A source name is operator text: plain text. */}
-              {groupWords(group.refs.length, nameOf(group.sourceId))}
-            </button>
-          ))}
+          {seen.map((group) =>
+            visible ? (
+              <button
+                key={group.sourceId}
+                type="button"
+                className={CHIP_CLASS}
+                onClick={() => sheet.open(group.refs)}
+                data-testid="finding-ref-chip"
+              >
+                {/* A source name is operator text: plain text. */}
+                {groupWords(group.refs.length, nameOf(group.sourceId))}
+              </button>
+            ) : (
+              <span key={group.sourceId} className="text-foreground" data-testid="finding-ref-count">
+                {groupWords(group.refs.length, nameOf(group.sourceId))}
+              </span>
+            ),
+          )}
         </div>
       ) : null}
-      {unseen.map((group) => (
+      {unseen.map((group) =>
+        visible ? null : (
+          <p key={group.readId} className="text-xs text-muted-foreground" data-testid="finding-unseen-count">
+            {unseenWords(group)}
+          </p>
+        ),
+      )}
+      {!visible && (seen.length || unseen.length || (finding.queries ?? []).length) ? (
+        <p className="text-xs text-muted-foreground" data-testid="finding-no-sources-read">
+          {NO_SOURCES_READ_TEXT}
+        </p>
+      ) : null}
+      {(visible ? unseen : []).map((group) => (
         <button
           key={group.readId}
           type="button"

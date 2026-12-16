@@ -249,7 +249,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
             </p>
           ) : null}
 
-          <FindingsList findings={findings} onShowEvents={onShowEvents} reads={reads.latest} />
+          <FindingsList findings={findings} onShowEvents={onShowEvents} reads={reads.latest} caseSourceId={c.source_id} />
 
           {reproduce ? (
             <div className="space-y-1.5">
@@ -281,7 +281,13 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
       </PanelSection>
 
       {/* 2. What the investigator read: each source read of the run (Round 20). */}
-      <InvestigationReads caseId={c.case_id} reads={reads} running={aiRunning} canManageSettings={canManageSettings} />
+      <InvestigationReads
+        caseId={c.case_id}
+        reads={reads}
+        running={aiRunning}
+        canManageSettings={canManageSettings}
+        investigated={Boolean(c.verdict)}
+      />
 
       {/* 3. The inputs the latest run selected and actually consulted. */}
       <InvestigationInputs
@@ -410,7 +416,7 @@ export interface InvestigationPanelProps {
    */
   aiRunning?: boolean;
   /** A finding's "Cites N events": open the Evidence tab narrowed to those events. */
-  onShowEvents?: (eventIds: string[]) => void;
+  onShowEvents?: (eventIds: string[], elsewhere?: number) => void;
   /** Injectable for tests: the reads route (default `getInvestigationReads`). */
   loadReads?: LoadReads;
   /** The viewer holds `settings:manage` (the reads module's "Read all sources" link). */

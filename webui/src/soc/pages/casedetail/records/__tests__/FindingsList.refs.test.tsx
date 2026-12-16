@@ -25,7 +25,8 @@ import type { Evidence, InvestigationReadsView } from '@/lib/types';
 import { resetSourceTypes } from '@/soc/components/logs/source-types';
 import { TooltipProvider } from '@/ui/tooltip';
 
-import { FindingsList } from '../FindingsList';
+import { FindingsList, splitCitedIds } from '../FindingsList';
+import { filterLineText } from '../CaseEvents';
 import { hasCitation, readIdOf, seenGroups, tooLongSources, unseenGroups, unseenWords } from '../FindingRefs';
 
 expect.extend(toHaveNoViolations);
@@ -99,7 +100,7 @@ describe('FindingsList with references', () => {
     const { container } = show([FINDING], READS, onShowEvents);
     const finding = screen.getByTestId('investigation-finding');
     fireEvent.click(within(finding).getByTestId('finding-cites'));
-    expect(onShowEvents).toHaveBeenCalledWith(['m-1', 'es-1']);
+    expect(onShowEvents).toHaveBeenCalledWith(['m-1', 'es-1'], 0);
     expect(within(finding).getByTestId('finding-cites')).toHaveTextContent('Cites 2 events');
     const chips = within(finding).getAllByTestId('finding-ref-chip').map((chip) => chip.textContent);
     expect(chips).toEqual(['2 on Corporate Elastic', '1 on Firewall']);
@@ -152,6 +153,45 @@ describe('FindingsList with references', () => {
     expect(within(old).queryByTestId('finding-refs')).toBeNull();
     expect(old).toHaveTextContent('user : "x"');
     expect(within(old).getByTestId('finding-cites')).toHaveTextContent('Cites 1 event');
+  });
+
+  it('opens the case events with the ids on its own source and counts the others (review LOGS2-X11)', () => {
+    const cross: Evidence = { ...FINDING, event_ids: ['m-1', 'fw-9'] };
+    expect(splitCitedIds(cross, 'corp-elastic')).toEqual({ own: ['m-1'], elsewhere: ['fw-9'] });
+    // Without a known case source every id counts as the case's own, as before.
+    expect(splitCitedIds(cross, null)).toEqual({ own: ['m-1', 'fw-9'], elsewhere: [] });
+    const onShowEvents = vi.fn();
+    h.listSources.mockResolvedValue({ sources: [] });
+    render(
+      <TooltipProvider>
+        <FindingsList findings={[cross]} reads={READS} onShowEvents={onShowEvents} caseSourceId="corp-elastic" />
+      </TooltipProvider>,
+    );
+    // "Cites 2 events" still counts every cited event.
+    fireEvent.click(screen.getByRole('button', { name: 'Cites 2 events' }));
+    expect(onShowEvents).toHaveBeenCalledWith(['m-1'], 1);
+    // The case's events say where the other one is, never that it could not be read.
+    expect(filterLineText(1, 1, 0, false)).toBe(
+      "Showing the 2 events one finding cites. 1 is on another source; open it from the finding's Events.",
+    );
+    expect(filterLineText(1, 0, 1, false)).toBe('Showing the 1 event one finding cites. 1 could not be read from the source.');
+    expect(filterLineText(3, 0, 2, true)).toBe('Showing the 3 events one finding cites. 2 are not on the loaded pages.');
+  });
+
+  it('shows counts, not chips, without permission to read sources (review LOGS2-R9)', () => {
+    show([FINDING], { ...READS, sources_visible: false });
+    const finding = screen.getByTestId('investigation-finding');
+    expect(within(finding).queryByTestId('finding-ref-chip')).toBeNull();
+    expect(within(finding).queryByTestId('finding-unseen')).toBeNull();
+    expect(within(finding).getAllByTestId('finding-ref-count').map((el) => el.textContent)).toEqual([
+      '2 on Corporate Elastic',
+      '1 on Firewall',
+    ]);
+    expect(within(finding).getByTestId('finding-unseen-count')).toHaveTextContent('And 2 events from read R2 (not shown to the AI)');
+    expect(within(finding).queryByTestId('finding-queries')).toBeNull();
+    expect(within(finding).getByTestId('finding-no-sources-read')).toHaveTextContent(
+      'Queries and events need permission to read sources.',
+    );
   });
 
   it('draws no Open in Logs without the reads, and source ids as text when nothing names them', () => {

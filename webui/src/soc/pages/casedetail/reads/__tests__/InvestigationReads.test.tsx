@@ -34,13 +34,16 @@ import {
   headerLine,
   kindCountsWords,
   readNothingText,
+  readSourceName,
   resultWords,
+  rowName,
   runLabel,
   toolWord,
   ungroundedText,
   widenText,
   windowWord,
 } from '../reads-model';
+import { READ_CAP_SETTING, explainKindCounts, explainReadResult, explainReadsUsed } from '../reads-explain';
 
 expect.extend(toHaveNoViolations);
 
@@ -49,6 +52,13 @@ afterEach(() => {
   h.navigate.mockReset();
   h.getLogEvent.mockReset();
 });
+
+/** Text without the Explain triggers' screen-reader suffix. */
+function seen(el: HTMLElement): string {
+  const copy = el.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('.sr-only').forEach((node) => node.remove());
+  return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+}
 
 const WINDOW = { from: '2026-12-04T08:13:09.467000+00:00', to: '2026-12-04T09:29:32.609000+00:00', label: 'case window' };
 
@@ -133,16 +143,29 @@ function Harness({
   load,
   running = false,
   canManageSettings = false,
+  investigated = false,
 }: {
   load: LoadReads;
   running?: boolean;
   canManageSettings?: boolean;
+  investigated?: boolean;
 }) {
   const reads = useInvestigationReads('case-5', { running, load });
-  return <InvestigationReads caseId="case-5" reads={reads} running={running} canManageSettings={canManageSettings} />;
+  return (
+    <InvestigationReads
+      caseId="case-5"
+      reads={reads}
+      running={running}
+      canManageSettings={canManageSettings}
+      investigated={investigated}
+    />
+  );
 }
 
-function show(view: InvestigationReadsView | Error, props: { running?: boolean; canManageSettings?: boolean } = {}) {
+function show(
+  view: InvestigationReadsView | Error,
+  props: { running?: boolean; canManageSettings?: boolean; investigated?: boolean } = {},
+) {
   const load = vi.fn<Parameters<LoadReads>, ReturnType<LoadReads>>(() =>
     view instanceof Error ? Promise.reject(view) : Promise.resolve(view),
   );
@@ -223,6 +246,37 @@ describe('reads-model words', () => {
       "16 Dec 2026, 13:41 · All sources (this case's latest)",
     );
   });
+
+  it('names a source from the sources list when the read has no name, and says Cited in the row name', () => {
+    // A run recorded before 0.2.1 (review LOGS2-X3): the id gives way to the configured name.
+    const legacy = read({ source_name: '', source_id: 'demo-qradar' });
+    expect(readSourceName(legacy, { 'demo-qradar': 'IBM QRadar SIEM' })).toBe('IBM QRadar SIEM');
+    expect(readSourceName(legacy)).toBe('demo-qradar');
+    expect(readSourceName(read({ source_name: '', source_id: null }))).toBe('No source');
+    // The Cited badge is said in the row's name (review LOGS2-X7).
+    expect(rowName(read({ cited: true }))).toBe('R1, Opening read for dsingh on IBM QRadar SIEM, 7 records, exact, cited');
+    expect(rowName(read())).not.toMatch(/cited/);
+  });
+
+  it('explains the read count with its setting, and each result and kind count', () => {
+    const used = explainReadsUsed(V2);
+    expect(used.display).toBe('4 of 12 reads');
+    expect(used.inputs.find((i) => i.key === 'cap')).toMatchObject({ value: '12', source: READ_CAP_SETTING });
+    expect(READ_CAP_SETTING).toBe('Settings, Advanced, Per-case caps, Log reads per investigation');
+    const v1 = explainReadsUsed({ case_id: 'c', mode: 'v1', reads: [read()], used: 1 });
+    expect(v1.display).toBe('1 read');
+    expect(v1.summary).toContain('original access');
+    const exact = explainReadResult(read({ hits: 41 }));
+    expect(exact.display).toBe('41 records, exact');
+    expect(exact.summary).toBe('Opening read on IBM QRadar SIEM: the source counted every record that matched in the read\'s window, 41 records.');
+    expect(explainReadResult(read({ hits: 200, exact: false, record_kind: 'event' })).summary).toContain('lower bound');
+    expect(explainReadResult(read({ status: 'timeout', hits: null })).display).toBe('Timed out');
+    const returned = explainKindCounts(read({ hits: 6, record_kinds: { event: 5 } }))!;
+    expect(returned.summary).toBe('5 events: counted in the 5 records this read returned, of the 6 that matched.');
+    expect(explainKindCounts(read({ record_kinds: null }))).toBeNull();
+    // An entity value never enters an explanation's words (#9).
+    expect(JSON.stringify(explainReadResult(read()))).not.toContain('dsingh');
+  });
 });
 
 describe('InvestigationReads', () => {
@@ -230,7 +284,17 @@ describe('InvestigationReads', () => {
     const { container } = show(V2);
     const rows = await screen.findAllByTestId('read-row');
     expect(rows).toHaveLength(4);
-    expect(screen.getByTestId('investigation-reads')).toHaveTextContent(/4 of 12 reads · 3 sources · case window/);
+    expect(seen(screen.getByTestId('reads-header'))).toMatch(/^4 of 12 reads · 3 sources · case window/);
+    // The read count explains itself (the house rule): the setting its cap comes from.
+    expect(within(screen.getByTestId('reads-header')).getByRole('button', { name: /4 of 12 reads/ })).toHaveAttribute(
+      'data-explain-metric',
+      'investigation_reads_used',
+    );
+    // No gridcell carries a bare outline-none, which forced colours draw as a box on every
+    // cell (review LOGS2-X9): only focus-visible:outline-none.
+    for (const cell of Array.from(container.querySelectorAll<HTMLElement>('[role="gridcell"]'))) {
+      expect(cell.className).not.toMatch(/(^|\s)outline-none(\s|$)/);
+    }
     expect(within(rows[0]).getByText('Opening read')).toBeInTheDocument();
     // The entity read names its value, so two reads on one source tell apart.
     expect(within(rows[0]).getByTestId('read-entity')).toHaveTextContent('dsingh');
@@ -263,7 +327,11 @@ describe('InvestigationReads', () => {
     expect(details).toHaveTextContent('dsingh');
     expect(details).toHaveTextContent('Structured query');
     fireEvent.click(within(rows[1]).getByRole('button', { name: /Query/ }));
-    expect(within(rows[1]).getByTestId('read-details')).toHaveTextContent('KQL');
+    const second = within(rows[1]).getByTestId('read-details');
+    expect(second).toHaveTextContent('KQL');
+    // The result and the kind counts explain themselves where the keyboard reaches them.
+    const metrics = Array.from(second.querySelectorAll<HTMLElement>('[data-explain-trigger]')).map((el) => el.dataset.explainMetric);
+    expect(metrics).toEqual(['investigation_read_result', 'investigation_read_kinds']);
   });
 
   it('is one tab stop: arrows move, Enter opens, Escape returns, o opens Logs, v views events', async () => {
@@ -311,6 +379,12 @@ describe('InvestigationReads', () => {
     expect(screen.queryByRole('combobox')).toBeNull();
   });
 
+  it('never says no investigation ran on a case the AI investigated (review LOGS2-X6)', async () => {
+    show({ case_id: 'case-5', run_id: null, runs: [], reads: [] }, { investigated: true });
+    expect(await screen.findByTestId('reads-no-run')).toHaveTextContent("No log reads were recorded for this case's investigation.");
+    expect(screen.queryByText('No investigation has run on this case yet.')).toBeNull();
+  });
+
   it('says why a run read nothing', async () => {
     show({ case_id: 'case-5', run_id: 'r', mode: 'v2', read_nothing: 'router', runs: [{ run_id: 'r', ts: '2026-12-16T00:00:00Z', mode: 'v2', read_nothing: 'router' }], reads: [] });
     expect(await screen.findByText('This run read no logs: the router decided without an investigation.')).toBeInTheDocument();
@@ -335,7 +409,7 @@ describe('InvestigationReads', () => {
       '#/settings?s=advanced&a=advanced-investigator-logs',
     );
     expect(screen.getByTestId('reads-no-sources-read')).toHaveTextContent('Queries and events need permission to read sources.');
-    expect(screen.getByTestId('investigation-reads')).toHaveTextContent('1 read · IBM QRadar SIEM · last 24 hours');
+    expect(seen(screen.getByTestId('reads-header'))).toBe('1 read · IBM QRadar SIEM · last 24 hours');
     unmount();
     show(v1);
     await screen.findByTestId('reads-v1-note');

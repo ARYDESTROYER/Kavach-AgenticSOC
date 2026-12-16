@@ -18,6 +18,10 @@
  * disclosure, `o` opens Logs, `v` opens View events, Escape returns from a cell or the
  * disclosure to its row. At a phone's width the rows stack and the actions sit in one menu.
  *
+ * Every figure has an Explain (`reads-explain`): the header's read count (naming the setting
+ * its cap comes from), and each read's result and counts by kind (a mouse hover on the row,
+ * and the full calculation in the row's disclosure, where the keyboard reaches it).
+ *
  * SECURITY (#9): an entity value, a query and the AI's widen note are untrusted text: text
  * nodes and `CodeBlock` only. Every sentence around them is built in code (reads-model).
  * Nothing here changes the case (#3) or reaches a model (#7).
@@ -25,6 +29,7 @@
 import * as React from 'react';
 import { ChevronDown, ExternalLink, ListTree, MoreHorizontal } from 'lucide-react';
 
+import { ExplainTrigger } from '@/design-system/explain';
 import { cn } from '@/lib/cn';
 import { recordKindOf } from '@/lib/record-kind';
 import type { InvestigationRead, InvestigationReadsView } from '@/lib/types';
@@ -44,20 +49,22 @@ import { CodeBlock } from '@/soc/components/CodeBlock';
 import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
 import { useElementWidth } from '@/soc/hooks/useElementWidth';
 import { RecordKindGlyph } from '@/soc/components/logs/RecordKindGlyph';
-import { useSourceTypes } from '@/soc/components/logs/source-types';
+import { useSourceNames, useSourceTypes } from '@/soc/components/logs/source-types';
 import { pageHash, settingsSectionHash, useNavigateOptional } from '@/soc/router';
 
 import { PanelSection } from '../shared';
 import { RefsEventSheet, useRefsSheet } from './RefsEventSheet';
+import { explainKindCounts, explainReadResult, explainReadsUsed } from './reads-explain';
 import {
   ERROR_TEXT,
   FAIL_SAFE_TEXT,
+  NO_READS_RECORDED_TEXT,
   NO_RUN_TEXT,
   NO_SOURCES_READ_TEXT,
   PARTIAL_TEXT,
   RUNNING_TEXT,
   V1_NOTE,
-  headerLine,
+  headerParts,
   kindCountsWords,
   kindFilterWord,
   languageWord,
@@ -95,6 +102,11 @@ export interface InvestigationReadsProps {
   running?: boolean;
   /** The viewer holds `settings:manage`: a v1 run offers "Read all sources". */
   canManageSettings?: boolean;
+  /**
+   * The AI did investigate the case (it has a verdict): with no run in its audit rows the
+   * module says no reads were recorded, never that no investigation ran.
+   */
+  investigated?: boolean;
 }
 
 function rowKey(read: InvestigationRead, index: number): string {
@@ -106,11 +118,18 @@ function stopsOf(row: HTMLElement): HTMLElement[] {
   return Array.from(row.querySelectorAll<HTMLElement>('[data-grid-stop]'));
 }
 
-export function InvestigationReads({ caseId, reads, running = false, canManageSettings = false }: InvestigationReadsProps) {
+export function InvestigationReads({
+  caseId,
+  reads,
+  running = false,
+  canManageSettings = false,
+  investigated = false,
+}: InvestigationReadsProps) {
   const canManage = canManageSettings;
   const time = useTimeFormat();
   const navigate = useNavigateOptional();
   const sourceTypes = useSourceTypes();
+  const sourceNames = useSourceNames();
   const sheet = useRefsSheet();
   const [boxEl, setBoxEl] = React.useState<HTMLElement | null>(null);
   const width = useElementWidth(boxEl);
@@ -221,7 +240,7 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
     ) : null;
 
   let body: React.ReactNode;
-  let header: string | null = null;
+  let header: React.ReactNode = null;
   if (running) {
     header = 'Reading…';
     body = <p className="text-sm text-muted-foreground">{RUNNING_TEXT}</p>;
@@ -237,10 +256,22 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
       </div>
     );
   } else if (!view || !view.run_id) {
-    body = <p className="text-sm text-muted-foreground">{NO_RUN_TEXT}</p>;
+    body = (
+      <p className="text-sm text-muted-foreground" data-testid="reads-no-run">
+        {investigated ? NO_READS_RECORDED_TEXT : NO_RUN_TEXT}
+      </p>
+    );
   } else {
     const nothing = readNothingText(view);
-    header = list.length ? headerLine(view, (from, to) => time.range(from, to)) : null;
+    if (list.length) {
+      const parts = headerParts(view, (from, to) => time.range(from, to), sourceNames);
+      header = (
+        <span data-testid="reads-header">
+          <ExplainTrigger explanation={explainReadsUsed(view)}>{parts.count}</ExplainTrigger>
+          {parts.rest.length ? ` · ${parts.rest.join(' · ')}` : null}
+        </span>
+      );
+    }
     body = (
       <div className={cn('space-y-3', loading && 'opacity-60 motion-safe:transition-opacity')} aria-busy={loading || undefined}>
         {nothing ? <p className="text-sm text-muted-foreground">{nothing}</p> : null}
@@ -351,7 +382,7 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                   role="row"
                   aria-rowindex={index + 2}
                   data-expanded={open || undefined}
-                  aria-label={rowName(read)}
+                  aria-label={rowName(read, sourceNames)}
                   tabIndex={index === active ? 0 : -1}
                   onFocus={(event) => {
                     if (event.target === event.currentTarget) setActive(index);
@@ -365,10 +396,10 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                   data-testid="read-row"
                   data-read-status={read.status ?? 'no_outcome'}
                 >
-                  <div role="gridcell" tabIndex={-1} data-grid-stop="" className="font-mono text-xs tabular-nums text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <div role="gridcell" tabIndex={-1} data-grid-stop="" className="font-mono text-xs tabular-nums text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     {read.read_id}
                   </div>
-                  <div role="gridcell" tabIndex={-1} data-grid-stop="" className="min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <div role="gridcell" tabIndex={-1} data-grid-stop="" className="min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                     <span className="flex min-w-0 items-center gap-1.5">
                       <span className="shrink-0 font-medium text-foreground">{toolWord(read.tool)}</span>
                       {/* UNTRUSTED entity value: a text node, so two reads on one source tell apart. */}
@@ -387,10 +418,10 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                         </Badge>
                       ) : null}
                     </span>
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={readSourceName(read)}>
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" title={readSourceName(read, sourceNames)}>
                       <SourceMark sourceType={sourceTypes[read.source_id ?? ''] ?? ''} decorative className="size-3.5 shrink-0" />
                       {/* A source name is operator text: plain text. */}
-                      <span className="truncate">{readSourceName(read)}</span>
+                      <span className="truncate">{readSourceName(read, sourceNames)}</span>
                     </span>
                   </div>
                   {narrow ? (
@@ -402,7 +433,7 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                     role="gridcell"
                     tabIndex={-1}
                     data-grid-stop=""
-                    className={cn('min-w-0 text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring', narrow && 'col-start-2')}
+                    className={cn('min-w-0 text-xs text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', narrow && 'col-start-2')}
                   >
                     <span className="flex min-w-0 items-center gap-1">
                       {kindFilter ? <RecordKindGlyph kind={kindFilter} /> : null}
@@ -416,19 +447,24 @@ export function InvestigationReads({ caseId, reads, running = false, canManageSe
                     role="gridcell"
                     tabIndex={-1}
                     data-grid-stop=""
-                    className={cn('min-w-0 outline-none focus-visible:ring-2 focus-visible:ring-ring', narrow && 'col-start-2')}
+                    className={cn('min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', narrow && 'col-start-2')}
                   >
-                    <span
-                      className={cn('block truncate text-xs', quiet ? 'text-muted-foreground' : 'font-medium tabular-nums text-foreground')}
-                      title={resultWords(read)}
-                      data-testid="read-result"
-                    >
-                      {resultWords(read)}
-                    </span>
-                    {counts ? (
-                      <span className="block truncate text-xs tabular-nums text-muted-foreground" title={counts}>
-                        {counts}
+                    {/* The figures explain on hover here; the row's disclosure holds the same
+                        explanations for the keyboard (one tab stop per grid). */}
+                    <ExplainTrigger explanation={explainReadResult(read)} mode="row-hover">
+                      <span
+                        className={cn('block truncate text-xs', quiet ? 'text-muted-foreground' : 'font-medium tabular-nums text-foreground')}
+                        data-testid="read-result"
+                      >
+                        {resultWords(read)}
                       </span>
+                    </ExplainTrigger>
+                    {counts ? (
+                      <ExplainTrigger explanation={explainKindCounts(read)} mode="row-hover">
+                        <span className="block truncate text-xs tabular-nums text-muted-foreground" data-testid="read-kind-counts">
+                          {counts}
+                        </span>
+                      </ExplainTrigger>
                     ) : null}
                   </div>
                   {narrow ? null : (
@@ -522,7 +558,8 @@ function ReadDetails({
   // UNTRUSTED entity value: plain text.
   if (entity?.value) rows.push({ label: entity.kind ? `Entity (${entity.kind})` : 'Entity', value: entity.value, mono: true });
   rows.push({ label: 'Kinds read', value: kindFilterWord(read) });
-  if (counts) rows.push({ label: 'Counts by kind', value: counts });
+  rows.push({ label: 'Result', value: <ExplainTrigger explanation={explainReadResult(read)}>{resultWords(read)}</ExplainTrigger> });
+  if (counts) rows.push({ label: 'Counts by kind', value: <ExplainTrigger explanation={explainKindCounts(read)}>{counts}</ExplainTrigger> });
   if (read.status !== 'ok' && reason) rows.push({ label: 'Reason', value: reason });
   return (
     <div className="mt-1 space-y-2 rounded-md bg-muted/40 p-3" data-testid="read-details">

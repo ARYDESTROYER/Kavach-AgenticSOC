@@ -33,9 +33,16 @@ import { FindingRefs, hasCitation } from './FindingRefs';
 
 export interface FindingsListProps {
   findings: readonly Evidence[];
-  onShowEvents?: (eventIds: string[]) => void;
+  /**
+   * Opens the case's own events narrowed to the ones a finding cites: the ids on the case's
+   * own source, and how many it cites on other sources (Round 20: a sample read on another
+   * source is not among the case's events; its chip opens it).
+   */
+  onShowEvents?: (eventIds: string[], elsewhere?: number) => void;
   /** The newest run's reads (Round 20): a query's Open in Logs reads its read's link. */
   reads?: InvestigationReadsView | null;
+  /** The case's own source, so a cited event on another source is told apart. */
+  caseSourceId?: string | null;
 }
 
 /** A finding the agent recorded as clean (a ruled-out check), not a positive finding. */
@@ -55,12 +62,31 @@ function citedIds(finding: Evidence): string[] {
   return Array.from(new Set((finding.event_ids ?? []).map(String).filter(Boolean)));
 }
 
+/**
+ * A finding's cited ids split by where they are: on the case's own source (the case's events
+ * show them) or on another source (a sample of a read there; its Events chip opens it). An id
+ * with no reference, or without a known case source, counts as the case's own.
+ */
+export function splitCitedIds(finding: Evidence, caseSourceId?: string | null): { own: string[]; elsewhere: string[] } {
+  const ids = citedIds(finding);
+  const own: string[] = [];
+  const elsewhere: string[] = [];
+  const origin = (caseSourceId || '').trim();
+  for (const id of ids) {
+    const refs = (finding.event_refs ?? []).filter((ref) => ref && String(ref.id) === id);
+    const onOrigin = !origin || !refs.length || refs.some((ref) => !ref.source_id || ref.source_id === origin);
+    (onOrigin ? own : elsewhere).push(id);
+  }
+  return { own, elsewhere };
+}
+
 const Finding: React.FC<{
   finding: Evidence;
   index: number;
-  onShowEvents?: (eventIds: string[]) => void;
+  onShowEvents?: (eventIds: string[], elsewhere?: number) => void;
   reads?: InvestigationReadsView | null;
-}> = ({ finding, index, onShowEvents, reads }) => {
+  caseSourceId?: string | null;
+}> = ({ finding, index, onShowEvents, reads, caseSourceId }) => {
   const [more, setMore] = React.useState(false);
   const [idsOpen, setIdsOpen] = React.useState(false);
   const [copied, setCopied] = React.useState(false);
@@ -114,7 +140,10 @@ const Finding: React.FC<{
               onShowEvents ? (
                 <button
                   type="button"
-                  onClick={() => onShowEvents(ids)}
+                  onClick={() => {
+                    const split = splitCitedIds(finding, caseSourceId);
+                    onShowEvents(split.own, split.elsewhere.length);
+                  }}
                   className="rounded-sm text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   data-testid="finding-cites"
                 >
@@ -166,14 +195,21 @@ const Finding: React.FC<{
   );
 };
 
-export const FindingsList: React.FC<FindingsListProps> = ({ findings, onShowEvents, reads }) => {
+export const FindingsList: React.FC<FindingsListProps> = ({ findings, onShowEvents, reads, caseSourceId }) => {
   if (!findings.length) return null;
   return (
     <div className="space-y-2" data-testid="investigation-findings">
       <h3 className="text-xs font-medium text-muted-foreground">Findings</h3>
       <ul className="divide-y divide-border/60">
         {findings.map((finding, index) => (
-          <Finding key={`${finding.summary}-${index}`} finding={finding} index={index} onShowEvents={onShowEvents} reads={reads} />
+          <Finding
+            key={`${finding.summary}-${index}`}
+            finding={finding}
+            index={index}
+            onShowEvents={onShowEvents}
+            reads={reads}
+            caseSourceId={caseSourceId}
+          />
         ))}
       </ul>
     </div>

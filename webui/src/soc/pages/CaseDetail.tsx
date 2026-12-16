@@ -1013,6 +1013,8 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
   const pendingMenuEditorRef = React.useRef<'owner' | 'tags' | null>(null);
   // A finding's "Cites N events" narrows Evidence's events to them (cleared by the table).
   const [eventFilter, setEventFilter] = React.useState<string[] | null>(null);
+  // Round 20 (LOGS): how many of the finding's cited events are on another source.
+  const [eventFilterElsewhere, setEventFilterElsewhere] = React.useState(0);
   const titleRef = React.useRef<HTMLHeadingElement | null>(null);
   const headerRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -2292,8 +2294,9 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
     }
   };
   // A finding's "Cites N events": Evidence, narrowed to the events it cites.
-  const showFindingEvents = (eventIds: string[]) => {
-    setEventFilter(eventIds.length ? eventIds : null);
+  const showFindingEvents = (eventIds: string[], elsewhere = 0) => {
+    setEventFilter(eventIds.length || elsewhere > 0 ? eventIds : null);
+    setEventFilterElsewhere(Math.max(0, elsewhere));
     openTabSection('evidence', 'what-happened');
   };
 
@@ -2889,6 +2892,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                           onNavigate={onNavigate}
                           related={triageRelated}
                           filterEventIds={eventFilter}
+                          filterElsewhere={eventFilterElsewhere}
                           onClearEventFilter={() => setEventFilter(null)}
                           sourceStory={
                             <TimelinePanel

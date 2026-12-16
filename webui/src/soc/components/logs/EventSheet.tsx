@@ -34,7 +34,7 @@ import { copyText } from '@/lib/clipboard';
 import { errorMessage } from '@/lib/errorMessage';
 import { getLogEvent, logEventReasonText, type LogEventRef } from '@/lib/api-log-event';
 import { REFUSED_VALUE_TEXT, andText, conditionText, type ConditionMode } from '@/lib/query-text';
-import { UNDECLARED_KIND_TEXT, isAlertRow, recordKindLine, rowRecordKind } from '@/lib/record-kind';
+import { UNDECLARED_KIND_TEXT, isAlertRow, recordKindHeading, recordKindLine, rowRecordKind } from '@/lib/record-kind';
 import type { LogEventView, NavOpts } from '@/lib/types';
 import type { LogExploreRow } from '@/lib/types-logs';
 import { cn } from '@/lib/cn';
@@ -423,8 +423,9 @@ function EventView({
       {back}
       {headless ? null : (
         <SheetHeader className="pr-12 text-left">
+          {/* Titled by kind (R20-D4): an alert's sheet is never headed "Event". */}
           <SheetTitle tabIndex={-1} data-event-heading="" className="outline-none">
-            Event
+            {row ? recordKindHeading(row) : 'Event'}
           </SheetTitle>
           <SheetDescription>
             {row ? `${sourceName}, ${time.eventTime(ts)}. ` : null}

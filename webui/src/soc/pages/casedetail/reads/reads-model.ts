@@ -136,9 +136,16 @@ export function kindFilterWord(read: InvestigationRead): string {
   return recordKindFilterWord(read.record_kind ?? 'any');
 }
 
-/** A read's source name, else its id, else "No source". */
-export function readSourceName(read: Pick<InvestigationRead, 'source_name' | 'source_id'>): string {
-  return (read.source_name || '').trim() || (read.source_id || '').trim() || 'No source';
+/**
+ * A read's source name, else the configured name of its source (`names`, from the sources
+ * list), else its id, else "No source".
+ */
+export function readSourceName(
+  read: Pick<InvestigationRead, 'source_name' | 'source_id'>,
+  names?: Readonly<Record<string, string>>,
+): string {
+  const id = (read.source_id || '').trim();
+  return (read.source_name || '').trim() || (id && (names?.[id] || '').trim()) || id || 'No source';
 }
 
 /** The distinct sources a run's reads named, in their order. */
@@ -152,11 +159,11 @@ export function readSources(reads: readonly InvestigationRead[]): string[] {
 }
 
 /** "{n} source(s)" or the one source's name. */
-function sourcesWords(reads: readonly InvestigationRead[]): string {
+function sourcesWords(reads: readonly InvestigationRead[], names?: Readonly<Record<string, string>>): string {
   const ids = readSources(reads);
   if (ids.length === 1) {
     const read = reads.find((r) => r.source_id === ids[0]);
-    return read ? readSourceName(read) : ids[0];
+    return read ? readSourceName(read, names) : ids[0];
   }
   return `${ids.length.toLocaleString('en-US')} sources`;
 }
@@ -168,16 +175,25 @@ export type RangeText = (from: string, to: string) => string;
  * The module's header line (SPEC 6.1). v2: "7 of 12 reads · 3 sources · case window 4 Dec,
  * 09:12 to 10:27 UTC"; v1: "1 read · Corporate Elastic · last 24 hours".
  */
-export function headerLine(view: InvestigationReadsView, range: RangeText): string {
+export function headerLine(view: InvestigationReadsView, range: RangeText, names?: Readonly<Record<string, string>>): string {
+  const { count, rest } = headerParts(view, range, names);
+  return [count, ...rest].join(' · ');
+}
+
+/** The header line in two parts: the read count (its own Explain) and the rest. */
+export function headerParts(
+  view: InvestigationReadsView,
+  range: RangeText,
+  names?: Readonly<Record<string, string>>,
+): { count: string; rest: string[] } {
   const reads = view.reads ?? [];
   const used = typeof view.used === 'number' ? view.used : reads.length;
+  const count =
+    view.mode === 'v2' && typeof view.cap === 'number'
+      ? `${used.toLocaleString('en-US')} of ${view.cap.toLocaleString('en-US')} reads`
+      : `${used.toLocaleString('en-US')} read${used === 1 ? '' : 's'}`;
   const parts: string[] = [];
-  if (view.mode === 'v2' && typeof view.cap === 'number') {
-    parts.push(`${used.toLocaleString('en-US')} of ${view.cap.toLocaleString('en-US')} reads`);
-  } else {
-    parts.push(`${used.toLocaleString('en-US')} read${used === 1 ? '' : 's'}`);
-  }
-  if (reads.length) parts.push(sourcesWords(reads));
+  if (reads.length) parts.push(sourcesWords(reads, names));
   const win = view.window;
   if (view.mode === 'v2' && win && win.from && win.to) {
     parts.push(`${(win.label || 'case window').trim()} ${range(win.from, win.to)}`);
@@ -185,7 +201,7 @@ export function headerLine(view: InvestigationReadsView, range: RangeText): stri
     const label = reads.find((r) => r.window_label)?.window_label || 'last 24 hours';
     parts.push(label);
   }
-  return parts.join(' · ');
+  return { count, rest: parts };
 }
 
 /** The read-nothing sentences (SPEC 6.1 states). */
@@ -225,6 +241,8 @@ export const V1_NOTE = "This investigation used the original log access: the cas
 export const NO_SOURCES_READ_TEXT = 'Queries and events need permission to read sources.';
 export const PARTIAL_TEXT = "Showing the reads in this case's newest audit rows. Older ones are in the Audit log.";
 export const NO_RUN_TEXT = 'No investigation has run on this case yet.';
+/** A case the AI did investigate (it has a verdict) whose audit rows hold no run of reads. */
+export const NO_READS_RECORDED_TEXT = "No log reads were recorded for this case's investigation.";
 export const ERROR_TEXT = 'The reads could not be loaded.';
 export const RUNNING_TEXT = "This run's reads load when it finishes.";
 
@@ -267,7 +285,6 @@ export function readRefs(read: InvestigationRead): EvidenceEventRef[] {
   return (read.event_refs ?? []).filter((ref) => ref && ref.source_id && ref.id);
 }
 
-/** The accessible name of a row: "R2, Entity profile on Corporate Elastic, 41 records, exact". */
 /** The entity a read searched (`{kind, value}`), or null. The value is UNTRUSTED text. */
 export function readEntity(read: InvestigationRead): { kind: string; value: string } | null {
   const entity = read.entity && typeof read.entity === 'object' ? read.entity : null;
@@ -275,8 +292,14 @@ export function readEntity(read: InvestigationRead): { kind: string; value: stri
   return { kind: typeof entity.kind === 'string' ? entity.kind : '', value: entity.value };
 }
 
-export function rowName(read: InvestigationRead): string {
+/**
+ * The accessible name of a row: "R2, Entity profile for 10.0.0.5 on Corporate Elastic, 41
+ * records, exact, cited" (the Cited badge is said too, so a screen reader moving between rows
+ * hears it).
+ */
+export function rowName(read: InvestigationRead, names?: Readonly<Record<string, string>>): string {
   const entity = readEntity(read);
   const on = entity ? ` for ${entity.value}` : '';
-  return `${read.read_id}, ${toolWord(read.tool)}${on} on ${readSourceName(read)}, ${resultWords(read)}`;
+  const cited = read.cited ? ', cited' : '';
+  return `${read.read_id}, ${toolWord(read.tool)}${on} on ${readSourceName(read, names)}, ${resultWords(read)}${cited}`;
 }

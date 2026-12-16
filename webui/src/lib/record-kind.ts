@@ -118,6 +118,26 @@ export function recordKindLine(row: KindedRow): string {
   return feed ? `${word}, ${feed}` : word;
 }
 
+/**
+ * The event view's heading by kind: "Alert", "Event", or "Record" for an undeclared record
+ * (never called an alert or an event, R20-D4). A row without `record_kind` reads its role.
+ */
+export function recordKindHeading(row: KindedRow): 'Alert' | 'Event' | 'Record' {
+  if (row.record_kind === 'undeclared') return 'Record';
+  return rowRecordKind(row) === 'alert' ? 'Alert' : 'Event';
+}
+
+/**
+ * A record from a source without feeds, by its kind: "Alert from a source without feeds.",
+ * "Event from a source without feeds." (a push source or a Demo simulator declares its own
+ * records' kind). A row without `record_kind` keeps the sentence of before.
+ */
+export function noFeedKindText(row: KindedRow): string {
+  if (row.record_kind === 'alert') return 'Alert from a source without feeds.';
+  if (row.record_kind === 'event') return 'Event from a source without feeds.';
+  return 'This source has no feeds, so its records read as events.';
+}
+
 /** The sentence an undeclared record's kind explains itself with. */
 export const UNDECLARED_KIND_TEXT =
   "Undeclared: this record's feed declares no role, so it is not known whether it is an alert or an event.";

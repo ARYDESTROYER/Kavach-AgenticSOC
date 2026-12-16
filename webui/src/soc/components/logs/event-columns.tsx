@@ -8,7 +8,7 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/cn';
-import { UNDECLARED_KIND_TEXT, isAlertRow, recordKindWord, rowRecordKind } from '@/lib/record-kind';
+import { UNDECLARED_KIND_TEXT, isAlertRow, noFeedKindText, recordKindWord, rowRecordKind } from '@/lib/record-kind';
 import type { LogExploreRow } from '@/lib/types-logs';
 
 import { SourceMark } from '@/design-system/source-mark';
@@ -153,11 +153,13 @@ export function ruleLabel(row: LogExploreRow): string | undefined {
 
 /**
  * The Kind cell's tooltip: the undeclared sentence for a record whose feed declares no role
- * (Round 20, LOGS SPEC 6.3), else "From the Detections feed." or the no-feeds sentence.
+ * (Round 20, LOGS SPEC 6.3), else "From the Detections feed.", else, for a source without
+ * feeds, its kind ("Alert from a source without feeds."): an alert is never said to read as
+ * an event (R20-D4).
  */
 export function roleTooltip(row: LogExploreRow): string {
   if (row.record_kind === 'undeclared') return UNDECLARED_KIND_TEXT;
-  if (!row.feed_id) return 'This source has no feeds, so its records read as events.';
+  if (!row.feed_id) return noFeedKindText(row);
   return `From the ${row.feed_label || row.feed_id} feed.`;
 }
 
