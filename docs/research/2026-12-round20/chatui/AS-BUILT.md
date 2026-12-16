@@ -238,9 +238,9 @@ limitations, in the words for REL:
   when the list arrives (desktop is exact).
 - The chat's accessibility check does not cover the brief frame drawn before the conversation list
   loads.
-- An entity answer in the Demo shows the Kind column, "Rows shown" and the phone event list, but
-  not the Records by kind panel, until the investigator's log reads return record kinds as a
-  breakdown (LOGS requests 4 and 5).
+- (Resolved at the integration, section 4.) An entity answer in the Demo showed the Kind column,
+  "Rows shown" and the phone event list but not the Records by kind panel until LOGS requests 4
+  and 5 landed; it now shows the panel (Alert 9, Event 3).
 
 ## 4. Record kind and LOGS
 
@@ -272,6 +272,19 @@ over LOGS's contract pinned by the golden fixture. When LOGS lands:
 Until requests 4 and 5 land the Demo's entity answer shows "Rows shown", the Kind column and the
 phone event list but not the Records by kind panel; the panel renders from a categories block, which
 the tests and M10 inject.
+
+**Done at the integration (`r20/int-chat`).** Steps 1 to 3 are in: `record-kind-words.ts` keeps
+only `RECORD_KIND_COLUMN`, `recordKindOfCell` and `isRecordKindDimension` (the dimension fallback
+and the raw-label acceptance are gone, and the run log reads only stored filter values, `any` as
+"All kinds"); every importer reads the words, the type and the dimension from `@/lib/record-kind`;
+`RecordKindCell` draws `RecordKindGlyph` and the chat's own glyph map is deleted. The golden
+fixture now carries "Records", "Matching records", each step's summary and the Records by kind
+block from both `log_stats` and `investigate_entity` (its clock-dependent `trend` left out). The
+seeded Demo's "Investigate all logs from 198.51.100.77" shows Records by kind (Alert 9, Event 3).
+Review X6 (LOGS's words) is done there too: a count over more than one kind reads "records" in
+the step summaries, the series and the Demo prose ("12 records matched the IP", "Records over
+time by role", "leads with 7 records"), and "alerts" or "events" only when every record counted
+is of that kind.
 
 ## 5. Measurement
 
