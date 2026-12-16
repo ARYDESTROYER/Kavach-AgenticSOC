@@ -9874,6 +9874,17 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "suppressed_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppressed Until"
           }
         },
         "required": [
@@ -10039,6 +10050,17 @@
             ],
             "title": "State",
             "type": "string"
+          },
+          "suppressed_until": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suppressed Until"
           }
         },
         "required": [

@@ -193,6 +193,8 @@ export interface HuntLead {
   grade?: HuntGrade | null;
   case_id?: string | null;
   case_number?: string | null;
+  /** Served only: until when a suppressed lead stays out of later reports. */
+  suppressed_until?: string | null;
 }
 
 export interface HuntMissingFields {
@@ -473,6 +475,8 @@ export interface HuntLeadRow {
   case_number?: string | null;
   promoted_by?: string | null;
   promoted_at?: string | null;
+  /** While suppressed: the latest expiry of the lead's suppressions (an expired one reads open). */
+  suppressed_until?: string | null;
 }
 
 export interface HuntLeadsPage {

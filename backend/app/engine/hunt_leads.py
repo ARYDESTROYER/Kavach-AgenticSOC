@@ -225,6 +225,17 @@ def publish_lead(row: Mapping[str, Any]) -> None:
         pass
 
 
+def served_row(row: Mapping[str, Any], stamp: str) -> dict[str, Any]:
+    """A lead row as it is served: a suppression that has expired (``suppressed_until`` passed)
+    reads open, or graded when the lead has a grade (the stored row is not rewritten)."""
+    out = dict(row)
+    until = out.get("suppressed_until")
+    if out.get("state") == "suppressed" and isinstance(until, str) and until and until <= stamp:
+        out["state"] = "graded" if out.get("grade") else "open"
+        out["suppressed_until"] = None
+    return out
+
+
 async def overlay_states(store: Any, report: dict[str, Any]) -> dict[str, Any]:
     """The report's leads with their state, grade and case from the reviewed date's lead
     document (served only, so the report and the Leads tab agree)."""
@@ -236,7 +247,8 @@ async def overlay_states(store: Any, report: dict[str, Any]) -> dict[str, Any]:
         day = await store.read(leads_key(reviewed))
     except HuntStoreUnavailable:
         return report
-    rows = {str(r.get("lead_id")): r for r in day.get("rows") or [] if isinstance(r, dict)}
+    stamp = iso(now_utc())
+    rows = {str(r.get("lead_id")): served_row(r, stamp) for r in day.get("rows") or [] if isinstance(r, dict)}
     for lead in leads:
         row = rows.get(str(lead.get("lead_id")))
         if row is None:
@@ -245,6 +257,7 @@ async def overlay_states(store: Any, report: dict[str, Any]) -> dict[str, Any]:
         lead["grade"] = row.get("grade")
         lead["case_id"] = row.get("case_id")
         lead["case_number"] = row.get("case_number")
+        lead["suppressed_until"] = row.get("suppressed_until") if lead["state"] == "suppressed" else None
     return report
 
 
@@ -394,12 +407,13 @@ async def list_leads(store: Any, *, date_from: str | None = None, date_to: str |
     items: list[dict[str, Any]] = []
     more = 0
     nxt: str | None = None
+    stamp = iso(now_utc())
     day = end
     while day >= start:
         doc = await store.read(leads_key(day.isoformat()))
         more += int(doc.get("more_in_reports") or 0)
         if day <= begin_date and nxt is None:
-            rows = [r for r in doc.get("rows") or [] if isinstance(r, dict)]
+            rows = [served_row(r, stamp) for r in doc.get("rows") or [] if isinstance(r, dict)]
             rows.sort(key=lambda r: (-int(r.get("score_total") or 0), str(r.get("lead_id"))))
             kept = [r for r in rows if _matches(r, method=method, state=state, grade=grade, new=new)]
             offset = begin_offset if day == begin_date else 0
@@ -476,6 +490,8 @@ async def add_suppression(store: Any, ref: LeadRef, *, method: str, days: int, r
     def mark(row: dict[str, Any]) -> None:
         if row.get("state") != "promoted":
             row["state"] = "suppressed"
+            # The latest expiry of the lead's suppressions, so the Leads tab says until when.
+            row["suppressed_until"] = max(str(row.get("suppressed_until") or ""), expires)
 
     with contextlib.suppress(HuntStoreUnavailable):
         publish_lead(await update_row(store, ref, mark))
@@ -505,6 +521,7 @@ async def remove_suppression(store: Any, sup_id: str, *, now: datetime | None = 
             def unmark(row: dict[str, Any]) -> None:
                 if row.get("state") == "suppressed":
                     row["state"] = "graded" if row.get("grade") else "open"
+                row.pop("suppressed_until", None)
 
             publish_lead(await update_row(store, ref, unmark))
     return removed
@@ -1046,5 +1063,5 @@ __all__ = [
     "assignee_can_hold", "case_entity", "cluster_for_lead", "families", "find_lead", "fold_metrics", "grade_deltas",
     "grade_lead", "lead_range", "method_family", "list_leads", "list_suppressions", "open_source", "overlay_states", "promote",
     "promoted_case", "read_metrics", "read_refs", "remove_suppression", "reread_members", "row_from_lead",
-    "split_lead_id", "update_row", "withhold_metrics_cost",
+    "served_row", "split_lead_id", "update_row", "withhold_metrics_cost",
 ]

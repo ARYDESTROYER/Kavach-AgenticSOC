@@ -13355,6 +13355,8 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
         };
         /**
          * HuntLeadRow
@@ -13412,6 +13414,8 @@ export interface components {
              * @enum {string}
              */
             state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
         };
         /** HuntLeadScore */
         HuntLeadScore: {

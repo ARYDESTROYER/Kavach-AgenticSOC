@@ -113,6 +113,8 @@ def test_suppressions_bound_expire_and_mark_the_lead(box) -> None:
     assert listed["active"] == 1 and listed["limit"] == 500
     leads = box.client.get("/api/hunts/leads", params={"state": "suppressed"}).json()["items"]
     assert [x["lead_id"] for x in leads] == [lead["lead_id"]]
+    # HUNT part 3: the row says until when (the Leads tab's "Suppressed until {date}").
+    assert leads[0]["suppressed_until"] == sup["expires_at"]
     removed = box.client.delete(f"/api/hunts/suppressions/{sup['id']}")
     assert removed.status_code == 200 and removed.json() == {"removed": True}
     twice = box.client.delete(f"/api/hunts/suppressions/{sup['id']}")
@@ -120,6 +122,19 @@ def test_suppressions_bound_expire_and_mark_the_lead(box) -> None:
     assert box.client.get("/api/hunts/leads", params={"state": "suppressed"}).json()["items"] == []
     assert len(_rows(box, action="hunt.suppression_added")) == 1
     assert len(_rows(box, action="hunt.suppression_removed")) == 1
+
+
+def test_an_expired_suppression_reads_open_without_a_rewrite() -> None:
+    from app.engine.hunt_leads import served_row
+
+    row = {"lead_id": "x", "state": "suppressed", "suppressed_until": "2026-12-01T00:00:00Z", "grade": None}
+    assert served_row(row, "2026-12-02T00:00:00Z")["state"] == "open"
+    assert served_row({**row, "grade": "benign"}, "2026-12-02T00:00:00Z")["state"] == "graded"
+    still = served_row(row, "2026-11-30T00:00:00Z")
+    assert still["state"] == "suppressed" and still["suppressed_until"] == "2026-12-01T00:00:00Z"
+    # A row suppressed before the expiry was recorded keeps reading suppressed.
+    assert served_row({"state": "suppressed"}, "2099-01-01T00:00:00Z")["state"] == "suppressed"
+    assert row["state"] == "suppressed"
 
 
 def test_the_suppression_list_holds_500(box) -> None:

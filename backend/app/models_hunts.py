@@ -248,6 +248,8 @@ class HuntLead(_Hunt):
     grade: HuntGrade | None = None
     case_id: str | None = Field(default=None, max_length=128)
     case_number: str | None = Field(default=None, max_length=64)
+    #: Served only: until when a suppressed lead stays out of later reports (its latest expiry).
+    suppressed_until: str | None = None
 
 
 class HuntMissingFields(_Hunt):
@@ -535,6 +537,9 @@ class HuntLeadRow(_Hunt):
     case_number: str | None = Field(default=None, max_length=64)
     promoted_by: str | None = Field(default=None, max_length=128)
     promoted_at: str | None = None
+    #: While ``state`` is ``suppressed``: the latest expiry of the lead's suppressions (an expired
+    #: one is served as open, or graded, without rewriting the row).
+    suppressed_until: str | None = None
 
 
 class HuntLeadsPage(_Hunt):
