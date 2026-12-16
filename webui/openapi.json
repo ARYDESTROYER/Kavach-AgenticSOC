@@ -7356,13 +7356,79 @@
         "title": "EstimateBody",
         "type": "object"
       },
+      "EvidenceEventRef": {
+        "description": "One event a finding cites, on any source: ``member`` (a case member), ``sample`` (a\nsample row the AI was shown, ``read_ref`` ``R2.3``) or ``read`` (a row of a cited read\n``R2`` that the AI was not shown). Filled by code (``LogAccessRun.ground``), never by the\nmodel. Every value is source-controlled UNTRUSTED data, rendered as text (#9).",
+        "properties": {
+          "cited": {
+            "default": "member",
+            "enum": [
+              "member",
+              "sample",
+              "read"
+            ],
+            "title": "Cited",
+            "type": "string"
+          },
+          "id": {
+            "maxLength": 512,
+            "minLength": 1,
+            "title": "Id",
+            "type": "string"
+          },
+          "index": {
+            "default": "",
+            "maxLength": 256,
+            "title": "Index",
+            "type": "string"
+          },
+          "read_ref": {
+            "anyOf": [
+              {
+                "maxLength": 8,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Ref"
+          },
+          "source_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Source Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "id"
+        ],
+        "title": "EvidenceEventRef",
+        "type": "object"
+      },
       "EvidenceItem": {
+        "description": "One finding. ``event_ids`` holds native event ids only (cited members and the native\nids of cited sample rows the AI saw); Round 20 (LOGS-D10) adds ``event_refs`` (at most 20),\n``queries`` (at most 4) and ``read_refs`` (at most 10), which only code fills. The\ntruncating validators keep the first entries and never reject, so a stored case loads.",
         "properties": {
           "event_ids": {
             "items": {
               "type": "string"
             },
             "title": "Event Ids",
+            "type": "array"
+          },
+          "event_refs": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceEventRef"
+            },
+            "title": "Event Refs",
+            "type": "array"
+          },
+          "queries": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceQuery"
+            },
+            "title": "Queries",
             "type": "array"
           },
           "query": {
@@ -7376,6 +7442,13 @@
             ],
             "title": "Query"
           },
+          "read_refs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Read Refs",
+            "type": "array"
+          },
           "summary": {
             "title": "Summary",
             "type": "string"
@@ -7385,6 +7458,53 @@
           "summary"
         ],
         "title": "EvidenceItem",
+        "type": "object"
+      },
+      "EvidenceQuery": {
+        "description": "One source's rendering of a cited read (KQL, or the in-memory ring's description).",
+        "properties": {
+          "grammar": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Grammar"
+          },
+          "language": {
+            "default": "kql",
+            "enum": [
+              "kql",
+              "ring",
+              "other"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "query": {
+            "default": "",
+            "maxLength": 4000,
+            "title": "Query",
+            "type": "string"
+          },
+          "source_id": {
+            "default": "",
+            "maxLength": 128,
+            "title": "Source Id",
+            "type": "string"
+          },
+          "source_name": {
+            "default": "",
+            "maxLength": 120,
+            "title": "Source Name",
+            "type": "string"
+          }
+        },
+        "title": "EvidenceQuery",
         "type": "object"
       },
       "FeedbackBody": {
@@ -8301,7 +8421,7 @@
         "type": "object"
       },
       "LogEventView": {
-        "description": "``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again\nfrom its source on the read-only log client (#1) for the analyst's \"View event\".\n\n``available`` is false with a ``reason`` when the event cannot be shown:\n``not_found`` (the source answered without it), ``aged_out`` (a push source's\nlive-tail ring no longer holds it) or ``source_unavailable`` (the source failed or\ntimed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)\nwithout ``_raw``; ``raw`` is the event document. Every value is source-controlled\nUNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7).",
+        "description": "``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again\nfrom its source on the read-only log client (#1) for the analyst's \"View event\".\n\n``available`` is false with a ``reason`` when the event cannot be shown:\n``not_found`` (the source answered without it), ``aged_out`` (a push source's\nlive-tail ring no longer holds it) or ``source_unavailable`` (the source failed or\ntimed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)\nwithout ``_raw``; since Round 20 (LOGS) it carries ``record_kind`` (``alert``, ``event`` or\n``undeclared``, from the feed's declared role). ``raw`` is the event document. Every value\nis source-controlled UNTRUSTED data, rendered as text (#9), and the route never sends it to\na model (#7).",
         "properties": {
           "available": {
             "default": false,

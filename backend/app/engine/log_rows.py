@@ -868,6 +868,16 @@ def is_simulator(conn: Any) -> bool:
     return isinstance(conn, NativeDemoSource)
 
 
+def is_simulator_id(source_id: Any) -> bool:
+    """Round 20 (LOGS-D20): whether ``source_id`` names a Demo simulator (``DEMO_SOURCE_SPECS``),
+    read without building its adapter, so a target list asks no connector until it is read."""
+    try:
+        from .demo_sources import DEMO_SOURCE_SPECS
+    except Exception:  # noqa: BLE001
+        return False
+    return any(spec.source_id == str(source_id) for spec in DEMO_SOURCE_SPECS.values())
+
+
 def demo_reader(
     source_id: str,
     *,
@@ -1025,17 +1035,13 @@ def demo_browse_targets(
         # over its ring (from/to/query all apply, and it reports a match total).
         # A Demo source never enters ``Preferences.sources``: its events are already on
         # the canonical 0 to 100 score, the default ceiling.
-        try:
-            simulated = is_simulator(demo_source_connector(sid))
-        except Exception:  # noqa: BLE001 - an unbuildable Demo source is read as not simulated
-            simulated = False
         targets.append(BrowseTarget(
             sid, row.get("display_name") or sid, "search",
             demo_reader(sid, prefs=prefs, demo_source_connector=demo_source_connector),
             filtered=demo_filtered_reader(
                 sid, prefs=prefs, demo_source_connector=demo_source_connector,
             ),
-            announces=True, simulated=simulated,
+            announces=True, simulated=is_simulator_id(sid),
         ))
     return targets
 

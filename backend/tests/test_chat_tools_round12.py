@@ -679,7 +679,9 @@ def test_prompt_routes_counts_windows_and_reports() -> None:
     for line in render_tool_signatures(catalogue()).splitlines():
         assert len(line) <= 620, line[:80]
     # Round 18 (LOGQ): two entity lookups and their guidance added about 1,800 characters.
-    assert len(system) < 18_500
+    # Round 20 (LOGS SPEC 4.9): the "Alerts and event logs" section and the record_kind and
+    # origin inputs added about 1,000 more.
+    assert len(system) < 19_700
     chip = _full_prompt("last 7 days")
     assert "Time window selected by the analyst: last 7 days." in chip
     assert "No time window was selected" not in chip
