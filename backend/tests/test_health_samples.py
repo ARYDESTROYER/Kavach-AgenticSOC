@@ -146,4 +146,4 @@ def test_each_committed_sample_matches_its_model(name: str, model: Any) -> None:
     body = json.loads(path.read_text())
     model.model_validate(body)
     text = path.read_text()
-    assert "—" not in text and "–" not in text
+    assert "\u2014" not in text and "\u2013" not in text  # no em or en dash
