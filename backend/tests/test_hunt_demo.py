@@ -268,12 +268,15 @@ def test_concurrent_first_reads_compute_once(monkeypatch: pytest.MonkeyPatch) ->
 EARLY_START = int(datetime(2026, 12, 16, 3, 0, tzinfo=UTC).timestamp() * 1000)
 #: The same day at 07:00 UTC: after the fire, before the three-hour grades.
 MID_START = int(datetime(2026, 12, 16, 7, 0, tzinfo=UTC).timestamp() * 1000)
-STARTS = {"03:00": EARLY_START, "07:00": MID_START}
+#: Three seconds after 00:00 UTC that day: the newest run is fitted between the close of the
+#: day it reviews and the start (NP-3).
+MIDNIGHT_START = int(datetime(2026, 12, 16, 0, 0, 3, tzinfo=UTC).timestamp() * 1000)
+STARTS = {"00:00:03": MIDNIGHT_START, "03:00": EARLY_START, "07:00": MID_START}
 
 
 @pytest.fixture(scope="module")
 def morning() -> dict[str, dict[str, Any]]:
-    """The seven reports for a Demo started at 03:00 and one started at 07:00 UTC."""
+    """The seven reports for Demos started at 00:00:03, 03:00 and 07:00 UTC."""
     return {name: _compute(start, f"morning-{name}") for name, start in STARTS.items()}
 
 
@@ -336,6 +339,9 @@ def test_the_schedule_days_agree_with_the_reports(morning, name: str) -> None:
         assert day["state"] == "succeeded" and day["reviewed_date"] == row["reviewed_date"]
         assert day["finished_at"] == row["finished_at"] == core["finished_at"]
         assert _at(day["claimed_at"]) <= _at(core["started_at"]) <= _at(core["finished_at"])
+        # NP-3: never claimed before the reviewed day closed (00:00 UTC on the fire date).
+        assert _at(day["claimed_at"]) >= _at(f"{day['fire_date']}T00:00:00Z")
+        assert day["fire_date"] == (date.fromisoformat(day["reviewed_date"]) + timedelta(days=1)).isoformat()
         graded = [lead for lead in snap[leads_key(str(row["reviewed_date"]))].get("rows") or []
                   if lead.get("graded_at")]
         assert all(_at(lead["graded_at"]) >= _at(core["finished_at"]) for lead in graded)
@@ -382,6 +388,24 @@ def test_the_pinned_leads_hold_for_morning_starts(morning, name: str) -> None:
         (s_day - timedelta(days=k)).isoformat() for k in range(7, 0, -1)]
     failures = _pin_failures(start, snap)
     assert not failures, "\n".join(failures) + "\n" + _table(start, snap)
+
+
+@pytest.mark.parametrize("after_midnight", [0.0, 0.5, 3.0, 5.9])
+@pytest.mark.parametrize("seconds", [0.2, 2.0, 30.0])
+def test_a_demo_started_just_after_midnight_never_claims_a_day_still_open(after_midnight: float,
+                                                                         seconds: float) -> None:
+    """NP-3: a Demo started a few seconds after 00:00 (UTC) on ``S`` fits the newest run (fired
+    on ``S``, reviewing ``S - 1``) between that midnight, when ``S - 1`` closed, and the start:
+    claimed no earlier than the close, started after the claim, finished at or before the start."""
+    fire = date(2026, 12, 16)
+    closed = datetime(2026, 12, 16, 0, 0, tzinfo=UTC)
+    limit = closed + timedelta(seconds=after_midnight)
+    claim, start, finish = demo_hunts._stamps(fire, seconds, limit)  # noqa: SLF001
+    assert closed <= claim <= start <= finish <= limit
+    # Later in the day the run keeps its 06:00 claim and its four seconds to start.
+    claim, start, finish = demo_hunts._stamps(fire, seconds, datetime(2026, 12, 16, 9, 0, tzinfo=UTC))  # noqa: SLF001
+    assert claim == datetime(2026, 12, 16, 6, 0, tzinfo=UTC) and start - claim == timedelta(seconds=4)
+    assert finish - start == timedelta(seconds=max(1.0, seconds))
 
 
 # --------------------------------------------------------------------------- #

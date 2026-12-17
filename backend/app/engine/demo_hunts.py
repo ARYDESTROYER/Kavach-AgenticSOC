@@ -304,13 +304,23 @@ def _fire(day: date) -> datetime:
 def _stamps(fire: date, seconds: float, limit: datetime) -> tuple[datetime, datetime, datetime]:
     """A seeded run's claim, start and finish: claimed at 06:00 (UTC) on ``fire``, started four
     seconds later, finished ``seconds`` after that (at least one), the three moved back together
-    so the finish is never later than ``limit``, the Demo start (DEMO-1, CX-1)."""
+    so the finish is never later than ``limit``, the Demo start (DEMO-1, CX-1).
+
+    The claim is never earlier than 00:00 (UTC) on ``fire``, when the reviewed day closed: a Demo
+    started in the first seconds of that day would otherwise show a review claimed before its day
+    ended, so the run is fitted between that midnight and the Demo start instead, the start at the
+    same share of the way as four seconds are of the whole run."""
     claim = _fire(fire)
     start = claim + timedelta(seconds=4)
-    finish = start + timedelta(seconds=max(1.0, float(seconds)))
+    run = max(1.0, float(seconds))
+    finish = start + timedelta(seconds=run)
     if finish > limit:
         back = finish - limit
         claim, start, finish = claim - back, start - back, finish - back
+    closed = min(datetime.combine(fire, time(0, 0), tzinfo=timezone.utc), limit)
+    if claim < closed:
+        span = limit - closed
+        claim, start, finish = closed, closed + span * (4.0 / (4.0 + run)), limit
     return claim, start, finish
 
 
