@@ -757,6 +757,48 @@ async function go(page, hash, ready) {
   if (ready) await ready.waitFor({ timeout: WAIT });
 }
 
+/**
+ * The chat page with no earlier conversation: every chat figure shows its own conversation
+ * alone in the history rail, so the light and dark takes of a step, and the steps after it,
+ * show the same rail.
+ */
+async function openChat(page) {
+  for (let pass = 0; pass < 3; pass += 1) {
+    const res = await api(page, 'GET', '/api/chat/conversations?limit=60');
+    const rows = (res.data && res.data.conversations) || [];
+    if (!rows.length) break;
+    for (const row of rows) {
+      if (row && row.id) await api(page, 'DELETE', `/api/chat/conversations/${encodeURIComponent(row.id)}`);
+    }
+  }
+  await go(page, '#/chat', page.locator('main textarea').first());
+}
+
+/**
+ * The navigation as the 64 px icon rail for this take (the saved preference and its local
+ * mirror), so a wide pane docks beside it; the run restores the labelled drawer after the
+ * capture.
+ */
+async function collapseNav(s, { chatRail = false } = {}) {
+  const res = await api(s.page, 'PUT', '/api/prefs/user', { misc: { nav_collapsed: true } });
+  if (res.status >= 300) throw new Error(`the navigation preference write answered ${res.status}`);
+  await s.page.evaluate((rail) => {
+    window.localStorage.setItem('soc.nav.collapsed', '1');
+    // The chat history rail folded to its strip as well (a local presentation choice).
+    if (rail) window.localStorage.setItem('soc.chat.railCollapsed', '1');
+  }, chatRail);
+  s.restoreNav = true;
+}
+
+async function expandNav(s) {
+  await api(s.page, 'PUT', '/api/prefs/user', { misc: { nav_collapsed: false } });
+  await s.page.evaluate(() => {
+    window.localStorage.setItem('soc.nav.collapsed', '0');
+    window.localStorage.removeItem('soc.chat.railCollapsed');
+  });
+  s.restoreNav = false;
+}
+
 async function ask(page, question) {
   const box = page.locator('main textarea').first();
   await box.waitFor({ timeout: WAIT });
@@ -871,7 +913,7 @@ Object.assign(STEPS, {
   },
   async 'demo.chat-start'(s) {
     const { page } = s;
-    await go(page, '#/chat', page.locator('main textarea').first());
+    await openChat(page);
     const fresh = page.getByRole('button', { name: /^New chat/ }).first();
     if (await fresh.count()) await fresh.click().catch(() => {});
     await page.getByRole('button', { name: /All prompts/ }).first().waitFor({ timeout: WAIT });
@@ -881,7 +923,7 @@ Object.assign(STEPS, {
   async 'demo.chat'(s) {
     // The first suggestion of the start screen, New cases, as an analyst starts a shift.
     const { page } = s;
-    await go(page, '#/chat', page.locator('main textarea').first());
+    await openChat(page);
     const fresh = page.getByRole('button', { name: /^New chat/ }).first();
     if (await fresh.count()) await fresh.click().catch(() => {});
     const tile = page.locator('main button').filter({ hasText: /cases opened since/ }).first();
@@ -900,7 +942,7 @@ Object.assign(STEPS, {
     return {};
   },
   async 'demo.chat-page'(s) {
-    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    await openChat(s.page);
     const question = 'Show cases by verdict for the last 30 days';
     await ask(s.page, question);
     // The process line 12 px below the lane's edge and the crop 8 px above it: the question,
@@ -910,7 +952,11 @@ Object.assign(STEPS, {
     return {};
   },
   async 'demo.alerts-and-events'(s) {
-    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    // The icon rail and the history strip give the conversation the room for a wide block to
+    // break out to the whole lane, so the Matching records table shows every column instead of
+    // scrolling sideways.
+    await collapseNav(s, { chatRail: true });
+    await openChat(s.page);
     const question = 'Investigate all logs from 198.51.100.77';
     await ask(s.page, question);
     await scrollLane(s.page, { kind: 'figure', title: 'Matching records' }, 16);
@@ -918,7 +964,7 @@ Object.assign(STEPS, {
     return {};
   },
   async 'demo.hunting-in-chat'(s) {
-    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    await openChat(s.page);
     const question = 'Run the hunt hunt-auth-spray over the last 7 days';
     await ask(s.page, question);
     await scrollLane(s.page, { kind: 'process' }, 12);
@@ -953,8 +999,25 @@ Object.assign(STEPS, {
   async 'demo.daily-event-review'(s) {
     const { page } = s;
     await go(page, '#/hunts', page.locator('[data-testid="hunt-day-row"]').first());
-    // The report two days ago: the review of the day before yesterday.
-    await page.locator('[data-testid="hunt-day-row"]').nth(1).click();
+    // The report two days ago (the review of the day before yesterday), or the nearest earlier
+    // one whose first lead is still open: a headline lead the Demo's random review already
+    // graded Benign would read as dismissed.
+    const listed = await api(page, 'GET', '/api/hunts/reports');
+    const reports = ((listed.data && listed.data.items) || []).filter((r) => r && r.run_id && r.reviewed_date);
+    let pick = reports[1];
+    for (const report of reports.slice(1, 6)) {
+      const detail = await api(page, 'GET', `/api/hunts/reports/${encodeURIComponent(report.run_id)}`);
+      const first = ((detail.data && detail.data.leads) || [])[0];
+      if (first && first.state === 'open') {
+        pick = report;
+        break;
+      }
+    }
+    if (!pick) throw new Error('the Demo has no report two days ago');
+    const [year, month, day] = String(pick.reviewed_date).split('-').map(Number);
+    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const label = `${day} ${months[month - 1]} ${year}`;
+    await page.locator('[data-testid="hunt-day-row"]').filter({ hasText: label }).first().click();
     await page.locator('[data-testid="hunt-report"]').first().waitFor({ timeout: WAIT });
     await sleep(2000);
     s.facts['demo.daily-event-review'] = { summary: await textOf(page.locator('[data-testid="hunt-report-summary"]').first()) };
@@ -1055,7 +1118,7 @@ Object.assign(STEPS, {
     return {};
   },
   async 'demo.investigate-logs'(s) {
-    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    await openChat(s.page);
     await ask(s.page, 'Investigate all logs from 198.51.100.77');
     return {};
   },
@@ -1095,10 +1158,12 @@ Object.assign(STEPS, {
   },
   async 'demo.event-activity'(s) {
     await s.page.evaluate(() => window.localStorage.removeItem('soc.caseManager.queueCollapsed'));
+    // The icon rail: with the labelled drawer the case facts open as a sheet over the case and
+    // hide its header actions; beside the rail they dock next to the whole case.
+    await collapseNav(s);
     await go(s.page, '#/case_manager', s.page.getByRole('radiogroup', { name: 'Case queue scope' }).first());
     // Event activity is an in-memory scope with no address key: choose it in the scope control,
-    // open the first cluster, then its case facts (a sheet at this width) and "Why is this
-    // waiting?" in them.
+    // open the first cluster, then its case facts and "Why is this waiting?" in them.
     await s.page.locator('[data-testid="case-queue-events-scope"]').first().click();
     await sleep(1500);
     const row = s.page.locator('[data-testid="case-queue-row"]').first();
@@ -1205,6 +1270,8 @@ async function main() {
             await page.setViewportSize(viewportOf(target));
             const keys = await STEPS[step.name](state);
             await shoot(state, target, keys);
+            // A step that took its figure beside the icon rail gives the next one the drawer back.
+            if (state.restoreNav) await expandNav(state);
           }
         } else {
           const keys = await STEPS[step.name](state);
@@ -1220,6 +1287,7 @@ async function main() {
         }
         result.steps[step.name] = { status: 'done', duration_s: Math.round((Date.now() - started) / 100) / 10 };
       } catch (error) {
+        if (state.restoreNav) await expandNav(state).catch(() => {});
         failed.add(step.name);
         const message = String((error && error.message) || error).split('\n')[0].slice(0, 300);
         result.steps[step.name] = { status: 'failed', reason: message };
