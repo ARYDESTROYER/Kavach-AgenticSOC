@@ -1433,6 +1433,7 @@ async def run_job(runner: Any, job: Any, token: str) -> None:
         run = await _prepare(runner, job, token, params)
         await _run_items(run)
     except _Superseded:
+        await _end_superseded_day(runner.state, params)
         await _finish_job(runner, job, token, JobStatus.FAILED, code="hunt_superseded")
         return
     except _TurnedOff:
@@ -2032,6 +2033,40 @@ async def _end_day(state: Any, store: Any, params: HuntRunParams, run_id: str, j
         return
     with contextlib.suppress(Exception):
         sched.publish_schedule(state, sched.with_defaults(await store.read(SCHEDULE_KEY)), now=now)
+
+
+async def _end_superseded_day(state: Any, params: HuntRunParams) -> None:
+    """A run the schedule no longer names (a reset, a newer run) ends its own day by run id
+    when the day record still names it unfinished: ``failed (cancelled)`` with its
+    ``hunt.day_failed`` row (BS-4). Nothing when the schedule is gone (a factory reset)."""
+    from . import hunt_schedule as sched
+
+    if not params.fire_date:
+        return
+    store = state.hunt_store
+    now = datetime.now(timezone.utc)
+    ended = {"value": False, "generation": 0}
+
+    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any] | None:
+        if not payload:
+            return None
+        doc = sched.with_defaults(payload)
+        ended["value"] = sched.end_run_day(doc, run_id=params.run_id, fire_date=params.fire_date, now=now)
+        ended["generation"] = int(doc.get("generation") or 0)
+        return doc
+
+    try:
+        raw, _rev = await store.read_doc(SCHEDULE_KEY)
+        if not raw:
+            return
+        await store.mutate(SCHEDULE_KEY, change)
+    except HuntStoreUnavailable:
+        logger.warning("daily event review %s: the superseded day could not be ended; the loop repairs it",
+                       params.run_id)
+        return
+    if ended["value"]:
+        with contextlib.suppress(Exception):
+            await sched._flush_day_row(state, store, int(ended["generation"]), str(params.fire_date))  # noqa: SLF001
 
 
 async def _end(runner: Any, job: Any, token: str, params: HuntRunParams, run: Run | None, *, state_name: str,

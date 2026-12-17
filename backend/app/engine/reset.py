@@ -724,16 +724,30 @@ async def clear_hunt_reports(app_state: Any, *, cancel_active: bool = True) -> t
             logger.warning("hunt report clear failed (%s); cleared %d so far", exc, removed)
             ok = False
     try:
+        from datetime import datetime, timezone
+
         from ..stores.hunts import SCHEDULE_KEY, hunt_store_for
+        from . import hunt_schedule as sched
 
         store = hunt_store_for(app_state.kv)
         raw, _rev = await store.read_doc(SCHEDULE_KEY)
         if raw and raw.get("active_run"):
+            now = datetime.now(timezone.utc)
+            ended = {"fire": None, "generation": 0}
+
             def clear(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
-                payload["active_run"] = None
-                return payload
+                # BS-4: a scheduled run's day ends here, failed (cancelled): a queued job the
+                # reset cancelled never runs its handler, and a running one finds itself
+                # superseded, so nothing else would end it.
+                doc = sched.with_defaults(payload)
+                ended["fire"] = sched.clear_active_for_reset(doc, now=now)
+                ended["generation"] = int(doc.get("generation") or 0)
+                return doc
 
             await store.mutate(SCHEDULE_KEY, clear)
+            if ended["fire"]:
+                # Its hunt.day_failed row; a miss is written by the loop's repair (pending).
+                await sched._flush_day_row(app_state, store, int(ended["generation"]), str(ended["fire"]))  # noqa: SLF001
     except Exception as exc:  # noqa: BLE001 - the loop's repair clears it later
         logger.warning("hunt active run not cleared (%s)", exc)
     try:

@@ -9,6 +9,8 @@ from __future__ import annotations
 import json
 from typing import Any
 
+import pytest
+
 from app.config import Secrets
 from app.engine.reset import clear_hunt_reports, reset_service
 from app.es.fake import InMemoryESClient
@@ -86,6 +88,107 @@ async def test_the_cases_reset_clears_the_reports_and_keeps_the_schedule() -> No
         receipt = await reset_service(state, "cases")
         assert "kv:hunts:6" in receipt["cleared"], receipt
         await _assert_cleared(state)
+    finally:
+        await state.shutdown()
+
+
+FIRE = "2026-12-16"
+SCHEDULED_RUN = "hunt-00000000beef"
+
+
+async def _scheduled_claim(state: AppState) -> Any:
+    """A scheduled run claimed at 06:00 whose ``hunt_run`` job is queued (BS-4)."""
+    from datetime import datetime, timezone
+
+    from app.engine import hunt_schedule as sched
+    from app.engine.hunt_jobs import submit_scheduled
+
+    store = hunt_store_for(state.kv)
+    active = {"run_id": SCHEDULED_RUN, "job_id": None, "kind": "scheduled", "reviewed_date": "2026-12-15",
+              "started_at": "2026-12-16T06:00:00.000Z", "slot": 0, "of": 0, "fire_date": FIRE,
+              "window_from": "2026-12-15T00:00:00.000Z", "window_to": "2026-12-16T00:00:00.000Z",
+              "zone": "UTC", "generation": 1}
+    await store.mutate("schedule", lambda _p, _r: {
+        "state": "on", "owner": "", "owner_display": None, "owner_generation": "", "generation": 1,
+        "enabled_at": "2026-12-01T00:00:00.000Z", "salt": SALT, "active_run": dict(active),
+        "days": [{"fire_date": FIRE, "reviewed_date": "2026-12-15", "state": "claimed", "run_id": SCHEDULED_RUN,
+                  "claimed_at": "2026-12-16T06:00:00.000Z"}]})
+    doc = sched.with_defaults(await store.read("schedule"))
+    job = await submit_scheduled(state, doc=doc, active=active, now=datetime(2026, 12, 16, 6, tzinfo=timezone.utc))
+
+    def put_job(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+        payload["active_run"]["job_id"] = job.job_id
+        payload["days"][0]["job_id"] = job.job_id
+        return payload
+
+    await store.mutate("schedule", put_job)
+    return job
+
+
+async def _day_failed_rows(state: AppState) -> list[dict[str, Any]]:
+    rows = await state.control_audit.records(limit=500)
+    return [r for r in rows if r.get("action") == "hunt.day_failed"]
+
+
+async def _assert_day_failed_cancelled(state: AppState) -> None:
+    from datetime import datetime, timezone
+
+    from app.engine import hunt_schedule as sched
+
+    store = hunt_store_for(state.kv)
+    # The next loop pass changes nothing more.
+    await sched.repair(state, store, now=datetime(2026, 12, 16, 6, 5, tzinfo=timezone.utc), result=sched.TickResult())
+    doc = sched.with_defaults(await store.read("schedule"))
+    assert doc["active_run"] is None
+    day = sched.day_record(doc, FIRE)
+    assert (day["state"], day["reason"], day["audit_pending"]) == ("failed", "cancelled", False), day
+    assert day["finished_at"]
+    rows = await _day_failed_rows(state)
+    assert len(rows) == 1 and rows[0]["tool_input"]["fire_date"] == FIRE
+    assert rows[0]["tool_input"]["reason"] == "cancelled"
+
+
+@pytest.mark.parametrize("scope", ["cases", "sources"])
+async def test_a_reset_with_a_queued_scheduled_run_ends_its_day_failed(scope: str) -> None:
+    """BS-4: the reset cancels the queued job (it ends at once, no handler runs) and clears
+    ``active_run``; the same write ends the day ``failed (cancelled)`` and its
+    ``hunt.day_failed`` row is written, so the day never stays claimed."""
+    state = _state()
+    await state.startup(start_poller=False)
+    await state.job_runner.stop()
+    try:
+        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        job = await _scheduled_claim(state)
+        assert (await state.jobs.get(job.job_id)).status.value == "queued"
+        await reset_service(state, scope)
+        assert (await state.jobs.get(job.job_id)).status.value == "cancelled"
+        await _assert_day_failed_cancelled(state)
+    finally:
+        await state.shutdown()
+
+
+async def test_a_superseded_run_ends_its_own_day(monkeypatch) -> None:
+    """BS-4: a running job that finds the schedule no longer names it (``active_run`` cleared
+    by a writer that did not end the day) ends its own day by run id, ``failed
+    (cancelled)``, with its ``hunt.day_failed`` row, and finishes ``hunt_superseded``."""
+    state = _state()
+    await state.startup(start_poller=False)
+    await state.job_runner.stop()
+    try:
+        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        job = await _scheduled_claim(state)
+        claimed = await state.jobs.claim_next("worker-hunt", lease_millis=300_000)
+        assert claimed is not None and claimed[0].job_id == job.job_id
+
+        def bare_clear(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+            payload["active_run"] = None
+            return payload
+
+        await hunt_store_for(state.kv).mutate("schedule", bare_clear)
+        await state.job_runner._execute(*claimed)  # noqa: SLF001
+        final = await state.jobs.get(job.job_id)
+        assert final.status.value == "failed"
+        await _assert_day_failed_cancelled(state)
     finally:
         await state.shutdown()
 
