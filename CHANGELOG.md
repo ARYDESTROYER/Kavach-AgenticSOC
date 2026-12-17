@@ -85,9 +85,10 @@ History is reconstructed from `git log`.
   the kind with its glyph, **Rows shown** to narrow a table to one kind, a **Records by kind**
   panel with the exact split, and a list that leads with the kind on a phone. A count over more
   than one kind reads "records"; "alerts" or "events" only when every record counted is of that
-  kind. An answer filtered to alerts offers **Open in Logs** with the alerts role (the new
-  `logRole` link key, `@role:alerts` in the query language, which never includes undeclared
-  records); an event or undeclared filter keeps **Copy query**. The Logs volume chart splits by
+  kind. An answer or an investigation read filtered to alerts offers **Open in Logs** with the
+  alerts role (the new `logRole` link key, `@role:alerts` in the query language, which never
+  includes undeclared records), unless it read a push source's in-memory events; an event or
+  undeclared filter keeps **Copy query**. The Logs volume chart splits by
   **Kind** (Alerts, Events, Undeclared), and its legend leaves out a kind with no records in
   range. Log rows of `/api/logs`, a case's events and `GET /api/logs/event` add `rule_name`.
 

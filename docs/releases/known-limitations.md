@@ -1060,7 +1060,8 @@ each allow the full rate (one daily event review runs at a time everywhere). Peo
 - A read filtered to event logs or to undeclared records offers no **Open in Logs** (on the AI
   investigation tab or in a chat answer), because `@role:events` in the Logs query language also
   matches undeclared records; **Copy query** gives the read instead. A read filtered to alerts
-  opens with the alerts role.
+  opens with the alerts role, except one that read a push source's in-memory events: Logs reads
+  those records' role from the source's role as it is set now, so it offers Copy query too.
 
 **Required change:** none.
 
