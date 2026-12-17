@@ -325,10 +325,10 @@ timed runs a timing measure. The four-CPU machine ran nothing else (load average
 start, 0.96 at the end). Review C9's check, M2 and M3 on an idle machine (SPEC 9.4), was then
 repeated with five runs each, with M5 (label "repeat of M2, M3 and M5"; load average 0.68 at the
 start, 2.07 at the end). `measure-chat-results.json` beside this file holds the closing run, with
-the repeat under `repeat`; its summary is at the end of this section. **Every budget passes.** The
-first run read two failures, neither a fixed cost: the light M2 route header, 110.9 ms against 100
-(its three runs 117.7, 110.9 and 93.3 ms), which the repeat reads at 89 ms (single runs 79.4 to
-96.8 ms); and the dark M5, which stopped with "Target page, context or browser has been closed"
+the repeat under `repeat`; its summary is at the end of this section. **Every budget passes, M2
+and M5 on the repeat.** The first run read two failures, neither a fixed cost: the light M2
+route header, 110.9 ms against 100 (its three runs 117.7, 110.9 and 93.3 ms), which the repeat
+reads at 89 ms (single runs 79.4 to 96.8 ms); and the dark M5, which stopped with "Target page, context or browser has been closed"
 before its reading, and which the repeat reads at 0 ms in both themes.
 
 | Id | Budget | Closing run | Notes |

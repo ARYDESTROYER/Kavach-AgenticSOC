@@ -10,13 +10,16 @@ build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
 before application version `v0.2.1` is tagged.
 
-The latest fully recorded local baseline is **14,631 backend tests** passed (29 skipped)
-and **10,340 Console tests** passed (21 skipped, the first-paint cases that need a built
-`dist/`) across 822 files, the Round 18 closing figures. The Round 17 closing figures
-were **14,493 backend tests** passed (29 skipped) and **10,247 Console tests** passed
-(1 skipped) across 813 files. The Round 16 closing figures were **14,043 backend
-tests** passed (29 skipped) and **9,955 Console tests** passed (19 skipped) across 786
-files. The Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
+The latest fully recorded local baseline is **17,510 backend tests** passed (32 skipped)
+and **11,881 Console tests** passed (22 skipped, the first-paint cases that need a built
+`dist/`) across 969 files, the Round 20 closing figures. The Round 19 closing figures
+were **15,538 backend tests** passed (31 skipped) and **11,113 Console tests** passed
+(21 skipped) across 905 files. The Round 18 closing figures were **14,631 backend
+tests** passed (29 skipped) and **10,340 Console tests** passed (21 skipped) across 822
+files. The Round 17 closing figures were **14,493 backend tests** passed (29 skipped)
+and **10,247 Console tests** passed (1 skipped) across 813 files. The Round 16 closing
+figures were **14,043 backend tests** passed (29 skipped) and **9,955 Console tests**
+passed (19 skipped) across 786 files. The Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
 blocks under `npm run test:strict`. Counts rise as coverage is added; the commands
 and zero-failure result are the contract, not a frozen target.
 

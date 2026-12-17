@@ -301,7 +301,7 @@ highlights shows its retaken figure in light and in dark, and every figure loads
 
 ## Round 20 closing measurement (2026-12-17)
 
-Measured on the release tree (`r20/rel-2a-images` at `4d42bd53`, every Round 20 change, the
+Measured on the release tree (`claude/round20` at `4d42bd53`, every Round 20 change, the
 release records and the images) before any heavy test run, on a four-CPU machine that ran
 nothing else: a production build stamped as CI builds it (`TLSOC_RELEASE_CHANNEL=testing`,
 `TLSOC_BUILD_SHA` the commit, `TLSOC_BUILD_DATE=2026-12-17T00:00:00Z`; entry chunk 318,063 B),
@@ -313,8 +313,8 @@ backend and `vite preview`).
 
 M1 to M10 in both themes, three timed runs a timing measure (load average 0.45 at the start,
 0.96 at the end), then a repeat of M2, M3 and M5 with five runs (0.68 at the start, 2.07 at the
-end). Every budget passes. The first run read the light M2 route header at 110.9 ms against 100
-(runs 117.7, 110.9 and 93.3 ms) and lost the dark M5 to a closed page before its reading; the
+end). Every budget passes, M2 and M5 on the repeat. The first run read the light M2 route header
+at 110.9 ms against 100 (runs 117.7, 110.9 and 93.3 ms) and lost the dark M5 to a closed page before its reading; the
 repeat reads the route header at 89 ms light and 91.8 ms dark and M5 at 0 ms in both themes.
 The figures, the table and the summary JSON are in `chatui/AS-BUILT.md` section 5, the full JSON
 in `chatui/measure-chat-results.json`.
@@ -359,38 +359,72 @@ Hunts page) in both themes, 5 runs each, 1x CPU, with `--axe --reduced-motion`, 
 ### Is any of it a Round 20 regression?
 
 Every figure over a budget is higher than the Round 19 idle run of 2026-12-14 (for example the
-scale cold loads, 382 to 498 ms then), and Investigate, a page that reads no generated data,
-also reads higher at scale (452 ms against 320 to 330). To separate the machine from the code,
-the Round 19 tree (`92ace0fe`, built stamped the same way, entry chunk 316,622 B) was served
-from its own backend and seeded Demo, and the same script measured both trees on the same
-machine in the same hour, light theme, 5 runs, one after the other (load average 0.70 to 1.84):
+scale cold loads of the five UIX pages, 280 to 498 ms then, and Case Manager's 403 ms), and
+Investigate, a page that reads no generated data, also reads higher at scale (452 ms against 320
+to 330). To separate the machine from the code, the Round 19 tree (`92ace0fe`, built stamped the
+same way, entry chunk 316,622 B) was served from its own backend and seeded Demo, and the same
+script measured both trees on the same machine in the same hour, light theme, 5 runs, one after
+the other (load average 0.70 to 1.84):
 
 | Page | Measure | Round 19 | Round 20 |
 |---|---|---|---|
 | overview | cold ready | 454 | 474 |
 | standup | cold ready | 383 | 437 |
 | cases | cold ready / route header / INP | 441 / 136 / 152 | 441 / 60 / 144 |
+| investigate | cold ready | 294 | 317 |
 | knowledge | route header | 120 | 98 |
 | runbooks | CLS | 0.095 | 0.095 |
 | chat | cold ready / route ready / CLS | 300 / 69 / 0.101 | 371 / 147 / 0.000 |
 | account | cold ready | 350 | 451 |
+| docs | cold ready | 136 | 172 |
 | overview, scale | cold ready | 809 | 705 |
 | standup, scale | cold ready | 692 | 665 |
-| cases, scale | cold ready / INP | 663 / 168 | 636 / 160 |
+| cases, scale | cold ready / route ready / INP | 663 / 191 / 168 | 636 / 226 / 160 |
 | investigate, scale | cold ready | 523 | 526 |
 | audit, scale | cold ready / INP | 683 / 160 | 509 / 160 |
 
-On every measure that reads over a budget in the closing run, the Round 19 build reads the same
-or slower on this machine, so those readings are the machine's, not changes of Round 20, and
-`docs/releases/known-limitations.md` ("Some Console budgets read over on an idle machine")
-carries them with the dates. Three pages read slower in Round 20 in this comparison. Standup's
-cold ready reads 437 ms against 383 (over its 400 ms budget in this run only; its single runs,
-358 to 457 ms, overlap Round 19's, 370 to 434 ms, and the main run reads 346 to 393 ms), and
-Account's 451 against 350 ms (inside its every-page 600 ms; the same build read 304 to 378 ms in
-the main run). The Chat page's cold ready reads 371 against 300 ms and its route ready 147
-against 69 ms: the rebuilt route waits for the conversation list before it draws, holds its
-place (a layout shift of 0, from 0.101), and passes its own budgets (M2 and M3 above) and the
-every-page budgets.
+That comparison left out Case Manager, whose cold ready at 2,000 cases reads over its every-page
+600 ms budget in the closing run (602 and 683 ms), so a second comparison followed after the
+closing gates (11:10Z to 11:23Z, load average 0.22 at the start and 1.02 to 2.93 between the
+runs): both trees served again by `vite preview` over fresh seeded Demo backends, Cases and Case
+Manager in the scale column, both themes, 5 runs, in the order Round 19, Round 20, Round 20,
+Round 19 so a drift of the machine falls on both:
+
+| Page, scale | Measure | Round 19 (first, last) | Round 20 (second, third) |
+|---|---|---|---|
+| case_manager | cold ready, light / dark | 649, 638 / 609, 617 | 587, 633 / 631, 682 |
+| case_manager | route ready, light / dark | 285, 241 / 237, 265 | 229, 251 / 258, 295 |
+| cases | cold ready, light / dark | 590, 651 / 580, 610 | 639, 662 / 663, 602 |
+| cases | route ready, light / dark | 185, 158 / 178, 202 | 196, 200 / 199, 213 |
+| cases | INP, light / dark | 152, 152 / 120, 136 | 120, 152 / 144, 144 |
+
+What the two comparisons show:
+
+- **The machine's share.** Case Manager's cold ready at 2,000 cases reads 609 to 649 ms on the
+  Round 19 build and 587 to 682 ms on the Round 20 build (means 628 and 633 ms), so its overage
+  of the every-page budget is this machine's, not a change of Round 20; on 2026-12-14 the
+  Round 19 build read it at 403 ms. The same holds for the Overview, Standup and Audit cold
+  loads at scale (Round 19 the same or slower), the Cases interaction delay, the Knowledge route
+  header and the Runbooks layout shift, and Investigate at scale reads about the same (523
+  against 526 ms). `docs/releases/known-limitations.md` ("Some Console budgets read over on an
+  idle machine") carries all of them with the dates.
+- **Where Round 20 reads slower.** The Cases route ready at 2,000 cases reads 196 to 226 ms on
+  the Round 20 build against 158 to 202 ms on the Round 19 build across the five same-hour
+  pairs, about 24 ms slower on average and over its 200 ms budget in three of the five Round 20
+  readings (226, 200.4 and 213 ms; the Round 19 build once, 202.3 ms; the closing run itself
+  read 150 and 173 ms). The Cases cold ready at scale reads about 20 ms slower on average (602
+  to 663 ms against 580 to 663), both far over 400. The Cases page's own code (`Cases.tsx`) is
+  unchanged in Round 20; the shell gained the Hunts page and its rail entry. The route ready
+  reading is recorded as a known limitation of Round 20.
+- **Slower but inside the budgets.** In the Demo column Standup's cold ready reads 437 ms
+  against 383 (over its 400 ms budget in this run only; its single runs, 358 to 457 ms, overlap
+  Round 19's, 370 to 434 ms, and the main run reads 346 to 393 ms), Overview's 474 against 454
+  ms (budget 500), Investigate's 317 against 294 ms, Account's 451 against 350 ms (inside its
+  every-page 600 ms; the same build read 304 to 378 ms in the main run) and the Docs page's 172
+  against 136 ms. The Chat page's cold ready reads 371 against 300 ms and its route ready 147
+  against 69 ms: the rebuilt route waits for the conversation list before it draws,
+  holds its place (a layout shift of 0, from 0.101), and passes its own budgets (M2 and M3
+  above, M2 on the repeat) and the every-page budgets.
 
 ### Tables of the main and scale runs
 
@@ -543,7 +577,7 @@ the Console gates once the measurements were done.
 | Chat route (`measure-chat.mjs` M9) | 326,139 B against 330,000 B; blocks 123,159 B against 131,000 B |
 | `npm run docs:check` | app 0.2.1, docs 0.2 |
 | `scripts/check_docs.py` | 98 public pages |
-| `scripts/build_app_knowledge.py --check` | current, 1,521 chunks after the measurement commit (1,520 before it) |
+| `scripts/build_app_knowledge.py --check` | current, 1,522 chunks after the records (1,520 before the measurement commit, 1,521 after it) |
 | `scripts/check_version.py` | app 0.2.1, docs 0.2 |
 | `scripts/build_release_notes.py --check` | current, 3 releases, newest update `0.2.1.2026-12-r20` |
 | `scripts/build_hunt_usecases.py --check` | current, 18 use cases |
@@ -555,3 +589,12 @@ the Console gates once the measurements were done.
 Every gate passes, so no fix was needed. The records tests (the `test_docs_*`, `*records*`,
 `test_release_version_guards.py` and `test_app_knowledge*` files) were run after the
 measurement commit and again after the records: 841 passed each time (25 files).
+
+The verifier of these records then asked for five corrections: the Help Center testing page
+still named the Round 18 figures as the latest baseline, Case Manager's scale overage was in
+neither comparison nor the known limitation, the chat page's pass leaned on the repeat without
+saying so, the comparison's summary understated where Round 20 reads slower, and the records
+named a working branch. The second comparison above and the corrected records followed (no
+code changed); `check_docs` (98 pages), the knowledge corpus (current, 1,522 chunks) and the
+records tests (841 passed, 25 files) were run again, with the 647 other tests that read the
+edited pages.

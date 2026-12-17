@@ -885,7 +885,10 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   loads read 382 to 498 ms against 400, partly the harness's interception (the compact row
   projection above is the product's share). The Round 20 closing measurement (2026-12-17,
   `docs/research/2026-12-round20/rel/AS-BUILT.md`) reads the same pages over on a slower
-  machine, where the Round 19 build reads the same or slower.
+  machine, and Case Manager's 2,000-case cold load over its every-page 600 ms, where the
+  Round 19 build reads about the same; at 2,000 cases the Cases route is ready about 24 ms
+  later than on the Round 19 build (196 to 226 ms against 200), a second reason for the compact
+  row projection.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
