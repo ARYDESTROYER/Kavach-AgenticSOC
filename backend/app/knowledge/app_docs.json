@@ -12674,11 +12674,11 @@
    "console": []
   },
   {
-   "id": "releases/known-limitations#demo-cases-investigated-live-cite-no-events:0",
+   "id": "releases/known-limitations#demo-cases-investigated-live-cite-events-resolved-in-021:0",
    "page": "releases/known-limitations.md",
-   "anchor": "demo-cases-investigated-live-cite-no-events",
-   "heading": "Demo cases investigated live cite no events",
-   "text": "Every finding of a seeded Demo case cites its first three member events, so the Summary's\n**Key findings** show their event chips. A case Demo Mode investigates live, with its mock\nmodel, records findings without event ids, so its findings show no chip.\n\n**Required change:** none.",
+   "anchor": "demo-cases-investigated-live-cite-events-resolved-in-021",
+   "heading": "Demo cases investigated live cite events (resolved in 0.2.1)",
+   "text": "Every finding of a seeded Demo case cites its first three member events. Since Round 20 Demo\nMode investigates with access to all log sources (`investigator_logs.mode` `v2` in its\nsandbox), and its mock model cites the case's first member event and, where its read found\nthem, the read and an event on a host the case's own events do not name. A case Demo Mode\ninvestigates live, a Reinvestigate included, records findings with event ids, so the\nSummary's **Key findings** show their event chips.",
    "console": []
   },
   {
@@ -13042,10 +13042,10 @@
    "console": []
   },
   {
-   "id": "releases/known-limitations#reading-all-log-sources-is-opt-in-and-two-of-its-defaults-are-estimates:0",
+   "id": "releases/known-limitations#reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate:0",
    "page": "releases/known-limitations.md",
-   "anchor": "reading-all-log-sources-is-opt-in-and-two-of-its-defaults-are-estimates",
-   "heading": "Reading all log sources is opt-in, and two of its defaults are estimates",
+   "anchor": "reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate",
+   "heading": "Reading all log sources is opt-in, and its time default is an estimate",
    "text": "Investigations keep the original access (`investigator_logs.mode` `v1`) unless an admin turns\non **Read all log sources during investigations**. The time default of reading all sources (300\nseconds) is an estimate, because model latency cannot be measured offline; the token default\n(120,000) is measured on a worst-case offline planner (about 88,000 tokens). The\noffline evaluation uses scripted planners: the injection rows it plants never reach a planner,\nbecause the rows the investigator is shown carry no message text, so the lane's forced pass\ncovers that category instead. Replay runs stay on the original access.\n\n**Required change:** none; compare with your analysts' classifications before switching.",
    "console": []
   },
@@ -13070,7 +13070,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "what-the-ai-investigation-tab-reads-is-bounded",
    "heading": "What the AI investigation tab reads is bounded",
-   "text": "- A later investigation of the same case can see events indexed late inside the same window.\n- A run recorded before 0.2.1 lists its event lookups with the count it recorded, as a lower\n  bound (\"at least 7 records\"), because the old audit row did not say whether the count was\n  exact; its window is the original access's \"last 24 hours\", not two instants.\n- A search's kind counts are counted in the events it returned, not over its whole total; when\n  the two differ the row says \"returned\" (\"5 events returned\").\n- The investigator's fail-safe acts only on citations it cannot verify: a verdict that cites\n  nothing is not sent to a person by it.\n- A read filtered to event logs or to undeclared records offers no **Open in Logs** (on the AI\n  investigation tab or in a chat answer), because `@role:events` in the Logs query language also\n  matches undeclared records; **Copy query** gives the read instead. A read filtered to alerts\n  opens with the alerts role, except one that read a push source's in-memory events: Logs reads\n  those records' role from the source's role as it is set now, so it offers Copy query too.\n\n**Required change:** none.",
+   "text": "- A later investigation of the same case can see events indexed late inside the same window.\n- A run recorded before 0.2.1 lists its event lookups with the count it recorded, as a lower\n  bound (\"at least 7 records\"), because the old audit row did not say whether the count was\n  exact; its window is the original access's \"last 24 hours\", not two instants.\n- A search's kind counts are counted in the events it returned, not over its whole total; when\n  the two differ the row says \"returned\" (\"5 events returned\").\n- The investigator's fail-safe acts only on citations it cannot verify: a verdict that cites\n  nothing is not sent to a person by it.\n- A read filtered to event logs or to undeclared records offers no **Open in Logs** (on the AI\n  investigation tab or in a chat answer), because `@role:events` in the Logs query language also\n  matches undeclared records; **Copy query** gives the read instead. A read filtered to alerts\n  opens with the alerts role, except one that read a push source's in-memory events (Logs reads\n  those records' role from the source's role as it is set now) and, on the AI investigation tab,\n  one recorded without a stored query: those keep **Copy query** or **Query** too.\n\n**Required change:** none.",
    "console": []
   },
   {
@@ -13103,6 +13103,14 @@
    "anchor": "in-the-demo-show-alerts-from-a-named-source-lists-cases",
    "heading": "In the Demo, \"Show alerts from\" a named source lists cases",
    "text": "The Demo's chat planner cannot map a source's name to a source filter, so \"Show alerts from\nSplunk\" answers with the newest cases, as before, not with that source's alerts. A real\ndeployment's assistant chooses its own lookups.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again",
+   "heading": "In the Demo, a hunt promptbook's later steps run the hunt again",
+   "text": "The Demo's chat planner reads earlier answers only through the conversation's digest, so a\nhunt promptbook's follow-up step (a question about what the hunt found) and its report step\nrun the earlier hunt again over that hunt's window before following its top candidate in the\nlogs or writing the report; the run log shows a second hunt lookup. A real deployment's\nassistant chooses its own lookups.\n\n**Required change:** none.",
    "console": []
   },
   {
