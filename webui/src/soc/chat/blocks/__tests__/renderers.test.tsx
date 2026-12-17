@@ -292,8 +292,8 @@ describe('timeline', () => {
     const items = within(list).getAllByRole('listitem');
     expect(items).toHaveLength(4);
     expect(items[0].querySelector('time')).toHaveAttribute('datetime', '2026-10-07T23:58:00Z');
-    expect(screen.getByText('Oct 7 (UTC)')).toBeInTheDocument();
-    expect(screen.getByText('Oct 8 (UTC)')).toBeInTheDocument();
+    expect(screen.getByText('7 Oct (UTC)')).toBeInTheDocument();
+    expect(screen.getByText('8 Oct (UTC)')).toBeInTheDocument();
     expect(container.querySelector('pre')).toHaveTextContent('rule 5712');
     fireEvent.click(screen.getByRole('link', { name: 'Open ›' }));
     expect(nav).toHaveBeenCalledWith({ page: 'case_manager', opts: { caseId: 'case-1052' } });

@@ -109,12 +109,15 @@ function utcDate(iso: string | null | undefined): Date | null {
   return Number.isFinite(ms) ? new Date(ms) : null;
 }
 
-/** "Oct 22" (the chart kit's day format), with the year when it is not this year. */
+/**
+ * "22 Oct" (the chart kit's day format, day first since the review of the Round 20
+ * integration, CX-8), with the year when it is not this year ("22 Oct 2025").
+ */
 export function utcDay(iso: string | null | undefined, now: Date = new Date()): string | null {
   const d = utcDate(iso);
   if (!d) return null;
-  const day = `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
-  return d.getUTCFullYear() === now.getUTCFullYear() ? day : `${day}, ${d.getUTCFullYear()}`;
+  const day = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+  return d.getUTCFullYear() === now.getUTCFullYear() ? day : `${day} ${d.getUTCFullYear()}`;
 }
 
 /** "14:02" in UTC. */
@@ -122,14 +125,14 @@ function utcClock(d: Date): string {
   return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
 
-/** "Oct 25 06:12" in UTC (the latest alerts column). */
+/** "25 Oct 06:12" in UTC (the latest alerts column). */
 export function utcDayTime(iso: string | null | undefined, now: Date = new Date()): string | null {
   const d = utcDate(iso);
   if (!d) return null;
   return `${utcDay(iso, now)} ${utcClock(d)}`;
 }
 
-/** "Last seen 14:02 UTC · first seen Oct 22", or as much of it as is known. */
+/** "Last seen 14:02 UTC · first seen 22 Oct", or as much of it as is known. */
 export function seenLine(
   lastSeen: string | null | undefined,
   firstSeen: string | null | undefined,
@@ -164,7 +167,7 @@ export function windowLabel(range: RuleSheetWindow): string {
     return `Last ${fmtNumber(n)} ${unit}${n === 1 ? '' : 's'}`;
   }
   // A window of minutes or hours (a case's own window) names its times, so the picker
-  // says which minutes are counted: "Oct 29, 12:14 to 12:17 UTC", "Oct 28 22:10 to Oct 29
+  // says which minutes are counted: "29 Oct, 12:14 to 12:17 UTC", "28 Oct 22:10 to 29 Oct
   // 01:05 UTC". A longer one names its days.
   const start = utcDate(range.from);
   const end = range.to === 'now' ? null : utcDate(range.to);
@@ -238,7 +241,7 @@ export function isCalendarRange(range: Pick<TimeRange, 'from' | 'to'>): boolean 
 }
 
 /**
- * "in the last 3 days", "in the last hour", "at any time", "in Oct 22 to Oct 25": the
+ * "in the last 3 days", "in the last hour", "at any time", "in 22 Oct to 25 Oct": the
  * window inside a sentence. A count of one reads as the unit alone ("Last 1 hour" is "in
  * the last hour").
  */
@@ -427,7 +430,7 @@ export interface ChartWindow {
   to: number | null;
 }
 
-/** "Oct 28, 12:00 to 24:00 UTC", or across midnight "Oct 28, 22:00 to Oct 29 02:00 UTC". */
+/** "28 Oct, 12:00 to 24:00 UTC", or across midnight "28 Oct, 22:00 to 29 Oct 02:00 UTC". */
 function hoursLabel(startMs: number, endMs: number, now: Date): string {
   const start = new Date(startMs);
   const startIso = start.toISOString();
@@ -445,15 +448,15 @@ function hoursLabel(startMs: number, endMs: number, now: Date): string {
  * nor days that have not happened: the newest bucket ends where the window ends (or now),
  * and the first bucket says where the window starts.
  *
- *  - a sub-day bucket reads its day and its hours ("Oct 28, 12:00 to 24:00 UTC"; the first
- *    bucket of "Last 24 hours" "Nov 4, 00:38 to 03:00 UTC");
- *  - a whole day bucket reads its day ("Oct 22"); a day the window cuts reads its hours as
- *    a sub-day bucket does ("Oct 29, 00:38 to 24:00 UTC");
- *  - a longer bucket reads its first and last days ("Oct 19 to Oct 25" for 7 days, "Aug 7
- *    to Sep 5" for 30), or one day when that is all it counted ("Nov 5" for the week that
+ *  - a sub-day bucket reads its day and its hours ("28 Oct, 12:00 to 24:00 UTC"; the first
+ *    bucket of "Last 24 hours" "4 Nov, 00:38 to 03:00 UTC");
+ *  - a whole day bucket reads its day ("22 Oct"); a day the window cuts reads its hours as
+ *    a sub-day bucket does ("29 Oct, 00:38 to 24:00 UTC");
+ *  - a longer bucket reads its first and last days ("19 Oct to 25 Oct" for 7 days, "7 Aug
+ *    to 5 Sep" for 30), or one day when that is all it counted ("5 Nov" for the week that
  *    started today). One the window starts inside keeps the day it starts, the day its
- *    axis tick reads, and adds the cut as the chat chart kit does ("Oct 1 to Oct 7 (from
- *    Oct 6)" for "Last 30 days" from Oct 6), so its tick and its name agree.
+ *    axis tick reads, and adds the cut as the chat chart kit does ("1 Oct to 7 Oct (from
+ *    6 Oct)" for "Last 30 days" from 6 Oct), so its tick and its name agree.
  *
  * A day outside this year carries its year.
  */

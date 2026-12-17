@@ -243,7 +243,7 @@ describe('Group by (client-side re-bin)', () => {
     await user.click(within(group).getByRole('radio', { name: 'Week' }));
     // A week names the day it starts, its ISO week and the window's cut, in one day format (Round 14 review).
     expect(within(screen.getByTestId('chart-data-table')).getAllByRole('rowheader')[0]).toHaveTextContent(
-      'Week of Jul 27 (W31 2026) (from Aug 1)',
+      'Week of 27 Jul (W31 2026) (from 1 Aug)',
     );
     await user.click(within(group).getByRole('radio', { name: 'Day' }));
     expect(within(screen.getByTestId('chart-data-table')).getAllByRole('rowheader')).toHaveLength(70);
@@ -270,8 +270,8 @@ describe('brush zoom (line and area)', () => {
     fireEvent.keyDown(plot, { key: 'Enter' });
     // A year both ends share is said once on screen; the tooltip keeps the full labels.
     const bar = screen.getByTestId('chart-zoom-bar');
-    expect(bar).toHaveTextContent('Zoomed to Jul – Oct 2026 (4 of 12 points)');
-    expect(bar).toHaveAttribute('title', 'Zoomed to Jul 2026 – Oct 2026 (4 of 12 points)');
+    expect(bar).toHaveTextContent('Zoomed to Jul to Oct 2026 (4 of 12 points)');
+    expect(bar).toHaveAttribute('title', 'Zoomed to Jul 2026 to Oct 2026 (4 of 12 points)');
     expect(within(screen.getByTestId('chart-data-table')).getAllByRole('rowheader')).toHaveLength(4);
     fireEvent.click(screen.getByTestId('chart-zoom-reset'));
     expect(screen.queryByTestId('chart-zoom-bar')).toBeNull();
@@ -295,7 +295,7 @@ describe('brush zoom (line and area)', () => {
     fireEvent.keyDown(plot, { key: 'Enter' });
     // The same row (not a new one above the plot) now holds the range and Reset.
     expect(screen.getByTestId('chart-zoom-row')).toBe(row);
-    expect(within(row).getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Sep – Oct 2026 (2 of 12 points)');
+    expect(within(row).getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Sep to Oct 2026 (2 of 12 points)');
     expect(within(row).queryByTestId('chart-zoom-hint')).toBeNull();
   });
 
@@ -325,7 +325,7 @@ describe('brush zoom (line and area)', () => {
     // The row is the size container the phone-width rules below query.
     expect(row).toHaveClass('@container', 'h-6');
     const bar = within(row).getByTestId('chart-zoom-bar');
-    expect(bar).toHaveTextContent('Zoomed to Nov 2025 – Feb 2026 (4 of 12 points)');
+    expect(bar).toHaveTextContent('Zoomed to Nov 2025 to Feb 2026 (4 of 12 points)');
     expect(bar).not.toHaveClass('truncate');
     const range = within(bar).getByTestId('chart-zoom-range');
     const count = within(bar).getByTestId('chart-zoom-count');
@@ -351,11 +351,11 @@ describe('brush zoom (line and area)', () => {
     fireEvent.keyDown(plot, { key: 'ArrowRight', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'ArrowRight', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'Enter' });
-    expect(screen.getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Dec 2025 – Feb 2026 (3 of 12 points)');
+    expect(screen.getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Dec 2025 to Feb 2026 (3 of 12 points)');
     // The cursor ended the selection on Feb 2026: it is still there, and still drawn.
     expect(tip()).toHaveTextContent('Feb 2026');
     expect(screen.getByTestId('chart-focus-ring')).toBeInTheDocument();
-    expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^Zoomed to Dec 2025 – Feb 2026, 3 of 12 points\. Feb 2026: /));
+    expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^Zoomed to Dec 2025 to Feb 2026, 3 of 12 points\. Feb 2026: /));
     fireEvent.keyDown(plot, { key: 'ArrowLeft' });
     expect(tip()).toHaveTextContent('Jan 2026');
     fireEvent.click(screen.getByTestId('chart-zoom-reset'));
@@ -489,7 +489,7 @@ describe('Download PNG and SVG', () => {
     // The image says what the screen's legend and zoom bar said: a hidden series stays
     // named as hidden, and the slice is a zoom of a longer series.
     expect(svg).toContain('Wazuh (hidden)');
-    expect(svg).toContain('Zoomed to Jul 2026 – Oct 2026 (4 of 12 points) · Showing 1 of 2 series');
+    expect(svg).toContain('Zoomed to Jul 2026 to Oct 2026 (4 of 12 points) · Showing 1 of 2 series');
     expect(svg).toContain('Last 12 months');
     expect(svg).toContain('Oct 2026');
     expect(svg).not.toContain('Nov 2025');

@@ -577,16 +577,16 @@ describe('series over time', () => {
   it('Human vs AI ticks use the one day label format, in UTC', () => {
     const ms = Date.parse('2026-10-28T06:00:00Z');
     const midnight = Date.parse('2026-10-29T00:00:00Z');
-    expect(humanVsAiTick(ms, 1440)).toBe('Oct 28');
-    expect(humanVsAiTick(midnight, 1440)).toBe('Oct 29');
+    expect(humanVsAiTick(ms, 1440)).toBe('28 Oct');
+    expect(humanVsAiTick(midnight, 1440)).toBe('29 Oct');
     // A sub-day bucket reads the text a tick reads when it names its day: the day and the
     // hour, or the day alone at midnight, on a board of any length (FX6f: a 7-day board's
-    // midnight read "Oct 29 00:00", beside kit charts that read "Oct 29"). The chart shows
+    // midnight read "29 Oct 00:00", beside kit charts that read "29 Oct"). The chart shows
     // a later tick on the same day as its hour alone.
-    expect(humanVsAiTick(ms, 60)).toBe('Oct 28 06:00');
-    expect(humanVsAiTick(ms, 360)).toBe('Oct 28 06:00');
-    expect(humanVsAiTick(midnight, 60)).toBe('Oct 29');
-    expect(humanVsAiTick(midnight, 360)).toBe('Oct 29');
+    expect(humanVsAiTick(ms, 60)).toBe('28 Oct 06:00');
+    expect(humanVsAiTick(ms, 360)).toBe('28 Oct 06:00');
+    expect(humanVsAiTick(midnight, 60)).toBe('29 Oct');
+    expect(humanVsAiTick(midnight, 360)).toBe('29 Oct');
     expect(humanVsAiTick(Number.NaN, 60)).toBe('');
   });
 

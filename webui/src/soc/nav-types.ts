@@ -97,6 +97,8 @@ export type NavOpts = {
   logEntity?: string;
   logEntityKind?: string;
   logEntityRole?: string;
+  /** Logs (review of the Round 20 integration, NP-4): `alerts`, read as `@role:alerts`. */
+  logRole?: string;
   /**
    * Logs (Round 19, EVT SPEC 5.10): `q` is the explorer's query as typed (shared with the
    * Audit log's search key); `view` the columns and sort of a copied link

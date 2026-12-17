@@ -168,6 +168,8 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
     logEntity: logText,
     logEntityKind: navId,
     logEntityRole: navId,
+    // Review of the Round 20 integration (NP-4): an alerts breakdown's role filter.
+    logRole: re(/^alerts$/),
     from: navTime,
     to: navTime,
     sourceId: navId,

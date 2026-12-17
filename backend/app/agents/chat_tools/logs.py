@@ -80,7 +80,14 @@ from ...connectors.entity_fields import (
     validate_entity,
 )
 from ...constants import DEFAULT_SEVERITY_SCALE_MAX
-from ...engine.log_rows import FilteredRead, is_simulator, kind_indices_for
+from ...engine.log_rows import (
+    MODULE_RULE_FIELD,
+    FilteredRead,
+    is_module_rule,
+    is_simulator,
+    kind_indices_for,
+    module_rule,
+)
 from ...engine.log_rows import (
     BrowseTarget,
     LogFilter,
@@ -97,6 +104,7 @@ from ...utils import dotted_get
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
     EMPTY_VALUE_LABEL,
+    LOGS_UNEXPRESSIBLE_FILTERS,
     SEVERITY_LEVELS,
     SeverityLevelCounts,
     ToolInput,
@@ -105,6 +113,7 @@ from .common import (
     coarsen_counts,
     column,
     current_call,
+    entity_log_opts,
     finite,
     fmt_int,
     kpi,
@@ -674,7 +683,7 @@ def _raw_identity(value: Any) -> str | None:
 #: Private row keys: the raw rule identity a grouping and a drill read (the public
 #: ``rule``/``rule_name`` are bounded display copies) and the message free text is
 #: matched on. Never sent to the model or shown (:func:`_public_row`, :func:`_strip_private`).
-_PRIVATE_ROW_KEYS = ("_message", "_rule_raw", "_rule_name_raw", "_event_ref", "_ext", "_matched")
+_PRIVATE_ROW_KEYS = ("_message", "_rule_raw", "_rule_alt_raw", "_rule_name_raw", "_event_ref", "_ext", "_matched")
 
 
 def _strip_private(rows: list[dict[str, Any]]) -> None:
@@ -783,19 +792,22 @@ def event_row(event: Any, source_name: str, *, match: EntityMatch | None = None,
     entity's "matched as" labels and counterpart, and the private event reference the
     analyst's "View event" opens."""
     doc = getattr(event, "source", None)
+    # Review of the Round 20 integration (DEMO-9): a rule that is the event's own module names
+    # no detection rule; its rule name does, as the Logs explorer shows it.
+    rule = event.rule_name if module_rule(event) else event.rule
     row: dict[str, Any] = {
         "ts": millis_to_iso(getattr(event, "timestamp_millis", 0)),
         "source": text(source_name, 120),
         "ip": text(event.ip, 128) or None if event.ip else None,
         "user": text(event.user, 160) or None if event.user else None,
         "host": text(event.host, 160) or None if event.host else None,
-        "rule": text(event.rule, 160) or None if event.rule else None,
+        "rule": text(rule, 160) or None if rule else None,
         "rule_name": text(event.rule_name, 200) or None if event.rule_name else None,
         "severity": finite(event.severity),
         "action": _action_of(doc),
         # Round 20 (LOGS SPEC 4.8): the record's kind (code-built, trusted).
         "record_kind": record_kind_of(event, simulated=simulated),
-        "_rule_raw": _raw_identity(event.rule),
+        "_rule_raw": _raw_identity(rule),
         "_rule_name_raw": _raw_identity(event.rule_name),
         "_ext": _extended_values(doc, overlay),
     }
@@ -814,21 +826,31 @@ def event_row(event: Any, source_name: str, *, match: EntityMatch | None = None,
 
 def browse_row(row: dict[str, Any], *, match: EntityMatch | None = None) -> dict[str, Any]:
     """A ``log_rows.log_row`` (+ provenance) as the identity row. ``_raw`` is read for
-    ``event.action`` and the Round 18 table columns only and never copied."""
+    ``event.action`` and the Round 18 table columns only and never copied.
+
+    Review of the Round 20 integration (NP-2): a rule that is the event's own ``event.module``
+    names no detection rule, so the row names the event's rule name instead, as
+    :func:`event_row` and the Logs explorer do; its raw identity (a grouping and a drill read it)
+    is that name, and a rule filter checked here still matches the module (``_rule_alt_raw``)."""
     raw = row.get("_raw")
+    rule = row.get("rule")
+    module = rule if is_module_rule(rule, row.get("rule_name"), raw) else None
+    if module is not None:
+        rule = row.get("rule_name")
     out: dict[str, Any] = {
         "ts": row.get("ts") or None,
         "source": text(row.get("source_name") or row.get("source_id") or "", 120),
         "ip": text(row.get("source_ip"), 128) or None if row.get("source_ip") else None,
         "user": text(row.get("user"), 160) or None if row.get("user") else None,
         "host": text(row.get("host"), 160) or None if row.get("host") else None,
-        "rule": text(row.get("rule"), 160) or None if row.get("rule") else None,
+        "rule": text(rule, 160) or None if rule else None,
         "rule_name": None,
         "severity": finite(row.get("severity")),
         "action": _action_of(raw),
         "record_kind": row.get("record_kind") if row.get("record_kind") in RECORD_KIND_WORDS else "undeclared",
         "_message": str(row.get("message") or "")[:2000],
-        "_rule_raw": _raw_identity(row.get("rule")),
+        "_rule_raw": _raw_identity(rule),
+        "_rule_alt_raw": _raw_identity(module),
         "_rule_name_raw": None,
         "_ext": _extended_values(raw),
     }
@@ -857,8 +879,10 @@ def _matches_buffer(row: dict[str, Any], args: _LogFilters, window: Window, *, r
         return False
     for key in ("ip", "user", "host") if rule_applied else ("ip", "user", "host", "rule"):
         wanted = getattr(args, key)
-        # The rule is compared on the stored value (exact, never the bounded display copy).
-        if wanted is not None and str(raw_value(row, key) or "") != wanted:
+        # The rule is compared on the stored value (exact, never the bounded display copy), the
+        # module a row names by its rule name included (NP-2).
+        if wanted is not None and str(raw_value(row, key) or "") != wanted and not (
+                key == "rule" and row.get("_rule_alt_raw") == wanted):
             return False
     if args.severity_gte is not None and (finite(row.get("severity")) or 0.0) < args.severity_gte:
         return False
@@ -998,6 +1022,21 @@ def compiles_rule_identity(conn: Any) -> bool:
     bundled Elastic-family connectors do; any other connector reads ``StructuredQuery.rule``
     its own way (the Demo adapters already match a rule on its rule and rule name)."""
     return callable(getattr(conn, "carve_outs_native", None))
+
+
+def module_rule_alias(conn: Any, prefs: Any, record_kind: str | None) -> str | None:
+    """Review of the Round 20 integration (DEMO-9): ``rule_name`` when an alert count on a native
+    source whose rule field is the default ``event.module`` (a module, not a detection rule) can
+    count by the source's separate rule name field instead, as the Logs explorer names an alert's
+    rule (``log_explore.compact_row``). ``None`` otherwise: other kinds keep the rule field."""
+    if record_kind != "alert" or not compiles_rule_identity(conn):
+        return None
+    effective = _effective(conn, prefs)
+    rule_field = getattr(effective, "rule_field", None)
+    name_field = getattr(effective, "rule_name_field", None)
+    if rule_field == MODULE_RULE_FIELD and isinstance(name_field, str) and name_field and name_field != rule_field:
+        return "rule_name"
+    return None
 
 
 #: Round 20 (HUNT-D27): the ``where`` condition of the running call, compiled for its one source
@@ -2500,6 +2539,7 @@ def _fold_rows(rows: list[dict[str, Any]], scale_max: float, source: str, width:
 
 async def _fold_composite(
     conn: Any, prefs: Any, query: StructuredQuery, scale_max: float, source: str, width: tuple[str, int] | None,
+    *, rule_alias: str | None = None,
 ) -> _SeverityFold | None:
     """An EXACT fold through the connector's composite aggregation (severity then rule,
     every combination paged), and the trend through a second one (severity per time
@@ -2510,7 +2550,7 @@ async def _fold_composite(
     if not callable(composite):
         return None
     try:
-        result = await composite(prefs, query, ["severity", "rule"])
+        result = await composite(prefs, query, ["severity", rule_alias or "rule"])
     except Exception as exc:  # noqa: BLE001 -- the stated sample stands in
         logger.info("severity composite on %s failed: %s", source, exc)
         return None
@@ -2564,6 +2604,29 @@ async def _composite_trend(
 
 
 async def call_aggregate(
+    conn: Any, prefs: Any, query: StructuredQuery, group_by: list[str], interval: str | None, top_n: int,
+    tz: str, *, record_kind_indices: Any = None, rule_alias: str | None = None,
+) -> tuple[Any, bool]:
+    """:func:`_call_aggregate`, with ``rule_alias`` (:func:`module_rule_alias`) counting the
+    ``rule`` group by that field and reporting it under ``rule`` again."""
+    if not rule_alias or "rule" not in group_by or rule_alias in group_by:
+        return await _call_aggregate(conn, prefs, query, group_by, interval, top_n, tz,
+                                     record_kind_indices=record_kind_indices)
+    aliased = [rule_alias if g == "rule" else g for g in group_by]
+    agg, bucketed = await _call_aggregate(conn, prefs, query, aliased, interval, top_n, tz,
+                                          record_kind_indices=record_kind_indices)
+    if agg is not None:
+        for name in ("groups", "other", "distinct", "unavailable"):
+            values = getattr(agg, name, None)
+            if isinstance(values, dict) and rule_alias in values:
+                values["rule"] = values.pop(rule_alias)
+        overlapping = getattr(agg, "overlapping", None)
+        if isinstance(overlapping, list):
+            agg.overlapping = ["rule" if g == rule_alias else g for g in overlapping]
+    return agg, bucketed
+
+
+async def _call_aggregate(
     conn: Any, prefs: Any, query: StructuredQuery, group_by: list[str], interval: str | None, top_n: int,
     tz: str, *, record_kind_indices: Any = None,
 ) -> tuple[Any, bool]:
@@ -2883,9 +2946,10 @@ class LogStatsTool(ChatTool):
             query = _structured_query(args, window, size=0, conn=conn, match=match,
                                       timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
             try:
+                alias = module_rule_alias(conn, ctx.prefs, args.record_kind)
                 agg, bucketed = await call_aggregate(
                     conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
-                    record_kind_indices=await kinds_for_group(ctx, conn, group_by, window),
+                    record_kind_indices=await kinds_for_group(ctx, conn, group_by, window), rule_alias=alias,
                 )
             except (SourceBusy, AuditWriteFailed):
                 raise
@@ -2898,7 +2962,8 @@ class LogStatsTool(ChatTool):
                 stats.scale_max = scale_max
                 stats.entity_native = match is not None
                 if severity:
-                    stats.severity = await _fold_composite(conn, ctx.prefs, query, scale_max, name, width)
+                    stats.severity = await _fold_composite(conn, ctx.prefs, query, scale_max, name, width,
+                                                           rule_alias=alias)
                     if stats.severity is None:
                         stats.severity = await self._sampled_fold(ctx, conn, name, args, window, scale_max, width,
                                                                   match=match)
@@ -2965,12 +3030,15 @@ class LogStatsTool(ChatTool):
                             index_any = await kind_index_any(ctx, conn, args, window)
                             query = _structured_query(args, window, size=0, conn=conn, match=match,
                                                       timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
+                            alias = module_rule_alias(conn, ctx.prefs, args.record_kind)
                             agg, bucketed = await call_aggregate(
                                 conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
                                 record_kind_indices=await kinds_for_group(ctx, conn, group_by, window),
+                                rule_alias=alias,
                             )
                             if agg is not None and severity:
-                                fold = await _fold_composite(conn, ctx.prefs, query, scale, target.source_name, width)
+                                fold = await _fold_composite(conn, ctx.prefs, query, scale, target.source_name, width,
+                                                             rule_alias=alias)
                                 if fold is None:
                                     fold = await self._sampled_fold(ctx, conn, target.source_name, args, window,
                                                                     scale, width, match=match)
@@ -3472,16 +3540,22 @@ def _severity_breakdown(
               "exact": exact, "sources_exact": len(exact_folds), "sources_sampled": len(sampled_folds) + len(missing)}
 
     # A level (or a level of one source) opens the Logs page with the same filters the
-    # count ran with: the window, the rule and the free text it had. A filter the page
-    # cannot express (an IP, a user, a host, a raw severity floor) means no Logs view,
-    # and free text means none when a live-tail ring (which ignores it) was read.
-    expressible = (all(getattr(args, key, None) in (None, [], ()) for key in ("ip", "user", "host", "severity_gte"))
+    # count ran with: the window, the rule, the free text, the entity and, since the review of
+    # the Round 20 integration (NP-4), the alert kind it had (``severity_drill``). A filter the
+    # page cannot express (an IP, a user, a host, a raw severity floor, an event or undeclared
+    # kind, a ``where`` condition) means no Logs view, and free text means none when a
+    # live-tail ring (which ignores it) was read.
+    entity_opts = entity_log_opts(args)
+    expressible = (entity_opts is not None
+                   and all(getattr(args, key, None) in (None, [], ())
+                           for key in LOGS_UNEXPRESSIBLE_FILTERS if key != "record_kind")
                    and not (args.contains is not None and any(s.mode == "buffer" for s in answered)))
 
     def level_drill(level: str, source_id: str | None = named) -> Any:
         if not expressible:
             return None
-        return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains)
+        return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains,
+                              entity=entity_opts, record_kind=args.record_kind)
 
     def source_drill(level: str, key: str) -> Any:
         sid = ids.get(key)

@@ -788,9 +788,11 @@ def test_log_row_projection_is_unchanged():
     row = log_rows.log_row(ev)
     # Round 19 (EVT SPEC 4.3, re-pinned): every row also carries its feed's role and id.
     # Round 20 (LOGS SPEC 4.3, re-pinned): and its record kind (no declared feed: undeclared).
+    # Review of the Round 20 integration (NP-2, re-pinned): and the event's rule name (additive),
+    # which chat names where ``rule`` is the event's own module.
     assert row == {
         "id": "e9", "ts": "", "source_ip": "1.2.3.4", "user": None, "host": None,
-        "rule": "Named rule", "severity": ev.severity, "message": "first",
+        "rule": "Named rule", "rule_name": "Named rule", "severity": ev.severity, "message": "first",
         "role": "events", "feed_id": "", "record_kind": "undeclared",
         "_raw": {"message": ["first", "second"]},
     }

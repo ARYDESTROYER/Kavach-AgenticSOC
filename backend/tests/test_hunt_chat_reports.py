@@ -124,6 +124,26 @@ async def test_the_daily_review_starter_reads_a_fresh_scheduled_report() -> None
     assert cs.BASE["daily_review"] == 38 and cs.FAMILY_NEEDS["hunt"].permissions == (("sources", "read"),)
 
 
+async def test_a_one_lead_morning_offers_the_one_lead_wording() -> None:
+    """Review of the Round 20 integration (DOC-5): one lead reads "1 lead", never "1 leads"."""
+    from app.engine import chat_starters as cs
+    from app.engine.chat_starters import starter_from_template
+
+    now = datetime.now(timezone.utc)
+    store = await _store(now - timedelta(hours=2), leads=1)
+    asked: list[str] = []
+
+    def card(template_id: str, slots: Any = None, **kw: Any) -> Any:
+        asked.append(template_id)
+        return starter_from_template(template_id, slots, **kw)
+
+    b = SimpleNamespace(ctx=SimpleNamespace(hunts=await _provider_for(store)), now=now, card=card)
+    built = await cs._family_daily_review(b)  # noqa: SLF001
+    assert asked == ["daily_review_one"]
+    starter = built.candidate.starter
+    assert starter.prompt.startswith("Walk me through this morning's daily event review: 1 lead, 1 new.")
+
+
 # --------------------------------------------------------------------------- #
 # ``where`` on search_logs and log_stats (HUNT-D27)
 # --------------------------------------------------------------------------- #

@@ -142,6 +142,16 @@ const PARAM_KEY_LABELS: Record<string, string> = {
   compare_previous: 'Compare with previous',
   // Round 20 (CHATUI D18): a lookup filtered by kind reads "Records Alerts".
   record_kind: 'Records',
+  // Review of the Round 20 integration (DEMO-2): a case lookup filtered by origin.
+  origin: 'Opened from',
+};
+
+/** A case origin filter's value in the case card's words (`chat_tools/common.py` ORIGIN_WORDS). */
+const ORIGIN_WORDS: Record<string, string> = {
+  alert: 'Alerts',
+  event: 'Event logs',
+  mixed: 'Alerts and event logs',
+  unknown: 'Not known',
 };
 
 /** "query" → "Query", "group_by" → "Group by", "ip" → "IP" (keys are engine-whitelisted). */
@@ -244,6 +254,7 @@ export function paramValue(value: string | number | boolean | null, key?: string
     // "All kinds" for `any`); anything else as sent.
     return isRecordKind(value) || value === 'any' ? recordKindFilterWord(value) : value;
   }
+  if (key === 'origin') return ORIGIN_WORDS[value] ?? value;
   // A count grouped by kind reads "Group by record kind", never the field name.
   if (key === 'group_by') return value.replace(/\brecord_kind\b/g, 'record kind');
   if (key === 'time_from' || key === 'time_to') return relativeTimeLabel(value);

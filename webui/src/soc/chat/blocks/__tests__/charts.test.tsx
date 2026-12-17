@@ -307,7 +307,7 @@ describe('line / area', () => {
     expect(screen.getByTestId('chart-crosshair')).toBeInTheDocument();
     fireEvent.keyDown(plot, { key: 'Home' });
     const tip = tooltip('chart-line')!;
-    expect(tip).toHaveTextContent('Oct 7, 00:00–01:00 UTC');
+    expect(tip).toHaveTextContent('7 Oct, 00:00 to 01:00 UTC');
     expect(tip).toHaveTextContent('Median');
     expect(tip).toHaveTextContent('90th percentile');
     // A not-measured bucket is said in words.

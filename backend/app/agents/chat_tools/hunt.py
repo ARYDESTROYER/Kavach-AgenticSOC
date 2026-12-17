@@ -1227,6 +1227,56 @@ TRIAGE_SLOT_WORDS: dict[str, str] = {"validated": "wrote a note on each lead it 
                                      "not_run": "did not run"}
 
 
+#: The Hunts page's words for a method (``webui/src/soc/hunts/text.ts`` ``METHOD_WORDS``), so one
+#: method has one name in chat and on the page (review of the Round 20 integration, DEMO-5, DOC-3,
+#: CX-4); a library hunt's id reads as its title. ``tests/test_hunt_chat_words.py`` compares the two.
+METHOD_WORDS: dict[str, str] = {
+    "indicators": "Indicator sweep", "first_seen": "First-seen pairs", "rare": "Rare values",
+    "random": "Random review", "library": "Library hunt", "lead_triage": "Lead triage",
+}
+#: The Hunts page's words for an entity kind (``text.ts`` ``ENTITY_KIND_WORDS``).
+ENTITY_KIND_WORDS: dict[str, str] = {
+    "ip": "Address", "user": "User", "host": "Host", "domain": "Domain", "hash": "Hash", "url": "URL",
+    "network": "Network", "value": "Value",
+}
+_WEEKDAYS = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def method_word(method: Any) -> str:
+    """A lead's method or a slot's hunt in the page's words: a fixed method's word, a library
+    hunt's title, else the value as given."""
+    key = str(method or "")
+    if key in METHOD_WORDS:
+        return METHOD_WORDS[key]
+    try:
+        from ...hunts.library import hunt_by_id
+
+        hunt = hunt_by_id(key) if key.startswith("hunt-") else None
+    except Exception:  # noqa: BLE001 - the library unread, the id stands
+        hunt = None
+    return str(hunt.name) if hunt is not None else key
+
+
+def entity_kind_word(kind: Any) -> str:
+    """An entity kind in the page's words ("Address" for ``ip``)."""
+    key = str(kind or "")
+    return ENTITY_KIND_WORDS.get(key, key)
+
+
+def review_day(date: Any) -> str:
+    """A reviewed day as the Hunts page names it ("Tuesday 15 Dec 2026"; ``weekdayDay``), the text
+    as given when it is not a date."""
+    raw = str(date or "")
+    try:
+        from datetime import date as _date
+
+        day = _date.fromisoformat(raw[:10])
+    except ValueError:
+        return raw
+    return f"{_WEEKDAYS[day.weekday()]} {day.day} {_MONTHS[day.month - 1]} {day.year}"
+
+
 class HuntReportsInput(ToolInput):
     kind: Literal["latest", "report", "leads"] = "latest"
     run_id: str | None = Field(default=None, pattern=r"^hunt-[0-9a-f]{12}$")
@@ -1242,7 +1292,7 @@ def _entity_text(item: Any) -> str | None:
     if not isinstance(item, Mapping):
         return None
     value = str(item.get("value") or "")
-    return f"{item.get('kind')} {value}" if value else None
+    return f"{entity_kind_word(item.get('kind'))} {value}" if value else None
 
 
 def _lead_view(lead: Mapping[str, Any]) -> dict[str, Any]:
@@ -1253,7 +1303,9 @@ def _lead_view(lead: Mapping[str, Any]) -> dict[str, Any]:
         "lead_id": lead.get("lead_id"), "entity": {"kind": entity.get("kind"), "value": text(entity.get("value"), 256)},
         **({"pair": {"kind": pair.get("kind"), "value": text(pair.get("value"), 256)}} if isinstance(pair, Mapping)
            else {}),
-        "methods": list(lead.get("methods") or [])[:6], "score": int((lead.get("score") or {}).get("total") or
+        "methods": list(lead.get("methods") or [])[:6],
+        "methods_words": [method_word(m) for m in list(lead.get("methods") or [])[:6]],
+        "score": int((lead.get("score") or {}).get("total") or
                                                                        lead.get("score_total") or 0),
         "new": bool(lead.get("new")), "review_sample": bool(lead.get("review_sample")),
         "event_total": int(lead.get("event_total") or 0),
@@ -1265,7 +1317,8 @@ def _lead_view(lead: Mapping[str, Any]) -> dict[str, Any]:
 def _leads_table(leads: Sequence[Mapping[str, Any]], title: str) -> Artifact:
     """The leads as a ``source`` provenance table: their values come from logs, so none may
     license a third-party lookup (the taint rule)."""
-    rows = [[_entity_text(x.get("entity")), _entity_text(x.get("pair")), ", ".join(x.get("methods") or []),
+    rows = [[_entity_text(x.get("entity")), _entity_text(x.get("pair")),
+             ", ".join(method_word(m) for m in x.get("methods") or []),
              int((x.get("score") or {}).get("total") or x.get("score_total") or 0),
              "New today" if x.get("new") else "Seen before", int(x.get("event_total") or 0)]
             for x in leads[:REPORT_LEADS]]
@@ -1309,12 +1362,19 @@ class HuntReportsTool(ChatTool):
                 day = await store.read(leads_key(reviewed))
                 rows = [r for r in day.get("rows") or [] if isinstance(r, dict)]
                 rows.sort(key=lambda r: (-int(r.get("score_total") or 0), str(r.get("lead_id"))))
+                run_id = next((str(r.get("run_id")) for r in summaries
+                               if str(r.get("reviewed_date")) == reviewed and r.get("run_id")), None)
                 observation = {"reviewed_date": reviewed, "leads": [_lead_view(r) for r in rows[:REPORT_LEADS]],
                                "more_in_reports": int(day.get("more_in_reports") or 0),
-                               "link": f"#/hunts?tab=leads&from={reviewed}&to={reviewed}"}
+                               # Review of the Round 20 integration (CX-5): the Hunts page's address
+                               # keys are tab, run and lead (``router.tsx``), never a day.
+                               "link": f"#/hunts?tab=leads&run={run_id}" if run_id else "#/hunts?tab=leads"}
+                table = _leads_table(rows, f"Leads of {review_day(reviewed)}")
+                if run_id:
+                    table.data["open_in"] = {"page": "hunts", "opts": {"tab": "leads", "run": run_id}}
                 return ToolOutcome(ok=True, summary=f"{_noun(len(rows), 'lead')} of {reviewed}",
-                                   observation=observation, artifacts=[_leads_table(rows, f"Leads of {reviewed}")],
-                                   rows=len(rows))
+                                   observation=observation, artifacts=[table], rows=len(rows),
+                                   console_links=["page:hunts.leads"])
             summary_row = None
             if args.kind == "report":
                 if not args.run_id:
@@ -1335,7 +1395,11 @@ class HuntReportsTool(ChatTool):
                                rows=0)
         report = report_payload(*found)
         leads = [x for x in report.get("leads") or [] if isinstance(x, dict)]
-        slots = [{"slot": s.get("slot"), "method": s.get("hunt_id") or s.get("method"), "outcome": s.get("outcome"),
+        slots = [{"slot": s.get("slot"), "method": s.get("hunt_id") or s.get("method"),
+                  # Review of the Round 20 integration (CX-4): the page's name for the slot (a
+                  # library hunt's title), beside the id the model reads.
+                  "method_words": method_word(s.get("hunt_id")) if s.get("hunt_id") else str(s.get("method") or ""),
+                  "outcome": s.get("outcome"),
                   "outcome_words": (TRIAGE_SLOT_WORDS if s.get("slot") == 7 else SLOT_WORDS).get(
                       str(s.get("outcome")), str(s.get("outcome"))),
                   **({"not_run_reason": s.get("not_run_reason")} if s.get("not_run_reason") else {}),
@@ -1353,15 +1417,24 @@ class HuntReportsTool(ChatTool):
             "link": f"#/hunts?run={report.get('run_id')}",
             "note": "Leads are things to look at, not findings. No leads means nothing matched, never no threat.",
         }
-        artifacts = [_leads_table(leads, f"Daily event review of {report.get('reviewed_date')}")]
+        zone = str(report.get("zone") or "UTC")
+        table = _leads_table(leads, f"Daily event review of {review_day(report.get('reviewed_date'))} ({zone})")
+        run_id = str(report.get("run_id") or "")
+        if run_id:
+            # Review of the Round 20 integration (CX-5): "Open in Hunts" opens this report.
+            table.data["open_in"] = {"page": "hunts", "opts": {"run": run_id}}
+        artifacts = [table]
         artifacts.append(Artifact(
             id="a2", kind="table", title="Methods", title_trusted=True, provenance="code", total=len(slots),
             data={"columns": [column("slot", "Slot", "number"), column("method", "Method"),
                               column("outcome", "Outcome"), column("reads", "Reads", "number"),
                               column("leads", "Leads", "number")],
-                  "rows": [[s["slot"], s["method"], s["outcome_words"], s["reads"], s["leads"]] for s in slots]}))
+                  "rows": [[s["slot"], s["method_words"], s["outcome_words"], s["reads"], s["leads"]]
+                           for s in slots]}))
         summary = f"review of {report.get('reviewed_date')}: {_noun(len(leads), 'lead')}"
-        return ToolOutcome(ok=True, summary=summary, observation=observation, artifacts=artifacts, rows=len(leads))
+        # Review of the Round 20 integration (CX-5, DOC-4): the answer links the Hunts page.
+        return ToolOutcome(ok=True, summary=summary, observation=observation, artifacts=artifacts, rows=len(leads),
+                           console_links=["page:hunts"])
 
 
 def run_hunt_outcome(observation: Mapping[str, Any]) -> dict[str, str] | None:
@@ -1374,7 +1447,7 @@ def run_hunt_outcome(observation: Mapping[str, Any]) -> dict[str, str] | None:
 
 
 __all__ = [
-    "HUNT_FIELDS", "HuntAnalyzeInput", "HuntAnalyzeTool", "HuntLibraryTool", "HuntReportsTool", "RunHuntInput",
-    "RunHuntTool",
-    "kinds_line", "run_hunt_outcome",
+    "ENTITY_KIND_WORDS", "HUNT_FIELDS", "HuntAnalyzeInput", "HuntAnalyzeTool", "HuntLibraryTool", "HuntReportsTool",
+    "METHOD_WORDS", "RunHuntInput", "RunHuntTool",
+    "entity_kind_word", "kinds_line", "method_word", "review_day", "run_hunt_outcome",
 ]

@@ -82,6 +82,7 @@ from ..agents.chat_tools.cases import (
     RUN_STANDING_WAITING,
 )
 from ..agents.chat_tools.common import console_num, fmt_pct, round_half_up, visible_text
+from ..agents.chat_tools.hunt import entity_kind_word, method_word, review_day
 from ..agents.chat_tools.logs import observation_noun
 from ..agents.chat_tools.taint import REFUSED_TAINT
 from ..constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
@@ -1138,7 +1139,9 @@ _GROUP_FIELDS: tuple[tuple[str, str], ...] = (
     ("severities", "severity"), ("actions", "action"), ("action", "action"),
 )
 _FIELD_LABEL = {"ip": "source IP", "user": "user", "host": "host", "rule": "rule",
-                "rule_name": "rule name", "severity": "severity", "action": "action"}
+                "rule_name": "rule name", "severity": "severity", "action": "action",
+                # Review of the Round 20 integration (BS-1): the records split by kind.
+                "record_kind": "kind"}
 
 _CASE_KEYWORDS: tuple[tuple[str, str, str], ...] = (
     # (question pattern, case text keyword, display name)
@@ -1558,10 +1561,13 @@ _LOG_SEARCH_RE = re.compile(
     r"^\s*(?:please\s+)?(?:(?:can|could|would) (?:you|we|i)\s+)?(?:please\s+)?"
     r"(?:search|grep|query|scan|filter|find|look|check|show|see|list|get|pull)(?:\s+me)?"
     r"(?:\s+(?:in|through|at|into|across))?\s+(?:the\s+|our\s+|all\s+(?:the\s+)?)?(?:raw\s+)?"
-    # Round 20 (LOGS SPEC 5.12): "show me the event logs for host web-01", "the alert logs for ...".
-    r"(?:(?:event|alert)\s+)?"
-    rf"{_LOG_NOUN}\s+"
-    r"(?:for|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
+    # Round 20 (LOGS SPEC 5.12): "show me the event logs for host web-01", "the alert logs for ...";
+    # since the integration review (DEMO-2) "show alerts for host jumpbox01" too, and "from" a window.
+    # The noun and the connector are named: an indicator after "alerts" or "detections", and
+    # anything but a window after "from", is left to the other rules (:func:`_log_search`).
+    r"(?P<noun>(?:(?:event|alert)\s+)?"
+    rf"{_LOG_NOUN}|alerts|detections)\s+"
+    r"(?P<conn>for|from|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
     r"that match|which match|with|about|including|that include)\s+(?P<term>.+?)\s*$",
     re.IGNORECASE)
 _LOG_SEARCH_FOR_RE = re.compile(
@@ -1577,10 +1583,13 @@ _LOG_COUNT_RE = re.compile(
     re.IGNORECASE)
 # The words of a log search that are not part of the searched value. The window
 # pattern stops before a trailing "by <field>" so "… in the last 7 days by user" keeps
-# its grouping.
+# its grouping. Since the review of the Round 20 integration (NP-1) the preposition before a
+# named day goes with it ("host jumpbox01 from yesterday" searches host jumpbox01, never
+# "host jumpbox01 from"), and "the last hour" with no preposition is a window too.
 _LOG_TERM_WINDOW_RE = re.compile(
-    r"\s+(?:(?:in|over|for|during|from|within)\s+(?:the\s+)?(?:last|past|previous)\b"
-    r"(?:(?!\s+(?:by|per)\s+[a-z]).)*|today|yesterday|this (?:week|month)|overnight)$", re.IGNORECASE)
+    r"\s+(?:(?:(?:in|over|for|during|from|within)\s+(?:the\s+)?|the\s+)(?:last|past|previous)\b"
+    r"(?:(?!\s+(?:by|per)\s+[a-z]).)*|(?:(?:in|over|for|during|from|within|on|since)\s+)?"
+    r"(?:today|yesterday|this (?:week|month)|overnight))$", re.IGNORECASE)
 _LOG_WINDOW_ONLY_RE = re.compile(
     r"^(?:(?:the\s+)?(?:last|past|previous)\b.*|today|yesterday|this (?:week|month)|overnight)$", re.IGNORECASE)
 _LOG_TERM_GROUP_RE = re.compile(r"\s+(?:by|per)\s+((?:source |src )?[a-z]+(?: [a-z]+)?)$", re.IGNORECASE)
@@ -2568,6 +2577,11 @@ _CASE_GROUP_WORDS: tuple[tuple[str, str], ...] = (
     (r"\b(?:by|per|across|for each) (?:att&ck |mitre )?techniques?\b", "mitre_technique"),
     (r"\b(?:decided by|who decided|by decision maker)\b", "decided_by"),
     (r"\bopen (?:vs\.?|versus|and) closed\b", "status_group"),
+    # Review of the Round 20 integration (DEMO-2): opened from alerts and from event logs, or by
+    # origin (Round 19 EVR origin role).
+    (r"\b(?:by|per|across|for each) origin(?: role)?s?\b|\bfrom alerts?\b.{0,60}\bfrom (?:the )?(?:event logs?|"
+     r"event activity|events)\b|\bfrom (?:the )?(?:event logs?|event activity|events)\b.{0,60}\bfrom alerts?\b",
+     "origin_role"),
 )
 #: The same groupings in the "<field> wise" phrasing ("segregate the open cases
 #: severity wise", "status-wise", "segregate them on rule"). "Month wise" and the other
@@ -2728,6 +2742,24 @@ def _indicator(question: str, lowered: str) -> tuple[str, str] | None:
                 continue
             if value.count(".") >= 1 and not value.startswith("e.g"):
                 return value, "domain"
+    return None
+
+
+def _term_indicator(term: str) -> tuple[str, str] | None:
+    """``(kind, value)`` when a searched value is one indicator and nothing else (an address, a
+    hash, a URL or a domain name), else None (review of the Round 20 integration, NP-1)."""
+    value = term.strip().strip("\"'`\u201c\u201d\u2018\u2019")
+    if _URL_RE.fullmatch(value):
+        return "url", value
+    if _IPV4_RE.fullmatch(value):
+        return "ip", value
+    if _HASH_RE.fullmatch(value):
+        return "hash", value.lower()
+    if _DOMAIN_RE.fullmatch(value):
+        domain = value.lower().rstrip(".")
+        if (domain.rsplit(".", 1)[-1] not in _FILE_SUFFIXES and "_" not in domain
+                and not _CASE_ID_RE.fullmatch(domain) and not re.fullmatch(r"[\d.]+", domain)):
+            return "domain", domain
     return None
 
 
@@ -3017,7 +3049,9 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
     """``(intent, filter, group field)`` for explicit log-search phrasing, else None.
 
     ``intent`` is ``logs`` (``search_logs``) or ``log_count`` (``log_stats``, for "how
-    many events mention X"). The filter is the searched value (:func:`_log_term_filter`).
+    many events mention X"), or ``hunt`` with ``((kind, value),)`` for "alerts for
+    <domain>" (the indicator hunt, review of the Round 20 integration NP-1). The filter is
+    the searched value (:func:`_log_term_filter`).
     A window or a "by <field>" grouping the question names is taken off the value (the
     window is read separately). The value ends at a comma, "and" or "then": a clause
     after it may group the count, name a window, add a second field-named value, or ask
@@ -3039,6 +3073,15 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
     template, _headings = _report_request(question.lower())
     if template not in (None, "custom"):
         return None
+    # Review of the Round 20 integration (NP-1): the phrasings the integration review added
+    # ("alerts" or "detections" as the noun, "from" as the connector) never take an indicator
+    # away from the hunt, which searches it in any role over 7 days and keeps the kind the
+    # question names ("Show me alerts for 198.51.100.42", "Show logs from 198.51.100.42").
+    noun = (match.groupdict().get("noun") or "").lower()
+    via_from = (match.groupdict().get("conn") or "").lower() == "from"
+    widened = noun in ("alerts", "detections") or via_from
+    if widened and _indicator(question, question.lower()) is not None:
+        return None
     head, tail = _log_term_split(match.group("term").strip())
     head, group = _log_term_strip(head)
     log_filter: _LogFilter | None
@@ -3047,8 +3090,17 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
         # In the Case Manager chat that question is about the case's own logs.
         log_filter = None if case_scoped else ()
     else:
+        if widened:
+            found = _term_indicator(head)
+            if found is not None:
+                # "Show me alerts for evil-domain.com": the hunt, as for an address.
+                return "hunt", (found,), None
         log_filter = _log_term_filter(head, case_scoped=case_scoped)
     if log_filter is None:
+        return None
+    if via_from and log_filter:
+        # "From" names a window only: "Show alerts from Splunk" names a source, never a value
+        # to search for, and "Show logs from 198.51.100.42" is the hunt (above).
         return None
     rest = _LOG_TAIL_LEAD_RE.sub("", tail.strip(" ,;")).strip(" ,;")
     if rest:
@@ -4105,6 +4157,10 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
                 else _log_search(q, case_scoped=view.case_scoped))
     if searched is not None:
         intent, log_filter, group = searched
+        if intent == "hunt":
+            # Review of the Round 20 integration (NP-1): "Show me alerts for evil-domain.com".
+            kind, value = log_filter[0]
+            return ask("hunt", indicator=(value, kind))
         if any(key == "contains" and _BRUTE_RE.search(value.lower()) for key, value in log_filter):
             return ask("brute")
         # "Search logs for mimikatz by user" asks for a breakdown: a count by that field.
@@ -4132,6 +4188,11 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
     indicator = _indicator(q, low)
     if indicator:
         return ask("hunt", indicator=indicator)
+    counted = None if view.case_scoped else _alert_count_entity(q, low)
+    if counted is not None:
+        # Review of the Round 20 integration (DEMO-2): "how many alerts did user pnair trigger" is
+        # the same alert count as for an address (ruling LOGS1-R9 (2)), never a store-wide count.
+        return ask("hunt", indicator=(counted[1], counted[0]))
     techniques = tuple(dict.fromkeys(
         f"T{m.group(1)}" + (f".{m.group(2)}" if m.group(2) else "") for m in _TECHNIQUE_RE.finditer(q)))
     if techniques:
@@ -4348,6 +4409,10 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
             or re.search(r"\b(?:summar(?:y|ies|ise|ize|ised|ized)|recap|sum up|rundown|round-?up)\b", low)
             and not case_subject and not re.search(r"\b(?:true|false)[- ]positives?\b", low)):
         return ask("summary")
+    # Review of the Round 20 integration (BS-1): "alerts versus event logs", "count log records by
+    # record kind": the records split by kind (``log_stats`` grouped by ``record_kind``).
+    if not case_subject and _BY_KIND_RE.search(low):
+        return ask("top", field="record_kind")
     # "How many alerts did we get today?": an event count by severity, not a case count.
     if not case_subject and re.search(r"\b(?:how many|number of|count(?: of)?|total|volume of)\b", low) and re.search(
             r"\b(?:alerts?|events?|detections?)\b", low):
@@ -4621,6 +4686,70 @@ def _kind_arg(ask: Ask) -> dict[str, str]:
     """The ``record_kind`` input of a log lookup the question asks for by kind."""
     kind = _question_kind(ask.lowered)
     return {"record_kind": kind} if kind else {}
+
+
+#: Review of the Round 20 integration (BS-1, DEMO-2): a question that asks for the records split
+#: by kind ("count log records by record kind", "alerts versus event logs", "how many alerts and
+#: how many event logs"): ``log_stats`` grouped by ``record_kind`` answers it.
+_BY_KIND_RE = re.compile(
+    r"\b(?:by|per|across|split by|broken down by) (?:record |log )?kinds?\b|\b(?:record|log) kinds?\b|"
+    r"\bkind[- ]wise\b|"
+    # Since the review of the Round 20 integration (NP-6) "events" as well as "event logs": a bare
+    # "events" alone stays every record ("Count events by host"), but naming both asks for the split.
+    r"\balerts? (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?(?:event logs?|events?)\b|"
+    r"\b(?:event logs?|events?) (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?alerts?\b|"
+    r"\b(?:how many|number of|count of) alerts? and (?:how many |the number of )?(?:event logs?|events?)\b|"
+    r"\b(?:how many|number of|count of) (?:event logs?|events?) and (?:how many |the number of )?alerts?\b")
+#: An alert count about one user or host ("how many alerts did user pnair trigger", "number of
+#: alerts on host jumpbox01"): the same alert count as for an address (LOGS1-R9 (2)).
+_ENTITY_COUNT_RE = re.compile(
+    r"\b(?P<field>user(?:name)?|account|host(?:name)?|machine|server|endpoint)\s+[\"'`\u201c\u2018]?"
+    r"(?P<value>[A-Za-z0-9_][\w.@\\$-]{0,127}?)[\"'`\u201d\u2019]?(?=[\s,;:?!]|\.?$)", re.IGNORECASE)
+#: Words after "user" or "host" that are never the entity's name ("did each host trigger").
+_ENTITY_COUNT_NOT_VALUES = frozenset({
+    "trigger", "triggered", "triggers", "raise", "raised", "raises", "generate", "generated", "fire", "fired",
+    "produce", "produced", "cause", "caused", "have", "has", "had", "get", "got", "see", "saw", "is", "was",
+    "were", "did", "do", "does", "in", "on", "for", "with", "from", "by", "over", "during", "since",
+    "today", "yesterday", "last", "this", "past", "wise", "level", "count", "counts", "name", "names",
+})
+
+
+def _alert_count_entity(question: str, lowered: str) -> tuple[str, str] | None:
+    """``(kind, value)`` of the one user or host an alert count names, else None."""
+    if _question_kind(lowered) != "alert" or not _ALERT_COUNT_RE.search(lowered):
+        return None
+    found: tuple[str, str] | None = None
+    for match in _ENTITY_COUNT_RE.finditer(question):
+        value = match.group("value")
+        low_value = value.lower()
+        if low_value in _ENTITY_COUNT_NOT_VALUES or low_value in _LOG_TERM_STOP_WORDS or (
+                low_value in _LOG_TERM_GENERIC):
+            continue
+        field_word = match.group("field").lower()
+        kind = "user" if field_word.startswith(("user", "account")) else "host"
+        if found is not None and found != (kind, value):
+            return None   # two entities: not one alert count
+        found = (kind, value)
+    return found
+
+
+#: A case question that names where the cases came from (Round 19 EVR origin, R20-D4): "cases
+#: opened from event logs", "alert-born cases". "From alerts ... from event logs" in one question
+#: groups by origin instead (``_CASE_GROUP_WORDS``).
+_CASE_ORIGIN_RE = re.compile(
+    r"\bfrom (?:the |our )?(?P<what>alerts?|event logs?|event activity|events)\b|"
+    r"\b(?P<born>alert|event)[- ](?:born|originated)\b")
+
+
+def _case_origin_filter(lowered: str) -> str | None:
+    """``alert`` or ``event`` when a case question names one origin (never both), else None."""
+    if not _CASE_SUBJECT_RE.search(lowered):
+        return None
+    named = set()
+    for match in _CASE_ORIGIN_RE.finditer(lowered):
+        word = match.group("what") or match.group("born") or ""
+        named.add("alert" if word.startswith("alert") else "event")
+    return next(iter(named)) if len(named) == 1 else None
 
 
 def _kinds_said(o: Mapping[str, Any]) -> str:
@@ -5272,6 +5401,10 @@ def _case_filters_for(ask: Ask) -> dict[str, Any]:
     found = _keyword(low)
     if found and not (rule and found[0].lower() in rule.lower()):
         inp["text"] = found[0]
+    origin = _case_origin_filter(low) if ask.group != "origin_role" else None
+    if origin:
+        # Review of the Round 20 integration (DEMO-2): "cases opened from event logs".
+        inp["origin"] = origin
     return inp
 
 
@@ -5426,7 +5559,7 @@ def _plan_trend(view: PromptView, ask: Ask, done: int) -> list[Call]:
     if subject == "alerts":
         return [Call("soc_metrics", {"kind": "trends", "bucket": bucket, **window}),
                 Call("log_stats", {"group_by": ["severity"], "interval": _INTERVALS.get(bucket, "auto"),
-                                   **log_window})]
+                                   **log_window, **_kind_arg(ask)})]
     return [Call("soc_metrics", {"kind": "trends", "bucket": bucket, **window}),
             Call("case_stats", {"bucket": bucket, "group_by": ["severity"], **window})]
 
@@ -5702,7 +5835,7 @@ def _starter_ask(view: PromptView, ask: Callable[..., Ask]) -> Ask | None:
         return ask("budget", **{**fields, "win": today, "hours": today.hours})
     if template_id == "hunt":
         return ask("technique_hunt", **{**fields, "techniques": (str(slots.get("technique") or ""),)})
-    if template_id == "daily_review":
+    if template_id in ("daily_review", "daily_review_one"):
         return ask("daily_review", **fields)
     if template_id == "learn_app":
         return ask("help", **{**fields, "topic": _LEARN_APP_QUERY, "wants_access": True})
@@ -7072,12 +7205,16 @@ def _posture_calls(v: PromptView, a: Ask) -> list[Call]:
 def _suspicious_calls(v: PromptView, a: Ask) -> list[Call]:
     """The detection rules that fired in the window (the last 24 hours unless one is
     named or selected), counted per rule over time (Round 14)."""
-    return [Call("log_stats", {"group_by": ["rule"], "top_n": 10, **_log_window(a, v, default=24)})]
+    return [Call("log_stats", {"group_by": ["rule"], "top_n": 10, **_log_window(a, v, default=24), **_kind_arg(a)})]
 
 
 def _top_calls(v: PromptView, a: Ask) -> list[Call]:
     inp: dict[str, Any] = {"group_by": [a.field or "host"], "top_n": _top_n(a.lowered),
                            **_log_window(a, v, default=168)}
+    if a.field != "record_kind":
+        # Review of the Round 20 integration (BS-1, CX-2): "how many alerts", "alerts by severity"
+        # count alerts only, as the IP form does (R20-D4); a split by kind filters none.
+        inp.update(_kind_arg(a))
     compare = _compare_spec(a)
     if compare is not None:
         inp["compare"] = compare
@@ -7413,6 +7550,10 @@ def _cases_filters(ask: Ask, view: PromptView) -> dict[str, Any]:
         inp["assignee"] = "unassigned"
     if ask.mine:
         inp["assignee"] = _ASSIGNEE_ME
+    origin = _case_origin_filter(low)
+    if origin:
+        # Review of the Round 20 integration (DEMO-2): "cases opened from event logs".
+        inp["origin"] = origin
     if re.search(r"\b(oldest|longest|waiting|delay\w*|unacknowledged|not (?:yet )?acknowledged|backlog|aging)\b",
                  low) or (ask.win is not None and ask.win.older):
         # The cases behind an acknowledgement delay, or older than a given age: the
@@ -7538,6 +7679,10 @@ def _filter_words(filters: Iterable[tuple[str, Any]]) -> str:
     its noun ("IP `203.0.113.7`", "host `web-01`"), never the raw filter key."""
     parts: list[str] = []
     for key, value in filters:
+        if key == "record_kind":
+            # Review of the Round 20 integration (BS-1): the count's own noun names the kind
+            # ("101 alerts", never "matching record kind `alert`").
+            continue
         if key == "contains":
             parts.append(_code(value))
         elif key == "severity_gte":
@@ -7564,7 +7709,10 @@ def _no_log_events(o: Mapping[str, Any], what: str) -> str:
     24h (5 of 5 sources answered)." (``what`` empty: no filter, "No log events in …")."""
     coverage = _coverage_phrase(o)
     matched = f" match {what}" if what else ""
-    return _with_coverage(f"No log events{matched} {_in(_window(o))}", coverage) + "."
+    # Review of the Round 20 integration (BS-1): a kind filter says what is absent ("No alerts").
+    kind = _KIND_NOUNS.get(str(o.get("record_kind") or ""))
+    absent = f"No {_plural_noun(kind)}" if kind else "No log events"
+    return _with_coverage(f"{absent}{matched} {_in(_window(o))}", coverage) + "."
 
 
 def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
@@ -7596,6 +7744,12 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         return f"{lead}; {levels}"
     if not total or not top:
         return lead + "."
+    if fld == "record_kind":
+        # Review of the Round 20 integration (BS-1): the kinds in words ("3,030 events and 101
+        # alerts"), never their engine keys; an undeclared feed is never called alerts or events.
+        sentence = o.get("record_kinds_sentence")
+        if isinstance(sentence, str) and sentence:
+            return f"{lead}; by kind, {_plain(sentence)}."
     lead += f"; by {label}, {_ranked(top, one)}."
     other = _num(_dig(o, "other", fld))
     if other:
@@ -7912,7 +8066,17 @@ def _entity_about(filters: Mapping[str, Any]) -> str:
         about += f" from rule {_code(rule)}"
     if filters.get("assignee") == _ASSIGNEE_ME:
         about += " assigned to you"
+    # Review of the Round 20 integration (DEMO-2): a count filtered by origin says so.
+    about += _ORIGIN_ABOUT.get(str(filters.get("origin") or ""), "")
     return about
+
+
+#: A case lookup filtered by origin, in words (Round 19 EVR origin role, R20-D4).
+_ORIGIN_ABOUT = {"alert": " opened from alerts", "event": " opened from event logs",
+                 "mixed": " opened from alerts and event logs", "unknown": " whose origin is not known"}
+#: An origin group value in prose (``case_stats`` reports the engine value).
+_ORIGIN_GROUP_WORDS = {"alert": "alerts", "event": "event logs", "mixed": "alerts and event logs",
+                       "unknown": "not known"}
 
 
 #: The assignee filter value that names the signed-in analyst (``search_cases`` and
@@ -9987,6 +10151,8 @@ def _final_top(view: PromptView, ask: Ask, intent: str = "top") -> Final | None:
     # when the counted kinds mix or are not known), as the tool's own title does.
     counted = _counted_nouns(stats.obs)[1].capitalize()
     title = (f"{counted} by severity ({window.split(' (')[0]})" if fld == "severity"
+             # Review of the Round 20 integration (BS-1): the tool's own "Records by kind".
+             else f"Records by kind ({window.split(' (')[0]})" if fld == "record_kind"
              else f"Top {_plural_noun(label)} ({window.split(' (')[0]})")
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="table" if fld == "severity" else "hbar", title=title),
@@ -11576,6 +11742,9 @@ def _group_value(field: str, label: Any) -> str:
         if field in ("assignee", "closed_by") and text in ("Unassigned", "Not closed"):
             return text.lower()
         return _code(label)
+    if field == "origin_role":
+        text = display_text(label, _NARRATED_CHARS)
+        return _ORIGIN_GROUP_WORDS.get(text.lower(), text) or "(none)"
     return display_text(label, _NARRATED_CHARS) or "(none)"
 
 
@@ -11723,7 +11892,8 @@ def _say_group_counts(o: Mapping[str, Any]) -> str:
         return ""
     other = _num(_dig(o, "other", "metrics", "count"))
     name = {"closed_by": "who closed them", "decided_by": "who decided them", "status_group": "open or closed",
-            "mitre_technique": "ATT&CK technique", "mitre_tactic": "ATT&CK tactic"}.get(field, field.replace("_", " "))
+            "mitre_technique": "ATT&CK technique", "mitre_tactic": "ATT&CK tactic",
+            "origin_role": "where they were opened from"}.get(field, field.replace("_", " "))
     text = f"By {name}: {_join(parts)}"
     if len(rows) > 8:
         text += f" and {_plural(len(rows) - 8, 'more group')}"
@@ -14237,6 +14407,23 @@ _REVIEW_OUTCOMES = {"validated": "found something", "invalidated": "found nothin
                     "inconclusive": "could not decide", "failed_no_data": "had no data", "not_run": "did not run"}
 
 
+def _review_window(window: Any, zone: str) -> str:
+    """The window a review read in words ("from 15 Dec 2026, 00:00 to 16 Dec 2026, 00:00 (UTC)"),
+    in the review's zone; "" when it cannot be read."""
+    if not isinstance(window, Mapping):
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(zone) if zone and zone != "UTC" else timezone.utc
+        ends = [datetime.fromisoformat(str(window.get(k) or "").replace("Z", "+00:00")).astimezone(tz)
+                for k in ("from", "to")]
+    except Exception:  # noqa: BLE001 - an unreadable window is not stated
+        return ""
+    start, end = (f"{t.day} {calendar.month_abbr[t.month]} {t.year}, {t:%H:%M}" for t in ends)
+    return f"from {start} to {end} ({zone})"
+
+
 def _final_daily_review(view: PromptView, ask: Ask) -> Final | None:
     """The daily event review's newest report (``hunt_reports``): how many leads and how
     many are new, what each method found, the leads to look at first, and that a lead is a
@@ -14253,32 +14440,43 @@ def _final_daily_review(view: PromptView, ask: Ask) -> Final | None:
     total = int(_num(o.get("leads_total")) or len(leads))
     new = int(_num(o.get("new_leads")) or 0)
     problems = int(_num(o.get("data_problems")) or 0)
-    reviewed = display_text(report.get("reviewed_date"), 12)
     zone = display_text(report.get("zone"), 40) or "UTC"
-    body = [f"The daily event review of {reviewed} ({zone}) found **{_plural(total, 'lead')}**, "
+    # Review of the Round 20 integration (DEMO-5, DOC-3, CX-4, DOC-4): the Hunts page's words (the
+    # day, the methods, the entity kinds), and the window the review read.
+    day = review_day(report.get("reviewed_date"))
+    window = _review_window(o.get("window"), zone)
+    body = [f"The daily event review of {day} ({zone}) found **{_plural(total, 'lead')}**, "
             f"{_plural(new, 'new one', 'new ones')}"
-            + (f", and {_plural(problems, 'data problem')}." if problems else ".")]
+            + (f", and {_plural(problems, 'data problem')}." if problems else ".")
+            + (f" It read the event logs {window}." if window else "")]
     slots = [s for s in o.get("slots") or [] if isinstance(s, Mapping)]
     if slots:
-        parts = [f"{display_text(s.get('method'), 60)} {display_text(s.get('outcome_words'), 30)}" for s in slots[:6]]
+        parts = [f"{display_text(s.get('method_words') or method_word(s.get('method')), 80)} "
+                 f"{display_text(s.get('outcome_words'), 30)}" for s in slots[:6]]
         body.append("By method: " + "; ".join(parts) + ".")
     for lead in leads[:3]:
         entity = lead.get("entity") or {}
         pair = lead.get("pair") or {}
-        line = f"- {display_text(entity.get('kind'), 12)} {_code(entity.get('value'))}"
+        line = f"- {entity_kind_word(entity.get('kind'))} {_code(entity.get('value'))}"
         if pair:
-            line += f" with {display_text(pair.get('kind'), 12)} {_code(pair.get('value'))}"
-        line += f", found by {_join([display_text(m, 40) for m in lead.get('methods') or []][:3])}"
+            line += f" with {entity_kind_word(pair.get('kind')).lower()} {_code(pair.get('value'))}"
+        line += f", found by {_join([method_word(m) for m in lead.get('methods') or []][:3])}"
         line += ", new today" if lead.get("new") else ", seen before"
         body.append(line + ".")
-    body.append("A lead is something to look at, not a finding; no leads would mean nothing matched, "
-                "never that there is no threat. Grade the review sample so the review learns what is useful.")
+    advice = ("A lead is something to look at, not a finding; no leads would mean nothing matched, "
+              "never that there is no threat.")
+    if str(report.get("kind") or "") != "demo":
+        # The Demo's seeded reports are read only (every grade answers ``hunt_demo_readonly``).
+        advice += " Grade the review sample on the Hunts page so the review learns what is useful."
+    else:
+        advice += " Open the report on the Hunts page to read each lead."
+    body.append(advice)
     chips = []
     if leads and view.can("investigate_entity"):
         first = leads[0].get("entity") or {}
         if first.get("kind") in ("user", "host", "ip", "domain", "hash"):
-            chips.append(f"Investigate all logs of {display_text(first.get('kind'), 12)} "
-                         f"{display_text(first.get('value'), 80)} in the last 7 days")
+            noun = {"ip": "IP", "hash": "file hash"}.get(str(first.get("kind")), str(first.get("kind")))
+            chips.append(f"Investigate all logs of {noun} {display_text(first.get('value'), 80)} in the last 7 days")
     return Final(body=body, blocks=_keep(_block(result, "table", view="table"),
                                          _block(result, "table", nth=2, view="table")),
                  lead=body[:1], follow_ups=chips[:3])

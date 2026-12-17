@@ -65,6 +65,24 @@ describe('explorer URL state', () => {
     expect(read({ logEntity: 'ws-0142', logEntityKind: 'host', logEntityRole: 'source' }).q).toBe('@host:"ws-0142"');
   });
 
+  it('reads an alerts breakdown level link as the alerts role and refuses any other role (NP-4)', () => {
+    // A chat level drill of an alerts count: the level and the window with the alerts role.
+    const opts = { severity: 'critical', logRole: 'alerts', from: '2026-12-06T03:00:00.000Z', to: '2026-12-13T03:00:00.000Z' };
+    window.location.hash = pageHash('logs', opts);
+    expect(optsFromHash()?.logRole).toBe('alerts');
+    const state = read(opts);
+    expect(state.q).toBe('@role:"alerts" AND @level:"critical"');
+    expect(state.rewrite?.dropped).toBe(false);
+    // The rule of a level keeps the role (the opened level's rule rows).
+    expect(read({ ...opts, rule: 'RDP brute-force attempt' }).q).toBe(
+      '@role:"alerts" AND @rule:"RDP brute-force attempt" AND @level:"critical"',
+    );
+    // `events` also holds records whose feed declares no role: never a record kind.
+    expect(parseLogsDeepLink({ severity: 'high', logRole: 'events' }, NOW)).toBeNull();
+    window.location.hash = pageHash('logs', { severity: 'high', logRole: 'events' });
+    expect(optsFromHash()?.logRole).toBeUndefined();
+  });
+
   it('keeps the 90-day narrowing of a legacy link and notes a part it could not write', () => {
     const link = parseLogsDeepLink({ rule: 'r', from: '2026-01-01T00:00:00Z', to: '2026-10-01T00:00:00Z' }, NOW);
     expect(link?.requestedFrom).toBe('2026-01-01T00:00:00Z');

@@ -2622,6 +2622,12 @@ def _record_seeded_rows(
             if not kept and tuner:
                 kept = _record_tuner_noise_rows(source, case, prefs)
             recorded += kept
+            if getattr(case, "origin_role", None) is None:
+                # Review of the Round 20 integration (BS-2): the origin its own rows give it, as a
+                # live cluster's members do, so chat's "Opened from" and its Evidence agree.
+                origin = seeded_origin_role(_seeded_case_rows(source, case))
+                if origin is not None:
+                    case.origin_role = origin
             if triggers and not tuner and getattr(case, "trigger_reason", None) is None:
                 reason = seeded_trigger_reason(case, _seeded_case_rows(source, case), prefs)
                 if reason is not None:
@@ -2633,6 +2639,22 @@ def _record_seeded_rows(
             logging.getLogger("tlsoc.engine.demo_generator").warning(
                 "demo evidence for case %s not recorded: %s", str(getattr(case, "case_id", ""))[:80], exc)
     return recorded
+
+
+def seeded_origin_role(rows: Iterable[RawEvent]) -> str | None:
+    """A seeded case's origin from its own rows (review of the Round 20 integration, BS-2), as
+    ``events_routing.cluster_origin_role`` reads a live cluster's members: ``alert`` when every
+    row is an alert, ``event`` when none is (a Demo simulator's other rows are declared event
+    records, ``record_kind.record_kind_of``), ``mixed`` otherwise; ``None`` without rows. Reads
+    the rows only (no seed draw), so the seed's stream and every pin built on it hold."""
+    from .record_kind import record_kind_of
+
+    kinds = {record_kind_of(row, simulated=True) for row in rows}
+    if not kinds:
+        return None
+    if kinds == {"alert"}:
+        return "alert"
+    return "mixed" if "alert" in kinds else "event"
 
 
 def _seeded_case_rows(source: Any, case: Case) -> list[RawEvent]:

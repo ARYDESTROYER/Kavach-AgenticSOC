@@ -169,11 +169,14 @@ export const CodeBlock = React.forwardRef<HTMLDivElement, CodeBlockProps>(
           </div>
         )}
         {/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- a scrollable region must take
-            focus so a keyboard can scroll it (axe scrollable-region-focusable). */}
+            focus so a keyboard can scroll it (axe scrollable-region-focusable). It is a named
+            group, never a landmark: two answers can show code under the same caption ("ES|QL ·
+            Elasticsearch (ECS logs)"), and two landmarks of one name fail axe landmark-unique
+            (review of the Round 20 integration, CX-7). */}
         <pre
           ref={preRef}
           tabIndex={scrolls ? 0 : undefined}
-          role={scrolls ? 'region' : undefined}
+          role={scrolls ? 'group' : undefined}
           aria-labelledby={scrolls && caption ? captionId : undefined}
           aria-label={scrolls && !caption ? 'Code' : undefined}
           className={cn(

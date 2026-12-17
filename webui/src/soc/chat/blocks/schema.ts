@@ -447,6 +447,18 @@ export interface InternalRef {
     logEntity?: string;
     logEntityKind?: LogEntityKind;
     logEntityRole?: LogEntityRole;
+    /**
+     * Logs (review of the Round 20 integration, NP-4): the role filter `@role:alerts`, so a level
+     * of an alerts breakdown opens the alerts it counted. Only `alerts`: `@role:events` also
+     * holds records whose feed declares no role.
+     */
+    logRole?: 'alerts';
+    /**
+     * Hunts (review of the Round 20 integration, CX-5): one daily event review report and one
+     * of its leads, the router's `hunts` keys, so "Open in Hunts" opens the report itself.
+     */
+    run?: string;
+    lead?: string;
   };
 }
 /** Round 18 (LOGQ SPEC §2): the kinds and roles of a log entity filter. */
@@ -1020,6 +1032,9 @@ const NAV_OPT_KEYS = [
   'logEntity',
   'logEntityKind',
   'logEntityRole',
+  'logRole',
+  'run',
+  'lead',
 ] as const;
 /*
  * The Logs deep-link grammar, EXACTLY the router's `DEEP_LINK_KEYS.logs` (soc/router.tsx;
@@ -1093,6 +1108,14 @@ export function parseInternalRef(raw: unknown): InternalRef | null {
     } else if (key === 'logEntityRole') {
       if (!isLogEntityRole(value)) return null;
       opts.logEntityRole = value;
+    } else if (key === 'logRole') {
+      // Review of the Round 20 integration (NP-4): only `alerts` names a record kind exactly.
+      if (value !== 'alerts') return null;
+      opts.logRole = value;
+    } else if (key === 'run' || key === 'lead') {
+      // A report or lead id, checked as the router checks the `hunts` keys (a plain id).
+      if (typeof value !== 'string' || !NAV_ID_RE.test(value)) return null;
+      opts[key] = value;
     } else {
       if (typeof value !== 'string' || !isSafeRouteToken(value)) return null;
       opts[key as 'tab' | 'section' | 'anchor'] = value;

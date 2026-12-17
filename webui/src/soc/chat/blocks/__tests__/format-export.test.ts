@@ -106,11 +106,11 @@ describe('UTC time labels', () => {
   });
 
   it('labels buckets as a UTC range', () => {
-    expect(bucketRangeLabel('2026-10-05T14:00:00Z', '1h')).toBe('Oct 5, 14:00–15:00 UTC');
-    expect(bucketRangeLabel('2026-10-05T18:00:00Z', '6h')).toBe('Oct 5, 18:00–24:00 UTC');
-    expect(bucketRangeLabel('2026-10-05', '1d')).toBe('Oct 5');
+    expect(bucketRangeLabel('2026-10-05T14:00:00Z', '1h')).toBe('5 Oct, 14:00 to 15:00 UTC');
+    expect(bucketRangeLabel('2026-10-05T18:00:00Z', '6h')).toBe('5 Oct, 18:00 to 24:00 UTC');
+    expect(bucketRangeLabel('2026-10-05', '1d')).toBe('5 Oct');
     expect(shortTimeLabel('2026-10-05T14:00:00Z', '1h')).toBe('14:00');
-    expect(shortTimeLabel('2026-10-05T00:00:00Z', '1d')).toBe('Oct 5');
+    expect(shortTimeLabel('2026-10-05T00:00:00Z', '1d')).toBe('5 Oct');
   });
 
   it('clips by code point, never splitting a surrogate pair', () => {

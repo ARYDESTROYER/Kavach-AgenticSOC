@@ -445,7 +445,7 @@ class SearchCasesTool(ChatTool):
     )
     display_keys: ClassVar[tuple[str, ...]] = (
         "text", "status", "status_group", "verdict", "entity", "severity", "priority",
-        "assignee", "rule", "window", "window_hours", "sort_field", "limit",
+        "assignee", "rule", "origin", "window", "window_hours", "sort_field", "limit",
     )
 
     def display_params(self, inp: dict[str, Any]) -> dict[str, Any]:

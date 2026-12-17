@@ -634,12 +634,13 @@ title reads "Brief: {title}" (unless the title already says brief), its window i
 once, and it shows a **Contents** control from four sections. An infographic Brief leads
 with key figures and trend lines and lays its charts out in a grid.
 
-Charts over time read in calendar terms: months as "Mar 2026", and a weekly chart's
-ticks as the day each week starts ("Mar 30"), with the ISO week in the tooltip and the
-table ("Week of Mar 30 (W14 2026)"); a week the window cuts says so in the same day
-order ("Week of Mar 30 (W14 2026) (from Apr 1)"). On a chart finer than a day, the first
-tick and each tick that starts a new day carry the date ("Nov 2 12:00"), and later ticks
-on that day only the time. Charts name their time zone and draw the current period
+Charts over time read in calendar terms, day first as the rest of the Console writes a
+date: months as "Mar 2026", and a weekly chart's ticks as the day each week starts
+("30 Mar"), with the ISO week in the tooltip and the table ("Week of 30 Mar (W14 2026)");
+a week the window cuts says so in the same day order ("Week of 30 Mar (W14 2026) (from
+1 Apr)"). On a chart finer than a day, the first tick and each tick that starts a new day
+carry the date ("2 Nov 12:00"), and later ticks on that day only the time. A range reads
+"to" between its ends ("2 Nov, 18:00 to 24:00 UTC"). Charts name their time zone and draw the current period
 lighter with "(in progress)". A time chart has one row of controls above it:
 **Group by** on the left, and the zoom hint ("Drag to zoom"), the zoomed range, and
 **Reset zoom** on the right. On a time chart you can:
@@ -965,8 +966,11 @@ records read Undeclared in chat, in investigations and on the Logs page.
 
 **Copy query instead of Open in Logs.** The Logs query language cannot say a record kind yet,
 so an answer filtered by kind offers **Copy query** (the query the source ran) rather than an
-**Open in Logs** link that would show a different population. An answer over every kind keeps
-its Open in Logs link.
+**Open in Logs** link that would show a different population. A hunt read with a condition in
+the Logs query language (`where`) does the same. An answer over every kind keeps its Open in
+Logs link. A severity breakdown of alerts is the exception: each level opens that level's
+alerts in Logs (`@role:"alerts"`), while a breakdown of event logs opens no level, since Logs
+cannot tell an event log from a record whose feed declares no role.
 
 Every log read chat makes is written to the audit log before it is sent to the source. When
 the audit log cannot be written, the read is refused ("not read: the audit log could not be
@@ -999,14 +1003,16 @@ category of the prompt library holds six hunt promptbooks. See
 ### Severity breakdowns
 
 In **Triage → Workspace → Chat**, a question such as "Show alerts by severity for the
-last 3 days" answers with a severity breakdown: a table of the five named levels in a
-fixed order (Critical, High, Medium, Low, Info), zeros included.
+last 3 days" answers with a severity breakdown, titled **Alerts by severity** because the
+question counts alerts only: a table of the five named levels in a fixed order (Critical,
+High, Medium, Low, Info), zeros included. A question that names no kind, such as "Show
+log records by severity", counts every kind under **Records by severity**.
 
 | Column | What it shows |
 |---|---|
 | Severity | The level, with the raw source values it holds, such as "High (73, 8)"; its help tip names each source's scale ("73 on a 0 to 100 scale and 8 on a 0 to 10 scale") |
-| Events (or Cases) | How many fell in the level |
-| Share | Its share of the events counted, to one decimal, such as "0.0%" |
+| Records, or Alerts or Events when the question filters by kind, or Cases | How many fell in the level |
+| Share | Its share of the records counted, to one decimal, such as "0.0%" |
 | Trend | A small line over the window; dots when there are fewer than five points |
 | Top rules | Up to three rule names with their counts, each opening the rule sheet, then "+7 more rules" |
 
@@ -1016,7 +1022,8 @@ fixed order (Critical, High, Medium, Low, Info), zeros included.
 - **Open a level** with the chevron in its first cell (a button: Enter or Space). The
   opened row lists the level's rules (up to 20, then "+N more rules"), each with its count,
   its rule sheet and a Logs view of that rule at that level, then the level's own Logs
-  view.
+  view, which keeps the breakdown's rule, text and entity. A breakdown of alerts opens the
+  level's alerts (`@role:"alerts"`); a breakdown of event logs has no level Logs views.
 - **Split by**, in the block header when the answer carries more than one split (on a
   phone or in the Case Manager column, in the block's `⋯` menu, so the title keeps the
   full width): None, Rule or Source. Source swaps the Top column for the top sources, and
@@ -1644,10 +1651,10 @@ Client), and an answer in a DNS lookup (Related only); its records are alerts an
 logs, so the answer counts **12 records** and shows **Records by kind** (Alert 9, Event 3).
 "Everything about" a value named
 with its kind ("everything about host dc01") or an IP address keeps the in-depth look
-described above. Hunts read the same Elasticsearch source (the simulators answer that hunting
-does not read them): "Run the hunt hunt-auth-spray over the last 7 days" finds the Demo's
-spray, and "Walk me through this morning's daily event review" reads the Demo's seven review
-reports. When cases, rules or periods tie
+described above. Hunts read the same Elasticsearch source (the simulators answer "Demo simulators are not
+hunted; in the Demo, hunting reads the Elasticsearch (ECS logs) source."): "Run the hunt
+hunt-auth-spray over the last 7 days" finds the Demo's spray, and "Walk me through this
+morning's daily event review" reads the newest of the Demo's seven review reports. When cases, rules or periods tie
 for the highest risk, the most or the oldest, as the answer writes the figure, the
 answer says so and names each of them rather than presenting one as the only one. A
 demo conversation's name carries one

@@ -1522,7 +1522,9 @@ sources names the rest in its last row's `more_source_ids`. An entity answer has
 `query` block per source whose native clause searched the value, carrying `dsl` (the
 request body that ran, JSON text) and `source_id`; its table carries `event_refs`
 (`{source_id, id, index?}` per row, for `GET /api/logs/event`), and its "Open in Logs" ref
-carries `logEntity`, `logEntityKind` and `logEntityRole`.
+carries `logEntity`, `logEntityKind` and `logEntityRole`. A severity breakdown of alerts gives
+each level's Logs ref `logRole: "alerts"` (read as `@role:"alerts"`); a breakdown of event logs
+or of records whose feed declares no role gives its levels no Logs ref.
 
 ## Workspace Chat persistence and retry
 
