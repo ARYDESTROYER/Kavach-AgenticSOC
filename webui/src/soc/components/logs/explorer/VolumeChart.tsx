@@ -6,9 +6,13 @@
  * role, Round 20 review CX-6); sources the categorical ramp (colour-vision safe). The Kind
  * split's wire value stays `role`. Under the Kind split the chart counts records, since
  * "Events" is one of the kinds it draws (R20-D4: an undeclared record is never called an
- * event); under Level and Source it keeps the Logs page's noun, events. Hover or focus a bar for
+ * event); under Level and Source it keeps the Logs page's noun, events, or alerts when the query
+ * keeps only alerts (`chartNoun`, ruling INT-R11). Hover or focus a bar for
  * its range and counts; click a bar to read that bucket; drag across bars to read the span
- * (the selection drawn with a 3:1 outline). Keyboard: the chart is one tab stop; Left and
+ * (the selection drawn with a 3:1 outline). The legend lists only the series with records in
+ * range, as the tooltip does (review of the Round 20 integration, INT-R12: no "Undeclared 0");
+ * each keeps the colour of its place in the server's list, so leaving one out never moves another's
+ * colour, and a range with no records reads as the empty state. Keyboard: the chart is one tab stop; Left and
  * Right move the focused bar, Enter reads it, Shift with Left or Right extends a
  * selection, Escape clears it. Reduced motion: no transition. Series labels are our own
  * words or source names (text, #9).
@@ -24,7 +28,7 @@ import { SegmentedControl } from '@/soc/components/SegmentedControl';
 import { SEMANTIC_ICON, categorical, semanticColor } from '@/soc/components/palette';
 import { useElementWidth } from '@/soc/hooks/useElementWidth';
 
-import { chartNoun, explainChart } from './explain';
+import { chartNoun, explainChart, nounTitle, type CountNoun } from './explain';
 
 const UNIT_WORDS: Record<string, string> = { s: 'second', m: 'minute', h: 'hour', d: 'day', w: 'week' };
 
@@ -44,11 +48,12 @@ const SPLIT_WORDS: Record<LogHistogramSplit, string> = {
 };
 
 /**
- * "Records over time" or "Events over time": the chart's noun (`chartNoun`) is "records" under
- * the Kind split, where "Events" names one of the kinds the bars are split into.
+ * "Records over time", "Alerts over time" or "Events over time": the chart's noun (`chartNoun`)
+ * is "records" under the Kind split, where "Events" names one of the kinds the bars are split
+ * into, and "alerts" when the page passes it for a query that keeps only alerts.
  */
-export function chartTitle(split: LogHistogramSplit): string {
-  return chartNoun(split) === 'records' ? 'Records over time' : 'Events over time';
+export function chartTitle(split: LogHistogramSplit, noun?: CountNoun): string {
+  return `${nounTitle(noun ?? chartNoun(split))} over time`;
 }
 
 /** The colour of a series. */
@@ -75,6 +80,8 @@ export interface VolumeChartProps {
   height?: number;
   /** Dim while a refinement reads. */
   dimmed?: boolean;
+  /** What the bars count, as the page's status line says it (`chartNoun`); by the split when absent. */
+  noun?: CountNoun;
 }
 
 interface Bar {
@@ -84,7 +91,7 @@ interface Bar {
   total: number;
 }
 
-export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRetry, back, height = 112, dimmed = false }: VolumeChartProps) {
+export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRetry, back, height = 112, dimmed = false, noun: nounProp }: VolumeChartProps) {
   const time = useTimeFormat();
   const boxRef = React.useRef<HTMLDivElement>(null);
   const width = useElementWidth(boxRef) ?? 640;
@@ -113,6 +120,12 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
     for (const b of bars) for (const s of series) out[s.key] = (out[s.key] ?? 0) + (b.counts[s.key] ?? 0);
     return out;
   }, [bars, series]);
+  // INT-R12: the legend leaves out a series with no records in range; `index` is the series' place
+  // in the server's list, which its colour is drawn from, as in the bars.
+  const legend = React.useMemo(
+    () => series.map((s, index) => ({ ...s, index })).filter((s) => (totals[s.key] ?? 0) > 0),
+    [series, totals],
+  );
   const plotH = height - 18;
   const barW = bars.length ? width / bars.length : width;
   const gap = barW > 4 ? 1 : 0;
@@ -177,8 +190,8 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
     }
   };
 
-  const noun = chartNoun(split);
-  const title = chartTitle(split);
+  const noun = split === 'role' ? chartNoun(split) : (nounProp ?? chartNoun(split));
+  const title = chartTitle(split, noun);
   const tooltip = activeBar ? (
     <div className="pointer-events-none rounded-md border border-border bg-popover px-2 py-1.5 text-xs shadow-menu" role="status">
       <p className="font-medium tabular-nums text-foreground">{`${time.range(activeBar.start, activeBar.end)}: ${activeBar.total.toLocaleString('en-US')} ${activeBar.total === 1 ? noun.slice(0, -1) : noun}`}</p>
@@ -338,16 +351,16 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
       </div>
       {/* The legend's line is kept while the chart loads, so the rows below never move. */}
       <div className="min-h-4" data-testid="logs-volume-legend">
-        {series.length && !firstLoad ? (
+        {legend.length && !firstLoad ? (
           <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-label="Legend">
-            {series.map((s, si) => {
+            {legend.map((s) => {
               const Icon = split === 'level' ? SEMANTIC_ICON[s.key] : null;
               return (
                 <li key={s.key} className="inline-flex items-center gap-1.5">
                   {Icon ? (
-                    <Icon className="size-3" style={{ color: seriesColour(split, s.key, si) }} aria-hidden />
+                    <Icon className="size-3" style={{ color: seriesColour(split, s.key, s.index) }} aria-hidden />
                   ) : (
-                    <span className="inline-block size-2.5 rounded-sm" style={{ background: seriesColour(split, s.key, si) }} aria-hidden />
+                    <span className="inline-block size-2.5 rounded-sm" style={{ background: seriesColour(split, s.key, s.index) }} aria-hidden />
                   )}
                   <span className="text-muted-foreground">{s.label}</span>
                   <span className="tabular-nums text-foreground">{(totals[s.key] ?? 0).toLocaleString('en-US')}</span>

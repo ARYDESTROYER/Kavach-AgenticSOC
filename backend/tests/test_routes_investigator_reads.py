@@ -376,13 +376,59 @@ def test_the_run_picker_lists_runs_newest_first_and_evidence_marks_only_the_newe
     assert [r.run_id for r in view.runs] == ["inv-new", "inv-old"] and view.run_id == "inv-new"
     (read,) = view.reads
     assert read.cited is True and [r.id for r in read.event_refs] == ["e1"]
-    # A record kind filter has no Logs view (LOGS-D28).
+    # An event logs filter has no Logs view (LOGS-D28; INT-R11 relaxes it for alerts only).
     assert read.record_kind == "event" and read.logs_link is None
     old_view = build_reads_view(older + newer, case=case, run_id="inv-old", sources_visible=True)
     (old_read,) = old_view.reads
     assert old_read.cited is False and old_read.event_refs == [] and old_read.status == "no_outcome"
     with pytest.raises(R.RunNotFound):
         build_reads_view(older + newer, case=case, run_id="inv-gone", sources_visible=True)
+
+
+def _kind_read(kind: str, *, query: str | None = 'source.ip : "203.0.113.9" and _index : ("al-1")',
+               **model: Any) -> Any:
+    pre = _pre("R1", "s1", record_kind=kind, entity={"kind": "ip", "value": "203.0.113.9"})
+    if query is None:
+        pre.pop("query_text")
+    else:
+        pre["query_text"] = query
+    call = _call("search_logs", [_outcome("R1", "s1", "ok", hits=2)], record_kind=kind, **model)
+    (read,) = build_reads_view([_context(), pre, call], case=_case(), run_id=None, sources_visible=True).reads
+    return read
+
+
+def test_an_alerts_read_opens_logs_on_its_alerts_and_the_other_kinds_keep_the_query() -> None:
+    """INT-R11 (relaxing LOGS-D28 for alerts): a read filtered to alerts, run on the source as a
+    native search (its KQL names the alerts indices), opens Logs on ``@role:"alerts"`` with its
+    entity, source and window; an event or undeclared read keeps Copy query, since
+    ``@role:"events"`` also holds records whose feed declares no role."""
+    read = _kind_read("alert", entity="203.0.113.9", entity_kind="ip")
+    assert read.record_kind == "alert" and read.language == "kql"
+    assert read.logs_link == {"page": "logs", "opts": {
+        "logEntity": "203.0.113.9", "logEntityKind": "ip", "logRole": "alerts",
+        "from": "2026-12-16T09:00:00Z", "to": "2026-12-16T10:15:00Z", "sourceId": "s1"}}
+    for kind in ("event", "undeclared"):
+        other = _kind_read(kind, entity="203.0.113.9", entity_kind="ip")
+        assert other.record_kind == kind and other.query and other.logs_link is None, kind
+    plain = _kind_read("any", entity="203.0.113.9", entity_kind="ip")
+    assert plain.logs_link is not None and "logRole" not in plain.logs_link["opts"]
+
+
+def test_an_alerts_read_keeps_the_query_without_positive_evidence_of_a_native_search() -> None:
+    """A ring's read (the explorer reads a ring's role from the push source's current role too),
+    a read without a stored query, a structured query, or a read whose only filter is the kind
+    (nothing else the Logs page filters by) keeps Copy query."""
+    from app.agents.investigator_logs import RING_QUERY_TEXT
+
+    assert _kind_read("alert", query=RING_QUERY_TEXT, entity="203.0.113.9", entity_kind="ip").logs_link is None
+    assert _kind_read("alert", query=None, entity="203.0.113.9", entity_kind="ip").logs_link is None
+    assert _kind_read("alert", query='{"bool": {}}', entity="203.0.113.9", entity_kind="ip").logs_link is None
+    # The same reads over every kind keep their earlier behaviour: no stored query still links.
+    assert _kind_read("any", query=None, entity="203.0.113.9", entity_kind="ip").logs_link is not None
+    pre = _pre("R1", "s1", record_kind="alert")
+    call = _call("search_logs", [_outcome("R1", "s1", "ok", hits=2)], record_kind="alert")
+    (bare,) = build_reads_view([_context(), pre, call], case=_case(), run_id=None, sources_visible=True).reads
+    assert bare.record_kind == "alert" and bare.logs_link is None
 
 
 def test_chat_reads_on_the_case_are_not_an_investigations() -> None:

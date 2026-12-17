@@ -9,7 +9,7 @@
  *   read, apart, opening the same sheet.
  * * Each `queries` entry: the source's name, its language ("KQL"), the query in a `CodeBlock`,
  *   and Open in Logs when the read it came from has a Logs view (`logs_link` on the reads
- *   route, LOGS-D28); a cited source with no stored query reads "Query too long to store;
+ *   route, LOGS-D28 and INT-R11); a cited source with no stored query reads "Query too long to store;
  *   open the read in Logs".
  *
  * The event sheet reads `GET /api/logs/event`, which needs `sources:read`: without it (the

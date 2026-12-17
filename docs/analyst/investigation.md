@@ -245,7 +245,12 @@ source, by name, with their counts; one whose audit rows hold no reads says "No 
 were recorded for this case's investigation."
 
 - **Open in Logs** opens the read's source, window and entity on the Logs page; a read filtered
-  by record kind has none, because the Logs query language cannot say a kind yet.
+  to alerts opens that source's alerts (`@role:"alerts"`). A read filtered to event logs or to
+  undeclared records has none, because `@role:"events"` also matches records whose feed declares
+  no role; **Query** gives its query instead. An alerts read has none either when it read a push
+  source's in-memory events (Logs reads their role from the source's role as it is set now) or
+  when its query was not kept as a KQL query, since nothing then shows that the source read only
+  its alerts indices.
 - **Query** opens the read's window, entity, reason and query in its language, with Copy.
 - **View events** opens the event sheet on the read's events, with Previous and Next.
 - Queries and events need `sources:read`; without it the rows show the rest and say so, and a

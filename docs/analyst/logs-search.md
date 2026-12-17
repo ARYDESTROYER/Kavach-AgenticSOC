@@ -41,13 +41,16 @@ The page reads, from the top:
   whose feed or source declares no role is counted as Undeclared, never as an event) or
   **Source**. Split by **Kind**, the page counts records, since Events is one of the
   kinds: the chart reads **Records over time**, a bar reads "12 records" and the status
-  line "4,812 records". Hover or focus a bar for its counts. Click a
+  line "4,812 records". When the query keeps only alerts (`@role:"alerts"` beside the other
+  terms, as an alerts answer's Open in Logs writes it), the page counts alerts under Level
+  and Source: **Alerts over time** and "132 alerts". Hover or focus a bar for its counts. Click a
   bar to read that interval, or drag across bars to read the span; **Back to** returns to
   the window you came from. From the keyboard the chart is one stop: Left and Right move
   between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape
   clears it.
 - **The status line**: how many events match ("4,812 events", or "At least 10,000
-  events" until the chart's exact count arrives; records under the **Kind** split),
+  events" until the chart's exact count arrives; records under the **Kind** split, alerts
+  for a query that keeps only alerts),
   **Newest first** or **Oldest first**,
   the rows shown ("Rows 1 to 200 of 4,812") and **Columns**. Each figure explains itself
   when you hover or select it.
@@ -312,7 +315,9 @@ Global search is bounded and requires `cases:read`. It is a navigation aid, not 
 unbounded raw-event search engine.
 
 **Open in Logs** on a Workspace Chat result opens Logs with the exact query and absolute
-time window behind that result, so you can inspect the events yourself.
+time window behind that result, so you can inspect the events yourself. A result filtered to
+alerts opens with `@role:"alerts"`; one filtered to event logs or to undeclared records offers
+Copy query instead, since `@role:"events"` also matches records whose feed declares no role.
 
 ## What is recorded
 

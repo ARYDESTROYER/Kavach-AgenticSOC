@@ -2982,7 +2982,7 @@ class InvestigationRead(BaseModel):
     record_kinds: dict[str, int] | None = None
     query: str | None = None        # sources:read only
     language: str | None = None     # sources:read only
-    logs_link: dict[str, Any] | None = None   # the Logs view opts when expressible (LOGS-D28)
+    logs_link: dict[str, Any] | None = None   # the Logs view opts when expressible (LOGS-D28, INT-R11)
     event_refs: list[EvidenceEventRef] = Field(default_factory=list)   # sources:read only, at most 20
     cited: bool = False
     ts: str = ""
