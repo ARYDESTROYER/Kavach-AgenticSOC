@@ -315,11 +315,45 @@ says "records", since an earlier period's kinds are never read.
 
 ## 5. Measurement
 
+### The closing run on an idle machine (2026-12-17)
+
+The Round 20 closing gates ran `measure-chat.mjs` again, M1 to M10, on the release tree after the
+integration review fixes and the release records (the integration fixes changed when the first
+exchange fades in, so M1 and M8 were read again), against the same recipe: a production build
+stamped as CI builds it, under `vite preview`, a fresh seeded Demo backend, both themes, three
+timed runs a timing measure. The four-CPU machine ran nothing else (load average 0.45 at the
+start, 0.96 at the end). Review C9's check, M2 and M3 on an idle machine (SPEC 9.4), was then
+repeated with five runs each, with M5 (label "repeat of M2, M3 and M5"; load average 0.68 at the
+start, 2.07 at the end). `measure-chat-results.json` beside this file holds the closing run, with
+the repeat under `repeat`; its summary is at the end of this section. **Every budget passes.** The
+first run read two failures, neither a fixed cost: the light M2 route header, 110.9 ms against 100
+(its three runs 117.7, 110.9 and 93.3 ms), which the repeat reads at 89 ms (single runs 79.4 to
+96.8 ms); and the dark M5, which stopped with "Target page, context or browser has been closed"
+before its reading, and which the repeat reads at 0 ms in both themes.
+
+| Id | Budget | Closing run | Notes |
+|---|---|---|---|
+| M1 CLS, worst of (a) to (d), warm and throttled cold, both themes | 0.02 | 0.002 | dark d cold throttled; (a) 0.0005, (b) and (c) 0.0001, (d) 0.0007 to 0.002; the composer never moved before input |
+| M2 route header / route ready | 100 / 200 ms | 110.9 / 191.2 ms light, 98.7 / 155.7 ms dark | medians of three; the repeat (medians of five) reads 89 / 158.3 ms light and 91.8 / 165.2 ms dark |
+| M3 cold ready | 450 ms (400 the target) | 366.3 ms light, 394.1 ms dark | the repeat reads 411.5 ms light and 429.5 ms dark (single runs 364.6 to 624.4 ms): inside the budget, over the target |
+| M4 INP, six interactions | 120 ms each | 16 to 88 ms | every interaction measured; "open a follow-up" is the slowest (80 ms light, 88 ms dark) |
+| M5 longest task / TBT, slowed answer in a new chat | 150 / 100 ms | 50 / 0 light; dark not read | the repeat reads 0 / 0 in both themes |
+| M6 geometry, one edge, fan-out table, report split, inspector beside | exact | 125 of 125 checks light, 151 of 151 dark | composer 86 px at rest in every layout and size |
+| M7 axe with colour contrast, 13 states | 0 | 0, both themes | |
+| M8 reduced motion, three moments | 0 moving | 0, both themes | after Send one chevron switches once in the light run (a state drawn at once, not motion) |
+| M9 Chat route (`Chat` + `useChatContext`) | 330,000 B | 326,139 B | 81,310 B and 244,829 B; the whole static closure 522,995 B |
+| M9 blocks (`AnswerBlocks` + `BlockCard`) | 131,000 B | 123,159 B | |
+| M9 entry | 318,986 B | 318,063 B | |
+| M10 placeholder against resolved block, eight blocks | 1 px | +0 / +0 every block at 1440 x 900, both themes | at 390 x 844 every block's height +0; the case list +272 px (outside the claim, deviation 15) and the blocks after it move down by it, as before |
+
+### After the review fix (2026-12-16, shared machine)
+
 `measure-chat.mjs` ran every measure, M1 to M10, on the final tree after the review fix, against a
 production build stamped as CI builds it, under `vite preview`, and a fresh seeded Demo backend,
 both themes, three timed runs a timing measure, on the shared four-CPU machine (load average 1.75
-at the start, 2.16 at the end, other packages' agents running). The full JSON is
-`measure-chat-results.json` beside this file; its summary is below. **Every budget passes but one
+at the start, 2.16 at the end, other packages' agents running). Its full JSON was
+`measure-chat-results.json` beside this file until the closing run above replaced it (commit
+`bc699e2c` holds it). **Every budget passed but one
 timing reading: M2 route ready in the light theme, 206.9 ms against 200** (its three runs read
 124, 232 and 207 ms). Route ready includes the conversation list read, which the pre-selection
 frame waits for (review C9). An earlier full run of the fix that day, at a load average of 1.06,
@@ -356,12 +390,13 @@ fixed to keep the reading when one measure fails (it writes the JSON after every
 M5's page only after its reading, to fill the fan-out table to 12 columns, to count animations
 rather than switches in M8, and to lay out deferred exchanges before the axe audit.
 
-The summary of the final run (from `measure-chat-results.json`):
+The summary of the closing run (from `measure-chat-results.json`; the review fix run's summary is in
+commit `bc699e2c`):
 
 ```json
 {
-  "label": "CHATUI fix",
-  "at": "2026-12-16T19:03:52.429Z",
+  "label": "Round 20 closing, idle machine",
+  "at": "2026-12-17T08:56:23.799Z",
   "url": "a production build stamped as CI builds it, under vite preview, a fresh seeded Demo backend",
   "runs": 3,
   "throttle": {
@@ -373,14 +408,14 @@ The summary of the final run (from `measure-chat-results.json`):
   "machine": {
     "cpus": 4,
     "loadavg": [
-      1.75,
-      2.23,
-      2.89
+      0.45,
+      1.05,
+      1.22
     ],
     "loadavgAfter": [
-      2.16,
-      1.87,
-      2.35
+      0.96,
+      1.45,
+      1.37
     ]
   },
   "M1": {
@@ -426,7 +461,7 @@ The summary of the final run (from `measure-chat-results.json`):
         "composerMoves": 0
       },
       "light d cold throttled": {
-        "cls": 0.0013,
+        "cls": 0.0012,
         "composerMoves": 0
       },
       "dark a warm": {
@@ -473,88 +508,81 @@ The summary of the final run (from `measure-chat-results.json`):
   },
   "M2": {
     "light": {
-      "routeHeader": 71.3,
-      "routeReady": 206.9,
+      "routeHeader": 110.9,
+      "routeReady": 191.2,
       "runs": {
         "header": [
-          66.9,
-          93.9,
-          71.3
+          117.7,
+          110.9,
+          93.3
         ],
         "ready": [
-          123.6,
-          232.2,
-          206.9
+          272.9,
+          191.2,
+          150.5
         ]
       }
     },
     "dark": {
-      "routeHeader": 68.4,
-      "routeReady": 193.2,
+      "routeHeader": 98.7,
+      "routeReady": 155.7,
       "runs": {
         "header": [
-          66.5,
-          68.4,
-          69.9
+          98.7,
+          103.1,
+          78.1
         ],
         "ready": [
-          213.8,
-          193.2,
-          191
+          146.3,
+          174.6,
+          155.7
         ]
       }
     }
   },
   "M3": {
     "light": {
-      "coldReady": 442.2,
+      "coldReady": 366.3,
       "runs": [
-        442.2,
-        452.6,
-        402.9
+        482.8,
+        366.3,
+        354.7
       ]
     },
     "dark": {
-      "coldReady": 325,
+      "coldReady": 394.1,
       "runs": [
-        375.3,
-        313,
-        325
+        369.8,
+        437.8,
+        394.1
       ]
     }
   },
   "M4": {
     "light": {
       "open the run log": 32,
-      "open the inspector": 16,
-      "toggle Report": 72,
+      "open the inspector": 24,
+      "toggle Report": 48,
       "Send (Enter)": 56,
-      "open a follow-up": 56,
-      "open a history row": 32
+      "open a follow-up": 80,
+      "open a history row": 64
     },
     "dark": {
       "open the run log": 32,
       "open the inspector": 16,
-      "toggle Report": 56,
+      "toggle Report": 64,
       "Send (Enter)": 64,
-      "open a follow-up": 104,
-      "open a history row": 48
+      "open a follow-up": 88,
+      "open a history row": 56
     }
   },
   "M5": {
     "light": {
       "measured": true,
-      "longestTask": 0,
+      "longestTask": 50,
       "tbt": 0,
-      "tasks": 0,
-      "windowMs": 8823
-    },
-    "dark": {
-      "measured": true,
-      "longestTask": 0,
-      "tbt": 0,
-      "tasks": 0,
-      "windowMs": 8824
+      "tasks": 1,
+      "windowMs": 8867
     }
   },
   "M7": {
@@ -602,9 +630,9 @@ The summary of the final run (from `measure-chat-results.json`):
     }
   },
   "M9": {
-    "chatRoute": 324108,
-    "blocks": 123130,
-    "entry": 316622
+    "chatRoute": 326139,
+    "blocks": 123159,
+    "entry": 318063
   },
   "M10": {
     "light": {
@@ -748,15 +776,127 @@ The summary of the final run (from `measure-chat-results.json`):
       }
     }
   },
-  "errors": [],
+  "errors": [
+    {
+      "measure": "M5",
+      "theme": "dark",
+      "error": "page.waitForFunction: Target page, context or browser has been closed"
+    }
+  ],
   "failures": [
     {
       "measure": "M2",
-      "where": "light route ready",
-      "value": 206.9,
-      "budget": 200
+      "where": "light route header",
+      "value": 110.9,
+      "budget": 100
+    },
+    {
+      "measure": "M5",
+      "where": "dark error",
+      "value": "page.waitForFunction: Target page, context or browser has been closed",
+      "budget": "measured"
     }
-  ]
+  ],
+  "repeat": {
+    "label": "Round 20 closing, idle machine, repeat of M2, M3 and M5",
+    "at": "2026-12-17T09:06:43.533Z",
+    "runs": 5,
+    "machine": {
+      "cpus": 4,
+      "loadavg": [
+        0.68,
+        1.35,
+        1.34
+      ],
+      "loadavgAfter": [
+        2.07,
+        1.65,
+        1.45
+      ]
+    },
+    "M2": {
+      "light": {
+        "routeHeader": 89,
+        "routeReady": 158.3,
+        "runs": {
+          "header": [
+            89,
+            89.2,
+            96.8,
+            81.6,
+            79.4
+          ],
+          "ready": [
+            253.3,
+            158.3,
+            298.5,
+            158.1,
+            141.7
+          ]
+        }
+      },
+      "dark": {
+        "routeHeader": 91.8,
+        "routeReady": 165.2,
+        "runs": {
+          "header": [
+            90.6,
+            117.8,
+            91.8,
+            89.5,
+            104.2
+          ],
+          "ready": [
+            156.6,
+            189.6,
+            301.2,
+            163.2,
+            165.2
+          ]
+        }
+      }
+    },
+    "M3": {
+      "light": {
+        "coldReady": 411.5,
+        "runs": [
+          364.6,
+          411.5,
+          519.8,
+          383.1,
+          624.4
+        ]
+      },
+      "dark": {
+        "coldReady": 429.5,
+        "runs": [
+          392.1,
+          429.5,
+          399.9,
+          483.2,
+          513.8
+        ]
+      }
+    },
+    "M5": {
+      "light": {
+        "measured": true,
+        "longestTask": 0,
+        "tbt": 0,
+        "tasks": 0,
+        "windowMs": 8871
+      },
+      "dark": {
+        "measured": true,
+        "longestTask": 0,
+        "tbt": 0,
+        "tasks": 0,
+        "windowMs": 8853
+      }
+    },
+    "errors": [],
+    "failures": []
+  }
 }
 ```
 

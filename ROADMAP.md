@@ -876,13 +876,16 @@ Round 19 follow-ups (from the packages' reports and known limitations; see
   Standup and dashboards take calendar ranges (M); an IANA zone option in `@/lib/time` (S);
   page-aware document titles (S); the Analytics configuration forms (Baseline, Campaigns,
   Auto-tuning policy) moved into Settings (M); a projecting case read for the Knowledge labels
-  (S); the real mention notification naming the case by its number (S); the Chat start screen
-  and the Runbooks library holding their places on a first load (CLS 0.095 to 0.106 against the
-  every-page 0.1) (S). Re-measuring the smoothness budgets on an idle machine is done
-  (2026-12-14, `docs/research/2026-12-round19/ui/MEASURE.md`): the Sources route reads 84 to
-  90 ms and every Demo-column budget holds within run-to-run spread; at 2,000 cases the Cases
-  and Standup cold loads read 382 to 498 ms against 400, partly the harness's interception
-  (the compact row projection above is the product's share).
+  (S); the real mention notification naming the case by its number (S); the Runbooks library
+  holding its place on a first load (CLS 0.095 to 0.106 against the every-page 0.1; the Chat
+  start screen holds its place since Round 20 rebuilt the chat page) (S). Re-measuring the
+  smoothness budgets on an idle machine is done (2026-12-14,
+  `docs/research/2026-12-round19/ui/MEASURE.md`): the Sources route reads 84 to 90 ms and every
+  Demo-column budget holds within run-to-run spread; at 2,000 cases the Cases and Standup cold
+  loads read 382 to 498 ms against 400, partly the harness's interception (the compact row
+  projection above is the product's share). The Round 20 closing measurement (2026-12-17,
+  `docs/research/2026-12-round20/rel/AS-BUILT.md`) reads the same pages over on a slower
+  machine, where the Round 19 build reads the same or slower.
 
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps

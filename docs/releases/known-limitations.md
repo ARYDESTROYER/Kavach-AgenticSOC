@@ -987,24 +987,29 @@ zone formatting so they agree with the zone the server counted in.
 
 ### Some Console budgets read over on an idle machine
 
-The Round 19 smoothness budgets were measured again on the integrated tree on an idle
-four-CPU machine on 2026-12-14. Every page passes axe and the reduced-motion check in both
-themes, opening Sources from What's new reads 84 to 90 ms against 200, and scrolling 2,000
-Logs rows holds a frame p95 of 16.8 ms (one 60 Hz frame; the budget allows 0.5 ms of timer
-jitter over 16.7 ms). These still read over or at their budgets:
+The Round 19 smoothness budgets were measured again on the Round 20 release tree on an idle
+four-CPU machine on 2026-12-17, over all 34 pages (the Hunts page included). Every page and
+overlay passes axe and the reduced-motion check in both themes, and the Chat page, rebuilt in
+Round 20, passes all of its own budgets and no longer moves on a first load (a layout shift of
+0, from 0.102). On 2026-12-14 opening Sources from What's new read 84 to 90 ms against 200, and
+scrolling 2,000 Logs rows held a frame p95 of 16.8 ms (one 60 Hz frame; the budget allows 0.5
+ms of timer jitter over 16.7 ms). These still read over or at their budgets:
 
-- With 2,000 cases (the scale measurement), the Cases cold load reads 382 to 498 ms and the
-  Standup cold load 396 to 498 ms against 400, and the Cases interaction delay 96 to 128 ms
-  against 120. Part of it is the measurement's own request interception; the rest is the size
-  of the case list's first page (200 full cases, about 840 KB).
-- The Chat start screen and the Runbooks library move on a first load: a layout shift of 0.102,
-  and 0.095 to 0.106, against the 0.1 budget for every page.
-- The Knowledge, Overview and Cases route headers sit at their 100 ms budget: medians of 47 to
-  110 ms, single runs from 38 to 172 ms (the Demo column; at 2,000 cases the Cases route header
-  medians read 51 to 106 ms).
+- The Cases page: its cold load reads 374 to 403 ms against 400 and its interaction delay 120
+  to 128 ms against 120. With 2,000 cases (the scale measurement) the cold loads of Overview,
+  Standup, Cases, Investigate and Audit read 452 to 655 ms against 400 (500 for Overview), and
+  the Cases and Audit interaction delays 120 to 128 ms against 120. Part of it is the
+  measurement's own request interception; the rest is the size of the case list's first page
+  (200 full cases, about 840 KB). These readings depend on the machine: the Round 19 build,
+  measured on the same machine in the same hour, reads the same or slower on each of them (at
+  2,000 cases its cold loads read 523 to 809 ms), where on 2026-12-14 it read 382 to 498 ms.
+- The Runbooks library moves on a first load: a layout shift of 0.095 to 0.106 against the 0.1
+  budget for every page.
+- The Knowledge route header sits at its 100 ms budget: medians of 96 to 118 ms (the Round 19
+  build reads 120 ms on the same machine).
 
-**Required change:** none for this release; a compact case list read and steady first loads
-for Chat and Runbooks are on the roadmap.
+**Required change:** none for this release; a compact case list read and a steady first load
+for Runbooks are on the roadmap.
 
 ### Small interface limits from the sweep
 

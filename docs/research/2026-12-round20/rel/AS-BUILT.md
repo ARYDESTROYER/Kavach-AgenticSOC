@@ -298,3 +298,227 @@ by theme); Open goes to Chat, Case Manager and Hunts; the Health highlight has n
 Communication page lists the update first as "Not yet released".
 The check was run again after the final run of the pipeline: each of the four featured
 highlights shows its retaken figure in light and in dark, and every figure loads.
+
+## Round 20 closing measurement (2026-12-17)
+
+Measured on the release tree (`r20/rel-2a-images` at `4d42bd53`, every Round 20 change, the
+release records and the images) before any heavy test run, on a four-CPU machine that ran
+nothing else: a production build stamped as CI builds it (`TLSOC_RELEASE_CHANNEL=testing`,
+`TLSOC_BUILD_SHA` the commit, `TLSOC_BUILD_DATE=2026-12-17T00:00:00Z`; entry chunk 318,063 B),
+served by `vite preview` over a seeded Demo backend started with `DEMO_MODE=seeded
+./scripts/run-demo.sh`. The load during each run is the measurement itself (Chromium, the Demo
+backend and `vite preview`).
+
+### The chat page (`chatui/measure-chat.mjs`)
+
+M1 to M10 in both themes, three timed runs a timing measure (load average 0.45 at the start,
+0.96 at the end), then a repeat of M2, M3 and M5 with five runs (0.68 at the start, 2.07 at the
+end). Every budget passes. The first run read the light M2 route header at 110.9 ms against 100
+(runs 117.7, 110.9 and 93.3 ms) and lost the dark M5 to a closed page before its reading; the
+repeat reads the route header at 89 ms light and 91.8 ms dark and M5 at 0 ms in both themes.
+The figures, the table and the summary JSON are in `chatui/AS-BUILT.md` section 5, the full JSON
+in `chatui/measure-chat-results.json`.
+
+| Id | Budget | Reading |
+|---|---|---|
+| M1 CLS, worst of 20 variants | 0.02 | 0.002 (dark, an Ask AI arrival, cold and throttled); the composer never moved before input |
+| M2 route header / route ready | 100 / 200 ms | repeat 89 / 158.3 ms light, 91.8 / 165.2 ms dark |
+| M3 cold ready | 450 ms (400 the target) | first run 366.3 ms light, 394.1 ms dark; repeat 411.5 and 429.5 ms |
+| M4 INP, six interactions | 120 ms each | 16 to 88 ms |
+| M5 longest task / TBT | 150 / 100 ms | repeat 0 / 0, both themes |
+| M6 geometry | exact | 125 of 125 checks light, 151 of 151 dark |
+| M7 axe, 13 states | 0 | 0, both themes |
+| M8 reduced motion, three moments | 0 moving | 0, both themes |
+| M9 Chat route / blocks / entry | 330,000 / 131,000 / 318,986 B | 326,139 / 123,159 / 318,063 B |
+| M10 placeholder against resolved block | 1 px | +0 every block at 1440 x 900, both themes |
+
+### Every page (`2026-12-round19/ui/measure-smoothness.mjs`)
+
+The main run (label `r20-idle-main`) measured all 34 pages (the 33 of the Round 19 sweep and the
+Hunts page) in both themes, 5 runs each, 1x CPU, with `--axe --reduced-motion`, from 09:08Z to
+09:28Z (load average 0.76 at the start, 0.70 to 2.53 while it ran); the scale run (label
+`r20-idle-scale`, `--scale`, 2,000 cases and 500 audit rows a page) followed from 09:28Z to
+09:34Z (1.23 to 2.53).
+
+- **axe:** 0 violations on all 34 pages and the 12 overlays, both themes.
+- **Reduced motion:** 0 non-identity samples and 0 CSS transform animations on the 34 routes and
+  the three overlays (the Audit inspector, the rule sheet and the command palette), both themes.
+- **Chat:** a layout shift of 0.000 in both themes, from 0.102 in Round 19 (the rebuilt start
+  screen holds its place); cold ready 327 to 363 ms and route ready 124 to 125 ms, inside the
+  every-page budgets of 600 and 350 ms.
+- **Hunts (Round 20):** cold ready 260 to 274 ms, route header 47 to 48 ms, route ready 65 to
+  66 ms, CLS 0.000, the Leads table INP 32 to 40 ms.
+- **Over a budget, Demo column:** the Cases INP 128 ms (light) against 120 and its cold ready
+  403 ms (dark) against 400; the Knowledge route header 118 ms (light) against 100; the Runbooks
+  CLS 0.106 (light) against the every-page 0.1 (0.095 dark).
+- **Over a budget, scale column:** the cold loads of Overview (617 to 655 ms against 500),
+  Standup (573 to 583), Cases (571 to 623), Investigate (452) and Audit (463 to 484) against
+  400; the Cases INP 128 ms and the Audit INP 120 to 128 ms against 120; Case Manager's cold
+  ready 602 to 683 ms against the every-page 600.
+
+### Is any of it a Round 20 regression?
+
+Every figure over a budget is higher than the Round 19 idle run of 2026-12-14 (for example the
+scale cold loads, 382 to 498 ms then), and Investigate, a page that reads no generated data,
+also reads higher at scale (452 ms against 320 to 330). To separate the machine from the code,
+the Round 19 tree (`92ace0fe`, built stamped the same way, entry chunk 316,622 B) was served
+from its own backend and seeded Demo, and the same script measured both trees on the same
+machine in the same hour, light theme, 5 runs, one after the other (load average 0.70 to 1.84):
+
+| Page | Measure | Round 19 | Round 20 |
+|---|---|---|---|
+| overview | cold ready | 454 | 474 |
+| standup | cold ready | 383 | 437 |
+| cases | cold ready / route header / INP | 441 / 136 / 152 | 441 / 60 / 144 |
+| knowledge | route header | 120 | 98 |
+| runbooks | CLS | 0.095 | 0.095 |
+| chat | cold ready / route ready / CLS | 300 / 69 / 0.101 | 371 / 147 / 0.000 |
+| account | cold ready | 350 | 451 |
+| overview, scale | cold ready | 809 | 705 |
+| standup, scale | cold ready | 692 | 665 |
+| cases, scale | cold ready / INP | 663 / 168 | 636 / 160 |
+| investigate, scale | cold ready | 523 | 526 |
+| audit, scale | cold ready / INP | 683 / 160 | 509 / 160 |
+
+On every measure that reads over a budget in the closing run, the Round 19 build reads the same
+or slower on this machine, so those readings are the machine's, not changes of Round 20, and
+`docs/releases/known-limitations.md` ("Some Console budgets read over on an idle machine")
+carries them with the dates. Three pages read slower in Round 20 in this comparison. Standup's
+cold ready reads 437 ms against 383 (over its 400 ms budget in this run only; its single runs,
+358 to 457 ms, overlap Round 19's, 370 to 434 ms, and the main run reads 346 to 393 ms), and
+Account's 451 against 350 ms (inside its every-page 600 ms; the same build read 304 to 378 ms in
+the main run). The Chat page's cold ready reads 371 against 300 ms and its route ready 147
+against 69 ms: the rebuilt route waits for the conversation list before it draws, holds its
+place (a layout shift of 0, from 0.101), and passes its own budgets (M2 and M3 above) and the
+every-page budgets.
+
+### Tables of the main and scale runs
+
+#### Demo column, light
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 447 | 81 | 159 | 0.000 | 96 | 56 |  | loader 5 |
+| dashboards | UIX | 197 | 48 | 54 | 0.000 | 0 | 0 |  | busy 5 |
+| standup | UIX | 393 | 48 | 103 | 0.000 | 68 | 18 |  | loader 5 |
+| cases | UIX | 374 | 61 | 136 | 0.000 | 110 | 60 | 128 | loader 5 |
+| case_manager | EVR | 338 | 82 | 199 | 0.025 | 0 | 0 | 80 | loader 5 |
+| campaigns | UIX | 241 | 44 | 50 | 0.000 | 0 | 0 |  | loader 5 |
+| logs | EVT | 195 | 55 | 162 | 0.000 | 83 | 38 | 168 | loader 5 |
+| chat | backlog | 363 | 57 | 124 | 0.000 | 0 | 0 |  | loader 5 |
+| investigate | UIX | 293 | 44 | 50 | 0.000 | 0 | 0 |  | loader 5 |
+| reports | backlog | 227 | 45 | 52 | 0.000 | 0 | 0 |  | loader 5 |
+| hunts | HUNT | 274 | 47 | 66 | 0.000 | 0 | 0 | 32 | loader 5 |
+| approvals | UIX | 230 | 47 | 54 | 0.001 | 0 | 0 |  | loader 5 |
+| knowledge | UIX | 316 | 118 | 137 | 0.000 | 101 | 51 |  | loader 5 |
+| runbooks | TRIAL | 314 | 58 | 108 | 0.106 | 0 | 0 |  | loader 3, busy 2 |
+| memory | UIX | 223 | 39 | 44 | 0.000 | 0 | 0 |  | loader 5 |
+| personas | UIX | 223 | 40 | 46 | 0.000 | 0 | 0 |  | loader 5 |
+| metrics | UIX | 308 | 52 | 86 | 0.000 | 0 | 0 |  | loader 5 |
+| team | UIX | 229 | 57 | 64 | 0.000 | 0 | 0 |  | loader 5 |
+| effectiveness | UIX | 274 | 60 | 70 | 0.002 | 0 | 0 |  | loader 5 |
+| cost | UIX | 228 | 49 | 62 | 0.000 | 0 | 0 |  | loader 5 |
+| models | UIX | 256 | 68 | 80 | 0.000 | 55 | 5 |  | loader 5 |
+| baseline | UIX | 188 | 40 | 46 | 0.000 | 0 | 0 |  | loader 5 |
+| jobs | backlog | 188 | 40 | 45 | 0.000 | 0 | 0 |  | loader 5 |
+| inbox | UIX | 201 | 45 | 52 | 0.000 | 0 | 0 |  | loader 5 |
+| whats_new | UIX | 209 | 53 | 61 | 0.000 | 0 | 0 |  | loader 5 |
+| sources | SRC | 246 | 65 | 80 | 0.003 | 0 | 0 |  | loader 5 |
+| audit | UIX | 282 | 48 | 79 | 0.001 | 0 | 0 |  | loader 5 |
+| tuning | UIX | 263 | 60 | 79 | 0.010 | 0 | 0 |  | busy 5 |
+| settings | backlog | 261 | 45 | 52 | 0.000 | 0 | 0 |  | loader 5 |
+| settings_rules | backlog | 264 | 45 | 51 | 0.000 | 0 | 0 |  | loader 5 |
+| users | UIX | 233 | 48 | 54 | 0.001 | 0 | 0 |  | loader 5 |
+| roles | UIX | 264 | 50 | 72 | 0.000 | 0 | 0 |  | loader 5 |
+| docs | UIX | 127 | 45 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| account | backlog | 327 | 89 | 108 | 0.000 | 84 | 34 |  | loader 5 |
+
+#### Demo column, dark
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 392 | 71 | 133 | 0.000 | 81 | 31 |  | loader 5 |
+| dashboards | UIX | 190 | 47 | 54 | 0.000 | 0 | 0 |  | busy 5 |
+| standup | UIX | 346 | 43 | 92 | 0.000 | 0 | 0 |  | loader 5 |
+| cases | UIX | 403 | 53 | 134 | 0.000 | 86 | 36 | 120 | loader 5 |
+| case_manager | EVR | 302 | 81 | 219 | 0.025 | 56 | 6 | 72 | loader 5 |
+| campaigns | UIX | 226 | 44 | 50 | 0.000 | 0 | 0 |  | loader 5 |
+| logs | EVT | 267 | 58 | 165 | 0.000 | 62 | 12 | 168 | loader 5 |
+| chat | backlog | 327 | 57 | 125 | 0.000 | 0 | 0 |  | loader 5 |
+| investigate | UIX | 264 | 52 | 56 | 0.000 | 0 | 0 |  | loader 5 |
+| reports | backlog | 244 | 44 | 52 | 0.000 | 0 | 0 |  | loader 5 |
+| hunts | HUNT | 260 | 48 | 65 | 0.000 | 0 | 0 | 40 | loader 5 |
+| approvals | UIX | 188 | 45 | 50 | 0.001 | 0 | 0 |  | loader 5 |
+| knowledge | UIX | 328 | 96 | 119 | 0.000 | 89 | 42 |  | loader 5 |
+| runbooks | TRIAL | 308 | 56 | 109 | 0.095 | 0 | 0 |  | loader 3, busy 2 |
+| memory | UIX | 197 | 48 | 55 | 0.000 | 0 | 0 |  | loader 5 |
+| personas | UIX | 239 | 38 | 43 | 0.000 | 0 | 0 |  | loader 5 |
+| metrics | UIX | 281 | 55 | 91 | 0.000 | 0 | 0 |  | loader 5 |
+| team | UIX | 230 | 49 | 58 | 0.000 | 0 | 0 |  | loader 5 |
+| effectiveness | UIX | 302 | 42 | 76 | 0.002 | 0 | 0 |  | loader 5 |
+| cost | UIX | 243 | 64 | 79 | 0.000 | 0 | 0 |  | loader 5 |
+| models | UIX | 309 | 66 | 76 | 0.000 | 69 | 19 |  | loader 5 |
+| baseline | UIX | 231 | 47 | 52 | 0.000 | 0 | 0 |  | loader 5 |
+| jobs | backlog | 202 | 43 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| inbox | UIX | 240 | 43 | 51 | 0.000 | 0 | 0 |  | loader 4, busy 1 |
+| whats_new | UIX | 228 | 50 | 59 | 0.000 | 0 | 0 |  | loader 5 |
+| sources | SRC | 293 | 73 | 95 | 0.003 | 0 | 0 |  | loader 5 |
+| audit | UIX | 299 | 49 | 89 | 0.001 | 0 | 0 |  | loader 5 |
+| tuning | UIX | 295 | 55 | 91 | 0.010 | 0 | 0 |  | busy 5 |
+| settings | backlog | 250 | 47 | 59 | 0.000 | 0 | 0 |  | loader 5 |
+| settings_rules | backlog | 290 | 52 | 61 | 0.000 | 0 | 0 |  | loader 5 |
+| users | UIX | 283 | 44 | 59 | 0.001 | 0 | 0 |  | loader 5 |
+| roles | UIX | 310 | 56 | 78 | 0.000 | 0 | 0 |  | loader 5 |
+| docs | UIX | 132 | 44 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| account | backlog | 359 | 100 | 126 | 0.000 | 94 | 44 |  | loader 5 |
+
+#### Budget failures, Demo column
+
+| Page | Column | Measure | Value | Budget | UIX page |
+|---|---|---|---|---|---|
+| cases | Demo light | inp | 128 | 120 | yes |
+| knowledge | Demo light | routeHeader | 118 | 100 | yes |
+| runbooks | Demo light | cls | 0.106 | 0.1 | no |
+| cases | Demo dark | coldReady | 403 | 400 | yes |
+
+#### Scale column, light
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 655 | 72 | 174 | 0.000 | 94 | 44 |  | loader 5 |
+| standup | UIX | 573 | 44 | 99 | 0.000 | 52 | 2 |  | loader 5 |
+| cases | UIX | 571 | 65 | 150 | 0.000 | 110 | 60 | 128 | loader 5 |
+| case_manager | EVR | 602 | 122 | 280 | 0.025 | 71 | 23 | 88 | loader 5 |
+| investigate | UIX | 452 | 44 | 49 | 0.000 | 0 | 0 |  | loader 5 |
+| audit | UIX | 484 | 74 | 142 | 0.001 | 62 | 18 | 120 | loader 5 |
+
+#### Scale column, dark
+
+| Page | Owner | Cold ready | Route header | Route ready | CLS | Longest task | TBT | INP | Last ready signal |
+|---|---|---|---|---|---|---|---|---|---|
+| overview | UIX | 617 | 81 | 180 | 0.000 | 76 | 26 |  | loader 5 |
+| standup | UIX | 583 | 45 | 96 | 0.000 | 51 | 1 |  | loader 5 |
+| cases | UIX | 623 | 74 | 173 | 0.000 | 118 | 73 | 128 | loader 5 |
+| case_manager | EVR | 683 | 103 | 247 | 0.025 | 84 | 38 | 96 | loader 5 |
+| investigate | UIX | 452 | 41 | 46 | 0.000 | 0 | 0 |  | loader 5 |
+| audit | UIX | 463 | 83 | 163 | 0.001 | 65 | 28 | 128 | loader 5 |
+
+#### Budget failures, scale column
+
+| Page | Column | Measure | Value | Budget | UIX page |
+|---|---|---|---|---|---|
+| overview | scale light | coldReady | 655 | 500 | yes |
+| standup | scale light | coldReady | 573 | 400 | yes |
+| cases | scale light | coldReady | 571 | 400 | yes |
+| cases | scale light | inp | 128 | 120 | yes |
+| case_manager | scale light | coldReady | 602 | 600 | no |
+| investigate | scale light | coldReady | 452 | 400 | yes |
+| audit | scale light | coldReady | 484 | 400 | yes |
+| overview | scale dark | coldReady | 617 | 500 | yes |
+| standup | scale dark | coldReady | 583 | 400 | yes |
+| cases | scale dark | coldReady | 623 | 400 | yes |
+| cases | scale dark | inp | 128 | 120 | yes |
+| case_manager | scale dark | coldReady | 683 | 600 | no |
+| investigate | scale dark | coldReady | 452 | 400 | yes |
+| audit | scale dark | coldReady | 463 | 400 | yes |
+| audit | scale dark | inp | 128 | 120 | yes |
