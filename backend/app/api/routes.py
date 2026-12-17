@@ -1334,7 +1334,11 @@ async def delete_source(
         remaining = [s for s in p.sources if s.id != source_id]
         if len(remaining) == len(p.sources):
             raise HTTPException(status_code=404, detail="Source not found")
-        return p.model_copy(update={"sources": remaining})
+        # Round 20 (OPS-1): the daily event review stops naming the deleted source in the
+        # same write, so the audit row's changes record it and the review pauses with
+        # no_sources at its next tick when none of its sources remains.
+        hunting = p.hunting.model_copy(update={"sources": [sid for sid in p.hunting.sources if sid != source_id]})
+        return p.model_copy(update={"sources": remaining, "hunting": hunting})
 
     # Round 14 (SPEC §3.6): audited before the source disappears.
     gone = next((s for s in state.prefs.sources if s.id == source_id), None)

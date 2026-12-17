@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any
 
+from ..config import configured_hunting_sources
 from ..constants import HUNT_ACTOR, ActionType
 from ..models_hunts import HuntActiveRun, HuntDayRecord, HuntNextFire, HuntScheduleState
 from ..stores.hunts import SCHEDULE_KEY, HuntStoreUnavailable, RevisionConflict, hunt_store_for
@@ -840,7 +841,8 @@ async def tick(state: Any, now: datetime | None = None) -> TickResult:
         await repair(state, store, now=now, result=result)
         doc = with_defaults(await store.read(SCHEDULE_KEY))
         result.state = doc["state"]
-        if doc["state"] == "on" and not prefs.hunting.sources:
+        if doc["state"] == "on" and not configured_hunting_sources(prefs):
+            # None of the plan's sources is still a configured source (OPS-1).
             await pause(state, store, reason="no_sources", now=now, result=result)
             doc = with_defaults(await store.read(SCHEDULE_KEY))
             result.state = doc["state"]

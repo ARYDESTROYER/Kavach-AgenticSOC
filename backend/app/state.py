@@ -4161,6 +4161,12 @@ class AppState:
     async def _apply_prefs_locked(self, prefs: Preferences) -> Preferences:
         """Persist ``prefs`` + refresh the live components that cache it. MUST be called
         with ``self._prefs_lock`` held (via :meth:`update_prefs` / :meth:`mutate_prefs`)."""
+        # Round 20 (OPS-1): a writer that built the document with ``model_copy`` skipped the
+        # validators, so the daily event review's sources are repaired here as on load: a
+        # deleted source never stays in ``hunting.sources`` until the next restart.
+        from .config import repair_hunting_sources
+
+        prefs = repair_hunting_sources(prefs)
         await self.config_store.save(prefs)
         self.prefs = prefs
         # Keep the long-lived RagService pointed at the latest prefs so a settings

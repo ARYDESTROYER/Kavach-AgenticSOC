@@ -4949,6 +4949,26 @@ def _repair_share(raw: Any) -> float:
     return max(0.0, min(1.0, number))
 
 
+def configured_hunting_sources(prefs: Any) -> list[str]:
+    """Round 20 (OPS-1): the daily event review's sources that are still configured sources,
+    in their order (the load repair's rule, HUNT-D39)."""
+    known = {s.id for s in getattr(prefs, "sources", None) or []}
+    return [sid for sid in getattr(getattr(prefs, "hunting", None), "sources", None) or [] if sid in known]
+
+
+def repair_hunting_sources(prefs: "Preferences") -> "Preferences":
+    """Round 20 (OPS-1): ``prefs`` with every id that is not a configured source dropped from
+    ``hunting.sources``, as the load repair drops it; ``prefs`` itself when nothing changes.
+    For write paths that build the document with ``model_copy`` (which skips the validators):
+    a deleted source, a sources reset, a source change. Never changes ``prefs`` in place."""
+    kept = configured_hunting_sources(prefs)
+    if kept == list(prefs.hunting.sources):
+        return prefs
+    logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
+                   len(prefs.hunting.sources) - len(kept))
+    return prefs.model_copy(update={"hunting": prefs.hunting.model_copy(update={"sources": kept})})
+
+
 class Preferences(BaseModel):
     """The complete UI-editable configuration. Every field has a working default."""
 
@@ -5268,13 +5288,12 @@ class Preferences(BaseModel):
         """Drop from ``hunting.sources`` every id that is not a configured source (HUNT-D39):
         only this level sees both lists. A warning, never a rejection, so a deleted source can
         never fail the stored document; a schedule left with no source pauses at the next
-        tick. A copy is assigned, so a model the caller passed in is never changed in place."""
-        known = {s.id for s in self.sources}
-        wanted = list(self.hunting.sources)
-        kept = [sid for sid in wanted if sid in known]
-        if kept != wanted:
+        tick. A copy is assigned, so a model the caller passed in is never changed in place.
+        The same rule is applied on every write path (OPS-1, :func:`repair_hunting_sources`)."""
+        kept = configured_hunting_sources(self)
+        if kept != list(self.hunting.sources):
             logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
-                           len(wanted) - len(kept))
+                           len(self.hunting.sources) - len(kept))
             self.hunting = self.hunting.model_copy(update={"sources": kept})
         return self
 

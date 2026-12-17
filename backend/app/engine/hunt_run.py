@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from ..config import configured_hunting_sources
 from ..connectors.base import AuditWriteFailed
 from ..constants import HUNT_ACTOR, HUNT_LEDGER_SURFACE, READ_CLASS_REVIEW, ActionType, JobStatus
 from ..stores.hunts import (
@@ -191,7 +192,8 @@ async def start_manual(state: Any, *, actor: str, generation: str, context: Any,
     prefs = state.prefs
     plan = prefs.hunting
     store = state.hunt_store
-    if not plan.sources:
+    if not configured_hunting_sources(prefs):
+        # No source, or none of its sources is still configured (OPS-1).
         raise ManualRunRefused(422, "hunt_no_sources", NO_SOURCES)
     readable = [sid for sid in plan.sources if hunt_plan.static_readiness(prefs, sid)[0]]
     reads = hunt_plan.compute(plan, max(1, len(readable)))

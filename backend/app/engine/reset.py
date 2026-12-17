@@ -984,6 +984,9 @@ async def _clear_sources(app_state: Any) -> bool:
     try:
         prefs = app_state.prefs.model_copy(deep=True)
         prefs.sources = []
+        # Round 20 (OPS-1): the daily event review names no source either, so an On review
+        # pauses with no_sources at its next tick.
+        prefs.hunting = prefs.hunting.model_copy(update={"sources": []})
         await app_state.update_prefs(prefs)
         try:
             app_state.rebuild_log_source()
