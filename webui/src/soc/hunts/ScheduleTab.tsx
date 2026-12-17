@@ -271,6 +271,7 @@ export function ScheduleTab({
     <div className="space-y-4" data-testid="hunt-schedule">
       <ZoneChangeWarning
         revision={schedule.plan_revision ?? 0}
+        zone={schedule.zone ?? ""}
         active={schedule.state === "on" && (grants.manage || grants.run)}
       />
       <When
@@ -1278,22 +1279,34 @@ function OwnerHistory({ schedule }: { schedule: HuntScheduleState }) {
 
 /** The newest plan change's unreviewed span (HUNT2-R5), for a viewer who may read the audit log. */
 /**
- * The newest zone-change gap read per plan revision in this browser session: the audit list
- * read is recorded as an audit log view (one row per viewer and filter set per five minutes),
- * so a revision's warning is read once, not on every visit to the tab.
+ * The newest zone-change gap read per plan revision and effective zone in this browser session:
+ * the audit list read is recorded as an audit log view (one row per viewer and filter set per
+ * five minutes), so a revision's warning is read once, not on every visit to the tab. The zone
+ * is part of the key because a change of the SLA policy's zone in Settings moves a review that
+ * has no zone of its own without a new plan revision, and writes the change's row (BS-7).
  */
-const zoneGapByRevision = new Map<number, { from: string; to: string } | null>();
+const zoneGapByRevision = new Map<string, { from: string; to: string } | null>();
 
 /** Forget the session's zone-change reads (tests). */
 export function resetZoneGapCache(): void {
   zoneGapByRevision.clear();
 }
 
-function ZoneChangeWarning({ revision, active }: { revision: number; active: boolean }) {
+function ZoneChangeWarning({
+  revision,
+  zone,
+  active,
+}: {
+  revision: number;
+  /** The review's effective zone (its own, else the SLA policy's). */
+  zone: string;
+  active: boolean;
+}) {
   const can = usePermission();
   const t = useTimeFormat();
+  const key = `${revision}|${zone}`;
   const [gap, setGap] = React.useState<{ from: string; to: string } | null>(
-    () => zoneGapByRevision.get(revision) ?? null,
+    () => zoneGapByRevision.get(key) ?? null,
   );
   // Only while the review is on (a zone change leaves hours unreviewed only then), and only for
   // a viewer who may read the audit log.
@@ -1303,8 +1316,8 @@ function ZoneChangeWarning({ revision, active }: { revision: number; active: boo
       setGap(null);
       return undefined;
     }
-    if (zoneGapByRevision.has(revision)) {
-      setGap(zoneGapByRevision.get(revision) ?? null);
+    if (zoneGapByRevision.has(key)) {
+      setGap(zoneGapByRevision.get(key) ?? null);
       return undefined;
     }
     const controller = new AbortController();
@@ -1336,13 +1349,13 @@ function ZoneChangeWarning({ revision, active }: { revision: number; active: boo
           from && to && Date.parse(to) > Date.now() - 14 * 86_400_000
             ? { from, to }
             : null;
-        zoneGapByRevision.set(revision, next);
+        zoneGapByRevision.set(key, next);
         setGap(next);
       },
       () => undefined,
     );
     return () => controller.abort();
-  }, [read, revision]);
+  }, [read, key]);
   if (!gap) return null;
   return (
     <Callout

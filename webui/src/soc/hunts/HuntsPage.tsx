@@ -279,6 +279,7 @@ function HuntsView() {
               <LeadsTab
                 demo={demo}
                 phone={phone}
+                zone={reports[0]?.zone ?? scheduleZone(schedule)}
                 canReadSources={canReadSources}
                 suppressionDays={schedule.plan?.suppression_default_days}
                 library={library}

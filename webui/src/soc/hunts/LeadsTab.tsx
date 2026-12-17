@@ -133,6 +133,11 @@ const ALL = "__all__";
 export interface LeadsTabProps {
   demo: boolean;
   phone: boolean;
+  /**
+   * The zone the reviewed dates are in (the newest report's, else the schedule's), named in
+   * the Reviewed column's head and above the phone list, as the Reports tab names it (CX-12).
+   */
+  zone: string;
   canReadSources: boolean;
   suppressionDays?: number;
   library?: Record<string, string>;
@@ -172,6 +177,7 @@ function patchRow(
 export function LeadsTab({
   demo,
   phone,
+  zone,
   canReadSources,
   suppressionDays,
   library,
@@ -394,44 +400,51 @@ export function LeadsTab({
     );
   } else if (phone) {
     body = (
-      <ul
-        className="divide-y divide-border/70 rounded-md border border-border bg-card"
-        aria-label="Leads"
-        data-testid="hunt-leads-phone"
-      >
-        {shown.map((row) => (
-          <li key={row.lead_id}>
-            <button
-              type="button"
-              className="flex w-full min-w-0 flex-col gap-1 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              onClick={() => setOpenId(row.lead_id)}
-              aria-label={`Open the lead on ${entityWords(row.entity, row.pair)}`}
-            >
-              <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span>{`${shortWeekday(row.reviewed_date)} ${reviewDay(row.reviewed_date)}`}</span>
-                <span className="tabular-nums">
-                  Score {row.score_total ?? 0}
+      <div className="space-y-1.5">
+        {/* The rows' dates are reviewed dates in the review's zone, named once (CX-12). */}
+        <p className="text-xs text-muted-foreground" data-testid="hunt-leads-zone">
+          {`Reviewed dates in ${zone}`}
+        </p>
+        <ul
+          className="divide-y divide-border/70 rounded-md border border-border bg-card"
+          aria-label="Leads"
+          data-testid="hunt-leads-phone"
+        >
+          {shown.map((row) => (
+            <li key={row.lead_id}>
+              <button
+                type="button"
+                className="flex w-full min-w-0 flex-col gap-1 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() => setOpenId(row.lead_id)}
+                aria-label={`Open the lead on ${entityWords(row.entity, row.pair)}`}
+              >
+                <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <span>{`${shortWeekday(row.reviewed_date)} ${reviewDay(row.reviewed_date)}`}</span>
+                  <span className="tabular-nums">
+                    Score {row.score_total ?? 0}
+                  </span>
                 </span>
-              </span>
-              <EntityPair entity={row.entity} pair={row.pair} />
-              <span className="flex flex-wrap items-center gap-2">
-                <MethodBadges methods={row.methods} library={library} />
-                <Mark
-                  tone={leadStateTone(row.state, row.grade)}
-                  className="text-xs"
-                >
-                  {leadStateText(row, (v) => t.day(v))}
-                </Mark>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+                <EntityPair entity={row.entity} pair={row.pair} />
+                <span className="flex flex-wrap items-center gap-2">
+                  <MethodBadges methods={row.methods} library={library} />
+                  <Mark
+                    tone={leadStateTone(row.state, row.grade)}
+                    className="text-xs"
+                  >
+                    {leadStateText(row, (v) => t.day(v))}
+                  </Mark>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </div>
     );
   } else {
     body = (
       <LeadsTable
         rows={shown}
+        zone={zone}
         density={density}
         demo={demo}
         canGrade={grants.grade}
@@ -536,6 +549,8 @@ function FilterSelect({
 
 interface LeadsTableProps {
   rows: HuntLeadRow[];
+  /** The zone the reviewed dates are in, named in the Reviewed column's head. */
+  zone: string;
   density: "default" | "compact";
   demo: boolean;
   canGrade: boolean;
@@ -556,6 +571,7 @@ export function gradedAnnouncement(n: number, grade: HuntGrade): string {
 
 export function LeadsTable({
   rows,
+  zone,
   density,
   demo,
   canGrade,
@@ -740,7 +756,8 @@ export function LeadsTable({
         >
           <colgroup>
             <col className="w-10" />
-            <col className="w-[7.5rem]" />
+            {/* Wide enough for "Reviewed (UTC)" on one line; a longer zone wraps (CX-12). */}
+            <col className="w-[8.5rem]" />
             <col />
             <col className="w-[11rem]" />
             <col className="w-16" />
@@ -763,7 +780,8 @@ export function LeadsTable({
                   }
                 />
               </TableHead>
-              <TableHead>Reviewed</TableHead>
+              {/* The reviewed dates are calendar days in the review's zone (CX-12). */}
+              <TableHead className="leading-4 [overflow-wrap:anywhere]">{`Reviewed (${zone})`}</TableHead>
               <TableHead>Entity</TableHead>
               <TableHead>Methods</TableHead>
               <TableHead className="text-right">Score</TableHead>

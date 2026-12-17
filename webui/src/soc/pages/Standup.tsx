@@ -634,14 +634,18 @@ function CaseLink({
   );
 }
 
-/** The daily event review's attention line (Round 20, HUNT SPEC 4.9.2). */
+/**
+ * The daily event review's attention line (Round 20, HUNT SPEC 4.9.2). The reviewed date is a
+ * calendar day in the review's zone, which the line names as the report title does (CX-12).
+ */
 export function dailyReviewLine(r: StandupDailyReview): string {
   const leads = r.leads ?? 0;
   const problems = r.data_problems ?? 0;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(r.reviewed_date)
     ? formatDay(Date.parse(`${r.reviewed_date}T12:00:00Z`), { zone: 'utc' })
     : r.reviewed_date;
-  return `Daily event review of ${day}: ${fmtNumber(leads)} ${leads === 1 ? 'lead' : 'leads'} (${fmtNumber(r.new_leads ?? 0)} new), ${fmtNumber(problems)} data ${problems === 1 ? 'problem' : 'problems'}.`;
+  const zone = r.zone ? ` (${r.zone})` : '';
+  return `Daily event review of ${day}${zone}: ${fmtNumber(leads)} ${leads === 1 ? 'lead' : 'leads'} (${fmtNumber(r.new_leads ?? 0)} new), ${fmtNumber(problems)} data ${problems === 1 ? 'problem' : 'problems'}.`;
 }
 
 function AttentionQueuePanel({
