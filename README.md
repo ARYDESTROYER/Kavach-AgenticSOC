@@ -186,8 +186,8 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.1 with
-synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+All images are real captures of the Console. The product views show version 0.2.1 (the
+Workspace Chat and Settings views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
@@ -326,7 +326,7 @@ instructions. They are the project's
 
 | # | Guarantee | What it means | Where |
 | --- | --- | --- | --- |
-| 1 | Read-only source access | Pull connectors only read and search, and the application's own state uses a separate client. You supply the key: scope it to your log patterns with read access only (on Elasticsearch, the `read` and `view_index_metadata` index privileges), and never use `kibana_system`, an admin role or a superuser. Saving a new or changed connection refuses a key that Test connection's identity and privilege checks show is `elastic`, `kibana_system` or a superuser, or can write, delete or manage on a feed's pattern; a key whose access it may not check is saved with a warning. Each key is sent only to the address it was saved for. | `backend/app/es/client.py`, `backend/app/es/source_connection.py`, `backend/app/connectors/elastic.py` |
+| 1 | Read-only source access | Pull connectors only read and search, and the application's own state uses a separate client. You supply the key: scope it to your log patterns with read access only (on Elasticsearch, the `read` and `view_index_metadata` index privileges), and never use `kibana_system`, an admin role or a superuser. Saving a new or changed connection refuses a key that Test connection's identity and privilege checks show is `elastic`, `kibana_system`, a superuser or a service account token, can write, delete or manage on a feed's pattern, or can administer the cluster; a key whose access it may not check is saved with a warning. Each key is sent only to the address it was saved for. | `backend/app/es/client.py`, `backend/app/es/source_connection.py`, `backend/app/connectors/elastic.py` |
 | 2 | Append-only audit | Every agent and human action is recorded in an append-only audit log. | `backend/app/audit/` |
 | 3 | Deterministic decisions | `decide()` is a pure function of verdict, confidence, risk score and policy. | `backend/app/engine/case_manager.py` |
 | 4 | No skips, no duplicates | Durable polling cursors for pull sources, and cases idempotent by cluster signature. | `backend/app/engine/poller.py`, `signatures.py` |

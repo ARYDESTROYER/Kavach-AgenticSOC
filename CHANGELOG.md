@@ -87,10 +87,12 @@ History is reconstructed from `git log`.
   than one kind reads "records"; "alerts" or "events" only when every record counted is of that
   kind. An answer or an investigation read filtered to alerts offers **Open in Logs** with the
   alerts role (the new `logRole` link key, `@role:alerts` in the query language, which never
-  includes undeclared records), unless it read a push source's in-memory events; an event or
-  undeclared filter keeps **Copy query**. The Logs volume chart splits by
-  **Kind** (Alerts, Events, Undeclared), and its legend leaves out a kind with no records in
-  range. Log rows of `/api/logs`, a case's events and `GET /api/logs/event` add `rule_name`.
+  includes undeclared records), unless it read a push source's in-memory events or, on the AI
+  investigation tab, was recorded without a stored query; an event or undeclared filter keeps
+  **Copy query**, and so does a read with a `where` condition. The Logs volume chart splits by
+  **Kind** (Alerts, Events, Undeclared); under that split the chart reads **Records over time**
+  and the status line counts records, and its legend leaves out a kind with no records in range.
+  Log rows of `/api/logs`, a case's events and `GET /api/logs/event` add `rule_name`.
 
 - **The daily event review** (Round 20, HUNT; off by default). Every morning at 06:00 in the
   review's time zone (the SLA policy's by default), one background run (`hunt_run`, a new job
@@ -125,8 +127,10 @@ History is reconstructed from `git log`.
 
 - **The daily event review in the rest of the Console** (Round 20, HUNT). A Daily event review
   group in **Settings → Automation**; an Inbox category and a Notifications trigger **Daily
-  event review finished** (`NotificationTriggers.on_daily_review`, both off by default) with a
-  sixth built-in template, `daily_review`; a Daily event review row on the Jobs page that opens
+  event review finished** (`NotificationTriggers.on_daily_review`) with a sixth built-in
+  template, `daily_review`: the trigger is off by default, and so is the Inbox category for other
+  readers, while the review's owner (for a scheduled run) and whoever starts a run get its Inbox
+  notice unless they turn the category off; a Daily event review row on the Jobs page that opens
   its report; a Standup line with **Open the report**; the Health page's daily event review row,
   which opens Hunts; an audit record about a hunt opens the Hunts page; and chat suggests "Walk
   me through this morning's daily event review" when a review finished in the last 36 hours with

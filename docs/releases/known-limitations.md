@@ -514,13 +514,14 @@ ids are not.
 **Required change:** none while row-level data scope is off; a later release scopes every
 case list together.
 
-### Demo cases investigated live cite no events
+### Demo cases investigated live cite events (resolved in 0.2.1)
 
-Every finding of a seeded Demo case cites its first three member events, so the Summary's
-**Key findings** show their event chips. A case Demo Mode investigates live, with its mock
-model, records findings without event ids, so its findings show no chip.
-
-**Required change:** none.
+Every finding of a seeded Demo case cites its first three member events. Since Round 20 Demo
+Mode investigates with access to all log sources (`investigator_logs.mode` `v2` in its
+sandbox), and its mock model cites the case's first member event and, where its read found
+them, the read and an event on a host the case's own events do not name. A case Demo Mode
+investigates live, a Reinvestigate included, records findings with event ids, so the
+Summary's **Key findings** show their event chips.
 
 ### The command palette can open a previous search's case
 
@@ -1019,7 +1020,7 @@ shift the header once.
 
 **Required change:** none.
 
-### Reading all log sources is opt-in, and two of its defaults are estimates
+### Reading all log sources is opt-in, and its time default is an estimate
 
 Investigations keep the original access (`investigator_logs.mode` `v1`) unless an admin turns
 on **Read all log sources during investigations**. The time default of reading all sources (300
@@ -1060,8 +1061,9 @@ each allow the full rate (one daily event review runs at a time everywhere). Peo
 - A read filtered to event logs or to undeclared records offers no **Open in Logs** (on the AI
   investigation tab or in a chat answer), because `@role:events` in the Logs query language also
   matches undeclared records; **Copy query** gives the read instead. A read filtered to alerts
-  opens with the alerts role, except one that read a push source's in-memory events: Logs reads
-  those records' role from the source's role as it is set now, so it offers Copy query too.
+  opens with the alerts role, except one that read a push source's in-memory events (Logs reads
+  those records' role from the source's role as it is set now) and, on the AI investigation tab,
+  one recorded without a stored query: those keep **Copy query** or **Query** too.
 
 **Required change:** none.
 
@@ -1095,6 +1097,16 @@ differ in a few places:
 The Demo's chat planner cannot map a source's name to a source filter, so "Show alerts from
 Splunk" answers with the newest cases, as before, not with that source's alerts. A real
 deployment's assistant chooses its own lookups.
+
+**Required change:** none.
+
+### In the Demo, a hunt promptbook's later steps run the hunt again
+
+The Demo's chat planner reads earlier answers only through the conversation's digest, so a
+hunt promptbook's follow-up step (a question about what the hunt found) and its report step
+run the earlier hunt again over that hunt's window before following its top candidate in the
+logs or writing the report; the run log shows a second hunt lookup. A real deployment's
+assistant chooses its own lookups.
 
 **Required change:** none.
 
