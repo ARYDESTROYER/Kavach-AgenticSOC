@@ -50,8 +50,10 @@
   Health in `operations/health-backup.md`. See [Agentic SOC 0.2.1](releases/0.2.1.md), the
   changelog's upgrade notes (investigator log access stays `v1`; the daily event review stays
   off; storage: the `hunts` namespace, the cases evidence fields and the config mapping's
-  `hunt_*_json` fields) and the Round 20 bullet in `AGENTS.md`. TODO-GATES: the Round 20
-  closing gate figures (backend and Console test counts, the entry chunk against its budget).
+  `hunt_*_json` fields) and the Round 20 bullet in `AGENTS.md`. At the Round 20 closing gates
+  the backend passes 17,510 tests (32 skipped) and the Console 11,881 (22 skipped, the
+  first-paint cases that need a built `dist/`; 969 files), and the entry chunk is 318,063 B built
+  stamped as CI builds it, against its 318,986 B budget.
 - **Round 19 (2026-12):** a UI foundations package and five packages on
   `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`; merged into `Testing` as
   `92ace0fe`, PR #158), each reviewed twice
@@ -607,7 +609,7 @@ can never override.
 cd backend
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt        # greenlet is pinned, so a fresh install is green
-python -m pytest -q                         # latest recorded full run: 15,538 passed, 31 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
+python -m pytest -q                         # latest recorded full run: 17,510 passed, 32 skipped, 0 failed with proxy/AWS vars unset; see Journal.md
 ```
 
 ### WebUI build + tests + lint
@@ -616,7 +618,7 @@ cd webui
 npm ci
 npm run check:types # hard-fail API drift in CI with TLSOC_REQUIRE_TYPEGEN=1
 npm run gates       # tokens, contrast, CVD, and raw-style regression guards
-npm run test:strict # latest recorded full run: 11,113 passed, 21 skipped / 905 files; CI-parity quiet-output gate
+npm run test:strict # latest recorded full run: 11,881 passed, 22 skipped / 969 files; CI-parity quiet-output gate
 npm run lint -- --max-warnings=0
 npm run build      # version-matched MkDocs Help Center + tsc --noEmit + Vite
 npm run docs:check # verify the generated docs artifact matches VERSION

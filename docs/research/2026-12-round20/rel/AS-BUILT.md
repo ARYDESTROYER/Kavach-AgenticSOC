@@ -522,3 +522,36 @@ every-page budgets.
 | investigate | scale dark | coldReady | 452 | 400 | yes |
 | audit | scale dark | coldReady | 463 | 400 | yes |
 | audit | scale dark | inp | 128 | 120 | yes |
+
+## Round 20 closing gates (2026-12-17)
+
+The complete gate of `AGENTS.md` section 7 and SPEC section 9.3, run on the release tree after
+the measurement above (the measurement commit changes records only). The backend suite ran beside
+the Console gates once the measurements were done.
+
+| Gate | Result |
+|---|---|
+| Backend suite, proxy and AWS variables unset | 17,510 passed, 32 skipped, 0 failed (65 minutes, beside the Console gates) |
+| Ruff fatal set (`E9,F63,F7,F82`) over `backend/app`, `backend/tests`, `updater/agentic_soc_updater`, `scripts` | clean, with the CI-pinned ruff 0.12.5 |
+| `npm run test:strict` without a build, as CI runs it | 11,881 passed, 22 skipped / 969 files, zero stderr and no captured console output; the 22 are the first-paint cases that need a built `dist/` |
+| `npm run test:strict` with the stamped build in place | 11,901 passed, 1 skipped / 969 files, zero stderr |
+| `npm run lint` | 0 errors, 0 warnings |
+| `npm run gates` | 37 tokens, contrast on 290 axes in both themes, no new arbitrary text size or raw hex, chart ramps separable for three dichromacies, 365 login accent composites |
+| `npm run check:types` | no drift (355 paths) |
+| `npm run build` (Help Center and app) | clean, 3,828 modules, no warning; entry chunk 318,017 B unstamped |
+| Stamped `npm run build:app`, then `REQUIRE_DIST_BUILD=1` `bundle-first-paint` | entry chunk 318,063 B against 318,986 B (the 317,962 B baseline plus 1,024 B) and the 400,000 B ceiling; 34 of 34 |
+| Chat route (`measure-chat.mjs` M9) | 326,139 B against 330,000 B; blocks 123,159 B against 131,000 B |
+| `npm run docs:check` | app 0.2.1, docs 0.2 |
+| `scripts/check_docs.py` | 98 public pages |
+| `scripts/build_app_knowledge.py --check` | current, 1,521 chunks after the measurement commit (1,520 before it) |
+| `scripts/check_version.py` | app 0.2.1, docs 0.2 |
+| `scripts/build_release_notes.py --check` | current, 3 releases, newest update `0.2.1.2026-12-r20` |
+| `scripts/build_hunt_usecases.py --check` | current, 18 use cases |
+| `scripts/check_ci_contract.py` | 3 workflows, 3 shipping Dockerfiles |
+| The rollback lane's unit tests (`scripts.test_rollback_lane`) | 49 passed |
+| The rollback lane (`scripts/rollback_lane.py`) | both scenarios passed against a private PostgreSQL 16.15 server without pgvector (the backend ranks stored embeddings in process): `pinned`, N-1 the pinned `v0.2.0` (`57eab676`), 29 checks, and `self-forward`, 29 checks, in 57 seconds |
+| `decide()`, `engine/risk.py`, `engine/signatures.py`, `engine/case_manager.py` | byte-identical to `92ace0fe` |
+
+Every gate passes, so no fix was needed. The records tests (the `test_docs_*`, `*records*`,
+`test_release_version_guards.py` and `test_app_knowledge*` files) were run after the
+measurement commit and again after the records: 841 passed each time (25 files).
