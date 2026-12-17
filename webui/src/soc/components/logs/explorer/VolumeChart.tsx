@@ -8,7 +8,10 @@
  * "Events" is one of the kinds it draws (R20-D4: an undeclared record is never called an
  * event); under Level and Source it keeps the Logs page's noun, events. Hover or focus a bar for
  * its range and counts; click a bar to read that bucket; drag across bars to read the span
- * (the selection drawn with a 3:1 outline). Keyboard: the chart is one tab stop; Left and
+ * (the selection drawn with a 3:1 outline). The legend lists only the series with records in
+ * range, as the tooltip does (review of the Round 20 integration, INT-R12: no "Undeclared 0");
+ * each keeps the colour of its place in the server's list, so leaving one out never moves another's
+ * colour, and a range with no records reads as the empty state. Keyboard: the chart is one tab stop; Left and
  * Right move the focused bar, Enter reads it, Shift with Left or Right extends a
  * selection, Escape clears it. Reduced motion: no transition. Series labels are our own
  * words or source names (text, #9).
@@ -113,6 +116,12 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
     for (const b of bars) for (const s of series) out[s.key] = (out[s.key] ?? 0) + (b.counts[s.key] ?? 0);
     return out;
   }, [bars, series]);
+  // INT-R12: the legend leaves out a series with no records in range; `index` is the series' place
+  // in the server's list, which its colour is drawn from, as in the bars.
+  const legend = React.useMemo(
+    () => series.map((s, index) => ({ ...s, index })).filter((s) => (totals[s.key] ?? 0) > 0),
+    [series, totals],
+  );
   const plotH = height - 18;
   const barW = bars.length ? width / bars.length : width;
   const gap = barW > 4 ? 1 : 0;
@@ -338,16 +347,16 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
       </div>
       {/* The legend's line is kept while the chart loads, so the rows below never move. */}
       <div className="min-h-4" data-testid="logs-volume-legend">
-        {series.length && !firstLoad ? (
+        {legend.length && !firstLoad ? (
           <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs" aria-label="Legend">
-            {series.map((s, si) => {
+            {legend.map((s) => {
               const Icon = split === 'level' ? SEMANTIC_ICON[s.key] : null;
               return (
                 <li key={s.key} className="inline-flex items-center gap-1.5">
                   {Icon ? (
-                    <Icon className="size-3" style={{ color: seriesColour(split, s.key, si) }} aria-hidden />
+                    <Icon className="size-3" style={{ color: seriesColour(split, s.key, s.index) }} aria-hidden />
                   ) : (
-                    <span className="inline-block size-2.5 rounded-sm" style={{ background: seriesColour(split, s.key, si) }} aria-hidden />
+                    <span className="inline-block size-2.5 rounded-sm" style={{ background: seriesColour(split, s.key, s.index) }} aria-hidden />
                   )}
                   <span className="text-muted-foreground">{s.label}</span>
                   <span className="tabular-nums text-foreground">{(totals[s.key] ?? 0).toLocaleString('en-US')}</span>

@@ -141,6 +141,66 @@ describe('VolumeChart', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/: 4 events/);
   });
 
+  it('leaves a series with no records in range out of the legend and keeps the others\' colours (INT-R12)', () => {
+    const swatches = () =>
+      screen.getAllByRole('listitem').map((item) => ({
+        text: item.textContent,
+        colour: (item.querySelector('[aria-hidden]') as HTMLElement | SVGElement).getAttribute('style'),
+      }));
+    // The Kind split: no record in range is undeclared, so there is no "Undeclared 0".
+    const kinds: LogHistogramResult = {
+      ...RESULT,
+      series: [
+        { key: 'events', label: 'Events' },
+        { key: 'alerts', label: 'Alerts' },
+        { key: 'undeclared', label: 'Undeclared' },
+      ],
+      buckets: [0, 1].map((i) => ({ start_ms: i * 3_600_000, counts: { events: 5, alerts: i, undeclared: 0 } })),
+      total: { count: 11, relation: 'eq' },
+    };
+    const { unmount } = render(<VolumeChart result={kinds} phase="ready" split="role" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
+    expect(screen.getByRole('list', { name: 'Legend' })).not.toHaveTextContent('Undeclared');
+    expect(swatches()).toEqual([
+      { text: 'Events10', colour: expect.stringContaining(seriesColour('role', 'events', 0)) },
+      { text: 'Alerts1', colour: expect.stringContaining(seriesColour('role', 'alerts', 1)) },
+    ]);
+    unmount();
+    // The Source split colours by place: the third source keeps the third colour when the second is left out.
+    const sources: LogHistogramResult = {
+      ...RESULT,
+      series: [
+        { key: 's1', label: 'Firewall' },
+        { key: 's2', label: 'Proxy' },
+        { key: 's3', label: 'Endpoint' },
+      ],
+      buckets: [{ start_ms: 0, counts: { s1: 2, s2: 0, s3: 3 } }],
+      total: { count: 5, relation: 'eq' },
+    };
+    const second = render(<VolumeChart result={sources} phase="ready" split="source" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
+    expect(seriesColour('source', 's3', 2)).not.toBe(seriesColour('source', 's3', 1));
+    expect(swatches()).toEqual([
+      { text: 'Firewall2', colour: expect.stringContaining(seriesColour('source', 's1', 0)) },
+      { text: 'Endpoint3', colour: expect.stringContaining(seriesColour('source', 's3', 2)) },
+    ]);
+    const fills = Array.from(second.container.querySelectorAll('svg rect')).map((rect) => rect.getAttribute('fill'));
+    expect(fills).toContain(seriesColour('source', 's3', 2));
+    second.unmount();
+    // A range with no records at all: no legend entries, the empty state.
+    render(
+      <VolumeChart
+        result={{ ...kinds, buckets: kinds.buckets.map((b) => ({ ...b, counts: { events: 0, alerts: 0, undeclared: 0 } })), total: { count: 0, relation: 'eq' } }}
+        phase="ready"
+        split="role"
+        onSplit={vi.fn()}
+        onZoom={vi.fn()}
+        onRetry={vi.fn()}
+      />,
+    );
+    expect(screen.queryByRole('list', { name: 'Legend' })).toBeNull();
+    expect(screen.getByTestId('logs-volume-legend')).toBeEmptyDOMElement();
+    expect(screen.getByText('No records in this range')).toBeInTheDocument();
+  });
+
   it('prints no scale over the skeleton of a first load, nor over an empty answer (R16)', () => {
     const { unmount } = render(<VolumeChart result={null} phase="loading" split="level" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
     expect(screen.queryByTestId('logs-volume-max')).toBeNull();
