@@ -177,6 +177,40 @@ def worker_link(worker_id: str) -> str:
     return WORKER_LINKS.get(worker_id, anchor("background"))
 
 
+#: Model provider ids and their display names (review CX-10), the same table the Console's
+#: ``webui/src/lib/provider-labels.ts`` holds, so a support summary names a provider as the
+#: Health page and Models do ("OpenAI", never "openai").
+PROVIDER_NAMES: dict[str, str] = {
+    "openai": "OpenAI",
+    "anthropic": "Anthropic",
+    "azure": "Azure OpenAI",
+    "azure_openai": "Azure OpenAI",
+    "bedrock": "AWS Bedrock",
+    "aws_bedrock": "AWS Bedrock",
+    "vertex": "Google Vertex",
+    "vertex_ai": "Google Vertex",
+    "google": "Google",
+    "openai_compatible": "OpenAI-compatible",
+    "ollama": "Ollama",
+    "cohere": "Cohere",
+    "mistral": "Mistral",
+    "mock": "Mock",
+}
+
+
+def provider_name(provider: Any, fallback: str) -> str:
+    """A provider id's display name; an unknown id is humanised ("acme_llm" reads "Acme llm");
+    no id reads ``fallback``."""
+    text = str(provider or "").strip()
+    if not text:
+        return fallback
+    known = PROVIDER_NAMES.get(text.lower())
+    if known:
+        return known
+    spaced = text.replace("_", " ").replace("-", " ").strip()
+    return spaced[:1].upper() + spaced[1:]
+
+
 # --------------------------------------------------------------------------- #
 # The catalogue (health SPEC 4.8.2)
 # --------------------------------------------------------------------------- #
@@ -670,16 +704,17 @@ def check_detail(check_id: str, args: Mapping[str, Any], now: datetime) -> str:
             f"{int(a.get('slow') or 0)} of its last {int(a.get('probes') or 0)} answers took over 1 s; "
             f"the slowest took {ms_text(a.get('slowest_ms'))}."),
         "ai_not_ready": lambda: (
-            f"There is no usable key for {a.get('provider') or 'the investigation model'}. Cases go "
-            "to a person until one is added."),
+            f"There is no usable key for {provider_name(a.get('provider'), 'the investigation model')}. "
+            "Cases go to a person until one is added."),
         "provider_unauthenticated": lambda: (
-            f"{a.get('provider') or 'A provider'} refused the last {int(a.get('failures') or 0)} calls "
-            "as unauthenticated. No case closes on a failed call."),
+            f"{provider_name(a.get('provider'), 'A provider')} refused the last "
+            f"{int(a.get('failures') or 0)} calls as unauthenticated. No case closes on a failed call."),
         "provider_quota": lambda: (
-            f"{a.get('provider') or 'A provider'} refused the last {int(a.get('failures') or 0)} calls "
-            "for quota or rate limits."),
+            f"{provider_name(a.get('provider'), 'A provider')} refused the last "
+            f"{int(a.get('failures') or 0)} calls for quota or rate limits."),
         "provider_unavailable": lambda: (
-            f"{a.get('provider') or 'A provider'} failed the last {int(a.get('failures') or 0)} calls."),
+            f"{provider_name(a.get('provider'), 'A provider')} failed the last "
+            f"{int(a.get('failures') or 0)} calls."),
         "model_errors_high": lambda: (
             f"{int(a.get('errors') or 0)} of {int(a.get('calls') or 0)} model calls failed in the "
             "last 15 minutes."),

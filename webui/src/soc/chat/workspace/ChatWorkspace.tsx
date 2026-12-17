@@ -70,7 +70,7 @@ import { useStartStack } from '../starters/useStartStack';
 import { InspectorHost, inspectorBeside, inspectorInsetPx } from './InspectorHost';
 import { ScopeLine } from './ScopeLine';
 import { StartBody, StartHead, TrustLine, heroRevealClass } from './StartLayout';
-import { useDockGlide } from './useDockGlide';
+import { FIRST_EXCHANGE_FADE, useDockGlide } from './useDockGlide';
 import { useStartLayout, writeStartHint } from './useStartLayout';
 import { announcedLookupBound, useTurnAnnouncer } from '../message/useTurnAnnouncer';
 import { ShortcutSheet } from '../shortcuts/ShortcutSheet';
@@ -947,7 +947,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
                 reportFor={caseScoped ? undefined : report.bindingFor}
                 onSavePrompt={caseScoped ? undefined : onSavePrompt}
                 revealing={revealing}
-                className={cn(fromHero && 'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:delay-[350ms] motion-safe:duration-150')}
+                className={cn(fromHero && FIRST_EXCHANGE_FADE)}
               />
             </div>
           )}

@@ -1,8 +1,12 @@
 /**
  * Round 19 (EVT SPEC 5.4): the volume chart. Hand-built SVG stacked bars (at most 120, the
- * server's zero-filled buckets), split by Level (default), Role or Source. Level colours
- * are the severity tokens with their glyphs in the legend; roles take `--chart-1` and
- * `--chart-2`; sources the categorical ramp (colour-vision safe). Hover or focus a bar for
+ * server's zero-filled buckets), split by Level (default), Kind or Source. Level colours
+ * are the severity tokens with their glyphs in the legend; kinds take `--chart-1` (events),
+ * `--chart-2` (alerts) and the grey `--chart-8` (undeclared: records whose feed declares no
+ * role, Round 20 review CX-6); sources the categorical ramp (colour-vision safe). The Kind
+ * split's wire value stays `role`. Under the Kind split the chart counts records, since
+ * "Events" is one of the kinds it draws (R20-D4: an undeclared record is never called an
+ * event); under Level and Source it keeps the Logs page's noun, events. Hover or focus a bar for
  * its range and counts; click a bar to read that bucket; drag across bars to read the span
  * (the selection drawn with a 3:1 outline). Keyboard: the chart is one tab stop; Left and
  * Right move the focused bar, Enter reads it, Shift with Left or Right extends a
@@ -20,7 +24,7 @@ import { SegmentedControl } from '@/soc/components/SegmentedControl';
 import { SEMANTIC_ICON, categorical, semanticColor } from '@/soc/components/palette';
 import { useElementWidth } from '@/soc/hooks/useElementWidth';
 
-import { explainChart } from './explain';
+import { chartNoun, explainChart } from './explain';
 
 const UNIT_WORDS: Record<string, string> = { s: 'second', m: 'minute', h: 'hour', d: 'day', w: 'week' };
 
@@ -34,15 +38,26 @@ export function intervalWords(interval: string): string {
 
 const SPLIT_WORDS: Record<LogHistogramSplit, string> = {
   level: 'level',
-  role: 'role',
+  role: 'kind',
   source: 'source',
   matched_as: 'matched as',
 };
 
+/**
+ * "Records over time" or "Events over time": the chart's noun (`chartNoun`) is "records" under
+ * the Kind split, where "Events" names one of the kinds the bars are split into.
+ */
+export function chartTitle(split: LogHistogramSplit): string {
+  return chartNoun(split) === 'records' ? 'Records over time' : 'Events over time';
+}
+
 /** The colour of a series. */
 export function seriesColour(split: LogHistogramSplit, key: string, index: number): string {
   if (split === 'level') return semanticColor(key, index);
-  if (split === 'role') return key === 'alerts' ? 'hsl(var(--chart-2))' : 'hsl(var(--chart-1))';
+  if (split === 'role') {
+    if (key === 'alerts') return 'hsl(var(--chart-2))';
+    return key === 'undeclared' ? 'hsl(var(--chart-8))' : 'hsl(var(--chart-1))';
+  }
   return categorical(index);
 }
 
@@ -162,9 +177,11 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
     }
   };
 
+  const noun = chartNoun(split);
+  const title = chartTitle(split);
   const tooltip = activeBar ? (
     <div className="pointer-events-none rounded-md border border-border bg-popover px-2 py-1.5 text-xs shadow-menu" role="status">
-      <p className="font-medium tabular-nums text-foreground">{`${time.range(activeBar.start, activeBar.end)}: ${activeBar.total.toLocaleString('en-US')} events`}</p>
+      <p className="font-medium tabular-nums text-foreground">{`${time.range(activeBar.start, activeBar.end)}: ${activeBar.total.toLocaleString('en-US')} ${activeBar.total === 1 ? noun.slice(0, -1) : noun}`}</p>
       {series
         .filter((s) => (activeBar.counts[s.key] ?? 0) > 0)
         .map((s) => (
@@ -173,13 +190,13 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
     </div>
   ) : null;
 
-  const explanation = result ? explainChart(intervalWords(result.interval), SPLIT_WORDS[split], result.total) : null;
+  const explanation = result ? explainChart(intervalWords(result.interval), SPLIT_WORDS[split], result.total, noun) : null;
 
   return (
     <section className="min-w-0 space-y-1.5" aria-labelledby="logs-volume-title" data-testid="logs-volume" data-ready={phase === 'ready' ? '' : undefined}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h2 id="logs-volume-title" className="text-sm font-medium text-foreground">
-          {explanation ? <ExplainTrigger explanation={explanation}>Events over time</ExplainTrigger> : 'Events over time'}
+          {explanation ? <ExplainTrigger explanation={explanation}>{title}</ExplainTrigger> : title}
         </h2>
         {back ? (
           <Button type="button" variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={back.onClick}>
@@ -197,7 +214,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
             onValueChange={onSplit}
             options={[
               { value: 'level', label: 'Level' },
-              { value: 'role', label: 'Role' },
+              { value: 'role', label: 'Kind' },
               { value: 'source', label: 'Source' },
             ]}
           />
@@ -212,7 +229,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
         <div
           ref={boxRef}
           role="group"
-          aria-label="Events over time"
+          aria-label={title}
           aria-describedby="logs-volume-help"
           tabIndex={bars.length ? 0 : -1}
           onKeyDown={onKeyDown}
@@ -299,7 +316,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
             </span>
           ) : null}
           {empty ? (
-            <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">No events in this range</p>
+            <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">{`No ${noun} in this range`}</p>
           ) : null}
           {phase === 'error' && !result ? (
             <div className="absolute inset-0 flex items-center justify-center gap-2 text-sm">

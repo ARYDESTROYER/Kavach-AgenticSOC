@@ -4,6 +4,7 @@
  * need `models:read` and the spend `models:read` and `cost:view` (the server leaves out what
  * the viewer may not read, HEALTH-D9).
  */
+import { providerLabel } from '@/lib/provider-labels';
 import { SettingRow } from '@/soc/pages/settings/primitives';
 import { TimeText } from '@/soc/components/TimeText';
 
@@ -31,10 +32,10 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
     ? health.demo_active
       ? 'Ready (Demo)'
       : ai.runtime_provider
-        ? `Ready · ${ai.runtime_provider}`
+        ? `Ready · ${providerLabel(ai.runtime_provider)}`
         : 'Ready'
     : ai.runtime_provider
-      ? `No usable key for ${ai.runtime_provider}`
+      ? `No usable key for ${providerLabel(ai.runtime_provider)}`
       : 'No usable key';
 
   const breaker =
@@ -67,7 +68,7 @@ export function AiGroup({ health, t, can, trends }: GroupProps) {
               <span className="flex min-w-0 flex-col items-start gap-1 text-sm sm:items-end">
                 {ai.providers.map((p) => (
                   <RowValue key={`${p.provider}:${p.channel}`} tone={p.state === 'ok' ? 'neutral' : 'warning'}>
-                    {p.provider} {channelWord(p.channel)} · {providerStateWord(p.state, p.consecutive_failures)}
+                    {providerLabel(p.provider)} {channelWord(p.channel)} · {providerStateWord(p.state, p.consecutive_failures)}
                     {p.state === 'ok' && p.last_success_at ? (
                       <>
                         {' · last answer '}

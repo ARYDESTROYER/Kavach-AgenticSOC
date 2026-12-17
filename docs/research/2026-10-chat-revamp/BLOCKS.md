@@ -355,7 +355,12 @@ Where the two disagree, the **v2 amendments** below win, then `SPEC.md`, then th
     edges and scrolls sideways inside it; its header is the 14/20 semibold title, the 12/16
     caption 2 px under it and one control at rest, the ⋯ menu (Add to report beside it on hover,
     focus within the block, or while the block is in the report). A Brief is a document panel
-    padded 24 px with a 20/26 title and 18/24 section headings. `kpi_group` draws the Overview's
+    padded 24 px with a 20/26 title and 18/24 section headings. Widths (amends 32): in the
+    Workspace a `markdown` block is capped at the 40rem prose measure (`--chat-prose`, its rule
+    naming both `data-block-width=compact` and `data-block-type=markdown`, so it outranks the
+    compact cap) and a `callout`, compact like `entity`, `case_list` and `mitre`, at the 48rem
+    column (`--chat-col`), both from the column's start edge; without a host (the Case Manager
+    embed) the variables fall back to 32's 38rem and 42rem. `kpi_group` draws the Overview's
     strip tiles on its panel (`chrome="strip"`, amends 28). A chart legend draws a severity
     series as its `SeverityWord` and every series' total summed from the block's own data when
     the unit is a count. Table cells: `status` as `CaseStatus`, `case` as a case link, `risk` as

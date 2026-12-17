@@ -37,13 +37,18 @@ The page reads, from the top:
   events that have this field** and how the counts were taken. **Hide empty fields** is on
   by default.
 - **Events over time**: one bar per interval (at most 120 bars), split by **Level**,
-  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a
+  **Kind** (Events, Alerts and Undeclared, the same kinds as the Kind column, so a record
+  whose feed or source declares no role is counted as Undeclared, never as an event) or
+  **Source**. Split by **Kind**, the page counts records, since Events is one of the
+  kinds: the chart reads **Records over time**, a bar reads "12 records" and the status
+  line "4,812 records". Hover or focus a bar for its counts. Click a
   bar to read that interval, or drag across bars to read the span; **Back to** returns to
   the window you came from. From the keyboard the chart is one stop: Left and Right move
   between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape
   clears it.
 - **The status line**: how many events match ("4,812 events", or "At least 10,000
-  events" until the chart's exact count arrives), **Newest first** or **Oldest first**,
+  events" until the chart's exact count arrives; records under the **Kind** split),
+  **Newest first** or **Oldest first**,
   the rows shown ("Rows 1 to 200 of 4,812") and **Columns**. Each figure explains itself
   when you hover or select it.
 - **The event table**: Time, Source, Level, Rule, Host and Message by default. The time

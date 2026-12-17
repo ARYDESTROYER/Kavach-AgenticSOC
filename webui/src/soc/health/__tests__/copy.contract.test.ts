@@ -10,6 +10,9 @@
  * The viewer-zone half of the contract (A34) is `copy.zone.tz.test.ts`: it pins its own zone,
  * so it runs in a process of its own.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { bindTimeFormat } from '@/soc/appearance';
@@ -145,6 +148,34 @@ describe('plurals and wording', () => {
     expect(checkDetail(check({ id: 'budget_reached', args: { cap_usd: 10 } }), { t, now })).toBe(
       'The daily budget is $10.00. New investigations go to a person until it resets at 00:00 UTC. Chat is outside the budget.',
     );
+  });
+
+  it('names a provider by its display name, as Models does (review CX-10)', () => {
+    expect(checkDetail(check({ id: 'ai_not_ready', args: { provider: 'openai' } }), { t })).toBe(
+      'There is no usable key for OpenAI. Cases go to a person until one is added.',
+    );
+    expect(checkDetail(check({ id: 'ai_not_ready', args: {} }), { t })).toBe(
+      'There is no usable key for the investigation model. Cases go to a person until one is added.',
+    );
+    expect(
+      checkDetail(check({ id: 'provider_unauthenticated', args: { provider: 'anthropic', channel: 'completion', failures: 3 } }), { t }),
+    ).toMatch(/^Anthropic /);
+    expect(
+      checkDetail(check({ id: 'provider_quota', args: { provider: 'openai_compatible', failures: 4 } }), { t }),
+    ).toBe('OpenAI-compatible refused the last 4 calls for quota or rate limits.');
+    expect(checkDetail(check({ id: 'provider_unavailable', args: { provider: 'azure_openai', failures: 3 } }), { t })).toBe(
+      'Azure OpenAI failed the last 3 calls.',
+    );
+    expect(checkDetail(check({ id: 'provider_unavailable', args: { failures: 3 } }), { t })).toBe(
+      'A provider failed the last 3 calls.',
+    );
+  });
+
+  it('the provider label module is written in British spelling, comments included (review N3)', () => {
+    const source = readFileSync(path.resolve(__dirname, '../../../lib/provider-labels.ts'), 'utf8');
+    // Identifiers (`humanizeToken`) stay as they are; the prose around them is British.
+    const prose = source.replace(/`[^`]*`/g, '');
+    expect(prose).not.toMatch(/\b(humaniz|normaliz|customiz|organiz|recogniz|summariz)(e|es|ed|ing|ation)\b/i);
   });
 
   it('an unknown reason reads as a clause', () => {

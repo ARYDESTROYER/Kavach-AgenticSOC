@@ -21,6 +21,18 @@ import type { StartLayoutKind } from './useStartLayout';
 /** The glide's transition (the CSS halves of the spring vocabulary, D17). */
 export const DOCK_GLIDE_TRANSITION = 'transform var(--motion-pane, 350ms) var(--motion-ease-spring, cubic-bezier(0.2, 0, 0, 1))';
 
+/**
+ * The first exchange's fade after a glide from the hero (D7, D17, SPEC 5.1 item 5): it fades
+ * in over 150ms once the glide's `--motion-pane` (350ms) has run, and stays hidden while it
+ * waits (`fill-mode-backwards`), so it never shows, vanishes and fades. The delay is an
+ * arbitrary `animation-delay` property: the delay shorthand with an arbitrary value matched
+ * both Tailwind's `transition-delay` and the animate plugin's `animation-delay`, so the build
+ * warned it was ambiguous and emitted no rule (review TAILWIND). Off under reduced motion.
+ * Literal, so Tailwind's compiler sees it.
+ */
+export const FIRST_EXCHANGE_FADE =
+  'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150 motion-safe:[animation-delay:var(--motion-pane,350ms)] motion-safe:fill-mode-backwards';
+
 function reducedMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
     ? window.matchMedia('(prefers-reduced-motion: reduce)').matches

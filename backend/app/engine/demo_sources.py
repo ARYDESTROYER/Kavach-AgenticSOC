@@ -1172,11 +1172,14 @@ class NativeDemoSource:
     announces_sends = True
 
     async def _announce(self, query: StructuredQuery | None) -> None:
+        """Announce one read as a memory (ring) read, as a real push source's ring read does
+        (review DEMO-8). The structured query is not the read: an entity or a record kind is
+        matched in Python outside it (:meth:`search_matching`), so its JSON would show an
+        unfiltered window read; the pre-send row names the entity and the window itself."""
         from ..connectors.base import announce_send
 
-        rendering = (json.dumps(query.model_dump(exclude_none=True), sort_keys=True, default=str)
-                     if query is not None else None)
-        await announce_send(rendering, "kuery", source_id=self.connector_id, metered=False)
+        del query
+        await announce_send(None, "ring", source_id=self.connector_id, metered=False)
 
     async def search(self, prefs: Preferences, query: StructuredQuery) -> SearchResult:
         await self._announce(query)

@@ -283,6 +283,118 @@ async def test_a_demo_simulator_read_is_announced_unmetered() -> None:
     assert seen == [source.connector_id]
 
 
+class _DemoStack:
+    """The parts of a ``DemoStack`` the Demo investigation's tool context reads: one simulator."""
+
+    def __init__(self, sim: NativeDemoSource) -> None:
+        self.sim = sim
+        self.cases = None
+
+    def overlay_rows(self) -> list[dict[str, Any]]:
+        return [{"id": self.sim.connector_id, "display_name": "Demo QRadar"}]
+
+    def source_connector(self, source_id: str) -> Any:
+        return self.sim if source_id == self.sim.connector_id else None
+
+
+async def test_a_demo_simulator_entity_read_never_records_a_bare_json_window() -> None:
+    """Review DEMO-8: an investigator read of user dsingh over a Demo simulator records the ring
+    text as its query (a memory read, as a real push source's), never the structured query's JSON
+    window, which leaves out the entity matched in Python; the row names the entity itself."""
+    from app.agents.investigator_logs import (
+        RING_QUERY_TEXT,
+        LogAccessOptions,
+        build_log_access_run,
+        demo_log_tool_context_factory,
+    )
+    from app.constants import EntityType
+    from app.utils import now_utc, to_millis
+    from tests.investigator_logs_support import Audit, budget, cluster, member, prefs_for
+
+    sim = NativeDemoSource("qradar")
+    sim.prime(Preferences(), now_millis=to_millis(now_utc()), count=12)
+    assert any(ev.user == "dsingh" for ev in sim._recent)
+    prefs = prefs_for([], cap=12)
+    audit = Audit()
+    opts = LogAccessOptions(cap=12, max_window=prefs.investigator_logs.max_window, opening="off",
+                            sources=prefs.investigator_logs.sources, surface="investigate",
+                            read_class="investigation")
+    the = cluster([member("m1", user="dsingh", source_id=sim.connector_id, index="qradar")],
+                  entity=(EntityType.USER, "dsingh"), source_id=sim.connector_id, group_by=EntityType.USER)
+    run = await build_log_access_run(demo_log_tool_context_factory(_DemoStack(sim)), the, prefs,
+                                     case_id="case-1", audit=audit, options=opts, budget=budget())
+    out = await run.run_log_tool("search_logs", {"entity": "dsingh", "entity_kind": "user", "size": 5})
+    assert out.ok
+    rows = audit.pre_send()
+    assert rows, "the read wrote no pre-send row"
+    for row in rows:
+        text = str(row.get("query_text") or "")
+        assert not text.lstrip().startswith("{"), text
+        assert text == RING_QUERY_TEXT or "dsingh" in text
+        assert (row.get("tool_input") or {}).get("entity", {}).get("value") == "dsingh"
+
+
+async def test_a_cited_demo_simulator_read_stores_a_ring_evidence_query() -> None:
+    """Review DEMO-8 (leftover N1): a finding that cites a Demo simulator read stores the ring
+    text as its query (language ``ring``), as the read's pre-send row and the read list say,
+    never the structured query's JSON window, which leaves out the entity matched in Python."""
+    from app.agents.investigator_logs import (
+        RING_QUERY_TEXT,
+        LogAccessOptions,
+        build_log_access_run,
+        demo_log_tool_context_factory,
+    )
+    from app.constants import EntityType, Verdict
+    from app.models import EvidenceItem, VerdictResult
+    from app.utils import now_utc, to_millis
+    from tests.investigator_logs_support import Audit, budget, cluster, member, prefs_for
+
+    sim = NativeDemoSource("splunk")
+    sim.prime(Preferences(), now_millis=to_millis(now_utc()), count=12)
+    user = next(ev.user for ev in sim._recent if ev.user)
+    prefs = prefs_for([], cap=12)
+    opts = LogAccessOptions(cap=12, max_window=prefs.investigator_logs.max_window, opening="off",
+                            sources=prefs.investigator_logs.sources, surface="investigate",
+                            read_class="investigation")
+    the = cluster([member("m1", user=user, source_id=sim.connector_id, index="splunk")],
+                  entity=(EntityType.USER, user), source_id=sim.connector_id, group_by=EntityType.USER)
+    run = await build_log_access_run(demo_log_tool_context_factory(_DemoStack(sim)), the, prefs,
+                                     case_id="case-1", audit=Audit(), options=opts, budget=budget())
+    out = await run.run_log_tool("search_logs", {"entity": user, "entity_kind": "user", "size": 5})
+    assert out.ok
+    ref = out.data["read"]
+    assert run.read_refs[ref].samples, "the read showed the model no sample"
+    verdict = VerdictResult(verdict=Verdict.TRUE_POSITIVE, confidence=0.8,
+                            evidence=[EvidenceItem(summary="seen", event_ids=[f"{ref}.1"]),
+                                      EvidenceItem(summary="read", event_ids=[ref])])
+    grounded = run.ground(verdict, the)
+    queries = [q for item in grounded.evidence for q in item.queries]
+    assert queries, "the cited simulator read stored no query"
+    for query in queries:
+        assert not query.query.lstrip().startswith("{"), query.query
+        assert (query.language, query.query) == ("ring", RING_QUERY_TEXT)
+        assert query.source_id == sim.connector_id
+    assert all(item.query is None for item in grounded.evidence)
+    assert out.query == RING_QUERY_TEXT
+
+
+async def test_a_demo_simulator_announces_a_ring_read_with_no_query() -> None:
+    """Review DEMO-8: every Demo simulator read (a search, an entity match, an id read) is a
+    memory read announced as ``ring``, so no caller records the structured query's JSON."""
+    source = NativeDemoSource("splunk")
+    seen: list[tuple[str | None, str | None, str]] = []
+
+    async def callback(source_id, record, query, language) -> None:
+        seen.append((source_id, query, language))
+
+    with read_class_scope("chat"), before_send_scope(callback):
+        await source.search(Preferences(), StructuredQuery(user="dsingh", time_from="now-1d", time_to="now"))
+        await source.search_matching(Preferences(), StructuredQuery(time_from="now-1d", time_to="now"),
+                                     lambda ev: ev.user == "dsingh")
+        await source.fetch_by_ids(Preferences(), ["x1"], 5)
+    assert seen == [(source.connector_id, None, "ring")] * 3
+
+
 # --------------------------------------------------------------------------- #
 # Refusals: the audit write failed, the source is busy
 # --------------------------------------------------------------------------- #

@@ -63,7 +63,7 @@ import {
 import { useSourceTypes } from '../source-types';
 import { addCondition, addText, conjunctAt, removeConjunct, type ComposeResult } from './compose';
 import { EntityBand } from './EntityBand';
-import { eventWord, eventsText, explainLiveRate, explainPosition, explainTotal, totalText } from './explain';
+import { chartNoun, eventWord, eventsText, explainLiveRate, explainPosition, explainTotal, totalText } from './explain';
 import { explorerOpts, readExplorerUrl, viewText } from './explorer-url';
 import { FieldSidebar } from './FieldSidebar';
 import { MAX_WINDOW_DAYS } from './legacy-link';
@@ -678,9 +678,9 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="logs-status" aria-live="polite">
       <span className="font-medium tabular-nums text-foreground">
         {search.data ? (
-          <ExplainTrigger explanation={explainTotal(shownTotal, sources, words)}>{eventsText(shownTotal)}</ExplainTrigger>
+          <ExplainTrigger explanation={explainTotal(shownTotal, sources, words, chartNoun(split))}>{eventsText(shownTotal, chartNoun(split))}</ExplainTrigger>
         ) : (
-          'Counting events'
+          `Counting ${chartNoun(split)}`
         )}
       </span>
       {refining ? <span className="text-muted-foreground">Searching</span> : null}

@@ -146,9 +146,11 @@ needs attention") and points at the page that holds the detail when you may open
 
 ### In Demo mode
 
-Sources, model calls, spend and investigations are the Demo's; the server, store, API,
-cache, notifications and audit figures are the real server's, and the page says so. "State
-is kept in memory" becomes a note, because the Demo always runs in memory.
+Sources, model calls and investigations are the Demo's; the AI budget and spend, the server,
+store, API, cache, notifications and audit figures are the real server's, and the page says so.
+The budget and spend rows read the real ledger because the daily budget never counts the Demo's
+simulated calls; the Demo's simulated spend is on the Cost page. "State is kept in memory"
+becomes a note, because the Demo always runs in memory.
 
 ### The top bar pill and the Health page
 
@@ -206,7 +208,7 @@ a part's state word or a figure on the page for the same rule with that reading'
 | Sources are failing to collect | Degraded | A pull source's last two polls failed | Open Sources for the reason |
 | Sources have gone quiet | Degraded | No events for longer than the source's silence threshold | Open Sources |
 | Receivers are restarting | Degraded | A push receiver retrying for 60 s | Open Sources |
-| A background worker is failing | Degraded | Its last pass failed | Open its page (Auto-tuning, Baseline, Campaigns, Jobs) |
+| A background worker is failing | Degraded | Its last pass failed | Open its page (Auto-tuning, Baseline, Campaigns, Hunts, Jobs) |
 | Today's AI budget is spent | Degraded | The daily budget blocks and is spent | Open Cost; it resets at 00:00 UTC |
 | The cache server is not answering | Degraded | A cache server is set and never connected, or 3 errors in 15 minutes after a failed ping | Check the cache server; the backend uses its own memory meanwhile |
 | Memory is running high | Degraded | Resident memory at 80% of the container limit | Watch it; raise the limit if it keeps climbing |

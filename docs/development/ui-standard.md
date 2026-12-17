@@ -1314,9 +1314,10 @@ edge and only its hover wash reaches 8 px past it. Answer prose keeps its own me
 `--chat-prose` = 40rem (`PROSE_COL`), at 16/28 (`text-lg leading-7`); a first paragraph
 of at most 280 characters is the **lead** at 18/28 (`text-xl leading-7`, `lead.ts`), latched
 to the body size once a streaming first paragraph passes 280 characters. The viewer's
-**Width** preference (Comfortable 48rem, Wide 72rem, Full width the whole lane, the
-default) governs only how far a wide block (a time chart, a wide table, a timeline, a
-heatmap, a Brief; `data-block-width`, `blocks/layout.ts`) breaks out, and it breaks out
+**Width** preference (Comfortable 48rem, Wide 72rem, or Full width (no cap, the default since
+the Round 12 final review), which is the whole lane) governs only how far a wide block (a
+time chart, a wide table, a timeline, a heatmap, a Brief; `data-block-width`,
+`blocks/layout.ts`) breaks out, and it breaks out
 only where the lane is at least the column plus 8rem (`wideBreaksOut`), decided from the
 before-paint geometry so no block changes width after it paints. The View hints read
 "Charts and tables stay in the column", "Charts and tables wider, centred" and "Charts
@@ -1336,7 +1337,7 @@ it, the 2 x 2 tiles of one fixed height and the outlined category pills. On the 
 Send the head and the tiles unmount and the dock (the same DOM node) glides to the foot
 (a 350 ms CSS FLIP, none under reduced motion); its size never changes. Elsewhere (a
 phone, a short screen, an arrival with a send on its way) the **docked** start is the
-bottom-anchored stack above the composer: the 32 px mark, the greeting at 24/30, one
+**bottom-anchored stack** above the composer: the 32 px mark, the greeting at 24/30, one
 column of three tiles below 560 px and two columns of four from 560 px, the trust line
 under the composer. The layout is decided once per start screen (`useStartLayout`) and
 never re-decided while the composer holds focus or a draft; a restore keeps the

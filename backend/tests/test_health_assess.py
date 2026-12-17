@@ -438,6 +438,36 @@ def test_a_section_not_read_keeps_its_since_entries() -> None:
     assert state.since.get("memory_high") == first
 
 
+def test_provider_sentences_name_the_provider_by_its_display_name() -> None:
+    """Review CX-10: the support summary's sentences name a provider as Models and the Health
+    page do ("OpenAI"), never by its raw id ("openai")."""
+    assert ha.check_detail("ai_not_ready", {"provider": "openai"}, T0) == (
+        "There is no usable key for OpenAI. Cases go to a person until one is added.")
+    assert ha.check_detail("ai_not_ready", {}, T0).startswith("There is no usable key for the investigation model.")
+    assert ha.check_detail("provider_unauthenticated", {"provider": "anthropic", "failures": 3}, T0).startswith(
+        "Anthropic refused the last 3 calls")
+    assert ha.check_detail("provider_quota", {"provider": "openai_compatible", "failures": 4}, T0) == (
+        "OpenAI-compatible refused the last 4 calls for quota or rate limits.")
+    assert ha.check_detail("provider_unavailable", {"provider": "azure_openai", "failures": 3}, T0) == (
+        "Azure OpenAI failed the last 3 calls.")
+    assert ha.check_detail("provider_unavailable", {"failures": 3}, T0) == "A provider failed the last 3 calls."
+    held = next(c for c in run(_many(HOLDS["ai_not_ready"], _set("ai.runtime_provider", "openai")))[0]
+                if c.id == "ai_not_ready")
+    assert "for OpenAI." in held.detail and "openai" not in held.detail
+
+
+def test_the_provider_names_match_the_console_table() -> None:
+    """Review CX-10: ``PROVIDER_NAMES`` is the Console's ``PROVIDER_LABELS`` (one table, two
+    languages), read from the Console source."""
+    import re
+    from pathlib import Path
+
+    source = (Path(__file__).resolve().parents[2] / "webui" / "src" / "lib" / "provider-labels.ts").read_text()
+    body = source[source.index("PROVIDER_LABELS"):source.index("};")]
+    console = dict(re.findall(r"^\s*(\w+): '([^']+)',", body, re.MULTILINE))
+    assert console == ha.PROVIDER_NAMES
+
+
 def test_server_sentences_name_utc_and_no_raw_values() -> None:
     held = next(c for c in run(HOLDS["worker_failing"])[0] if c.id == "worker_failing")
     assert held.title == "Threshold tuning is failing" and "UTC" in held.detail

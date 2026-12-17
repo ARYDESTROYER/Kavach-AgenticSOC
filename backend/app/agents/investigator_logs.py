@@ -553,6 +553,9 @@ class LogAccessRun:
         self.counterparts: set[str] = set()
         self._next = 1
         self._current: _Current | None = None
+        #: ``(read ref, source id)`` of every read its source announced as a memory (ring) read
+        #: (review DEMO-8): its evidence query is the ring text, as its pre-send row says.
+        self._ring_sends: set[tuple[str, str]] = set()
         self._current_case = current_case
         self.opening_refs: list[str] = []
         self.kept = 0
@@ -638,6 +641,8 @@ class LogAccessRun:
         query_text: str | None
         if language == "ring":
             query_text = RING_QUERY_TEXT
+            if cur is not None and source_id:
+                self._ring_sends.add((ref, str(source_id)))
         elif query and len(query) >= EVIDENCE_QUERY_CHARS:
             query_text = None
             row["query_too_long"] = True
@@ -749,7 +754,13 @@ class LogAccessRun:
             if sid and sid not in record.source_ids:
                 record.source_ids.append(sid)
                 record.source_names[sid] = str(read.get("source_name") or sid)
-            if sid and read.get("query"):
+            if sid and (ref, sid) in self._ring_sends:
+                # Review DEMO-8: a memory (ring) read keeps the ring text, never the rendering the
+                # read returned (a Demo simulator's structured query, a JSON window without the
+                # entity it matched in Python), so a finding's cited query says what its pre-send
+                # row and the read list say.
+                record.renderings[sid] = (RING_QUERY_TEXT, "ring")
+            elif sid and read.get("query"):
                 record.renderings[sid] = (str(read["query"]), str(read.get("language") or "kql"))
         refs: list[Any] = []
         for artifact in getattr(outcome, "artifacts", None) or []:

@@ -514,6 +514,28 @@ describe('LogsExplorer: review fixes (EVT review)', () => {
     expect(screen.getByTestId('logs-status')).not.toHaveTextContent('1 events');
   });
 
+  it('counts records, as the chart does, under the Kind split, and events under Level (review N2)', async () => {
+    h.logsHistogram.mockResolvedValue({
+      ...chart,
+      series: [
+        { key: 'events', label: 'Events' },
+        { key: 'alerts', label: 'Alerts' },
+        { key: 'undeclared', label: 'Undeclared' },
+      ],
+      buckets: [{ start_ms: 0, counts: { events: 4770, alerts: 41, undeclared: 1 } }],
+      total: { count: 4812, relation: 'eq' },
+    });
+    show();
+    await screen.findAllByTestId('event-row');
+    expect(screen.getByTestId('logs-status')).toHaveTextContent('4,812 events');
+    fireEvent.click(screen.getByRole('radio', { name: 'Kind' }));
+    await waitFor(() => expect(screen.getByTestId('logs-status')).toHaveTextContent('4,812 records'));
+    expect(screen.getByTestId('logs-status')).not.toHaveTextContent(/\d events/);
+    expect(screen.getByRole('heading', { name: /Records over time/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Level' }));
+    await waitFor(() => expect(screen.getByTestId('logs-status')).toHaveTextContent('4,812 events'));
+  });
+
   it('keeps one tab stop in the table and g goes to the results (R6)', async () => {
     show();
     await screen.findAllByTestId('event-row');

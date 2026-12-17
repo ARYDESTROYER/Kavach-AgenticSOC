@@ -50,7 +50,7 @@ from ..connectors.entity_fields import (
 from ..constants import DEFAULT_SEVERITY_SCALE_MAX
 from ..models import make_cursor_event_key
 from .log_rows import BUFFER_FILTER_SCAN, log_message, open_pull_connector, source_can_browse
-from .record_kind import record_kind_of
+from .record_kind import feed_record_kind, record_kind_of
 from .severity_levels import level_of_raw, scale_max_for_source
 
 logger = logging.getLogger("tlsoc.engine.log_explore")
@@ -98,7 +98,13 @@ INTERVALS: tuple[tuple[str, int, str | None], ...] = (
 LEVEL_SERIES: tuple[tuple[str, str], ...] = (
     ("info", "Info"), ("low", "Low"), ("medium", "Medium"), ("high", "High"), ("critical", "Critical"),
 )
-ROLE_SERIES: tuple[tuple[str, str], ...] = (("events", "Events"), ("alerts", "Alerts"))
+#: The Kind split (wire value ``role``). Round 20 review CX-6 (R20-D4): records whose feed or
+#: source declares no role are their own series, ``undeclared``, never counted as events.
+ROLE_SERIES: tuple[tuple[str, str], ...] = (
+    ("events", "Events"), ("alerts", "Alerts"), ("undeclared", "Undeclared"),
+)
+#: A record kind (``engine/record_kind``) to its series key in the Kind split.
+_KIND_SERIES: dict[str, str] = {"alert": "alerts", "event": "events", "undeclared": "undeclared"}
 REFUSED_SENTENCE = "This source does not allow patterns, so it was not searched with this query."
 
 
@@ -463,6 +469,26 @@ async def _role_feed_indices(conn: Any, prefs: Any, source_id: str) -> tuple[dic
         roles.setdefault(role, []).append(index)
         feeds.setdefault(feed.id, []).append(index)
     return roles, feeds
+
+
+async def _kind_series_indices(conn: Any, prefs: Any, source_id: str) -> dict[str, list[str]]:
+    """Round 20 review CX-6: a source's indices filed by the Kind split's series, by the same
+    rule as each row's ``record_kind`` (:func:`record_kind.feed_record_kind`): an index no feed
+    covers, or whose feed names no role, is ``undeclared``; an ``ignore`` feed is left out."""
+    indices = await _index_list(conn, prefs, source_id)
+    out: dict[str, list[str]] = {key: [] for key, _label in ROLE_SERIES}
+    feed_of = getattr(conn, "_feed_for_read_index", None) or conn._feed_for_index
+    for index in indices:
+        feed = feed_of(index)
+        if feed is None:
+            out["undeclared"].append(index)
+            continue
+        try:
+            kind = feed_record_kind(feed)
+        except ValueError:
+            continue
+        out[_KIND_SERIES[kind]].append(index)
+    return out
 
 
 async def _prepare_native(p: Prepared, base_prefs: Any, parsed: fg.ParsedQuery, window: Window,
@@ -1278,11 +1304,12 @@ async def _native_histogram(p: Prepared, request: Request, split: str, interval:
         return series, _hits_total(resp), lo, hi, response_is_complete(resp)
     if split == "role":
         if not p.feeds:
+            # No feed declares a role, so every record is undeclared (review CX-6, R20-D4).
             resp = await search(view, _hist_body(p, request, {"t": dh}))
             lo, hi = _minmax(resp)
-            return ({"events": _hist_buckets((resp.get("aggregations") or {}).get("t"))}, _hits_total(resp), lo, hi,
-                    response_is_complete(resp))
-        roles, _feeds = await _role_feed_indices(p.conn, p.prefs, p.target.source_id)
+            return ({"undeclared": _hist_buckets((resp.get("aggregations") or {}).get("t"))}, _hits_total(resp), lo,
+                    hi, response_is_complete(resp))
+        roles = await _kind_series_indices(p.conn, p.prefs, p.target.source_id)
         series = {}
         total = 0
         lo_all: list[int] = []
@@ -1341,7 +1368,9 @@ def _ring_histogram(p: Prepared, request: Request, split: str, starts: list[int]
         if split == "level":
             keys = [level_of_raw(getattr(ev, "severity", None), p.target.scale_max)]
         elif split == "role":
-            keys = ["alerts" if (p.target.push_role == "alerts" or ev.index_role == "alerts") else "events"]
+            # The row's kind (review CX-6): a record nothing declares is undeclared, not an event.
+            kind = "alert" if p.target.push_role == "alerts" else record_kind_of(ev, simulated=p.target.simulated)
+            keys = [_KIND_SERIES[kind]]
         elif split == "matched_as":
             if match is None:
                 keys = []

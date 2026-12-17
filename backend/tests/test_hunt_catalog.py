@@ -229,6 +229,17 @@ def test_the_generator_is_deterministic_and_checks_staleness(tmp_path: Path) -> 
     assert gen.main(["--check", "--out", str(tmp_path / "missing.md")]) == 1
 
 
+def test_the_committed_help_center_page_is_current() -> None:
+    """Review OPS-3: the committed ``docs/analyst/hunt-use-cases.md`` is what the generator
+    renders from the catalogue TOML today, so a use case edited without regenerating the page
+    fails here (and in the Help Center CI lane, ``build_hunt_usecases.py --check``)."""
+    gen = _generator()
+    committed = (REPO / "docs" / "analyst" / "hunt-use-cases.md").read_text(encoding="utf-8")
+    assert committed == gen.render(gen.load(REPO)), (
+        "docs/analyst/hunt-use-cases.md is stale: run python3 scripts/build_hunt_usecases.py")
+    assert gen.main(["--check"]) == 0
+
+
 def test_the_generated_page_names_every_trap_and_prompt() -> None:
     gen = _generator()
     page = gen.render(gen.load(REPO))
