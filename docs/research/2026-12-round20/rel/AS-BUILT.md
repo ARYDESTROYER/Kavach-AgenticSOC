@@ -296,3 +296,5 @@ On a seeded Demo with the marker set to the Round 19 update: the welcome shows "
 you last looked" with the four featured Round 20 highlights, each with its figure (light and dark
 by theme); Open goes to Chat, Case Manager and Hunts; the Health highlight has no Open; the
 Communication page lists the update first as "Not yet released".
+The check was run again after the final run of the pipeline: each of the four featured
+highlights shows its retaken figure in light and in dark, and every figure loads.
