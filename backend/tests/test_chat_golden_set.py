@@ -63,6 +63,24 @@ def _roomy_reads(prefs: Any) -> Any:
     return prefs.caps.model_copy(update={"max_log_reads_per_minute_per_source": 6_000})
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _limiter_as_found() -> Iterator[None]:
+    """The process read limiter put back as this module found it once its apps have shut down.
+
+    Each app of the module points the process limiter at its own settings (``AppState`` calls
+    ``source_read_limiter.configure``), which carry the roomy rate of :func:`_roomy_reads`. Set
+    up before the module's apps and torn down after them, this restores the rate, floor, clock
+    and sleep the limiter had, so a later module that reads a source without starting an app of
+    its own is metered as it would have been without this module."""
+    from app.engine import source_read_limiter
+
+    limiter = source_read_limiter.LIMITER
+    saved = (limiter._rate, limiter._floor, limiter._clock, limiter._sleep)
+    yield
+    rate, floor, clock, sleep = saved
+    source_read_limiter.configure(rate, floor, clock=clock, sleep=sleep)
+
+
 def _in_active_scope(case: Any) -> bool:
     """Open and not open Event activity (the engine's own ``is_event_activity``): the Case
     Manager Active scope, which chat's open filter (``status_group`` active), its open list
