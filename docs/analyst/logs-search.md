@@ -37,7 +37,9 @@ The page reads, from the top:
   events that have this field** and how the counts were taken. **Hide empty fields** is on
   by default.
 - **Events over time**: one bar per interval (at most 120 bars), split by **Level**,
-  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a
+  **Kind** (Events, Alerts and Undeclared, the same kinds as the Kind column, so a record
+  whose feed or source declares no role is counted as Undeclared, never as an event) or
+  **Source**. Hover or focus a bar for its counts. Click a
   bar to read that interval, or drag across bars to read the span; **Back to** returns to
   the window you came from. From the keyboard the chart is one stop: Left and Right move
   between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape

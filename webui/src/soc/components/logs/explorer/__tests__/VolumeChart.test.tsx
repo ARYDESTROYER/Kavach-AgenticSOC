@@ -67,7 +67,9 @@ describe('VolumeChart', () => {
 
   it('switches the split, says when there is nothing and offers Try again on an error', () => {
     const { onSplit } = show();
-    fireEvent.click(screen.getByRole('radio', { name: 'Role' }));
+    // Round 20 review CX-6: the split is labelled Kind, like the Kind column; the wire value stays role.
+    expect(screen.queryByRole('radio', { name: 'Role' })).toBeNull();
+    fireEvent.click(screen.getByRole('radio', { name: 'Kind' }));
     expect(onSplit).toHaveBeenCalledWith('role');
     render(<VolumeChart result={{ ...RESULT, buckets: [{ start_ms: 0, counts: {} }] }} phase="ready" split="level" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />);
     expect(screen.getByText('No events in this range')).toBeInTheDocument();
@@ -80,6 +82,27 @@ describe('VolumeChart', () => {
     expect(intervalWords('1h')).toBe('one-hour');
     expect(seriesColour('role', 'alerts', 0)).toBe('hsl(var(--chart-2))');
     expect(seriesColour('role', 'events', 0)).toBe('hsl(var(--chart-1))');
+    expect(seriesColour('role', 'undeclared', 2)).toBe('hsl(var(--chart-8))');
+  });
+
+  it('draws the Kind split with an Undeclared series and explains it by kind (review CX-6)', async () => {
+    const kinds: LogHistogramResult = {
+      ...RESULT,
+      series: [
+        { key: 'events', label: 'Events' },
+        { key: 'alerts', label: 'Alerts' },
+        { key: 'undeclared', label: 'Undeclared' },
+      ],
+      buckets: [0, 1].map((i) => ({ start_ms: i * 3_600_000, counts: { events: 0, alerts: i, undeclared: 3 } })),
+      total: { count: 7, relation: 'eq' },
+    };
+    show({ result: kinds, split: 'role' });
+    const legend = screen.getByRole('list', { name: 'Legend' });
+    expect(legend).toHaveTextContent('Undeclared6');
+    expect(legend).toHaveTextContent('Alerts1');
+    expect(screen.getByRole('radio', { name: 'Kind' })).toHaveAttribute('aria-checked', 'true');
+    fireEvent.click(screen.getByRole('button', { name: /Events over time/ }));
+    expect(await screen.findByText(/split by kind\./)).toBeInTheDocument();
   });
 
   it('prints no scale over the skeleton of a first load, nor over an empty answer (R16)', () => {

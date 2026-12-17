@@ -340,8 +340,10 @@ async def test_role_is_matched_per_row_on_a_push_ring() -> None:
     ids, _ = await _ring_ids([alerts], "@role:events")
     assert ids == []
     histogram = await run([plain], "", frm=FRM, to=TO, call=lambda req: lx.histogram(req, split="role", zone="UTC"))
-    split = {key: sum(b["counts"][key] for b in histogram["buckets"]) for key in ("alerts", "events")}
-    assert split == {"alerts": 2, "events": 1}
+    # Round 20 review CX-6: e3 declares no role, so the Kind split counts it as undeclared (its
+    # row's record_kind), not as an event; ``@role:events`` still matches it (a known limitation).
+    split = {key: sum(b["counts"][key] for b in histogram["buckets"]) for key in ("alerts", "events", "undeclared")}
+    assert split == {"alerts": 2, "events": 0, "undeclared": 1}
 
 
 async def test_the_python_match_note_names_only_the_rings_read() -> None:

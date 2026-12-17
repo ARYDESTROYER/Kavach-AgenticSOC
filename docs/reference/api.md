@@ -1108,7 +1108,7 @@ client, never sent to a model; see [Logs and search](../analyst/logs-search.md).
 | --- | --- |
 | `POST /parse` `{q}` | The parsed query, its normalised form and its issues with positions (`LogQueryParse`) |
 | `POST /search` | Rows (200 a page, at most 2,000 a query, at most 90 days), each source's status and a signed cursor (`LogExploreResult`); `since` serves Live |
-| `POST /histogram` | Zero-filled bars split by `level`, `role`, `source` or `matched_as` (`LogHistogramResult`) |
+| `POST /histogram` | Zero-filled bars split by `level`, `role` (the Console's Kind: series `events`, `alerts` and `undeclared`), `source` or `matched_as` (`LogHistogramResult`) |
 | `POST /fields` | Field presence, top values and distinct counts (`LogFieldsResult`) |
 | `GET /catalog` | The common fields and each source's own fields (`LogFieldCatalog`) |
 | `POST /values` | Values of one field for autocomplete (`LogValuesResult`) |

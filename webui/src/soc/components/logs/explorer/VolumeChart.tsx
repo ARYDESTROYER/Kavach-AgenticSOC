@@ -1,8 +1,10 @@
 /**
  * Round 19 (EVT SPEC 5.4): the volume chart. Hand-built SVG stacked bars (at most 120, the
- * server's zero-filled buckets), split by Level (default), Role or Source. Level colours
- * are the severity tokens with their glyphs in the legend; roles take `--chart-1` and
- * `--chart-2`; sources the categorical ramp (colour-vision safe). Hover or focus a bar for
+ * server's zero-filled buckets), split by Level (default), Kind or Source. Level colours
+ * are the severity tokens with their glyphs in the legend; kinds take `--chart-1` (events),
+ * `--chart-2` (alerts) and the grey `--chart-8` (undeclared: records whose feed declares no
+ * role, Round 20 review CX-6); sources the categorical ramp (colour-vision safe). The Kind
+ * split's wire value stays `role`. Hover or focus a bar for
  * its range and counts; click a bar to read that bucket; drag across bars to read the span
  * (the selection drawn with a 3:1 outline). Keyboard: the chart is one tab stop; Left and
  * Right move the focused bar, Enter reads it, Shift with Left or Right extends a
@@ -34,7 +36,7 @@ export function intervalWords(interval: string): string {
 
 const SPLIT_WORDS: Record<LogHistogramSplit, string> = {
   level: 'level',
-  role: 'role',
+  role: 'kind',
   source: 'source',
   matched_as: 'matched as',
 };
@@ -42,7 +44,10 @@ const SPLIT_WORDS: Record<LogHistogramSplit, string> = {
 /** The colour of a series. */
 export function seriesColour(split: LogHistogramSplit, key: string, index: number): string {
   if (split === 'level') return semanticColor(key, index);
-  if (split === 'role') return key === 'alerts' ? 'hsl(var(--chart-2))' : 'hsl(var(--chart-1))';
+  if (split === 'role') {
+    if (key === 'alerts') return 'hsl(var(--chart-2))';
+    return key === 'undeclared' ? 'hsl(var(--chart-8))' : 'hsl(var(--chart-1))';
+  }
   return categorical(index);
 }
 
@@ -197,7 +202,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
             onValueChange={onSplit}
             options={[
               { value: 'level', label: 'Level' },
-              { value: 'role', label: 'Role' },
+              { value: 'role', label: 'Kind' },
               { value: 'source', label: 'Source' },
             ]}
           />
