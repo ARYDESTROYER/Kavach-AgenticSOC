@@ -5989,7 +5989,12 @@ def _plan_new_since(view: PromptView, ask: Ask, done: int) -> list[Call]:
     if done != (1 if anchored else 0):
         return []
     window = _since_window(view, ask)
-    calls = [Call("search_cases", {"window": window, "sort_field": "risk_score", "limit": 10})]
+    calls = [Call("search_cases", {"window": window, "sort_field": "risk_score", "limit": 10}),
+             # The open ones among them in the Case Manager's Active scope (Round 19): open
+             # Event activity is open work for nobody until someone picks it up, so it is never
+             # listed as needing attention first, as the open cases to triage never list it.
+             Call("search_cases", {"window": window, "status_group": "active", "sort_field": "risk_score",
+                                   "limit": 3})]
     if anchored:
         calls.append(Call("case_stats", {"window": window, "group_by": ["severity"]}))
     return calls
@@ -13701,21 +13706,31 @@ def _since_phrase(ask: Ask, start: str | None) -> str:
 
 
 def _final_new_since(view: PromptView, ask: Ask) -> Final | None:
-    cases = view.ok("search_cases")
+    cases = view.ok("search_cases", where=lambda r: r.input.get("status_group") != "active")
+    active = view.ok("search_cases", where=lambda r: r.input.get("status_group") == "active")
     stats = view.ok("case_stats", where=lambda r: not _is_clock(r))
     if cases is None and stats is None:
         return None
     start = _since_start(ask.slot("since"), _clock_today(view))
     when = _since_phrase(ask, start) if start else "in the last 7 days"
     count = cases.obs.get("count") if cases else _dig(stats.obs, "totals", "count")
+    # Open work is the Active scope: the open filter's exact count leaves open Event activity out
+    # (Round 19), and the open cases it leaves out are said apart, never counted as open work.
+    every_open = _num(cases.obs.get("open")) if cases else None
+    open_now = _num(active.obs.get("count")) if active else every_open
+    waiting = 0
+    if active is not None and every_open is not None and open_now is not None and every_open > open_now \
+            and active.obs.get("exact") is not False and cases.obs.get("exact") is not False:
+        waiting = int(every_open - open_now)
     body: list[str] = []
     if not _num(count):
         body.append(f"No case opened {when}.")
     else:
         lead = f"**{_plural(count, 'case')}** opened {when}"
-        open_now = _num(cases.obs.get("open")) if cases else None
         if open_now is not None:
             lead += f"; {_count(open_now)} of them {'is' if open_now == 1 else 'are'} still open"
+            if waiting:
+                lead += f", and {_count(waiting)} more {'waits' if waiting == 1 else 'wait'} in Event activity"
         body.append(lead + ".")
     if not start:
         body.append(f"The suggestion's time ({display_text(ask.slot('since'), 40)}) could not be dated, so this "
@@ -13729,10 +13744,16 @@ def _final_new_since(view: PromptView, ask: Ask) -> Final | None:
         if parts:
             body.append("By severity: " + _join(parts) + ".")
     rows = [c for c in (cases.obs.get("cases") if cases else None) or [] if isinstance(c, Mapping)]
-    still_open = [c for c in rows if str(c.get("status") or "") not in _TERMINAL_STATUSES]
+    if active is not None:
+        still_open = [c for c in active.obs.get("cases") or [] if isinstance(c, Mapping)]
+    else:
+        still_open = [c for c in rows if str(c.get("status") or "") not in _TERMINAL_STATUSES]
     if still_open:
         body.append("Needs attention first, highest risk among those still open:")
         body.extend(f"- {_case_line(c)}" for c in still_open[:3])
+    elif waiting:
+        body.append("None of them needs a person now: the open ones wait in Event activity until someone "
+                    "picks one up.")
     elif rows:
         # Cases that share the highest risk are all listed, never one of them alone (PB5).
         tied = _risk_ties(rows, rows[0])
