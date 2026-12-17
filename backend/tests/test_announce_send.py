@@ -334,6 +334,50 @@ async def test_a_demo_simulator_entity_read_never_records_a_bare_json_window() -
         assert (row.get("tool_input") or {}).get("entity", {}).get("value") == "dsingh"
 
 
+async def test_a_cited_demo_simulator_read_stores_a_ring_evidence_query() -> None:
+    """Review DEMO-8 (leftover N1): a finding that cites a Demo simulator read stores the ring
+    text as its query (language ``ring``), as the read's pre-send row and the read list say,
+    never the structured query's JSON window, which leaves out the entity matched in Python."""
+    from app.agents.investigator_logs import (
+        RING_QUERY_TEXT,
+        LogAccessOptions,
+        build_log_access_run,
+        demo_log_tool_context_factory,
+    )
+    from app.constants import EntityType, Verdict
+    from app.models import EvidenceItem, VerdictResult
+    from app.utils import now_utc, to_millis
+    from tests.investigator_logs_support import Audit, budget, cluster, member, prefs_for
+
+    sim = NativeDemoSource("splunk")
+    sim.prime(Preferences(), now_millis=to_millis(now_utc()), count=12)
+    user = next(ev.user for ev in sim._recent if ev.user)
+    prefs = prefs_for([], cap=12)
+    opts = LogAccessOptions(cap=12, max_window=prefs.investigator_logs.max_window, opening="off",
+                            sources=prefs.investigator_logs.sources, surface="investigate",
+                            read_class="investigation")
+    the = cluster([member("m1", user=user, source_id=sim.connector_id, index="splunk")],
+                  entity=(EntityType.USER, user), source_id=sim.connector_id, group_by=EntityType.USER)
+    run = await build_log_access_run(demo_log_tool_context_factory(_DemoStack(sim)), the, prefs,
+                                     case_id="case-1", audit=Audit(), options=opts, budget=budget())
+    out = await run.run_log_tool("search_logs", {"entity": user, "entity_kind": "user", "size": 5})
+    assert out.ok
+    ref = out.data["read"]
+    assert run.read_refs[ref].samples, "the read showed the model no sample"
+    verdict = VerdictResult(verdict=Verdict.TRUE_POSITIVE, confidence=0.8,
+                            evidence=[EvidenceItem(summary="seen", event_ids=[f"{ref}.1"]),
+                                      EvidenceItem(summary="read", event_ids=[ref])])
+    grounded = run.ground(verdict, the)
+    queries = [q for item in grounded.evidence for q in item.queries]
+    assert queries, "the cited simulator read stored no query"
+    for query in queries:
+        assert not query.query.lstrip().startswith("{"), query.query
+        assert (query.language, query.query) == ("ring", RING_QUERY_TEXT)
+        assert query.source_id == sim.connector_id
+    assert all(item.query is None for item in grounded.evidence)
+    assert out.query == RING_QUERY_TEXT
+
+
 async def test_a_demo_simulator_announces_a_ring_read_with_no_query() -> None:
     """Review DEMO-8: every Demo simulator read (a search, an entity match, an id read) is a
     memory read announced as ``ring``, so no caller records the structured query's JSON."""
