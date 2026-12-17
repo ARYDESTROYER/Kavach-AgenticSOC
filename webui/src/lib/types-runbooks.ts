@@ -1101,7 +1101,10 @@ export type RunbookErrorCode =
 // --------------------------------------------------------------------------- //
 /** `collecting` samples new cases; `complete` stopped sampling and waits for a decision (still "In trial"); `ended` is history. */
 export type RunbookTrialPhase = 'collecting' | 'complete' | 'ended';
-export type RunbookTrialEndReason = 'published' | 'stopped' | 'sent_back' | 'retired' | 'version_changed';
+/** Round 20 (LOGS): `mode_changed` ends the investigator log access comparison once investigations read all sources. */
+export type RunbookTrialEndReason = 'published' | 'stopped' | 'sent_back' | 'retired' | 'version_changed' | 'mode_changed';
+/** Round 20 (LOGS-D15): what a trial measures; `investigator_mode` is the investigator log access comparison. */
+export type RunbookTrialSubject = 'runbook' | 'investigator_mode';
 /** The one reading a trial shows, never a score. */
 export type RunbookTrialReading = 'trial_behind' | 'not_enough_evidence' | 'trial_ahead' | 'no_clear_difference';
 /** Round 19: how a trial started (`returned`: Move back to trial). */
@@ -1140,7 +1143,9 @@ export type RunbookTrialExclusion =
   | 'headroom'
   | 'reset'
   | 'trial_ended'
-  | 'demo_paused';
+  | 'demo_paused'
+  // Round 20 (LOGS): the comparison could not give the separate investigation the live run's guidance.
+  | 'guidance_unavailable';
 export type RunbookTrialIncumbentKind = 'none' | 'earlier_version' | 'other_runbook';
 
 /** Whether a version can start a trial, with the sentence shown before the click. */
@@ -1167,6 +1172,8 @@ export interface RunbookTrialSummary {
   min_days?: number | null;
   origin?: RunbookTrialOrigin;
   reading_at?: string | null;
+  /** Round 20 (LOGS-D15). Absent reads `runbook`. */
+  subject?: RunbookTrialSubject;
 }
 
 /** The settings snapshotted on a trial when it starts. `sample_rate` null is automatic. */
@@ -1369,6 +1376,8 @@ export interface RunbookTrialMetaView {
   restored_version?: number | null;
   /** The ended trial the withdrawn version was published from (the banner link). */
   published_from_trial?: string | null;
+  /** Round 20 (LOGS-D15). Absent reads `runbook`. */
+  subject?: RunbookTrialSubject;
 }
 
 /** `GET /api/runbooks/{id}/trial`. Every cost is null (and `cost_withheld` true) without `cost:view`. */

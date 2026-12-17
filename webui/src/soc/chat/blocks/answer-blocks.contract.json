@@ -1054,6 +1054,8 @@
     ],
     "severity_subjects": [
       "events",
+      "alerts",
+      "records",
       "cases"
     ],
     "limits": {

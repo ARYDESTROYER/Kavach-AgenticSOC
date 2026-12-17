@@ -110,6 +110,52 @@ async def test_the_role_split_requests_carry_the_index_list_in_the_query() -> No
     assert '"_index"' not in str([b["aggs"] for b in client.bodies if "aggs" in b])
 
 
+async def test_the_kind_split_counts_a_source_without_feeds_as_undeclared() -> None:
+    """Round 20 review CX-6 (R20-D4): an Elasticsearch source without feeds declares no role, so
+    the Kind split (wire value ``role``) puts its records under ``undeclared``, as each row's
+    ``record_kind`` reads, never under ``events``."""
+    client = Recording()
+    client.add_log("plain-1", doc(BASE_MS + 60_000), doc_id="p1")
+    client.add_log("plain-1", doc(BASE_MS + 120_000), doc_id="p2")
+    target = native_target("plain", client)
+    result = await run([target], frm=BASE_MS, to=BASE_MS + HOUR, call=lambda req: lx.histogram(
+        req, split="role", zone="UTC"))
+    assert [(s["key"], s["label"]) for s in result["series"]] == [
+        ("events", "Events"), ("alerts", "Alerts"), ("undeclared", "Undeclared")]
+    totals = {k: sum(b["counts"][k] for b in result["buckets"]) for k in ("alerts", "events", "undeclared")}
+    assert totals == {"alerts": 0, "events": 0, "undeclared": 2}
+    assert result["total"] == {"count": 2, "relation": "eq"}
+    rows = (await run([target], frm=BASE_MS, to=BASE_MS + HOUR, call=lambda req: lx.search(
+        req, sort="desc", size=5, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1},
+        signing_key=b"k")))["rows"]
+    assert {row["record_kind"] for row in rows} == {"undeclared"}
+
+
+async def test_the_kind_split_files_an_index_whose_feed_names_no_role_as_undeclared() -> None:
+    """Review CX-6: with feeds, an index whose feed entry names no role is undeclared, as its
+    rows' ``record_kind`` reads; an explicit events feed stays events; the split adds up to the
+    search's total."""
+    client = Recording()
+    client.add_log("mix-alerts-1", doc(BASE_MS + 60_000), doc_id="a1")
+    client.add_log("mix-events-1", doc(BASE_MS + 120_000), doc_id="e1")
+    client.add_log("mix-fw-1", doc(BASE_MS + 180_000), doc_id="f1")
+    client.add_log("mix-fw-1", doc(BASE_MS + 240_000), doc_id="f2")
+    target = native_target("mix", client, config={"index_patterns": [
+        {"id": "det", "pattern": "mix-alerts-*", "role": "alerts"},
+        {"id": "ev", "pattern": "mix-events-*", "role": "events"},
+        {"id": "fw", "pattern": "mix-fw-*"}]})
+    result = await run([target], frm=BASE_MS, to=BASE_MS + HOUR, call=lambda req: lx.histogram(
+        req, split="role", zone="UTC"))
+    totals = {k: sum(b["counts"][k] for b in result["buckets"]) for k in ("alerts", "events", "undeclared")}
+    assert totals == {"alerts": 1, "events": 1, "undeclared": 2}
+    search = await run([target], frm=BASE_MS, to=BASE_MS + HOUR, call=lambda req: lx.search(
+        req, sort="desc", size=10, columns=[], cursor=None, since_ms=None, cursor_base={"v": 1},
+        signing_key=b"k"))
+    kinds = sorted(row["record_kind"] for row in search["rows"])
+    assert kinds == ["alert", "event", "undeclared", "undeclared"]
+    assert result["total"]["count"] == search["total"]["count"] == 4
+
+
 async def test_the_matched_as_split_needs_one_entity_term() -> None:
     source = DemoElasticSource(1337)
     target = _demo_target(source)

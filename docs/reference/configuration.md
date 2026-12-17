@@ -556,6 +556,86 @@ malformed share reads 0.6), but a settings write with an out-of-range or malform
 refused with HTTP 422. Routing never changes the risk score or the close or escalate
 decision. See [Automation](../automation/index.md#event-routing).
 
+### Investigator log access
+
+`investigator_logs` decides how the automatic investigator reads your logs (Round 20), edited
+under **Settings → Advanced → Investigator log access**; the two log read caps sit in
+**Per-case caps** on the same page:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `investigator_logs.mode` | `v1` | `v1`, `v2` | `v1`: the original access, `es_query` on the case's own source over the last 24 hours. `v2`: every eligible log source, an opening read, a case window, a read cap and grounded citations. Off (`v1`) by default in 0.2.1 |
+| `investigator_logs.sources` | `all` | `all`, `origin` | v2 reads every log source you can browse (the case's own first), or only the case's own |
+| `investigator_logs.max_window` | `30d` | `24h`, `7d`, `30d` | No v2 read starts earlier than this before the case's last event |
+| `investigator_logs.opening_read` | `true` | `true`, `false` | Read the case's entity, host and user in code before the first step (at most half of the read cap) |
+| `investigator_logs.max_tool_calls` | 8 | 2 to 20 | v2 tool calls per investigation; the opening read counts one |
+| `investigator_logs.max_tokens` | 120,000 | at least 1,000 | v2 tokens per investigation, prompt and completion together (the original access uses `caps.max_tokens`) |
+| `investigator_logs.timeout_seconds` | 300 | at least 30 | v2 time per investigation, in seconds (an estimate: model latency decides it) |
+| `investigator_logs.enrich_counterparts` | `false` | `true`, `false` | Send up to 3 addresses read in logs per investigation to your enrichment providers |
+| `caps.max_log_reads_per_investigation` | 12 | 1 to 100 | Source reads one v2 investigation may make; one lookup on one source counts once |
+| `caps.max_log_reads_per_minute_per_source` | 120 | 10 to 6,000 | The read limiter's refill per source per minute, shared by chat, investigations, the daily event review and trial investigations in that order of priority; counted in each backend process |
+
+`investigator_logs.mode_version` is a migration marker the server keeps (a settings write
+never changes it). Stored values are repaired on load (a non-object block reads the defaults,
+a number out of range is clamped, a malformed value reads its default), but a settings write
+with an out-of-range or malformed value is refused with HTTP 422 naming the key, shown at its
+field in Settings. The two log read caps have a maximum because they protect your SIEM; the
+other per-case caps have none. Replay runs stay on `v1`. Nothing here changes the risk score
+or the close or escalate decision. See
+[Investigation](../analyst/investigation.md#what-the-investigator-reads).
+
+### Daily event review
+
+`hunting` holds the daily event review's plan (Round 20). It holds no on or off switch and no
+owner: those live with the review's schedule, and the review is off until a person turns it on
+(see [Daily event review](../analyst/daily-event-review.md)). The plan is edited only on
+**Triage → Workspace → Hunts → Schedule** (`PUT /api/hunts/schedule`); `PUT /api/settings`
+that changes it answers `409 hunting_moved`.
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `hunting.schedule.local_time` | `06:00` | `HH:MM`, from the ingestion delay after midnight to 23:59 | When the review runs, in its zone |
+| `hunting.schedule.timezone` | empty | empty or an IANA zone name | Empty uses the SLA policy's zone (UTC when it has none) |
+| `hunting.schedule.days` | all seven | a non-empty set of `mon` to `sun` | Weekdays of the run (the fire date); a skipped day is never reviewed later |
+| `hunting.schedule.catch_up_hours` | 12 | 0 to 23 | How late a run may still start after the backend was down, setup was unfinished, its owner could not be checked or a manual run was running |
+| `hunting.schedule.ingestion_delay_minutes` | 15 | 0 to 120 | The reviewed window ends no later than now minus this |
+| `hunting.sources` | empty | at most 8 source ids | The sources the review reads; turning it on needs at least one |
+| `hunting.max_reads_per_run` | 60 | 10 to 400 | Source reads one run may make (one method on one source counts once) |
+| `hunting.max_minutes_per_run` | 30 | 5 to 120 | The run's time limit |
+| `hunting.read_deadline_seconds` | 20 | 2 to 60 | One read's limit, its wait for the source's read limit included |
+| `hunting.max_manual_runs_per_day` | 2 | 0 to 10 | Run now per UTC day, for everyone together |
+| `hunting.sample_size` | 200 | 50 to 500 | Events the random review samples |
+| `hunting.history_days` | 14 | 3 to 30 | The history first-seen and rare values compare against |
+| `hunting.lead_caps.indicators`, `.first_seen`, `.rare`, `.random` | 4, 4, 3, 5 | 0 to 10 | The most leads each method keeps |
+| `hunting.lead_caps.library` | 2 | 0 to 5 | The most leads each library hunt keeps; all the caps together, the library's once per library slot, at most 40 |
+| `hunting.lead_floor_points` | 25 | 10 to 100 | The score a random review lead needs |
+| `hunting.slots.indicators`, `.first_seen`, `.rare`, `.random_review` | `true` | `true`, `false` | Methods 1 to 4 |
+| `hunting.slots.library` | 2 | 0 to 2 | Library hunts a run |
+| `hunting.slots.lead_triage` | `false` | `true`, `false` | Lead triage by the investigator, off by default |
+| `hunting.lead_triage_top_k` | 3 | 1 to 5 | Leads the investigator reads |
+| `hunting.watchlist` | empty | at most 200 entries `{kind, value, note}` | Values swept every day: `ip` (an address or range), `user`, `host`, `domain`, `hash` or `url`; a note of at most 200 characters |
+| `hunting.spend.per_run_usd` | 0.50 | 0 to 5 | Lead triage spend per run |
+| `hunting.spend.daily_usd` | 1.00 | 0 to 20 | Lead triage spend per budget day |
+| `hunting.spend.budget_headroom` | 0.8 | 0.10 to 0.90 | No lead triage call once the day's AI spend would reach this share of the daily budget, or the 30-day spend this share of the monthly budget |
+| `hunting.suppression_default_days` | 30 | 1 to 180 | Mark benign's default length |
+| `hunting.plan_revision` | 0 | 0 or more | Bumped by every save; a save sends the revision it read |
+| `notifications.triggers.on_daily_review` | `false` | `true`, `false` | Send each scheduled review's one-line notice and report link to every enabled notification channel (the switch **Daily event review finished** under **Settings → Integrations → Alerting & notifications**) |
+
+Stored values are repaired on load: a malformed value reads its default, a number out of range
+is clamped, an unknown zone reads empty, a time earlier than the ingestion delay after midnight
+moves to it, an empty day set reads all seven, a watchlist entry that is not valid for its kind
+is dropped, lead caps adding up to more than 40 are scaled down, and a source that no longer
+exists is dropped from `hunting.sources` (deleting a source, or a sources reset, drops it at
+once, not only on the next load). Nothing in `hunting` can make the stored settings fail to
+load. With `hunting.schedule.timezone` empty, a change of `sla.timezone` moves the review too;
+made while the review is on, it writes a `hunt.schedule_changed` audit row naming any hours it
+leaves unreviewed, and the Schedule tab warns about them. A write through the Schedule tab with
+an out-of-range or malformed value is refused with `422 hunt_schedule_invalid` naming the field
+("06:75 is not a time of day", "The lead limits add up to 44; the most is 40.").
+
+The read limiter's `caps.max_log_reads_per_minute_per_source` (above) is shared: the review reads
+at the lowest priority, at most a fifth of each source's refill.
+
 ### Discounted alert inference
 
 Fresh preferences use the bundled OpenAI model ID `gpt-5.6-luna` for all six completion roles

@@ -69,6 +69,33 @@
             },
             "query": {
               "type": "keyword"
+            },
+            "event_refs": {
+              "type": "object",
+              "properties": {
+                "source_id": {
+                  "type": "keyword"
+                },
+                "index": {
+                  "type": "keyword"
+                },
+                "id": {
+                  "type": "keyword"
+                },
+                "cited": {
+                  "type": "keyword"
+                },
+                "read_ref": {
+                  "type": "keyword"
+                }
+              }
+            },
+            "read_refs": {
+              "type": "keyword"
+            },
+            "queries": {
+              "type": "object",
+              "enabled": false
             }
           }
         },

@@ -49,7 +49,7 @@ _ARTIFACT_ID = re.compile(r"^[0-9a-f]{32}$")
 #: handling, so an export that loses its authority while queued (Demo Mode turned on,
 #: a grant removed, the fresh sign-in expired) still closes its request with an
 #: outcome row (Round 14 SPEC §4.5.6).
-_HANDLER_FIRST_CHECKPOINT_KINDS = frozenset({JobKind.AUDIT_EXPORT})
+_HANDLER_FIRST_CHECKPOINT_KINDS = frozenset({JobKind.AUDIT_EXPORT, JobKind.HUNT_RUN})
 #: The item failure of a reinvestigation whose run failed (Round 16 B14): fixed text,
 #: so the job detail never repeats an exception's text.
 _REINVESTIGATE_FAILED = (
@@ -196,6 +196,10 @@ def job_url(job: Job) -> str:
     if kind == JobKind.REPLAY_EXPERIMENT:
         # No dedicated Console surface; the unified Jobs page owns it.
         return "#/batchjobs"
+    if kind == JobKind.HUNT_RUN:
+        # Round 20 (HUNT SPEC 4.9.2): the run's report on the Hunts page.
+        run_id = str(job.params.get("run_id") or "")
+        return f"#/hunts?run={quote(run_id, safe='')}" if run_id else "#/hunts"
     if kind == JobKind.AUDIT_EXPORT:
         # The audit log in the view the file holds (SPEC §4.5.8).
         scope = str(job.params.get("scope") or "")
@@ -240,6 +244,11 @@ def _summary(job: Job) -> str:
     result_counts = job.result.counts if job.result is not None else {}
     if job.kind == JobKind.AUDIT_EXPORT:
         return _audit_export_summary(job)
+    if job.kind == JobKind.HUNT_RUN:
+        leads = int(result_counts.get("leads", 0) or 0)
+        if job.status in TERMINAL_STATUSES:
+            return f"Daily event review of {job.params.get('reviewed_date')}: {leads} {'lead' if leads == 1 else 'leads'}"
+        return f"Daily event review of {job.params.get('reviewed_date')} running"
     succeeded = int(
         result_counts.get(
             "succeeded",
@@ -462,6 +471,7 @@ class JobRunner:
                 JobKind.STORAGE_LIFECYCLE_APPLY: self._storage_apply,
                 JobKind.REPLAY_EXPERIMENT: self._replay_experiment,
                 JobKind.AUDIT_EXPORT: self._audit_log_export,
+                JobKind.HUNT_RUN: self._hunt_run,
             }[job.kind]
             await handler(job, token)
         except JobCancelled:
@@ -737,6 +747,14 @@ class JobRunner:
             status,
             result=JobResult(kind=result_kind, counts=counts),
         )
+
+    async def _hunt_run(self, job: Job, token: str) -> None:
+        """Round 20 (HUNT SPEC 5.2, HUNT-D43): one run of the daily event review. The
+        handler keeps the item journal (one item per method and ``finalize``) and finishes
+        the job itself with the report's state, so the Jobs page and the Hunts page agree."""
+        from .hunt_run import run_job
+
+        await run_job(self, job, token)
 
     async def _case_reinvestigate(self, job: Job, token: str) -> None:
         """Reinvestigate each case (forced). An item fails when the case cannot be
@@ -2187,6 +2205,19 @@ class JobRunner:
                 else "no-auth"
             ),
         )
+        if should_emit and job.kind == JobKind.HUNT_RUN:
+            # Round 20 (HUNT SPEC 4.9.2): a daily event review sends its own notice (the
+            # ``hunt_report`` category), so no generic "Background job" row is upserted for
+            # it; the ``jobs`` frame is still published and the projection marked synced.
+            from ..realtime import get_event_bus
+
+            get_event_bus().publish(
+                "jobs", "job", projection.model_dump(mode="json"),
+                audience=[job.actor] if job.actor else None, retain=False,
+            )
+            await self.store.set_inbox_synced(job.job_id, True)
+            self._last_emit[job.job_id] = (now, pct)
+            return
         if should_emit:
             await self.store.set_inbox_synced(job.job_id, False)
             try:

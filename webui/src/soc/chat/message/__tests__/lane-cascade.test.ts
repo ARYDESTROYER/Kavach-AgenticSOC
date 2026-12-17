@@ -1,14 +1,18 @@
 /**
- * The block column's caps as the browser applies them (BLOCKS amendment 32, chat-revamp
- * A66, SPEC-chat T7): a model-written `markdown` block keeps the 38rem prose measure and
- * a `callout` the 42rem reading column, with no hang, although both are marked compact;
- * a compact framed card is 42rem of text plus its hang.
+ * The block column's placement as the browser applies it (Round 20 CHATUI D2, D3, D6;
+ * it replaces the Round 13 hang of BLOCKS amendment 32, chat-revamp A66, SPEC-chat T7):
+ * every block that is not WIDE, and the shared scope line, is the column's width on the
+ * column's start edge; a model-written `markdown` block is prose, at the prose measure
+ * from the same edge; a WIDE block takes the whole data lane where the lane is at least
+ * the column plus 8rem, else the column like any other block. No block hangs. Without a
+ * host (the Case Manager embed, D20) the fallbacks keep today's geometry.
  *
- * jsdom does not run the cascade (no specificity order, no container queries), so this
+ * jsdom does not run the cascade (no specificity order, no custom properties), so this
  * compiles the column's real class strings with the app's own Tailwind config and
- * resolves the winning `max-width` and `margin-left` for each child by hand: matching
- * rules, `@container (min-width)` against a conversation width, then specificity and
- * source order. A class string that reads right but loses the cascade fails here.
+ * resolves the winning `max-width` and `margin-inline-start` for each child by hand:
+ * matching rules, then specificity and source order, then the host's variables
+ * (`laneVars`) with their fallbacks. A class string that reads right but loses the
+ * cascade fails here.
  */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,7 +21,7 @@ import postcss, { type AtRule, type Rule } from 'postcss';
 import tailwindcss from 'tailwindcss';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { BLOCK_HANG, BLOCK_PROSE_CAP, CARD_HANG_PX, PROSE_PX, READING_PX, WIDE_COL } from '../lane';
+import { BLOCK_PLACEMENT, COLUMN_PX, EMBED_COLUMN_PX, PROSE_PX, WIDE_COL, lanePx, laneVars } from '../lane';
 
 const WEBUI_ROOT = path.resolve(__dirname, '../../../../..');
 const REM = 16;
@@ -55,7 +59,9 @@ beforeAll(async () => {
       minWidthPx = Number(match[1]) * REM;
     }
     rule.walkDecls((decl) => {
-      for (const selector of rule.selectors) {
+      // jsdom's selector engine does not read the hex escape Tailwind writes for a comma
+      // inside a class name (`\2c `); the plain escape means the same.
+      for (const selector of rule.selectors.map((sel) => sel.replace(/\\2c /g, '\\,'))) {
         out.push({ prop: decl.prop, value: decl.value, selector, minWidthPx, order: out.length });
       }
     });
@@ -124,13 +130,26 @@ function compare(a: [number, number, number], b: [number, number, number]): numb
   return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
 }
 
-/** A length as Tailwind writes it here (`38rem`, `calc(42rem + 1.5rem + 2px)`, `calc(calc(…) * -1)`), in px. */
-function px(value: string): number {
+/** Substitute `var(--name, fallback)` from the host's variables (innermost first). */
+function resolveVars(value: string, vars: Record<string, string>): string {
+  let out = value;
+  for (let guard = 0; guard < 20 && out.includes('var('); guard += 1) {
+    out = out.replace(/var\((--[\w-]+)(?:,([^()]*(?:\([^()]*\))?[^()]*))?\)/, (_, name: string, fallback?: string) =>
+      vars[name] ?? (fallback ?? '').trim(),
+    );
+  }
+  return out;
+}
+
+/** A length (rem, px, %, calc, max) in px, with `100%` the data lane's width. */
+function px(value: string, lane: number): number {
   const expr = value
     .replace(/calc\(/g, '(')
+    .replace(/max\(/g, 'Math.max(')
     .replace(/([\d.]+)rem/g, (_, n: string) => String(Number(n) * REM))
-    .replace(/([\d.]+)px/g, '$1');
-  if (!/^[\d.\s()+*-]+$/.test(expr)) throw new Error(`unhandled length ${value}`);
+    .replace(/([\d.]+)px/g, '$1')
+    .replace(/([\d.]+)%/g, (_, n: string) => String((Number(n) / 100) * lane));
+  if (!/^(Math\.max|[\d.\s()+*/,-])+$/.test(expr)) throw new Error(`unhandled length ${value}`);
   return Function(`"use strict"; return (${expr});`)() as number;
 }
 
@@ -159,18 +178,18 @@ function column(): { root: HTMLElement; blocks: Record<string, HTMLElement> } {
     // The motionless placeholders while the blocks chunk loads (Message.tsx).
     prosePlaceholder: make('prosePlaceholder', { 'data-block-type': 'markdown', 'data-block-width': 'compact' }),
     framedPlaceholder: make('framedPlaceholder', { 'data-block-type': 'placeholder', 'data-block-width': 'compact' }),
+    widePlaceholder: make('widePlaceholder', { 'data-block-type': 'placeholder', 'data-block-width': 'wide' }),
   };
   document.body.appendChild(root);
   return { root, blocks };
 }
 
-/** The winning value of a property for an element at a conversation (container) width, or null. */
-function computed(el: HTMLElement, prop: string, conversationPx: number): number | null {
+/** The winning value of a property for an element, resolved against the host's variables, in px. */
+function computed(el: HTMLElement, prop: string, vars: Record<string, string>, lane: number): number | null {
   let best: Declared | null = null;
   let bestSpec: [number, number, number] = [0, 0, 0];
   for (const decl of declared) {
     if (decl.prop !== prop) continue;
-    if (decl.minWidthPx !== null && conversationPx < decl.minWidthPx) continue;
     if (!el.matches(decl.selector)) continue;
     const spec = specificity(decl.selector);
     if (!best || compare(spec, bestSpec) > 0 || (compare(spec, bestSpec) === 0 && decl.order > best.order)) {
@@ -178,43 +197,70 @@ function computed(el: HTMLElement, prop: string, conversationPx: number): number
       bestSpec = spec;
     }
   }
-  return best ? px(best.value) : null;
+  return best ? px(resolveVars(best.value, vars), lane) : null;
 }
 
-describe('the block column caps as the cascade resolves them (BLOCKS 32, A66, T7)', () => {
-  it('compiles every cap and the hang the column carries', () => {
-    expect(WIDE_COL).toContain(BLOCK_PROSE_CAP);
-    expect(WIDE_COL).toContain(BLOCK_HANG);
+/** The box a block takes: [start, end] from the data lane's start edge. */
+function box(el: HTMLElement, vars: Record<string, string>, lane: number): [number, number] {
+  const start = computed(el, 'margin-inline-start', vars, lane) ?? 0;
+  const max = computed(el, 'max-width', vars, lane) ?? lane;
+  return [start, start + Math.min(max, lane - start)];
+}
+
+describe('the block column places every block on the one column (Round 20 D2, D3, D6)', () => {
+  it('compiles every placement rule the column carries, and no hang', () => {
+    expect(WIDE_COL).toContain(BLOCK_PLACEMENT);
     const { root } = column();
-    // Each class string produced a rule that reaches a child (none was dropped by Tailwind).
-    expect(declared.filter((d) => d.prop === 'max-width').length).toBe(BLOCK_PROSE_CAP.split(' ').length);
-    expect(declared.some((d) => d.prop === 'margin-left' && d.minWidthPx === 40 * REM)).toBe(true);
-    expect(root.querySelectorAll(':scope > * > *').length).toBe(7);
-    expect(specificity('.a>*>*[x]:not([y]):not([z])')).toEqual([0, 4, 0]);
+    // Each class string produced a rule (none was dropped by Tailwind).
+    const placed = declared.filter((d) => d.prop === 'max-width' || d.prop === 'margin-inline-start');
+    expect(placed.length).toBe(BLOCK_PLACEMENT.split(' ').length);
+    expect(declared.some((d) => d.prop === 'margin-left')).toBe(false);
+    expect(root.querySelectorAll(':scope > * > *').length).toBe(8);
+    expect(specificity('.a>*>*[x][y]')).toEqual([0, 3, 0]);
     expect(specificity('.a>*>*[x]')).toEqual([0, 2, 0]);
   });
 
-  for (const conversation of [1440, 1920, 600, 390]) {
-    it(`keeps prose at its own measure with no hang in a ${conversation}px conversation`, () => {
+  // The Workspace (Full width) at its reference conversations: 1,111 px (1440, navigation
+  // collapsed: the lane breaks out), 935 px (1440, navigation open: it does not), 1,807 px
+  // (1920 with the strip) and 390 px (a phone).
+  for (const conversation of [1111, 935, 1807, 390]) {
+    it(`shares the column's edges in a ${conversation}px conversation, a wide block breaking out only from the column plus 8rem`, () => {
+      const vars = laneVars('full', conversation);
+      const lane = lanePx(conversation, 'full');
+      const col = Math.min(COLUMN_PX, lane);
+      const start = Math.max(0, (lane - COLUMN_PX) / 2);
       const { blocks } = column();
-      expect(computed(blocks.markdown, 'max-width', conversation)).toBe(PROSE_PX);
-      expect(computed(blocks.callout, 'max-width', conversation)).toBe(READING_PX);
-      expect(computed(blocks.scope, 'max-width', conversation)).toBe(READING_PX);
-      expect(computed(blocks.prosePlaceholder, 'max-width', conversation)).toBe(PROSE_PX);
-      for (const bare of [blocks.markdown, blocks.callout, blocks.scope, blocks.prosePlaceholder]) {
-        expect(computed(bare, 'margin-left', conversation) ?? 0).toBe(0);
+      // Every block that does not break out starts and ends on the column's edges.
+      for (const card of [blocks.callout, blocks.table, blocks.scope, blocks.framedPlaceholder]) {
+        expect(box(card, vars, lane)).toEqual([start, start + col]);
       }
-    });
-
-    it(`gives a compact card 42rem of text and a wide card the lane in a ${conversation}px conversation`, () => {
-      const { blocks } = column();
-      const hangs = conversation >= 40 * REM;
-      for (const card of [blocks.table, blocks.framedPlaceholder]) {
-        expect(computed(card, 'max-width', conversation)).toBe(hangs ? READING_PX + 2 * CARD_HANG_PX : READING_PX);
-        expect(computed(card, 'margin-left', conversation) ?? 0).toBe(hangs ? -CARD_HANG_PX : 0);
+      // Prose starts on the column's edge, at the 40rem prose measure.
+      for (const prose of [blocks.markdown, blocks.prosePlaceholder]) {
+        expect(box(prose, vars, lane)).toEqual([start, start + Math.min(PROSE_PX, col)]);
       }
-      expect(computed(blocks.chart, 'max-width', conversation)).toBeNull();
-      expect(computed(blocks.chart, 'margin-left', conversation) ?? 0).toBe(hangs ? -CARD_HANG_PX : 0);
+      // A wide block: the whole data lane from a lane of the column plus 8rem, else the column.
+      const breaks = lane >= COLUMN_PX + 128;
+      for (const wide of [blocks.chart, blocks.widePlaceholder]) {
+        expect(box(wide, vars, lane)).toEqual(breaks ? [0, lane] : [start, start + col]);
+      }
     });
   }
+
+  it('keeps Comfortable\'s data in the column at any width (D3)', () => {
+    const vars = laneVars('comfortable', 1807);
+    const lane = lanePx(1807, 'comfortable');
+    expect(lane).toBe(COLUMN_PX);
+    const { blocks } = column();
+    expect(box(blocks.chart, vars, lane)).toEqual([0, COLUMN_PX]);
+    expect(box(blocks.table, vars, lane)).toEqual([0, COLUMN_PX]);
+  });
+
+  it('keeps the Case Manager embed\'s geometry without a host (D20): 42rem on the start edge, wide blocks the lane', () => {
+    const lane = 900;
+    const { blocks } = column();
+    expect(box(blocks.table, {}, lane)).toEqual([0, EMBED_COLUMN_PX]);
+    expect(box(blocks.scope, {}, lane)).toEqual([0, EMBED_COLUMN_PX]);
+    expect(box(blocks.chart, {}, lane)).toEqual([0, lane]);
+    expect(box(blocks.markdown, {}, lane)).toEqual([0, 38 * REM]);
+  });
 });

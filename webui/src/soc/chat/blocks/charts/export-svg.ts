@@ -16,7 +16,7 @@
  * the image is what the analyst was looking at — and the image SAYS how it differs from
  * the server's answer, because on a slide or a ticket the Group by control, the zoom bar
  * and the struck-through legend entry are not there to say it: "grouped by month" joins
- * the subtitle, a zoom reads "Zoomed to <first> – <last> (n of N points)", and a hidden
+ * the subtitle, a zoom reads "Zoomed to <first> to <last> (n of N points)", and a hidden
  * series stays in the legend marked "(hidden)" with "Showing 1 of 2 series" (and, for a
  * stack, that each stack totals the shown series only). Every string is XML-escaped; no
  * block string ever becomes an attribute other than escaped text content (G2).
@@ -511,12 +511,12 @@ function funnel(block: ChartBlock, ctx: Ctx, styles: SeriesStyle[]): { svg: stri
 
 /**
  * What the image must say about the view it shows (pure; exported for tests): a zoom
- * ("Zoomed to Jul 2026 – Oct 2026 (4 of 12 points)") and hidden series ("Showing 1 of 2
+ * ("Zoomed to Jul 2026 to Oct 2026 (4 of 12 points)") and hidden series ("Showing 1 of 2
  * series", and for a stack that each stack totals the shown series only).
  */
 export function viewNotes(block: ChartBlock, visible: readonly number[], zoom: ChartZoomView | null): string[] {
   const notes: string[] = [];
-  if (zoom) notes.push(`Zoomed to ${zoom.first} – ${zoom.last} (${zoom.shown} of ${zoom.total} points)`);
+  if (zoom) notes.push(`Zoomed to ${zoom.first} to ${zoom.last} (${zoom.shown} of ${zoom.total} points)`);
   const total = block.series.length;
   if (block.kind !== 'donut' && total >= 2 && visible.length < total) {
     notes.push(`Showing ${visible.length} of ${total} series${block.kind === 'stacked_bar' ? ', so each stack totals the shown series only' : ''}`);

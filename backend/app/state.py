@@ -26,6 +26,7 @@ from .agents.standup import StandupService
 from .audit.audit_log import AuditLogger
 from .cache import Cache
 from .config import EnrichmentConfig, Preferences, Secrets
+from .engine import runtime_health
 from .engine.ingest import IngestService
 from .engine.mutation_gate import MutationAdmissionGate
 from .engine.release_discovery import ReleaseDiscoveryService
@@ -72,6 +73,13 @@ class _ChatTurnAwareMutationGate(MutationAdmissionGate):
             await self._on_close()
         except Exception as exc:  # noqa: BLE001 -- the drain still bounds the reset
             logger.warning("cancelling chat turns on reset failed (%s)", type(exc).__name__)
+
+
+def _limiter_health(source_id: str) -> dict:
+    """Round 20 (LOGS SPEC 4.4): one source's read limiter health entry (process-local)."""
+    from .engine.source_read_limiter import LIMITER
+
+    return LIMITER.health_entry(source_id)
 
 
 class AppState:
@@ -167,6 +175,8 @@ class AppState:
                 "campaign_correlation",
                 "baseline_producer",
                 "batch_jobs",
+                # Round 20 (HUNT SPEC 4.9.3): the daily event review's schedule loop.
+                "daily_event_review",
             )
         }
         # The single, long-lived streaming baseline model behind the EVENT-feed detection
@@ -657,6 +667,14 @@ class AppState:
         return self._kv
 
     @property
+    def hunt_store(self):
+        """Round 20 (HUNT SPEC 4.8): the daily event review's ``hunts`` documents, always
+        over the REAL KV (the review never runs on the Demo stack)."""
+        from .stores.hunts import hunt_store_for
+
+        return hunt_store_for(self._kv)
+
+    @property
     def oidc_state(self):
         """The single-use OIDC ``state``-token store (Round 5 / Coupling-F) — the
         public seam the SSO routes use to stash/consume the Authorization-Code state
@@ -853,9 +871,35 @@ class AppState:
                 lookup=self._trial_lookup,
                 demo=False,
                 recipient_access=self._trial_recipient_access,
+                log_tool_context=self.tenant_log_tool_context,
+                # Round 20 (LOGS SPEC 5.9): the live settings (the mode comparison's end) and
+                # its notice recipient check.
+                prefs=lambda: self.prefs,
+                mode_recipient_access=self._mode_trial_recipient_access,
             ))
             self._real_trial_shadows = service
         return service
+
+    async def _mode_trial_recipient_access(self, username: str) -> str:
+        """Round 20 (LOGS SPEC 5.9): what ``username`` could read of the investigator log access
+        comparison now, for its Inbox notices: the checks of ``GET
+        /api/investigator-logs/comparison`` (``settings:read`` and ``cases:read``, then
+        row-level data scope), in that order, as :meth:`_trial_recipient_access` reads them.
+        Answers ``reads``, ``no_access`` or ``scoped``; raises when the account or its grants
+        cannot be read (the notice then waits for the next read)."""
+        from .api.deps import access_view_for
+        from .api.routes import _object_scoped_for
+
+        auth = self.auth
+        if not auth.is_enabled:
+            return "reads"
+        user = auth.principal(username)
+        if user is None:
+            return "no_access"
+        view = await access_view_for(self, user)
+        if not (view.allows("settings", "read") and view.allows("cases", "read")):
+            return "no_access"
+        return "scoped" if _object_scoped_for(self, user) else "reads"
 
     async def _trial_recipient_access(self, username: str, has_public_version: bool) -> str:
         """What ``username`` could read of a runbook trial now, for the trial's Inbox
@@ -968,6 +1012,8 @@ class AppState:
             lookup=None,
             demo=True,
             recipient_access=self._trial_recipient_access,
+            # Round 20 (LOGS-D24): the Demo stack's own factory (its sources only).
+            log_tool_context=getattr(demo_stack, "log_tool_context", None),
         ))
 
     def _demo_library_view(self, demo_stack):
@@ -1504,6 +1550,40 @@ class AppState:
             return None
         return ReportStore(kv)
 
+    @property
+    def source_read_limiter(self):
+        """Round 20 (LOGS SPEC 4.4): the process's per-source read limiter
+        (``engine.source_read_limiter.LIMITER``), configured from the live settings: the refill is
+        ``caps.max_log_reads_per_minute_per_source`` and the capacity floor
+        ``chat_agent.max_log_reads_per_turn``, both read at each acquire. HUNT and HEALTH read it
+        here."""
+        from .engine.source_read_limiter import LIMITER, configure
+
+        if not getattr(self, "_source_read_limiter_configured", False):
+            configure(self._limiter_rate, self._limiter_floor)
+            self._source_read_limiter_configured = True
+        return LIMITER
+
+    @property
+    def tenant_log_tool_context(self):
+        """Round 20 (LOGS-D24, SPEC 4.10): the tenant tool-context factory of the investigator's log
+        access v2 (``agents.investigator_logs.tenant_log_tool_context_factory``), built once. It
+        reads the tenant objects (``prefs.sources``, ``_real_ingest_service``, ``_real_cases``,
+        ``es_client_for_source``) when called, never ``demo_active``. HUNT's lead mode uses it."""
+        factory = getattr(self, "_tenant_log_tool_context", None)
+        if factory is None:
+            from .agents.investigator_logs import tenant_log_tool_context_factory
+
+            factory = tenant_log_tool_context_factory(self)
+            self._tenant_log_tool_context = factory
+        return factory
+
+    def _limiter_rate(self) -> int:
+        return int(self.prefs.caps.max_log_reads_per_minute_per_source)
+
+    def _limiter_floor(self) -> int:
+        return int(self.prefs.chat_agent.max_log_reads_per_turn)
+
     def chat_source_connector(self, source_id: str | None):
         """Resolve the chat request's selected source: ``(connector, owned_client,
         effective_id, effective_name)``. ``None`` connector = the default (primary)
@@ -1685,6 +1765,8 @@ class AppState:
             "runbooks": self.runbook_library,
             "runbook_runs": self.runbook_runs,
             "rule_versions": getattr(self, "rule_versions", None),
+            # Round 20 (HUNT-D14): the daily event review's store of the ACTIVE view.
+            "hunts": self.active_hunt_store,
             # Round 12 (P1-4): the caller's chat answer ratings, over the ACTIVE chat
             # KV (the demo stack's in Demo Mode), read as aggregates only.
             "chat_feedback": self._chat_feedback_store(),
@@ -1696,6 +1778,23 @@ class AppState:
                 prefs=prefs, query_source_for=self.active_source_for_id,
             ))
         return ChatToolContext(**fields)
+
+    async def active_hunt_store(self, wait: bool = True):
+        """The daily event review's store of the ACTIVE view (Round 20, HUNT-D14): the Demo's
+        seven computed reports while Demo Mode is on (``engine/demo_hunts.py``), else the real
+        ``hunts`` store. ``wait=False`` never waits for the Demo's computation: ``None`` until it
+        is done (the starters read it so), and it starts the computation in the background when
+        Demo Mode's enable has not (DEMO-6)."""
+        if self._demo is not None:
+            from .engine import demo_hunts
+
+            if wait:
+                return await demo_hunts.demo_store(self)
+            store = demo_hunts.computed_store(self)
+            if store is None:
+                demo_hunts.start_in_background(self)
+            return store
+        return self.hunt_store
 
     def _chat_feedback_store(self):
         """The chat feedback store over the ACTIVE chat KV (Round 12, P1-4), or None
@@ -1880,6 +1979,10 @@ class AppState:
             # attachment of the matching runbook to a case that needs a person.
             runbook_catalog=self._runbook_catalog,
             runbook_attacher=self._attach_runbook_to_real_case,
+            # Round 20 (LOGS-D24): the investigator's tool context, bound to the TENANT objects
+            # (never to the Demo switch): a real alert pushed while Demo Mode is on is
+            # investigated against tenant sources and the real case store only.
+            log_tool_context=self.tenant_log_tool_context,
         )
         # Round 19 (EVR, 4.4): what the events routing gate reads (the realtime baseline when
         # learning is on, the enrichment cache, the budget gate for the events share, the audit
@@ -2223,6 +2326,8 @@ class AppState:
             self._kv = kv  # shared KV (also backs the operator MEMORY store)
             self._real_usage_store = SqlUsageRepository(engine)
             self._real_audit = SqlAuditRepository(engine)
+            # Round 20 (HEALTH-D12): the Health page counts the real writer's rows only.
+            self._real_audit.health_counter = runtime_health.AUDIT_COUNTER
             self._real_cases = SqlCaseRepository(engine)
             self.cursor_store = SqlCursorStore(kv)
             self.config_store = SqlConfigStore(kv)
@@ -2236,6 +2341,7 @@ class AppState:
         self._kv = EsKVStore(es)
         self._real_usage_store = UsageStore(es)
         self._real_audit = AuditLogger(es)
+        self._real_audit.health_counter = runtime_health.AUDIT_COUNTER
         self._real_cases = CaseStore(es)
         self.cursor_store = CursorStore(es)
         self.config_store = ConfigStore(es)
@@ -2949,7 +3055,8 @@ class AppState:
         """Start the gated Wave-4 background schedulers (idempotent).
 
         Three loops modelled on the poller lifecycle: a nightly threshold-tuner pass, a
-        daily campaign-correlation pass, and a batch-jobs poller loop. Each is a
+        daily campaign-correlation pass, and a batch-jobs poller loop; since Round 20 a
+        fourth, the daily event review's wall-clock loop (HUNT SPEC 5.1). Each is a
         long-running task that, per tick, re-checks its gate flags (feature enabled +
         polling context + not kill_switch + not demo-active) and NO-OPs when its config is
         disabled. Fresh installations enable tuning and campaign correlation through the
@@ -2962,6 +3069,9 @@ class AppState:
             asyncio.create_task(self._tuner_scheduler_loop()),
             asyncio.create_task(self._campaign_scheduler_loop()),
             asyncio.create_task(self._batch_scheduler_loop()),
+            # Round 20 (HUNT SPEC 5.1): the daily event review's wall-clock loop. It runs
+            # whatever the shared gate says, so a gated fire date is recorded as missed.
+            asyncio.create_task(self._hunt_scheduler_loop()),
         ]
         logger.info("Background schedulers started; runtime feature gates apply per tick")
 
@@ -3114,6 +3224,17 @@ class AppState:
             except Exception:  # noqa: BLE001
                 pass
         workers: dict[str, Any] = {}
+        # Round 20 (HUNT SPEC 4.9.3, HEALTH-D25): the daily event review's row, in the shape
+        # the Health page reads (cadence ``daily``, ``local_time``, ``zone``, ``next_run_at``
+        # and a closed ``paused_reason``).
+        try:
+            from .engine.hunt_health import health_row
+
+            workers["daily_event_review"] = await health_row(
+                self, dict(self._scheduler_health["daily_event_review"]), gated=gated,
+            )
+        except Exception as exc:  # noqa: BLE001 - health stays explicit, never raises
+            logger.debug("daily event review health row unavailable: %s", exc)
         for name, cfg in configs.items():
             if name == "baseline_producer":
                 enabled = bool(cfg is not None and getattr(cfg, "enabled", False))
@@ -3140,6 +3261,28 @@ class AppState:
                 **dict(self._scheduler_health[name]),
             }
         return {"scheduler_runtime_running": self._scheduler_running, "workers": workers}
+
+    async def _hunt_scheduler_loop(self) -> None:
+        """Round 20 (HUNT SPEC 5.1): the daily event review's schedule loop. Every 60 seconds
+        (and once at startup) one :func:`app.engine.hunt_schedule.tick` reads the schedule
+        document strictly, repairs it, records missed days and claims a due fire date with
+        one compare-and-set write. Its health row records each pass; it never reads a log
+        itself (the run is a ``hunt_run`` job) and never calls ``decide()``."""
+        from .engine.hunt_schedule import TICK_SECONDS, tick
+
+        name = "daily_event_review"
+        while self._scheduler_running:
+            try:
+                self._scheduler_attempt(name)
+                outcome = await tick(self)
+                if outcome.error:
+                    self._scheduler_failure(name, outcome.error)
+                else:
+                    self._scheduler_success(name, processed=self._scheduler_health[name].get("processed", 0))
+            except Exception as exc:  # noqa: BLE001 - the loop must never die
+                self._scheduler_failure(name, exc)
+                logger.warning("daily event review scheduler tick failed: %s", exc)
+            await asyncio.sleep(TICK_SECONDS)
 
     async def _tuner_scheduler_loop(self) -> None:
         """Nightly threshold-tuning pass. Gated on ``prefs.threshold_tuning.enabled``;
@@ -3660,8 +3803,13 @@ class AppState:
         return cls(secrets, es, provider_overrides)
 
     async def startup(self, *, start_poller: bool = True) -> None:
+        # Round 20 (HEALTH SPEC 4.10 item 7): this process's start, for the Health page's
+        # uptime, even when its sampler never starts.
+        runtime_health.mark_started()
         await self.cache.connect()
         await self._bootstrap_state_backend()
+        # Round 20 (LOGS SPEC 4.4): point the process read limiter at the live settings.
+        _ = self.source_read_limiter
         # Cache keys are namespaced by the latest sanitized factory receipt. An
         # unavailable Jobs registry chooses a unique fail-safe namespace rather than
         # risking reuse of prior-tenant Redis evidence.
@@ -3816,6 +3964,11 @@ class AppState:
                 start_loop_lag_monitor(self)
             except Exception as exc:  # noqa: BLE001 (a gauge never blocks startup)
                 logger.warning("Event-loop lag monitor did not start (%s); continuing", exc)
+            # Round 20 (HEALTH-D6): the Health page's sampler, beside the lag monitor.
+            try:
+                runtime_health.start_sampler(self)
+            except Exception as exc:  # noqa: BLE001 (a gauge never blocks startup)
+                logger.warning("Health sampler did not start (%s); continuing", exc)
         logger.info(
             "AppState started (es=%s, setup_complete=%s, polling_enabled=%s)",
             type(self.es).__name__, self.prefs.setup_complete, self.prefs.polling_enabled,
@@ -4008,6 +4161,12 @@ class AppState:
     async def _apply_prefs_locked(self, prefs: Preferences) -> Preferences:
         """Persist ``prefs`` + refresh the live components that cache it. MUST be called
         with ``self._prefs_lock`` held (via :meth:`update_prefs` / :meth:`mutate_prefs`)."""
+        # Round 20 (OPS-1): a writer that built the document with ``model_copy`` skipped the
+        # validators, so the daily event review's sources are repaired here as on load: a
+        # deleted source never stays in ``hunting.sources`` until the next restart.
+        from .config import repair_hunting_sources
+
+        prefs = repair_hunting_sources(prefs)
         await self.config_store.save(prefs)
         self.prefs = prefs
         # Keep the long-lived RagService pointed at the latest prefs so a settings
@@ -4263,6 +4422,16 @@ class AppState:
             )
         except Exception as exc:  # noqa: BLE001 - seeded rows never block enable
             logger.warning("demo seeded case rows not kept: %s", exc)
+        # Round 20 (ruling LOGS1-R9 (1)): a few event documents on the Demo Elasticsearch
+        # source name one seeded case's user or host in its window, so investigating that
+        # case reads evidence on a source other than its own. Never blocks enable.
+        try:
+            from .engine.demo_event_logs import add_cross_source_storyline
+
+            add_cross_source_storyline(
+                demo_stack.elastic, [*cases, *recent_cases, *hitl_cases, *tuner_cases])
+        except Exception as exc:  # noqa: BLE001 - the storyline never blocks enable
+            logger.warning("demo cross-source storyline not added: %s", exc)
         # Round 14 (SPEC §4.10.9, §4.10.18, D45): the seeded cases never pass through the
         # pipeline, so each investigated one is stamped, before it is saved, with the
         # runbook the investigator would have read (the same match as the seeded runs
@@ -4389,10 +4558,16 @@ class AppState:
                 band = band_of_case(case, band_prefs)
                 clustered[band] += 1
                 members = case.member_event_keys or case.member_event_ids
-                # Round 19 (EVR): an Event activity case counts every member it attached.
-                count = int(case.member_count or 0) if case.origin_role == "event" else 0
+                # Round 19 (EVR): an Event activity case counts every member it attached. Review of
+                # the Round 20 integration (NP-5): every case opened from event logs counts in the
+                # role split, the seeded history cases (``origin_role`` from their own rows, BS-2)
+                # as well as the Event activity cases, as the pipeline counts every record from a
+                # feed declared as Events. The alert reduction leaves those cases out of its cases
+                # (``noise_counters``), so its records leave their members out too: one population.
+                event_born = case.origin_role == "event"
+                count = int(case.member_count or 0) if event_born else 0
                 case_events[band] += max(1, len(members), count)
-                if case.origin_role == "event":
+                if event_born:
                     events_ingested[band] += max(1, len(members), count)
                     events_clustered[band] += 1
                     if getattr(case.routing, "gate", None) == "no_signal":
@@ -4474,6 +4649,15 @@ class AppState:
             schedule_demo_runbook_lookups(self, list(seeded_counter_cases), seed=new_demo.seed)
         except Exception as exc:  # noqa: BLE001 - seeded lookups never block enable
             logger.warning("demo runbook lookups not started: %s", exc)
+        # Round 20 (DEMO-6): the Demo's seven daily event review reports are computed in the
+        # background, shortly after the stack is the active one, so a fresh Demo's Standup line
+        # and chat starter appear without anyone opening Hunts first. Never blocks enable.
+        try:
+            from .engine import demo_hunts
+
+            demo_hunts.start_in_background(self, delay=demo_hunts.BACKGROUND_DELAY_S)
+        except Exception as exc:  # noqa: BLE001 - the seeded reports never block enable
+            logger.warning("demo daily event review reports not started: %s", exc)
         # Start the live simulator only after the complete stack is publicly visible.
         if new_demo.mode == "live":
             self._demo_sim = DemoSimulator(demo_stack, self.get_prefs, seed=new_demo.seed)
@@ -4666,42 +4850,9 @@ class AppState:
         Demo Mode is disabled."""
         if self._demo is None:
             return []
-        from .engine.demo_sources import DEMO_SOURCE_SPECS
-
-        rows: list[dict] = []
-        elastic = getattr(self._demo, "elastic", None)
-        if elastic is not None:
-            # Round 18 (LOGQ SPEC §9): the Demo Elasticsearch source, listed first (the
-            # store a deployment queries most), read through the real connector.
-            rows.append(elastic.overlay_row())
-        for spec in DEMO_SOURCE_SPECS.values():
-            source_type = (
-                spec.source_type.value
-                if hasattr(spec.source_type, "value") else str(spec.source_type)
-            )
-            ingest_mode = (
-                spec.ingest_mode.value
-                if hasattr(spec.ingest_mode, "value") else str(spec.ingest_mode)
-            )
-            rows.append({
-                "id": spec.source_id,
-                "display_name": spec.display_name,
-                "source_type": source_type,
-                "category": spec.category,
-                "enabled": True,
-                "is_primary": False,
-                "ingest_mode": ingest_mode,
-                "protocol": spec.protocol,
-                "format": spec.wire_format,
-                "can_browse": True,
-                "demo": True,
-                "config": {
-                    "protocol": spec.protocol,
-                    "format": spec.wire_format,
-                },
-                "configured_secrets": [],
-            })
-        return rows
+        # Round 20 (LOGS-D24): the rows are the stack's own (``DemoStack.overlay_rows``), so the
+        # investigator's Demo factory reads the same list bound to its stack.
+        return self._demo.overlay_rows()
 
     def demo_source_connector(self, source_id: str):
         """Return one isolated native demo adapter by public source id.
@@ -4712,21 +4863,8 @@ class AppState:
         """
         if self._demo is None:
             return None
-        elastic = getattr(self._demo, "elastic", None)
-        if elastic is not None and source_id == elastic.source_id:
-            # Round 18: the real ElasticConnector over the Demo's in-memory store.
-            return elastic.connector
-        try:
-            from .engine.demo_sources import DEMO_SOURCE_SPECS
-
-            key = next(
-                (key for key, spec in DEMO_SOURCE_SPECS.items()
-                 if spec.source_id == source_id),
-                None,
-            )
-            return self._demo.sources.get(key) if key else None
-        except Exception:  # noqa: BLE001 — browse degrades to a normal not-found
-            return None
+        # Round 20 (LOGS-D24): the stack-bound form (``DemoStack.source_connector``).
+        return self._demo.source_connector(source_id)
 
     def demo_source_health_overlay(self) -> list[dict]:
         """Truthful, non-secret runtime health rows for the four demo adapters.
@@ -4797,6 +4935,9 @@ class AppState:
                 "state": activity.get("state") or "ready",
                 "last_error": activity.get("last_error"),
                 "demo": True,
+                # Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source, as the real
+                # rows carry it (a simulator's memory reads take no permit, so it reads zeros).
+                "read_limiter": _limiter_health(sid),
             })
         return rows
 
@@ -4860,6 +5001,10 @@ class AppState:
             from .api.routes_diagnostics import stop_loop_lag_monitor
 
             await stop_loop_lag_monitor(self)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            await runtime_health.stop_sampler(self)
         except Exception:  # noqa: BLE001
             pass
         try:

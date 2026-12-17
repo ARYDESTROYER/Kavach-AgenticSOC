@@ -60,7 +60,7 @@ vi.mock('@/soc/auth', () => ({
 
 import * as reportApi from '../pages/Standup.report.api';
 
-import Standup, { GeneratedStamp, rangeWords, shiftName, workloadName } from '../pages/Standup';
+import Standup, { GeneratedStamp, dailyReviewLine, rangeWords, shiftName, workloadName } from '../pages/Standup';
 import type { StandupReport } from '../pages/Standup.report.api';
 
 const REPORT: StandupReport = {
@@ -253,6 +253,33 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     expect(link).toHaveAttribute('href', '#/case_manager?caseId=case-aaa');
     fireEvent.click(link);
     expect(onNavigate).toHaveBeenCalledWith('case_manager', { caseId: 'case-aaa' });
+  });
+
+  it('names the daily event review in the attention section and opens its report (HUNT SPEC 4.9.2)', async () => {
+    fetchReportMock.mockResolvedValue({
+      ...REPORT,
+      daily_review: { reviewed_date: '2026-12-15', zone: 'UTC', state: 'succeeded', leads: 10, new_leads: 6, data_problems: 1, run_id: 'hunt-5f6fae835d6f' },
+    });
+    const onNavigate = vi.fn();
+    render(<Standup onNavigate={onNavigate} />);
+    const line = await screen.findByTestId('standup-daily-review');
+    // The reviewed date is a day in the review's zone, named as the report title names it (CX-12).
+    expect(line).toHaveTextContent('Daily event review of 15 Dec 2026 (UTC): 10 leads (6 new), 1 data problem.');
+    fireEvent.click(within(line).getByText('Open the report'));
+    expect(onNavigate).toHaveBeenCalledWith('hunts', { run: 'hunt-5f6fae835d6f' });
+  });
+
+  it("ends the daily event review line with the review's zone, as the report title does (CX-12)", () => {
+    const review = { reviewed_date: '2026-12-15', zone: 'Asia/Kolkata', leads: 1, new_leads: 1, data_problems: 0, run_id: 'hunt-5f6fae835d6f' };
+    expect(dailyReviewLine(review)).toBe('Daily event review of 15 Dec 2026 (Asia/Kolkata): 1 lead (1 new), 0 data problems.');
+    // A stored line without a zone reads the date alone (the review's zone is then not known).
+    expect(dailyReviewLine({ ...review, zone: undefined })).toBe('Daily event review of 15 Dec 2026: 1 lead (1 new), 0 data problems.');
+  });
+
+  it('shows no daily event review line when the report carries none', async () => {
+    render(<Standup onNavigate={vi.fn()} />);
+    await screen.findByRole('list', { name: 'Attention queue' });
+    expect(screen.queryByTestId('standup-daily-review')).toBeNull();
   });
 
   it('reads each queued case status and severity in the one row grammar (Round 19)', async () => {

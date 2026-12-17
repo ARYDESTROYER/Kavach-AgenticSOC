@@ -9,12 +9,22 @@
  * `singleMarker` (the donut, Round 13 SPEC-chat T16): ONE marker per item, the semantic
  * shape drawn in the series colour when there is one, else the colour swatch, never a
  * swatch AND a grey glyph side by side.
+ *
+ * Round 20 (CHATUI D36): a legend names AND counts. A series that is a severity reads as
+ * its `SeverityWord` (the Round 19 glyph and word in the severity's text colour), followed
+ * by the series total summed from the block's own data (muted, tabular); any other series
+ * keeps its swatch and label, with its total when the unit is a count. Items sit 20px
+ * apart, the first on the text edge.
  */
 import * as React from 'react';
 
 import { cn } from '@/lib/cn';
 import { focusRing } from '@/lib/ui-recipes';
 import { useAnnouncer } from '@/soc/components/announcer';
+import { SeverityWord } from '@/soc/components/SeverityWord';
+import { ExplainTrigger } from '@/design-system/explain';
+
+import { legendTotalExplanation } from '../explain-figures';
 
 import type { SeriesStyle } from './series';
 
@@ -29,6 +39,12 @@ export interface LegendProps {
   values?: ReadonlyArray<string>;
   /** One marker per item: the semantic shape in the series colour, else the swatch. */
   singleMarker?: boolean;
+  /** Per item, the severity band it is (drawn as its SeverityWord), else null (D36). */
+  severities?: ReadonlyArray<string | null>;
+  /** Per item, the series total from the block's own data (D36), else null. */
+  totals?: ReadonlyArray<string | null>;
+  /** Per item, the values its total adds up (the total's Explain, review C10). */
+  totalValues?: ReadonlyArray<ReadonlyArray<number | null> | null>;
   className?: string;
   ariaLabel?: string;
 }
@@ -41,7 +57,20 @@ function Swatch({ color, shape }: { color: string; shape: 'rect' | 'line' }) {
   );
 }
 
-export function Legend({ items, hidden, onToggle, shape, untrusted, values, singleMarker = false, className, ariaLabel = 'Series' }: LegendProps) {
+export function Legend({
+  items,
+  hidden,
+  onToggle,
+  shape,
+  untrusted,
+  values,
+  singleMarker = false,
+  severities,
+  totals,
+  totalValues,
+  className,
+  ariaLabel = 'Series',
+}: LegendProps) {
   const announce = useAnnouncer();
   const toggleable = Boolean(onToggle && hidden);
   const visibleCount = hidden ? hidden.filter((h) => !h).length : items.length;
@@ -59,11 +88,29 @@ export function Legend({ items, hidden, onToggle, shape, untrusted, values, sing
   };
 
   return (
-    <ul aria-label={ariaLabel} className={cn('flex flex-wrap items-center gap-x-1 gap-y-0.5 text-xs', className)}>
+    <ul aria-label={ariaLabel} className={cn('-ms-1.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs', className)}>
       {items.map((it, i) => {
         const Icon = it.icon;
         const shown = hidden ? !hidden[i] : true;
-        const body = (
+        const severity = severities?.[i] ?? null;
+        const total = totals?.[i] ?? null;
+        const sumValues = totalValues?.[i] ?? null;
+        // The total's hover line says how it was added up (C10). Inside the toggle button
+        // the trigger is the figure itself, with no control of its own.
+        const totalNode = (className: string) =>
+          total === null ? null : (
+            <ExplainTrigger mode="row-hover" explanation={sumValues ? legendTotalExplanation(it.label, sumValues, total) : null}>
+              <span className={className} data-legend-total="">
+                {total}
+              </span>
+            </ExplainTrigger>
+          );
+        const body = severity ? (
+          <>
+            <SeverityWord severity={severity} />
+            {totalNode('shrink-0 font-normal tabular-nums text-muted-foreground')}
+          </>
+        ) : (
           <>
             {singleMarker && Icon ? (
               <span className="inline-flex shrink-0 forced-colors:text-[CanvasText]" style={{ color: it.color }} data-legend-marker="shape" aria-hidden>
@@ -81,6 +128,7 @@ export function Legend({ items, hidden, onToggle, shape, untrusted, values, sing
             {values?.[i] ? (
               <span className={cn('shrink-0 tabular-nums text-muted-foreground', singleMarker && 'ml-auto pl-3')}>{values[i]}</span>
             ) : null}
+            {total !== null && !values?.[i] ? totalNode('shrink-0 tabular-nums text-muted-foreground') : null}
           </>
         );
         return (
@@ -92,7 +140,7 @@ export function Legend({ items, hidden, onToggle, shape, untrusted, values, sing
                 onClick={() => toggle(i)}
                 className={cn(
                   'inline-flex min-h-6 min-w-6 max-w-full items-center gap-1.5 rounded-sm px-1.5 py-0.5',
-                  'text-foreground hover:bg-muted',
+                  'font-medium text-foreground hover:bg-hover',
                   !shown && 'text-muted-foreground line-through decoration-muted-foreground/60',
                   focusRing,
                 )}
@@ -100,7 +148,7 @@ export function Legend({ items, hidden, onToggle, shape, untrusted, values, sing
                 {body}
               </button>
             ) : (
-              <span className="inline-flex min-h-6 max-w-full items-center gap-1.5 px-1.5 py-0.5 text-foreground">{body}</span>
+              <span className="inline-flex min-h-6 max-w-full items-center gap-1.5 px-1.5 py-0.5 font-medium text-foreground">{body}</span>
             )}
           </li>
         );
@@ -124,4 +172,34 @@ export function useSeriesVisibility(count: number): [boolean[], (index: number) 
     });
   }, []);
   return [hidden.length === count ? hidden : Array.from({ length: count }, () => false), toggle];
+}
+
+/** Severity band keys a legend draws as their SeverityWord (D36). */
+const SEVERITY_SERIES = new Set(['critical', 'high', 'medium', 'low', 'info']);
+
+/**
+ * Each series' severity band when the chart's series ARE severities (every series but
+ * "other" carries a severity key), else nulls: a chart that only partly reads severities
+ * keeps its swatches.
+ */
+export function legendSeverities(series: ReadonlyArray<{ key: string; semantic?: string | null }>): Array<string | null> {
+  const bands = series.map((s) => {
+    const key = String(s.semantic ?? '').toLowerCase();
+    return SEVERITY_SERIES.has(key) ? key : null;
+  });
+  const named = series.filter((s) => s.key !== 'other');
+  return named.length && named.every((s) => SEVERITY_SERIES.has(String(s.semantic ?? '').toLowerCase())) ? bands : series.map(() => null);
+}
+
+/**
+ * Each series' total from the block's own data, as the legend prints it (whole numbers
+ * with grouping), when the unit is a count; nulls otherwise (D36).
+ */
+export function legendTotals(series: ReadonlyArray<{ values: ReadonlyArray<number | null> }>, unit: string | null | undefined): Array<string | null> {
+  if (unit && unit !== 'count') return series.map(() => null);
+  return series.map((s) => {
+    let sum = 0;
+    for (const v of s.values) if (typeof v === 'number' && Number.isFinite(v)) sum += v;
+    return Math.round(sum).toLocaleString('en-GB');
+  });
 }

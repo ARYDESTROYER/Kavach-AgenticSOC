@@ -115,8 +115,16 @@ export const STREAM_CHANNELS = [
   // case or finished, topics `cases`, `cases:{id}` and `investigations`. Ids, enums,
   // timestamps and counts only; the Console reconciles through the active-runs route.
   'case.investigation',
+  // Round 20 (HUNT SPEC 4.9.1): the daily event review, topic `hunts` (served with
+  // hunts:read). Ids, enums and counts only; the Hunts page re-reads.
+  'hunt.run',
+  'hunt.schedule',
+  'hunt.lead',
   'overflow',
 ] as const;
+
+/** The topic of the daily event review's frames (Round 20, HUNT SPEC 4.9.1). */
+const HUNTS = ['hunts'];
 
 /**
  * Which hooks a typed frame is for, by its channel (Round 16 SPEC §4.5 WP09). An SSE frame
@@ -139,6 +147,9 @@ export const CHANNEL_TOPICS: Readonly<Record<string, readonly string[]>> = {
   'case.runbook': ['runbooks'],
   'case.review': ['cases', 'cases:{id}'],
   'case.investigation': ['cases', 'cases:{id}', 'investigations'],
+  'hunt.run': HUNTS,
+  'hunt.schedule': HUNTS,
+  'hunt.lead': HUNTS,
   overflow: ['*'],
 };
 

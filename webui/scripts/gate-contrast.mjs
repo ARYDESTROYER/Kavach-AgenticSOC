@@ -227,6 +227,27 @@ export const MENU_HIGHLIGHT_AXES = [
 
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
+/**
+ * Round 20 (CHATUI 6.3): text pairs the chat page draws that no other bar measures: the
+ * run log's data tokens (name and value on `--muted` over the canvas), the process line's
+ * figures and the offline line on the canvas, the active history row's time on `--accent`,
+ * the Kind cell's Event and Undeclared words and the Records by kind entries on the
+ * block's panel, a case link on the panel, the filled control chip, and the neutral
+ * notice's text on muted at 60% over the canvas.
+ */
+export const CHAT_TEXT_AXES = [
+  { name: 'muted-foreground on muted (chat data token name)', fg: '--muted-foreground', bg: '--muted' },
+  { name: 'foreground on muted (chat data token value)', fg: '--foreground', bg: '--muted' },
+  { name: 'muted-foreground on background (chat process line figures, offline line)', fg: '--muted-foreground', bg: '--background' },
+  { name: 'muted-foreground on accent (chat active history row time)', fg: '--muted-foreground', bg: '--accent' },
+  { name: 'muted-foreground on panel (chat Kind cell, Records by kind)', fg: '--muted-foreground', bg: '--panel' },
+  { name: 'foreground on panel (chat Kind cell Alert)', fg: '--foreground', bg: '--panel' },
+  { name: 'primary on panel (chat case link)', fg: '--primary', bg: '--panel' },
+  { name: 'secondary-foreground on muted (chat control chip)', fg: '--secondary-foreground', bg: '--muted' },
+  { name: 'foreground on muted at 60% (chat neutral notice)', fg: '--foreground', bg: '--muted', alpha: 0.6 },
+  { name: 'muted-foreground on muted at 60% (chat neutral notice)', fg: '--muted-foreground', bg: '--muted', alpha: 0.6 },
+];
+
 /** The selected fills that ink is measured on: the canvas's and the grouped panel's. */
 export const SELECTED_FILLS = ['--accent', '--panel-accent'];
 
@@ -438,6 +459,14 @@ export function checkContrast() {
     // Bar 7: the highlighted menu row's leading rule.
     for (const { name, fg, bg } of MENU_HIGHLIGHT_AXES) {
       push(results, theme, name, 'menu-highlight', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
+    }
+    // Bar 8 (Round 20 CHATUI 6.3): the chat page's pairs.
+    for (const { name, fg, bg, alpha } of CHAT_TEXT_AXES) {
+      const base = resolveTokenRgb(bg, map);
+      const canvas = resolveTokenRgb('--background', map);
+      // A translucent fill (the neutral notice's muted at 60%) is composited on the canvas.
+      const fill = alpha && base && canvas ? composite(base, canvas, alpha) : base;
+      push(results, theme, name, 'chat-text', AA_TEXT, resolveTokenRgb(fg, map), fill);
     }
   }
   return { ok: results.every((r) => r.pass), results };

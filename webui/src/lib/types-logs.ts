@@ -10,6 +10,8 @@
  * index names, values and server sentences render as text nodes, never markup.
  */
 
+import type { RecordKind } from './types';
+
 /** Whether a count is exact (`eq`) or a floor (`gte`). */
 export type LogTotalRelation = 'eq' | 'gte';
 
@@ -122,6 +124,8 @@ export interface LogExploreRow {
   source_id: string;
   source_name?: string;
   role?: LogRole;
+  /** Round 20 (LOGS): the record's kind from its feed's declared role. */
+  record_kind?: RecordKind;
   feed_id?: string;
   feed_label?: string;
   level?: LogLevel;

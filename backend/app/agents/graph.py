@@ -89,8 +89,13 @@ async def run_investigation(
     memory=None,
     cost_sink: list[float] | None = None,
     provenance_sink: dict[str, Any] | None = None,
+    logs: Any = None,
 ) -> tuple[VerdictResult, float]:
     """Run triage → verdict, preferring the LangGraph state graph.
+
+    Round 20 (LOGS SPEC 5.2 step 2): ``logs`` is the run's investigator log access v2
+    (``agents.investigator_logs.LogAccessRun``) or ``None`` (v1). It reaches the investigator
+    only on a forward: a cluster the router dismisses reads nothing (5.1).
 
     The (deterministically pre-selected) ``persona`` specialises the investigator
     and the matched ``runbook`` (an ``agents.investigator.RunbookGuidance``) is
@@ -263,7 +268,7 @@ async def run_investigation(
         return await investigator.investigate(
             cluster, enrichment, rag_chunks, prefs, budget, surface=surface, case_id=case_id,
             persona=persona, runbook=runbook, memory=memory, precedent=precedent,
-            cost_sink=cost_sink,
+            cost_sink=cost_sink, **({"logs": logs} if logs is not None else {}),
         )
 
     try:

@@ -819,6 +819,10 @@ class NotificationCategory(str, Enum):
     APPROVAL = "approval"
     SYSTEM = "system"
     DIGEST = "digest"
+    # Round 20 (HUNT-D16): the daily event review finished or was paused. On for the
+    # review's owner and whoever started a run; off for every other reader until they
+    # turn it on (``engine/hunt_notify.py``).
+    HUNT_REPORT = "hunt_report"
 
 
 # Visual "material" / density mode for the themed UI shell (Round 3 theming). The
@@ -870,6 +874,9 @@ class JobKind(str, Enum):
     # Round 14 (SPEC §4.5.6): one CSV or JSON Lines file of the audit rows that match
     # the Audit page's filters, oldest first, at most 100,000 rows.
     AUDIT_EXPORT = "audit_export"
+    # Round 20 (HUNT-D24): one run of the daily event review. Created only by the
+    # schedule loop and ``POST /api/hunts/runs``, never through ``POST /api/jobs``.
+    HUNT_RUN = "hunt_run"
 
 
 class JobStatus(str, Enum):
@@ -939,6 +946,50 @@ ROUTING_SIGNAL_RANK: dict[str, int] = {
     "allowlist": 7, "reputation": 6, "severity_critical": 5, "anomaly": 4, "rule": 3,
     "severity_high": 2, "asset": 1,
 }
+
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS): investigator log access v2, alerts versus event logs, the source
+# read limiter and the audit row written before each agent read is sent.
+# --------------------------------------------------------------------------- #
+#: A record's kind, from its feed's declared role (``engine/record_kind.py``): ``alert``
+#: (a feed declared as alerts), ``event`` (a feed declared as event logs, or a Demo
+#: simulator's telemetry) or ``undeclared`` (nothing declares it). Never inferred.
+RecordKindName = Literal["alert", "event", "undeclared"]
+RECORD_KINDS: tuple[str, ...] = ("alert", "event", "undeclared")
+#: The read limiter's classes, highest priority first (``engine/source_read_limiter.py``).
+READ_CLASS_CHAT = "chat"
+READ_CLASS_INVESTIGATION = "investigation"
+READ_CLASS_REVIEW = "review"
+READ_CLASSES: tuple[str, ...] = (READ_CLASS_CHAT, READ_CLASS_INVESTIGATION, READ_CLASS_REVIEW)
+#: The reserved trial id of the investigator log access comparison (a runbook id cannot
+#: start with ``@``).
+INVESTIGATOR_MODE_TRIAL_ID = "@investigator-logs"
+INVESTIGATOR_OPENING_TOOL = "opening_read"
+#: R1 to R99, optionally a sample row .1 to .5.
+INVESTIGATOR_READ_REF_PATTERN = r"^R([1-9][0-9]?)(?:\.([1-5]))?$"
+#: ``tool_input.status`` of an ``ES_QUERY`` row written before the read is sent.
+PRE_SEND_STATUS = "sent"
+#: Chat read ids: "c-" and 12 hex characters.
+CHAT_READ_ID_PATTERN = r"^c-[0-9a-f]{12}$"
+#: The v2 bounds that set the token default (LOGS-D17).
+INVESTIGATOR_OBSERVATION_CHARS = 6_000
+OPENING_READ_CHARS = 2_500
+PROMPT_DIGEST_TOKENS = 12_000
+#: A backing index of a data stream (LOGS-D26).
+DATA_STREAM_BACKING_INDEX_PATTERN = r"^\.ds-(?P<stream>.+)-\d{4}\.\d{2}\.\d{2}-\d{6}$"
+
+# --------------------------------------------------------------------------- #
+# Round 20 (HUNT): the daily event review (HUNT SPEC 4.2). ``JobKind.HUNT_RUN`` and
+# ``NotificationCategory.HUNT_REPORT`` are members of their enums above.
+# --------------------------------------------------------------------------- #
+#: The KV namespace of the review's schedule, reports, leads, metrics and suppressions
+#: (``stores/hunts.py``).
+HUNTS_NS = "hunts"
+#: The ledger surface of the review's model calls (REV-08 lead triage): never ``chat``, so
+#: the AI budget always counts it.
+HUNT_LEDGER_SURFACE = "hunt"
+#: The audit actor of the review's reads and service rows (actor_type ``service``).
+HUNT_ACTOR = "daily_event_review"
 
 
 class UsageOutcome(str, Enum):

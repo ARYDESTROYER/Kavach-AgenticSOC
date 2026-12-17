@@ -144,7 +144,7 @@ export function CitationsView({ block, anchored = true }: { block: CitationsBloc
           <li key={`${it.n}-${i}`} id={anchor ? citationAnchorId(domId, it.n) : undefined} className="flex min-w-0 gap-2 scroll-mt-16">
             <span className="w-6 shrink-0 text-right tabular-nums text-muted-foreground">[{it.n}]</span>
             <div className="min-w-0 flex-1">
-              <span className="mr-1.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">{CITATION_KIND_LABEL[it.kind]}</span>
+              <span className="mr-1.5 text-xs font-medium text-muted-foreground">{CITATION_KIND_LABEL[it.kind]}</span>
               {it.ref && !fenced ? (
                 <RefLink refValue={it.ref}>{it.label}</RefLink>
               ) : (

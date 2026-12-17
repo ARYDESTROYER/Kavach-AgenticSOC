@@ -1,0 +1,53 @@
+{
+  "request": "GET /api/cases/{case_id}/investigation-reads (CASE-000005, seeded, never investigated by the pipeline)",
+  "status": 200,
+  "body": {
+    "case_id": "demo-00000539-0036",
+    "run_id": "inv-054d431af98110808a1f38e59d4a4430",
+    "mode": "v1",
+    "read_nothing": null,
+    "runs": [
+      {
+        "run_id": "inv-054d431af98110808a1f38e59d4a4430",
+        "ts": "2026-12-04T12:31:50.791000Z",
+        "mode": "v1",
+        "read_nothing": null
+      }
+    ],
+    "reads": [
+      {
+        "read_id": "R1",
+        "tool": "es_query",
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "window_from": null,
+        "window_to": null,
+        "window_label": "last 24 hours",
+        "widen": null,
+        "widen_reason": null,
+        "widen_note": null,
+        "record_kind": "any",
+        "entity": null,
+        "status": "ok",
+        "reason": "",
+        "hits": 7,
+        "exact": false,
+        "record_kinds": null,
+        "query": "user : \"dsingh\"",
+        "language": "kql",
+        "logs_link": null,
+        "event_refs": [],
+        "cited": false,
+        "ts": "2026-12-04T12:31:52.791000Z"
+      }
+    ],
+    "cap": null,
+    "used": 1,
+    "ungrounded": 0,
+    "fail_safe": false,
+    "window": null,
+    "sources_visible": true,
+    "partial": false,
+    "not_read": []
+  }
+}

@@ -1227,7 +1227,7 @@ def test_drill_contract_is_shared_with_the_webui() -> None:
     assert drill["rule_page"] == B.RULE_PAGE
     assert drill["keys"] == list(B.DRILL_NAV_KEYS)
     assert drill["severity_split_keys"] == list(B.SEVERITY_SPLIT_KEYS)
-    assert drill["severity_subjects"] == ["events", "cases"]
+    assert drill["severity_subjects"] == list(B.SEVERITY_SUBJECTS) == ["events", "alerts", "records", "cases"]
     assert drill["limits"] == {
         "row_trend_points": B.MAX_ROW_TREND_POINTS, "rule_chars": B.MAX_RULE_CHARS,
         "severity_rules": B.MAX_SEVERITY_RULES, "severity_raw_values": B.MAX_SEVERITY_RAW_VALUES,

@@ -28,6 +28,8 @@ export const UIX_FILES: readonly string[] = [
   'soc/pages/Roles.tsx',
   'soc/pages/Roles.api.ts',
   'soc/pages/Users.tsx',
+  // Round 20 REL: the setup wizard, whose copy the install figures show.
+  'soc/pages/Wizard.tsx',
   'soc/pages/Personas.tsx',
   'soc/pages/Docs.tsx',
   'soc/pages/Dashboards.tsx',
@@ -74,4 +76,8 @@ export const UIX_FILES: readonly string[] = [
   'soc/hooks/useDelayedFlag.ts',
   'soc/hooks/useRowPad.ts',
   'lib/api-nav.ts',
+  // New in Round 20 (HEALTH): the Health page, its Settings wrapper and its client.
+  'soc/health/',
+  'soc/pages/settings/health.tsx',
+  'lib/api-health.ts',
 ];

@@ -118,6 +118,8 @@ exclude_docs: |
   # of the bundled Help Center and so out of the Console image.
   assets/screenshots/audit-log.webp
   assets/screenshots/dashboards-library.webp
+  assets/screenshots/install-04a-choose-connector.webp
+  assets/screenshots/install-04e-review.webp
   assets/screenshots/runbooks.webp
   assets/screenshots/settings-models.webp
   assets/screenshots/users-add-user.webp
@@ -141,6 +143,9 @@ nav:
           - Investigation: analyst/investigation.md
           - Workspace Chat: analyst/chat.md
           - Logs and search: analyst/logs-search.md
+          - Threat hunting: analyst/threat-hunting.md
+          - Daily event review: analyst/daily-event-review.md
+          - Hunt use cases: analyst/hunt-use-cases.md
           - Collaboration: analyst/collaboration.md
           - Campaigns: analyst/campaigns.md
           - Analytics: analyst/analytics.md
@@ -157,6 +162,7 @@ nav:
       - Threat intelligence:
           - Knowledge and memory: intelligence/knowledge-memory.md
           - Runbooks: intelligence/runbooks.md
+          - Hunt library: intelligence/hunt-library.md
           - Enrichment: intelligence/enrichment.md
           - MITRE and threat context: intelligence/mitre-threat-context.md
   - Administer:
@@ -176,6 +182,7 @@ nav:
           - HTTP and syslog: sources/http-syslog.md
           - Queues and object stores: sources/queues-object-stores.md
           - Feeds and field mapping: sources/feeds-mapping.md
+          - Event logs by push: sources/event-logs-by-push.md
           - Custom connectors: sources/custom-connectors.md
   - Deploy and operate:
       - Install: getting-started/install.md
@@ -209,6 +216,8 @@ nav:
           - Extensions: development/extensions.md
           - Testing and contracts: development/testing.md
           - Replay harness: development/replay-harness.md
+          - Hunt evaluation: development/hunt-evaluation.md
+          - Documentation screenshots: development/screenshots.md
   - Releases and versions:
       - What's new: releases/whats-new.md
       - Agentic SOC 0.2: releases/0.2.md

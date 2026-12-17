@@ -1,0 +1,1346 @@
+[
+ {
+  "host": {
+   "name": "web01.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "root",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 5,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4000,
+   "command_line": "/usr/bin/python3 -c import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3000
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27?build=0",
+   "domain": "updates.example.net",
+   "path": "/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27?build=0"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/000000000000"
+  },
+  "destination": {
+   "ip": "198.51.100.10",
+   "port": 443
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-0.collector.example.org"
+   }
+  },
+  "message": "authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the"
+ },
+ {
+  "host": {
+   "name": "web02.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "svc_backup",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 6,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4001,
+   "command_line": "/usr/bin/python3 -c import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3001
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28?build=1",
+   "domain": "updates.example.net",
+   "path": "/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28?build=1"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/111111111111"
+  },
+  "destination": {
+   "ip": "198.51.100.11",
+   "port": 444
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-1.collector.example.org"
+   }
+  },
+  "message": "failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged"
+ },
+ {
+  "host": {
+   "name": "web03.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "deploy",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 7,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4002,
+   "command_line": "/usr/bin/python3 -c import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3002
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29?build=2",
+   "domain": "updates.example.net",
+   "path": "/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29?build=2"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/222222222222"
+  },
+  "destination": {
+   "ip": "198.51.100.12",
+   "port": 445
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-2.collector.example.org"
+   }
+  },
+  "message": "for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service"
+ },
+ {
+  "host": {
+   "name": "web04.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "alice.ops",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 8,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4003,
+   "command_line": "/usr/bin/python3 -c import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3003
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30?build=3",
+   "domain": "updates.example.net",
+   "path": "/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30?build=3"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/333333333333"
+  },
+  "destination": {
+   "ip": "198.51.100.13",
+   "port": 446
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-3.collector.example.org"
+   }
+  },
+  "message": "account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account"
+ },
+ {
+  "host": {
+   "name": "web05.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "root",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 9,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4004,
+   "command_line": "/usr/bin/python3 -c import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3004
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0?build=4",
+   "domain": "updates.example.net",
+   "path": "/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0?build=4"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/444444444444"
+  },
+  "destination": {
+   "ip": "198.51.100.14",
+   "port": 447
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-4.collector.example.org"
+   }
+  },
+  "message": "from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during"
+ },
+ {
+  "host": {
+   "name": "web06.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "svc_backup",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 5,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4005,
+   "command_line": "/usr/bin/python3 -c import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3005
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1?build=5",
+   "domain": "updates.example.net",
+   "path": "/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1?build=5"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/555555555555"
+  },
+  "destination": {
+   "ip": "198.51.100.15",
+   "port": 448
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-5.collector.example.org"
+   }
+  },
+  "message": "remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance"
+ },
+ {
+  "host": {
+   "name": "web01.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "deploy",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 6,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4006,
+   "command_line": "/usr/bin/python3 -c import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3006
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2?build=6",
+   "domain": "updates.example.net",
+   "path": "/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2?build=6"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/666666666666"
+  },
+  "destination": {
+   "ip": "198.51.100.16",
+   "port": 449
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-6.collector.example.org"
+   }
+  },
+  "message": "address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window"
+ },
+ {
+  "host": {
+   "name": "web02.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "alice.ops",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 7,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4007,
+   "command_line": "/usr/bin/python3 -c import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3007
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3?build=7",
+   "domain": "updates.example.net",
+   "path": "/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3?build=7"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/777777777777"
+  },
+  "destination": {
+   "ip": "198.51.100.17",
+   "port": 450
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-7.collector.example.org"
+   }
+  },
+  "message": "over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication"
+ },
+ {
+  "host": {
+   "name": "web03.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "root",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 8,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4008,
+   "command_line": "/usr/bin/python3 -c import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3008
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4?build=8",
+   "domain": "updates.example.net",
+   "path": "/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4?build=8"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/888888888888"
+  },
+  "destination": {
+   "ip": "198.51.100.18",
+   "port": 451
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-8.collector.example.org"
+   }
+  },
+  "message": "secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure"
+ },
+ {
+  "host": {
+   "name": "web04.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "svc_backup",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 9,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4009,
+   "command_line": "/usr/bin/python3 -c import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3009
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5?build=9",
+   "domain": "updates.example.net",
+   "path": "/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5?build=9"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/999999999999"
+  },
+  "destination": {
+   "ip": "198.51.100.19",
+   "port": 452
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-9.collector.example.org"
+   }
+  },
+  "message": "shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for"
+ },
+ {
+  "host": {
+   "name": "web05.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "deploy",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 5,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4010,
+   "command_line": "/usr/bin/python3 -c import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3010
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6?build=10",
+   "domain": "updates.example.net",
+   "path": "/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6?build=10"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/101010101010101010101010"
+  },
+  "destination": {
+   "ip": "198.51.100.20",
+   "port": 453
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-10.collector.example.org"
+   }
+  },
+  "message": "session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account"
+ },
+ {
+  "host": {
+   "name": "web06.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "alice.ops",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 6,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4011,
+   "command_line": "/usr/bin/python3 -c import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3011
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7?build=11",
+   "domain": "updates.example.net",
+   "path": "/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7?build=11"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/111111111111111111111111"
+  },
+  "destination": {
+   "ip": "198.51.100.21",
+   "port": 454
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-11.collector.example.org"
+   }
+  },
+  "message": "with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from"
+ },
+ {
+  "host": {
+   "name": "web01.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "root",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 7,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4012,
+   "command_line": "/usr/bin/python3 -c import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3012
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8?build=12",
+   "domain": "updates.example.net",
+   "path": "/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8?build=12"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/121212121212121212121212"
+  },
+  "destination": {
+   "ip": "198.51.100.22",
+   "port": 455
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-12.collector.example.org"
+   }
+  },
+  "message": "key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote"
+ },
+ {
+  "host": {
+   "name": "web02.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "svc_backup",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 8,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4013,
+   "command_line": "/usr/bin/python3 -c import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3013
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9?build=13",
+   "domain": "updates.example.net",
+   "path": "/segment13/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9?build=13"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/131313131313131313131313"
+  },
+  "destination": {
+   "ip": "198.51.100.23",
+   "port": 456
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-13.collector.example.org"
+   }
+  },
+  "message": "exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address"
+ },
+ {
+  "host": {
+   "name": "web03.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "deploy",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 9,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4014,
+   "command_line": "/usr/bin/python3 -c import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3014
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10?build=14",
+   "domain": "updates.example.net",
+   "path": "/segment14/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10?build=14"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/141414141414141414141414"
+  },
+  "destination": {
+   "ip": "198.51.100.24",
+   "port": 457
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-14.collector.example.org"
+   }
+  },
+  "message": "negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over"
+ },
+ {
+  "host": {
+   "name": "web04.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "alice.ops",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 5,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4015,
+   "command_line": "/usr/bin/python3 -c import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3015
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11?build=15",
+   "domain": "updates.example.net",
+   "path": "/segment15/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11?build=15"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/151515151515151515151515"
+  },
+  "destination": {
+   "ip": "198.51.100.25",
+   "port": 458
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-15.collector.example.org"
+   }
+  },
+  "message": "cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure"
+ },
+ {
+  "host": {
+   "name": "web05.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "root",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 6,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4016,
+   "command_line": "/usr/bin/python3 -c import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3016
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12?build=16",
+   "domain": "updates.example.net",
+   "path": "/segment16/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12?build=16"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/161616161616161616161616"
+  },
+  "destination": {
+   "ip": "198.51.100.26",
+   "port": 459
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-16.collector.example.org"
+   }
+  },
+  "message": "and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell"
+ },
+ {
+  "host": {
+   "name": "web06.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "svc_backup",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 7,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4017,
+   "command_line": "/usr/bin/python3 -c import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3017
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13?build=17",
+   "domain": "updates.example.net",
+   "path": "/segment17/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13?build=17"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/171717171717171717171717"
+  },
+  "destination": {
+   "ip": "198.51.100.27",
+   "port": 460
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-17.collector.example.org"
+   }
+  },
+  "message": "message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session"
+ },
+ {
+  "host": {
+   "name": "web01.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "deploy",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 8,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4018,
+   "command_line": "/usr/bin/python3 -c import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3018
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14?build=18",
+   "domain": "updates.example.net",
+   "path": "/segment18/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14?build=18"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/181818181818181818181818"
+  },
+  "destination": {
+   "ip": "198.51.100.28",
+   "port": 461
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-18.collector.example.org"
+   }
+  },
+  "message": "authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with"
+ },
+ {
+  "host": {
+   "name": "web02.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "alice.ops",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 9,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4019,
+   "command_line": "/usr/bin/python3 -c import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3019
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15?build=19",
+   "domain": "updates.example.net",
+   "path": "/segment19/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15?build=19"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/191919191919191919191919"
+  },
+  "destination": {
+   "ip": "198.51.100.29",
+   "port": 462
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir2/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-19.collector.example.org"
+   }
+  },
+  "message": "code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key"
+ },
+ {
+  "host": {
+   "name": "web03.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "root",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 5,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4020,
+   "command_line": "/usr/bin/python3 -c import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3020
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16?build=20",
+   "domain": "updates.example.net",
+   "path": "/segment20/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16?build=20"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/202020202020202020202020"
+  },
+  "destination": {
+   "ip": "198.51.100.30",
+   "port": 463
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir3/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-20.collector.example.org"
+   }
+  },
+  "message": "rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange"
+ },
+ {
+  "host": {
+   "name": "web04.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "svc_backup",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "linux_auth",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 6,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "linux_auth"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4021,
+   "command_line": "/usr/bin/python3 -c import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3021
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17?build=21",
+   "domain": "updates.example.net",
+   "path": "/segment21/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17?build=21"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/212121212121212121212121"
+  },
+  "destination": {
+   "ip": "198.51.100.31",
+   "port": 464
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir4/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-21.collector.example.org"
+   }
+  },
+  "message": "after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated"
+ },
+ {
+  "host": {
+   "name": "web05.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "deploy",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "web_proxy",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 7,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "web_proxy"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4022,
+   "command_line": "/usr/bin/python3 -c import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3022
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18?build=22",
+   "domain": "updates.example.net",
+   "path": "/segment22/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18?build=22"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/222222222222222222222222"
+  },
+  "destination": {
+   "ip": "198.51.100.32",
+   "port": 465
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir5/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-22.collector.example.org"
+   }
+  },
+  "message": "repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher"
+ },
+ {
+  "host": {
+   "name": "web06.corp.example",
+   "os": {
+    "name": "Ubuntu",
+    "version": "22.04"
+   }
+  },
+  "user": {
+   "name": "alice.ops",
+   "domain": "CORP"
+  },
+  "event": {
+   "module": "process",
+   "action": "login",
+   "outcome": "failure",
+   "severity": 8,
+   "category": [
+    "authentication"
+   ]
+  },
+  "rule": {
+   "name": "process"
+  },
+  "process": {
+   "name": "python3",
+   "pid": 4023,
+   "command_line": "/usr/bin/python3 -c import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8 import module_9 import module_10 import module_11 import module_12 import module_13 import module_14 import module_15 import module_16 import module_17 import module_18 import module_19 import module_20 import module_21 import module_22 import module_23 import module_24 import module_25 import module_26 import module_27 import module_28 import module_29 import module_30 import module_31 import module_32 import module_33 import module_34 import module_35 import module_36 import module_37 import module_38 import module_39 import module_40 import module_41 import module_42 import module_43 import module_44 import module_45 import module_46 import module_47 import module_48 import module_49 import module_50 import module_51 import module_52 import module_0 import module_1 import module_2 import module_3 import module_4 import module_5 import module_6 import module_7 import module_8",
+   "executable": "/usr/bin/python3",
+   "parent": {
+    "name": "bash",
+    "pid": 3023
+   }
+  },
+  "url": {
+   "full": "https://updates.example.net/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19?build=23",
+   "domain": "updates.example.net",
+   "path": "/segment23/segment24/segment25/segment26/segment27/segment28/segment29/segment30/segment0/segment1/segment2/segment3/segment4/segment5/segment6/segment7/segment8/segment9/segment10/segment11/segment12/segment13/segment14/segment15/segment16/segment17/segment18/segment19?build=23"
+  },
+  "user_agent": {
+   "original": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36 Extension/232323232323232323232323"
+  },
+  "destination": {
+   "ip": "198.51.100.33",
+   "port": 466
+  },
+  "file": {
+   "path": "/var/lib/agent/cache/dir6/dir7/dir8/dir9/dir10/dir11/dir12/dir13/dir14/dir15/dir16/dir0/dir1/dir2/dir3/dir4/dir5/dir6/dir7/dir8/state.json"
+  },
+  "dns": {
+   "question": {
+    "name": "telemetry-23.collector.example.org"
+   }
+  },
+  "message": "attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and message authentication code rejected after repeated attempts logged by the daemon on behalf of the privileged service account during maintenance window authentication failure for account from remote address over secure shell session with key exchange negotiated cipher and"
+ }
+]

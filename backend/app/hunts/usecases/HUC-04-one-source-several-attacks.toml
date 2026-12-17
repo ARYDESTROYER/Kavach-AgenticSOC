@@ -1,0 +1,42 @@
+[usecase]
+id = "HUC-04"
+title = "One source behind several kinds of attack"
+status = "tested"
+mitre = ["T1190", "T1110"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = ["hunt-multi-technique-source"]
+prompts = [
+  "Is one address behind several different attacks this week?",
+  "Which sources failed in more than one kind of activity?",
+  "Hunt for an attacker trying several techniques.",
+]
+
+[usecase.hypothesis]
+actor = "External attacker"
+behavior = "Failures in more than one kind of activity from one address"
+location = "Every internet-facing service"
+evidence = "Events with source.ip, event.category and event.outcome"
+
+[usecase.data]
+fields = ["source.ip", "event.category", "event.outcome"]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "ip", value = "192.0.2.90" },
+]
+decoys = [
+  { kind = "ip", value = "198.51.100.250", reason = "an approved internal scanner: many failures, one kind of activity" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "The same address failed both sign-ins and web requests. The approved internal scanner fails only network connections, so it is not one source behind several attacks."
+pivots = ["Which services did the address reach?", "Did any of its attempts succeed?", "Is the address on a watchlist?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

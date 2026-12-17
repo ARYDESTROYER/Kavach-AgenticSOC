@@ -168,10 +168,19 @@ LOOKUP_TO_INVESTIGATOR_TOOL: dict[str, str] = {
 }
 
 
+#: Round 20 (LOGS-D25): the v2 investigator's log tools, counted as ``es_query`` ("Log search"),
+#: so the Console's tool kinds do not change.
+V2_LOG_TOOLS: frozenset[str] = frozenset({
+    "opening_read", "investigate_entity", "log_stats", "search_logs", "log_fields", "surrounding_events",
+})
+
+
 def tool_kind(tool_name: Any) -> str:
     """The kind an investigator tool call is counted under (:data:`TRIAL_TOOL_KINDS`,
-    else :data:`TRIAL_TOOL_OTHER`)."""
+    else :data:`TRIAL_TOOL_OTHER`). Round 20: the v2 log tools count as ``es_query``."""
     name = str(tool_name or "").strip()
+    if name in V2_LOG_TOOLS:
+        return "es_query"
     return name if name in TRIAL_TOOL_KINDS else TRIAL_TOOL_OTHER
 
 
@@ -742,7 +751,7 @@ def summary_of(trial: RunbookTrialMeta) -> RunbookTrialSummary:
         started_at=trial.started_at or None, started_by=trial.started_by or None,
         paired=int(trial.last_paired), reading=trial.last_reading,
         target_pairs=int(trial.settings.target_pairs), min_days=int(trial.settings.min_days),
-        origin=trial.origin, reading_at=trial.reading_at,
+        origin=trial.origin, reading_at=trial.reading_at, subject=trial.subject,
     )
 
 

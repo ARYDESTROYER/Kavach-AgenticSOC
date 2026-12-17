@@ -499,12 +499,54 @@ these behaviours, which operators should know about before upgrading.
 
 ### Changes made for 0.2.1
 
-Version 0.2.1 adds two key-value namespaces: `runbook_trials`, for the runbook trials and
-their records, which a cases reset clears, and `source_tests`, for each source's last Test
-connection report and key check, which the sources reset and the factory reset clear. On
-Elasticsearch the cases index gains the additive `member_count` property (a property that
-exists is never changed). It adds no index, table or migration, and it changes no updater
-protocol, signed plan schema or frozen Compose base. Read these before upgrading:
+Version 0.2.1 adds three key-value namespaces: `runbook_trials`, for the runbook trials and
+their records, which a cases reset clears; `source_tests`, for each source's last Test
+connection report and key check, which the sources reset and the factory reset clear; and
+`hunts`, for the daily event review's schedule, reports, lead index, lead day documents,
+metrics months and suppressions, whose reports, leads and metrics the cases and sources resets
+remove (the schedule and suppressions stay) and which the factory reset clears. It adds no
+index, table or migration, and it changes no updater protocol, signed plan schema or frozen
+Compose base. On Elasticsearch it adds properties to two existing mappings, each through the
+one additive extension its contract already has (a property that exists is never changed):
+
+- **The cases index** gains `member_count` (`long`) and, on each evidence item,
+  `evidence.event_refs` (an object of keyword fields: `source_id`, `index`, `id`, `cited`,
+  `read_ref`), `evidence.read_refs` (`keyword`) and `evidence.queries` (stored, never indexed,
+  because it holds query renderings with values from your logs). When the mapping of
+  `evidence.queries` cannot be proven, the case store leaves it out of the stored case and the
+  references stay. `deploy/mappings/tlsoc-agent-cases.template.json` matches.
+- **The config index** extension, which Round 15 added for the screenshot field
+  `case_file_data`, now adds every missing property of the config mapping: among them the
+  eight opaque fields of the `hunts` namespace (`hunt_schedule_json`, `hunt_report_json`,
+  `hunt_report_detail_json`, `hunt_index_json`, `hunt_lead_index_json`, `hunt_leads_json`,
+  `hunt_metrics_json`, `hunt_suppressions_json`), as text that is never indexed, so a daily
+  report of up to 256 KiB is not indexed as text. A field an earlier write already mapped
+  another way is left as it is (writes still work) and logged.
+
+There is no operator step for either. Read these before upgrading:
+
+- **Investigations keep their original log access, with a new audit row and a shared limit.**
+  `investigator_logs.mode` stays `v1` (the case's own source over the last 24 hours); reading
+  all log sources is opt-in in **Settings → Advanced → Investigator log access** (see
+  [What the investigator reads](../analyst/investigation.md#what-the-investigator-reads)).
+  On the default path too, every investigation read now writes an `ES_QUERY` audit row before
+  it is sent and an outcome after it, so the audit log grows by about one row a read, and chat,
+  investigations, the daily event review and trial investigations share one read limit per
+  source, `caps.max_log_reads_per_minute_per_source` (120 a minute in each backend process,
+  10 to 6,000), with chat first; a read over it reports "Not read: the source is busy." and is
+  not sent. `caps.max_log_reads_per_investigation` (12) bounds an investigation that reads all
+  sources. A malformed stored value of either reads its default; a write out of range answers
+  422.
+- **The daily event review is off.** It reads your SIEM on a schedule, so it stays off until
+  someone with `hunts:manage` turns it on from **Triage → Workspace → Hunts** after a passing
+  source test (see [Daily event review](../analyst/daily-event-review.md)). The new `hunts`
+  grants (`read`, `run`, `manage`) are in the built-in roles; a custom role needs them added.
+  `PUT /api/settings` refuses a change to `hunting` (`409 hunting_moved`); the plan is edited
+  through `PUT /api/hunts/schedule`. `POST /api/jobs` refuses the new job kind `hunt_run`
+  (`422 hunt_run_not_submittable`).
+- **Chat and the Health page.** The chat page is rebuilt (its conversations, reports and
+  settings carry over; a stored **Comfortable** width now caps charts and tables at 48rem),
+  and **Settings → Organization → Health** is new, for every reader of Settings.
 
 - **A source key goes only to its own address.** A source with its own URL that relied on
   the deployment's read key reads **Error** until it gets its own key. A source whose
@@ -562,9 +604,11 @@ protocol, signed plan schema or frozen Compose base. Read these before upgrading
   characters by default. A Published version over it guides people only. Raise
   `caps.max_tokens` with a higher limit (see
   [Runbooks](../intelligence/runbooks.md#limits)).
-- **Rolling back to 0.2.0** keeps every runbook and run readable; see
-  [Known limitations](../releases/known-limitations.md) for what 0.2.0 refuses after
-  the runbook limits grew.
+- **Rolling back to 0.2.0** keeps every runbook and run readable, and the N to N-1 rollback
+  lane proves that 0.2.0 boots healthy on this release's data and keeps the daily event
+  review's plan, reports and job rows; see
+  [Rolling back to 0.2.0](../releases/known-limitations.md#rolling-back-to-020) for what it
+  keeps and drops, and what 0.2.0 refuses after the runbook limits grew.
 
 ### Changes made for 0.2.0
 

@@ -1,0 +1,154 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/leads?limit=5"
+  },
+  "status": 200,
+  "seconds": 0.0,
+  "body": {
+    "items": [
+      {
+        "lead_id": "hunt-5f6fae835d6f.18399b5030c50737",
+        "run_id": "hunt-5f6fae835d6f",
+        "reviewed_date": "2026-12-15",
+        "entity": {
+          "kind": "user",
+          "value": "rmenon",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "methods": [
+          "random"
+        ],
+        "score_total": 45,
+        "new": false,
+        "review_sample": false,
+        "event_total": 2,
+        "state": "open",
+        "grade": null,
+        "graded_by": null,
+        "graded_at": null,
+        "case_id": null,
+        "case_number": null,
+        "promoted_by": null,
+        "promoted_at": null,
+        "suppressed_until": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.5f473db0532b841a",
+        "run_id": "hunt-5f6fae835d6f",
+        "reviewed_date": "2026-12-15",
+        "entity": {
+          "kind": "user",
+          "value": "njoshi",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "methods": [
+          "random"
+        ],
+        "score_total": 45,
+        "new": false,
+        "review_sample": true,
+        "event_total": 1,
+        "state": "graded",
+        "grade": "benign",
+        "graded_by": "Demo",
+        "graded_at": "2026-12-16T09:00:00Z",
+        "case_id": null,
+        "case_number": null,
+        "promoted_by": null,
+        "promoted_at": null,
+        "suppressed_until": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.7f6b6f2d81bd085c",
+        "run_id": "hunt-5f6fae835d6f",
+        "reviewed_date": "2026-12-15",
+        "entity": {
+          "kind": "user",
+          "value": "pnair",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "methods": [
+          "random"
+        ],
+        "score_total": 45,
+        "new": true,
+        "review_sample": false,
+        "event_total": 1,
+        "state": "open",
+        "grade": null,
+        "graded_by": null,
+        "graded_at": null,
+        "case_id": null,
+        "case_number": null,
+        "promoted_by": null,
+        "promoted_at": null,
+        "suppressed_until": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.9c20db64bb5198cf",
+        "run_id": "hunt-5f6fae835d6f",
+        "reviewed_date": "2026-12-15",
+        "entity": {
+          "kind": "user",
+          "value": "sgupta",
+          "field": "user.name",
+          "value_truncated": false
+        },
+        "pair": null,
+        "methods": [
+          "random"
+        ],
+        "score_total": 45,
+        "new": false,
+        "review_sample": false,
+        "event_total": 2,
+        "state": "open",
+        "grade": null,
+        "graded_by": null,
+        "graded_at": null,
+        "case_id": null,
+        "case_number": null,
+        "promoted_by": null,
+        "promoted_at": null,
+        "suppressed_until": null
+      },
+      {
+        "lead_id": "hunt-5f6fae835d6f.1f9aea24cdce0998",
+        "run_id": "hunt-5f6fae835d6f",
+        "reviewed_date": "2026-12-15",
+        "entity": {
+          "kind": "ip",
+          "value": "10.40.1.16",
+          "field": "source.ip",
+          "value_truncated": false
+        },
+        "pair": null,
+        "methods": [
+          "random"
+        ],
+        "score_total": 40,
+        "new": true,
+        "review_sample": true,
+        "event_total": 1,
+        "state": "graded",
+        "grade": "benign",
+        "graded_by": "Demo",
+        "graded_at": "2026-12-16T09:00:00Z",
+        "case_id": null,
+        "case_number": null,
+        "promoted_by": null,
+        "promoted_at": null,
+        "suppressed_until": null
+      }
+    ],
+    "next": "2026-12-15:5",
+    "more_in_reports": 0
+  }
+}

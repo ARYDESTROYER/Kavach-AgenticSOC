@@ -11,7 +11,7 @@ the question needs, such as a log search, a case count, or a metrics query, and 
 writes an answer with charts, tables, and citations built from those results. Every
 lookup, token, and dollar is shown as it happens.
 
-Chat is **read-only**. It can search and summarize, but it cannot close a case, approve
+Chat is **read-only**. It can search and summarise, but it cannot close a case, approve
 a proposal, change a setting, or write to a connected source. When a question needs a
 change, the answer links the console page where you make it. Answers can be wrong, and
 log content is untrusted data, so open the evidence before you act.
@@ -24,14 +24,25 @@ The Chat page has three zones:
   window is narrow it shrinks to an icon strip, and on a small screen it opens as a
   side sheet from the **History** button.
 - **Conversation** in the middle: the thread toolbar, the transcript, and the composer.
+  Every part of a conversation lines up on one centred column, about 768 px wide: your
+  question, the answer's first line, its text, its charts and tables, the row of actions
+  under it, the follow-ups, and the message box all start (and, for the boxes, end) on
+  the same two edges, so the eye never has to jump between a question and its answer.
 - **Report** on the right, on demand: the report you are building from this
   conversation. It opens beside the conversation when there is room and over it
   otherwise. When the history rail has to shrink to make room, the page says "History
   collapsed to make room for the report", and closing the report brings the docked rail
   back. See [Reports](#reports).
 
-The thread toolbar shows the conversation title (select it to rename), a **Report**
-toggle (with its item count once the report has items), and a `⋯` menu. The menu's
+The thread toolbar is a quiet bar along the top of the conversation. It shows the
+conversation title (select it to rename; "Chat" while the list of conversations is still
+loading), a **Report** toggle (with its item count once the report has items), and a `⋯`
+menu. On a phone the toolbar has two lines: the title, and under it the **scope line**,
+what a question searches in the message box's own words (for example "Read-only · All
+sources · Auto", with "+ 2" for scopes added with `@`). The scope line is one button: it
+opens the message box's scope editor, and closing that editor brings you back to it. The
+history rail beside the conversation is tinted like the Console's side panels, with
+quieter rows. The menu's
 first line is the conversation's usage, for example "This chat: 12.4k tokens · $0.03"
 ("Usage not recorded" for a conversation saved before usage was recorded). Then come
 **Rename**, **Pin** (or **Unpin**), **Export**, **Save conversation as report**, and
@@ -39,35 +50,49 @@ first line is the conversation's usage, for example "This chat: 12.4k tokens · 
 
 ### Conversation width
 
-The conversation uses the width the page gives it: when you collapse the navigation
-or the history rail, the answers grow into the space, up to the full width of the
-screen. Answers keep one **reading column** on the left edge: answer text wraps before
-about 90 characters a line, and small results stay in that column beside the text that
-explains them. Larger results, the start screen's suggestions, and the message box use
-the whole width. Choose how wide the conversation may grow under `⋯` → **View**:
+Text never grows wider than is comfortable to read: the conversation keeps its centred
+column, and answer text wraps before about 90 characters a line. What the width setting
+changes is how far **charts and tables** may grow when there is room: a wide result (a
+chart over time, a wide table, a timeline, a heatmap, a Brief) leaves the column only
+when the conversation is at least 8rem (128 px) wider than it, so it either shares the
+column's edges or stands out clearly as a figure. Choose under `⋯` → **View**:
 
-| Width | Use it for |
+| Width | What it does |
 |---|---|
-| **Comfortable** | Narrower, easier to read: up to about 1,000 px |
-| **Wide** | Wider: up to about 1,400 px, centred on very wide screens |
-| **Full width** (default) | Fills the space beside the menus, for wide tables and charts |
+| **Comfortable** | Charts and tables stay in the column (about 768 px) |
+| **Wide** | Charts and tables wider, centred: up to about 1,150 px |
+| **Full width** (default) | Charts and tables fill the space: with the menus collapsed they use the whole screen |
 
 The choice is saved to your account and follows you to other devices; if you chose
-Comfortable or Wide before, your choice is kept. With Comfortable or Wide, a single chart
+Comfortable or Wide before, your choice is kept. A Comfortable choice made before 0.2.1
+now keeps charts and tables at the column's width (it allowed about 1,000 px). With Comfortable or Wide, a single chart
 or table can also take the full width from its own `⋯` menu (**Full width**). **View**
 appears only where the conversation is wider than Comfortable allows: on a phone, or
 beside the history rail on a laptop screen, all three widths would look the same, so the
 menu leaves them out until there is room.
 
-A result stays in the reading column when it is small: up to four key figures, an
+A result always stays in the column when it is small: up to four key figures, an
 indicator card, a case list, ATT&CK techniques, a table of up to three columns, or a
 bar, donut, or funnel chart of up to 12 categories. Time charts, wider tables, heatmaps,
-timelines, queries, and Briefs use the whole width.
+timelines, queries, and Briefs may grow as the setting allows.
 
 ## Start a chat
 
-A new chat opens on a short start screen, directly above the message box, so the
-suggestions sit next to where you type and nothing moves when you send:
+A new chat opens on a start screen. Where the screen has room (a conversation at least
+560 px wide and about 650 px tall), it is centred in the page: the assistant's mark, the
+greeting, the message box in the middle of the page with the line "Answers can be wrong.
+Check the evidence." under it, then the suggestions and the category pills. When you send
+the first question, the suggestions go and the message box glides to the foot of the
+page, keeping its size (with reduced motion it moves at once). On a phone, a short
+screen, or when you arrive with a question already on its way (an Ask AI chip), the
+start sits at the foot instead, directly above the message box, with the same parts.
+
+<figure markdown="span">
+[![A new chat on its start screen: the assistant's mark, Good morning, Admin, a line saying 40 new cases (6 critical) and 1 new campaign since 00:29, the message box in the middle of the page with Read-only and All sources, Auto, four suggested questions in two rows, and the category pills from Investigate to All prompts.](../assets/screenshots/chat-start.webp) ](../assets/screenshots/chat-start.webp)
+<figcaption>The start screen of a new chat in the seeded Demo.</figcaption>
+</figure>
+
+The start screen holds:
 
 - **A greeting**, such as "Good afternoon, Priya", from your display name (set it on
   **Account**), else your username.
@@ -75,9 +100,11 @@ suggestions sit next to where you type and nothing moves when you send:
   did (a new visit starts after 30 minutes away): "Since 09:12: 5 new cases (2 critical),
   1 of your cases changed and Wazuh quiet for 3 hours." Each part is a link that asks
   about it. Otherwise the line reads "Ask about cases, logs, metrics or this console."
-- **Suggested questions**: three or four cards (four in a row on a wide screen, two by
-  two on a medium one, three in a column on a phone), each a question about your own
-  data right now, with a short reason under it, such as "Escalated 2 hours ago, risk 86".
+- **Suggested questions**: four tiles, two by two (three in a column on a phone), each a
+  question about your own data right now. A tile leads with its family, such as "New
+  cases" or "Needs a person", then the question, then a short reason, such as "Escalated
+  2 hours ago, risk 86". Tiles in a grid share one height: a long question is cut at
+  two lines, and pointing at it (or focusing it) shows the whole question.
 - **Category pills**: **Investigate**, **Hunt**, **Posture**, **Report**, **Learn the
   app**, and **All prompts**. Each opens the [prompt library](#the-prompt-library)
   filtered to that kind of question. A pill appears only when the library holds a prompt
@@ -108,6 +135,7 @@ see.
 | A chat to continue | One of your other conversations has a new answer, or a question waiting for you, from the last 24 hours |
 | A saved prompt | You starred a saved prompt or promptbook |
 | A hunt | An ATT&CK technique appeared in 3 or more cases in the last 7 days |
+| The daily event review | A scheduled [daily event review](daily-event-review.md) finished in the last 36 hours with at least one lead (needs `hunts:read`): "Walk me through this morning's daily event review: 4 leads, 2 new." |
 | Approvals | Tuning changes are waiting for approval |
 | Auto-close health | The auto-close health check reports auto-close as degraded or collapsed |
 | Demo Mode | Demo Mode is on |
@@ -169,7 +197,7 @@ and it shows at most once per conversation per visit.
 
 - **For yourself:** in the message box's Options `⋯`, clear **Suggestions when a chat
   starts** (the start screen's cards and the catch-up lines) or **Suggested follow-ups**
-  (the chips under an answer, see [Follow-ups](#follow-ups)). Each choice is saved to your
+  (the list at the end of an answer, see [Follow-ups](#follow-ups)). Each choice is saved to your
   account. With the start screen's suggestions off, a new chat shows only the greeting,
   the line "Ask about cases, logs, metrics or this console.", and the category pills.
 - **For everyone:** an administrator can turn off **Suggest questions from live data**
@@ -244,7 +272,7 @@ its fixed periods. With **All time**, every other lookup without a window covers
 time, logs included. The popover names the exceptions that apply to the range you chose,
 and the run log shows the window of every lookup.
 
-Calendar periods use your organization's time zone (the time zone of the SLA targets
+Calendar periods use your organisation's time zone (the time zone of the SLA targets
 under **Settings → General → SLA, priority & suppression**, UTC by default), and labels
 name the zone. Case counts, metrics and AI cost count a rolling window in whole periods,
 broken down or not, so every figure in one answer covers the same span and says where it
@@ -352,7 +380,8 @@ Chat has two live modes, switched with **Type out answers** in the composer's Op
 menu:
 
 - **Live steps** (the default): every lookup appears as it runs, and the token and cost
-  counter updates after every model call. The written answer arrives whole.
+  counter on the answer's first line (its process line) updates after every model call.
+  The written answer arrives whole.
 - **Type out answers**: the same, plus the final answer appears word by word.
 
 Your choice is remembered for your account and takes effect from the next question.
@@ -362,20 +391,26 @@ off, or the selected model cannot stream, the switch is disabled and says why.
 
 ## Follow an answer as it runs
 
-While the assistant works, a run log sits under your question. Before the first lookup
-it reads "Reading your question…", then "Choosing lookups…". Its header then shows the
-progress on the left, for example "Working · 3 lookups", and the running totals on the
-right, for example "1.2k tokens · $0.002"; on a narrow screen the totals move under the
-progress. It has one row per lookup, or per group of lookups that ran side by side. A
-row shows:
+Every answer opens with one line, its **process line**, led by the assistant's mark.
+While the assistant works, the line reads "Working", then the lookups so far, for
+example "Working · 3 lookups", with the running totals at its end, for example "1.2k
+tokens · $0.002" (and "≈ 310 output tokens" while the text is being written); on a
+narrow screen the totals move under it. The same line names the other states, each with
+its own form of the mark: "Waiting for another answer to finish", "Connection lost.
+Checking whether the answer was saved", and "Stopping after the current step".
+
+Under the process line, the run log is open while the assistant works: a timeline under
+the mark, one row per lookup, or per group of lookups that ran side by side. Before the
+first lookup it reads "Reading your question…", then "Choosing lookups…". A row shows:
 
 - its status as an icon: a check when it is done, or the word Failed, Timed out,
   Denied, Skipped, or Stopped;
 - what it is doing while it runs, such as "Searching logs", then what it did, such as
   "Searched logs" or "Counted cases", and how long it took;
-- chips for the effective parameters in words, including the time window and source,
-  in the same order while the lookup runs and once it has finished; a lookup over
-  several sources reads "3 sources", and selecting it lists them;
+- tokens for the effective parameters in words, each a name and a value, such as
+  "Window last 7 days" or "Records Alerts", in the same order while the lookup runs and
+  once it has finished; a lookup over several sources reads "3 sources", and selecting
+  it lists them;
 - a short result with row counts, the basis (exact, newest N, sample, or cached), and
   coverage such as "newest 200 of 1,284,113" or "3 of 4 sources answered";
 - the exact query behind a disclosure, shown as untrusted code; and
@@ -385,7 +420,9 @@ While a result is still on its way, the space it will take is kept for it, so th
 answer does not jump when it arrives.
 
 A count over a very large case store reports its progress while it runs, for example
-"Counted 42,000 of 118,402 cases…". Model calls add no rows of their own; their tokens
+"Counted 42,000 of 118,402 cases…", with a thin bar under it. Only a lookup that reports
+its progress draws one: a log search shows no bar, because it does not know how far it
+has gone. Model calls add no rows of their own; their tokens
 tick on the header. While the assistant waits on the model, one row shows **Thinking**,
 or **Writing the answer** when it has been asked to finish. A few quiet rows explain
 what the assistant did to keep going:
@@ -399,14 +436,18 @@ what the assistant did to keep going:
 | Waiting for another answer to finish | You, or the backend, already have the maximum number of answers running; this question starts as soon as one finishes (after five minutes it stops and offers Retry) |
 
 When the answer is done, the last model call stays as one **Wrote the answer** row, and
-a model call that failed or timed out keeps its row. When the answer starts, the run log
-folds into the answer's meta row, where you can reopen it.
+a model call that failed or timed out keeps its row. When the answer's text starts, the
+run log collapses in place under the process line, which then says what the assistant
+did, for example "Counted cases, searched logs and more · 6 lookups · 4.1 s" (or
+"Answered in 1.1 s" without lookups). Select the process line to open the run log again;
+once you have opened or closed it yourself, it stays that way for the rest of the
+answer.
 
 ### Leave and come back
 
 You do not need to stay on the Chat page while an answer is being written. Leave for
-another page and the answer keeps going; come back and the run log and **Stop** pick up
-where they are, live. After a page reload, a running answer is rejoined the same way.
+another page and the answer keeps going; come back and the process line, the run log
+and **Stop** pick up where they are, live, looking exactly as they did. After a page reload, a running answer is rejoined the same way.
 Other open tabs of the console show the same working indicator. When you are signed in,
 so does the console in your other browsers and on your other devices, and an answer you
 read in one of them is no longer marked as new in the others.
@@ -437,28 +478,33 @@ the case.
 
 A finished answer reads from top to bottom:
 
-1. **The answer**: the direct answer first, then the evidence. When a block shows the
-   figures, the text gives the takeaway and names at most two of them. A long answer
-   with four or more headings starts with a **Contents** list, and a long answer offers
-   **Jump to end**. An answer never ends with a question or an offer; suggestions go
-   in the follow-ups.
-2. **Blocks**: charts, tables, and other results (see below).
-3. **The meta row**: one line such as "4 lookups · 6.2 s · $0.004 · Sources 3". Select
-   the lookups to reopen the run log, or the cost for the usage card, which holds the
-   tokens (an answer without a cost shows its token figure there instead). **Sources**
-   lists the answer's citations and console links. At the right: **Copy**, thumbs up
-   and thumbs down (see [Rate an answer](#rate-an-answer)), and the **More actions**
-   menu (**Add answer to report**, **Add to case…**, and **Ask again**). On older
-   answers they appear when you point at or tab into the answer. While the whole answer
-   is in the report, an **In report** chip shows before them; selecting it takes the
-   answer out. On a narrow screen the row keeps "4 lookups · 6.2 s", the thumbs, and
-   **More actions**, which then also holds **Copy answer**, **Usage details**, and
-   **Sources**, so no figure is ever cut.
-4. **Follow-ups**: up to three suggested next questions, on the latest answer only (see
+1. **The process line**: what the assistant did and how long it took, for example
+   "Counted cases, searched logs and more · 6 lookups · 4.1 s". A stopped, failed or
+   partial answer leads with that word. Select it to open the run log.
+2. **A notice**, when anything was unusual (see the table below).
+3. **The answer**: the direct answer first, then the evidence. A short first paragraph
+   (up to 280 characters) is set a size larger as the answer's **lead**, so the answer
+   itself is what you read first; an answer that starts with a heading, a list or a
+   table has no lead. When a block shows the figures, the text gives the takeaway and
+   names at most two of them. A long answer with four or more headings starts with a
+   **Contents** list, and a long answer offers **Jump to end**. An answer never ends
+   with a question or an offer; suggestions go in the follow-ups.
+4. **Blocks**: charts, tables, and other results (see below).
+5. **The action row**: **Sources 3** (the answer's citations and console links), then
+   the cost, which opens the usage card holding the tokens (an answer without a cost
+   shows its token figure there instead), and "simulated" in Demo Mode. At the other
+   end: **Copy**, thumbs up and thumbs down (see [Rate an answer](#rate-an-answer)), and
+   the **More actions** menu (**Add answer to report**, **Add to case…**, and **Ask
+   again**). On older answers the buttons appear when you point at or tab into the
+   answer. While the whole answer is in the report, an **In report** chip shows before
+   them; selecting it takes the answer out. On a phone the two ends swap: Copy, the
+   thumbs and **More actions** come first, and Sources and the cost stay in sight at the
+   end, with **In report** as its check mark alone; nothing moves into **More actions**.
+6. **Follow-ups**: up to three suggested next questions, on the latest answer only (see
    [Follow-ups](#follow-ups)).
 
-An answer about the product carries a **Product help** label, shown only when no data
-lookup ran. An answer saved before usage was recorded shows "Usage not recorded" instead
+An answer about the product reads **Product help** on its process line, shown only when
+no data lookup ran. An answer saved before usage was recorded shows "Usage not recorded" instead
 of a zero. A figure that a lookup could not provide reads "not available". In Demo
 Mode, money figures are marked "simulated".
 
@@ -488,8 +534,9 @@ rather than on a question you have already seen.
 
 ### Follow-ups
 
-Under the latest answer, up to three suggested next questions sit in one quiet row, each
-with a small arrow. They are about something the answer shows, such as an entity, a
+Under the latest answer, up to three suggested next questions sit in one short list
+under the label **Follow-ups**, one question a row with a hairline between rows; an
+arrow shows on the row you point at or move to. They are about something the answer shows, such as an entity, a
 window, a breakdown, or a case: usually one or two that go deeper and one that widens,
 for example "Investigate the top source IP in this answer", "Break this down by rule
 instead", "Which of these cases are still open, and who has them?", "Explain T1190 and
@@ -521,13 +568,20 @@ the search: a longer time window, every source, or the same lookup without one f
 for example "Without the source IP filter", "Open and closed cases", "Any severity", or
 "All sources". A longer window is offered only when it covers more than the search did:
 a search of the last 30 days, counted in whole days, is never offered "Last 30 days"
-again. They join the follow-ups' row after a muted "Widen the search:" label (on
-a narrow screen the label sits on its own line with the suggestions under it) and stay
-even when you turned follow-ups off, because they only repeat the lookup more
-widely. Selecting one sends it as your next question, for example "Show the same without
+again. They join the end of the follow-ups' list, one row each, starting with a muted
+"Widen the search:", and stay even when you turned follow-ups off, because they only
+repeat the lookup more widely. They are added after the answer, so nothing above them
+moves when they appear. Selecting one sends it as your next question, for example "Show the same without
 the source IP filter".
 
 ### Charts, tables, and other blocks
+
+Each block sits on a soft tinted panel, like a dashboard panel, with its title, a
+caption under it and its `⋯` menu at the top; prose and notes sit on the page itself. A
+**Brief** is a document on a panel of its own, with a larger title and its section
+headings. Key figures are the dashboards' strip tiles, divided by thin lines. While
+blocks are still loading, each one's panel is already drawn at the height the block
+will take, with its own title, so nothing below it moves when it arrives.
 
 Numbers in blocks come only from lookups. The model chooses which result to show and
 how, but it never writes the numbers, so every chart is backed by a lookup in the run
@@ -574,7 +628,10 @@ Block types include key-figure groups (the Active Risk Index tile shows a small 
 beside its figure, with the band, such as "High", above "/100"); bar,
 grouped bar, horizontal bar, stacked bar, line, area, donut, sparkline, and funnel
 charts; heatmaps; tables; case lists; timelines; entity cards; ATT&CK technique cards;
-query blocks; and guides with console links. A **comparison** sets two or more periods
+query blocks; and guides with console links. An entity card opens with the value itself
+in a fixed-width chip, with **Copy**, its kind and its verdict, and "First seen ... last
+seen" under it; below, its facts and **Investigate** sit beside the risk gauge and the
+counts (on a narrow card the counts go under the facts). A **comparison** sets two or more periods
 side by side, for example this quarter against the last: tiles with the absolute and
 percentage change, grouped columns, and a table. A change from zero reads "new", never
 infinity, and a figure based on fewer than 20 cases is marked as a small sample. A
@@ -583,12 +640,13 @@ title reads "Brief: {title}" (unless the title already says brief), its window i
 once, and it shows a **Contents** control from four sections. An infographic Brief leads
 with key figures and trend lines and lays its charts out in a grid.
 
-Charts over time read in calendar terms: months as "Mar 2026", and a weekly chart's
-ticks as the day each week starts ("Mar 30"), with the ISO week in the tooltip and the
-table ("Week of Mar 30 (W14 2026)"); a week the window cuts says so in the same day
-order ("Week of Mar 30 (W14 2026) (from Apr 1)"). On a chart finer than a day, the first
-tick and each tick that starts a new day carry the date ("Nov 2 12:00"), and later ticks
-on that day only the time. Charts name their time zone and draw the current period
+Charts over time read in calendar terms, day first as the rest of the Console writes a
+date: months as "Mar 2026", and a weekly chart's ticks as the day each week starts
+("30 Mar"), with the ISO week in the tooltip and the table ("Week of 30 Mar (W14 2026)");
+a week the window cuts says so in the same day order ("Week of 30 Mar (W14 2026) (from
+1 Apr)"). On a chart finer than a day, the first tick and each tick that starts a new day
+carry the date ("2 Nov 12:00"), and later ticks on that day only the time. A range reads
+"to" between its ends ("2 Nov, 18:00 to 24:00 UTC"). Charts name their time zone and draw the current period
 lighter with "(in progress)". A time chart has one row of controls above it:
 **Group by** on the left, and the zoom hint ("Drag to zoom"), the zoomed range, and
 **Reset zoom** on the right. On a time chart you can:
@@ -599,6 +657,11 @@ lighter with "(in progress)". A time chart has one row of controls above it:
   another; with the keyboard, Shift+←/→ then Enter. **Reset zoom** shows the whole
   series again.
 - **Hide or show a series** by selecting it in the legend; at least one stays visible.
+  The legend counts each series: a chart of severities names each with its severity's
+  symbol and word, followed by its total over the chart, such as "Critical 16"; any
+  other series keeps its colour swatch, followed by its total when the chart counts
+  things. Totals come only from the numbers the chart holds; point at a total, or move to
+  its legend entry, to see how it is added up.
   When every line is labelled at its end, the chart draws no legend, and **Series** in
   the block's `⋯` menu shows or hides lines instead.
 
@@ -619,18 +682,48 @@ while the block is in the report. The menu:
 | Series | Shows or hides each line of a chart whose lines are labelled at their ends |
 | Show table / Show chart | Flips between the chart and its data |
 | Copy data | Copies the rows as tab-separated text. Indicators are defanged by default (`hxxp`, `[.]`), and the menu has a toggle. |
-| Download CSV / Download JSON | Saves the block's data. CSV cells that look like formulas are neutralized. |
+| Download CSV / Download JSON | Saves the block's data. CSV cells that look like formulas are neutralised. |
 | Download PNG / Download SVG | Saves the chart as shown, with its grouping, zoom, and hidden series stated on the image |
 | Copy query | Copies the exact query behind the block |
 | Open in Logs / Open in Cases | Opens the console view of exactly this data, with the same query, source, and absolute time window. Offered only when the console can show the same filter. |
 
 A list of cases names each case by its case number (**CASE-000045**) in **Show table**,
-**Expand**, and **Copy data**, as the list does, and its link opens that case. A case
-without a number shows its case ID. The CSV writes the number under **Case** and adds a
+**Expand**, and **Copy data**, as the list does, and its link opens that case. Each row
+reads the case's severity, its status with its symbol, the case number and title as a
+link, the AI verdict in words, its risk score with a short bar, and when it was opened. On a
+wide card each row with a case number is one line, and a long title is cut at the end (point
+at the case to preview it whole); on a phone the title wraps. A case without a number shows its case ID. The CSV writes the number under **Case** and adds a
 **Case ID** column with the internal ID, so other tools can match it; JSON keeps the
 stored values.
 
-A table shows ten rows inline, and **View all** opens the rest. A cell with no value is
+A table shows ten rows inline, and **View all** opens the rest. Cells read as they do
+elsewhere in the console: a case status with its symbol and words, a case as a link to
+it, a risk score with a short bar in its band's colour, and indicators, hosts and codes
+in a fixed-width font. Times read compactly, such as "15 Dec 05:25:41", with the zone in
+the column header ("Time (UTC)"); the year is shown only when a time falls outside the
+current year, and the tooltip gives the full time. A long name in a fixed-width font may
+wrap after an underscore. The last text column wraps to two lines (the whole text is in
+its tooltip) before a wide table scrolls sideways inside its panel; the page itself never
+scrolls sideways. A table of log records ends each row with an open button, named
+**Open alert**, **Open event** or **Open record** with the row's time; it stays in view
+while the table scrolls, with a thin line and a fade where the rows pass under it.
+
+**Log records by kind.** A table of log records from your sources has a **Kind** column
+that names each record in the same words as [Logs](logs-search.md): **Alert**
+(a bell symbol), **Event** (an activity symbol) or **Undeclared** (a dashed circle), by
+how the source's feed was declared. "Event" means an event log record, not an alert. A
+run log row that searched only one kind reads it as a token, such as "Records Alerts".
+When the rows of a table hold two kinds or more, **Rows shown** above it narrows the
+table to one kind (**All kinds**, **Alerts**, **Events**, **Undeclared**, each with its
+count). It counts only the rows the table holds, its newest records, not everything the
+search found: the caption gives the total. The choice is not saved, and Copy data and
+every download keep every row. When the assistant counts records by kind, the answer
+shows **Records by kind**: one bar split by kind and, for each kind, its count and its
+share of the total (shares add up to 100%; select a share to see how it was
+rounded); its `⋯` menu still offers the table. On a
+phone, a table of log records reads as a list instead, one record a few lines high: the
+kind and the time, then the rule (or the message), then the addresses, the port and the
+source. Selecting a record opens it, as the open button at the end of a table row does. A cell with no value is
 left blank (a screen reader reads "None", or "Not measured" for a number), and a list of
 ATT&CK techniques in a cell shows one chip per technique. A lookup that returns
 no rows adds no empty chart or table; the answer says so in words. A count of zero is
@@ -773,26 +866,33 @@ read their newest events and keep the matching ones, which the answer says.
 
 One lookup (**Investigated an entity**) answers with:
 
-- **Entity**: how many events hold the value, which sources answered, and the first and
+- **Entity**: how many records hold the value (the count reads **Records**: alerts,
+  event logs and undeclared records alike), which sources answered, and the first and
   last time it was seen within the window. First seen is given only when every source
   counted every matching event; when a source could only read its newest events, the card
   reads "First seen: not known" instead of a date that is only the oldest event read.
-- **Matched as**: how many events hold it as Source, Destination, Client, Server, Host,
-  User or only in the related fields. One event can hold a value in two roles (a web
+- **Matched as**: how many records hold it as Source, Destination, Client, Server, Host,
+  User or only in the related fields. One record can hold a value in two roles (a web
   request records the client both as Source and as Client), so these counts overlap and
   are not added up.
 - What it touched: the top destination and source addresses, destination ports, hosts,
   users, domains, URL paths, processes and outcomes, without the value itself (Matched
   as counts it; a network leaves out every address inside it). A field the source does
   not record reads "not available in this source", and a field it records that no
-  matching event holds reads "no value in the matching events", never an empty list.
-- **Events over time by role**, a line per role.
-- **Matching events**: the newest events, with Matched as, Source IP, Dest IP, Port, User,
-  Host, Rule, Action, Outcome and Message. Select **View event** at the end of a row (or
-  the row itself) to open the whole event in a side sheet, read again from its source:
-  every field as a searchable tree, with **Copy JSON** and **Download**. When a source no
-  longer holds the event (a live-tail buffer keeps only its newest events, or the
-  retention removed it), the sheet says so.
+  matching record holds reads "no value in the matching events", never an empty list.
+- **Records over time by role**, a line per role. The run log ("12 records matched the
+  IP") and the answer ("leads with 7 records") count records too; a profile whose records
+  are all of one kind says alerts or events instead.
+- **Records by kind**, when the records hold more than one kind: Alert, Event and
+  Undeclared, in that order (see [Alerts, event logs and undeclared
+  records](#alerts-event-logs-and-undeclared-records)).
+- **Matching records**: the newest records, with their Kind, Matched as, Source IP, Dest IP, Port, User,
+  Host, Rule, Action, Outcome and Message. Select the open button at the end of a row
+  (**Open alert**, **Open event** or **Open record**, with the row's time, by the row's
+  kind), or the row itself, to open the whole record in a side sheet, read again from its
+  source: every field as a searchable tree, with **Copy JSON** and **Download**. When a
+  source no longer holds the record (a live-tail buffer keeps only its newest records, or
+  the retention removed it), the sheet says so.
 - One **Query** block per source that searched for the value: the readable query (KQL),
   and **Query DSL**, the request body the source actually ran, to copy into Kibana Dev
   Tools or your own scripts. **Open in Logs** opens the Logs page on exactly that
@@ -807,12 +907,12 @@ One lookup (**Investigated an entity**) answers with:
 last 30 days and says so.
 
 **What is exact.** On Elasticsearch, OpenSearch and Wazuh the counts, Matched as, the top
-values and first and last seen cover every matching event in the window. A source that
+values and first and last seen cover every matching record in the window. A source that
 matches the value on its newest events reads "at least" and gives no first seen. The
-**Matching events** table lists the newest 200 at most, so "all logs" means all of them
+**Matching records** table lists the newest 200 at most, so "all logs" means all of them
 counted and the newest shown; **Open in Logs** shows the same filter. When a source could
 only answer in part (it timed out, or capped its count), the figure reads "at least". A
-`search_logs` lookup over a very busy value counts at most 10,000 events quickly and then
+`search_logs` lookup over a very busy value counts at most 10,000 records quickly and then
 tries the exact count within the lookup's own time; when that does not finish, the answer
 says "at least 10,000" and that Investigated an entity counts it exactly.
 
@@ -835,17 +935,98 @@ The model never reads the table, the messages, the Query DSL or the raw events: 
 the counts, the top values and at most five sample rows of nine identity fields, all
 treated as untrusted data. Case Manager chat offers the same lookup.
 
+### Alerts, event logs and undeclared records
+
+Every log row, count and entity profile chat reads carries the record's **kind**, from the
+role its feed declares on the source:
+
+- **Alert**: a detection a SIEM, an EDR or a rule already raised, from a feed declared as
+  alerts.
+- **Event**: raw activity, such as a sign-in, a connection or a process, from a feed declared
+  as event logs.
+- **Undeclared**: the feed (or the source) declares no role, so it is not known whether the
+  record is an alert or an event. Chat never calls these records alerts or events: it calls
+  them records and says their feed declares no role.
+
+Ask for one kind by naming it: "how many alerts did that address trigger" counts alerts only,
+"show the event logs for that user" reads event logs only, and a question that names neither reads
+every kind and gives each kind's count when more than one appears. A count over more than one
+kind says **records** (in the answer, the run log and the block titles, such as "Matching
+records", "Records over time", "Records by severity" and "Records compared"); it says
+**alerts** or **events** only when every record it counts is of that kind. A count that names
+no kind and is not grouped by kind does not learn the kinds it counted, so it says records
+even on a source whose feeds hold one kind; ask for alerts or event logs by name, or for a
+count by kind, to have them named. The log tools take a
+`record_kind` filter (`alert`, `event`, `undeclared` or `any`), and a count by kind
+(**Records by kind**, dimension "Record kind") is exact on a source that can count it in one
+request. A table lists the kind in its **Kind** column, with the same glyph as the Logs page:
+a bell for Alert, a pulse for Event, a dashed circle for Undeclared.
+
+A case answer says where the case came from: **Opened from** reads Alerts, Event logs, Alerts
+and event logs, or "Not known (an older case, or a feed that declares no role)". Case questions
+can filter by origin, and case counts group by it.
+
+**Declare a feed's role.** Open the source's page, the **Feeds** tab, and set each feed's role
+to Alerts or Events (see [Feeds and mapping](../sources/feeds-mapping.md)). Until then its
+records read Undeclared in chat, in investigations and on the Logs page.
+
+**Open in Logs for alerts, Copy query for event logs.** An answer filtered to alerts opens Logs
+on the same alerts (`@role:"alerts"`, the records whose feed declares the alerts role), with its
+source, entity, rule and window, and each level of a severity breakdown of alerts opens that
+level's alerts. An answer filtered to event logs or to undeclared records offers **Copy query**
+(the query the source ran) instead: in Logs, `@role:"events"` also matches records whose feed
+declares no role, so a link would show more records than the answer counted. An alerts answer
+that read a push source's in-memory events offers Copy query too, because Logs reads those
+records' role from the source's role as it is set now, which can differ from the role a record
+arrived with. An alerts answer over several sources offers no Open in Logs when one source's
+index list could not be read at the time, since Logs may list that source's alerts when you
+open it. A hunt read with a condition in the Logs query language (`where`) offers Copy query as
+well. An answer over every kind keeps its Open in Logs link. Logs reads `@role:"alerts"` against
+the feeds' roles when you open the link, so after a feed's role changes, a saved answer's link
+shows the alerts the feeds declare then. Logs counts the records of an alerts link as alerts
+("132 alerts", **Alerts over time**).
+
+Every log read chat makes is written to the audit log before it is sent to the source. When
+the audit log cannot be written, the read is refused ("not read: the audit log could not be
+written") rather than made unaudited. A shared per-source read limit keeps chat ahead of
+investigations; a read refused by it says "not read: the source was busy".
+
+### Hunt for a behaviour
+
+Ask for a hunt ("Hunt for password spraying this week", "Is anyone signing in from networks
+they never used?", "Run the hunt hunt-web-tier-scan over the last 7 days") and the assistant
+runs a hypothesis hunt with four read-only tools whose queries are built by code:
+
+- `hunt_analyze`: one hunt primitive over your event logs (`distinct`, `sequence`,
+  `first_seen`, `rare` or `sample`), with conditions in the Logs query language;
+- `run_hunt`: one of the six built-in [library hunts](../intelligence/hunt-library.md), with
+  its outcome, its candidates, the record kinds it read, its data gaps and the native query
+  sent to each source;
+- `hunt_library`: the built-in hunts and whether each source has the fields they need;
+- `hunt_reports`: the [daily event review](daily-event-review.md)'s reports and leads, read
+  from Agentic SOC's own store (no log read; needs `hunts:read`).
+
+A hunt answer opens with its outcome, marked as the assistant's reading: "Hunt outcome:
+Validated. Found what the hypothesis describes." (or Invalidated, Inconclusive, Failed (no
+data)). When the turn ran a library hunt and the hunt's own outcome differs, the callout adds
+"The hunt's own outcome was invalidated."; it then shows the findings and a **Data gaps**
+block when a source lacks a field. "No candidates" is never "no threat". The **Hunt**
+category of the prompt library holds six hunt promptbooks. See
+[Threat hunting](threat-hunting.md) for the loop, the primitives and the limits.
+
 ### Severity breakdowns
 
 In **Triage → Workspace → Chat**, a question such as "Show alerts by severity for the
-last 3 days" answers with a severity breakdown: a table of the five named levels in a
-fixed order (Critical, High, Medium, Low, Info), zeros included.
+last 3 days" answers with a severity breakdown, titled **Alerts by severity** because the
+question counts alerts only: a table of the five named levels in a fixed order (Critical,
+High, Medium, Low, Info), zeros included. A question that names no kind, such as "Show
+log records by severity", counts every kind under **Records by severity**.
 
 | Column | What it shows |
 |---|---|
 | Severity | The level, with the raw source values it holds, such as "High (73, 8)"; its help tip names each source's scale ("73 on a 0 to 100 scale and 8 on a 0 to 10 scale") |
-| Events (or Cases) | How many fell in the level |
-| Share | Its share of the events counted, to one decimal, such as "0.0%" |
+| Records, or Alerts or Events when the question filters by kind, or Cases | How many fell in the level |
+| Share | Its share of the records counted, to one decimal, such as "0.0%" |
 | Trend | A small line over the window; dots when there are fewer than five points |
 | Top rules | Up to three rule names with their counts, each opening the rule sheet, then "+7 more rules" |
 
@@ -855,7 +1036,10 @@ fixed order (Critical, High, Medium, Low, Info), zeros included.
 - **Open a level** with the chevron in its first cell (a button: Enter or Space). The
   opened row lists the level's rules (up to 20, then "+N more rules"), each with its count,
   its rule sheet and a Logs view of that rule at that level, then the level's own Logs
-  view.
+  view, which keeps the breakdown's rule, text and entity. A breakdown of alerts opens the
+  level's alerts (`@role:"alerts"`), unless it read a push source's in-memory events (and, over
+  several sources, only each source's own view when one source's index list could not be
+  read); a breakdown of event logs has no level Logs views.
 - **Split by**, in the block header when the answer carries more than one split (on a
   phone or in the Case Manager column, in the block's `⋯` menu, so the title keeps the
   full width): None, Rule or Source. Source swaps the Top column for the top sources, and
@@ -881,7 +1065,7 @@ fixed order (Critical, High, Medium, Low, Info), zeros included.
 
 ### Sources, citations, and console links
 
-**Sources** under an answer lists what it relied on:
+**Sources** on an answer's action row lists what it relied on:
 
 - **Help Center citations** (`D1`, `D2`, …) open the matching section of the Help
   Center for your installed version.
@@ -893,13 +1077,16 @@ fixed order (Critical, High, Medium, Low, Info), zeros included.
   **Settings → Security & access → Users**. When you lack the permission for a
   destination, it appears as plain text with the permission it needs.
 
-The assistant can cite and link only destinations the server recognizes; it never
+The assistant can cite and link only destinations the server recognises; it never
 writes its own links.
 
 ### Inspect a lookup
 
 Select **Inspect** on a finished lookup in the run log to see exactly what it did, in a
-side panel. Its header names the step and what the lookup did, such as "Step 2: Searched
+side panel. There is one panel for the whole conversation: inspecting another lookup
+replaces what it shows. On a wide screen it opens beside the conversation, which stays
+usable, whenever at least 640 px of the conversation stay uncovered; otherwise it opens
+over it, and closing it returns you to the lookup you inspected. Its header names the step and what the lookup did, such as "Step 2: Searched
 logs", and states its status and time once:
 
 - **What was sent**: which lookup ran, its parameters, and the exact query as it ran;
@@ -971,9 +1158,10 @@ Chat shows token use and cost before, during, and after each question.
 - **Daily AI budget:** the same card shows today's AI spend against the daily budget,
   when one is set and you may see it. Automatic investigations count against that
   budget; chat is recorded in the cost ledger but is not paused by it.
-- **While it runs:** the run-log header updates after every model call.
-- **After it finishes:** the meta row shows the exact cost; select it for the usage
-  card, which holds the tokens. The usage details list input, cached input, output, and
+- **While it runs:** the answer's process line updates after every model call.
+- **After it finishes:** the action row shows the exact cost; select it for the usage
+  card, which holds the tokens. On a phone the cost stays in sight at the end of the
+  row. The usage details list input, cached input, output, and
   total tokens, search-embedding calls, model calls, cost, model time, the model, the
   sources queried, and whether any figure was estimated (`≈`).
 - **For the conversation:** the first line of the thread `⋯` menu, for example "This
@@ -1013,6 +1201,12 @@ per-question limits, a model call in progress finishes instead.
 Answers are never cut short: when the model reaches its output length, the answer
 continues in another model call and keeps streaming. There is no **Continue** button.
 
+When the browser reports that you are offline, a quiet line above the message box says
+"You seem to be offline. Sending may fail until the connection is back." Send still
+tries, because the browser's signal can be wrong (a local Demo still answers with the
+network off): a question that fails offers **Retry same request**. Nothing is sent by
+itself when the connection returns.
+
 If the connection drops, chat rejoins the answer and shows it when it is done. Closing
 the tab does not stop a question: the answer is saved and appears when you return. If
 an answer could not be saved after the model was billed, chat says so and offers **Ask
@@ -1044,9 +1238,9 @@ something said much earlier, repeat it in your question.
 Inside a single long investigation, older lookup results are shortened to their
 headline lines, and the assistant can read any of them back in full when it needs them.
 
-Type `/compact` to summarize the earlier messages now, for example before you start a
+Type `/compact` to summarise the earlier messages now, for example before you start a
 new line of questions in the same conversation. It answers with how many exchanges were
-summarised; there is nothing to summarize in a new conversation. `/compact` works only
+summarised; there is nothing to summarise in a new conversation. `/compact` works only
 in a saved Workspace conversation when chat runs without limits; elsewhere it says why
 nothing was summarised.
 
@@ -1060,7 +1254,7 @@ leave it out.
 ## Reports
 
 A report collects results from a conversation into one document you can annotate,
-summarize, and share: a shift handoff, a hunt write-up, an investigation record, a
+summarise, and share: a shift handoff, a hunt write-up, an investigation record, a
 monthly SOC report, or a posture review. Every figure in it comes from the read-only
 lookups of the answer it was added from, and the report keeps the window, sources, and
 query behind each one.
@@ -1109,7 +1303,8 @@ Select **Add to report** on a block (beside its `⋯` menu, or in it) to add tha
 **Add answer to report** in an answer's **More actions** menu to add the whole answer as
 a section titled with your question. The first add creates this conversation's draft
 report. A block's control then shows as added, and an answer shows an **In report** chip
-on its meta row; selecting either again removes the item. When there is room, the report
+on its action row (its check mark alone on a phone); selecting either again removes the
+item. When there is room, the report
 panel opens beside the
 conversation without taking focus; on a narrower screen it stays closed and a notice
 offers **Open**.
@@ -1153,11 +1348,11 @@ tokens before you generate, and the estimated cost when you hold `models:read`.
 
 - The summary reads a bounded digest of the report: key figures, top values, trends,
   table columns with a few identity values, case ids, and your notes as untrusted text.
-  It never reads raw logs, and queries are left out. A very large report is summarized
+  It never reads raw logs, and queries are left out. A very large report is summarised
   from a reduced digest that still keeps every item.
 - It is labelled **AI-written summary**, and exports mark it "AI-generated; verify
   before acting."
-- When the report changes afterwards, it shows **Out of date — Regenerate**.
+- When the report changes afterwards, it reads **Out of date** with a **Regenerate** button.
 - You can generate up to 10 summaries an hour; a request refused before any model call
   (for example, by the budget) does not count.
 
@@ -1205,7 +1400,7 @@ e-mail addresses in PDF, Word, Markdown, and HTML exports and on the Excel **Rep
 sheet are rewritten so they cannot be clicked (`hxxp://`, `example[.]com`), and the
 choice is remembered in this browser. The Excel table sheets, CSV, and JSON are data and
 are never defanged, so they round-trip exactly; CSV and spreadsheet cells that look like
-formulas are neutralized. While an export is being prepared, the menu shows its progress
+formulas are neutralised. While an export is being prepared, the menu shows its progress
 and cannot start a second one; a failed export says why and offers **Retry**.
 
 ### The Reports library
@@ -1229,7 +1424,8 @@ model call.
 
 ## Conversation history
 
-**New chat** starts an unsaved draft; it appears at the top of Today as soon as its first
+The history rail sits on a quiet tinted surface beside the conversation, with **New
+chat** at its top showing its keyboard shortcut. **New chat** starts an unsaved draft; it appears at the top of Today as soon as its first
 question starts, marked as answering, and is saved with the first answer. History groups
 conversations into Pinned, Today, Yesterday, Previous 7 days, Previous 30 days, and then
 by month.
@@ -1251,12 +1447,15 @@ title wraps to up to three lines in the history and in the toolbar, so the whole
 on screen.
 
 - **Search** looks through titles, your questions, answer text, and block titles. Every
-  result shows its matching snippet under the title, as plain text with the matching
-  words highlighted, and opening it scrolls to and highlights the message. The command
+  result shows how long ago the conversation last changed beside its title, so results
+  with the same title can be told apart, and its matching snippet under the title, as
+  plain text with the matching words highlighted, and opening it scrolls to and highlights the message. The command
   palette's chat results show the same plain snippets. On a phone, the history sheet
   opens with its search field ready to type in.
 - Each row's menu offers **Rename**, **Pin** or **Unpin**, **Open report** (when the
-  conversation has one), **Export**, and **Delete**. A conversation with an answer in
+  conversation has one), **Export**, and **Delete**. After **Pin** or **Unpin** the keyboard
+  stays on the conversation in its new place; after **Delete** it moves to the next
+  conversation (or the one before, or **New chat**). A conversation with an answer in
   progress cannot be deleted until it finishes. Deleting a conversation keeps its
   report in the Reports library; when the conversation has a report, the delete dialog
   says "Its report stays in Reports."
@@ -1296,11 +1495,11 @@ Each lookup needs the same permission as the console page that shows the same da
 
 | Scope | Lookups |
 |---|---|
-| `logs` | Search logs (one source or every browsable source), log statistics such as top values and counts over time by any interval up to a year, an entity's events in every role field ([Investigate an IP, user or host](#investigate-an-ip-user-or-host-in-your-logs)), and the fields a source holds |
+| `logs` | Search logs (one source or every browsable source), log statistics such as top values and counts over time by any interval up to a year, an entity's events in every role field ([Investigate an IP, user or host](#investigate-an-ip-user-or-host-in-your-logs)), the fields a source holds, and hunts ([Hunt for a behaviour](#hunt-for-a-behaviour)) |
 | `cases` | Search cases, exact case counts and breakdowns (by month, week, severity, status, verdict, rule, assignee, source, ATT&CK, and more, with comparisons between periods), read a case, explain a case decision, the shift report, and campaigns |
 | `metrics` | Posture, trends, the noise funnel, case mix, timing, ATT&CK coverage, auto-close health, agent improvement, analyst feedback, and your own chat answer ratings. Alert stages the counters do not cover read "not measured" (see the [KPI glossary](kpi-glossary.md#noise-reduction-funnel)) |
 | `intel` | Indicator reputation from your enrichment providers, ATT&CK techniques, and the knowledge corpus |
-| `platform` | AI cost and usage, source health, automation status, and the audit log |
+| `platform` | AI cost and usage, source health, automation status, the audit log, and the daily event review's reports and leads (`hunts:read`) |
 | `docs` | The bundled Help Center and the status of this deployment |
 
 Questions about "my cases" or cases "assigned to me" read the open cases assigned to
@@ -1387,7 +1586,9 @@ why the AI was not used.
 The **Chat** tab in Case Manager uses the same assistant with the selected case as its
 context; its status line names the case by the number the case header shows (for
 example "Scoped to CASE-000086"). It is compact: no history, no report panel, no **Add
-to report**, and no `/` or `@` menus. On a phone, its token estimate shows as the
+to report**, and no `/` or `@` menus. Its answers have the same parts as in the
+Workspace (the process line, the lead, blocks on panels, the action row) at the case's
+own reading width. On a phone, its token estimate shows as the
 context ring alone once you type, so the question keeps most of the field's width. Its transcript stays when you switch to another tab of the case and back,
 and an answer keeps running if you leave the case. Case chat keeps no running summary:
 once its conversation is long, only the newest exchanges that fit are sent with each
@@ -1462,9 +1663,14 @@ an **Elasticsearch (ECS logs)** source beside its five simulators: a week of syn
 events read through the same Elasticsearch connector a real deployment uses, so these
 answers show the real Query DSL. In it, 198.51.100.77 is the address appsrv02's beacons
 went to (Destination), the source of an inbound scan and two web requests (Source,
-Client), and an answer in a DNS lookup (Related only). "Everything about" a value named
+Client), and an answer in a DNS lookup (Related only); its records are alerts and event
+logs, so the answer counts **12 records** and shows **Records by kind** (Alert 9, Event 3).
+"Everything about" a value named
 with its kind ("everything about host dc01") or an IP address keeps the in-depth look
-described above. When cases, rules or periods tie
+described above. Hunts read the same Elasticsearch source (the simulators answer "Demo simulators are not
+hunted; in the Demo, hunting reads the Elasticsearch (ECS logs) source."): "Run the hunt
+hunt-auth-spray over the last 7 days" finds the Demo's spray, and "Walk me through this
+morning's daily event review" reads the newest of the Demo's seven review reports. When cases, rules or periods tie
 for the highest risk, the most or the oldest, as the answer writes the figure, the
 answer says so and names each of them rather than presenting one as the only one. A
 demo conversation's name carries one
@@ -1514,7 +1720,8 @@ retried once, and an exceptionally long investigation wraps up with what it foun
 Some bounds always apply:
 
 - **Answers at once:** each user can run 12 questions at once, and the backend 48 in
-  total. Over that, a new question waits ("Waiting for another answer to finish") and
+  total. Over that, a new question waits, its process line reading "Waiting for another
+  answer to finish", and
   starts by itself as soon as it can; after five minutes of waiting it stops and offers
   **Retry**.
 - **Indicator lookups:** a question can send up to 3 indicators to enrichment providers,

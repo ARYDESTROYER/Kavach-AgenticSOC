@@ -24,6 +24,14 @@
  * a value without one is plain text. The fact's `value` is display text the server joined
  * and clamped ("a, b, c…"), so it is never split into links: an answer saved before
  * Round 14 (no `items`) shows it as written, and so do print and the exports.
+ *
+ * Round 20 (CHATUI SPEC 6.9, review X3): the card heads with the value itself. The value
+ * sits in a mono chip on the canvas colour with its kind as a data token beside it, the
+ * first and last seen line under it as the caption; then ONE profile row: the facts as a
+ * two-column list on the left (with Investigate under them) and the counts on the right
+ * as strip tiles divided by hairlines, stacked on a narrow card with the counts under a top
+ * rule. In a top-level card the frame's header carries the head (`EntityHead`, the generic
+ * "Entity" title is for assistive tech only), so the card has no redundant title row.
  */
 import * as React from 'react';
 import { Check, Copy, Search } from 'lucide-react';
@@ -31,8 +39,6 @@ import { Check, Copy, Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { copyText } from '@/lib/clipboard';
 import { focusRing } from '@/lib/ui-recipes';
-import { Badge } from '@/ui/badge';
-import { InlineCode } from '@/soc/components/CodeBlock';
 import { RiskGauge } from '@/soc/components/RiskGauge';
 import { SeverityBadge, VerdictBadge } from '@/soc/components/badges';
 import { SEMANTIC_ICON } from '@/soc/components/palette';
@@ -41,12 +47,12 @@ import { isPageId } from '@/soc/nav';
 import { isSafeCaseId } from '@/soc/case-result-route';
 
 import { CaseHoverArm, CaseLink, CaseRefText, RefLink, shortCaseId } from '../context';
-import { formatUtc } from '../format';
+import { entitySeenLine } from '../BlockFrame';
 import { caseStatusWord } from '../../display';
 import { ENTITY_KIND_LABEL, REPUTATION_LABEL, entityFacts } from '../labels';
 import { AnswerRuleLink } from '../rule-drill';
 import type { EntityBlock, EntityFact, ReputationVerdict } from '../schema';
-import { KpiGroupView } from './KpiGroupView';
+import { KpiGroupView, KpiItemCell } from './KpiGroupView';
 
 /**
  * Reputation verdicts on the shared glyph vocabulary: malicious → the critical glyph,
@@ -82,9 +88,47 @@ function CopyValue({ value }: { value: string }) {
   );
 }
 
+/** The kind word as a data token (D29): 11px, 500, on the panel's muted tone. */
+const KIND_TOKEN =
+  'inline-flex h-5 shrink-0 items-center rounded-sm bg-muted px-1.5 text-2xs font-medium text-foreground forced-colors:border forced-colors:border-[CanvasText]';
+
+/**
+ * The card's head (6.9): the value in a mono chip on the canvas colour, its copy control,
+ * its kind as a data token and its verdict. `valueId` names the value for the
+ * Investigate link's description.
+ */
+export function EntityHead({ block, valueId }: { block: EntityBlock; valueId: string }) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-testid="entity-head">
+      <span className="flex min-w-0 max-w-full items-center gap-0.5">
+        {/* Attacker-influenced text: verbatim, mono, never a link (G7). */}
+        <span
+          id={valueId}
+          className="inline-flex min-h-7 min-w-0 items-center break-all rounded-md bg-background px-2.5 py-0.5 font-mono text-base text-foreground forced-colors:border forced-colors:border-[CanvasText]"
+          data-testid="entity-value"
+        >
+          {block.entity.value}
+        </span>
+        <CopyValue value={block.entity.value} />
+      </span>
+      <span className={KIND_TOKEN} data-testid="entity-kind">
+        {ENTITY_KIND_LABEL[block.entity.kind]}
+      </span>
+      {block.verdict ? <VerdictBadge verdict={block.verdict} /> : null}
+    </div>
+  );
+}
+
 export interface EntityViewProps {
   block: EntityBlock;
   idPrefix: string;
+  /**
+   * The card's frame header draws the head (`EntityHead` and the seen line): a top-level
+   * card on screen. Print, a report leaf and the expanded sheet draw it here.
+   */
+  headless?: boolean;
+  /** The value's id when the frame header draws it (the Investigate link's description). */
+  valueId?: string;
   /** Draw the entity's own frame (a report leaf: no block card around it). */
   framed?: boolean;
   /**
@@ -172,75 +216,114 @@ function FactValue({ fact, origin, staticMode }: { fact: EntityFact; origin: str
   return <span className={cn(fact.untrusted ? 'font-mono text-xs' : 'text-foreground proportional-nums')}>{value}</span>;
 }
 
-export function EntityView({ block, idPrefix, framed = false, countsFramed = false, staticMode = false }: EntityViewProps) {
+export function EntityView({
+  block,
+  idPrefix,
+  framed = false,
+  countsFramed = false,
+  staticMode = false,
+  headless = false,
+  valueId: valueIdProp,
+}: EntityViewProps) {
   const rawId = React.useId();
-  const valueId = `ent-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const ownValueId = `ent-${rawId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const valueId = headless && valueIdProp ? valueIdProp : ownValueId;
   const canInvestigate = isPageId('investigate');
-  // The kind is the badge: a "Kind" fact restating it is not listed again (T14).
+  // The kind is the token: a "Kind" fact restating it is not listed again (T14).
   const facts = entityFacts(block);
   const origin = caseOrigin(facts);
+  const seen = entitySeenLine(block);
+  const hasRisk = typeof block.risk === 'number';
+  const counts = block.counts;
+  // Print and the static exports keep the closed tile grid (a page has no hover).
+  const stripCounts = !staticMode && !countsFramed && counts.length > 0;
+  const investigate = canInvestigate ? (
+    <RefLink
+      refValue={{ page: 'investigate' }}
+      className="inline-flex h-7 items-center gap-1.5 rounded-md border border-input px-2.5 text-xs text-foreground no-underline hover:bg-hover hover:no-underline"
+      aria-describedby={valueId}
+    >
+      <Search className="size-3.5" aria-hidden />
+      Investigate
+    </RefLink>
+  ) : null;
   return (
     // The block card already frames it; only a report leaf (no card of its own) draws
     // the entity's border, so the transcript never shows a card inside a card.
     <div
-      className={cn('flex min-w-0 flex-col gap-3', framed && 'rounded-md border border-border/70 p-3')}
+      className={cn('@container/entity flex min-w-0 flex-col gap-4', framed && 'rounded-md border border-border/70 p-3')}
       data-testid="block-entity"
     >
-      <div className="flex flex-wrap items-start gap-x-6 gap-y-3">
-        {/* At least 16rem before the gauge wraps below it, so the facts never squeeze. */}
-        <div className="min-w-[min(100%,16rem)] flex-1 space-y-3">
-          <div>
-            <div className="flex items-center gap-2">
-              <Badge variant="outline" className="shrink-0 text-2xs">
-                {ENTITY_KIND_LABEL[block.entity.kind]}
-              </Badge>
-              {block.verdict ? <VerdictBadge verdict={block.verdict} /> : null}
-            </div>
-            <div className="mt-1.5 flex min-w-0 items-start gap-1">
-              <InlineCode id={valueId} className="min-w-0 text-sm">
-                {block.entity.value}
-              </InlineCode>
-              <CopyValue value={block.entity.value} />
-            </div>
-            {block.first_seen || block.last_seen ? (
-              <p className="mt-1 text-2xs tabular-nums text-muted-foreground">
-                {block.first_seen ? `First seen ${formatUtc(block.first_seen)}` : ''}
-                {block.first_seen && block.last_seen ? ' · ' : ''}
-                {block.last_seen ? `Last seen ${formatUtc(block.last_seen)}` : ''}
-              </p>
-            ) : null}
-          </div>
-
-          {/* Facts sit beside the gauge rather than below it, so the card has no dead
-              band under the indicator. */}
-          {facts.length ? (
-            <dl className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
-              {facts.map((f, i) => (
-                <React.Fragment key={i}>
-                  <dt className="truncate text-muted-foreground" title={f.label}>
-                    {f.label}
-                  </dt>
-                  {/* Mono only for a fact the server marked attacker-derived (G7); product
-                      values ("1 of 1 answered") are prose (browser-QA D7). The indicator
-                      itself is already InlineCode above. */}
-                  <dd className="min-w-0 break-words">
-                    <FactValue fact={f} origin={origin} staticMode={staticMode} />
-                  </dd>
-                </React.Fragment>
-              ))}
-            </dl>
-          ) : null}
+      {headless ? null : (
+        <div className="min-w-0">
+          <EntityHead block={block} valueId={valueId} />
+          {seen ? <p className="mt-1 text-xs tabular-nums text-muted-foreground">{seen}</p> : null}
         </div>
-        {typeof block.risk === 'number' ? (
-          <div className="shrink-0">
-            <RiskGauge score={block.risk} size={96} label="Risk" />
+      )}
+
+      {/* The profile row: facts (and Investigate) on the left, the risk and the counts on
+          the right; stacked on a narrow card, the counts under a top rule. */}
+      <div className="flex min-w-0 flex-col gap-4 @[34rem]/entity:flex-row @[34rem]/entity:items-stretch" data-testid="entity-profile">
+        {facts.length || investigate ? (
+          <div className="min-w-0 flex-1 space-y-3">
+            {facts.length ? (
+              <dl className="grid grid-cols-[6rem_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm" data-testid="entity-facts">
+                {facts.map((f, i) => (
+                  <React.Fragment key={i}>
+                    <dt className="truncate text-muted-foreground" title={f.label}>
+                      {f.label}
+                    </dt>
+                    {/* Mono only for a fact the server marked attacker-derived (G7); product
+                        values ("1 of 1 answered") are prose (browser-QA D7). */}
+                    <dd className="min-w-0 break-words">
+                      <FactValue fact={f} origin={origin} staticMode={staticMode} />
+                    </dd>
+                  </React.Fragment>
+                ))}
+              </dl>
+            ) : null}
+            {investigate ? <div>{investigate}</div> : null}
+          </div>
+        ) : null}
+        {hasRisk || stripCounts ? (
+          <div
+            className={cn(
+              'flex min-w-0 shrink-0 flex-wrap items-start border-t border-border pt-2',
+              '@[34rem]/entity:flex-nowrap @[34rem]/entity:border-s @[34rem]/entity:border-t-0 @[34rem]/entity:ps-2 @[34rem]/entity:pt-0',
+            )}
+            data-testid="entity-counts"
+          >
+            {hasRisk ? (
+              <div className="shrink-0 px-3 first:-ms-3 @[34rem]/entity:first:ms-0">
+                <RiskGauge score={block.risk as number} size={96} label="Risk" />
+              </div>
+            ) : null}
+            {stripCounts ? (
+              // Strip tiles divided by hairlines, each at least 8rem (6.9).
+              <div
+                role="list"
+                aria-label="Counts"
+                className={cn(
+                  'flex min-w-0 flex-1 divide-x divide-border [&>[role=listitem]]:min-w-0 [&>[role=listitem]]:flex-1 @[34rem]/entity:[&>[role=listitem]]:min-w-36',
+                  hasRisk ? 'border-s border-border' : '-ms-3 @[34rem]/entity:ms-0',
+                )}
+              >
+                {counts.map((item, i) => (
+                  <KpiItemCell key={`${item.key}-${i}`} item={item} testId={`${idPrefix}-counts-${i}`} staticMode={staticMode} tight />
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
 
+      {counts.length && !stripCounts ? (
+        <KpiGroupView items={counts} idPrefix={`${idPrefix}-counts`} framed={countsFramed} staticMode={staticMode} />
+      ) : null}
+
       {block.reputation.length ? (
         <div>
-          <h5 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Reputation</h5>
+          <h5 className="mb-1 text-xs font-medium text-muted-foreground">Reputation</h5>
           <ul className="divide-y divide-border/60">
             {block.reputation.map((r, i) => {
               const meta = REPUTATION[r.verdict];
@@ -274,13 +357,9 @@ export function EntityView({ block, idPrefix, framed = false, countsFramed = fal
         </div>
       ) : null}
 
-      {block.counts.length ? (
-        <KpiGroupView items={block.counts} idPrefix={`${idPrefix}-counts`} framed={countsFramed} staticMode={staticMode} />
-      ) : null}
-
       {block.related_cases.length ? (
         <div>
-          <h5 className="mb-1 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Related cases</h5>
+          <h5 className="mb-1 text-xs font-medium text-muted-foreground">Related cases</h5>
           <CaseHoverArm>
             <ul className="space-y-1">
               {block.related_cases.map((c, i) => (
@@ -294,19 +373,6 @@ export function EntityView({ block, idPrefix, framed = false, countsFramed = fal
               ))}
             </ul>
           </CaseHoverArm>
-        </div>
-      ) : null}
-
-      {canInvestigate ? (
-        <div>
-          <RefLink
-            refValue={{ page: 'investigate' }}
-            className="inline-flex h-7 items-center gap-1.5 rounded-md border border-input px-2.5 text-xs text-foreground no-underline hover:bg-muted hover:no-underline"
-            aria-describedby={valueId}
-          >
-            <Search className="size-3.5" aria-hidden />
-            Investigate
-          </RefLink>
         </div>
       ) : null}
     </div>

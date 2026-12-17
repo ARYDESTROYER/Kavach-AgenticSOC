@@ -30,9 +30,11 @@ from typing import Any, ClassVar, Literal
 
 from pydantic import Field, field_validator
 
-from ...connectors.base import MATCHED_AS_FIELD, QueryRendering, StructuredQuery
+from ...connectors.base import MATCHED_AS_FIELD, RECORD_KIND_FIELD, AuditWriteFailed, QueryRendering, StructuredQuery
+from ...engine.record_kind import kinds_sentence, normalise_kind_filter
 from ...connectors.entity_fields import LABEL_WORDS, EntityMatch, validate_entity, value_matches
-from ...engine.log_rows import BrowseTarget, capture_renderings
+from ...engine.log_rows import BrowseTarget, capture_renderings, is_simulator
+from ...engine.source_read_limiter import SourceBusy
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
     ToolInput,
@@ -65,6 +67,10 @@ from .logs import (
     _public_row,
     _rule_search,
     _stats_from_rows,
+    count_phrase,
+    group_title,
+    observation_noun,
+    record_kind_categories,
     _strip_private,
     _target_read,
     aggregate_timeout_ms,
@@ -88,7 +94,16 @@ from .logs import (
     search_timeout_ms,
     seen_bounds,
     shows_query,
-    source_read,
+    BUSY_SENTENCE,
+    connector_announces,
+    connector_metered,
+    refusal_status,
+    scoped_read,
+    table_cell,
+    RECORD_KIND_WORDS,
+    kind_index_any,
+    kinds_for_group,
+    plan_record_kinds,
     unavailable_text,
     widened_note,
 )
@@ -127,6 +142,14 @@ class InvestigateEntityInput(ToolInput):
     all_sources: bool | None = None
     top_n: int = Field(default=5, ge=1, le=10)
     size: int = Field(default=50, ge=1, le=200)
+    # Round 20 (LOGS SPEC 4.8): only alerts, only event logs, or only records whose feed
+    # declares no role (``any``: no filter). ``kind`` stays the entity's kind.
+    record_kind: Literal["alert", "event", "undeclared"] | None = None
+
+    @field_validator("record_kind", mode="before")
+    @classmethod
+    def _record_kind(cls, value: Any) -> Any:
+        return normalise_kind_filter(none_if_blank(value))
 
     @field_validator("value", "kind", "role", "time_from", "time_to", "source_id", mode="before")
     @classmethod
@@ -163,7 +186,7 @@ class InvestigateEntityInput(ToolInput):
         """The same entity and window as the log tools' input (their readers take it)."""
         return SearchLogsInput(entity=self.value, entity_kind=self.kind, entity_role=self.role,
                                window=self.window, time_from=self.time_from, time_to=self.time_to,
-                               size=self.size)
+                               size=self.size, record_kind=self.record_kind)
 
 
 @dataclass
@@ -191,6 +214,17 @@ class _Profile:
     #: source that could not search the entity at all was left out (Round 18).
     sent: dict[str, Any] | None = None
     reason: str | None = None
+    #: Round 20 (LOGS SPEC 4.8): the profile's records by kind and how they were counted.
+    record_kinds: dict[str, int] | None = None
+    record_kinds_basis: str | None = None
+
+
+def _refused_profile(name: str, exc: BaseException) -> "_Profile":
+    """Round 20: a source whose read was refused before the send (the limiter, the audit write)."""
+    status = refusal_status(exc) or "error"
+    profile = _Profile(name=name, status=status)
+    profile.reason = BUSY_SENTENCE if status == "busy" else AuditWriteFailed.sentence
+    return profile
 
 
 def _profile_from_aggregate(name: str, agg: Any) -> _Profile:
@@ -231,13 +265,15 @@ class InvestigateEntityTool(ChatTool):
     # still cancels it at once).
     timeout_s: ClassVar[float] = AGGREGATE_TOOL_TIMEOUT_S
     signature: ClassVar[str] = (
-        "investigate_entity(value, kind?=ip|user|host|domain|hash|url, role?=any|source|destination, window? "
+        "investigate_entity(value, kind?=ip|user|host|domain|hash|url, role?=any|source|destination, "
+        "record_kind?=alert|event|undeclared, window? "
         "(default 7 days, widened once to 30 when nothing matched), source_id?, all_sources?, top_n?=5 (<=10), "
         "size?=50 (<=200)) -- every event holding the value in any role field: total, first and last seen, "
         "matched as, counterparts, timeline, newest events, related cases"
     )
     display_keys: ClassVar[tuple[str, ...]] = (
-        "value", "kind", "role", "window", "time_from", "time_to", "source_id", "all_sources", "top_n", "size",
+        "value", "kind", "role", "record_kind", "window", "time_from", "time_to", "source_id", "all_sources",
+        "top_n", "size",
     )
 
     def display_params(self, inp: dict[str, Any]) -> dict[str, Any]:
@@ -259,8 +295,12 @@ class InvestigateEntityTool(ChatTool):
         plan = await plan_sources(ctx, args.source_id, args.all_sources)
         if isinstance(plan, ToolOutcome):
             return plan
-        reads = 1 if plan.mode == "single" else len(plan.targets)
         try:
+            # Round 20 (LOGS SPEC 4.8): a source with no records of the asked kind is never read.
+            answered_kind = await plan_record_kinds(ctx, plan, args.record_kind, window)
+            if answered_kind is not None:
+                return answered_kind
+            reads = 1 if plan.mode == "single" else len(plan.targets)
             refused = claim_log_reads(reads)
             if refused is not None:
                 return refused
@@ -290,14 +330,23 @@ class InvestigateEntityTool(ChatTool):
                         window: Window, plan: _Plan) -> list[_Profile]:
         if plan.mode == "single":
             source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-            with source_read(source_id, plan.name, window) as sent:
-                try:
-                    profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match, window)
-                except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
-                    logger.warning("investigate_entity read failed on %s: %s", plan.name, exc)
-                    profile = _Profile(name=plan.name, status="error")
+            sink: dict[str, dict[str, Any]] = {}
+            try:
+                async with scoped_read(source_id, plan.name, window, metered=connector_metered(plan.connector),
+                                       announce_id=getattr(plan.connector, "connector_id", None) or source_id,
+                                       sink=sink, announces=connector_announces(plan.connector)):
+                    try:
+                        profile = await self._connector_profile(ctx, plan.connector, plan.name, args, match,
+                                                                window)
+                    except (SourceBusy, AuditWriteFailed):
+                        raise
+                    except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
+                        logger.warning("investigate_entity read failed on %s: %s", plan.name, exc)
+                        profile = _Profile(name=plan.name, status="error")
+            except (SourceBusy, AuditWriteFailed) as exc:
+                profile = _refused_profile(plan.name, exc)
             profile.source_id = source_id
-            profile.sent = sent
+            profile.sent = sink.get(str(source_id))
             _mark_unsearchable(profile, match)
             return [profile]
         timeout = _aggregate_source_timeout(ctx)
@@ -323,14 +372,19 @@ class InvestigateEntityTool(ChatTool):
             return await self._target_profile(ctx, target, args, match, window)
 
         async def started(target: BrowseTarget) -> _Profile:
-            # Begun before the send, so a source that never answers is audited too.
-            with source_read(target.source_id, target.source_name, window) as record:
-                sent_reads[str(target.source_id)] = record
-                return await one(target)
+            # Begun before the send, so a source that never answers is audited too; the read
+            # record and its permit (Round 20) are opened before the source's own timer.
+            async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
+                                   sink=sent_reads, announces=target.announces):
+                return await asyncio.wait_for(one(target), timeout=timeout)
 
         async def guarded(target: BrowseTarget) -> _Profile:
             try:
-                return await asyncio.wait_for(started(target), timeout=timeout)
+                return await started(target)
+            except (SourceBusy, AuditWriteFailed) as exc:
+                refused = _refused_profile(target.source_name, exc)
+                refused.source_id, refused.mode = target.source_id, target.mode
+                return refused
             except asyncio.TimeoutError:
                 return _Profile(name=target.source_name, source_id=target.source_id, status="timeout",
                                 mode=target.mode)
@@ -362,30 +416,53 @@ class InvestigateEntityTool(ChatTool):
         source_id = getattr(conn, "connector_id", None)
         native = compiles_rule_identity(conn) and callable(getattr(conn, "aggregate", None))
         agg = None
+        kinds = None
         if native:
             from ...connectors.elastic import LogFilterQuery
 
+            index_any = await kind_index_any(ctx, conn, sargs, window)
+            # Round 20 (LOGS SPEC 4.8): a mixed source's profile counts its records by kind in
+            # the same aggregate (no extra request).
+            kinds = await kinds_for_group(ctx, conn, (RECORD_KIND_FIELD,), window)
+            groups = list(_PROFILE_GROUPS)
+            if kinds is not None and len(kinds.kinds()) > 1 and args.record_kind is None:
+                groups.append(RECORD_KIND_FIELD)
             query = LogFilterQuery(entity_any=match, time_from=window.time_from, time_to=window.time_to, size=0,
-                                   timeout_ms=aggregate_timeout_ms(ctx))
+                                   timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
             try:
-                agg = await conn.aggregate(ctx.prefs, query, list(_PROFILE_GROUPS), interval, args.top_n,
-                                           time_zone=window.tz, bounds=True)
+                agg = await conn.aggregate(ctx.prefs, query, groups, interval, args.top_n,
+                                           time_zone=window.tz, bounds=True, record_kind_indices=kinds)
             except TypeError:
                 agg = await conn.aggregate(ctx.prefs, query, list(_PROFILE_GROUPS), interval, args.top_n)
+            except (SourceBusy, AuditWriteFailed):
+                raise
             except Exception as exc:  # noqa: BLE001 (the sample path stands in)
                 logger.info("entity aggregate on %s failed: %s", name, exc)
                 agg = None
         searched = await _rule_search(ctx, conn, sargs, window, size=args.size if agg is not None else _SAMPLE_SCAN,
                                       name=name, match=match, timeout_ms=search_timeout_ms(ctx))
         rows = [event_row(ev, name, match=match, fields=fields, source_id=source_id, overlay=overlay,
-                          message_field=getattr(prefs, "message_field", None)) for ev in searched.events]
+                          message_field=getattr(prefs, "message_field", None), simulated=is_simulator(conn))
+                for ev in searched.events]
         if agg is not None:
             profile = _profile_from_aggregate(name, agg)
+            split = agg.groups.get(RECORD_KIND_FIELD) if isinstance(getattr(agg, "groups", None), dict) else None
+            if split:
+                profile.record_kinds = {b.key: int(b.count) for b in split}
+                profile.record_kinds_basis = "exact"
+            elif args.record_kind is not None:
+                profile.record_kinds, profile.record_kinds_basis = {args.record_kind: profile.total or 0}, "exact"
+            elif kinds is not None and kinds.single_kind() is not None and kinds.fetched_at_ms:
+                profile.record_kinds = {kinds.single_kind(): profile.total or 0}
+                profile.record_kinds_basis = "exact"
         else:
             profile = _profile_from_rows(name, rows, searched.total, searched.total_exact, window, interval,
                                          args.top_n)
             profile.rendering = searched.result.rendering
             profile.native = native
+        if profile.record_kinds is None and rows:
+            counted = Counter(str(r.get("record_kind") or "undeclared") for r in rows)
+            profile.record_kinds, profile.record_kinds_basis = dict(counted), "rows"
         profile.rows = rows[: args.size]
         return profile
 
@@ -498,7 +575,7 @@ class InvestigateEntityTool(ChatTool):
             "first_last_seen_within": window.label,
             **({"first_seen_note": seen["first_seen_note"]} if seen.get("first_seen_note") else {}),
             "matched_as": {LABEL_WORDS.get(k, k): v for k, v in roles.most_common()},
-            "matched_as_note": ("one event can hold the value in more than one role, so these counts overlap "
+            "matched_as_note": ("one record can hold the value in more than one role, so these counts overlap "
                                 "and do not add up to the total"),
             "top": top,
             "returned": len(rows),
@@ -509,10 +586,28 @@ class InvestigateEntityTool(ChatTool):
                  "basis": "exact" if p.exact else ("newest_n" if p.status == "ok" else None),
                  "total": p.total if p.status == "ok" else None,
                  "total_is_lower_bound": p.status == "ok" and p.total is not None and not p.total_exact,
-                 **({"reason": p.reason} if p.reason else {})}
+                 **({"reason": p.reason} if p.reason else {}),
+                 **({"record_kinds": p.record_kinds, "record_kinds_basis": p.record_kinds_basis}
+                    if p.status == "ok" and p.record_kinds else {})}
                 for p in profiles
-            ],
+            ] + [dict(e) for e in plan.kind_skipped],
         }
+        kind_total: Counter = Counter()
+        kind_exact = True
+        for p in answered:
+            if p.record_kinds:
+                kind_total.update(p.record_kinds)
+                kind_exact = kind_exact and p.record_kinds_basis == "exact"
+            elif p.total:
+                # A source that found records but counted none by kind: the counts by kind
+                # cover less than the total, so they are not exact.
+                kind_exact = False
+        if kind_total:
+            observation["record_kinds"] = {k: kind_total[k] for k in RECORD_KIND_WORDS if kind_total.get(k)}
+            observation["record_kinds_basis"] = "exact" if kind_exact else "rows"
+            observation["record_kinds_sentence"] = kinds_sentence(observation["record_kinds"])
+        if args.record_kind is not None:
+            observation["record_kind"] = args.record_kind
         if unavailable:
             observation["not_available"] = {g: r for g, r in unavailable.items() if g != MATCHED_AS_FIELD}
         if widened:
@@ -534,17 +629,18 @@ class InvestigateEntityTool(ChatTool):
                                                      "window": ENTITY_WIDE_WINDOW}}]
 
         artifacts: list[Artifact] = []
-        count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
+        # Round 20 (CHATUI Q9, decided): the profile counts records of every kind, so its count is
+        # "Records" and its table "Matching records" in every case (alerts are never called events).
         facts = [{"label": "Window", "value": window.label}]
         if seen.get("first_seen_note") and last_seen:
-            facts.append({"label": "First seen", "value": "not known (sources read from their newest events)"})
+            facts.append({"label": "First seen", "value": "not known (sources read from their newest records)"})
         if roles:
             facts.append({"label": "Matched as",
                           "value": ", ".join(f"{LABEL_WORDS.get(k, k)} {fmt_int(v)}" for k, v in roles.most_common())})
         artifacts.append(Artifact(
             id="a1", kind="entity", title="Entity", title_trusted=True,
             data={"entity": {"kind": match.kind, "value": match.value},
-                  "counts": [kpi("events", "Events", total, context=window.label, bound=not total_known),
+                  "counts": [kpi("events", "Records", total, context=window.label, bound=not total_known),
                              kpi("sources", "Sources answered", len(answered), context=f"of {len(profiles)}")],
                   "first_seen": first_seen, "last_seen": last_seen, "facts": facts},
             provenance="source", untrusted_labels=True, basis=basis, window=window.label,
@@ -558,6 +654,12 @@ class InvestigateEntityTool(ChatTool):
                       "unit": "count", "dimension": "Matched as", "other": 0, "overlapping": True},
                 provenance="source", basis=basis, window=window.label,
             ))
+        # Round 20 (CHATUI review X6, R20-D4): what the profile counted, in one plural noun, for the
+        # titles that name it ("Records by outcome", the role timeline) and the step summary: a kind
+        # filter's own noun, else the one kind every matching record is of when the counts by kind
+        # cover the whole total, else "records" (alerts and event logs alike, or a feed that
+        # declares no role).
+        noun = observation_noun(observation)
         for g in COUNTERPARTS:
             if g in unavailable or not groups[g]:
                 continue
@@ -565,31 +667,50 @@ class InvestigateEntityTool(ChatTool):
             kept = pairs[: args.top_n]
             rest = sum(v for _k, v in pairs[args.top_n:])
             artifacts.append(Artifact(
-                id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[g], title_trusted=True,
+                id=f"a{len(artifacts) + 1}", kind="categories", title=group_title(g, noun), title_trusted=True,
                 data={"labels": [visible_text(k, 200) or "(empty)" for k, _v in kept], "values": [v for _k, v in kept],
                       "unit": "count", "dimension": _DIMENSIONS.get(g, g), "other": rest},
                 provenance="source", untrusted_labels=True,
                 basis="sample" if (len(answered) > 1 and rest) else basis, truncated=rest > 0, window=window.label,
             ))
+        kinds = observation.get("record_kinds") or {}
+        if args.record_kind is None and sum(1 for v in kinds.values() if v) > 1:
+            # Round 20 (CHATUI request 5): the counts by kind the profile computed, as the same
+            # "Records by kind" block log_stats draws, when the records hold more than one kind.
+            # After the counterparts, so their order among the categories blocks is unchanged.
+            counted = sum(int(v) for v in kinds.values() if isinstance(v, int))
+            covers = total_known and counted == total
+            kind_exact = observation.get("record_kinds_basis") == "exact" and covers
+            # When the counts by kind cover fewer records than the Records figure beside them,
+            # the caption says how many they cover, so the two never read as one total that
+            # does not add up (review LOGS2-X10).
+            caption = (None if covers else
+                       f"Counted in {fmt_int(counted)} of the {fmt_int(total)} records" if total_known else
+                       f"Counted in {fmt_int(counted)} of at least {fmt_int(total)} records")
+            by_kind = record_kind_categories(
+                kinds, artifact_id=f"a{len(artifacts) + 1}", basis="exact" if kind_exact else "sample",
+                window=window.label, basis_caption=caption)
+            if by_kind is not None:
+                artifacts.append(by_kind)
         if len(axis) >= 2 and by_role:
             ranked = [label for label, _n in roles.most_common(_TIMELINE_ROLES) if label in by_role]
             series = [{"key": label, "label": LABEL_WORDS.get(label, label),
                        "values": [int(by_role[label].get(t, 0)) for t in axis]} for label in ranked]
             if series:
                 artifacts.append(Artifact(
-                    id=f"a{len(artifacts) + 1}", kind="series", title="Events over time by role", title_trusted=True,
+                    id=f"a{len(artifacts) + 1}", kind="series", title=f"{noun.capitalize()} over time by role", title_trusted=True,
                     data={"x": axis, "unit": "count", "bucket": interval, "series": series,
                           "last_in_progress": window.time_to == "now", "overlapping": True, "rebin": False},
                     provenance="source", basis=basis, window=window.label,
                 ))
         columns = event_columns(multi=multi, entity=True)
         keys = [c["key"] for c in columns]
-        table: dict[str, Any] = {"columns": columns, "rows": [[_cell(r.get(k)) for k in keys] for r in rows]}
+        table: dict[str, Any] = {"columns": columns, "rows": [[table_cell(r, k) for k in keys] for r in rows]}
         if any(ref is not None for ref in event_refs):
             table["event_refs"] = event_refs
         complete = total_known and total == len(rows)
         artifacts.append(Artifact(
-            id=f"a{len(artifacts) + 1}", kind="table", title="Matching events", title_trusted=True, data=table,
+            id=f"a{len(artifacts) + 1}", kind="table", title="Matching records", title_trusted=True, data=table,
             provenance="source", untrusted_labels=True, basis="exact" if complete else "newest_n",
             total=total if total_known else None, truncated=not complete, window=window.label,
         ))
@@ -598,7 +719,8 @@ class InvestigateEntityTool(ChatTool):
             # A source that matched the value in its newest events ran no query holding
             # it: no Copy query block (its source line says so).
             if p.status == "ok" and p.rendering is not None and shows_query(p.rendering, match):
-                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, p.rendering, window))
+                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, p.rendering, window,
+                                                record_kind=args.record_kind))
         if related.get("available") and related.get("cases"):
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="case_list", title="Related cases", title_trusted=True,
@@ -608,12 +730,13 @@ class InvestigateEntityTool(ChatTool):
             ))
 
         where = f"across {len(answered)} of {len(profiles)} sources" if plan.mode == "fanout" else "in 1 source"
-        summary = f"{count_text} events matched {ENTITY_WORDS[match.kind]} {where} ({window.label})"
+        summary = (f"{count_phrase(total, noun, exact=total_known)} matched {ENTITY_WORDS[match.kind]} {where} "
+                   f"({window.label})")
         if widened:
             summary += "; widened from the last 7 days"
         coverage_parts = []
         if not all_exact:
-            coverage_parts.append("some sources were sampled from their newest events")
+            coverage_parts.append("some sources were sampled from their newest records")
         if len(profiles) > 1 or profiles[0].status != "ok":
             coverage_parts.append(f"{len(answered)} of {len(profiles)} sources answered")
         return ToolOutcome(
@@ -750,13 +873,22 @@ class LogFieldsTool(ChatTool):
                 return refused
             if plan.mode == "single":
                 source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-                with source_read(source_id, plan.name, window) as sent:
-                    try:
-                        one = await self._connector_fields(ctx, plan.connector, plan.name, args, window)
-                    except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
-                        logger.warning("log_fields read failed on %s: %s", plan.name, exc)
-                        one = _Fields(name=plan.name, status="error")
-                one.source_id, one.sent = source_id, sent
+                sink: dict[str, dict[str, Any]] = {}
+                try:
+                    async with scoped_read(source_id, plan.name, window,
+                                           metered=connector_metered(plan.connector),
+                                           announce_id=getattr(plan.connector, "connector_id", None) or source_id,
+                                           sink=sink, announces=connector_announces(plan.connector)):
+                        try:
+                            one = await self._connector_fields(ctx, plan.connector, plan.name, args, window)
+                        except (SourceBusy, AuditWriteFailed):
+                            raise
+                        except Exception as exc:  # noqa: BLE001 (a failed source, stated and audited)
+                            logger.warning("log_fields read failed on %s: %s", plan.name, exc)
+                            one = _Fields(name=plan.name, status="error")
+                except (SourceBusy, AuditWriteFailed) as exc:
+                    one = _Fields(name=plan.name, status=refusal_status(exc) or "error")
+                one.source_id, one.sent = source_id, sink.get(str(source_id))
                 listed = [one]
             else:
                 listed = await self._fanout(ctx, plan, args, window)
@@ -872,14 +1004,18 @@ class LogFieldsTool(ChatTool):
         sent: dict[str, dict[str, Any]] = {}
 
         async def started(target: BrowseTarget) -> _Fields:
-            # Begun before the send, so a source that never answers is audited too.
-            with source_read(target.source_id, target.source_name, window) as record:
-                sent[str(target.source_id)] = record
-                return await one(target)
+            # Begun before the send, so a source that never answers is audited too (Round 20:
+            # with its permit, before the source's own timer).
+            async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
+                                   sink=sent, announces=target.announces):
+                return await asyncio.wait_for(one(target), timeout=_aggregate_source_timeout(ctx))
 
         async def guarded(target: BrowseTarget) -> _Fields:
             try:
-                return await asyncio.wait_for(started(target), timeout=_aggregate_source_timeout(ctx))
+                return await started(target)
+            except (SourceBusy, AuditWriteFailed) as exc:
+                return _Fields(name=target.source_name, source_id=target.source_id,
+                               status=refusal_status(exc) or "error")
             except asyncio.TimeoutError:
                 return _Fields(name=target.source_name, source_id=target.source_id, status="timeout")
             except Exception as exc:  # noqa: BLE001
@@ -907,7 +1043,8 @@ class LogFieldsTool(ChatTool):
         columns += [column("field", "Field", "code", untrusted=True), column("type", "Type"),
                     column("searchable", "Searchable"), column("aggregatable", "Aggregatable")]
         if args.exists:
-            columns.append(column("events_with_value", "Events with a value", "number", align="right"))
+            # Round 20 (CHATUI review X6): records of every kind, never called events.
+            columns.append(column("events_with_value", "Records with a value", "number", align="right"))
         keys = [c["key"] for c in columns]
         rows = []
         for f in answered:
@@ -942,7 +1079,7 @@ class LogFieldsTool(ChatTool):
         where = f"in {len(answered)} of {len(listed)} sources" if multi else "in 1 source"
         summary = f"{fmt_int(total_fields)} fields {where}"
         if args.exists:
-            summary += f" with event counts ({window.label})"
+            summary += f" with record counts ({window.label})"
         return ToolOutcome(ok=True, summary=summary, observation=observation, artifacts=[artifact],
                            untrusted_params={k: str(v) for k, v in (("contains", args.contains),) if v},
                            rows=len(rows), basis=artifact.basis, sources=[f.name for f in listed], reads=reads)

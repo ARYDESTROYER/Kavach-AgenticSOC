@@ -133,15 +133,6 @@ list shows only the Demo sources until Demo Mode is turned off.
 
 ### Sections new or moved in this release
 
-- **General → Discounted inference** moved here from the Jobs page. It holds the live
-  Flex preference for compatible alert investigations, its standard fallback, and the
-  optional asynchronous Batch queue. Anyone who can read models can open it. It saves
-  with the rest of Settings, so changing it needs the settings management permission;
-  on the Jobs page it saved on its own and needed model management. Every built-in
-  role holds both permissions or neither, so only a custom role that holds one without
-  the other notices. Without settings management the section is read-only. The usage ledger
-  records the tier each call actually used, and neither path changes a verdict or a case
-  decision.
 - **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a
   link to the runbook library, attaching the matching runbook to a case and the
   **Generic incident** fallback (a checklist for people, never given to the agent as
@@ -153,6 +144,23 @@ list shows only the Demo sources until Demo Mode is turned off.
   trusted, and a runbook never closes or escalates a case, although guidance can change
   the verdict the agent returns. **Knowledge & threat context → Retrieval** shows
   whether Published runbooks are in retrieval and links here. See [Runbooks](../intelligence/runbooks.md).
+- **Organization → Health** comes first in its group. It is a live reading of the
+  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a
+  state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);
+  the other Organization sections need the settings management permission, so an
+  analyst's Organization group holds Health alone. Health needs no preferences: when the
+  preferences cannot be loaded, opening Health still shows it under the load error, and
+  any other section offers **Open Health**. See
+  [The Health page](../operations/health-backup.md#the-health-page).
+- **General → Discounted inference** moved here from the Jobs page. It holds the live
+  Flex preference for compatible alert investigations, its standard fallback, and the
+  optional asynchronous Batch queue. Anyone who can read models can open it. It saves
+  with the rest of Settings, so changing it needs the settings management permission;
+  on the Jobs page it saved on its own and needed model management. Every built-in
+  role holds both permissions or neither, so only a custom role that holds one without
+  the other notices. Without settings management the section is read-only. The usage ledger
+  records the tier each call actually used, and neither path changes a verdict or a case
+  decision.
 - **General → Data scope** starts with **Connected sources**, one row that shows how
   many sources are enabled ("5 of 5 enabled") and opens the Sources page.
 - **Account → Security & two-factor** is one row, **Two-factor authentication**, with

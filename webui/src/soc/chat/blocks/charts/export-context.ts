@@ -10,7 +10,7 @@ import * as React from 'react';
 
 import type { ChartBlock } from '../schema';
 
-/** A brush zoom, in words the image can carry ("Zoomed to Jul 2026 – Oct 2026 (4 of 12 points)"). */
+/** A brush zoom, in words the image can carry ("Zoomed to Jul 2026 to Oct 2026 (4 of 12 points)"). */
 export interface ChartZoomView {
   /** The first and last shown positions' full labels. */
   first: string;
@@ -60,6 +60,12 @@ export interface ChartControls {
 }
 
 export const ChartControlsContext = React.createContext<ChartControls | null>(null);
+
+/**
+ * Whether a legend counts each series' total (D36). A chat answer's blocks say so
+ * (`AnswerBlocks`); a Dashboards board, which shares this kit, keeps its legend of names.
+ */
+export const ChartLegendTotalsContext = React.createContext(false);
 
 /** Publish the view as currently drawn; it is cleared when the chart unmounts. */
 export function usePublishChartView(block: ChartBlock, hidden: readonly boolean[], zoom: ChartZoomView | null = null): void {

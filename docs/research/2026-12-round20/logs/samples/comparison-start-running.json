@@ -1,0 +1,10 @@
+{
+  "request": "POST /api/investigator-logs/comparison/start while one runs",
+  "status": 409,
+  "body": {
+    "detail": {
+      "code": "investigator_logs_comparison_running",
+      "message": "A comparison is already running. Stop it before starting another."
+    }
+  }
+}

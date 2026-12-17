@@ -272,6 +272,103 @@
       "owned_keys": []
     },
     {
+      "id": "page:hunts",
+      "kind": "page",
+      "label": "Hunts",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts"
+      ],
+      "page": "hunts",
+      "opts": {},
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "hunts",
+        "threat hunting",
+        "morning review",
+        "hunt report",
+        "review report"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "page:hunts.leads",
+      "kind": "page",
+      "label": "Hunts: Leads",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts",
+        "Leads"
+      ],
+      "page": "hunts",
+      "opts": {
+        "tab": "leads"
+      },
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "leads",
+        "hunt leads",
+        "grade a lead",
+        "promote a lead",
+        "mark benign"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "page:hunts.schedule",
+      "kind": "page",
+      "label": "Hunts: Schedule",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts",
+        "Schedule"
+      ],
+      "page": "hunts",
+      "opts": {
+        "tab": "schedule"
+      },
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "06:00",
+        "turn on the review",
+        "random sample",
+        "first seen",
+        "rare values",
+        "watchlist",
+        "expected reads",
+        "hunt library"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "page:hunts.metrics",
+      "kind": "page",
+      "label": "Hunts: Metrics",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts",
+        "Metrics"
+      ],
+      "page": "hunts",
+      "opts": {
+        "tab": "metrics"
+      },
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "lead precision",
+        "hunt metrics"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "page:approvals",
       "kind": "page",
       "label": "Approvals",
@@ -616,7 +713,8 @@
         "activity",
         "who did what",
         "audit events",
-        "audit record"
+        "audit record",
+        "audit event history"
       ],
       "owned_keys": []
     },
@@ -1133,7 +1231,9 @@
         "tag",
         "notify",
         "proposal",
-        "enable"
+        "enable",
+        "daily event review",
+        "hunting"
       ],
       "owned_keys": [
         "threshold_automation"
@@ -1459,6 +1559,37 @@
       "owned_keys": []
     },
     {
+      "id": "settings:health",
+      "kind": "settings",
+      "label": "Health",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Health"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "health"
+      },
+      "requires": "settings:read",
+      "blurb": "Whether this deployment is healthy and the figures behind it.",
+      "keywords": [
+        "health",
+        "status",
+        "uptime",
+        "memory",
+        "cpu",
+        "processor",
+        "diagnostics",
+        "metrics",
+        "performance",
+        "event loop",
+        "requests",
+        "errors"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:appearance",
       "kind": "settings",
       "label": "Branding",
@@ -1529,7 +1660,7 @@
         "section": "advanced"
       },
       "requires": "settings:manage",
-      "blurb": "Per-case caps, the kill switch, background scans, event routing, the auto-forward allowlist and the settings lock.",
+      "blurb": "Per-case caps, the kill switch, background scans, event routing, investigator log access, the auto-forward allowlist and the settings lock.",
       "keywords": [
         "advanced",
         "caps",
@@ -1540,13 +1671,15 @@
         "lock",
         "budget",
         "allowlist",
-        "event routing"
+        "event routing",
+        "investigator log access"
       ],
       "owned_keys": [
         "caps",
         "auto_forward_allowlist",
         "background_scan_enabled",
         "events_routing",
+        "investigator_logs",
         "rag",
         "read_only_settings_mode"
       ]
@@ -2031,6 +2164,37 @@
       "owned_keys": []
     },
     {
+      "id": "settings:automation.automation-daily-event-review",
+      "kind": "settings_card",
+      "label": "Daily event review",
+      "crumb": [
+        "Settings",
+        "General",
+        "Automation",
+        "Daily event review"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "automation",
+        "anchor": "automation-daily-event-review"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "hunt",
+        "hunts",
+        "threat hunting",
+        "06:00",
+        "morning review",
+        "leads",
+        "random sample",
+        "first seen",
+        "rare",
+        "schedule"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:knowledge.knowledge-rag",
       "kind": "settings_card",
       "label": "Retrieval",
@@ -2317,6 +2481,34 @@
         "routing score",
         "event activity",
         "role"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:advanced.advanced-investigator-logs",
+      "kind": "settings_card",
+      "label": "Investigator log access",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Advanced",
+        "Investigator log access"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "advanced",
+        "anchor": "advanced-investigator-logs"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "investigator",
+        "log access",
+        "read limit",
+        "case window",
+        "opening read",
+        "read all sources",
+        "compare"
       ],
       "owned_keys": []
     },
@@ -2870,6 +3062,17 @@
       "question": "What does Settings › Security & access › Secret keys control, and who can change it?",
       "docs": [],
       "console": "settings:keys"
+    },
+    {
+      "id": "settings:health",
+      "kind": "settings",
+      "label": "Health",
+      "question": "What does Settings › Organization › Health show, and what does each check mean?",
+      "docs": [
+        "operations/health-backup/#what-each-check-means",
+        "operations/health-backup/#the-health-page"
+      ],
+      "console": "settings:health"
     },
     {
       "id": "settings:appearance",

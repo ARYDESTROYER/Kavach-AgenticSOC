@@ -273,7 +273,7 @@ def search_docs(query: str, k: int = 4, *, knowledge: AppKnowledge | None = None
 
 
 def search_targets(
-    query: str, k: int = 2, *, floor: float = 9.0, relative: float = 0.75,
+    query: str, k: int = 2, *, floor: float = 9.0, relative: float = 0.78,
     knowledge: AppKnowledge | None = None,
 ) -> list[ConsoleTarget]:
     """Console destinations whose labels, keywords or owned settings keys match: none

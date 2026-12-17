@@ -14,6 +14,7 @@ no caller passes its output to ``decide()`` (#3).
 from __future__ import annotations
 
 import math
+from typing import Sequence
 
 #: The z value of a two-sided 95% interval.
 WILSON_Z_95 = 1.96
@@ -41,6 +42,57 @@ def wilson_interval(successes: float, n: int, *, z: float = WILSON_Z_95) -> tupl
     low = (centre - margin) / denom
     high = (centre + margin) / denom
     return max(0.0, min(1.0, low)), max(0.0, min(1.0, high))
+
+
+def newcombe_paired_diff_interval(a: int, b: int, c: int, d: int, *,
+                                  z: float = 1.959964) -> tuple[float, float] | None:
+    """Round 20 (LOGS SPEC 5.11, E3): the 95% interval of ``p1 - p2`` for paired proportions,
+    Newcombe's method 10 (Statistics in Medicine 17, 1998: the square-and-add "hybrid score"
+    interval from the two Wilson intervals, corrected for the pairing), from the paired 2x2
+    table: ``a`` both yes, ``b`` the first yes and the second no, ``c`` the first no and the
+    second yes, ``d`` both no. ``p1 = (a + b) / n`` and ``p2 = (a + c) / n``.
+
+    With ``(l1, u1)`` and ``(l2, u2)`` the Wilson intervals of ``p1`` and ``p2`` and
+    ``phi = (ad - bc) / sqrt((a + b)(c + d)(a + c)(b + d))`` (0 when that product is 0):
+
+    * ``low = (p1 - p2) - sqrt((p1 - l1)^2 - 2 phi (p1 - l1)(u2 - p2) + (u2 - p2)^2)``;
+    * ``high = (p1 - p2) + sqrt((u1 - p1)^2 - 2 phi (u1 - p1)(p2 - l2) + (p2 - l2)^2)``.
+
+    Unrounded, each bound clamped to ``-1..1``; ``None`` when ``n`` is 0 or a count is
+    negative."""
+    counts = (int(a), int(b), int(c), int(d))
+    if any(x < 0 for x in counts):
+        return None
+    a, b, c, d = counts
+    n = a + b + c + d
+    if n == 0:
+        return None
+    p1, p2 = (a + b) / n, (a + c) / n
+    w1 = wilson_interval(a + b, n, z=z)
+    w2 = wilson_interval(a + c, n, z=z)
+    assert w1 is not None and w2 is not None
+    (l1, u1), (l2, u2) = w1, w2
+    product = (a + b) * (c + d) * (a + c) * (b + d)
+    phi = 0.0 if product == 0 else (a * d - b * c) / math.sqrt(product)
+    diff = p1 - p2
+    dl1, du1, dl2, du2 = p1 - l1, u1 - p1, p2 - l2, u2 - p2
+    low = diff - math.sqrt(max(0.0, dl1 * dl1 - 2.0 * phi * dl1 * du2 + du2 * du2))
+    high = diff + math.sqrt(max(0.0, du1 * du1 - 2.0 * phi * du1 * dl2 + dl2 * dl2))
+    return max(-1.0, min(1.0, low)), max(-1.0, min(1.0, high))
+
+
+def paired_mean_diff_interval(diffs: Sequence[float], *, z: float = 1.959964) -> tuple[float, float] | None:
+    """Round 20 (LOGS SPEC 5.11, E3): the 95% interval of the mean of paired differences, by the
+    normal approximation: ``mean +/- z * s / sqrt(n)`` with ``s`` the sample standard deviation
+    (``n - 1``). Unrounded; ``None`` below 2 values."""
+    values = [float(v) for v in diffs]
+    n = len(values)
+    if n < 2:
+        return None
+    mean = sum(values) / n
+    variance = sum((v - mean) ** 2 for v in values) / (n - 1)
+    margin = z * math.sqrt(variance / n)
+    return mean - margin, mean + margin
 
 
 def mcnemar_exact(b: int, c: int) -> float:
@@ -81,4 +133,7 @@ def mcnemar_chi2_corrected(b: int, c: int) -> float | None:
     return round(((abs(int(b) - int(c)) - 1) ** 2) / float(n), 6)
 
 
-__all__ = ["WILSON_Z_95", "mcnemar_chi2_corrected", "mcnemar_exact", "wilson_interval"]
+__all__ = [
+    "WILSON_Z_95", "mcnemar_chi2_corrected", "mcnemar_exact", "newcombe_paired_diff_interval",
+    "paired_mean_diff_interval", "wilson_interval",
+]

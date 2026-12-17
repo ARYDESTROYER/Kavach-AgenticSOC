@@ -21,6 +21,8 @@ namespaces = false
 
 [tool.setuptools.package-data]
 app = [
+    "hunts/library/*.toml",
+    "hunts/usecases/*.toml",
     "knowledge/*.json",
     "llm/model_registry.json",
     "runbooks/library/*.md",

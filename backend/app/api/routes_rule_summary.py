@@ -311,10 +311,15 @@ def _event_role(ev: Any, *, simulated: bool = False) -> str | None:
     source without feeds, a feed without an explicit role, a push source without
     ``config.role``): its records read as events to the pipeline, but what they are is
     not known. A Demo simulator (``simulated``) renders each record as a native alert or
-    as telemetry, so a record it does not mark as an alert is an event."""
-    if getattr(ev, "index_role", None) == "alerts":
+    as telemetry, so a record it does not mark as an alert is an event.
+
+    Round 20 (LOGS-D3): a wrapper over the one rule, ``engine.record_kind.record_kind_of``."""
+    from ..engine.record_kind import record_kind_of
+
+    kind = record_kind_of(ev, simulated=simulated)
+    if kind == "alert":
         return "alerts"
-    if simulated or bool(getattr(ev, "role_declared", False)):
+    if kind == "event":
         return "events"
     return None
 
@@ -498,8 +503,16 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
         fig.possible_roles = _feed_roles(conn)
         from ..engine.demo_sources import NativeDemoSource
 
-        query = StructuredQuery(rule=rule, time_from=time_from, time_to=time_to, size=SAMPLE_PER_SOURCE,
-                                sort_desc=True)
+        if callable(getattr(conn, "carve_outs_native", None)):
+            # Review of the Round 20 integration (NP-3): the Demo Elasticsearch source is the real
+            # connector, which compiles a rule identity natively (its rule field or its rule name
+            # field, as a pull source and the Logs explorer read it), so a rule chat names by its
+            # rule name reads the same events here, never none.
+            query = LogFilterQuery(rule_any=rule, time_from=time_from, time_to=time_to,
+                                   size=SAMPLE_PER_SOURCE, sort_desc=True)
+        else:
+            query = StructuredQuery(rule=rule, time_from=time_from, time_to=time_to, size=SAMPLE_PER_SOURCE,
+                                    sort_desc=True)
         result = await conn.search(state.prefs, query)
         kept = [ev for ev in result.events if flt.matches_event(ev, scale_max=plan.scale_max)]
         agrees = len(kept) == len(result.events)

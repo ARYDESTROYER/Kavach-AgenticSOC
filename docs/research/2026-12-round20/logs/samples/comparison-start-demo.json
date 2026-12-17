@@ -1,0 +1,10 @@
+{
+  "request": "POST /api/investigator-logs/comparison/start (Demo Mode)",
+  "status": 409,
+  "body": {
+    "detail": {
+      "code": "investigator_logs_demo_readonly",
+      "message": "Demo Mode is on. The comparison runs on your live cases."
+    }
+  }
+}

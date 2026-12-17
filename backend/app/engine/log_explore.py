@@ -50,6 +50,7 @@ from ..connectors.entity_fields import (
 from ..constants import DEFAULT_SEVERITY_SCALE_MAX
 from ..models import make_cursor_event_key
 from .log_rows import BUFFER_FILTER_SCAN, log_message, open_pull_connector, source_can_browse
+from .record_kind import feed_record_kind, record_kind_of
 from .severity_levels import level_of_raw, scale_max_for_source
 
 logger = logging.getLogger("tlsoc.engine.log_explore")
@@ -97,7 +98,13 @@ INTERVALS: tuple[tuple[str, int, str | None], ...] = (
 LEVEL_SERIES: tuple[tuple[str, str], ...] = (
     ("info", "Info"), ("low", "Low"), ("medium", "Medium"), ("high", "High"), ("critical", "Critical"),
 )
-ROLE_SERIES: tuple[tuple[str, str], ...] = (("events", "Events"), ("alerts", "Alerts"))
+#: The Kind split (wire value ``role``). Round 20 review CX-6 (R20-D4): records whose feed or
+#: source declares no role are their own series, ``undeclared``, never counted as events.
+ROLE_SERIES: tuple[tuple[str, str], ...] = (
+    ("events", "Events"), ("alerts", "Alerts"), ("undeclared", "Undeclared"),
+)
+#: A record kind (``engine/record_kind``) to its series key in the Kind split.
+_KIND_SERIES: dict[str, str] = {"alert": "alerts", "event": "events", "undeclared": "undeclared"}
 REFUSED_SENTENCE = "This source does not allow patterns, so it was not searched with this query."
 
 
@@ -190,6 +197,8 @@ class ExploreTarget:
     opener: Callable[[], Any] | None = None     # native: an async context manager of the connector
     held: Callable[[int | None, int | None], Awaitable[list[Any]]] | None = None   # ring: events in a window
     order: int = 0
+    # Round 20 (LOGS-D20): a Demo simulator, whose records are declared by construction.
+    simulated: bool = False
 
 
 def explore_targets(state: Any, named: Sequence[str] = ()) -> list[ExploreTarget]:
@@ -217,7 +226,7 @@ def explore_targets(state: Any, named: Sequence[str] = ()) -> list[ExploreTarget
                 continue
             targets.append(ExploreTarget(
                 sid, name, "ring", source_type=str(row.get("source_type") or ""), ring_relation="eq",
-                held=_demo_held(conn, state), order=len(targets)))
+                held=_demo_held(conn, state), order=len(targets), simulated=True))
         return targets
     registry = get_registry()
     wanted = {str(n) for n in named}
@@ -335,7 +344,8 @@ def ring_caps(events: Sequence[Any]) -> dict[str, FieldCap] | None:
 # --------------------------------------------------------------------------- #
 # Preparing a request: capabilities, validation and compile per source
 # --------------------------------------------------------------------------- #
-_INDEX_LISTS: dict[tuple[str, str, str], tuple[float, list[str]]] = {}
+#: (source id, data view, client identity) -> (monotonic fetch time, wall clock ms, indices).
+_INDEX_LISTS: dict[tuple[str, str, str], tuple[float, int, list[str]]] = {}
 
 
 @dataclass
@@ -396,23 +406,45 @@ def _feed_info(conn: Any) -> list[Any]:
         return []
 
 
-async def _index_list(conn: Any, prefs: Any, source_id: str) -> list[str]:
+async def _index_list(conn: Any, prefs: Any, source_id: str, *, force: bool = False) -> list[str]:
     """The concrete indices of a source's data view (``_field_caps`` ``indices``),
-    cached for :data:`INDEX_LIST_TTL_S` seconds."""
+    cached for :data:`INDEX_LIST_TTL_S` seconds. ``force`` (Round 20, LOGS-D27) reads the
+    list again whatever the cache holds."""
+    indices, _fetched = await _index_list_timed(conn, prefs, source_id, force=force)
+    return list(indices or [])
+
+
+async def _index_list_timed(conn: Any, prefs: Any, source_id: str, *,
+                            force: bool = False) -> tuple[list[str] | None, int]:
+    """:func:`_index_list` with the wall clock (epoch ms) the list was fetched at. ``None``
+    when the client cannot list indices."""
     identity = getattr(conn, "_client_identity", None)
     key = (source_id, str(prefs.data_view_pattern), identity() if callable(identity) else "")
     held = _INDEX_LISTS.get(key)
-    if held is not None and time.monotonic() - held[0] < INDEX_LIST_TTL_S:
-        return list(held[1])
+    if not force and held is not None and time.monotonic() - held[0] < INDEX_LIST_TTL_S:
+        return list(held[2]), held[1]
     read = getattr(conn._es, "field_caps_logs", None)
     if not callable(read):
-        return []
+        return None, 0
+    fetched_ms = int(time.time() * 1000)
     resp = await read(prefs.data_view_pattern, [prefs.time_field])
     indices = [str(i) for i in (resp or {}).get("indices") or [] if isinstance(i, str)]
     if len(_INDEX_LISTS) > 256:
         _INDEX_LISTS.clear()
-    _INDEX_LISTS[key] = (time.monotonic(), indices)
-    return indices
+    _INDEX_LISTS[key] = (time.monotonic(), fetched_ms, indices)
+    return indices, fetched_ms
+
+
+async def index_list_with_time(conn: Any, prefs: Any, source_id: str, *,
+                               fresh_after_ms: int | None = None) -> tuple[list[str] | None, int]:
+    """Round 20 (LOGS-D27): the cached index list, read again (one ``_field_caps`` metadata call,
+    not a log read) when it was fetched before ``fresh_after_ms`` (a read window's end, capped at
+    now by the caller), so an index created after a rollover is not missed. Returns the list
+    (``None`` when it cannot be listed) and the wall clock it was fetched at."""
+    indices, fetched = await _index_list_timed(conn, prefs, source_id)
+    if indices is not None and fresh_after_ms is not None and fetched < int(fresh_after_ms):
+        indices, fetched = await _index_list_timed(conn, prefs, source_id, force=True)
+    return indices, fetched
 
 
 def clear_index_lists() -> None:
@@ -424,8 +456,10 @@ async def _role_feed_indices(conn: Any, prefs: Any, source_id: str) -> tuple[dic
     indices = await _index_list(conn, prefs, source_id)
     roles: dict[str, list[str]] = {"events": [], "alerts": []}
     feeds: dict[str, list[str]] = {}
+    # Round 20 (LOGS-D26): a data stream's backing index is filed by its stream's feed.
+    feed_of = getattr(conn, "_feed_for_read_index", None) or conn._feed_for_index
     for index in indices:
-        feed = conn._feed_for_index(index)
+        feed = feed_of(index)
         if feed is None:
             roles["events"].append(index)
             continue
@@ -435,6 +469,26 @@ async def _role_feed_indices(conn: Any, prefs: Any, source_id: str) -> tuple[dic
         roles.setdefault(role, []).append(index)
         feeds.setdefault(feed.id, []).append(index)
     return roles, feeds
+
+
+async def _kind_series_indices(conn: Any, prefs: Any, source_id: str) -> dict[str, list[str]]:
+    """Round 20 review CX-6: a source's indices filed by the Kind split's series, by the same
+    rule as each row's ``record_kind`` (:func:`record_kind.feed_record_kind`): an index no feed
+    covers, or whose feed names no role, is ``undeclared``; an ``ignore`` feed is left out."""
+    indices = await _index_list(conn, prefs, source_id)
+    out: dict[str, list[str]] = {key: [] for key, _label in ROLE_SERIES}
+    feed_of = getattr(conn, "_feed_for_read_index", None) or conn._feed_for_index
+    for index in indices:
+        feed = feed_of(index)
+        if feed is None:
+            out["undeclared"].append(index)
+            continue
+        try:
+            kind = feed_record_kind(feed)
+        except ValueError:
+            continue
+        out[_KIND_SERIES[kind]].append(index)
+    return out
 
 
 async def _prepare_native(p: Prepared, base_prefs: Any, parsed: fg.ParsedQuery, window: Window,
@@ -663,7 +717,7 @@ def _cut(text: str, limit: int) -> str:
 def compact_row(
     ev: Any, *, source_id: str, source_name: str, scale_max: float, columns: Sequence[str] = (),
     match: EntityMatch | None = None, entity_fields: Any = None, feed_labels: Mapping[str, str] | None = None,
-    native: bool = True, rule_field: str | None = None,
+    native: bool = True, rule_field: str | None = None, simulated: bool = False,
 ) -> dict[str, Any]:
     """The explorer row of one event, made after every filter ran (never with ``_raw``).
     Absent values are left out rather than written as null.
@@ -688,6 +742,9 @@ def compact_row(
     row["ts_ms"] = ts_ms
     row["source_id"], row["source_name"] = source_id, source_name
     row["role"] = getattr(ev, "index_role", None) or "events"
+    # Round 20 (LOGS SPEC 4.8): the record's kind from its feed's declared role (``role`` reads
+    # ``events`` for an undeclared record; this does not).
+    row["record_kind"] = record_kind_of(ev, simulated=simulated)
     feed_id = getattr(ev, "feed_id", None) or ""
     row["feed_id"] = feed_id
     if feed_id and feed_labels and feed_id in feed_labels:
@@ -1076,7 +1133,8 @@ async def search(
         rows.append(compact_row(
             ev, source_id=p.target.source_id, source_name=p.target.source_name, scale_max=p.target.scale_max,
             columns=columns, match=request.entity, entity_fields=_entity_fields_for_row(p, request.entity),
-            feed_labels=p.feed_labels, native=p.target.mode == "native", rule_field=_rule_field(p)))
+            feed_labels=p.feed_labels, native=p.target.mode == "native", rule_field=_rule_field(p),
+            simulated=p.target.simulated))
         contributed.setdefault(p.target.source_id, []).append((ts, ev.event_key()))
     for sid, read in source_reads.items():
         mine = contributed.get(sid, [])
@@ -1246,11 +1304,12 @@ async def _native_histogram(p: Prepared, request: Request, split: str, interval:
         return series, _hits_total(resp), lo, hi, response_is_complete(resp)
     if split == "role":
         if not p.feeds:
+            # No feed declares a role, so every record is undeclared (review CX-6, R20-D4).
             resp = await search(view, _hist_body(p, request, {"t": dh}))
             lo, hi = _minmax(resp)
-            return ({"events": _hist_buckets((resp.get("aggregations") or {}).get("t"))}, _hits_total(resp), lo, hi,
-                    response_is_complete(resp))
-        roles, _feeds = await _role_feed_indices(p.conn, p.prefs, p.target.source_id)
+            return ({"undeclared": _hist_buckets((resp.get("aggregations") or {}).get("t"))}, _hits_total(resp), lo,
+                    hi, response_is_complete(resp))
+        roles = await _kind_series_indices(p.conn, p.prefs, p.target.source_id)
         series = {}
         total = 0
         lo_all: list[int] = []
@@ -1309,7 +1368,9 @@ def _ring_histogram(p: Prepared, request: Request, split: str, starts: list[int]
         if split == "level":
             keys = [level_of_raw(getattr(ev, "severity", None), p.target.scale_max)]
         elif split == "role":
-            keys = ["alerts" if (p.target.push_role == "alerts" or ev.index_role == "alerts") else "events"]
+            # The row's kind (review CX-6): a record nothing declares is undeclared, not an event.
+            kind = "alert" if p.target.push_role == "alerts" else record_kind_of(ev, simulated=p.target.simulated)
+            keys = [_KIND_SERIES[kind]]
         elif split == "matched_as":
             if match is None:
                 keys = []
@@ -1785,7 +1846,8 @@ async def context(
 
     def row(ev: Any) -> dict[str, Any]:
         return compact_row(ev, source_id=sid, source_name=name, scale_max=p.target.scale_max, match=match_none,
-                           feed_labels=p.feed_labels, native=p.target.mode == "native", rule_field=_rule_field(p))
+                           feed_labels=p.feed_labels, native=p.target.mode == "native", rule_field=_rule_field(p),
+                           simulated=p.target.simulated)
 
     if p.target.mode == "ring":
         held = p.held_all or []

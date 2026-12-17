@@ -1,0 +1,41 @@
+[usecase]
+id = "HUC-10"
+title = "Impossible travel between two sign-ins"
+status = "draft"
+mitre = ["T1078", "T1556"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = []
+prompts = [
+  "Did any account sign in from two countries within an hour?",
+  "Hunt for impossible travel.",
+]
+
+[usecase.hypothesis]
+actor = "Someone using stolen credentials"
+behavior = "Successful sign-ins from two countries closer in time than travel allows"
+location = "VPN and identity provider sign-ins"
+evidence = "Authentication events with user.name and source.geo.country_iso_code"
+
+[usecase.data]
+fields = ["user.name", "source.geo.country_iso_code", "event.outcome"]
+
+[usecase.expected]
+outcome = "inconclusive"
+malicious_entities = [
+  { kind = "user", value = "r.menon" },
+]
+decoys = [
+  { kind = "ip", value = "198.51.100.240", reason = "corporate VPN egress in two regions" },
+]
+max_false_leads = 0
+data_gap_variant = true
+
+[usecase.docs]
+summary = "Needs a person: corporate egress in two regions looks the same. The data-gap variant removes the country field."
+pivots = ["Which device signed in each time?", "Did the second session do anything?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

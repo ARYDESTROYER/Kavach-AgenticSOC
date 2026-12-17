@@ -35,6 +35,20 @@ candidate for manual review.
 A feed saved before roles were required, without one, reads as undeclared: the Sources
 list and the source page show **Role not declared** until a role is chosen and saved.
 
+**Why the role matters for chat and investigations.** Every record chat and the investigator
+read carries its kind from its feed's role: **Alert** for a feed declared as Alerts, **Event**
+for one declared as Events, and **Undeclared** for a feed (or a source) that declares no role.
+Chat answers "how many alerts" from alert feeds only and gives each kind's count when both
+appear; it never calls an undeclared record an alert or an event, and a case opened from an
+undeclared feed reads "Opened from: Not known". Declare each feed's role so chat, the
+investigator and the Logs page's **Kind** column can tell alerts from event logs (see
+[Workspace Chat](../analyst/chat.md#alerts-event-logs-and-undeclared-records)).
+
+**Data streams.** A feed whose pattern names a data stream (`logs-alerts-*`) is matched by the
+stream's name, so the records chat and investigations read from its backing indices
+(`.ds-logs-alerts-default-2026.12.16-000001`) carry the feed's role. Polling, partitions and
+event routing match feeds as before.
+
 A source with no feeds reads its whole pattern as one feed, shown as **All data (no
 feeds configured)**. **Split into feeds** makes two feeds from it: an Alerts feed for
 `event.kind:(alert OR signal)` and an Events feed for the rest. **Add one feed** makes a

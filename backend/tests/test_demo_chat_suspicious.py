@@ -127,7 +127,8 @@ def _rule_obs(total: int) -> Any:
 def test_the_plan_counts_events_by_rule_over_the_named_window() -> None:
     rounds, _header, body = drive("Any suspicious activity in last 3 days ?", _rule_obs(21))
     assert ran(rounds) == [("log_stats", {"group_by": ["rule"], "top_n": 10, "time_from": "now-3d"})]
-    assert "**21 events**" in body and "by rule, " in body
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert "**21 records**" in body and "by rule, " in body
     assert "not confirmed threats" in body and "I could not map that" not in body
     assert "\u2014" not in body
 

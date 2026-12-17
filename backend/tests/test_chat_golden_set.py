@@ -50,6 +50,37 @@ HISTORY_DAYS = 60
 ACTIVE_STATUSES = frozenset({"new", "open", "needs_human", "investigating", "escalated", "on_hold"})
 
 
+def _roomy_reads(prefs: Any) -> Any:
+    """``prefs.caps`` with the per-source read rate at its maximum
+    (``caps.max_log_reads_per_minute_per_source``), for every Demo app of this module.
+
+    These apps answer the golden questions back to back (the titles test asks them all in one
+    test), and once a source's bucket is spent the process read limiter waits for each refill in
+    real time (half a second a read at the default 120 a minute). Those waits are not what these
+    tests check: a chat read waits and is then granted at either rate, so no answer changes. The
+    limiter is one per process and reads the settings of the app started last, so every app of
+    the module sets it. The limiter's own tests are ``tests/test_source_read_limiter.py``."""
+    return prefs.caps.model_copy(update={"max_log_reads_per_minute_per_source": 6_000})
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _limiter_as_found() -> Iterator[None]:
+    """The process read limiter put back as this module found it once its apps have shut down.
+
+    Each app of the module points the process limiter at its own settings (``AppState`` calls
+    ``source_read_limiter.configure``), which carry the roomy rate of :func:`_roomy_reads`. Set
+    up before the module's apps and torn down after them, this restores the rate, floor, clock
+    and sleep the limiter had, so a later module that reads a source without starting an app of
+    its own is metered as it would have been without this module."""
+    from app.engine import source_read_limiter
+
+    limiter = source_read_limiter.LIMITER
+    saved = (limiter._rate, limiter._floor, limiter._clock, limiter._sleep)
+    yield
+    rate, floor, clock, sleep = saved
+    source_read_limiter.configure(rate, floor, clock=clock, sleep=sleep)
+
+
 def _in_active_scope(case: Any) -> bool:
     """Open and not open Event activity (the engine's own ``is_event_activity``): the Case
     Manager Active scope, which chat's open filter (``status_group`` active), its open list
@@ -311,8 +342,9 @@ COMPARISONS = [
       params=(P("case_stats", window="this_month", compare="previous_period"),)),
     G("Compare AI spend this month with last month", tools=("cost_usage",),
       params=(P("cost_usage", window="this_month", compare="previous_period"),)),
+    # Review of the Round 20 integration (BS-1, CX-2, DEMO-2): a question about alerts counts alerts.
     G("How many alerts did we get this week compared to last week?", tools=("log_stats",),
-      params=(P("log_stats", window="this_week", compare="previous_period"),)),
+      params=(P("log_stats", window="this_week", compare="previous_period", record_kind="alert"),)),
     G("Year over year cases", tools=("case_stats", "soc_metrics"),
       params=(P("case_stats", window="this_year", compare="same_period_last_year"),)),
 ]
@@ -352,10 +384,11 @@ LOGS = [
     G("Top rules in the last 90 days", tools=("log_stats",),
       params=(P("log_stats", group_by="rule", time_from="now-90d"),)),
     G("Which hosts generated the most alerts this week?", tools=("log_stats",),
-      params=(P("log_stats", group_by="host", window="this_week"),)),
+      params=(P("log_stats", group_by="host", window="this_week", record_kind="alert"),)),
     G("Show failed logins by source IP in the last 24 hours", tools=("log_stats", "search_cases"),
       params=(P("log_stats", group_by="ip", contains="fail", time_from="now-24h"),),
-      contains=(r"re:\ALog events matching the text filter",)),
+      # Round 20 (CHATUI review X6): alerts and event logs counted together are records.
+      contains=(r"re:\ALog records matching the text filter",)),
     G("Search logs for mimikatz", tools=("search_logs",), params=(P("search_logs", contains="mimikatz"),)),
     G("Show me the logs for host dc01 in the last 7 days", tools=("search_logs",),
       params=(P("search_logs", host="dc01", time_from="now-7d", contains=None),)),
@@ -370,9 +403,51 @@ LOGS = [
     # rule sheet, severities are named levels with the rules behind each, never raw numbers.
     G("What are the top detection rules this week?", tools=("log_stats",),
       params=(P("log_stats", group_by="rule", window="this_week"),)),
+    # Review of the Round 20 integration (CX-2): the Help Center's own example counts alerts only,
+    # and its table is titled for them.
     G("Show alerts by severity for the last 3 days", tools=("log_stats",),
-      params=(P("log_stats", group_by="severity", time_from="now-3d"),),
-      contains=("by severity, **",), absent=("`30.0`", "`10.0`")),
+      params=(P("log_stats", group_by="severity", time_from="now-3d", record_kind="alert"),),
+      contains=("by severity, **", r"re:\A\*\*[\d,]+ alerts?\*\* in the last 3 days"),
+      absent=("`30.0`", "`10.0`", "record kind")),
+    # Review of the Round 20 integration (BS-1, DEMO-2): counts by kind and of event logs, an alert
+    # count about one user or host (the same count as for an address), alerts for a host (the logs,
+    # never a case search), and cases by where they were opened from.
+    G("How many event logs came in today?", tools=("log_stats",),
+      params=(P("log_stats", window="today", record_kind="event"),), absent=("record kind",)),
+    G("Count log records by record kind over the last 7 days", tools=("log_stats",),
+      params=(P("log_stats", group_by="record_kind", time_from="now-7d", record_kind=None),),
+      contains=("; by kind, ",)),
+    G("How many alerts did user pnair trigger in the last 7 days?", tools=("log_stats",),
+      params=(P("log_stats", user="pnair", record_kind="alert", time_from="now-7d"),),
+      forbid=(P("log_stats", group_by="severity"),)),
+    G("How many alerts did host jumpbox01 trigger in the last 7 days?", tools=("log_stats",),
+      params=(P("log_stats", host="jumpbox01", record_kind="alert", time_from="now-7d"),)),
+    G("Show alerts for host jumpbox01 in the last 7 days", tools=("search_logs",),
+      params=(P("search_logs", host="jumpbox01", record_kind="alert", time_from="now-7d"),),
+      forbid=(P("search_cases"),)),
+    G("How many cases were opened from event logs?", tools=("search_cases",),
+      params=(P("search_cases", origin="event"),), contains=(" opened from event logs",)),
+    G("How many open cases were opened from alerts and how many from event logs?", tools=("case_stats",),
+      params=(P("case_stats", group_by="origin_role", status_group="active"),),
+      contains=("By where they were opened from: ",)),
+    # Review of the Round 20 integration (NP-1): those phrasings never take an indicator from the
+    # hunt (its 7-day search in any role keeps the kind asked), "from" before a window names the
+    # window, and a source name after "from" is never searched as text. NP-6: naming alerts and
+    # events together asks for the split by kind.
+    G("Show me alerts for 198.51.100.42", tools=("search_logs",),
+      params=(P("search_logs", entity="198.51.100.42", entity_kind="ip", record_kind="alert",
+                time_from="now-7d", ip=None),),
+      contains=(" alerts** match `198.51.100.42` in the last 7 days",), absent=("No alerts match",)),
+    G("Show logs from 198.51.100.42", tools=("search_logs",),
+      params=(P("search_logs", entity="198.51.100.42", entity_kind="ip", time_from="now-7d", ip=None),),
+      absent=("No log events match",)),
+    G("Show alerts for host jumpbox01 from yesterday", tools=("search_logs",),
+      params=(P("search_logs", host="jumpbox01", window="yesterday", record_kind="alert", contains=None),),
+      absent=("jumpbox01 from",)),
+    G("Show alerts from Splunk", kind="any", forbid=(P("search_logs", contains="Splunk"),)),
+    G("How many alerts versus events this week?", tools=("log_stats",),
+      params=(P("log_stats", group_by="record_kind", window="this_week", record_kind=None),),
+      contains=("; by kind, ",)),
     # The operator's open question, verbatim: the detection rules that fired (a table
     # whose rows open each rule) and the events over time, never a case list.
     G("Any suspicious activity in last 3 days ?", tools=("log_stats",), max_lookups=1,
@@ -527,7 +602,7 @@ INVESTIGATION_ROUTES = [
       forbid=_NO_CASE_PICK, contains=("from rule `LP-ES-RISK-1004` this week",)),
     G("Investigate source Wazuh", tools=("source_health", "search_logs"),
       params=(P("search_logs", source_id="demo-wazuh"),), forbid=_NO_CASE_PICK,
-      contains=("Recent events from `Wazuh Manager (endpoint telemetry)`",)),
+      contains=("Recent records from `Wazuh Manager (endpoint telemetry)`",)),
     G("Investigate source wazuh-prod", tools=("source_health",), forbid=_NO_CASE_PICK,
       contains=("No log source named `wazuh-prod` is configured", "Configured sources: ")),
     G("Investigate ransomware", tools=("search_cases",), params=(P("search_cases", text="ransom"),),
@@ -708,9 +783,11 @@ REGRESSIONS = [
       params=(P("soc_metrics", kind="posture", window="2026-09", compare="2026-08"),),
       contains=("**Sep 2026 compared with Aug 2026**",)),
     # Alerts are log events, never cases.
-    G("How many alerts did we get today?", tools=("log_stats",), params=(P("log_stats", window="today"),),
+    G("How many alerts did we get today?", tools=("log_stats",),
+      params=(P("log_stats", window="today", record_kind="alert"),),
       forbid=(P("search_cases"), P("case_stats"))),
-    G("How many alerts did we get yesterday?", tools=("log_stats",), params=(P("log_stats", window="yesterday"),),
+    G("How many alerts did we get yesterday?", tools=("log_stats",),
+      params=(P("log_stats", window="yesterday", record_kind="alert"),),
       forbid=(P("search_cases"), P("case_stats"))),
     # Briefs without an id, and report titles that name the subject and period.
     G("Write me an investigation brief for the newest escalated case", tools=("search_cases", "get_case"),
@@ -1261,7 +1338,8 @@ def client() -> Iterator[TestClient]:
     async def lifespan(app: FastAPI):
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
-        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.update_prefs(state.prefs.model_copy(update={
+            "setup_complete": True, "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=HISTORY_DAYS)
         app.state.tlsoc = state
         yield
@@ -1830,6 +1908,9 @@ def test_the_operator_rule_and_severity_answers_open_their_detail(client: TestCl
     assert abs(sum(shares) - 100.0) <= 0.1 * len(shares)
     for level, ref in zip(payload["levels"], table["drill"]):
         assert ref["page"] == "logs" and ref["opts"]["severity"] == level["level"]
+        # Review of the Round 20 integration (NP-4): the question counts alerts, so each level
+        # opens the alerts it counted (``@role:alerts``), never every kind.
+        assert ref["opts"]["logRole"] == "alerts", ref
         for rule in level["rules"]:
             assert rule["drill"]["page"] == "rule" and rule["drill"]["opts"]["rule"] == rule["key"]
     assert "30.0" not in json.dumps(table["rows"])
@@ -1842,7 +1923,8 @@ def test_the_operator_rule_and_severity_answers_open_their_detail(client: TestCl
     kinds = [(b.get("artifact_kind"), b["type"]) for b in suspicious["blocks"]]
     assert kinds == [("categories", "table"), ("series", "chart")], kinds
     rules_table, series = suspicious["blocks"]
-    assert rules_table["title"] == "Top detection rules (last 3 days)" and series["title"] == "Events over time"
+    # Round 20 (review of the integration, F1): the alerts and event logs it counts are records.
+    assert rules_table["title"] == "Top detection rules (last 3 days)" and series["title"] == "Records over time"
     rows = [row[0] for row in rules_table["rows"]]
     assert rows and len(rules_table["drill"]) == len(rows)
     for label, ref in zip(rows, rules_table["drill"]):
@@ -2356,7 +2438,8 @@ def starter_client() -> Iterator[TestClient]:
     async def lifespan(app: FastAPI):
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
-        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.update_prefs(state.prefs.model_copy(update={
+            "setup_complete": True, "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=HISTORY_DAYS)
         app.state.tlsoc = state
         yield
@@ -2483,7 +2566,20 @@ def _starter_slots(client: TestClient) -> dict[str, dict[str, Any]]:
         "hunt": {"technique": technique, "n": technique_n},
         "approvals": {"n": 2}, "approvals_one": {}, "platform": {}, "demo": {}, "triage": {}, "posture": {},
         "report": {}, "explain_metric": {}, "learn_app": {}, "connect_source": {},
+        # Round 20 (HUNT-D14): the Demo's newest seeded morning review, read from its store.
+        "daily_review": _daily_review_slots(client),
+        # Review of the Round 20 integration (DOC-5): the one-lead wording.
+        "daily_review_one": {"k": 1},
     }
+
+
+def _daily_review_slots(client: TestClient) -> dict[str, Any]:
+    async def read() -> dict[str, Any]:
+        store = await _state(client).active_hunt_store()
+        rows = (await store.read("index")).get("rows") or []
+        return {"n": int(rows[0]["leads"]), "k": int(rows[0]["new_leads"])}
+
+    return client.portal.call(read)  # type: ignore[union-attr]
 
 
 def _report_section_text(response: dict[str, Any], heading: str) -> str:
@@ -2575,7 +2671,9 @@ def test_every_send_template_is_covered() -> None:
                "shift_handoff", "weekly", "monthly", "hunt", "approvals", "approvals_one", "platform", "demo",
                "triage", "posture", "report", "explain_metric", "learn_app", "connect_source",
                # Polish round PB5: the wordings without a reference the length rule uses.
-               "noisy_rule_unnamed", "silent_source_unnamed"}
+               "noisy_rule_unnamed", "silent_source_unnamed",
+               # Round 20 (HUNT-D14): the morning's daily event review (and its one-lead wording).
+               "daily_review", "daily_review_one"}
     assert set(_SEND_TEMPLATES) == covered, set(_SEND_TEMPLATES) ^ covered
 
 
@@ -2890,7 +2988,8 @@ def signed_in_client() -> Iterator[TestClient]:
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
         await state.update_prefs(state.prefs.model_copy(update={
-            "setup_complete": True, "rbac": state.prefs.rbac.model_copy(update={"enabled": True})}))
+            "setup_complete": True, "rbac": state.prefs.rbac.model_copy(update={"enabled": True}),
+            "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=30)
         rows, _cursor, _snapshot, _consistency = await state.cases.export_page(limit=500, cursor=None)
         active = sorted((c for c in rows if _status(c) in ACTIVE_STATUSES),
@@ -3682,7 +3781,8 @@ def half_risk_client() -> Iterator[TestClient]:
     async def lifespan(app: FastAPI):
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
-        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.update_prefs(state.prefs.model_copy(update={
+            "setup_complete": True, "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=HISTORY_DAYS)
         now = datetime.now(UTC)
         await state.cases.save(Case(

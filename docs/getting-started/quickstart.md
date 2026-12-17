@@ -245,7 +245,7 @@ The screenshots below come from the demo. On **Sources**, each connected source 
 its type, status, enabled switch, last event, its last 24 hours and its last test.
 
 <figure markdown="span">
-[![Sources page listing six connected demo sources, all ready and enabled, each with its last event, its last 24 hours and its last test, where Elasticsearch (ECS logs) reads 6 warnings, below the figures 6 of 6 sources enabled, 434 events in 24 hours, 41 cases opened and 0 needing attention.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
+[![Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 617 events in 24 hours, 41 cases opened and 0 needing attention.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
 <figcaption>Sources in the demo: six connected sources, all ready.</figcaption>
 </figure>
 
@@ -263,7 +263,7 @@ with the real numbers, and select it for the whole calculation (see
 case, its header shows **AI working**.
 
 <figure markdown="span">
-[![Case Manager with an escalated case open on its Summary tab beside the queue: the Situation band shows the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, then the risk score 20 drawn as its factors and the SLA clocks; below it the AI summary, labelled AI, with the model's reading, its recommended action and a key finding citing 3 events, and the case facts on the right.](../assets/screenshots/case-manager.webp) ](../assets/screenshots/case-manager.webp)
+[![Case Manager with an escalated case open on its Summary tab beside the queue: the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, the risk score 20 drawn as its factors, and the SLA clocks; below them the AI summary, labelled AI, with its recommended action, the logs it queried and a key finding citing 3 events.](../assets/screenshots/case-manager.webp) ](../assets/screenshots/case-manager.webp)
 <figcaption>Case Manager, Summary tab: the situation and the code's decision at a glance, then the AI's advisory reading.</figcaption>
 </figure>
 

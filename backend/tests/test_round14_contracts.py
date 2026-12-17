@@ -453,6 +453,7 @@ def test_audit_target_types_and_vocabularies_are_the_spec_sets() -> None:
     assert m.AUDIT_TARGET_TYPES == (
         "case", "user", "role", "source", "setting", "job", "rule", "runbook", "dashboard", "export",
         "logs",  # Round 19 (EVT SPEC 4.9): the Logs explorer
+        "hunt",  # Round 20 (HUNT SPEC 4.2): the daily event review
     )
     assert m.AUDIT_OUTCOMES == ("success", "failure", "denied", "partial", "unknown")
     assert m.AUDIT_ACTOR_TYPES == ("human", "agent", "system", "service")

@@ -89,9 +89,11 @@ function parseMs(iso: string | null | undefined): number | null {
   return Number.isFinite(ms) ? ms : null;
 }
 
+// Day first ("5 Nov"), the order the chart kit's ticks read (review of the Round 20
+// integration, CX-8): this axis picks the kit's ticks, so it names a day the same way.
 function utcDay(ms: number): string {
   const d = new Date(ms);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
 function utcHm(ms: number): string {
@@ -99,8 +101,8 @@ function utcHm(ms: number): string {
 }
 
 /**
- * The full UTC range of one bucket, e.g. "Oct 5, 14:00–15:00 UTC". A bucket that ends at
- * the following midnight reads "18:00–24:00" so it stays on its own day. Without a parseable
+ * The full UTC range of one bucket, e.g. "5 Oct, 14:00 to 15:00 UTC". A bucket that ends at
+ * the following midnight reads "18:00 to 24:00" so it stays on its own day. Without a parseable
  * start the caller's short (UTC) axis label is the honest fallback.
  */
 export function bucketRangeLabel(point: Pick<HumanVsAiPoint, 'x' | 'start' | 'end'>): string {
@@ -110,9 +112,9 @@ export function bucketRangeLabel(point: Pick<HumanVsAiPoint, 'x' | 'start' | 'en
   if (e == null || e <= s) return `${utcDay(s)}, ${utcHm(s)} UTC`;
   if (utcDay(s) === utcDay(e - 1)) {
     const endHm = e % DAY_MS === 0 ? '24:00' : utcHm(e);
-    return `${utcDay(s)}, ${utcHm(s)}–${endHm} UTC`;
+    return `${utcDay(s)}, ${utcHm(s)} to ${endHm} UTC`;
   }
-  return `${utcDay(s)}, ${utcHm(s)} – ${utcDay(e)}, ${utcHm(e)} UTC`;
+  return `${utcDay(s)}, ${utcHm(s)} to ${utcDay(e)}, ${utcHm(e)} UTC`;
 }
 
 /* ------------------------------------------------------------------------- */
@@ -264,9 +266,9 @@ function subDayBuckets(points: readonly HumanVsAiPoint[], starts: ReadonlyArray<
  * by the kit's one time-axis rule (`tickTexts` in charts/x-axis.ts), read in UTC from each
  * bucket's own `start`:
  *
- *   - a daily bucket reads its day ("Oct 30");
+ *   - a daily bucket reads its day ("30 Oct");
  *   - on sub-day buckets the first shown tick, and every tick that starts a new UTC day,
- *     names its day: "Nov 4 06:00", or "Nov 5" alone for a bucket that starts at midnight;
+ *     names its day: "4 Nov 06:00", or "5 Nov" alone for a bucket that starts at midnight;
  *     a later tick on the same day reads its time only ("12:00").
  *
  * The chart builds these texts itself rather than printing the caller's `x`, so every
@@ -289,7 +291,7 @@ export function xTickTexts(points: readonly HumanVsAiPoint[], picks: readonly nu
       out[i] = point.x;
       continue;
     }
-    // The UTC day itself (days since the epoch), so a "Nov 4" a year apart is a new day.
+    // The UTC day itself (days since the epoch), so a "4 Nov" a year apart is a new day.
     const dayKey = Math.floor(s / DAY_MS);
     const newDay = dayKey !== previousDay;
     previousDay = dayKey;

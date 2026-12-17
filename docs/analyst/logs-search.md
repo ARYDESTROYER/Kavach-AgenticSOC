@@ -37,21 +37,36 @@ The page reads, from the top:
   events that have this field** and how the counts were taken. **Hide empty fields** is on
   by default.
 - **Events over time**: one bar per interval (at most 120 bars), split by **Level**,
-  **Role** (events and alerts) or **Source**. Hover or focus a bar for its counts. Click a
+  **Kind** (Events, Alerts and Undeclared, the same kinds as the Kind column, so a record
+  whose feed or source declares no role is counted as Undeclared, never as an event) or
+  **Source**. Split by **Kind**, the page counts records, since Events is one of the
+  kinds: the chart reads **Records over time**, a bar reads "12 records" and the status
+  line "4,812 records". When the query keeps only alerts (`@role:"alerts"` beside the other
+  terms, as an alerts answer's Open in Logs writes it), the page counts alerts under Level
+  and Source: **Alerts over time** and "132 alerts". Hover or focus a bar for its counts. Click a
   bar to read that interval, or drag across bars to read the span; **Back to** returns to
   the window you came from. From the keyboard the chart is one stop: Left and Right move
   between bars, Enter reads the focused bar, Shift with an arrow selects a span and Escape
   clears it.
 - **The status line**: how many events match ("4,812 events", or "At least 10,000
-  events" until the chart's exact count arrives), **Newest first** or **Oldest first**,
+  events" until the chart's exact count arrives; records under the **Kind** split, alerts
+  for a query that keeps only alerts),
+  **Newest first** or **Oldest first**,
   the rows shown ("Rows 1 to 200 of 4,812") and **Columns**. Each figure explains itself
   when you hover or select it.
 - **The event table**: Time, Source, Level, Rule, Host and Message by default. The time
   is in your time zone and the column header names it; a group row marks each new day.
-  An alert carries a bell beside its level. **Columns** adds Role, User, Source IP,
+  An alert carries a bell beside its level. **Columns** adds Kind, User, Source IP,
   Destination, Action, Outcome and any field (**Add as column** in the sidebar or the
   event sheet), and **Reset** returns to the defaults; your choice follows you to other
   devices. With an entity condition in the query, **Matched as** joins the columns.
+- **The Kind column** says what each record is, from the role its feed declares: **Alert**
+  (a bell), **Event** (a pulse) or **Undeclared** (a dashed circle: the record's feed declares
+  no role, so it is not known whether it is an alert or an event; the tooltip says so). A
+  record from a source without feeds (a push source) reads the kind its source declares, and
+  the tooltip says "Alert from a source without feeds." or "Event from a source without
+  feeds.". The event sheet is titled by the same kind (Alert, Event or Record) and names the
+  feed by its label. With Kind shown, the bell moves off the Level cell.
 - **Load 200 more** reads the next rows, up to 2,000. Past that, narrow the time range or
   the query.
 
@@ -118,7 +133,7 @@ filters for you.
 | `@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url` | the value in any role field of its kind (`@ip` takes a network such as `10.0.0.0/8`) |
 | `@ip.source`, `@ip.destination`, `@user.source`, `@user.destination`, `@domain.source`, `@domain.destination` | the same, in one direction |
 | `@level` | `info`, `low`, `medium`, `high` or `critical` on each source's own severity scale; also `@level>=high` |
-| `@role` | `events` or `alerts`, from the source's feeds |
+| `@role` | `events` or `alerts`, from the source's feeds. `@role:events` also matches records whose feed declares no role; the Kind column tells them apart |
 | `@feed` | a feed id |
 | `@source` | a source id or its name |
 | `@rule` | a rule, exactly as named |
@@ -147,9 +162,10 @@ is already there changes nothing, and Filter out replaces its own Filter for.
 
 Select a row (or press Enter on it) to read the event beside the list (from 1,280 pixels
 wide; full screen on a phone). The sheet reads the event again from its source and shows
-its time in your time zone (the other zone in the tooltip), source, index, event id, role
-and feed ("Alert, Detections feed"), level, rule, addresses, user, host, action, outcome
-and message, then the record:
+its time in your time zone (the other zone in the tooltip), source, index, event id, kind
+and feed ("Alert, Detections feed", "Event, ECS event logs feed", or "Record, Firewall feed
+(the feed declares no role)" for an undeclared record), level, rule, addresses, user, host,
+action, outcome and message, then the record:
 
 - **Table** lists every field and value; **Find a field or value** narrows it. Each row's
   menu offers **Filter for this value**, **Filter out this value**, **Add as column**,
@@ -299,7 +315,9 @@ Global search is bounded and requires `cases:read`. It is a navigation aid, not 
 unbounded raw-event search engine.
 
 **Open in Logs** on a Workspace Chat result opens Logs with the exact query and absolute
-time window behind that result, so you can inspect the events yourself.
+time window behind that result, so you can inspect the events yourself. A result filtered to
+alerts opens with `@role:"alerts"`; one filtered to event logs or to undeclared records offers
+Copy query instead, since `@role:"events"` also matches records whose feed declares no role.
 
 ## What is recorded
 

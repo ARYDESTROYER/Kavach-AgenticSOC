@@ -358,35 +358,83 @@ def test_the_seeded_demo_seeds_three_event_activity_cases(demo_client) -> None:
         client.post("/api/demo/disable")
 
 
+def _seeded_event_born(client) -> tuple[list[dict], list[dict]]:
+    """The seeded Demo's cases created in the last 24 hours (the window its funnel seed covers),
+    and those of them opened from event logs (``origin_role`` event)."""
+    from datetime import datetime, timedelta, timezone
+
+    body = client.get("/api/cases", params={"limit": 500}).json()
+    rows = body.get("cases") or body.get("items") or []
+    cutoff = datetime.now(timezone.utc) - timedelta(hours=24)
+    recent = [r for r in rows if datetime.fromisoformat(str(r["created_at"]).replace("Z", "+00:00")) >= cutoff]
+    return recent, [r for r in recent if r.get("origin_role") == "event"]
+
+
+def _members(row: dict) -> int:
+    """What the funnel seed counts for one case: every member it attached, at least one."""
+    keys = row.get("member_event_keys") or row.get("member_event_ids") or []
+    return max(1, len(keys), int(row.get("member_count") or 0))
+
+
 def test_the_seeded_demo_counts_its_event_activity_in_the_noise_flow(demo_client) -> None:
     """The seeded Demo writes the role split the pipeline writes with every tick (Round 19
-    integration review BE-SEAM-4, CON-7, DEMO-5): the Event activity cases' members are the
-    records from feeds declared as Events, each case one event cluster held with no signal. So
-    the noise flow has its Event activity lane, the alert reduction counts the alert feeds only,
-    and the Event routing panel counts the clusters Case Manager and Settings show."""
+    integration review BE-SEAM-4, CON-7, DEMO-5): the members of the cases opened from event logs
+    are the records from feeds declared as Events, each case one event cluster, the Event
+    activity cases held with no signal. So the noise flow has its Event activity lane, the alert
+    reduction counts the alert feeds only, and the Event routing panel counts what it held.
+
+    Review of the Round 20 integration (NP-5, re-pinned): since the seeded history cases carry
+    the origin their own rows give them (BS-2), the ones opened from event logs count in the split
+    and the lane too, not the three Event activity cases alone."""
     client = demo_client
     assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
     try:
         body = client.get("/api/cases", params={"activity": "only", "limit": 50}).json()
         rows = body.get("cases") or body.get("items") or []
         assert len(rows) == 3
-        members = sum(int(r["member_count"]) for r in rows)
+        _recent, event_born = _seeded_event_born(client)
+        assert {r["case_id"] for r in rows} <= {r["case_id"] for r in event_born}
+        members = sum(_members(r) for r in event_born)
+        clusters = len(event_born)
+        assert clusters > 3, clusters
         assert client.get("/api/events-routing").json()["counts"]["event_activity_open"] == 3
         for hours in (1, 24, 168):
             funnel = client.get("/api/metrics/noise-reduction", params={"window_hours": hours}).json()
             split = funnel["role_split"]
             assert split["available"] is True and split["events_ingested"] == members, (hours, split)
-            assert split["events_clustered"] == 3, (hours, split)
+            assert split["events_clustered"] == clusters, (hours, split)
             lane = funnel["event_lane"]
-            assert lane == {"records": members, "clusters": 3, "event_activity_open": 3,
+            assert lane == {"records": members, "clusters": clusters, "event_activity_open": 3,
                             "forwarded_on_signal": 0, "held": 3}, (hours, lane)
             reduction = funnel["alert_reduction"]
             assert reduction["basis"] == "alert_feeds", (hours, reduction)
             assert reduction["records"] == split["other_ingested"] > 0
             days = funnel["routing_by_day"]
             assert sum(d["no_signal"] for d in days) == 3, (hours, days)
-            assert sum(d["event_clusters"] for d in days) == 3, (hours, days)
+            assert sum(d["event_clusters"] for d in days) == clusters, (hours, days)
             assert all(not d["by_signal"] for d in days), days
+    finally:
+        client.post("/api/demo/disable")
+
+
+def test_the_seeded_demo_alert_reduction_counts_one_population(demo_client) -> None:
+    """Review of the Round 20 integration (NP-5): the alert reduction's records and its cases come
+    from the same feeds. Its cases leave out every case opened from event logs (``origin_role``
+    event, ``noise_counters``), so its records leave out those cases' members: the seed counts
+    them as records from feeds declared as Events, the seeded history cases (BS-2) included."""
+    client = demo_client
+    assert client.post("/api/demo/enable", json={"mode": "seeded", "seed": 1337}).status_code in (200, 202)
+    try:
+        recent, event_born = _seeded_event_born(client)
+        # Seeded history cases opened from event logs, beside the three Event activity cases.
+        assert any(not r["case_id"].startswith("demo-evt-") for r in event_born), event_born
+        funnel = client.get("/api/metrics/noise-reduction", params={"window_hours": 24}).json()
+        split, reduction = funnel["role_split"], funnel["alert_reduction"]
+        assert reduction["basis"] == "alert_feeds", reduction
+        assert reduction["cases"] == len(recent) - len(event_born), (reduction, len(recent), len(event_born))
+        assert split["events_ingested"] == sum(_members(r) for r in event_born), split
+        assert split["events_clustered"] == len(event_born), split
+        assert reduction["records"] == split["other_ingested"], (reduction, split)
     finally:
         client.post("/api/demo/disable")
 

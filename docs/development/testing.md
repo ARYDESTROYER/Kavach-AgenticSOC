@@ -10,13 +10,16 @@ build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
 before application version `v0.2.1` is tagged.
 
-The latest fully recorded local baseline is **14,631 backend tests** passed (29 skipped)
-and **10,340 Console tests** passed (21 skipped, the first-paint cases that need a built
-`dist/`) across 822 files, the Round 18 closing figures. The Round 17 closing figures
-were **14,493 backend tests** passed (29 skipped) and **10,247 Console tests** passed
-(1 skipped) across 813 files. The Round 16 closing figures were **14,043 backend
-tests** passed (29 skipped) and **9,955 Console tests** passed (19 skipped) across 786
-files. The Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
+The latest fully recorded local baseline is **17,510 backend tests** passed (32 skipped)
+and **11,881 Console tests** passed (22 skipped, the first-paint cases that need a built
+`dist/`) across 969 files, the Round 20 closing figures. The Round 19 closing figures
+were **15,538 backend tests** passed (31 skipped) and **11,113 Console tests** passed
+(21 skipped) across 905 files. The Round 18 closing figures were **14,631 backend
+tests** passed (29 skipped) and **10,340 Console tests** passed (21 skipped) across 822
+files. The Round 17 closing figures were **14,493 backend tests** passed (29 skipped)
+and **10,247 Console tests** passed (1 skipped) across 813 files. The Round 16 closing
+figures were **14,043 backend tests** passed (29 skipped) and **9,955 Console tests**
+passed (19 skipped) across 786 files. The Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
 blocks under `npm run test:strict`. Counts rise as coverage is added; the commands
 and zero-failure result are the contract, not a frozen target.
 
@@ -35,16 +38,16 @@ bootstrap from it.
 
 ## GitHub merge gate
 
-Every pull request receives twenty-one visible statuses from
-`.github/workflows/ci.yml`: twenty independently diagnosable quality lanes plus the
+Every pull request receives twenty-two visible statuses from
+`.github/workflows/ci.yml`: twenty-one independently diagnosable quality lanes plus the
 aggregate **CI passed** result. In addition to repository, backend, Console, API,
-design, documentation, and package checks, the gate runs the verdict stability gate in
-its own lane, boots the supported PostgreSQL+pgvector/Redis state path and runs every
+design, documentation, and package checks, the gate runs the verdict stability gate and
+the hunt evaluation gate in their own lanes, boots the supported PostgreSQL+pgvector/Redis state path and runs every
 PostgreSQL-only test module against it, boots the previous release on this release's
 PostgreSQL data (the N to N-1 rollback lane), validates workflows and shell separately
 from deploy/updater contracts, rejects fatal Python correctness faults, and builds all
 three shipping images. The aggregate runs even when a dependency fails or is
-cancelled and succeeds only when all twenty
+cancelled and succeeds only when all twenty-one
 report success.
 
 Branch protection needs only the stable aggregate name **CI passed**. Requiring that
@@ -447,6 +450,9 @@ Before promoting `Testing` to Stable:
 
 1. Rebase/merge the intended feature changes into `Testing` and identify the candidate commit.
 2. Run backend, Console, generated-contract, version, strict-docs, and packaging/deployment checks.
+   On `Testing`, before the frozen release preparation, retake every documentation screenshot
+   from the candidate with the screenshot pipeline and commit the images and the run report
+   (see [Documentation screenshots](screenshots.md)); nothing is retaken after promotion.
 3. Resolve every failure on `Testing`; do not patch only the Stable branch, weaken a
    gate, or use `continue-on-error` to manufacture a green candidate.
 4. Promote the accepted source tree to `main` without content changes, then run the

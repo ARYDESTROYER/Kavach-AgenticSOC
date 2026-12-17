@@ -313,12 +313,16 @@ describe('KpiTile chrome', () => {
   });
 });
 
-describe('chat answer blocks keep the framed chrome (no BLOCKS amendment needed)', () => {
+describe('chat answer blocks name their KPI chrome', () => {
   const renderers = path.resolve(__dirname, '../../chat/blocks/renderers');
-  it.each(['ComparisonView.tsx', 'InfographicView.tsx', 'KpiGroupView.tsx'])('%s passes chrome="framed"', (file) => {
+  const chromeOf = (file: string, chrome: string) => {
     const source = readFileSync(path.join(renderers, file), 'utf8');
     const tiles = (source.match(/<KpiTile\b/g) ?? []).length;
     expect(tiles).toBeGreaterThan(0);
-    expect((source.match(/\bchrome="framed"/g) ?? []).length).toBe(tiles);
-  });
+    expect((source.match(new RegExp(`\\bchrome="${chrome}"`, 'g')) ?? []).length).toBe(tiles);
+  };
+  it.each(['ComparisonView.tsx', 'InfographicView.tsx'])('%s passes chrome="framed"', (file) => chromeOf(file, 'framed'));
+  // Round 20 D6 (BLOCKS amendment 41): the KPI group block draws the Overview's strip
+  // tiles on its panel frame, not framed tiles inside a framed card.
+  it('KpiGroupView.tsx passes chrome="strip" (Round 20 D6)', () => chromeOf('KpiGroupView.tsx', 'strip'));
 });

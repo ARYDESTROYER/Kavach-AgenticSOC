@@ -13,7 +13,7 @@ from app.constants import CONFIG_INDEX
 from app.es.base import BaseESClient
 from app.es.client import RealESClient
 from app.es.fake import InMemoryESClient
-from app.es.indices import CASE_FILE_DATA_FIELD, bootstrap_indices, extend_config_mapping
+from app.es.indices import CASE_FILE_DATA_FIELD, HUNT_JSON_FIELDS, bootstrap_indices, extend_config_mapping
 from tests.test_factory_storage_primitives import _HTTPError, _real_client
 
 
@@ -108,8 +108,11 @@ async def test_real_client_reads_and_extends_mappings_through_the_management_key
     mgmt.indices.get_mapping.assert_awaited_once_with(
         index=CONFIG_INDEX, ignore_unavailable=True, allow_no_indices=True,
     )
+    # Round 20 (HUNT SPEC 4.8): every missing property of the config mapping is added in
+    # the one call, the ``hunts`` JSON fields (stored, never indexed) beside this one.
     mgmt.indices.put_mapping.assert_awaited_once_with(
-        index=CONFIG_INDEX, properties={CASE_FILE_DATA_FIELD: {"type": "binary"}},
+        index=CONFIG_INDEX, properties={CASE_FILE_DATA_FIELD: {"type": "binary"},
+                                        **{name: {"type": "text", "index": False} for name in HUNT_JSON_FIELDS}},
     )
 
     mgmt.indices.get_mapping.side_effect = _HTTPError(404)

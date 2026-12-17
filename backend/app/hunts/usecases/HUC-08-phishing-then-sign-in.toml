@@ -1,0 +1,51 @@
+[usecase]
+id = "HUC-08"
+title = "Phishing, then a sign-in from the lure's infrastructure"
+status = "tested"
+mitre = ["T1566.002", "T1078"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = []
+prompts = [
+  "Did anyone sign in from an address that had just sent them email?",
+  "Hunt for a phishing lure followed by a sign-in.",
+  "Which mail senders later signed in to our portal?",
+]
+
+[usecase.hypothesis]
+actor = "Phishing operator"
+behavior = "Email delivered from an address that then signs in successfully"
+location = "Mail gateway and the web portal"
+evidence = "Email and authentication events with source.ip, event.action and user.name"
+
+[usecase.data]
+fields = ["source.ip", "event.category", "event.action", "event.outcome", "user.name"]
+
+[[usecase.queries]]
+primitive = "sequence"
+by = ["source.ip"]
+first = "event.category:email AND event.action:delivered"
+then = "event.category:authentication AND event.outcome:success"
+within = "1h"
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "ip", value = "192.0.2.77" },
+  { kind = "user", value = "l.moreau" },
+  { kind = "host", value = "web-portal" },
+]
+decoys = [
+  { kind = "ip", value = "203.0.113.150", reason = "a newsletter sent to many users, with no sign-in afterwards" },
+]
+max_false_leads = 0
+data_gap_variant = true
+
+[usecase.docs]
+summary = "The lure's mail server delivered a message to l.moreau and the same address signed in as that user on the portal 28 minutes later. The data-gap variant removes event.action."
+pivots = ["What did the account do on the portal?", "Who else received mail from the address?", "Was the session token used elsewhere?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

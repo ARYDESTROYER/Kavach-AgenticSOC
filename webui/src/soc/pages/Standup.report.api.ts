@@ -118,6 +118,20 @@ export interface ShiftAck {
   note: string;
 }
 
+/**
+ * The daily event review's line (Round 20, HUNT SPEC 4.5, 4.9.2): the newest scheduled report
+ * finished in the last 36 hours, for a viewer who may read the review (else absent).
+ */
+export interface StandupDailyReview {
+  reviewed_date: string;
+  zone?: string;
+  state?: string;
+  leads?: number;
+  new_leads?: number;
+  data_problems?: number;
+  run_id: string;
+}
+
 export interface StandupReport {
   enabled: boolean;
   window_hours: number;
@@ -131,6 +145,7 @@ export interface StandupReport {
   action_items: ActionItem[];
   acknowledgements: ShiftAck[];
   degraded: boolean;
+  daily_review?: StandupDailyReview | null;
 }
 
 /**
@@ -185,6 +200,10 @@ export function normalizeReport(raw: Partial<StandupReport> | null | undefined):
     action_items: Array.isArray(r.action_items) ? r.action_items : [],
     acknowledgements: Array.isArray(r.acknowledgements) ? r.acknowledgements : [],
     degraded: r.degraded === true,
+    daily_review:
+      r.daily_review && typeof r.daily_review === 'object' && typeof r.daily_review.run_id === 'string' && typeof r.daily_review.reviewed_date === 'string'
+        ? r.daily_review
+        : null,
   };
 }
 

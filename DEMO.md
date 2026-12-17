@@ -60,6 +60,9 @@ This:
   :5173** (it proxies `/api/*` to the backend);
 - binds both services to `127.0.0.1`, verifies both ports are free, and refuses to
   let Vite silently fall forward to a different port;
+- keeps the backend's cache in its own memory, so Settings → Organization → Health
+  reads "No cache server is configured", unless you set `TLSOC_REDIS_URL` (or
+  `REDIS_URL`, in the environment or in `backend/.env`) to a cache server you run;
 - completes local setup and enables the isolated **live four-source demo** by
   default (Splunk-compatible HEC, QRadar-compatible LEEF/offenses, Wazuh JSON,
   and RFC syslog); use `DEMO_MODE=seeded ./scripts/run-demo.sh` for a static run;

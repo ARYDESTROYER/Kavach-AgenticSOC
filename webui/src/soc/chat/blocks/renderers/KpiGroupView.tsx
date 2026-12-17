@@ -186,12 +186,53 @@ export function kpiDelta(item: KpiItem): KpiDelta | undefined {
  */
 const STATIC_DELTA_OWN_LINE = '[&_div:has(>[role=img])]:flex-col [&_div:has(>[role=img])]:items-start';
 
-export function KpiItemCell({ item, testId, staticMode = false }: { item: KpiItem; testId: string; staticMode?: boolean }) {
+/**
+ * Round 20 review X7: in the chat the numeral row sits directly under its label (the
+ * Overview's strip bottom-aligns it with `mt-auto`), so a delta or a caption that wraps on
+ * one tile grows that tile downward and never moves its numeral off its neighbours' line.
+ * Selected by what the row holds (the numeral), so KpiTile's markup is free to change.
+ */
+export const KPI_NUMERAL_UNDER_LABEL = '[&_div:has(>[data-kpi-numeral])]:mt-0';
+
+/**
+ * A tile with no context line keeps no empty two-line slot under its numeral (that slot
+ * only held bottom-aligned numerals level): an entity's counts and a Brief's figures end
+ * at their last line, with no tall empty foot (review X3, X7).
+ */
+export const KPI_NO_EMPTY_FOOT = '[&_[data-kpi-line=none]]:hidden';
+
+/**
+ * A Brief's change line (6.9, mockup 21): the signed figure and its comparison as muted
+ * words under the numeral ("+5 vs previous window"), not a bordered chip, so a document's
+ * figures read as text. `null` without a delta.
+ */
+export function quietDeltaText(item: KpiItem): string | null {
+  const delta = kpiDelta(item);
+  if (!delta?.label) return null;
+  return delta.period ? `${delta.label} ${delta.period}` : delta.label;
+}
+
+export function KpiItemCell({
+  item,
+  testId,
+  staticMode = false,
+  quietDelta = false,
+  tight = false,
+}: {
+  item: KpiItem;
+  testId: string;
+  staticMode?: boolean;
+  /** Inside a Brief on screen: the change as muted words, not a chip (review X7). */
+  quietDelta?: boolean;
+  /** No empty context slot under the numeral (an entity's counts, a Brief's figures). */
+  tight?: boolean;
+}) {
   const { navigate } = useBlocks();
   const ref = item.ref;
   const accent = item.semantic ? ACCENT[item.semantic] ?? 'primary' : 'primary';
   const icon = item.semantic ? SEMANTIC_ICON[item.semantic] : undefined;
   const trend = item.trend && item.trend.points.length >= 2 ? item.trend : null;
+  const quiet = quietDelta && !staticMode ? quietDeltaText(item) : null;
 
   if (item.display === 'gauge' && item.value !== null) {
     const score = Math.max(0, Math.min(100, Math.round(item.value)));
@@ -202,7 +243,7 @@ export function KpiItemCell({ item, testId, staticMode = false }: { item: KpiIte
     return (
       <div role="listitem" className="flex min-w-0 flex-col px-3 py-2" data-testid={`kpi-${testId}`}>
         {/* Wrap, never truncate: a cut label or caption hides what the figure means. */}
-        <span className="break-words text-2xs font-semibold uppercase tracking-wide text-muted-foreground proportional-nums">{item.label}</span>
+        <span className="break-words text-xs font-medium text-muted-foreground proportional-nums">{item.label}</span>
         {/* The figure as text beside a decorative arc: never drawn under the arc. One line
             (no wrap): only the arc may narrow. 2 px less above than a figure, so the 28 px
             arc keeps the 26 px numeral line's height. */}
@@ -244,18 +285,26 @@ export function KpiItemCell({ item, testId, staticMode = false }: { item: KpiIte
         value={valueNode(item)}
         variant="strip"
         density="compact"
-        chrome="framed"
+        // The Overview's strip chrome on the block's panel (Round 20 CHATUI D6).
+        chrome="strip"
         accent={accent}
         icon={icon}
         // The caption ("Right now", "of 1 queried") is prose: the sans muted caption
-        // style (browser-QA D7), on its own wrapping line under the numeral.
-        secondary={item.context ? <span className="font-sans font-normal">{kpiContext(item.context)}</span> : undefined}
-        delta={kpiDelta(item)}
+        // style (browser-QA D7), on its own wrapping line under the numeral. In a Brief the
+        // change leads it as muted words (X7).
+        secondary={
+          quiet || item.context ? (
+            <span className="font-sans font-normal" data-kpi-change={quiet ? '' : undefined}>
+              {[quiet, item.context ? kpiContext(item.context) : null].filter(Boolean).join(' · ')}
+            </span>
+          ) : undefined
+        }
+        delta={quiet ? undefined : kpiDelta(item)}
         goodDirection={item.delta?.good_direction ?? 'none'}
         // Paper has nothing to press: a static tile is never a button.
         onClick={ref && !staticMode ? () => navigate(ref) : undefined}
         testId={testId}
-        className={staticMode ? STATIC_DELTA_OWN_LINE : undefined}
+        className={staticMode ? STATIC_DELTA_OWN_LINE : cn(KPI_NUMERAL_UNDER_LABEL, tight && KPI_NO_EMPTY_FOOT)}
       />
       {trend ? (
         <div className="px-3 pb-2">
@@ -278,6 +327,8 @@ export interface KpiGroupViewProps {
   idPrefix: string;
   /** Print / static export: delta chips on their own line, no tile buttons. */
   staticMode?: boolean;
+  /** Inside a Brief on screen: each change as muted words under its numeral (X7). */
+  quietDeltas?: boolean;
   /**
    * Draw the grid's own closed frame. Default `false`, for a group inside a framed host
    * with 0.75rem side padding (a top-level block card, an entity's own frame): the host's
@@ -289,12 +340,35 @@ export interface KpiGroupViewProps {
   className?: string;
 }
 
-export function KpiGroupView({ items, idPrefix, staticMode = false, framed = false, className }: KpiGroupViewProps) {
+/**
+ * In a Brief (review X7) five or six figures share one row from about 8.75rem a tile (the
+ * Overview's steps wait for 10rem), so a 24px-padded Brief at 1440 shows its summary as one
+ * row of five, not three over two with an empty cell. Literal classes for Tailwind.
+ */
+const BRIEF_ONE_ROW: Partial<Record<number, string>> = {
+  5: '@[44rem]:grid-cols-5',
+  6: '@[52rem]:grid-cols-6',
+};
+
+export function KpiGroupView({ items, idPrefix, staticMode = false, framed = false, quietDeltas = false, className }: KpiGroupViewProps) {
   return (
     <div className={cn('min-w-0', className)} data-testid="block-kpis" data-static={staticMode || undefined}>
-      <KpiTileGrid count={items.length} framed={framed} containerClassName={framed ? undefined : KPI_HANG} role="list">
+      <KpiTileGrid
+        count={items.length}
+        framed={framed}
+        containerClassName={framed ? undefined : KPI_HANG}
+        className={quietDeltas && !staticMode ? BRIEF_ONE_ROW[items.length] : undefined}
+        role="list"
+      >
         {items.map((item, i) => (
-          <KpiItemCell key={`${item.key}-${i}`} item={item} testId={`${idPrefix}-${i}`} staticMode={staticMode} />
+          <KpiItemCell
+            key={`${item.key}-${i}`}
+            item={item}
+            testId={`${idPrefix}-${i}`}
+            staticMode={staticMode}
+            quietDelta={quietDeltas}
+            tight={quietDeltas}
+          />
         ))}
       </KpiTileGrid>
     </div>

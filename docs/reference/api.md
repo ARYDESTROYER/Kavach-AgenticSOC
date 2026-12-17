@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 331 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 355 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -152,7 +152,7 @@ the exact request model and every operation under a prefix.
 
 | Area | Principal operations | Purpose |
 |---|---|---|
-| Service and health | `GET /`, `GET /api/health`, `/live`, `/ready`, `/build-info` | Service discovery, probes, dependency readiness, and release identity |
+| Service and health | `GET /`, `GET /api/health`, `/live`, `/ready`, `/build-info`, `/runtime`, `/runtime/support` | Service discovery, probes, dependency readiness, release identity, and the Health page's reading (`settings:read`) |
 | First-run setup | `GET /api/setup/status`; `POST /api/setup/account`, `/secrets`, `/complete` | Bootstrap the first account, submit runtime secrets, report whether the AI runtime can be called, and complete setup; see [First-run setup readiness](#first-run-setup-readiness) |
 | Authentication | `/api/auth/login`, `/logout`, `/reauth`, `/change-password`; `/api/auth/mfa/*`; `/api/auth/sso/*`; the deprecated `/refresh` | Password sessions, MFA, step-up authentication, and OIDC; `/refresh` answers `401 session_invalid` |
 | Account and sessions | `/api/account/*`, `/api/me/avatar`, `/api/sessions*`, `/api/admin/sessions*` | Profile, effective permissions, activity, and session revocation |
@@ -164,6 +164,7 @@ the exact request model and every operation under a prefix.
 | Test connection and source figures | `POST /api/sources/test`, `GET /api/sources/{source_id}/test`, `POST /api/sources/parse-preview`, `GET /api/sources/{source_id}/insights` | Run Test connection one group at a time, read a source's last report, preview how a push source parses a payload, and read a source page's figures; see [Sources: Test connection and insights](#sources-test-connection-and-insights) |
 | Logs explorer | `POST /api/logs/explore/parse`, `/search`, `/histogram`, `/fields`, `/values`; `GET /api/logs/explore/catalog`, `/context` | Search every source with one query language, page, chart, count fields and read the events around one; see [Logs explorer](#logs-explorer) |
 | Event routing | `GET /api/events-routing`, `POST /api/cases/{case_id}/event-activity/suppression`, `POST /api/cases/{case_id}/event-activity/allowlist` | The routing mode, the sources whose feeds declare no role, the open Event activity count, and the two Event activity actions; see [Event routing and Event activity](#event-routing-and-event-activity) |
+| Daily event review | `/api/hunts/schedule`, `/plan/preview`, `/schedule/enable`, `/schedule/disable`, `/runs`, `/runs/active`, `/reports*`, `/leads*`, `/suppressions*`, `/metrics`, `/library` | The 06:00 review's schedule and plan, Run now, its reports and their events, leads with grades, Promote and Investigate, suppressions, metrics and the hunt library; see [Daily event review](#daily-event-review) |
 | Cases | `GET /api/cases`, `GET /api/cases/{case_id}`, `POST /api/cases/{case_id}/action`, `POST /api/cases/bulk` | List, filter (including `q`, `assignee`, `severity`, `status_group`, an exact AI `verdict`, an exact `rule`, `closed_by`, the auto-close `review` state and `activity`), sort (including `member_count`), read in compact form (`compact=true`), retrieve, export, and act on cases |
 | Case investigation | `/api/cases/{case_id}/triage`, `/timeline`, `/trace`, `/stages`, `/rationale`, `/threat-context`, `/forwarding`, `/events`, `/usage`; `POST /investigate`, `/reinvestigate`, `/feedback` | Explain evidence, agent work, deterministic routing, raw events, AI usage, and analyst feedback; see [Case records](#case-records) and [Explained numbers](#explained-numbers) |
 | AI investigation runs | `GET /api/investigations/active` | The AI investigations queued or running now and those that just finished; see [AI investigation runs](#ai-investigation-runs) |
@@ -1107,7 +1108,7 @@ client, never sent to a model; see [Logs and search](../analyst/logs-search.md).
 | --- | --- |
 | `POST /parse` `{q}` | The parsed query, its normalised form and its issues with positions (`LogQueryParse`) |
 | `POST /search` | Rows (200 a page, at most 2,000 a query, at most 90 days), each source's status and a signed cursor (`LogExploreResult`); `since` serves Live |
-| `POST /histogram` | Zero-filled bars split by `level`, `role`, `source` or `matched_as` (`LogHistogramResult`) |
+| `POST /histogram` | Zero-filled bars split by `level`, `role` (the Console's Kind: series `events`, `alerts` and `undeclared`), `source` or `matched_as` (`LogHistogramResult`) |
 | `POST /fields` | Field presence, top values and distinct counts (`LogFieldsResult`) |
 | `GET /catalog` | The common fields and each source's own fields (`LogFieldCatalog`) |
 | `POST /values` | Values of one field for autocomplete (`LogValuesResult`) |
@@ -1123,6 +1124,103 @@ sources every ten minutes (target type `logs`); `/context` writes `logs.event_vi
 rows on every route gain `role` and `feed_id`; explorer rows also carry `rule_kind` (`name`,
 `module` or `field`) and, when the rule identity cases are counted by differs from the rule
 name shown, `rule_id`. On a push source `@role` and the entity keywords are decided per row.
+
+## Investigator log access
+
+Round 20. What an investigation read, and the comparison of reading all sources with the
+original access; see [Investigation](../analyst/investigation.md#what-the-investigator-reads).
+
+| Route | Grants | Answer |
+| --- | --- | --- |
+| `GET /api/cases/{case_id}/investigation-reads?run_id=` | `cases:read` | `InvestigationReadsView`: one run's reads (the newest run by default), `runs` (newest first, at most 20), `reads` (at most 120), `cap`, `used`, `ungrounded`, `fail_safe`, `window`, `read_nothing` (`router`, `no_source`, `killed`), `not_read`, `partial` and `sources_visible`. Each read has `read_id`, `tool`, the source, the window and any widening, `record_kind`, `entity`, `status` (`ok`, `timeout`, `error`, `busy`, `not_searchable`, `refused`, `audit_failed`, `no_outcome`), `reason`, `hits`, `exact`, `record_kinds` and `cited`; `query`, `language`, `logs_link` and `event_refs` only with `sources:read`. `404` for an unknown case or `investigation_run_not_found`; `503 investigation_reads_unavailable` when the audit log cannot be read |
+| `GET /api/investigator-logs/comparison` | `settings:read` and `cases:read` | `{available, reason, view}`: `available` says whether a comparison can start now; `reason` is `demo`, `trials_off` or `mode_is_v2` (investigations already read all sources; the last comparison's view stays readable); `view` is the runbook trial view of the comparison (subject `investigator_mode`, reserved id `@investigator-logs`), null before any ran, costs withheld without `cost:view` |
+| `POST /api/investigator-logs/comparison/start` | `settings:manage` | Body `{target_pairs 30 to 2,000 (100), min_days 1 to 90 (14), max_cases_per_day 1 to 1,000 (20)}`; a `422` names the field. Audited before it starts (`investigator_logs.comparison_started`, or `comparison_start_failed`) |
+| `POST /api/investigator-logs/comparison/stop` | `settings:manage` | Body `{note}`; audited before it stops (`investigator_logs.comparison_stopped`, or `comparison_stop_failed`) |
+
+Routes 2 to 4 refuse with `{detail: {code, message}}`: `409 investigator_logs_demo_readonly`,
+`investigator_logs_scope_unsupported` (row-level data scope), `investigator_logs_trials_off`,
+`investigator_logs_mode_is_v2`, `investigator_logs_comparison_running`,
+`investigator_logs_comparison_not_running`, and `503 investigator_logs_comparison_unavailable`.
+The comparison ends by itself (`end_reason` `mode_changed`) once investigations read all
+sources. Runbook trial listings leave it out, and the runbook trial routes answer `404` for its id.
+
+**Evidence references.** A finding (`Case.evidence[]`) keeps `event_ids` (native ids of the
+members and samples the AI saw) and gains `event_refs` (at most 20: `{source_id, index, id,
+cited, read_ref}`, `cited` `member`, `sample` or `read`), `queries` (at most 4: `{source_id,
+source_name, language, query, grammar}`) and `read_refs` (at most 10), which only code fills.
+
+**Log rows** on every log route (`GET /api/logs`, the Logs explorer, a case's events, the
+event read and chat) gain `record_kind`: `alert`, `event` or `undeclared`, from the role the
+record's feed declares (a backing index of a data stream is matched by its stream's name).
+
+**Source health rows** (`GET /api/sources/health`) gain `read_limiter`: the agents' reads of
+the source over the last 60 minutes per class (`chat`, `investigation`, `review`), `granted`,
+`waited` and `refused`, with `capacity`, `window_minutes` and `process_local: true`.
+
+**Audit rows written before a read is sent.** Every read of a log source by chat, an
+investigation, a trial investigation or the daily event review writes an `ES_QUERY` row before
+the request leaves (`tool_input.status` `sent`, the `read_id`, the read class, the window and
+any widening, the record kind and the entity; `query_text` unless longer than the limit, then
+`query_too_long`). The outcome follows on the tool call's own `TOOL_CALL` row (`log_reads`: each
+read's status, reason, hits and counts by kind). A read whose row cannot be written is not sent.
+
+## Daily event review
+
+Round 20. The routes behind **Triage → Workspace → Hunts** (prefix `/api/hunts`, tag `hunts`);
+see [Daily event review](../analyst/daily-event-review.md). `{run_id}` is `hunt-` and 12 hex
+characters; `{lead_id}` is the run id, a dot and the 16 hex characters of the lead key. Every
+error body is `{code, message}` (under `detail`), and the Console shows `message`.
+
+| Route | Grants | Request and answer |
+| --- | --- | --- |
+| `GET /schedule` | `hunts:read` | `HuntScheduleState`: the state (`off`, `on`, `paused`) with `paused_reason` and its sentence, the owner, `generation`, `next_fire` (`at`, `fire_date`, `reviewed_date`, `local`, `zone`), `zone`, the last attempt and success, the day ring (at most 120 days), `active_run`, `manual_runs_today`, the plan (`hunting`), `plan_reads`, per-source `readiness` (names need `sources:read`), `triage_available`, and the revisions to send back. The spend plan is withheld without `cost:view` |
+| `PUT /schedule` | `hunts:manage` | `{plan, expected_plan_revision}`: the one editor of `hunting`, written with its audit row first (`hunt.schedule_changed`). `422 hunt_schedule_invalid` names the field, `409 hunt_revision_conflict`, `422 hunt_plan_over_cap` and `409 hunt_source_not_ready` while the review is on, `409 hunt_triage_unavailable` |
+| `POST /plan/preview` | `hunts:read` | `{plan}`: the reads it would reserve per method and source, whether it fits, the worst-case minutes and the readiness; reads no source |
+| `POST /schedule/enable` | `hunts:manage`, `sources:read`, a fresh sign-in | `{expected_state_revision, expected_plan_revision}`; the caller becomes the owner. `409 hunt_source_not_ready` (no passing source test in 7 days), `422 hunt_no_sources`, `422 hunt_plan_over_cap`, `401 reauth_required` |
+| `POST /schedule/disable` | `hunts:manage` | `{expected_state_revision}`; ends an unfinished scheduled run |
+| `POST /runs` | `hunts:run`, `sources:read` | `202 {run_id, job_id}`: the saved plan over the last 24 hours. `409 hunt_running`, `429 hunt_runs_exhausted` (the manual runs of the UTC day, or none allowed), `422 hunt_no_sources` (none of the plan's sources is still configured), `422 hunt_plan_over_cap` |
+| `GET /runs/active` | `hunts:read` | `{active_run}` or `{active_run: null}` |
+| `GET /reports` | `hunts:read` | `?kind=scheduled\|manual&limit=1..100&before=<date>`: report summaries newest first, `next` |
+| `GET /reports/{run_id}` | `hunts:read` | `HuntReport`: scope, plan, the methods with their outcomes and queries, the leads (with each lead's state and grade), the random review, telemetry, reads, time and cost. Without `sources:read` the queries and event references are empty; the cost is withheld without `cost:view`. Writes a coalesced `hunt.report_viewed` row. `404 hunt_report_not_found` |
+| `GET /reports/{run_id}/rows` | `hunts:read`, `sources:read` | `?lead=<lead key>` or `?candidates=1`, `limit` 1 to 50, `offset`: the events re-read from their sources, each `{ref, status, row}` with `status` `ok`, `aged_out`, `source_unavailable` or `not_in_ring`; each source read writes its `ES_QUERY` row first |
+| `GET /reports/{run_id}/download` | `hunts:read` (the events need `sources:read`) | `?format=csv\|ndjson`: the report, its methods and leads and up to 1,000 re-read events; CSV cells are defused; one `hunt.report_downloaded` row |
+| `DELETE /reports` | `hunts:manage`, a fresh sign-in | `{confirm: "DELETE HUNT REPORTS"}`: deletes the reports, leads and metrics, keeps the schedule and suppressions. `400 hunt_confirm_required`, `409 hunt_running` |
+| `GET /leads` | `hunts:read` | `?method=&state=&grade=&new=&from=&to=&limit=1..200&cursor=` (the last 14 reviewed dates by default, at most 31 a request): lead rows newest first, by score within a date, `next`, `more_in_reports` |
+| `POST /leads/{lead_id}/grade` | `hunts:run` | `{grade: useful\|benign\|not_enough_information}` |
+| `POST /leads/{lead_id}/promote` | `hunts:run`, `cases:write` (`cases:assign` for another assignee) | `{assignee?}`: `{case_id, case_number, attached, policy_matched, assignee, assignee_kept}`, a case held for a person; an open case someone else already owns keeps its owner (`assignee_kept` true, `assignee` names them). Promote and Investigate of one lead run one at a time: `409 hunt_lead_already_promoted` once the lead is a case, `409 hunt_lead_events_gone`, `422 hunt_assignee_invalid` |
+| `POST /leads/{lead_id}/investigate` | `hunts:run`, `cases:write`, `cases:reinvestigate` | `{assignee?}`: `202 {case_id, run_id}`, then the AI investigation runs |
+| `GET /suppressions` | `hunts:read` | `{items, active, limit: 500}` |
+| `POST /suppressions` | `hunts:manage` | `{lead_id, method, days?: 1..180, reason?}` (one of the lead's methods; stored for its method family). `409 hunt_suppressions_full` |
+| `DELETE /suppressions/{id}` | `hunts:manage` | `{removed: true}`; `404 hunt_suppression_not_found` |
+| `GET /metrics` | `hunts:read` | `HuntMetrics` over 90 days: runs, missed days, outcomes per method, data problems, reads, time and cost per run, techniques covered, precision per method and overall with its Wilson interval (from 30 graded sample leads), graded by choice; `demo` in Demo Mode |
+| `GET /library` | `hunts:read` | `{items}`: the six built-in hunts; `readiness` per source and the `esql` text need `sources:read` |
+
+Every write answers `409 hunt_demo_readonly` in Demo Mode and, while role-based access is off,
+`403 hunts_role_required` outside its role floor (see [Permissions](permissions.md#hunts)).
+`503 hunt_store_unavailable` means the review's store cannot be read.
+
+Changes to other routes:
+
+- `POST /api/jobs` refuses the kind `hunt_run` (`422 hunt_run_not_submittable`: "Start the
+  daily event review from the Hunts page."); a run is listed by `GET /api/jobs` as any job.
+- `PUT /api/settings` answers `409 hunting_moved` when it changes `hunting` (removing a source
+  that the review used is not a change to it). A save that moves the review's effective zone
+  (`sla.timezone`, when `hunting.schedule.timezone` is empty) while the review is on writes a
+  `hunt.schedule_changed` row naming the zones and, when the move leaves hours unreviewed,
+  `unreviewed_from` and `unreviewed_to`, which the Schedule tab's warning reads.
+- `DELETE /api/sources/{id}` and the sources reset take the source out of `hunting.sources`
+  at once; a review left with none of its sources pauses at its next check (`no_sources`).
+- `GET /api/standup/report` gains `daily_review` (`{reviewed_date, zone, state, leads,
+  new_leads, data_problems, run_id}`, or `null`) for a caller holding `hunts:read`.
+- `GET /api/schedulers/health` gains the `daily_event_review` worker row (see
+  [Scheduler and telemetry evidence](#scheduler-and-telemetry-evidence)).
+- `GET /api/events` serves the topic `hunts` to holders of `hunts:read` (see
+  [Realtime events](#realtime-events)).
+- Chat gains the tools `hunt_analyze`, `run_hunt`, `hunt_library` and `hunt_reports`, and a
+  chat answer may carry `hunt` (`state`, `hypothesis`, `mitre`, `findings`, `data_gaps`,
+  `code_outcomes`, `matches_code`); see [Threat hunting](../analyst/threat-hunting.md).
+- `search_logs` and `log_stats` take a `where` condition in the Logs query language for one
+  Elasticsearch source.
 
 ## Sources: Test connection and insights
 
@@ -1162,6 +1260,29 @@ OpenAPI.
 Smaller additions (Round 19): `GET /api/rag/documents` adds `case_label` and
 `case_closed_at` to each resolved-case document, `GET /api/roles` adds
 `modified_builtin_roles`, and `GET /api/nav/counts` serves the Approvals rail count.
+
+## Runtime health
+
+| Route | Contract |
+| --- | --- |
+| `GET /api/health/runtime` | `settings:read`. The Health page's reading: `summary` (the verdict `healthy`, `degraded` or `unhealthy`, its `since`, the state of each of the eight sections, and every check with its id, severity, section, `args`, `withheld`, server-worded `title` and `detail`, `since` and `since_basis`), then `demo_active`, `application`, `store`, `sources`, `ai`, `background`, `realtime`, `caches`, `audit`, `history` and `restricted`. `history` is `none`, `hour` (the default: the last hour at 10 second points) or `day` (the last 24 hours at 5 minute points, for the eight series the Day trend draws); any other value answers `422`. Reading it writes no audit row. `Cache-Control: no-store` |
+| `GET /api/health/runtime/support` | `settings:read`. The secret-free diagnostics summary behind **Copy diagnostics**: the verdict, the checks with their arguments, each section's figures and the counters, under the same withholding as the page. It writes one `health.support_copied` audit row ("Health diagnostics copied") per person every ten minutes, before it answers; a failed write is counted as a dropped view row and the summary is still returned. `Cache-Control: no-store` |
+
+Both routes filter one shared reading per viewer. A block the viewer's grants do not reach
+is `null` (or empty) and named in `restricted` (`runtime_versions`, `source_rows`,
+`providers`, `budget`, `spend`, `investigations`, `workers`, `audit`; the grants are in
+[Permissions](permissions.md#health)). A
+check whose grant the viewer lacks keeps its id, severity and section, carries
+`withheld: true` and `args: {}`, and reads its section's neutral title; a note whose grant the
+viewer lacks is left out. Each check's `args` are typed per id, so a client can word its own
+sentence (the Console does, with times in the viewer's zone); the server's `title` and
+`detail` write times as UTC. A figure that could not be measured is `null` with a reason in
+`summary.unknowns`, never an error. Neither answer carries a host name, URL, IP address,
+environment value, secret, user name, case id, raw provider response or log value. Only a
+defect in the assembler answers `503 {"detail": {"code": "health_unavailable"}}`. Every
+figure is process-local: each backend process answers for itself, and a restart empties the
+trends and counters. The catalogue of the 45 checks is in
+[The Health page](../operations/health-backup.md#the-health-page).
 
 ## Explained numbers
 
@@ -1237,9 +1358,12 @@ store `503`, never a zero.
 
 `GET /api/schedulers/health` (`automation:read`) returns
 `scheduler_runtime_running` plus `workers` for `threshold_tuner`,
-`campaign_correlation`, `baseline_producer`, and `batch_jobs`. Each worker reports
-`enabled`, `gated`, `running`, `cadence`, `last_attempt_at`, `last_success_at`,
-`last_error`, and `processed`. The first, second, and fourth are cadence loops covered
+`campaign_correlation`, `baseline_producer`, `batch_jobs` and, since Round 20,
+`daily_event_review`. Each worker reports `enabled`, `gated`, `running`, `cadence`,
+`last_attempt_at`, `last_success_at`, `last_error`, and `processed`. The
+`daily_event_review` row's `cadence` is `daily`, and it adds `local_time`, `zone`, `next_run_at`
+(the next fire in UTC, null while off, paused or gated) and `paused_reason` (`demo`, `setup`, `kill_switch`, `owner_lost` or
+`manual`); its `processed` is the leads of the last run. The first, second, and fourth are cadence loops covered
 by `scheduler_runtime_running`. `baseline_producer` is event-driven with
 `cadence=on_ingest`; it is enabled/running when baseline learning is enabled outside
 Demo and reports its own attempted, confirmed-success, error, and processed evidence
@@ -1403,7 +1527,9 @@ sources names the rest in its last row's `more_source_ids`. An entity answer has
 `query` block per source whose native clause searched the value, carrying `dsl` (the
 request body that ran, JSON text) and `source_id`; its table carries `event_refs`
 (`{source_id, id, index?}` per row, for `GET /api/logs/event`), and its "Open in Logs" ref
-carries `logEntity`, `logEntityKind` and `logEntityRole`.
+carries `logEntity`, `logEntityKind` and `logEntityRole`. A severity breakdown of alerts gives
+each level's Logs ref `logRole: "alerts"` (read as `@role:"alerts"`); a breakdown of event logs
+or of records whose feed declares no role gives its levels no Logs ref.
 
 ## Workspace Chat persistence and retry
 
@@ -1867,7 +1993,7 @@ count. Adding or deleting a screenshot publishes `case.activity` on `cases:{id}`
 [AI investigation runs](#ai-investigation-runs). Runbook run changes publish `case.runbook`
 (`{case_id, run_id, progress, revision}`) on topic `runbooks`, served only to holders of
 both `runbooks:read` and `cases:read`. Ordinary progress is sampled, while
-submission/start/terminal transitions force publication. SSE is a nudge, not the durable registry or Inbox.
+submission/start/terminal transitions force publication. The daily event review publishes on topic `hunts`, served to holders of `hunts:read`: `hunt.run` (`{run_id, kind, state, reviewed_date, slot, of, reads_used, leads}`) at a run's start, after each method and at its end; `hunt.schedule` (`{state, generation, next_fire_at}`) on every schedule change; and `hunt.lead` (`{lead_id, state, grade, case_id}`) after a grade, a promotion or a suppression. They carry ids, states and counts only. SSE is a nudge, not the durable registry or Inbox.
 
 ## Upstream release observations
 

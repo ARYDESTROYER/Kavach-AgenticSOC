@@ -73,6 +73,7 @@ from ..stores.usage import UsageStore
 from ..tools.rag import parse_runbook_document_id
 from ..tools.vectorstore import VectorStore
 from ..utils import relative_to_millis
+from . import investigator_mode_trial as MT
 from . import runbook_trial as RT
 from .replay.scoring import offline_decision
 from .replay.stack import DualUsageStore, IsolatedCaseStore, _estimate, _FrozenMemory, _FrozenRagService
@@ -87,9 +88,21 @@ MAX_STEP_ROWS = 64
 #: Seconds of slack over ``caps.timeout_seconds`` before the worker gives up on a
 #: separate investigation (the isolated pipeline enforces the cap itself first).
 TIMEOUT_SLACK_S = 30.0
+#: Round 20 (LOGS SPEC 5.9): the most durable ``runbook.trial_shadow_read`` rows one separate
+#: investigation writes (one per source read, before the send); past it a read is refused.
+MAX_READ_ROWS = 100
+TRIAL_READ_BOUND = "Not read: the trial's audit bound is reached."
 #: How long a "no active trial" answer is trusted before the store is read again, so a
 #: live investigation never pays for a store read while no trial runs.
 IDLE_RECHECK_S = 60.0
+
+
+def trial_target(trial: RunbookTrialMeta) -> AuditTarget:
+    """The audit target of a trial's durable rows: the runbook, or (Round 20, LOGS SPEC 5.9)
+    the Investigator log access setting for the mode comparison."""
+    if MT.is_mode_trial(trial):
+        return MT.target()
+    return AuditTarget(type="runbook", id=trial.runbook_id, label=trial.runbook_id)
 
 
 # --------------------------------------------------------------------------- #
@@ -133,6 +146,9 @@ class TrialSnapshot:
     #: Round 19: the live investigation's run id (its audit rows carry it), for the
     #: live arm's tool counts.
     run_id: str | None = None
+    #: Round 20 (LOGS-D15, SPEC 5.9): the live run's ``investigator_logs.mode``; a runbook trial's
+    #: separate investigation runs in it (a v2 live run is compared with a v2 separate run).
+    investigator_mode: str = "v1"
 
 
 def live_action(case: Any) -> str:
@@ -193,6 +209,99 @@ class AnchoredLogSource:
 
     async def ping(self) -> bool:
         return True
+
+    @property
+    def announces_sends(self) -> bool:
+        """Round 20 (LOGS-D4): the delegate announces each send, so v1's reads are audited by the
+        callback; a delegate that cannot announce gets the investigator's own pre-send row."""
+        return bool(getattr(self._delegate, "announces_sends", False))
+
+
+def _anchor_expr(expr: Any, anchor: datetime) -> Any:
+    """A relative window expression (``now``, ``now-24h``) as an ISO instant anchored at ``anchor``;
+    an ISO instant (the adapter's windows, LOGS-D8) or anything else is kept as it is."""
+    if not isinstance(expr, str) or not expr.strip().lower().startswith("now"):
+        return expr
+    try:
+        millis = relative_to_millis(expr, now=anchor)
+    except Exception:  # noqa: BLE001 - the read keeps its own expression
+        return expr
+    return datetime.fromtimestamp(millis / 1000.0, tz=timezone.utc).isoformat()
+
+
+def _anchored_query(query: Any, anchor: datetime) -> Any:
+    try:
+        return query.model_copy(update={
+            "time_from": _anchor_expr(getattr(query, "time_from", None), anchor),
+            "time_to": _anchor_expr(getattr(query, "time_to", None), anchor),
+        })
+    except Exception:  # noqa: BLE001
+        return query
+
+
+class AnchoredConnector:
+    """A live pull connector seen by a v2 separate investigation (LOGS SPEC 5.9): every attribute
+    is the delegate's (the read-only client, #1), and a relative window expression of a search or
+    an aggregate is anchored at the live run's start (defence in depth: the adapter already
+    passes absolute instants, LOGS-D8)."""
+
+    def __init__(self, delegate: Any, anchor: datetime) -> None:
+        object.__setattr__(self, "_delegate", delegate)
+        object.__setattr__(self, "_anchor", anchor if anchor.tzinfo else anchor.replace(tzinfo=timezone.utc))
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(object.__getattribute__(self, "_delegate"), name)
+
+    async def search(self, prefs: Any, query: Any) -> Any:
+        return await self._delegate.search(prefs, _anchored_query(query, self._anchor))
+
+    async def aggregate(self, prefs: Any, query: Any, *args: Any, **kwargs: Any) -> Any:
+        return await self._delegate.aggregate(prefs, _anchored_query(query, self._anchor), *args, **kwargs)
+
+
+def anchored_log_tool_context(factory: Any, anchor: datetime) -> Any:
+    """The trial stack's tool-context factory (LOGS SPEC 5.9): the env's factory (the tenant's, or
+    the Demo stack's), every eligible pull connector the resolver answers wrapped in
+    :class:`AnchoredConnector` and every browse target's readers anchored the same way. A Demo
+    simulator (a memory read) is left as it is."""
+    from dataclasses import replace as _replace
+
+    from ..engine.log_rows import BrowseTarget, is_simulator
+
+    async def wrapped(cluster: Any, prefs: Any, *, case_id: Any, origin_source_id: Any, options: Any) -> Any:
+        ctx = await factory(cluster, prefs, case_id=case_id, origin_source_id=origin_source_id, options=options)
+        resolver = ctx.source_resolver
+
+        def anchored_resolver(source_id: str) -> Any:
+            result = resolver(source_id) if resolver is not None else None
+            if isinstance(result, tuple) and result and result[0] is not None and not is_simulator(result[0]):
+                return (AnchoredConnector(result[0], anchor), *result[1:])
+            return result
+
+        def target(t: Any) -> Any:
+            read, filtered = t.read, t.filtered
+
+            async def anchored_read(sq: Any) -> Any:
+                return await read(_anchored_query(sq, anchor))
+
+            async def anchored_filtered(sq: Any, log_filter: Any) -> Any:
+                return await filtered(_anchored_query(sq, anchor), log_filter)
+
+            return BrowseTarget(t.source_id, t.source_name, t.mode, anchored_read, scale_max=t.scale_max,
+                                filtered=anchored_filtered if filtered is not None else None,
+                                announces=t.announces, simulated=t.simulated)
+
+        browse = ctx.browse_sources
+        from ..agents.investigator_logs import EligibleTargets
+
+        eligible = [target(t) for t in (getattr(browse, "eligible", None) or [])]
+        targets = EligibleTargets(eligible, getattr(browse, "not_read", None) or (), getattr(browse, "note", None))
+        log_source = ctx.log_source
+        if log_source is not None and not is_simulator(log_source):
+            log_source = AnchoredConnector(log_source, anchor)
+        return _replace(ctx, source_resolver=anchored_resolver, browse_sources=targets, log_source=log_source)
+
+    return wrapped
 
 
 class TrialVectorView(VectorStore):
@@ -399,6 +508,8 @@ class ShadowAuditLogger(AuditLogger):
         self._trial = trial
         self._record_id = record_id
         self.observed = ShadowObservation()
+        #: Round 20 (LOGS SPEC 5.9): durable ``runbook.trial_shadow_read`` rows written so far.
+        self.read_rows = 0
 
     def _observe(self, fields: Mapping[str, Any]) -> None:
         action_type = getattr(fields.get("action_type"), "value", fields.get("action_type"))
@@ -447,7 +558,7 @@ class ShadowAuditLogger(AuditLogger):
                 actor=RUNBOOK_TRIAL_ACTOR, actor_type="agent", action="runbook.trial_shadow_step",
                 outcome=outcome if outcome in ("success", "failure", "denied", "partial") else "success",
                 case_id=None, tool_name=tool[:64],
-                target=AuditTarget(type="runbook", id=self._trial.runbook_id, label=self._trial.runbook_id),
+                target=trial_target(self._trial),
                 tool_input={
                     "trial_id": self._trial.trial_id,
                     **RT.trial_step_fields(record_id=self._record_id, tool=tool, query=query,
@@ -464,9 +575,49 @@ class ShadowAuditLogger(AuditLogger):
         await self._durable_step(fields)
 
     async def record_strict(self, **fields: Any) -> None:  # type: ignore[override]
+        await self._durable_read(fields)
         self._observe(fields)
         await super().record_strict(**fields)
         await self._durable_step(fields)
+
+    async def _durable_read(self, fields: Mapping[str, Any]) -> None:
+        """Round 20 (LOGS SPEC 5.9, R20-D5): before a separate investigation's read is sent, one
+        durable ``runbook.trial_shadow_read`` row on the real append-only audit, written strictly:
+        the source, a SHA-256 of the query (never its text, #9), the window and the read id; no case
+        id. At most :data:`MAX_READ_ROWS`; past it, and when the write fails, the read is refused
+        (``AuditWriteFailed``: nothing is sent)."""
+        from ..connectors.base import AuditWriteFailed
+
+        action_type = getattr(fields.get("action_type"), "value", fields.get("action_type"))
+        tool_input = fields.get("tool_input")
+        if action_type != ActionType.ES_QUERY.value or not isinstance(tool_input, Mapping) \
+                or tool_input.get("status") != "sent" or self._durable is None:
+            return
+        if self.read_rows >= MAX_READ_ROWS:
+            raise AuditWriteFailed(TRIAL_READ_BOUND)
+        write = getattr(self._durable, "record_strict", None) or self._durable.record
+        query = fields.get("query_text")
+        try:
+            await write(
+                action_type=ActionType.ES_QUERY, surface=RUNBOOK_TRIAL_LEDGER_SURFACE,
+                actor=RUNBOOK_TRIAL_ACTOR, actor_type="agent", action="runbook.trial_shadow_read",
+                outcome="unknown", case_id=None, source_id=fields.get("source_id"),
+                tool_name=str(fields.get("tool_name") or "log_read")[:64],
+                target=trial_target(self._trial),
+                tool_input={
+                    "trial_id": self._trial.trial_id, "record_id": self._record_id,
+                    "read_id": str(tool_input.get("read_id") or "")[:16],
+                    "query_sha": RT.query_fingerprint(query) if query else None,
+                    "window_from": tool_input.get("window_from"), "window_to": tool_input.get("window_to"),
+                    "read_class": tool_input.get("read_class"),
+                },
+                result_summary=(f"runbook trial read record={self._record_id} "
+                                f"read={str(tool_input.get('read_id') or '')[:16]}"),
+            )
+        except Exception as exc:  # noqa: BLE001 - nothing is sent without its row
+            logger.warning("runbook trial read row not written: %s", exc)
+            raise AuditWriteFailed(AuditWriteFailed.sentence) from exc
+        self.read_rows += 1
 
 
 # --------------------------------------------------------------------------- #
@@ -507,6 +658,17 @@ class TrialEnv:
     #: it raises when that cannot be read. No check wired counts as no access (fail
     #: closed).
     recipient_access: Callable[[str, bool], Awaitable[str]] | None = None
+    #: Round 20 (LOGS-D24, SPEC 5.9): the investigator's tool-context factory of this environment
+    #: (the real env: the tenant factory; the Demo env: the Demo stack's), for v2 separate
+    #: investigations. None: a v2 separate investigation reads the live run's one source.
+    log_tool_context: Any = None
+    #: Round 20 (LOGS SPEC 5.9): the live settings now (the mode comparison ends ``mode_changed``
+    #: once they read ``v2``); None reads the live run's own settings from its snapshot.
+    prefs: Callable[[], Any] | None = None
+    #: Round 20 (LOGS SPEC 5.9): what a username could read of the mode comparison now
+    #: (``settings:read`` and ``cases:read``, and row-level data scope): :data:`RECIPIENT_READS`,
+    #: :data:`RECIPIENT_SCOPED` or :data:`RECIPIENT_NO_ACCESS`. None counts as no access.
+    mode_recipient_access: Callable[[str], Awaitable[str]] | None = None
 
 
 # --------------------------------------------------------------------------- #
@@ -524,6 +686,9 @@ class ShadowJob:
     origin: str
     generation: int
     page: int | None = None
+    #: Round 20 (LOGS SPEC 5.9): the mode comparison's pinned guidance, the live run's
+    #: incumbent version as a matchable entry (None when the live run had none).
+    guidance: Any = None
 
 
 class TrialStack:
@@ -534,7 +699,10 @@ class TrialStack:
     def __init__(self, *, env: TrialEnv, job: ShadowJob, gateway: LLMGateway) -> None:
         snap = job.snapshot
         self.job = job
-        self.prefs = snap.prefs
+        # Round 20 (LOGS-D15): a runbook trial's separate investigation runs in the live run's
+        # mode; the mode comparison's runs in v2 (the mode it trials, SPEC 5.9).
+        mode = "v2" if MT.is_mode_trial(job.trial) else getattr(snap, "investigator_mode", "v1")
+        self.prefs = _with_mode(snap.prefs, mode)
         self.es = InMemoryESClient()
         self.event_bus = EventBus(history_per_topic=0)
         self.cases = IsolatedCaseStore(self.es, (SHADOW_TAG, f"trial:{job.trial.trial_id[-12:]}"))
@@ -552,7 +720,8 @@ class TrialStack:
         self.source = (
             AnchoredLogSource(snap.query_source, snap.started_at) if snap.query_source is not None else None
         )
-        self._catalog_provider = self._as_published_catalog(env, job)
+        self._catalog_provider = (self._pinned_catalog(job) if MT.is_mode_trial(job.trial)
+                                  else self._as_published_catalog(env, job))
         from ..agents.pipeline import InvestigationPipeline
 
         self.pipeline = InvestigationPipeline(
@@ -568,7 +737,25 @@ class TrialStack:
             # The shared process gate, taken once by the isolated pipeline itself at
             # background priority (critique 4): the worker holds no permit of its own.
             investigation_gate=env.investigation_gate(),
+            # Round 20 (LOGS SPEC 5.9): v2 reads through the env's factory, anchored.
+            log_tool_context=(anchored_log_tool_context(env.log_tool_context, snap.started_at)
+                              if getattr(env, "log_tool_context", None) is not None else None),
         )
+        # Trial reads take the limiter's lowest class (LOGS-D6), v1 and v2 alike.
+        from ..constants import READ_CLASS_REVIEW
+
+        self.pipeline.log_read_class = READ_CLASS_REVIEW
+
+    @staticmethod
+    def _pinned_catalog(job: ShadowJob) -> Callable[[], Awaitable[tuple[Any, ...]]]:
+        """Round 20 (LOGS SPEC 5.9): the mode comparison's catalog, only the live run's own
+        guidance version (or nothing), so the two arms differ in their log access only."""
+        entries = (job.guidance,) if job.guidance is not None else ()
+
+        async def provider() -> tuple[Any, ...]:
+            return entries
+
+        return provider
 
     @staticmethod
     def _as_published_catalog(env: TrialEnv, job: ShadowJob) -> Callable[[], Awaitable[tuple[Any, ...]]]:
@@ -610,6 +797,22 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _with_mode(prefs: Any, mode: str) -> Any:
+    """``prefs`` with ``investigator_logs.mode`` set to ``mode`` (a copy; the live prefs are
+    never changed)."""
+    logs = getattr(prefs, "investigator_logs", None)
+    if logs is None or mode not in ("v1", "v2") or getattr(logs, "mode", None) == mode:
+        return prefs
+    return prefs.model_copy(update={"investigator_logs": logs.model_copy(update={"mode": mode})})
+
+
+def _trial_timeout(prefs: Any) -> float:
+    """The worker's give-up bound before slack: the arm's ``investigation_caps().timeout_seconds``."""
+    reader = getattr(prefs, "investigation_caps", None)
+    caps = reader() if callable(reader) else getattr(prefs, "caps", None)
+    return float(getattr(caps, "timeout_seconds", 120) or 120)
+
+
 def _iso(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -635,6 +838,14 @@ def _trials_enabled(prefs: Any) -> bool:
     )
 
 
+def mode_trials_enabled(prefs: Any) -> bool:
+    """Round 20 (LOGS SPEC 5.9): the mode comparison pauses only with
+    ``runbooks.trial.enabled`` off (it needs no runbook, so the runbook switches do not
+    apply to it)."""
+    trial = _settings(prefs)
+    return bool(trial is not None and getattr(trial, "enabled", True))
+
+
 @dataclass
 class _Candidate:
     trial: RunbookTrialMeta
@@ -642,6 +853,9 @@ class _Candidate:
     replaces: str | None
     origin: str
     tier: int | None
+    #: Round 20 (LOGS SPEC 5.9): a skip decided before the sampling rules (the mode
+    #: comparison's ``investigator_mode``).
+    skip: str | None = None
 
 
 class TrialShadowService:
@@ -763,6 +977,19 @@ class TrialShadowService:
             logger.warning("runbook trial work for %s failed: %s", snapshot.case_id[:80], exc)
             return None
 
+    def _live_prefs(self, snapshot: TrialSnapshot) -> Any:
+        """The live settings now (Round 20: the mode comparison's end reads them), else the
+        live run's own."""
+        reader = getattr(self.env, "prefs", None)
+        if reader is not None:
+            try:
+                prefs = reader()
+                if prefs is not None:
+                    return prefs
+            except Exception:  # noqa: BLE001 - the snapshot's settings stand in
+                pass
+        return snapshot.prefs
+
     async def _candidates(self, trials: Iterable[RunbookTrialMeta], snapshot: TrialSnapshot) -> list[_Candidate]:
         """Every active trial whose version would be this case's investigator runbook,
         each with its tier. A trial whose version is no longer in review with the pinned
@@ -786,6 +1013,20 @@ class TrialShadowService:
         fallback = bool(getattr(getattr(snapshot.prefs, "runbooks", None), "fallback", True))
         out: list[_Candidate] = []
         for trial in trials:
+            if MT.is_mode_trial(trial):
+                # Round 20 (LOGS SPEC 5.9): handled before the library read and the
+                # self-healing end on read. The comparison ends once the live settings read
+                # v2; otherwise it is a candidate for every live run, ranked after every
+                # runbook trial, and a live run that did not run in v1 is a skip.
+                live_prefs = self._live_prefs(snapshot)
+                if MT.should_end(trial, live_prefs):
+                    await MT.end_if_mode_changed(self.env.store(), trial, live_prefs, at=_iso(_now()), env=self.env)
+                    continue
+                skip = None if str(getattr(snapshot, "investigator_mode", "v1") or "v1") == "v1" \
+                    else MT.SKIP_INVESTIGATOR_MODE
+                out.append(_Candidate(trial=trial, definition=None, replaces=None, origin="operator",
+                                      tier=MT.MODE_TRIAL_TIER, skip=skip))
+                continue
             try:
                 record = await library.get(trial.runbook_id)
             except Exception:  # noqa: BLE001 - a runbook that cannot be read samples nothing
@@ -851,8 +1092,15 @@ class TrialShadowService:
             rate = RT.sample_rate_for(trial.settings, matched_yesterday)
             shadows_today = int((day_doc.trials.get(trial.trial_id) or {}).get("shadows", 0) or 0)
             records_full = await store.records_full(trial.trial_id)
+            if cand.skip:
+                decisions[trial.trial_id] = RT.SampleDecision(
+                    sampled=False, reason=cand.skip, score=RT.trial_score(trial.trial_id, snapshot.case_id), rate=rate)
+                if records_full and trial.phase == "collecting":
+                    await self._mark_complete(store, trial)
+                continue
             decision = RT.sample_decision(
-                trial=trial, case_id=snapshot.case_id, now=now, trials_enabled=enabled,
+                trial=trial, case_id=snapshot.case_id, now=now,
+                trials_enabled=mode_trials_enabled(prefs) if MT.is_mode_trial(trial) else enabled,
                 first_investigation=snapshot.first_investigation, live_eligible=snapshot.live_eligible,
                 # Rank order: a later trial loses the case only to one that sampled it.
                 in_population=True, already_recorded=False, other_trial_won=winner is not None,
@@ -988,6 +1236,16 @@ class TrialShadowService:
         current = await store.current(job.trial.runbook_id)
         if current is None or current.trial_id != job.trial.trial_id or current.phase == "ended":
             return await self._finish(store, job, shadow=None, excluded="trial_ended", calls=0, tokens=0, cost=0.0)
+        if MT.is_mode_trial(job.trial):
+            # Round 20 (LOGS SPEC 5.9): the separate investigation gets the live run's own
+            # guidance version, or the pair is excluded (it could not isolate the mode).
+            try:
+                job.guidance = await MT.resolve_incumbent(
+                    catalog=await self.env.catalog(), library=self.env.library(), incumbent=job.snapshot.incumbent)
+            except Exception as exc:  # noqa: BLE001 - GuidanceUnavailable and any read failure
+                logger.info("investigator log comparison guidance not read: %s", exc)
+                return await self._finish(store, job, shadow=None, excluded=MT.EXCLUDED_GUIDANCE,
+                                          calls=0, tokens=0, cost=0.0)
         settings = _settings(job.snapshot.prefs)
         guard = None if self.env.demo else TrialSpendGuard(budget_gate=self.env.budget_gate(), settings=settings)
         mirror = UsageStore(InMemoryESClient())
@@ -997,7 +1255,8 @@ class TrialShadowService:
         started = time.monotonic()
         case = None
         crashed = False
-        timeout = float(getattr(getattr(job.snapshot.prefs, "caps", None), "timeout_seconds", 120) or 120)
+        # Round 20 (LOGS-D14): the arm's own time cap (a v2 arm is not abandoned at v1's time).
+        timeout = _trial_timeout(stack.prefs)
         try:
             case = await asyncio.wait_for(stack.investigate(), timeout=timeout + TIMEOUT_SLACK_S)
         except asyncio.CancelledError:
@@ -1027,6 +1286,7 @@ class TrialShadowService:
         status, excluded = classify(
             case=case, crashed=crashed, observed=obs, gateway_errors=getattr(gateway, "errors", []),
             guard_tripped=(guard.tripped if guard is not None else None), trial=job.trial,
+            guidance=job.guidance,
         )
         if not self._live(job.generation):
             # Demo Mode turned on while it ran: the result is left out, and the summary
@@ -1072,7 +1332,7 @@ class TrialShadowService:
                 actor=RUNBOOK_TRIAL_ACTOR, actor_type="agent", action="runbook.trial_shadow_run",
                 outcome="success" if outcome == "recorded" else ("partial" if outcome == "excluded" else "failure"),
                 case_id=None,
-                target=AuditTarget(type="runbook", id=job.trial.runbook_id, label=job.trial.runbook_id),
+                target=trial_target(job.trial),
                 tool_input=RT.trial_shadow_fields(
                     trial_id=job.trial.trial_id, version=job.trial.version, record_id=job.record_id,
                     case_ref=snap.case_number or job.record_id, outcome=outcome, reason=reason,
@@ -1257,7 +1517,7 @@ class TrialShadowService:
                 outcome="success" if status in ("ok", "empty", "not_applicable") else (
                     "partial" if status == "partial" else "failure"),
                 case_id=None, tool_name=f"lookup:{tool}",
-                target=AuditTarget(type="runbook", id=job.trial.runbook_id, label=job.trial.runbook_id),
+                target=trial_target(job.trial),
                 tool_input={
                     "trial_id": job.trial.trial_id, "dry_run": True,
                     **RT.trial_step_fields(record_id=job.record_id, tool=f"lookup:{tool}", query=template_ref,
@@ -1367,9 +1627,11 @@ async def read_labels(cases_store: Any, review_store: Any, case_ids: Iterable[st
 # Pure helpers
 # --------------------------------------------------------------------------- #
 def classify(*, case: Any, crashed: bool, observed: ShadowObservation, gateway_errors: Sequence[str],
-             guard_tripped: str | None, trial: RunbookTrialMeta) -> tuple[str, str | None]:
+             guard_tripped: str | None, trial: RunbookTrialMeta, guidance: Any = None) -> tuple[str, str | None]:
     """``(shadow status, exclusion reason)`` of one separate investigation, each failure
-    mode detected explicitly (critique 17) and never scored as "left for a person"."""
+    mode detected explicitly (critique 17) and never scored as "left for a person". Round 20
+    (LOGS SPEC 5.9): for the mode comparison the separate investigation must have selected the
+    live run's own guidance (``guidance``, or nothing), else it is ``guidance_unavailable``."""
     if guard_tripped in ("spend_cap", "headroom"):
         return "budget", guard_tripped
     if guard_tripped == "budget" or "budget" in gateway_errors:
@@ -1380,6 +1642,10 @@ def classify(*, case: Any, crashed: bool, observed: ShadowObservation, gateway_e
         return "timeout", None
     if crashed or case is None or observed.error_rows or gateway_errors or getattr(case, "error", None):
         return "failed", None
+    if MT.is_mode_trial(trial):
+        if not MT.guidance_matches(observed.selected_id, observed.selected_version, guidance):
+            return "ok", MT.EXCLUDED_GUIDANCE
+        return "ok", None
     if (observed.selected_id != trial.runbook_id or observed.selected_version != int(trial.version)
             or not observed.selected_used):
         return "ok", "trial_lost_match"
@@ -1621,7 +1887,7 @@ async def _notify(env: TrialEnv, trial: RunbookTrialMeta, *, title: str, body: s
     try:
         await env.inbox().append(InAppNotification(
             recipient=recipient, category=NotificationCategory.SYSTEM.value, title=title, body=body,
-            url=f"/runbooks/{trial.runbook_id}",
+            url=MT.SETTINGS_URL if MT.is_mode_trial(trial) else f"/runbooks/{trial.runbook_id}",
             ref={"kind": "runbook_trial", "trial_id": trial.trial_id, "event": event},
         ))
     except Exception as exc:  # noqa: BLE001 - a notice never affects a trial
@@ -1669,6 +1935,18 @@ async def _recipient_access(env: TrialEnv, trial: RunbookTrialMeta, recipient: s
     cannot be read right now (the account, its grants or the runbook): the caller then
     sends nothing and leaves the notice unhandled, so the next read of the trial tries
     again. No check wired counts as no access (fail closed)."""
+    if MT.is_mode_trial(trial):
+        # Round 20 (LOGS SPEC 5.9): the comparison is a setting's evidence: no runbook to read,
+        # and the recipient check is the comparison route's (settings:read and cases:read).
+        mode_check = getattr(env, "mode_recipient_access", None)
+        if mode_check is None:
+            return RECIPIENT_NO_ACCESS
+        try:
+            answer = await mode_check(recipient)
+        except Exception as exc:  # noqa: BLE001 - unknown, never guessed: retried later
+            logger.info("investigator log comparison notice recipient access not read: %s", exc)
+            return None
+        return answer if answer in _RECIPIENT_ANSWERS else RECIPIENT_NO_ACCESS
     check = env.recipient_access
     if check is None:
         return RECIPIENT_NO_ACCESS
@@ -1717,11 +1995,13 @@ async def notify_complete(env: TrialEnv, trial: RunbookTrialMeta) -> None:
     access = await _recipient_access(env, trial, recipient)
     if access is None:
         return
-    body = {RECIPIENT_READS: COMPLETE_BODY, RECIPIENT_SCOPED: COMPLETE_BODY_SCOPED}.get(
-        access, COMPLETE_BODY_NO_ACCESS)
+    mode = MT.is_mode_trial(trial)
+    body = ({RECIPIENT_READS: MT.COMPLETE_BODY, RECIPIENT_SCOPED: MT.COMPLETE_BODY_SCOPED}.get(
+        access, MT.COMPLETE_BODY_NO_ACCESS) if mode else
+        {RECIPIENT_READS: COMPLETE_BODY, RECIPIENT_SCOPED: COMPLETE_BODY_SCOPED}.get(access, COMPLETE_BODY_NO_ACCESS))
     sent = await _notify(
         env, trial, event="complete",
-        title=f"Trial of {trial.runbook_id} v{trial.version} is complete",
+        title=MT.COMPLETE_TITLE if mode else f"Trial of {trial.runbook_id} v{trial.version} is complete",
         body=body,
     )
     if sent:
@@ -1748,11 +2028,14 @@ async def notify_missed_threat(env: TrialEnv, trial: RunbookTrialMeta) -> bool:
     if access != RECIPIENT_READS:
         await _mark_notified(env, trial, "notified_missed_threat")
         return False
+    mode = MT.is_mode_trial(trial)
     sent = await _notify(
         env, trial, event="missed_threat",
-        title=f"Trial of {trial.runbook_id} v{trial.version} would have closed a confirmed threat",
-        body=("With this version, Agentic SOC would have closed a case that people confirmed as a "
-              "threat. Open the runbook to read the trial."),
+        title=(MT.MISSED_THREAT_TITLE if mode
+               else f"Trial of {trial.runbook_id} v{trial.version} would have closed a confirmed threat"),
+        body=(MT.MISSED_THREAT_BODY if mode else
+              ("With this version, Agentic SOC would have closed a case that people confirmed as a "
+               "threat. Open the runbook to read the trial.")),
     )
     if sent:
         await _mark_notified(env, trial, "notified_missed_threat")
@@ -1798,13 +2081,30 @@ async def notify_reading(env: TrialEnv, trial: RunbookTrialMeta, reading: str, *
     if access != RECIPIENT_READS:
         await _mark_reading(env, trial, reading)
         return
+    mode = MT.is_mode_trial(trial)
     sent = await _notify(
         env, trial, event="reading",
-        title=f"Trial of {trial.runbook_id} v{trial.version} now reads {READING_WORDS[reading]}",
-        body=READING_BODY,
+        title=(MT.READING_TITLE.format(words=MT.reading_words(reading)) if mode
+               else f"Trial of {trial.runbook_id} v{trial.version} now reads {READING_WORDS[reading]}"),
+        body=MT.READING_BODY if mode else READING_BODY,
     )
     if sent:
         await _mark_reading(env, trial, reading)
+
+
+async def notify_mode_changed(env: TrialEnv, trial: RunbookTrialMeta) -> bool:
+    """Round 20 (LOGS SPEC 5.9): the mode comparison ended ``mode_changed`` (investigations now
+    read all sources). One notice to the starter who can still read the comparison or is scoped
+    (it names no figure); none to a starter whose account is gone or lacks the grants. Returns
+    whether it was sent. No audit row (as the other trial notices)."""
+    recipient = str(trial.started_by or "").strip()
+    if not recipient:
+        return False
+    access = await _recipient_access(env, trial, recipient)
+    if access not in (RECIPIENT_READS, RECIPIENT_SCOPED):
+        return False
+    return await _notify(env, trial, event="mode_changed", title=MT.MODE_CHANGED_TITLE,
+                         body=MT.MODE_CHANGED_BODY)
 
 
 __all__ = [
@@ -1814,5 +2114,6 @@ __all__ = [
     "RECIPIENT_NO_ACCESS", "RECIPIENT_READS", "RECIPIENT_SCOPED", "SHADOW_TAG", "AnchoredLogSource",
     "ShadowAuditLogger", "ShadowJob", "ShadowObservation", "TrialBudgetGate", "TrialEnv", "TrialGateway",
     "TrialShadowService", "TrialSnapshot", "TrialSpendGuard", "TrialStack", "TrialVectorView",
-    "classify", "live_action", "notify_complete", "notify_missed_threat", "offline_action", "read_labels",
+    "classify", "live_action", "notify_complete", "notify_missed_threat", "notify_mode_changed", "offline_action",
+    "read_labels", "trial_target",
 ]

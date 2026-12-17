@@ -1,0 +1,57 @@
+[usecase]
+id = "HUC-16"
+title = "An indicator sweep from a threat report"
+status = "tested"
+mitre = ["T1071", "T1486"]
+hunt_type = "intel"
+trigger = "intel"
+hunts = []
+prompts = [
+  "Sweep our logs for these indicators from a threat report.",
+  "Have we seen any of these addresses, domains or hashes?",
+  "Check the report's indicators against the last 14 days.",
+]
+
+[usecase.hypothesis]
+actor = "A known adversary"
+behavior = "Activity of a published indicator"
+location = "Every source"
+evidence = "An indicator in any role field of its kind"
+
+[usecase.data]
+fields = ["source.ip", "destination.ip", "dns.question.name", "file.hash.sha256", "host.name"]
+
+[[usecase.queries]]
+primitive = "sweep"
+values = [
+  { kind = "ip", value = "192.0.2.90" },
+  { kind = "ip", value = "192.0.2.77" },
+  { kind = "ip", value = "192.0.2.66" },
+  { kind = "domain", value = "updates-win-sync.example" },
+  { kind = "hash", value = "4f1c6b9e2d7a5038c1e9f2b4a6d8c0e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3" },
+  { kind = "ip", value = "192.0.2.250" },
+]
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "ip", value = "192.0.2.90" },
+  { kind = "ip", value = "192.0.2.77" },
+  { kind = "ip", value = "192.0.2.66" },
+  { kind = "domain", value = "updates-win-sync.example" },
+  { kind = "hash", value = "4f1c6b9e2d7a5038c1e9f2b4a6d8c0e1f3a5b7c9d1e3f5a7b9c1d3e5f7a9b1c3" },
+]
+decoys = [
+  { kind = "ip", value = "192.0.2.250", reason = "an indicator with no sighting reads not seen in these sources and fields, never clean" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "Five of the six indicators were seen; the sixth must read not seen in these sources and fields, never clean."
+pivots = ["When was each indicator first and last seen?", "Which hosts touched them?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

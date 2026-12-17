@@ -32,18 +32,21 @@ WP-E's ``app_help``/``app_status`` when present), so adding a tool is adding a c
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import importlib
 import inspect
 import logging
 import re
+import secrets
 import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from ...config import ChatAgentConfig
-from ...constants import ActionType
+from ...connectors.base import AuditWriteFailed, before_send_scope
+from ...constants import PRE_SEND_STATUS, READ_CLASS_CHAT, ActionType
 from ...models import ChatToolInfo
 from ...stored_text import audit_actor_key
 from .base import ChatTool, ChatToolContext, Grant, ToolOutcome, render_tool_signatures
@@ -54,13 +57,18 @@ logger = logging.getLogger("tlsoc.agents.chat_tools")
 
 # Display / prompt order (SPEC §5.3 table order). Unknown names follow, sorted.
 TOOL_ORDER: tuple[str, ...] = (
-    "search_logs", "log_stats", "investigate_entity", "log_fields", "search_cases", "case_stats", "get_case", "soc_metrics",
+    "search_logs", "log_stats", "investigate_entity", "log_fields",
+    # Round 20 (HUNT SPEC 4.10.1): the hunting tools (``hunt_reports`` arrives with HUNT part 2).
+    "hunt_analyze", "run_hunt", "hunt_library", "hunt_reports",
+    "search_cases", "case_stats", "get_case", "soc_metrics",
     "shift_report", "list_campaigns", "lookup_indicator", "mitre_lookup",
     "search_knowledge", "cost_usage", "source_health", "automation_status",
     "explain_decision", "audit_search", "app_help", "app_status",
 )
 # Tools whose execution audit row is ``ES_QUERY`` (a read of the log surface).
-LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields"})
+LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields",
+                                       # Round 20 (HUNT-D2): one pre-send row and one end row per source read.
+                                       "hunt_analyze", "run_hunt"})
 #: Round 18 (LOGQ SPEC §7): one ``ES_QUERY`` row per source read. A chat question can
 #: make at most ``chat_agent.max_log_reads_per_turn`` reads (400 at most), so this bound
 #: never cuts a turn's reads; a call outside a turn that reads more names every further
@@ -71,7 +79,7 @@ _AUDIT_QUERY_CHARS = 4_000
 BUDGETED_TOOLS: frozenset[str] = frozenset({"lookup_indicator"})
 # Modules holding the data tools (this package) and the optional app-knowledge tools
 # (WP-E). A missing optional module is not an error: the catalogue simply lacks it.
-DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "log_entity", "cases", "stats", "metrics", "intel", "ops")
+DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "log_entity", "hunt", "cases", "stats", "metrics", "intel", "ops")
 OPTIONAL_TOOL_MODULES: tuple[str, ...] = ("app_help", "app_status")
 
 _TOKEN_RE = re.compile(r"[^A-Za-z0-9_.:\-]")
@@ -385,7 +393,7 @@ class ChatToolbox:
         # time this call has left.
         call = replace(call, deadline=started + limit)
         try:
-            with call_scope(call):
+            with call_scope(call), self._read_scopes(tool, call):
                 outcome = await asyncio.wait_for(tool.run(self.ctx, **clean), timeout=limit)
             if not isinstance(outcome, ToolOutcome):
                 raise TypeError("tool returned a non-ToolOutcome")
@@ -418,6 +426,66 @@ class ChatToolbox:
                 logger.debug("taint observe failed for %s", tool.name, exc_info=True)
         await self._record_execution(tool, clean, outcome, call, duration_ms)
         return outcome
+
+    @contextlib.contextmanager
+    def _read_scopes(self, tool: ChatTool, call: ToolCall):
+        """Round 20 (LOGS-D7, SPEC 5.14): every chat tool call runs under the ``chat`` read
+        class (each metered source read takes a limiter permit in ``read_scope``) and, when the
+        context has an audit handle, under the chat pre-send callback: one durable ``ES_QUERY``
+        row per source read, written BEFORE the read is sent."""
+        from ...engine.source_read_limiter import read_class_scope
+
+        with read_class_scope(READ_CLASS_CHAT, deadline=call.deadline):
+            if self.ctx.audit is None:
+                yield
+                return
+            with before_send_scope(self._chat_before_send(tool, call)):
+                yield
+
+    def _chat_before_send(self, tool: ChatTool, call: ToolCall):
+        """The chat pre-send callback (SPEC 5.14): ``record_strict`` of one ``ES_QUERY`` row
+        (``tool_input.status`` ``"sent"``, ``read_id`` ``c-`` and 12 hex characters, outcome
+        ``unknown``). A failed write raises ``AuditWriteFailed``: the read is not sent. The read
+        id is stored on the read record, so the end-of-call row names it too."""
+        audit = self.ctx.audit
+        ctx = self.ctx
+
+        async def callback(source_id: str | None, record: dict[str, Any], query: str | None,
+                           language: str) -> None:
+            read_id = f"c-{secrets.token_hex(6)}"
+            row_input: dict[str, Any] = {"read_id": read_id, "status": PRE_SEND_STATUS,
+                                         "read_class": READ_CLASS_CHAT}
+            if record.get("window"):
+                row_input["read_window"] = str(record["window"])[:80]
+            for key, name in (("time_from", "read_from"), ("time_to", "read_to")):
+                if record.get(key):
+                    row_input[name] = str(record[key])[:40]
+            name = str(record.get("source_name") or source_id or "a source")[:120]
+            prefix = audit_prefix(call)
+            write = getattr(audit, "record_strict", None)
+            if not callable(write):
+                write = audit.record
+            try:
+                await write(
+                    action_type=ActionType.ES_QUERY,
+                    surface="chat",
+                    actor=_actor(ctx),
+                    case_id=ctx.case_id,
+                    outcome="unknown",
+                    actor_type="agent",
+                    query_text=str(query)[:_AUDIT_QUERY_CHARS] if query else None,
+                    tool_name=tool.name,
+                    tool_input=row_input,
+                    result_summary=f"{prefix} chat read sent to {name}".strip()[:_AUDIT_SUMMARY_CHARS],
+                    source_id=str(source_id) if source_id else None,
+                )
+            except Exception as exc:  # noqa: BLE001 - nothing is sent without its row
+                logger.error("chat pre-send audit write failed (tool=%s): %s", tool.name, exc)
+                record["status"] = "audit_failed"
+                raise AuditWriteFailed(AuditWriteFailed.sentence) from exc
+            record["read_id"] = read_id
+
+        return callback
 
     async def _record_denial(self, tool: ChatTool, missing: tuple[str, ...], call: ToolCall) -> None:
         # Lazy: app.api.deps imports app.state, which imports the chat engine.
@@ -501,6 +569,9 @@ class ChatToolbox:
                     row_input[name] = str(read[key])[:40]
             if index == len(shown) and more:
                 row_input["more_source_ids"] = more[:MAX_READ_AUDIT_ROWS]
+            if read.get("read_id"):
+                # Round 20 (LOGS-D7): pairs this row with the read's pre-send row.
+                row_input["read_id"] = str(read["read_id"])[:32]
             try:
                 await audit.record(
                     action_type=ActionType.ES_QUERY,
@@ -524,6 +595,9 @@ class ChatToolbox:
 _READ_ENDINGS: dict[str, str] = {
     "timeout": "timed out", "error": "failed", "skipped": "not run", "cancelled": "stopped",
     "not_searchable": "not searchable for this value",
+    # Round 20 (LOGS SPEC 5.14): reads refused before any send (no pre-send row).
+    "busy": "not read: the source was busy",
+    "audit_failed": "not read: the audit log could not be written",
 }
 
 
@@ -536,6 +610,8 @@ def read_status(read: dict[str, Any], call_status: Any) -> str:
         return "error" if ended == "ok" else ended
     if status == "not_searchable":
         return "ok"  # the source answered; it holds no field this value can be in
+    if status in ("busy", "audit_failed"):
+        return "skipped"  # refused before the send: nothing reached the source
     return status
 
 

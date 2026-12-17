@@ -167,11 +167,14 @@ async def test_compact_rows_and_their_size_on_the_demo_corpus() -> None:
     assert len(rows) == 200
     assert all("_raw" not in row and row["role"] in ("events", "alerts") for row in rows)
     assert all(row["feed_id"] in ("ecs-logs", "ecs-alerts") and row["feed_label"] for row in rows)
+    # Round 20 (LOGS SPEC 4.8): every row names its kind; the Demo ECS feeds are both declared.
+    assert all(row["record_kind"] == ("alert" if row["role"] == "alerts" else "event") for row in rows)
     assert all(None not in row.values() for row in rows)
     size = len(json.dumps(rows))
     assert size <= 120_000 and size / len(rows) <= 600
     assert any("fields" in row and row["fields"]["network.transport"] for row in rows)
-    assert set(rows[0]) <= {"id", "index", "ts", "ts_ms", "source_id", "source_name", "role", "feed_id", "feed_label",
+    assert set(rows[0]) <= {"id", "index", "ts", "ts_ms", "source_id", "source_name", "role", "record_kind",
+                            "feed_id", "feed_label",
                             "level", "severity", "rule", "rule_kind", "source_ip", "dest_ip", "dest_port", "user",
                             "host", "action", "outcome", "message", "matched_as", "fields"}
 
@@ -337,8 +340,10 @@ async def test_role_is_matched_per_row_on_a_push_ring() -> None:
     ids, _ = await _ring_ids([alerts], "@role:events")
     assert ids == []
     histogram = await run([plain], "", frm=FRM, to=TO, call=lambda req: lx.histogram(req, split="role", zone="UTC"))
-    split = {key: sum(b["counts"][key] for b in histogram["buckets"]) for key in ("alerts", "events")}
-    assert split == {"alerts": 2, "events": 1}
+    # Round 20 review CX-6: e3 declares no role, so the Kind split counts it as undeclared (its
+    # row's record_kind), not as an event; ``@role:events`` still matches it (a known limitation).
+    split = {key: sum(b["counts"][key] for b in histogram["buckets"]) for key in ("alerts", "events", "undeclared")}
+    assert split == {"alerts": 2, "events": 0, "undeclared": 1}
 
 
 async def test_the_python_match_note_names_only_the_rings_read() -> None:

@@ -51,14 +51,23 @@ import math
 import re
 import time
 from collections import Counter
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, ClassVar, Iterator, Literal
+from typing import Any, AsyncIterator, ClassVar, Iterator, Literal, Mapping, Sequence
 
 from pydantic import Field, field_validator
 
 from ...config import ChatAgentConfig
-from ...connectors.base import EXTENDED_GROUP_FIELDS, MATCHED_AS_FIELD, StructuredQuery, watch_sent_query
+from ...connectors.base import (
+    EXTENDED_GROUP_FIELDS,
+    MATCHED_AS_FIELD,
+    RECORD_KIND_FIELD,
+    AuditWriteFailed,
+    StructuredQuery,
+    announce_send,
+    watch_sent_query,
+)
 from ...connectors.entity_fields import (
     LABEL_WORDS,
     SKIP_ABSENT,
@@ -72,6 +81,14 @@ from ...connectors.entity_fields import (
 )
 from ...constants import DEFAULT_SEVERITY_SCALE_MAX
 from ...engine.log_rows import (
+    MODULE_RULE_FIELD,
+    FilteredRead,
+    is_module_rule,
+    is_simulator,
+    kind_indices_for,
+    module_rule,
+)
+from ...engine.log_rows import (
     BrowseTarget,
     LogFilter,
     capture_renderings,
@@ -81,11 +98,15 @@ from ...engine.log_rows import (
     log_message,
 )
 from ...engine.severity_levels import SeverityTally, level_of_raw, level_ranges, source_scale_max
+from ...engine.record_kind import kind_label, kinds_sentence, normalise_kind_filter, record_kind_of
+from ...engine.source_read_limiter import SourceBusy, read_scope
 from ...utils import dotted_get
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
     EMPTY_VALUE_LABEL,
+    LOGS_UNEXPRESSIBLE_FILTERS,
     SEVERITY_LEVELS,
+    answered_by_kind,
     SeverityLevelCounts,
     ToolInput,
     Window,
@@ -93,6 +114,7 @@ from .common import (
     coarsen_counts,
     column,
     current_call,
+    entity_log_opts,
     finite,
     fmt_int,
     kpi,
@@ -127,21 +149,39 @@ GroupField = Literal[
     # Round 18 (LOGQ SPEC §4): fixed logical names, never a model-chosen path.
     "dest_ip", "src_ip_any", "dest_port", "domain", "dns", "url_path", "process", "parent_process",
     "hash", "outcome", "category", "country", "user_agent", "matched_as",
+    # Round 20 (LOGS SPEC 4.8): the record kind split (alert, event, undeclared).
+    "record_kind",
 ]
 GROUP_FIELDS: tuple[str, ...] = (
     "ip", "user", "host", "rule", "rule_name", "severity", "action", *EXTENDED_GROUP_FIELDS, MATCHED_AS_FIELD,
+    RECORD_KIND_FIELD,
 )
-# Engine labels for the categories artifacts (fixed per field, so header-safe).
+# Engine labels for the categories artifacts (fixed per field, so header-safe). A title that
+# names what it counts ("Records by severity") is the default for a count that may span kinds;
+# :func:`group_title` names alerts or events instead when every counted record is of that kind
+# (Round 20, CHATUI review X6, R20-D4).
 GROUP_TITLES: dict[str, str] = {
     "ip": "Top source IPs", "user": "Top users", "host": "Top hosts",
-    "rule": "Top rules", "rule_name": "Top rule names", "severity": "Events by severity",
+    "rule": "Top rules", "rule_name": "Top rule names", "severity": "Records by severity",
     "action": "Top actions",
     "dest_ip": "Top destination IPs", "src_ip_any": "Top source IPs (ECS)", "dest_port": "Top destination ports",
     "domain": "Top domains", "dns": "Top DNS queries", "url_path": "Top URL paths", "process": "Top processes",
-    "parent_process": "Top parent processes", "hash": "Top file hashes", "outcome": "Events by outcome",
-    "category": "Events by category", "country": "Top source countries", "user_agent": "Top user agents",
-    "matched_as": "Matched as",
+    "parent_process": "Top parent processes", "hash": "Top file hashes", "outcome": "Records by outcome",
+    "category": "Records by category", "country": "Top source countries", "user_agent": "Top user agents",
+    "matched_as": "Matched as", "record_kind": "Records by kind",
 }
+#: The group fields whose title names the counted records ("Alerts by severity").
+_COUNTED_TITLE_FIELDS: dict[str, str] = {"severity": "severity", "outcome": "outcome", "category": "category"}
+
+
+def group_title(field: str, noun: str = "records") -> str:
+    """Round 20 (CHATUI review X6): the categories title of ``field`` in the noun of what was
+    counted (``noun`` from :func:`observation_noun`): "Alerts by severity", "Records by outcome";
+    every other field keeps its fixed title ("Top hosts")."""
+    by = _COUNTED_TITLE_FIELDS.get(field)
+    if by is None:
+        return GROUP_TITLES.get(field, field)
+    return f"{noun[:1].upper()}{noun[1:]} by {by}"
 DISTINCT_LABELS: dict[str, str] = {
     "ip": "Distinct source IPs", "user": "Distinct users", "host": "Distinct hosts",
     "rule": "Distinct rules", "rule_name": "Distinct rule names",
@@ -151,6 +191,7 @@ DISTINCT_LABELS: dict[str, str] = {
     "url_path": "Distinct URL paths", "process": "Distinct processes", "parent_process": "Distinct parent processes",
     "hash": "Distinct file hashes", "outcome": "Distinct outcomes", "category": "Distinct categories",
     "country": "Distinct countries", "user_agent": "Distinct user agents", "matched_as": "Roles matched",
+    "record_kind": "Record kinds",
 }
 #: Round 18: where a sampled row reads each extended group field (the source's own
 #: ECS path first, then native shapes a push ring or a Demo adapter keeps).
@@ -195,12 +236,16 @@ _INTERVAL_ALIASES = {
     "monthly": "1M", "month": "1M", "quarterly": "1q", "quarter": "1q", "yearly": "1y", "year": "1y",
     "annual": "1y", "1mo": "1M",
 }
-_FILTER_KEYS = ("entity", "entity_kind", "entity_role", "ip", "user", "host", "rule", "severity_gte", "contains")
-_SAMPLE_KEYS = ("ts", "source", "ip", "user", "host", "rule", "rule_name", "severity", "action")
+_FILTER_KEYS = ("entity", "entity_kind", "entity_role", "ip", "user", "host", "rule", "severity_gte", "contains",
+                "record_kind", "where")
+# Round 20 (LOGS-D11, chat-revamp SPEC amendment A75): every sample row names its
+# ``record_kind`` (alert, event, undeclared), so a sample row has ten keys.
+_SAMPLE_KEYS = ("ts", "source", "ip", "user", "host", "rule", "rule_name", "severity", "action", "record_kind")
 # Round 18 (chat-revamp SPEC amendment A74): an entity call's sample rows carry
-# "matched as" and the counterpart instead of the source and the rule name (still
-# at most nine identity keys).
-_ENTITY_SAMPLE_KEYS = ("ts", "matched_as", "counterpart", "ip", "user", "host", "rule", "severity", "action")
+# "matched as" and the counterpart instead of the source and the rule name; Round 20 adds
+# ``record_kind`` (ten keys; ``kind`` stays the entity's kind).
+_ENTITY_SAMPLE_KEYS = ("ts", "matched_as", "counterpart", "ip", "user", "host", "rule", "severity", "action",
+                       "record_kind")
 _SAMPLE_ROWS = 5
 _TOP_FACETS = 5
 _STATS_SAMPLE = 200
@@ -245,14 +290,25 @@ class _LogFilters(ToolInput):
     window: str | dict[str, Any] | None = None
     source_id: str | None = Field(default=None, max_length=128)
     all_sources: bool | None = None
+    # Round 20 (LOGS SPEC 4.8, R20-D4): read only alerts, only event logs, or only records whose
+    # feed declares no role. ``any`` is no filter.
+    record_kind: Literal["alert", "event", "undeclared"] | None = None
+    # Round 20 (HUNT-D27): conditions in the filter grammar over the model field list (``@role``,
+    # ``@source`` and ``@feed`` refused), compiled for one Elasticsearch source with bound values.
+    where: str | None = Field(default=None, max_length=2048)
 
     @field_validator("ip", "user", "host", "rule", "contains", "time_from", "time_to", "source_id",
-                     "entity", "entity_kind", "entity_role", mode="before")
+                     "entity", "entity_kind", "entity_role", "where", mode="before")
     @classmethod
     def _blank(cls, value: Any) -> Any:
         if isinstance(value, (int, float)) and not isinstance(value, bool):
             value = str(value)
         return none_if_blank(value)
+
+    @field_validator("record_kind", mode="before")
+    @classmethod
+    def _record_kind(cls, value: Any) -> Any:
+        return normalise_kind_filter(none_if_blank(value))
 
     def entity_match(self) -> EntityMatch | str | None:
         """The validated entity, an engine-template error, or ``None`` (no entity)."""
@@ -333,7 +389,9 @@ class LogStatsInput(_LogFilters):
                        "process.name": "process", "process.parent.name": "parent_process",
                        "file.hash.sha256": "hash", "event.outcome": "outcome",
                        "event.category": "category", "source.geo.country_iso_code": "country",
-                       "user_agent.original": "user_agent", "role": "matched_as"}
+                       "user_agent.original": "user_agent", "role": "matched_as",
+                       # Round 20: the record kind split.
+                       "kind": "record_kind", "record_kinds": "record_kind"}
             out: list[str] = []
             for item in value:
                 key = aliases.get(str(item).strip().lower(), str(item).strip().lower())
@@ -355,6 +413,9 @@ class _Plan:
     targets: list[BrowseTarget] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
     close: Any = None
+    # Round 20 (LOGS SPEC 4.8): sources a record kind filter answered without a read (never
+    # claimed, sent or audited): ``{name, source_id, status, total, basis, reason}``.
+    kind_skipped: list[dict[str, Any]] = field(default_factory=list)
 
 
 async def _maybe_await(value: Any) -> Any:
@@ -479,6 +540,120 @@ async def plan_sources(
     return ToolOutcome.failure("No log source is configured")
 
 
+async def _kind_answer(ctx: ChatToolContext, conn: Any, source_id: str, kind: str,
+                       window: Window) -> FilteredRead | None:
+    """A native source's answer to a record kind filter without a read (``None``: read it)."""
+    if not compiles_rule_identity(conn):
+        return None
+    sq = StructuredQuery(time_from=window.time_from, time_to=window.time_to)
+    _indices, answered = await kind_indices_for(conn, ctx.prefs, source_id, kind, sq)
+    return answered
+
+
+def _skipped_entry(name: Any, source_id: Any, answered: FilteredRead) -> dict[str, Any]:
+    if answered.not_searchable:
+        return {"name": text(name or "", 120), "source_id": source_id, "status": "not_searchable",
+                "total": None, "basis": None, "reason": answered.reason}
+    return {"name": text(name or "", 120), "source_id": source_id, "status": "ok", "total": 0,
+            "basis": "exact", "reason": answered.reason}
+
+
+async def plan_record_kinds(ctx: ChatToolContext, plan: _Plan, kind: str | None,
+                            window: Window) -> ToolOutcome | None:
+    """Round 20 (LOGS SPEC 4.8): before any read is claimed, a source whose feeds hold no
+    records of ``kind`` (an exact zero) or whose feeds declare no role (``not_searchable``) is
+    taken out of the plan, so it is never claimed, sent or audited; it is listed in
+    ``plan.kind_skipped``. A ring and a Demo simulator stay (their rows are filtered in Python).
+    Returns an outcome when nothing is left to read."""
+    if kind is None:
+        return None
+    if plan.mode == "single":
+        sid = str(plan.source_id or getattr(plan.connector, "connector_id", "") or "")
+        answered = await _kind_answer(ctx, plan.connector, sid, kind, window)
+        if answered is None:
+            return None
+        plan.kind_skipped.append(_skipped_entry(plan.name, plan.source_id, answered))
+        return kind_only_outcome(plan, kind, window)
+    kept: list[BrowseTarget] = []
+    for target in plan.targets:
+        answered = None
+        if target.mode == "search" and not target.simulated and ctx.source_resolver is not None:
+            resolved = await resolve_source(ctx, target.source_id)
+            if resolved is not None:
+                conn, _name, closer = resolved
+                try:
+                    answered = await _kind_answer(ctx, conn, target.source_id, kind, window)
+                finally:
+                    if closer is not None:
+                        try:
+                            await _maybe_await(closer())
+                        except Exception:  # noqa: BLE001
+                            pass
+        if answered is None:
+            kept.append(target)
+        else:
+            plan.kind_skipped.append(_skipped_entry(target.source_name, target.source_id, answered))
+    plan.targets = kept
+    if not kept:
+        return kind_only_outcome(plan, kind, window)
+    return None
+
+
+def add_record_kinds(observation: dict[str, Any], rows: list[dict[str, Any]], args: Any, *, total: int,
+                     total_known: bool, plan: _Plan) -> None:
+    """Round 20 (LOGS SPEC 4.8, R20-D4): the kinds of the records a call read. With a record kind
+    filter and a known total the count is exact for that kind; otherwise the kinds are counted
+    over the rows read (``record_kinds_basis: rows``). Per source in a fan-out too, and the
+    sources a kind filter answered without a read are listed."""
+    kind = getattr(args, "record_kind", None)
+    counts: Counter[str] = Counter(str(r.get("record_kind") or "undeclared") for r in rows)
+    if kind is not None and total_known:
+        observation["record_kinds"] = {kind: int(total)}
+        observation["record_kinds_basis"] = "exact"
+    else:
+        observation["record_kinds"] = {k: counts.get(k, 0) for k in RECORD_KIND_WORDS if counts.get(k)}
+        observation["record_kinds_basis"] = "rows"
+    observation["record_kinds_sentence"] = kinds_sentence(observation["record_kinds"])
+    if kind is not None:
+        observation["record_kind"] = kind
+    sources = observation.get("sources")
+    if isinstance(sources, list):
+        by_source: dict[str, Counter[str]] = {}
+        for row in rows:
+            by_source.setdefault(str(row.get("source") or ""), Counter())[str(row.get("record_kind") or "undeclared")] += 1
+        for entry in sources:
+            held = by_source.get(str(entry.get("name") or ""))
+            if held:
+                entry["record_kinds"] = {k: held[k] for k in RECORD_KIND_WORDS if held.get(k)}
+                entry["record_kinds_basis"] = "rows"
+        sources.extend(dict(e) for e in plan.kind_skipped)
+    elif plan.kind_skipped:
+        observation["sources"] = [dict(e) for e in plan.kind_skipped]
+    if kind is None and len([k for k in RECORD_KIND_WORDS if counts.get(k)]) > 1:
+        plan.notes.append("these rows hold more than one record kind; for exact counts by kind use log_stats "
+                          "with group_by record_kind")
+
+
+def kind_only_outcome(plan: _Plan, kind: str, window: Window) -> ToolOutcome:
+    """Every source answered a record kind filter without a read: an exact zero when each holds
+    no such kind, else ``Not searched`` with the reason (never a zero)."""
+    entries = plan.kind_skipped
+    searchable = [e for e in entries if e["status"] == "ok"]
+    if not searchable:
+        reasons = sorted({str(e["reason"]) for e in entries if e.get("reason")})
+        failed = ToolOutcome.failure(f"Not searched: {reasons[0]}" if len(reasons) == 1
+                                     else "Not searched: no source can tell these records apart")
+        failed.observation = {"record_kind": kind, "sources": entries}
+        return failed
+    word = {"alert": "alerts", "event": "events", "undeclared": "records whose feed declares no role"}[kind]
+    observation = {"window": window.label, "record_kind": kind, "total": 0, "total_is_lower_bound": False,
+                   "returned": 0, "basis": "exact", "sources": entries,
+                   "record_kinds": {kind: 0}, "record_kinds_sentence": "no records"}
+    return ToolOutcome(ok=True, summary=f"0 {word} ({window.label}): " + "; ".join(
+        f"{e['name']}: {e['reason']}" for e in entries if e.get("reason")), observation=observation,
+        rows=0, basis="exact", sources=[str(e["name"]) for e in entries])
+
+
 async def _close(plan: _Plan) -> None:
     if plan.close is not None:
         try:
@@ -509,7 +684,7 @@ def _raw_identity(value: Any) -> str | None:
 #: Private row keys: the raw rule identity a grouping and a drill read (the public
 #: ``rule``/``rule_name`` are bounded display copies) and the message free text is
 #: matched on. Never sent to the model or shown (:func:`_public_row`, :func:`_strip_private`).
-_PRIVATE_ROW_KEYS = ("_message", "_rule_raw", "_rule_name_raw", "_event_ref", "_ext", "_matched")
+_PRIVATE_ROW_KEYS = ("_message", "_rule_raw", "_rule_alt_raw", "_rule_name_raw", "_event_ref", "_ext", "_matched")
 
 
 def _strip_private(rows: list[dict[str, Any]]) -> None:
@@ -612,23 +787,28 @@ def _ext_columns(row: dict[str, Any]) -> None:
 
 def event_row(event: Any, source_name: str, *, match: EntityMatch | None = None, fields: Any = None,
               source_id: str | None = None, overlay: dict[str, str] | None = None,
-              message_field: str | None = None) -> dict[str, Any]:
+              message_field: str | None = None, simulated: bool = False) -> dict[str, Any]:
     """A ``RawEvent`` as the identity row (model samples + table). Round 18 adds the
     table's destination, port, outcome and message (untrusted, analyst only), the
     entity's "matched as" labels and counterpart, and the private event reference the
     analyst's "View event" opens."""
     doc = getattr(event, "source", None)
+    # Review of the Round 20 integration (DEMO-9): a rule that is the event's own module names
+    # no detection rule; its rule name does, as the Logs explorer shows it.
+    rule = event.rule_name if module_rule(event) else event.rule
     row: dict[str, Any] = {
         "ts": millis_to_iso(getattr(event, "timestamp_millis", 0)),
         "source": text(source_name, 120),
         "ip": text(event.ip, 128) or None if event.ip else None,
         "user": text(event.user, 160) or None if event.user else None,
         "host": text(event.host, 160) or None if event.host else None,
-        "rule": text(event.rule, 160) or None if event.rule else None,
+        "rule": text(rule, 160) or None if rule else None,
         "rule_name": text(event.rule_name, 200) or None if event.rule_name else None,
         "severity": finite(event.severity),
         "action": _action_of(doc),
-        "_rule_raw": _raw_identity(event.rule),
+        # Round 20 (LOGS SPEC 4.8): the record's kind (code-built, trusted).
+        "record_kind": record_kind_of(event, simulated=simulated),
+        "_rule_raw": _raw_identity(rule),
         "_rule_name_raw": _raw_identity(event.rule_name),
         "_ext": _extended_values(doc, overlay),
     }
@@ -647,20 +827,31 @@ def event_row(event: Any, source_name: str, *, match: EntityMatch | None = None,
 
 def browse_row(row: dict[str, Any], *, match: EntityMatch | None = None) -> dict[str, Any]:
     """A ``log_rows.log_row`` (+ provenance) as the identity row. ``_raw`` is read for
-    ``event.action`` and the Round 18 table columns only and never copied."""
+    ``event.action`` and the Round 18 table columns only and never copied.
+
+    Review of the Round 20 integration (NP-2): a rule that is the event's own ``event.module``
+    names no detection rule, so the row names the event's rule name instead, as
+    :func:`event_row` and the Logs explorer do; its raw identity (a grouping and a drill read it)
+    is that name, and a rule filter checked here still matches the module (``_rule_alt_raw``)."""
     raw = row.get("_raw")
+    rule = row.get("rule")
+    module = rule if is_module_rule(rule, row.get("rule_name"), raw) else None
+    if module is not None:
+        rule = row.get("rule_name")
     out: dict[str, Any] = {
         "ts": row.get("ts") or None,
         "source": text(row.get("source_name") or row.get("source_id") or "", 120),
         "ip": text(row.get("source_ip"), 128) or None if row.get("source_ip") else None,
         "user": text(row.get("user"), 160) or None if row.get("user") else None,
         "host": text(row.get("host"), 160) or None if row.get("host") else None,
-        "rule": text(row.get("rule"), 160) or None if row.get("rule") else None,
+        "rule": text(rule, 160) or None if rule else None,
         "rule_name": None,
         "severity": finite(row.get("severity")),
         "action": _action_of(raw),
+        "record_kind": row.get("record_kind") if row.get("record_kind") in RECORD_KIND_WORDS else "undeclared",
         "_message": str(row.get("message") or "")[:2000],
-        "_rule_raw": _raw_identity(row.get("rule")),
+        "_rule_raw": _raw_identity(rule),
+        "_rule_alt_raw": _raw_identity(module),
         "_rule_name_raw": None,
         "_ext": _extended_values(raw),
     }
@@ -689,8 +880,10 @@ def _matches_buffer(row: dict[str, Any], args: _LogFilters, window: Window, *, r
         return False
     for key in ("ip", "user", "host") if rule_applied else ("ip", "user", "host", "rule"):
         wanted = getattr(args, key)
-        # The rule is compared on the stored value (exact, never the bounded display copy).
-        if wanted is not None and str(raw_value(row, key) or "") != wanted:
+        # The rule is compared on the stored value (exact, never the bounded display copy), the
+        # module a row names by its rule name included (NP-2).
+        if wanted is not None and str(raw_value(row, key) or "") != wanted and not (
+                key == "rule" and row.get("_rule_alt_raw") == wanted):
             return False
     if args.severity_gte is not None and (finite(row.get("severity")) or 0.0) < args.severity_gte:
         return False
@@ -716,10 +909,105 @@ def _public_row(row: dict[str, Any], *, entity: bool = False) -> dict[str, Any]:
     return {k: row.get(k) for k in (_ENTITY_SAMPLE_KEYS if entity else _SAMPLE_KEYS)}
 
 
+#: The record kinds a row can carry.
+RECORD_KIND_WORDS = ("alert", "event", "undeclared")
+
+
+def records_noun(kind: str | None, kinds_seen: Any = (), *, complete: bool = True) -> str:
+    """Round 20 (CHATUI Q9, review X6, R20-D4): what a block counts, in one plural noun:
+    ``alerts`` or ``events`` for a kind filter or when every counted record is of that kind,
+    ``records`` otherwise: when they mix kinds, include records whose feed declares no role
+    (never called events), or when no kind is known (a count that may span kinds is never
+    called events). ``complete`` false says the kinds were counted on part of the records only
+    (the rows read), so one kind seen there says nothing certain about the rest."""
+    if kind in ("alert", "event", "undeclared"):
+        return {"alert": "alerts", "event": "events", "undeclared": "records"}[kind]
+    seen = {str(k) for k in (kinds_seen or ()) if k}
+    if complete and seen == {"event"}:
+        return "events"
+    if complete and seen == {"alert"}:
+        return "alerts"
+    return "records"
+
+
+def kinds_complete(observation: Mapping[str, Any]) -> bool:
+    """Round 20 (CHATUI review X6): whether an observation's counts by kind cover every record
+    it counted (an exact total that the counts by kind add up to)."""
+    kinds = observation.get("record_kinds")
+    total = observation.get("total")
+    if not isinstance(kinds, Mapping) or not isinstance(total, int) or observation.get("total_is_lower_bound"):
+        return False
+    return sum(v for v in kinds.values() if isinstance(v, int)) == total
+
+
+def observation_noun(observation: Mapping[str, Any], kind: str | None = None) -> str:
+    """The plural noun of what an observation counted (:func:`records_noun` over its counts by
+    kind, certain only when they cover the whole total)."""
+    kind = kind if kind is not None else observation.get("record_kind")
+    return records_noun(kind if isinstance(kind, str) else None, _kinds_of(observation),
+                        complete=kinds_complete(observation))
+
+
+def count_phrase(n: int, noun: str, *, exact: bool = True) -> str:
+    """Round 20 (CHATUI review X6): a count with its plural noun from :func:`records_noun`
+    ("12 records", "at least 10,000 events"), singular for exactly one ("1 alert")."""
+    if not exact:
+        return f"at least {fmt_int(n)} {noun}"
+    return f"{fmt_int(n)} {noun[:-1] if n == 1 and noun.endswith('s') else noun}"
+
+
+#: Round 20 (CHATUI request 4): the dimension of a by-kind breakdown.
+RECORD_KIND_DIMENSION = "Record kind"
+
+
+def record_kind_pairs(pairs: Any) -> list[tuple[str, int]]:
+    """Counts by record kind as ``(kind, count)`` in the fixed order Alert, Event, Undeclared,
+    zero counts and unknown keys left out (CHATUI request 4, LOGS SPEC 4.8)."""
+    counts: dict[str, int] = {}
+    for key, value in (pairs.items() if isinstance(pairs, Mapping) else pairs or ()):
+        if key in RECORD_KIND_WORDS:
+            try:
+                counts[str(key)] = counts.get(str(key), 0) + int(value or 0)
+            except (TypeError, ValueError):
+                continue
+    return [(k, counts[k]) for k in RECORD_KIND_WORDS if counts.get(k)]
+
+
+def record_kind_categories(counts: Any, *, artifact_id: str, basis: str | None, window: str | None,
+                           basis_caption: str | None = None) -> Artifact | None:
+    """The "Records by kind" categories artifact (CHATUI requests 4 and 5): code-built words,
+    ``ordered`` in the fixed order. ``basis_caption`` is an engine template saying what was
+    counted when the counts do not cover every matching record. ``None`` when no kind has a
+    record."""
+    pairs = record_kind_pairs(counts)
+    if not pairs:
+        return None
+    data: dict[str, Any] = {"labels": [kind_label(k) for k, _v in pairs], "values": [v for _k, v in pairs],
+                            "unit": "count", "dimension": RECORD_KIND_DIMENSION, "other": 0, "ordered": True}
+    if basis_caption:
+        data["basis_caption"] = basis_caption
+    return Artifact(
+        id=artifact_id, kind="categories", title=GROUP_TITLES[RECORD_KIND_FIELD], title_trusted=True,
+        data=data, provenance="source", untrusted_labels=False, basis=basis, window=window,
+    )
+
+
+def _kinds_of(observation: dict[str, Any]) -> list[str]:
+    kinds = observation.get("record_kinds")
+    return [k for k, v in kinds.items() if v] if isinstance(kinds, dict) else []
+
+
 def _cell(value: Any) -> Any:
     """A table cell for the analyst: log text with invisible characters written as
     visible escapes (two lookalike accounts never render as the same name)."""
     return visible_text(value, 300) if isinstance(value, str) else value
+
+
+def table_cell(row: dict[str, Any], key: str) -> Any:
+    """One table cell; the Kind column reads the code-built word (Alert, Event, Undeclared)."""
+    if key == "record_kind":
+        return kind_label(row.get("record_kind")) or "Undeclared"
+    return _cell(row.get(key))
 
 
 def _top(rows: list[dict[str, Any]], key: str, n: int = _TOP_FACETS) -> list[dict[str, Any]]:
@@ -737,10 +1025,84 @@ def compiles_rule_identity(conn: Any) -> bool:
     return callable(getattr(conn, "carve_outs_native", None))
 
 
+def module_rule_alias(conn: Any, prefs: Any, record_kind: str | None) -> str | None:
+    """Review of the Round 20 integration (DEMO-9): ``rule_name`` when an alert count on a native
+    source whose rule field is the default ``event.module`` (a module, not a detection rule) can
+    count by the source's separate rule name field instead, as the Logs explorer names an alert's
+    rule (``log_explore.compact_row``). ``None`` otherwise: other kinds keep the rule field."""
+    if record_kind != "alert" or not compiles_rule_identity(conn):
+        return None
+    effective = _effective(conn, prefs)
+    rule_field = getattr(effective, "rule_field", None)
+    name_field = getattr(effective, "rule_name_field", None)
+    if rule_field == MODULE_RULE_FIELD and isinstance(name_field, str) and name_field and name_field != rule_field:
+        return "rule_name"
+    return None
+
+
+#: Round 20 (HUNT-D27): the ``where`` condition of the running call, compiled for its one source
+#: (``(clause, kql)``; the clause ``None`` matches everything). Set by :func:`where_scope`.
+_WHERE: ContextVar[tuple[dict[str, Any] | None, str | None] | None] = ContextVar("chat_log_where", default=None)
+WHERE_ONE_SOURCE = ("Invalid input: where reads one Elasticsearch source; name it with source_id "
+                    "(hunt_analyze applies conditions across sources)")
+
+
+async def compile_where(ctx: ChatToolContext, args: _LogFilters, plan: "_Plan",
+                        window: Window) -> tuple[dict[str, Any] | None, str | None] | str | None:
+    """A call's ``where`` checked under ``FieldPolicy.MODEL`` against its one source's field
+    capabilities and compiled with bound values (``engine.hunt_grammar``): ``(clause, kql)``, an
+    engine sentence when it cannot be used, or ``None`` without a ``where``."""
+    if args.where is None:
+        return None
+    from ...connectors import filter_grammar as fg
+    from ...engine import hunt_grammar
+    from ...engine.log_rows import window_end_ms
+
+    conn = plan.connector
+    if plan.mode != "single" or conn is None or not compiles_rule_identity(conn) \
+            or not callable(getattr(conn, "field_capabilities", None)):
+        return WHERE_ONE_SOURCE
+    try:
+        caps = await conn.field_capabilities(ctx.prefs, None)
+    except Exception:  # noqa: BLE001 - unknown types: values compare exactly as text
+        caps = None
+    sid = str(plan.source_id or getattr(conn, "connector_id", "") or "")
+    now_ms = window_end_ms(StructuredQuery(time_from=window.time_from, time_to=window.time_to))
+    info = fg.SourceInfo(sid, plan.name, caps, "native", False, {})
+    checked = hunt_grammar.model_where(args.where, [info], now_ms)
+    if isinstance(checked, list):
+        return hunt_grammar.issues_sentence(checked, "where")
+    if checked is None:
+        return None
+    entities: dict[Any, Any] = {}
+    for m in checked.entity_matches():
+        try:
+            entities[m] = await conn.compile_entity(ctx.prefs, m)
+        except Exception:  # noqa: BLE001 - an entity that cannot be compiled matches nothing
+            continue
+    prefs = _effective(conn, ctx.prefs)
+    free = list(prefs.free_text_search_fields()) if hasattr(prefs, "free_text_search_fields") else []
+    compiled = checked.compile(fg.CompileContext(source_id=sid, source_name=plan.name, caps=caps, prefs=prefs,
+                                                 entities=entities, free_text_fields=free, now_ms=now_ms))
+    if compiled.matches_nothing:
+        return (compiled.clause or {"bool": {"must_not": [{"match_all": {}}]}}, compiled.kql)
+    return compiled.clause, compiled.kql
+
+
+@contextlib.contextmanager
+def where_scope(compiled: tuple[dict[str, Any] | None, str | None] | None) -> Iterator[None]:
+    """The call's compiled ``where`` for :func:`_structured_query` (HUNT-D27)."""
+    token = _WHERE.set(compiled)
+    try:
+        yield
+    finally:
+        _WHERE.reset(token)
+
+
 def _structured_query(
     args: _LogFilters, window: Window, *, size: int, ids: list[str] | None = None, conn: Any = None,
     rule: bool = True, match: EntityMatch | None = None, timeout_ms: int | None = None,
-    track_total_hits: bool | int | None = None,
+    track_total_hits: bool | int | None = None, index_any: list[str] | None = None,
 ) -> StructuredQuery:
     """The read of one call. A ``rule`` filter on a connector that compiles rule
     identities becomes a ``LogFilterQuery`` (any rule identity, the Logs page's exact
@@ -756,16 +1118,53 @@ def _structured_query(
     )
     native = conn is not None and compiles_rule_identity(conn)
     rule_native = rule and args.rule is not None and native
-    if rule_native or (match is not None and native):
+    kind_native = index_any is not None and native
+    where = _WHERE.get() if getattr(args, "where", None) and native else None
+    if rule_native or (match is not None and native) or kind_native or where is not None:
         from ...connectors.elastic import LogFilterQuery
 
         extra: dict[str, Any] = {"rule_any": args.rule if rule_native else None}
+        if where is not None and where[0] is not None:
+            # Round 20 (HUNT-D27): the call's compiled ``where`` (bound values, typed by caps).
+            extra["where_clause"], extra["where_kql"] = where[0], where[1]
         if match is not None:
             extra["entity_any"] = match
             if track_total_hits is not None:
                 extra["track_total_hits"] = track_total_hits
+        if kind_native:
+            # Round 20 (LOGS SPEC 4.8): a record kind as that kind's concrete indices.
+            extra["index_any"] = list(index_any or [])
         return LogFilterQuery(**extra, **{**fields, "rule": None if rule_native else fields["rule"]})
     return StructuredQuery(**fields)
+
+
+async def kinds_for_group(ctx: ChatToolContext, conn: Any, group_by: Any, window: Window) -> Any:
+    """Round 20: the source's indices by kind when a count groups by ``record_kind`` (else
+    ``None``; an index list fetched before the window's end is read again, LOGS-D27)."""
+    if RECORD_KIND_FIELD not in (group_by or ()) or not compiles_rule_identity(conn):
+        return None
+    from ...engine.record_kind import source_kind_indices
+    from ...engine.log_rows import window_end_ms
+
+    sq = StructuredQuery(time_from=window.time_from, time_to=window.time_to)
+    return await source_kind_indices(conn, ctx.prefs, str(getattr(conn, "connector_id", "") or ""),
+                                      fresh_after_ms=window_end_ms(sq))
+
+
+async def kind_index_any(ctx: ChatToolContext, conn: Any, args: Any, window: Window) -> list[str] | None:
+    """Round 20 (LOGS SPEC 4.8): the concrete indices a record kind filter reads on a native
+    source (``None``: no filter, or a source that filters rows in Python). A source whose
+    feeds hold no such kind gets ``[]`` (matches nothing): the plan left it out before any
+    claim (:func:`plan_record_kinds`), so this is a guard."""
+    kind = getattr(args, "record_kind", None)
+    if kind is None or not compiles_rule_identity(conn):
+        return None
+    sq = StructuredQuery(time_from=window.time_from, time_to=window.time_to)
+    sid = str(getattr(conn, "connector_id", "") or "")
+    indices, answered = await kind_indices_for(conn, ctx.prefs, sid, kind, sq)
+    if answered is not None:
+        return []
+    return indices
 
 
 def _rule_rechecked(ctx: ChatToolContext, conn: Any, args: _LogFilters, events: list[Any]) -> tuple[list[Any], bool]:
@@ -840,12 +1239,18 @@ async def _rule_search(
     whole window)."""
     native = compiles_rule_identity(conn)
     entity_native = match is not None and native and not ids
-    read_size = size if (match is None or entity_native or ids) else max(size, _ENTITY_SCAN)
+    kind = getattr(args, "record_kind", None)
+    # Round 20 (LOGS SPEC 4.8): a record kind is read natively as that kind's indices; a source
+    # that cannot (a Demo simulator) keeps the kind's rows of its newest events, like an entity.
+    index_any = await kind_index_any(ctx, conn, args, window) if not ids else None
+    kind_python = kind is not None and index_any is None and not ids
+    python_scan = (match is not None and not entity_native and not ids) or kind_python
+    read_size = max(size, _ENTITY_SCAN) if python_scan else size
     track = ENTITY_TRACK_TOTAL_HITS if entity_native else None
     try:
         result = await conn.search(ctx.prefs, _structured_query(
             args, window, size=read_size, ids=ids, conn=conn, match=match if not ids else None,
-            timeout_ms=timeout_ms, track_total_hits=track))
+            timeout_ms=timeout_ms, track_total_hits=track, index_any=index_any))
     except Exception as exc:
         from ...connectors.elastic import _http_status
 
@@ -854,26 +1259,39 @@ async def _rule_search(
         logger.warning("chat log read on %s: the rule clause was refused (%s); filtering the newest "
                        "events instead", name, type(exc).__name__)
         result = await conn.search(ctx.prefs, _structured_query(
-            args, window, size=read_size, ids=ids, rule=False, conn=conn if entity_native else None,
-            match=match if entity_native else None, timeout_ms=timeout_ms, track_total_hits=track))
+            args, window, size=read_size, ids=ids, rule=False, conn=conn if (entity_native or index_any is not None)
+            else None, match=match if entity_native else None, timeout_ms=timeout_ms, track_total_hits=track,
+            index_any=index_any))
         events, _agreed = _rule_rechecked(ctx, conn, args, list(result.events))
         events, _entity_agreed = _entity_rechecked(ctx, conn, match, events)
+        events, _kind_agreed = _kind_rechecked(conn, kind, events)
         total, total_exact = reported_total(result)
         whole = total_exact and total <= len(result.events)
         return _Searched(result, events[:size], len(events), whole, recountable=False)
     events, agreed = _rule_rechecked(ctx, conn, args, list(result.events))
     events, entity_agreed = _entity_rechecked(ctx, conn, match, events)
+    events, kind_agreed = _kind_rechecked(conn, kind if not ids else None, events)
     total, total_exact = reported_total(result)
-    if match is not None and not entity_native and not ids:
+    if python_scan:
         # Matched here over the newest events of the window: exact only when that read
         # held every event the window has.
         whole = total_exact and total <= len(result.events)
         return _Searched(result, events[:size], len(events), whole, recountable=False)
-    if not agreed or not entity_agreed:
+    if not agreed or not entity_agreed or (not kind_agreed and index_any is not None):
         # The native rule match let through an event the rule identity does not carry:
         # only the rows kept are known, as a floor.
         return _Searched(result, events, len(events), False, recountable=False)
     return _Searched(result, events, total, total_exact)
+
+
+def _kind_rechecked(conn: Any, kind: str | None, events: list[Any]) -> tuple[list[Any], bool]:
+    """Round 20: ``(events of that kind, agreed)``; a Demo simulator's records are declared by
+    construction."""
+    if kind is None:
+        return events, True
+    simulated = is_simulator(conn)
+    kept = [ev for ev in events if record_kind_of(ev, simulated=simulated) == kind]
+    return kept, len(kept) == len(events)
 
 
 async def _target_read(
@@ -885,10 +1303,11 @@ async def _target_read(
     exact "Rule is" and entity filters: natively on a pull source, in Python elsewhere);
     otherwise the ordinary read. ``exact`` is False when the total is only a lower bound
     (a partial answer, a live-tail ring)."""
-    if (args.rule is not None or match is not None) and target.filtered is not None:
+    kind = getattr(args, "record_kind", None)
+    if (args.rule is not None or match is not None or kind is not None) and target.filtered is not None:
         read = await target.filtered(
             _structured_query(args, window, size=size, rule=False, timeout_ms=timeout_ms),
-            LogFilter(rule=args.rule, entity=match),
+            LogFilter(rule=args.rule, entity=match, record_kind=kind),
         )
         if read.total is None:
             return list(read.rows), None, False
@@ -904,7 +1323,20 @@ async def _target_read(
     return rows, total, True
 
 
+def _read_timeouts(ctx: ChatToolContext) -> tuple[float, float] | None:
+    """Round 20 (LOGS-D31): the investigator adapter's ``(browse, aggregate)`` seconds, when
+    its context carries them (``ChatToolContext.read_timeouts``), else ``None``."""
+    held = getattr(ctx, "read_timeouts", None)
+    if (isinstance(held, tuple) and len(held) == 2
+            and all(isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0 for v in held)):
+        return float(held[0]), float(held[1])
+    return None
+
+
 def _per_source_timeout(ctx: ChatToolContext) -> float:
+    held = _read_timeouts(ctx)
+    if held is not None:
+        return clamp_per_source_timeout(max(0.5, min(_DEFAULT_SOURCE_TIMEOUT, held[0])))
     configured = getattr(getattr(ctx.prefs, "chat_agent", None), "tool_timeout_s", None)
     tool_timeout = float(configured or _DEFAULT_TOOL_TIMEOUT_S)
     # Leave the tool's own deadline a margin so a slow source degrades to a per-source
@@ -921,7 +1353,11 @@ def _aggregate_source_timeout(ctx: ChatToolContext) -> float:
     """The per-source timeout of an AGGREGATE log read (``log_stats``, SPEC P0-4): all
     time and year-long counts take seconds per source on a real cluster, so it comes
     from the tool's long budget (``chat_agent.aggregate_tool_timeout_s``, default
-    600 s) less a margin, never from the 8 s browse timeout (and never below it)."""
+    600 s) less a margin, never from the 8 s browse timeout (and never below it). Round 20
+    (LOGS-D31): the investigator adapter's own aggregate time, when its context carries one."""
+    held = _read_timeouts(ctx)
+    if held is not None:
+        return max(_per_source_timeout(ctx), held[1])
     configured = getattr(getattr(ctx.prefs, "chat_agent", None), "aggregate_tool_timeout_s", None)
     budget = float(configured) if (isinstance(configured, (int, float)) and not isinstance(configured, bool)
                                    and configured > 0) else float(AGGREGATE_TOOL_TIMEOUT_S)
@@ -977,8 +1413,11 @@ async def exact_total(ctx: ChatToolContext, conn: Any, args: _LogFilters, window
         return None
     deadline_ms = timeout_ms if timeout_ms is not None else aggregate_timeout_ms(ctx)
     try:
+        index_any = await kind_index_any(ctx, conn, args, window)
+        if getattr(args, "record_kind", None) is not None and index_any is None:
+            return None  # a kind filtered in Python has no native count
         agg = await aggregate(ctx.prefs, _structured_query(args, window, size=0, conn=conn, match=match,
-                                                           timeout_ms=deadline_ms), (), None, 1)
+                                                           timeout_ms=deadline_ms, index_any=index_any), (), None, 1)
     except Exception as exc:  # noqa: BLE001 — the lower bound stands
         logger.info("exact count failed: %s", exc)
         return None
@@ -1030,9 +1469,12 @@ async def bounded_exact_total(ctx: ChatToolContext, conn: Any, args: _LogFilters
 
 async def _exact_source_total(
     ctx: ChatToolContext, source_id: str, args: _LogFilters, window: Window,
-    match: EntityMatch | None = None,
+    match: EntityMatch | None = None, *, record: dict[str, Any] | None = None,
 ) -> int | None:
-    """:func:`bounded_exact_total` for one fan-out source, resolved through the context."""
+    """:func:`bounded_exact_total` for one fan-out source, resolved through the context.
+    Round 20 (LOGS SPEC 4.4, S70): the recount re-enters the read's own record
+    (``read_scope(..., record=...)``), so it takes no second permit and writes no second
+    pre-send row."""
     if ctx.source_resolver is None:
         return None
     resolved = await resolve_source(ctx, source_id)
@@ -1040,13 +1482,49 @@ async def _exact_source_total(
         return None
     conn, _name, closer = resolved
     try:
-        return await bounded_exact_total(ctx, conn, args, window, match)
+        async with read_scope(getattr(conn, "connector_id", None) or source_id, record=record,
+                              metered=connector_metered(conn)):
+            return await bounded_exact_total(ctx, conn, args, window, match)
+    except (SourceBusy, AuditWriteFailed):
+        return None
     finally:
         if closer is not None:
             try:
                 await _maybe_await(closer())
             except Exception:  # noqa: BLE001
                 pass
+
+
+def connector_metered(conn: Any) -> bool:
+    """Whether an agent's read of ``conn`` takes a limiter permit (Round 20): every pull
+    connector does; a Demo simulator (a memory read) does not."""
+    from ...engine.log_rows import is_simulator
+
+    return not is_simulator(conn)
+
+
+def connector_announces(conn: Any) -> bool:
+    """Whether ``conn`` announces each send itself (``announces_sends``, LOGS-D5). A chat read of
+    a connector that does not (a third-party pull connector) is announced for once, before the
+    read (:func:`scoped_read`), so its pre-send audit row is still written before the send."""
+    return bool(getattr(conn, "announces_sends", False))
+
+
+def target_scope(window: Window | None, sink: dict[str, dict[str, Any]]):
+    """The ``fan_out`` scope of a chat read (Round 20): each target's read record and permit,
+    opened before its per-source timer starts (LOGS-D31)."""
+    def scope(target: BrowseTarget):
+        return scoped_read(target.source_id, target.source_name, window,
+                           metered=target.metered, sink=sink, announces=target.announces)
+    return scope
+
+
+def read_error_state(error: Any) -> str:
+    """A failed fan-out source's read status: ``timeout``, ``busy``, ``audit_failed`` or
+    ``error``."""
+    if error in ("timeout", "busy", "audit_failed"):
+        return str(error)
+    return "error"
 
 
 def _query_language(language: str | None) -> str:
@@ -1268,8 +1746,11 @@ def read_record(
     if query is None and isinstance(sent, dict) and sent.get("query"):
         query = text(sent.get("query"), QUERY_TEXT_CHARS) or None
         language = _query_language(sent.get("language")) if query else None
+    if isinstance(sent, dict) and sent.get("status") in REFUSED_READ_STATUSES and status in ("error", "sent"):
+        # Round 20 (LOGS SPEC 5.14): refused before any send (the limiter, the audit write).
+        status = str(sent["status"])
     answered = status in ("ok", "not_searchable")
-    return {
+    out = {
         "source_id": str(source_id) if source_id else None,
         "source_name": text(source_name or source_id or "", 120),
         "query": query,
@@ -1281,6 +1762,63 @@ def read_record(
         "time_from": text(window.time_from, 40) or None if window is not None else None,
         "time_to": text(window.time_to, 40) or None if window is not None else None,
     }
+    if isinstance(sent, dict) and sent.get("read_id"):
+        # Round 20 (LOGS-D7): the pre-send row's read id, so the end row names it too.
+        out["read_id"] = str(sent["read_id"])
+    return out
+
+
+#: Round 20 (LOGS SPEC 4.4, 4.5): read statuses of a read refused before any send.
+REFUSED_READ_STATUSES = ("busy", "audit_failed")
+#: The sentence a refused read answers with (to the model and in the run log).
+BUSY_SENTENCE = "Not read: the source is busy."
+
+
+def refusal_status(exc: BaseException) -> str | None:
+    """``busy`` (the limiter refused) or ``audit_failed`` (the pre-send row could not be
+    written), else ``None``."""
+    if isinstance(exc, SourceBusy):
+        return "busy"
+    if isinstance(exc, AuditWriteFailed):
+        return "audit_failed"
+    return None
+
+
+def refused_read_outcome(exc: BaseException, source_id: Any, source_name: Any,
+                         window: Window | None) -> ToolOutcome:
+    """The outcome of a single-source read refused before its send (Round 20): the busy or
+    audit sentence, ``skipped`` (nothing reached the source), and the read's end row."""
+    status = refusal_status(exc) or "error"
+    sentence = BUSY_SENTENCE if status == "busy" else AuditWriteFailed.sentence
+    failed = ToolOutcome.failure(sentence, status="skipped")
+    failed.reads = [read_record(source_id, source_name, None, None, False, window=window, status=status)]
+    return failed
+
+
+@contextlib.asynccontextmanager
+async def scoped_read(source_id: Any, source_name: Any, window: Window | None, *, metered: bool = True,
+                      announce_id: Any = None, sink: dict[str, dict[str, Any]] | None = None,
+                      announces: bool = True) -> AsyncIterator[dict[str, Any]]:
+    """Round 20 (LOGS SPEC 4.4, 4.5): one chat source read: its read record
+    (:func:`source_read`, begun before the send) and its read limiter permit
+    (``engine.source_read_limiter.read_scope``, taken before the read's own timer), so the
+    connector's ``announce_send`` writes the read's one pre-send row. ``announce_id`` is the id
+    the connector announces with (its ``connector_id``) when it differs from ``source_id``;
+    ``metered=False`` for a memory read (a push ring, a Demo simulator). ``sink`` collects the
+    record by source id. ``SourceBusy`` propagates (the record reads ``busy``).
+
+    ``announces=False`` (a connector or target that does not announce its sends, LOGS-D5): the
+    read is announced here once, after the permit and before the read, so the pre-send row is
+    written before the send all the same (it names no query: the connector never said it), as
+    v1's ``run_v1_es_query`` does for such a source. ``AuditWriteFailed`` propagates."""
+    sid = str(announce_id or source_id or "")
+    with source_read(source_id, source_name, window) as record:
+        if sink is not None:
+            sink[str(source_id)] = record
+        async with read_scope(sid, record=record, metered=metered):
+            if not announces:
+                await announce_send(None, "other", source_id=sid, metered=metered)
+            yield record
 
 
 @contextlib.contextmanager
@@ -1297,6 +1835,8 @@ def source_read(source_id: Any, source_name: Any, window: Window | None) -> Iter
         journal.append(record)
     with watch_sent_query(record):
         yield record
+    if record.get("status") in REFUSED_READ_STATUSES:
+        return
     # The block ended without an error: the source answered (a read that raised, or that
     # the lookup's own time cancelled, stays ``sent``).
     record["status"] = "ok"
@@ -1310,9 +1850,11 @@ def mark_widened(reads: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return reads
 
 
-def query_artifact(aid: str, read: dict[str, Any], rendering: Any, window: Window) -> Artifact:
+def query_artifact(aid: str, read: dict[str, Any], rendering: Any, window: Window, *,
+                   record_kind: str | None = None) -> Artifact:
     """One source's query block: the KQL rendering, its native Query DSL body and the
-    source that ran it (analyst only; the model sees the artifact's id)."""
+    source that ran it (analyst only; the model sees the artifact's id). Round 20: a read
+    filtered by kind names it (its KQL shows the ``_index`` clause)."""
     data: dict[str, Any] = {
         "language": _query_language(getattr(rendering, "language", None)),
         "query": text(getattr(rendering, "query", None), QUERY_TEXT_CHARS) or "*",
@@ -1325,6 +1867,8 @@ def query_artifact(aid: str, read: dict[str, Any], rendering: Any, window: Windo
     sid = read.get("source_id")
     if isinstance(sid, str) and _SOURCE_ID_RE.match(sid):
         data["source_id"] = sid
+    if record_kind in RECORD_KIND_WORDS:
+        data["record_kind"] = record_kind
     return Artifact(id=aid, kind="query", title="Query", title_trusted=True, data=data,
                     provenance="source", untrusted_labels=True, window=window.label)
 
@@ -1343,8 +1887,10 @@ def shows_query(rendering: Any, match: EntityMatch | None) -> bool:
 
 def event_columns(*, multi: bool, entity: bool) -> list[dict[str, Any]]:
     """The matching-events table (Round 18, LOGQ SPEC §5): at most 12 columns, so a
-    fan-out entity table leaves Severity out (``log_stats`` breaks severity down)."""
-    columns = [column("ts", "Time", "time")]
+    fan-out entity table leaves Severity out (``log_stats`` breaks severity down). Round 20
+    (LOGS SPEC 4.8) adds Kind after Time; a fan-out or an entity table then leaves Outcome
+    out."""
+    columns = [column("ts", "Time", "time"), column("record_kind", "Kind")]
     if multi:
         columns.append(column("source", "Source", untrusted=True))
     if entity:
@@ -1359,11 +1905,12 @@ def event_columns(*, multi: bool, entity: bool) -> list[dict[str, Any]]:
     ]
     if not (multi and entity):
         columns.append(column("severity", "Severity", "number", align="right"))
-    columns += [
-        column("action", "Action", untrusted=True),
-        column("outcome", "Outcome", untrusted=True),
-        column("message", "Message", untrusted=True),
-    ]
+    columns.append(column("action", "Action", untrusted=True))
+    if not (multi or entity):
+        # Round 20: with the Kind column, a fan-out or an entity table leaves Outcome out to
+        # stay at 12 columns (``log_stats`` groups by outcome).
+        columns.append(column("outcome", "Outcome", untrusted=True))
+    columns.append(column("message", "Message", untrusted=True))
     return columns
 
 
@@ -1439,13 +1986,14 @@ class SearchLogsTool(ChatTool):
     data_source: ClassVar[str] = "Connected log sources"
     signature: ClassVar[str] = (
         "search_logs(entity?, entity_kind?, entity_role?=any|source|destination, ip?, user?, host?, rule?, "
-        "severity_gte?, contains?, ids?, window? or time_from?/time_to? (default 24 hours; 7 days with entity), "
+        "severity_gte?, contains?, record_kind?=alert|event|undeclared, where? (filter grammar, one source), ids?, "
+        "window? or time_from?/time_to? (default 24 hours; 7 days with entity), "
         "source_id?, all_sources?, size?=50 (<=200)) -- matching log events: the count, top values and up to 5 "
         "sample rows (the analyst sees the full table)"
     )
     display_keys: ClassVar[tuple[str, ...]] = (
         "entity", "entity_kind", "entity_role", "ip", "user", "host", "rule", "severity_gte", "contains",
-        "window", "time_from", "time_to", "source_id", "all_sources", "size",
+        "record_kind", "window", "time_from", "time_to", "source_id", "all_sources", "size",
     )
 
     def display_params(self, inp: dict[str, Any]) -> dict[str, Any]:
@@ -1467,12 +2015,19 @@ class SearchLogsTool(ChatTool):
         plan = await plan_sources(ctx, args.source_id, args.all_sources)
         if isinstance(plan, ToolOutcome):
             return plan
-        reads = 1 if plan.mode == "single" else len(plan.targets)
         try:
+            answered = await plan_record_kinds(ctx, plan, args.record_kind, window)
+            if answered is not None:
+                return answered
+            where = await compile_where(ctx, args, plan, window)
+            if isinstance(where, str):
+                return ToolOutcome.failure(where)
+            reads = 1 if plan.mode == "single" else len(plan.targets)
             refused = claim_log_reads(reads)
             if refused is not None:
                 return refused
-            outcome = await self._read(ctx, args, window, plan, match)
+            with where_scope(where):
+                outcome = await self._read(ctx, args, window, plan, match)
             if (outcome.ok and may_widen(window, match) and not args.ids
                     and outcome.observation.get("total") == 0
                     and not outcome.observation.get("total_is_lower_bound")):
@@ -1498,7 +2053,11 @@ class SearchLogsTool(ChatTool):
         wide = resolve_window(ctx, window=ENTITY_WIDE_WINDOW)
         if isinstance(wide, str):
             return outcome
-        widened = await self._read(ctx, args, wide, plan, match)
+        where = await compile_where(ctx, args, plan, wide)
+        if isinstance(where, str):
+            return outcome
+        with where_scope(where):
+            widened = await self._read(ctx, args, wide, plan, match)
         if not widened.ok:
             # The wider read failed: the narrow answer stands, and both reads are audited.
             outcome.reads = list(outcome.reads) + mark_widened(list(widened.reads))
@@ -1513,30 +2072,38 @@ class SearchLogsTool(ChatTool):
         conn = plan.connector
         source_id = plan.source_id or getattr(conn, "connector_id", None)
         recount_note: str | None = None
-        with source_read(source_id, plan.name, window) as sent:
-            try:
-                searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
-                                              name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
-            except Exception as exc:  # noqa: BLE001 -- engine template only (§5.2)
-                logger.warning("search_logs failed on %s: %s", plan.name, exc)
-                failed = ToolOutcome.failure("The log source did not answer the search")
-                failed.reads = [read_record(source_id, plan.name, None, None, False, window=window,
-                                            status="error", sent=sent)]
-                return failed
-            total, total_exact = searched.total, searched.total_exact
-            if not total_exact and not args.ids and searched.recountable:
-                counted = await bounded_exact_total(ctx, conn, args, window, match)
-                if counted is not None:
-                    total, total_exact = counted, True
-                elif callable(getattr(conn, "aggregate", None)):
-                    recount_note = RECOUNT_UNFINISHED
+        try:
+            async with scoped_read(source_id, plan.name, window, metered=connector_metered(conn),
+                                   announce_id=getattr(conn, "connector_id", None) or source_id,
+                                   announces=connector_announces(conn)) as sent:
+                try:
+                    searched = await _rule_search(ctx, conn, args, window, size=args.size, ids=args.ids,
+                                                  name=plan.name, match=match, timeout_ms=search_timeout_ms(ctx))
+                except (SourceBusy, AuditWriteFailed):
+                    raise
+                except Exception as exc:  # noqa: BLE001 -- engine template only (§5.2)
+                    logger.warning("search_logs failed on %s: %s", plan.name, exc)
+                    failed = ToolOutcome.failure("The log source did not answer the search")
+                    failed.reads = [read_record(source_id, plan.name, None, None, False, window=window,
+                                                status="error", sent=sent)]
+                    return failed
+                total, total_exact = searched.total, searched.total_exact
+                if not total_exact and not args.ids and searched.recountable:
+                    counted = await bounded_exact_total(ctx, conn, args, window, match)
+                    if counted is not None:
+                        total, total_exact = counted, True
+                    elif callable(getattr(conn, "aggregate", None)):
+                        recount_note = RECOUNT_UNFINISHED
+        except (SourceBusy, AuditWriteFailed) as exc:
+            return refused_read_outcome(exc, source_id, plan.name, window)
         result = searched.result
         prefs = _effective(conn, ctx.prefs)
         fields = _entity_fields_of(conn, prefs, match) if match is not None else None
         overlay_of = getattr(conn, "aggregate_overlay", None)
         overlay = overlay_of() if callable(overlay_of) else None
         rows = [event_row(ev, plan.name, match=match, fields=fields, source_id=source_id, overlay=overlay,
-                          message_field=getattr(prefs, "message_field", None)) for ev in searched.events]
+                          message_field=getattr(prefs, "message_field", None), simulated=is_simulator(conn))
+                for ev in searched.events]
         rendering = result.rendering
         status = [{
             "name": plan.name, "status": "ok", "mode": "search", "returned": len(rows),
@@ -1583,10 +2150,9 @@ class SearchLogsTool(ChatTool):
 
         def wrap(target: BrowseTarget) -> BrowseTarget:
             async def read(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
-                # Begun before the send, so a source that never answers is audited too.
-                with source_read(target.source_id, target.source_name, window) as record:
-                    sent[str(target.source_id)] = record
-                    return await read_target(sq)
+                # Round 20: the read record and the permit are opened by ``scope`` (below),
+                # around this read's own timer.
+                return await read_target(sq)
 
             async def read_target(sq: StructuredQuery) -> tuple[list[dict[str, Any]], int | None]:
                 if args.ids:
@@ -1609,7 +2175,8 @@ class SearchLogsTool(ChatTool):
                     lower.add(target.source_id)
                 totals[target.source_id] = total
                 return rows, total
-            return BrowseTarget(target.source_id, target.source_name, target.mode, read)
+            return BrowseTarget(target.source_id, target.source_name, target.mode, read,
+                                announces=target.announces, simulated=target.simulated)
 
         sq = _structured_query(args, window, size=args.size, ids=args.ids, timeout_ms=timeout_ms)
         try:
@@ -1617,6 +2184,7 @@ class SearchLogsTool(ChatTool):
                 env = await fan_out(
                     [wrap(t) for t in plan.targets], sq,
                     per_source_timeout=_per_source_timeout(ctx), raw_errors=False,
+                    scope=target_scope(window, sent),
                 )
         except Exception as exc:  # noqa: BLE001
             logger.warning("search_logs fan-out failed: %s", exc)
@@ -1635,7 +2203,7 @@ class SearchLogsTool(ChatTool):
             if s.get("ok") and s.get("mode") == "search" and totals.get(s["source_id"]) == ES_TOTAL_CAP
         ]
         recounts = dict(zip(capped, await asyncio.gather(
-            *(_exact_source_total(ctx, sid, args, window, entity) for sid in capped)
+            *(_exact_source_total(ctx, sid, args, window, entity, record=sent.get(str(sid))) for sid in capped)
         ))) if capped else {}
         if ctx.source_resolver is not None and any(recounts.get(sid) is None for sid in capped):
             plan.notes.append(RECOUNT_UNFINISHED)
@@ -1673,7 +2241,7 @@ class SearchLogsTool(ChatTool):
             elif s.get("ok"):
                 state = "ok"
             else:
-                state = "timeout" if s.get("error") == "timeout" else "error"
+                state = read_error_state(s.get("error"))
             entry = {
                 "name": s.get("source_name"),
                 "status": state,
@@ -1685,6 +2253,8 @@ class SearchLogsTool(ChatTool):
             }
             if s.get("unsearchable"):
                 entry["reason"] = s["unsearchable"]
+            elif state in REFUSED_READ_STATUSES:
+                entry["reason"] = BUSY_SENTENCE if state == "busy" else AuditWriteFailed.sentence
             status.append(entry)
             # Every source the call sent a read to is audited, answered or not (#2).
             read = read_record(s.get("source_id"), s.get("source_name"), rendering,
@@ -1783,6 +2353,7 @@ class SearchLogsTool(ChatTool):
             ]
         else:
             observation["source"] = plan.name
+        add_record_kinds(observation, rows, args, total=total, total_known=total_known, plan=plan)
         if free_text:
             observation["free_text"] = free_text
         if plan.notes:
@@ -1792,18 +2363,20 @@ class SearchLogsTool(ChatTool):
 
         columns = event_columns(multi=multi, entity=match is not None)
         keys = [c["key"] for c in columns]
-        table_data: dict[str, Any] = {"columns": columns, "rows": [[_cell(r.get(k)) for k in keys] for r in rows]}
+        table_data: dict[str, Any] = {"columns": columns, "rows": [[table_cell(r, k) for k in keys] for r in rows]}
         if any(ref is not None for ref in event_refs):
             table_data["event_refs"] = event_refs
+        noun = observation_noun(observation, args.record_kind)
         artifacts = [Artifact(
-            id="a1", kind="table", title="Matching events", title_trusted=True,
+            id="a1", kind="table", title=f"Matching {noun}", title_trusted=True,
             data=table_data,
             provenance="source", untrusted_labels=True, basis=basis,
             total=total if total_known else None, truncated=not complete, window=window.label,
         )]
         for read, rendering in renderings or []:
             if shows_query(rendering, match):
-                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, rendering, window))
+                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, rendering, window,
+                                                record_kind=args.record_kind))
         if not renderings and query and match is None:
             artifacts.append(Artifact(
                 id=f"a{len(artifacts) + 1}", kind="query", title="Query", title_trusted=True,
@@ -1818,10 +2391,10 @@ class SearchLogsTool(ChatTool):
             counts = Counter(_bucket_key(t, interval, window.tz) for t in observed)
             if len(axis) >= 2:
                 artifacts.append(Artifact(
-                    id=f"a{len(artifacts) + 1}", kind="series", title="Events over time",
+                    id=f"a{len(artifacts) + 1}", kind="series", title=f"{noun.capitalize()} over time",
                     title_trusted=True,
                     data={"x": axis, "unit": "count", "bucket": interval,
-                          "series": [{"key": "events", "label": "Events",
+                          "series": [{"key": "events", "label": noun.capitalize(),
                                       "values": [counts.get(t, 0) for t in axis]}],
                           "last_in_progress": window.time_to == "now",
                           **_calendar_axis_data(axis, interval, window)},
@@ -1832,9 +2405,9 @@ class SearchLogsTool(ChatTool):
             where = f"across {len(answered)} of {len(status)} sources"
         else:
             where = "in 1 source"
-        count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         subject = f" {ENTITY_WORDS[match.kind]}" if match is not None else ""
-        summary = f"{count_text} events matched{subject} {where}"
+        # Round 20 (CHATUI review X6): the noun of what was counted ("records" when the kinds mix).
+        summary = f"{count_phrase(total, noun, exact=total_known)} matched{subject} {where}"
         summary += f" ({window.label})"
         if not complete:
             summary += f"; showing the newest {fmt_int(returned)}"
@@ -1967,6 +2540,7 @@ def _fold_rows(rows: list[dict[str, Any]], scale_max: float, source: str, width:
 
 async def _fold_composite(
     conn: Any, prefs: Any, query: StructuredQuery, scale_max: float, source: str, width: tuple[str, int] | None,
+    *, rule_alias: str | None = None,
 ) -> _SeverityFold | None:
     """An EXACT fold through the connector's composite aggregation (severity then rule,
     every combination paged), and the trend through a second one (severity per time
@@ -1977,7 +2551,7 @@ async def _fold_composite(
     if not callable(composite):
         return None
     try:
-        result = await composite(prefs, query, ["severity", "rule"])
+        result = await composite(prefs, query, ["severity", rule_alias or "rule"])
     except Exception as exc:  # noqa: BLE001 -- the stated sample stands in
         logger.info("severity composite on %s failed: %s", source, exc)
         return None
@@ -2032,7 +2606,30 @@ async def _composite_trend(
 
 async def call_aggregate(
     conn: Any, prefs: Any, query: StructuredQuery, group_by: list[str], interval: str | None, top_n: int,
-    tz: str,
+    tz: str, *, record_kind_indices: Any = None, rule_alias: str | None = None,
+) -> tuple[Any, bool]:
+    """:func:`_call_aggregate`, with ``rule_alias`` (:func:`module_rule_alias`) counting the
+    ``rule`` group by that field and reporting it under ``rule`` again."""
+    if not rule_alias or "rule" not in group_by or rule_alias in group_by:
+        return await _call_aggregate(conn, prefs, query, group_by, interval, top_n, tz,
+                                     record_kind_indices=record_kind_indices)
+    aliased = [rule_alias if g == "rule" else g for g in group_by]
+    agg, bucketed = await _call_aggregate(conn, prefs, query, aliased, interval, top_n, tz,
+                                          record_kind_indices=record_kind_indices)
+    if agg is not None:
+        for name in ("groups", "other", "distinct", "unavailable"):
+            values = getattr(agg, name, None)
+            if isinstance(values, dict) and rule_alias in values:
+                values["rule"] = values.pop(rule_alias)
+        overlapping = getattr(agg, "overlapping", None)
+        if isinstance(overlapping, list):
+            agg.overlapping = ["rule" if g == rule_alias else g for g in overlapping]
+    return agg, bucketed
+
+
+async def _call_aggregate(
+    conn: Any, prefs: Any, query: StructuredQuery, group_by: list[str], interval: str | None, top_n: int,
+    tz: str, *, record_kind_indices: Any = None,
 ) -> tuple[Any, bool]:
     """``conn.aggregate`` with the operator timezone when the connector takes one (the
     bundled Elastic/OpenSearch/Wazuh connectors bucket CALENDAR periods in it). A
@@ -2046,12 +2643,57 @@ async def call_aggregate(
         parameters = {}
     takes_zone = "time_zone" in parameters
     # Round 18: an entity count also asks for the first and last matching event.
-    extra = {"bounds": True} if "bounds" in parameters and getattr(query, "entity_any", None) is not None else {}
+    extra: dict[str, Any] = (
+        {"bounds": True} if "bounds" in parameters and getattr(query, "entity_any", None) is not None else {})
+    if RECORD_KIND_FIELD in group_by:
+        # Round 20 (LOGS SPEC 4.8): the record kind split needs the source's indices by kind.
+        if "record_kind_indices" in parameters:
+            extra["record_kind_indices"] = record_kind_indices
+        else:
+            group_by = [g for g in group_by if g != RECORD_KIND_FIELD]
     if takes_zone:
         return await aggregate(prefs, query, group_by, interval, top_n, time_zone=tz, **extra), True
     if calendar_unit(interval, tz) is not None:
         return await aggregate(prefs, query, group_by, None, top_n), False
     return await aggregate(prefs, query, group_by, interval, top_n), True
+
+
+def stats_record_kinds(stats: Any, args: Any) -> dict[str, Any]:
+    """Round 20 (LOGS SPEC 4.8): one source's ``record_kinds`` in a count: exact from the
+    ``record_kind`` group (or the kind filter with an exact total), else over the rows read."""
+    if getattr(stats, "status", "ok") != "ok":
+        return {}
+    kind = getattr(args, "record_kind", None)
+    group = (getattr(stats, "groups", None) or {}).get(RECORD_KIND_FIELD)
+    if group:
+        exact = bool(getattr(stats, "exact", False))
+        return {"record_kinds": {k: int(group.get(k, 0)) for k in RECORD_KIND_WORDS if group.get(k)},
+                "record_kinds_basis": "exact" if exact else "rows"}
+    if kind is not None and getattr(stats, "total", None) is not None:
+        exact = bool(getattr(stats, "exact", False)) and bool(getattr(stats, "total_exact", True))
+        return {"record_kinds": {kind: int(stats.total)}, "record_kinds_basis": "exact" if exact else "rows"}
+    return {}
+
+
+def stats_kind_totals(observation: dict[str, Any], answered: list[Any], args: Any) -> None:
+    """The call's ``record_kinds`` (summed over the sources that report them) and its sentence."""
+    total: Counter[str] = Counter()
+    exact = True
+    reported = False
+    for stats in answered:
+        entry = stats_record_kinds(stats, args)
+        if not entry:
+            continue
+        reported = True
+        total.update(entry["record_kinds"])
+        exact = exact and entry["record_kinds_basis"] == "exact"
+    if getattr(args, "record_kind", None) is not None:
+        observation["record_kind"] = args.record_kind
+    if not reported:
+        return
+    observation["record_kinds"] = {k: total[k] for k in RECORD_KIND_WORDS if total.get(k)}
+    observation["record_kinds_basis"] = "exact" if exact else "rows"
+    observation["record_kinds_sentence"] = kinds_sentence(observation["record_kinds"])
 
 
 def _stats_from_aggregate(name: str, agg: Any, group_by: list[str]) -> _SourceStats:
@@ -2126,8 +2768,9 @@ def _named_source(plan: _Plan, ctx: ChatToolContext) -> str | None:
 
 class LogStatsTool(ChatTool):
     name: ClassVar[str] = "log_stats"
-    label: ClassVar[str] = "Counted log events"
-    running_label: ClassVar[str] = "Counting log events"
+    # Round 20 (CHATUI review X6): a count may span alerts and event logs, so it counts records.
+    label: ClassVar[str] = "Counted log records"
+    running_label: ClassVar[str] = "Counting log records"
     scope: ClassVar[str] = "logs"
     requires: ClassVar[tuple[tuple[str, str], ...]] = (("sources", "read"),)
     data_source: ClassVar[str] = "Connected log sources"
@@ -2138,15 +2781,17 @@ class LogStatsTool(ChatTool):
     signature: ClassVar[str] = (
         "log_stats(group_by?=[rule] (<=3 of ip|user|host|rule|rule_name|severity|action|dest_ip|src_ip_any|"
         "dest_port|domain|dns|url_path|process|parent_process|hash|outcome|category|country|user_agent|"
-        "matched_as), top_n?=10 (<=50), interval?=auto|5m|15m|1h|6h|1d|1w|1M|1q|1y, window? or "
+        "matched_as|record_kind), top_n?=10 (<=50), interval?=auto|5m|15m|1h|6h|1d|1w|1M|1q|1y, window? or "
         "time_from?/time_to? (default 24 hours; 7 days with entity), compare?, entity?, entity_kind?, "
-        "entity_role?, ip?, user?, host?, rule?, severity_gte?, contains?, source_id?, all_sources?, "
+        "entity_role?, ip?, user?, host?, rule?, severity_gte?, contains?, record_kind?=alert|event|undeclared, "
+        "where? (filter grammar, one source), source_id?, all_sources?, "
         "include_heatmap?) -- event counts, top values and events over time; exact where the source can "
         "count, else the newest 200 per source"
     )
     display_keys: ClassVar[tuple[str, ...]] = (
         "group_by", "top_n", "interval", "entity", "entity_kind", "entity_role", "ip", "user", "host", "rule",
-        "severity_gte", "contains", "window", "time_from", "time_to", "compare", "source_id", "all_sources",
+        "severity_gte", "contains", "record_kind", "window", "time_from", "time_to", "compare", "source_id",
+        "all_sources",
     )
 
     def display_params(self, inp: dict[str, Any]) -> dict[str, Any]:
@@ -2182,7 +2827,14 @@ class LogStatsTool(ChatTool):
             return plan
         group_by = list(args.group_by)
         try:
-            outcome = await self._count(ctx, args, window, interval, periods, plan, group_by, match)
+            answered = await plan_record_kinds(ctx, plan, args.record_kind, window)
+            if answered is not None:
+                return answered
+            where = await compile_where(ctx, args, plan, window)
+            if isinstance(where, str):
+                return ToolOutcome.failure(where)
+            with where_scope(where):
+                outcome = await self._count(ctx, args, window, interval, periods, plan, group_by, match)
             if (outcome.ok and may_widen(window, match) and len(periods) <= 1
                     and outcome.observation.get("total") == 0
                     and not outcome.observation.get("total_is_lower_bound")):
@@ -2196,8 +2848,9 @@ class LogStatsTool(ChatTool):
                     wide, wide_interval = aligned_log_window(wide, args.interval)
                     wide_periods = resolve_periods(ctx, wide, None)
                     if not isinstance(wide_periods, str):
-                        widened = await self._count(ctx, args, wide, wide_interval, wide_periods, plan, group_by,
-                                                    match, claimed=True)
+                        with where_scope(where):
+                            widened = await self._count(ctx, args, wide, wide_interval, wide_periods, plan,
+                                                        group_by, match, claimed=True)
                         if widened.ok:
                             widened.observation["widened"] = widened_note(window, wide)
                             widened.summary += "; widened from the last 7 days"
@@ -2235,7 +2888,11 @@ class LogStatsTool(ChatTool):
             compared = [per_source if p.window is window else by_window[id(p.window)] for p in periods]
         outcome = self._outcome(ctx, args, window, plan, per_source, group_by, interval, match=match)
         if outcome.ok and compared:
-            _add_log_comparison(outcome, window, periods, compared, group_by)
+            # Round 20 (CHATUI review X6): every period counts the same filter, so a kind filter
+            # names the noun of each; without one the periods' kinds are not known (an earlier
+            # period may hold another kind), so they compare records.
+            _add_log_comparison(outcome, window, periods, compared, group_by,
+                                noun=records_noun(args.record_kind))
         if others:
             for other_window, per in zip(others, reads[1:]):
                 outcome.reads.extend(_stats_reads(per, other_window))
@@ -2254,14 +2911,24 @@ class LogStatsTool(ChatTool):
         group_by: list[str], interval: str, *, severity: bool = False, match: EntityMatch | None = None,
     ) -> _SourceStats:
         source_id = plan.source_id or getattr(plan.connector, "connector_id", None)
-        with source_read(source_id, plan.name, window) as sent:
-            try:
-                stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by,
-                                                   interval, scale_max=source_scale_max(ctx.prefs, source_id),
-                                                   severity=severity, match=match)
-            except Exception as exc:  # noqa: BLE001 (stated as a failed source, and audited)
-                logger.warning("log_stats read failed on %s: %s", plan.name, exc)
-                stats = _SourceStats(name=plan.name, status="error")
+        sink: dict[str, dict[str, Any]] = {}
+        try:
+            async with scoped_read(source_id, plan.name, window, metered=connector_metered(plan.connector),
+                                   announce_id=getattr(plan.connector, "connector_id", None) or source_id,
+                                   sink=sink, announces=connector_announces(plan.connector)):
+                try:
+                    stats = await self._read_connector(ctx, plan.connector, plan.name, args, window, group_by,
+                                                       interval, scale_max=source_scale_max(ctx.prefs, source_id),
+                                                       severity=severity, match=match)
+                except (SourceBusy, AuditWriteFailed):
+                    raise
+                except Exception as exc:  # noqa: BLE001 (stated as a failed source, and audited)
+                    logger.warning("log_stats read failed on %s: %s", plan.name, exc)
+                    stats = _SourceStats(name=plan.name, status="error")
+        except (SourceBusy, AuditWriteFailed) as exc:
+            stats = _SourceStats(name=plan.name, status=refusal_status(exc) or "error")
+            stats.reason = BUSY_SENTENCE if stats.status == "busy" else AuditWriteFailed.sentence
+        sent = sink.get(str(source_id))
         stats.source_id = plan.source_id or (str(source_id) if source_id else None)
         stats.sent = sent
         _mark_unsearchable(stats, match)
@@ -2274,13 +2941,19 @@ class LogStatsTool(ChatTool):
     ) -> _SourceStats:
         width = trend_width(window) if severity else None
         native = match is None or compiles_rule_identity(conn)
-        if callable(getattr(conn, "aggregate", None)) and native:
+        kind_python = args.record_kind is not None and not compiles_rule_identity(conn)
+        if callable(getattr(conn, "aggregate", None)) and native and not kind_python:
+            index_any = await kind_index_any(ctx, conn, args, window)
             query = _structured_query(args, window, size=0, conn=conn, match=match,
-                                      timeout_ms=aggregate_timeout_ms(ctx))
+                                      timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
             try:
+                alias = module_rule_alias(conn, ctx.prefs, args.record_kind)
                 agg, bucketed = await call_aggregate(
                     conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
+                    record_kind_indices=await kinds_for_group(ctx, conn, group_by, window), rule_alias=alias,
                 )
+            except (SourceBusy, AuditWriteFailed):
+                raise
             except Exception as exc:  # noqa: BLE001 — degrade to the sample path
                 logger.info("aggregate on %s failed: %s", name, exc)
                 agg, bucketed = None, False
@@ -2290,7 +2963,8 @@ class LogStatsTool(ChatTool):
                 stats.scale_max = scale_max
                 stats.entity_native = match is not None
                 if severity:
-                    stats.severity = await _fold_composite(conn, ctx.prefs, query, scale_max, name, width)
+                    stats.severity = await _fold_composite(conn, ctx.prefs, query, scale_max, name, width,
+                                                           rule_alias=alias)
                     if stats.severity is None:
                         stats.severity = await self._sampled_fold(ctx, conn, name, args, window, scale_max, width,
                                                                   match=match)
@@ -2298,13 +2972,16 @@ class LogStatsTool(ChatTool):
         try:
             searched = await _rule_search(ctx, conn, args, window, size=_STATS_SAMPLE, name=name, match=match,
                                           timeout_ms=search_timeout_ms(ctx))
+        except (SourceBusy, AuditWriteFailed):
+            raise
         except Exception as exc:  # noqa: BLE001 -- engine template only
             logger.warning("log_stats sample search failed on %s: %s", name, exc)
             return _SourceStats(name=name, status="error")
         prefs = _effective(conn, ctx.prefs)
         fields = _entity_fields_of(conn, prefs, match) if match is not None else None
         overlay_of = getattr(conn, "aggregate_overlay", None)
-        rows = [event_row(ev, name, match=match, fields=fields, overlay=overlay_of() if callable(overlay_of) else None)
+        rows = [event_row(ev, name, match=match, fields=fields, overlay=overlay_of() if callable(overlay_of) else None,
+                          simulated=is_simulator(conn))
                 for ev in searched.events]
         stats = _stats_from_rows(name, rows, searched.total, group_by, interval, top_n=args.top_n,
                                  total_exact=searched.total_exact, tz=window.tz)
@@ -2329,7 +3006,7 @@ class LogStatsTool(ChatTool):
         except Exception as exc:  # noqa: BLE001 -- no breakdown for this source
             logger.info("severity sample on %s failed: %s", name, exc)
             return None
-        rows = [event_row(ev, name) for ev in searched.events]
+        rows = [event_row(ev, name, simulated=is_simulator(conn)) for ev in searched.events]
         whole = searched.total_exact and len(rows) >= searched.total
         return _fold_rows(rows, scale_max, name, width, exact=whole)
 
@@ -2349,18 +3026,25 @@ class LogStatsTool(ChatTool):
                     agg, bucketed = None, False
                     fold: _SeverityFold | None = None
                     try:
-                        if callable(getattr(conn, "aggregate", None)) and (match is None
-                                                                          or compiles_rule_identity(conn)):
+                        if callable(getattr(conn, "aggregate", None)) and (
+                                (match is None and args.record_kind is None) or compiles_rule_identity(conn)):
+                            index_any = await kind_index_any(ctx, conn, args, window)
                             query = _structured_query(args, window, size=0, conn=conn, match=match,
-                                                      timeout_ms=aggregate_timeout_ms(ctx))
+                                                      timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
+                            alias = module_rule_alias(conn, ctx.prefs, args.record_kind)
                             agg, bucketed = await call_aggregate(
                                 conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
+                                record_kind_indices=await kinds_for_group(ctx, conn, group_by, window),
+                                rule_alias=alias,
                             )
                             if agg is not None and severity:
-                                fold = await _fold_composite(conn, ctx.prefs, query, scale, target.source_name, width)
+                                fold = await _fold_composite(conn, ctx.prefs, query, scale, target.source_name, width,
+                                                             rule_alias=alias)
                                 if fold is None:
                                     fold = await self._sampled_fold(ctx, conn, target.source_name, args, window,
                                                                     scale, width, match=match)
+                    except (SourceBusy, AuditWriteFailed):
+                        raise
                     except Exception:  # noqa: BLE001 — degrade to the sample read
                         agg = None
                     finally:
@@ -2396,14 +3080,20 @@ class LogStatsTool(ChatTool):
         sent: dict[str, dict[str, Any]] = {}
 
         async def started(target: BrowseTarget) -> _SourceStats:
-            # Begun before the send, so a source that never answers is audited too.
-            with source_read(target.source_id, target.source_name, window) as record:
-                sent[str(target.source_id)] = record
-                return await one(target)
+            # Begun before the send, so a source that never answers is audited too; the read
+            # record and its permit (Round 20) are opened before the source's own timer.
+            async with scoped_read(target.source_id, target.source_name, window, metered=target.metered,
+                                   sink=sent, announces=target.announces):
+                return await asyncio.wait_for(one(target), timeout=timeout)
 
         async def guarded(target: BrowseTarget) -> _SourceStats:
             try:
-                return await asyncio.wait_for(started(target), timeout=timeout)
+                return await started(target)
+            except (SourceBusy, AuditWriteFailed) as exc:
+                refused = _SourceStats(name=target.source_name, status=refusal_status(exc) or "error",
+                                       mode=target.mode, source_id=target.source_id)
+                refused.reason = BUSY_SENTENCE if refused.status == "busy" else AuditWriteFailed.sentence
+                return refused
             except asyncio.TimeoutError:
                 return _SourceStats(name=target.source_name, status="timeout", mode=target.mode,
                                     source_id=target.source_id)
@@ -2508,7 +3198,13 @@ class LogStatsTool(ChatTool):
         series_values = [int(over_time.get(t, 0)) for t in axis]
         labels = bucket_labels(axis, interval, window.tz)
         named = _named_source(plan, ctx)
-        breakdown = (_severity_breakdown(answered, window, named, args, all_sources=plan.mode == "fanout" and not named)
+        # Round 20 (CHATUI review X6): the noun of what was counted ("records" when the kinds mix
+        # or are not known), for every title, label, series, KPI and step summary of this count.
+        counted: dict[str, Any] = {"total": total, "total_is_lower_bound": not total_known}
+        stats_kind_totals(counted, answered, args)
+        noun = observation_noun(counted, args.record_kind)
+        breakdown = (_severity_breakdown(answered, window, named, args, all_sources=plan.mode == "fanout" and not named,
+                                         noun=noun, kind_skipped=plan.kind_skipped)
                      if "severity" in group_by else None)
         observation: dict[str, Any] = {
             "window": window.label,
@@ -2544,7 +3240,7 @@ class LogStatsTool(ChatTool):
         if not_available:
             observation["not_available"] = not_available
         if MATCHED_AS_FIELD in group_by_shown:
-            observation["matched_as_note"] = ("one event can hold the value in more than one role, so the "
+            observation["matched_as_note"] = ("one record can hold the value in more than one role, so the "
                                               "matched-as counts overlap and do not add up to the total")
         if match is not None:
             observation["entity"] = entity_observation(match)
@@ -2564,11 +3260,14 @@ class LogStatsTool(ChatTool):
                  "total": s.total if s.status == "ok" else None,
                  "total_is_lower_bound": s.status == "ok" and s.total is not None and not s.total_exact,
                  "sampled": s.sampled if not s.exact else None,
-                 **({"reason": s.reason} if s.reason else {})}
+                 **({"reason": s.reason} if s.reason else {}),
+                 **stats_record_kinds(s, args)}
                 for s in per_source
             ]
+            observation["sources"].extend(dict(e) for e in plan.kind_skipped)
         else:
             observation["source"] = plan.name
+        stats_kind_totals(observation, answered, args)
         if plan.notes:
             observation["notes"] = list(plan.notes)
 
@@ -2578,12 +3277,15 @@ class LogStatsTool(ChatTool):
             if f == "severity" and breakdown is not None:
                 # Named levels in fixed order with their rules (Round 14 SPEC §4.7.2).
                 artifacts.append(Artifact(
-                    id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[f], title_trusted=True,
+                    id=f"a{len(artifacts) + 1}", kind="categories", title=group_title(f, noun), title_trusted=True,
                     data=breakdown["data"], provenance="source", untrusted_labels=True,
                     basis=breakdown["basis"], window=window.label,
                 ))
                 continue
             pairs = top[f]
+            if f == RECORD_KIND_FIELD:
+                # Round 20 (CHATUI request 4): the kinds in their fixed order with their words.
+                pairs = record_kind_pairs(pairs)
             data: dict[str, Any] = {
                 "labels": [visible_text(k, 200) or EMPTY_VALUE_LABEL for k, _v in pairs],
                 "values": [v for _k, v in pairs],
@@ -2607,9 +3309,13 @@ class LogStatsTool(ChatTool):
                 data["labels"] = [LABEL_WORDS.get(k, k) for k, _v in pairs]
                 data["overlapping"] = True
                 data["other"] = 0
+            if f == RECORD_KIND_FIELD:
+                data["labels"] = [kind_label(k) for k, _v in pairs]
+                data["ordered"] = True
+                data["other"] = 0
             artifacts.append(Artifact(
-                id=f"a{len(artifacts) + 1}", kind="categories", title=GROUP_TITLES[f], title_trusted=True,
-                data=data, provenance="source", untrusted_labels=f != MATCHED_AS_FIELD,
+                id=f"a{len(artifacts) + 1}", kind="categories", title=group_title(f, noun), title_trusted=True,
+                data=data, provenance="source", untrusted_labels=f not in (MATCHED_AS_FIELD, RECORD_KIND_FIELD),
                 basis="sample" if (all_exact and merged_remainder) else basis,
                 total=population.get(f), truncated=other[f] > 0 or merged_remainder,
                 window=window.label,
@@ -2617,7 +3323,7 @@ class LogStatsTool(ChatTool):
         if len(axis) >= 2:
             series_data: dict[str, Any] = {
                 "x": axis, "unit": "count", "bucket": interval,
-                "series": [{"key": "events", "label": "Events", "values": series_values}],
+                "series": [{"key": "events", "label": noun.capitalize(), "values": series_values}],
                 "last_in_progress": window.time_to == "now",
                 **_calendar_axis_data(axis, interval, window),
             }
@@ -2631,14 +3337,17 @@ class LogStatsTool(ChatTool):
             # so through its basis ("Sampled from the newest events"), not as a top-N
             # of the event count.
             artifacts.append(Artifact(
-                id=f"a{len(artifacts) + 1}", kind="series", title="Events over time", title_trusted=True,
+                id=f"a{len(artifacts) + 1}", kind="series",
+                title=f"{noun.capitalize()} over time",
+                title_trusted=True,
                 data=series_data,
                 provenance="source", basis=basis, window=window.label,
             ))
         # The match total is exact whenever every answering source reported one (a
         # sampled source still reports its exact match count); otherwise it is the
         # counted events, a lower bound (G4).
-        items = [kpi("events", "Matching events", total, context=window.label, bound=not total_known)]
+        items = [kpi("events", f"Matching {noun}", total,
+                     context=window.label, bound=not total_known)]
         for f in group_by[:3]:
             if f in distinct and not (f == "severity" and breakdown is not None):
                 items.append(kpi(f"distinct_{f}", DISTINCT_LABELS[f], distinct[f], context="approximate"))
@@ -2664,12 +3373,11 @@ class LogStatsTool(ChatTool):
                     provenance="source", untrusted_labels=True, basis=basis, window=window.label,
                 ))
 
-        count_text = fmt_int(total) if total_known else f"at least {fmt_int(total)}"
         where = (f"across {len(answered)} of {len(per_source)} sources" if plan.mode == "fanout"
                  else "in 1 source")
-        summary = f"{count_text} events {where} ({window.label}); "
+        summary = f"{count_phrase(total, noun, exact=total_known)} {where} ({window.label}); "
         if basis != "exact":
-            summary += "top values from the newest events"
+            summary += f"top values from the newest {noun}"
         elif merged_remainder:
             summary += "exact counts; merged top values are lower bounds"
         else:
@@ -2685,7 +3393,8 @@ class LogStatsTool(ChatTool):
         reads = _stats_reads(per_source, window)
         for s, read in zip(per_source, reads):
             if s.status == "ok" and s.rendering is not None and shows_query(s.rendering, match):
-                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, s.rendering, window))
+                artifacts.append(query_artifact(f"a{len(artifacts) + 1}", read, s.rendering, window,
+                                                record_kind=args.record_kind))
         return ToolOutcome(
             ok=True,
             summary=summary,
@@ -2760,12 +3469,14 @@ def seen_bounds(spans: list[tuple[str | None, str | None, bool]], window: Window
 
 def _severity_breakdown(
     answered: list[_SourceStats], window: Window, named: str | None, args: Any, *, all_sources: bool,
+    noun: str = "records", kind_skipped: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any] | None:
     """The severity breakdown of the answering sources (Round 14 SPEC §4.7.2): each
     source's fold merged level by level (raw values were already projected through that
     source's own ceiling), the five levels with shares, trends, rules and drills, the
     rule and source splits, and the honest sample statement. ``None`` when no source
-    could fold its events."""
+    could fold its events. ``noun`` (Round 20, CHATUI review X6) is what the levels count:
+    ``alerts`` or ``events`` when every record is of that kind, else ``records``."""
     folds = [(s, s.severity) for s in answered if s.severity is not None]
     if not folds:
         return None
@@ -2823,30 +3534,42 @@ def _severity_breakdown(
             bound = bound or not stats.total_exact
     caption = severity_sample_caption(
         counted, stated, cap=_STATS_SAMPLE, sampled_sources=len(sampled_folds) + len(missing),
-        exact_sources=len(exact_folds), total_bound=bound,
+        exact_sources=len(exact_folds), total_bound=bound, noun=noun,
     )
     exact = caption is None
     sample = {"counted": counted, "total": stated, "per_source_cap": _STATS_SAMPLE if not exact else None,
               "exact": exact, "sources_exact": len(exact_folds), "sources_sampled": len(sampled_folds) + len(missing)}
 
     # A level (or a level of one source) opens the Logs page with the same filters the
-    # count ran with: the window, the rule and the free text it had. A filter the page
-    # cannot express (an IP, a user, a host, a raw severity floor) means no Logs view,
-    # and free text means none when a live-tail ring (which ignores it) was read.
-    expressible = (all(getattr(args, key, None) in (None, [], ()) for key in ("ip", "user", "host", "severity_gte"))
-                   and not (args.contains is not None and any(s.mode == "buffer" for s in answered)))
+    # count ran with: the window, the rule, the free text, the entity and, since the review of
+    # the Round 20 integration (NP-4), the alert kind it had (``severity_drill``). A filter the
+    # page cannot express (an IP, a user, a host, a raw severity floor, an event or undeclared
+    # kind, a ``where`` condition) means no Logs view, and free text means none when a
+    # live-tail ring (which ignores it) was read. An alert count that read a ring has none
+    # either (INT-R11): the Logs page reads a ring's ``@role`` from the push source's current
+    # role as well as from each record's own, the count from each record's own.
+    entity_opts = entity_log_opts(args)
+    ring_read = any(s.mode == "buffer" for s in answered)
+    expressible = (entity_opts is not None
+                   and all(getattr(args, key, None) in (None, [], ()) for key in LOGS_UNEXPRESSIBLE_FILTERS)
+                   and not ((args.contains is not None or args.record_kind is not None) and ring_read))
+    # A source the kind filter answered without a read whose index list could not be listed
+    # may hold alerts the Logs page lists (``common.answered_by_kind``): no view over every
+    # source then; each answering source's own view stays exact.
+    every_source = all(answered_by_kind(entry) for entry in kind_skipped)
 
     def level_drill(level: str, source_id: str | None = named) -> Any:
-        if not expressible:
+        if not expressible or (source_id is None and not every_source):
             return None
-        return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains)
+        return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains,
+                              entity=entity_opts, record_kind=args.record_kind)
 
     def source_drill(level: str, key: str) -> Any:
         sid = ids.get(key)
         return level_drill(level, sid) if sid else None
 
     data = severity_categories(
-        levels, subject="events",
+        levels, subject=noun if noun in ("events", "alerts") else "records",
         level_drill=level_drill if (named or all_sources) else None,
         rule_drill_of=lambda rule: rule_drill(rule, window, named),
         source_drill_of=source_drill, source_label_of=lambda key: source_labels.get(key, key),
@@ -2939,15 +3662,17 @@ _GROUP_DIMENSIONS = {"ip": "Source IP", "user": "User", "host": "Host", "rule": 
                      "domain": "Domain", "dns": "DNS query", "url_path": "URL path", "process": "Process",
                      "parent_process": "Parent process", "hash": "File hash", "outcome": "Outcome",
                      "category": "Category", "country": "Source country", "user_agent": "User agent",
-                     "matched_as": "Matched as"}
+                     "matched_as": "Matched as", "record_kind": RECORD_KIND_DIMENSION}
 
 
 def _add_log_comparison(
     outcome: ToolOutcome, window: Window, periods: list[Period], compared: list[list[_SourceStats]],
-    group_by: list[str],
+    group_by: list[str], *, noun: str = "records",
 ) -> None:
-    """``comparison`` artifacts: the matching events per period (tiles with deltas),
-    and the first grouping's top values per period (grouped bars).
+    """``comparison`` artifacts: the matching records per period (tiles with deltas),
+    and the first grouping's top values per period (grouped bars). ``noun`` names what every
+    period counted ("Matching alerts" under an alert filter, else "Matching records", Round 20
+    CHATUI review X6).
 
     A period's total is measured only when EVERY planned source answered with an
     exact total; otherwise it is not measured (``None``, never the smaller sum of the
@@ -2997,9 +3722,10 @@ def _add_log_comparison(
         s.exact for per_source in compared for s in per_source if s.status == "ok")
     basis = outcome.basis if exact else "sample"
     caption = comparison_caption(periods)
-    total_rows = [comparison_row("events", "Matching events", totals, unit="count")]
+    total_rows = [comparison_row("events", f"Matching {noun}", totals, unit="count")]
     outcome.artifacts.append(Artifact(
-        id=f"a{len(outcome.artifacts) + 1}", kind="comparison", title="Events compared", title_trusted=True,
+        id=f"a{len(outcome.artifacts) + 1}", kind="comparison", title=f"{noun[:1].upper()}{noun[1:]} compared",
+        title_trusted=True,
         data=comparison_data(periods, total_rows), provenance="source", basis=basis, window=caption,
     ))
     observation: dict[str, Any] = {"events": comparison_observation(periods, total_rows)}

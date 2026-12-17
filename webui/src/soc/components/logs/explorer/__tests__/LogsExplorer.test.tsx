@@ -60,6 +60,7 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { optsFromHash } from '@/soc/router';
 
 import { LogsExplorer, visibleColumns, windowWords } from '../LogsExplorer';
+import { alertsOnlyQuery, chartNoun, eventsText } from '../explain';
 
 const WINDOW = { from_ms: 0, to_ms: 3_600_000, from_iso: '2026-12-13T02:00:00Z', to_iso: '2026-12-13T03:00:00Z', now_ms: 3_600_000 };
 
@@ -512,6 +513,66 @@ describe('LogsExplorer: review fixes (EVT review)', () => {
     await screen.findAllByTestId('event-row');
     expect(screen.getByTestId('logs-status')).toHaveTextContent('1 event');
     expect(screen.getByTestId('logs-status')).not.toHaveTextContent('1 events');
+  });
+
+  it('counts records, as the chart does, under the Kind split, and events under Level (review N2)', async () => {
+    h.logsHistogram.mockResolvedValue({
+      ...chart,
+      series: [
+        { key: 'events', label: 'Events' },
+        { key: 'alerts', label: 'Alerts' },
+        { key: 'undeclared', label: 'Undeclared' },
+      ],
+      buckets: [{ start_ms: 0, counts: { events: 4770, alerts: 41, undeclared: 1 } }],
+      total: { count: 4812, relation: 'eq' },
+    });
+    show();
+    await screen.findAllByTestId('event-row');
+    expect(screen.getByTestId('logs-status')).toHaveTextContent('4,812 events');
+    fireEvent.click(screen.getByRole('radio', { name: 'Kind' }));
+    await waitFor(() => expect(screen.getByTestId('logs-status')).toHaveTextContent('4,812 records'));
+    expect(screen.getByTestId('logs-status')).not.toHaveTextContent(/\d events/);
+    expect(screen.getByRole('heading', { name: /Records over time/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Level' }));
+    await waitFor(() => expect(screen.getByTestId('logs-status')).toHaveTextContent('4,812 events'));
+  });
+
+  it('counts alerts for a query that keeps only alerts, as the answer that opened it did (INT-R11 follow-up)', async () => {
+    const alertsOnly = {
+      q: '@role:"alerts"',
+      ok: true,
+      top_or: false,
+      conjuncts: [{ start: 0, end: 14, negated: false, field: '@role', value: 'alerts' }],
+    };
+    h.searchLogs.mockResolvedValue(result({ total: { count: 132, relation: 'eq' }, query: alertsOnly }));
+    h.logsHistogram.mockResolvedValue({ ...chart, total: { count: 132, relation: 'eq' } });
+    show();
+    await screen.findAllByTestId('event-row');
+    expect(screen.getByTestId('logs-status')).toHaveTextContent('132 alerts');
+    expect(screen.getByTestId('logs-status')).not.toHaveTextContent(/\d events/);
+    expect(screen.getByRole('heading', { name: /Alerts over time/ })).toBeInTheDocument();
+    // The Kind split names the kinds itself, so the page counts records there.
+    fireEvent.click(screen.getByRole('radio', { name: 'Kind' }));
+    await waitFor(() => expect(screen.getByTestId('logs-status')).toHaveTextContent('132 records'));
+    expect(screen.getByRole('heading', { name: /Records over time/ })).toBeInTheDocument();
+  });
+
+  it('reads only a top-level, positive @role:"alerts" term as alerts only', () => {
+    const term = (over: Record<string, unknown> = {}) => ({ start: 0, end: 14, negated: false, field: '@role', value: 'alerts', ...over });
+    expect(alertsOnlyQuery({ top_or: false, conjuncts: [term()] })).toBe(true);
+    expect(alertsOnlyQuery({ top_or: false, conjuncts: [{ start: 0, end: 13, field: '@ip', value: '1.2.3.4' }, term({ value: ' Alerts ' })] })).toBe(true);
+    expect(alertsOnlyQuery({ top_or: false, conjuncts: [term({ negated: true })] })).toBe(false);
+    expect(alertsOnlyQuery({ top_or: true, conjuncts: [] })).toBe(false);
+    expect(alertsOnlyQuery({ top_or: false, conjuncts: [term({ value: 'events' })] })).toBe(false);
+    expect(alertsOnlyQuery({ top_or: false, conjuncts: [term({ field: '@Role' })] })).toBe(false);
+    expect(alertsOnlyQuery({ top_or: false, conjuncts: [term({ field: null, value: null })] })).toBe(false);
+    expect(alertsOnlyQuery(null)).toBe(false);
+    expect(chartNoun('level', { top_or: false, conjuncts: [term()] })).toBe('alerts');
+    expect(chartNoun('source', { top_or: false, conjuncts: [term()] })).toBe('alerts');
+    expect(chartNoun('role', { top_or: false, conjuncts: [term()] })).toBe('records');
+    expect(chartNoun('level')).toBe('events');
+    expect(eventsText({ count: 1, relation: 'eq' }, 'alerts')).toBe('1 alert');
+    expect(eventsText({ count: 10_000, relation: 'gte' }, 'alerts')).toBe('At least 10,000 alerts');
   });
 
   it('keeps one tab stop in the table and g goes to the results (R6)', async () => {

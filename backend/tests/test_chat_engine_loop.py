@@ -953,6 +953,60 @@ async def test_legacy_query_refusals_say_why(monkeypatch: pytest.MonkeyPatch) ->
     assert resp.notice is None or resp.notice.kind != "denied"  # not a permission problem
 
 
+async def test_legacy_query_refused_as_busy_says_so(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Round 20 (LOGS SPEC 5.14): a legacy read the limiter refuses sends nothing; its step and
+    its end row say the source was busy, never that the search failed."""
+    from app.engine import source_read_limiter as srl
+    from app.engine.source_read_limiter import SourceBusy
+
+    async def refuse(source_id, cls, *, max_wait_s):
+        raise SourceBusy(source_id)
+
+    monkeypatch.setattr(srl.LIMITER, "acquire", refuse)
+    monkeypatch.setattr(chat_module, "EsQueryTool", _RecordingEsQuery)
+    _RecordingEsQuery.runs = []
+    audit = RecordingAudit()
+    gateway = FakeGateway([LEGACY_QUERY, LEGACY_ANSWER])
+    prefs = make_prefs()
+    _, resp, _ = await run(make_engine(gateway), "q", prefs, make_ctx(prefs, audit=audit))
+    step = next(s for s in resp.steps if s.kind == "tool")
+    assert step.status == "skipped" and step.summary == "Not read: the source is busy."
+    assert _RecordingEsQuery.runs == []
+    (row,) = audit.of(ActionType.ES_QUERY)
+    assert row["result_summary"].endswith("status=busy: not read: the source was busy")
+    assert row["outcome"] == "failure" and "read_id" not in (row.get("tool_input") or {})
+    assert last_user(gateway.calls[1]).startswith("Tool call t1 search_logs skipped")
+
+
+async def test_legacy_query_whose_pre_send_row_fails_says_so() -> None:
+    """Round 20 (LOGS SPEC 5.14): the pre-send row could not be written, so nothing was sent; the
+    step and the end row say the audit log could not be written."""
+    from app.connectors.base import AuditWriteFailed
+
+    class FailingStrict(RecordingAudit):
+        async def record_strict(self, **fields: Any) -> None:
+            raise RuntimeError("audit store unavailable")
+
+    audit = FailingStrict()
+    es = InMemoryESClient()
+    sent: list[Any] = []
+    original = es.search_logs
+
+    async def search_logs(index: str, body: dict[str, Any]) -> dict[str, Any]:
+        sent.append(body)
+        return await original(index, body)
+
+    es.search_logs = search_logs  # type: ignore[method-assign]
+    gateway = FakeGateway([LEGACY_QUERY, LEGACY_ANSWER])
+    prefs = make_prefs()
+    _, resp, _ = await run(make_engine(gateway, es=es), "q", prefs, make_ctx(prefs, audit=audit))
+    step = next(s for s in resp.steps if s.kind == "tool")
+    assert sent == []
+    assert step.status == "skipped" and step.summary == AuditWriteFailed.sentence
+    (row,) = audit.of(ActionType.ES_QUERY)
+    assert row["result_summary"].endswith("status=audit_failed: not read: the audit log could not be written")
+
+
 # --------------------------------------------------------------------------- #
 # Taint and side effects (§4.8).
 # --------------------------------------------------------------------------- #

@@ -39,6 +39,7 @@ from .agents.blocks import (
     strip_lone_surrogates,
 )
 from .config import Preferences
+from .models_hunts import HuntOutcome
 
 if TYPE_CHECKING:  # avoid an import cycle (ocsf imports config/constants, not models)
     from .ocsf import OCSFEvent
@@ -562,10 +563,94 @@ class ThreatContextPanel(BaseModel):
 # --------------------------------------------------------------------------- #
 # Verdict (LLM output schema, Section 8.2)
 # --------------------------------------------------------------------------- #
+# --- Round 20 (LOGS SPEC 4.6): evidence references (LOGS-D10) ----------------------- #
+#: A record's kind from its feed's declared role (``engine/record_kind.py``).
+RecordKind = Literal["alert", "event", "undeclared"]
+#: The most event references, queries and read references one evidence item keeps.
+EVIDENCE_EVENT_REFS_MAX = 20
+EVIDENCE_QUERIES_MAX = 4
+EVIDENCE_READ_REFS_MAX = 10
+_READ_REF_RE = re.compile(r"^R([1-9][0-9]?)$")
+
+
+class EvidenceEventRef(BaseModel):
+    """One event a finding cites, on any source: ``member`` (a case member), ``sample`` (a
+    sample row the AI was shown, ``read_ref`` ``R2.3``) or ``read`` (a row of a cited read
+    ``R2`` that the AI was not shown). Filled by code (``LogAccessRun.ground``), never by the
+    model. Every value is source-controlled UNTRUSTED data, rendered as text (#9)."""
+
+    source_id: str = Field(min_length=1, max_length=128)
+    index: str = Field(default="", max_length=256)
+    id: str = Field(min_length=1, max_length=512)
+    cited: Literal["member", "sample", "read"] = "member"
+    read_ref: str | None = Field(default=None, max_length=8)    # "R2" or "R2.3"
+
+
+class EvidenceQuery(BaseModel):
+    """One source's rendering of a cited read (KQL, or the in-memory ring's description)."""
+
+    source_id: str = Field(default="", max_length=128)
+    source_name: str = Field(default="", max_length=120)
+    language: Literal["kql", "ring", "other"] = "kql"
+    query: str = Field(default="", max_length=4000)
+    grammar: str | None = Field(default=None, max_length=2000)
+
+
 class EvidenceItem(BaseModel):
+    """One finding. ``event_ids`` holds native event ids only (cited members and the native
+    ids of cited sample rows the AI saw); Round 20 (LOGS-D10) adds ``event_refs`` (at most 20),
+    ``queries`` (at most 4) and ``read_refs`` (at most 10), which only code fills. The
+    truncating validators keep the first entries and never reject, so a stored case loads."""
+
     summary: str
     event_ids: list[str] = Field(default_factory=list)
     query: str | None = None
+    event_refs: list[EvidenceEventRef] = Field(default_factory=list)
+    queries: list[EvidenceQuery] = Field(default_factory=list)
+    read_refs: list[str] = Field(default_factory=list)
+
+    @staticmethod
+    def _valid_first(value: Any, model: type[BaseModel], limit: int) -> list[Any]:
+        """The first ``limit`` entries that validate as ``model``; malformed ones are dropped,
+        never rejected (a stored case always loads)."""
+        if not isinstance(value, list):
+            return []
+        out: list[Any] = []
+        for item in value:
+            if len(out) >= limit:
+                break
+            if isinstance(item, model):
+                out.append(item)
+                continue
+            try:
+                out.append(model.model_validate(item))
+            except Exception:  # noqa: BLE001 - a malformed stored entry is dropped
+                continue
+        return out
+
+    @field_validator("event_refs", mode="before")
+    @classmethod
+    def _first_event_refs(cls, value: Any) -> Any:
+        return cls._valid_first(value, EvidenceEventRef, EVIDENCE_EVENT_REFS_MAX)
+
+    @field_validator("queries", mode="before")
+    @classmethod
+    def _first_queries(cls, value: Any) -> Any:
+        return cls._valid_first(value, EvidenceQuery, EVIDENCE_QUERIES_MAX)
+
+    @field_validator("read_refs", mode="before")
+    @classmethod
+    def _first_read_refs(cls, value: Any) -> Any:
+        """Keep the well-formed ``R1`` to ``R99`` refs, in order, de-duplicated, at most 10."""
+        if not isinstance(value, list):
+            return []
+        out: list[str] = []
+        for item in value:
+            if isinstance(item, str) and _READ_REF_RE.match(item) and item not in out:
+                out.append(item)
+            if len(out) >= EVIDENCE_READ_REFS_MAX:
+                break
+        return out
 
 
 class VerdictResult(BaseModel):
@@ -2341,6 +2426,9 @@ AuditTargetType = Literal[
     "case", "user", "role", "source", "setting", "job", "rule", "runbook", "dashboard", "export",
     # Round 19 (EVT SPEC 4.9): the Logs explorer, the target of a ``logs.searched`` row.
     "logs",
+    # Round 20 (HUNT SPEC 4.2, 4.7): the daily event review; the target id is a run id, a
+    # lead id, a suppression id or ``schedule``.
+    "hunt",
 ]
 AUDIT_TARGET_TYPES: tuple[str, ...] = get_args(AuditTargetType)
 #: ``AuditDoc.action``: ``<resource>.<verb>`` (``auth.login``, ``runbook.publish_failed``).
@@ -2841,8 +2929,10 @@ class LogEventView(BaseModel):
     ``not_found`` (the source answered without it), ``aged_out`` (a push source's
     live-tail ring no longer holds it) or ``source_unavailable`` (the source failed or
     timed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)
-    without ``_raw``; ``raw`` is the event document. Every value is source-controlled
-    UNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7)."""
+    without ``_raw``; since Round 20 (LOGS) it carries ``record_kind`` (``alert``, ``event`` or
+    ``undeclared``, from the feed's declared role). ``raw`` is the event document. Every value
+    is source-controlled UNTRUSTED data, rendered as text (#9), and the route never sends it to
+    a model (#7)."""
 
     source_id: str
     source_name: str = ""
@@ -2853,6 +2943,80 @@ class LogEventView(BaseModel):
     ts: str | None = None
     row: dict[str, Any] = Field(default_factory=dict)
     raw: dict[str, Any] = Field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS SPEC 4.6, 4.7): what an investigation read
+# (``GET /api/cases/{id}/investigation-reads``), built from the audit rows: the pre-send
+# ``ES_QUERY`` rows and the ``TOOL_CALL`` rows' ``log_reads`` outcomes. Source-controlled
+# values (entity values, model-written widen notes, queries) are UNTRUSTED text (#9).
+# --------------------------------------------------------------------------- #
+InvestigationReadStatus = Literal[
+    "ok", "timeout", "error", "busy", "not_searchable", "refused", "audit_failed", "no_outcome",
+]
+InvestigationReadNothing = Literal["router", "no_source", "killed"]
+
+
+class InvestigationRead(BaseModel):
+    """One source read of one investigation run (``R1``, ``R2``, ...)."""
+
+    read_id: str
+    # opening_read, investigate_entity, log_stats, search_logs, log_fields,
+    # surrounding_events, es_query
+    tool: str
+    source_id: str | None = None
+    source_name: str = ""
+    window_from: str | None = None
+    window_to: str | None = None
+    window_label: str = ""
+    widen: Literal["24h", "7d", "30d"] | None = None
+    widen_reason: Literal["no_activity_in_window", "need_baseline",
+                          "need_first_seen_history", "other"] | None = None
+    widen_note: str | None = Field(default=None, max_length=200)   # model text, UNTRUSTED
+    record_kind: Literal["alert", "event", "undeclared", "any"] = "any"
+    entity: dict[str, str] | None = None     # {kind, value}, UNTRUSTED value
+    status: InvestigationReadStatus = "no_outcome"
+    reason: str = ""                # code-built words
+    hits: int | None = None
+    exact: bool = False
+    record_kinds: dict[str, int] | None = None
+    query: str | None = None        # sources:read only
+    language: str | None = None     # sources:read only
+    logs_link: dict[str, Any] | None = None   # the Logs view opts when expressible (LOGS-D28, INT-R11)
+    event_refs: list[EvidenceEventRef] = Field(default_factory=list)   # sources:read only, at most 20
+    cited: bool = False
+    ts: str = ""
+
+
+class InvestigationRunRef(BaseModel):
+    """One investigation run of a case, for the run picker."""
+
+    run_id: str
+    ts: str
+    mode: Literal["v1", "v2"]
+    read_nothing: InvestigationReadNothing | None = None
+
+
+class InvestigationReadsView(BaseModel):
+    """``GET /api/cases/{case_id}/investigation-reads``: one run's reads (newest run by default)."""
+
+    case_id: str
+    run_id: str | None = None
+    mode: Literal["v1", "v2"] | None = None
+    read_nothing: InvestigationReadNothing | None = None
+    runs: list[InvestigationRunRef] = Field(default_factory=list)   # newest first, at most 20
+    reads: list[InvestigationRead] = Field(default_factory=list)    # at most 120
+    cap: int | None = None                    # the run's read cap (v2)
+    used: int = 0
+    ungrounded: int = 0
+    fail_safe: bool = False                   # LOGS-D30 applied
+    window: dict[str, str] | None = None      # {from, to, label} of the case window (v2)
+    sources_visible: bool = False             # the viewer holds sources:read
+    partial: bool = False                     # the 500-row bound was reached without this run's CONTEXT row
+    #: Round 20 (LOGS part 2): the sources the run could not read and why (``{source_id, source,
+    #: reason}``, from its ``CONTEXT`` row; at most 50), the words of the "No log source could be
+    #: read" state.
+    not_read: list[dict[str, str | None]] = Field(default_factory=list)
 
 
 # --------------------------------------------------------------------------- #
@@ -4335,6 +4499,10 @@ class ChatResponse(BaseModel):
     # or None for an answer. A command reply makes no lookups, names no source, and
     # carries real usage (zero when no model call ran), never "not recorded".
     command: ChatCommand | None = None
+    # Round 20 (HUNT-07, HUNT SPEC 4.10.3; additive): a hypothesis hunt's outcome as the
+    # answer states it, compared with the outcomes code computed for its ``run_hunt``
+    # calls. ``None`` for every other answer and on legacy rows.
+    hunt: HuntOutcome | None = None
 
     @model_validator(mode="before")
     @classmethod
@@ -4389,6 +4557,11 @@ class ChatResponse(BaseModel):
     @classmethod
     def _command(cls, value: Any) -> Any:
         return _lenient_enum(value, CHAT_COMMANDS, None)
+
+    @field_validator("hunt", mode="before")
+    @classmethod
+    def _hunt(cls, value: Any) -> Any:
+        return _lenient_model(HuntOutcome, value)
 
     @field_validator("notice", mode="before")
     @classmethod
@@ -6138,8 +6311,14 @@ class RunbookMigratedFrom(BaseModel):
 #: waits for a person's decision, still reading "In trial"; ``ended`` is history.
 RunbookTrialPhase = Literal["collecting", "complete", "ended"]
 #: Why a trial ended. ``version_changed`` is the self-healing end on read when the
-#: trialled version is no longer in review with the pinned content hash.
-RunbookTrialEndReason = Literal["published", "stopped", "sent_back", "retired", "version_changed"]
+#: trialled version is no longer in review with the pinned content hash. Round 20 (LOGS
+#: SPEC 5.9): ``mode_changed`` ends the investigator log access comparison once
+#: investigations read all sources (``investigator_logs.mode`` is ``v2``).
+RunbookTrialEndReason = Literal["published", "stopped", "sent_back", "retired", "version_changed", "mode_changed"]
+#: Round 20 (LOGS-D15): what a trial measures. ``runbook``: a runbook version (every trial
+#: before this round); ``investigator_mode``: the investigator log access comparison, stored
+#: under the reserved id ``@investigator-logs`` and never listed in runbook views.
+RunbookTrialSubject = Literal["runbook", "investigator_mode"]
 #: The one reading a trial shows (evaluated in this order: behind, not enough evidence,
 #: ahead, no clear difference). Never a score.
 RunbookTrialReading = Literal["trial_behind", "not_enough_evidence", "trial_ahead", "no_clear_difference"]
@@ -6189,6 +6368,8 @@ class RunbookTrialSummary(BaseModel):
     min_days: int | None = None
     origin: RunbookTrialOrigin = "start"
     reading_at: str | None = None
+    #: Round 20 (LOGS-D15): what the trial measures (absent reads ``runbook``).
+    subject: RunbookTrialSubject = "runbook"
 
 
 class RunbookSummary(BaseModel):
@@ -6769,6 +6950,9 @@ RunbookTrialShadowStatus = Literal[
 RunbookTrialExclusion = Literal[
     "policy_drift", "trial_lost_match", "lost_on_restart", "failed", "timeout", "budget",
     "kill_switch", "spend_cap", "headroom", "reset", "trial_ended", "demo_paused",
+    # Round 20 (LOGS SPEC 5.9): the mode comparison could not give the separate investigation
+    # the live run's own guidance (its version could not be read, or was not selected).
+    "guidance_unavailable",
 ]
 #: Which guidance the normal investigation had: none, an earlier version of the same
 #: runbook, or another runbook.
@@ -6878,6 +7062,10 @@ class RunbookTrialMeta(BaseModel):
     notified_missed_threat: bool = False
     #: Round 19: the reading the starter was last told of (the reading notice).
     notified_reading: RunbookTrialReading | None = None
+    #: Round 20 (LOGS-D15): what the trial measures. ``investigator_mode`` is the investigator
+    #: log access comparison (``runbook_id`` ``@investigator-logs``, ``version`` 2: the mode it
+    #: trials); absent reads ``runbook``, so every stored trial loads unchanged.
+    subject: RunbookTrialSubject = "runbook"
 
 
 class RunbookTrialIncumbent(BaseModel):
@@ -7193,6 +7381,8 @@ class RunbookTrialMetaView(BaseModel):
     meanwhile: RunbookReturnMeanwhile | None = None
     restored_version: int | None = None
     published_from_trial: str | None = None
+    #: Round 20 (LOGS-D15), as on :class:`RunbookTrialMeta`.
+    subject: RunbookTrialSubject = "runbook"
 
 
 class RunbookTrialView(BaseModel):
@@ -7665,6 +7855,46 @@ class RunbookTrialsOverview(BaseModel):
     max_active_trials: int = 5
     cost_withheld: bool = False
     generated_at: str = ""
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS SPEC 4.7 routes 2 to 4, LOGS-D15): the investigator log access
+# comparison, a trial with ``subject`` ``investigator_mode`` (``api/routes_investigator_logs.py``).
+# --------------------------------------------------------------------------- #
+#: Why the comparison cannot be read or started now (``available`` false).
+InvestigatorLogsComparisonReason = Literal["demo", "trials_off", "mode_is_v2"]
+
+
+class InvestigatorLogsComparison(BaseModel):
+    """``GET /api/investigator-logs/comparison``: whether a comparison can start now
+    (``available``), why not, and its trial view (the runbook trial view's shape, blinding and
+    cost withholding included), ``None`` before any comparison ran or in Demo Mode. Once
+    investigations read all sources the reason is ``mode_is_v2`` and the last comparison's view
+    stays readable."""
+
+    available: bool = False
+    reason: InvestigatorLogsComparisonReason | None = None
+    view: RunbookTrialView | None = None
+
+
+class InvestigatorLogsComparisonStartBody(BaseModel):
+    """``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the
+    ``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry
+    run. Unknown keys are refused."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_pairs: int = Field(default=100, ge=RUNBOOK_TRIAL_TARGET_PAIRS_MIN, le=RUNBOOK_TRIAL_TARGET_PAIRS_MAX)
+    min_days: int = Field(default=14, ge=RUNBOOK_TRIAL_MIN_DAYS_MIN, le=RUNBOOK_TRIAL_MIN_DAYS_MAX)
+    max_cases_per_day: int = Field(default=20, ge=1, le=1_000)
+
+
+class InvestigatorLogsComparisonStopBody(BaseModel):
+    """``POST /api/investigator-logs/comparison/stop``: an optional note (plain text)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=RUNBOOK_TRIAL_NOTE_MAX_CHARS)
 
 
 RunbookTrialView.model_rebuild()

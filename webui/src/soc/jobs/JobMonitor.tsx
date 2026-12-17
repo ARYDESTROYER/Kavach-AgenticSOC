@@ -124,6 +124,9 @@ export function JobMonitor({ actor, onNavigate }: { actor?: string | null; onNav
   const showTerminalToast = React.useCallback(
     async (job: BackgroundJob) => {
       if (seenRef.current.has(job.job_id)) return;
+      // The daily event review tells its own outcome (its Inbox notice, HUNT SPEC 4.9.2):
+      // no second notice as a toast.
+      if (job.kind === 'hunt_run') return;
       if (quietRef.current.has(job.job_id)) {
         // The surface that waits for it reports the outcome: hold the toast until it
         // either says it did (never shown) or stops waiting first (shown then).

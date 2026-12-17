@@ -123,9 +123,10 @@ def _deep_obs(tool: str, inp: dict[str, Any]) -> dict[str, Any]:
 
 def test_an_in_depth_ranking_after_a_dated_window_starts_at_its_field() -> None:
     _rounds, _header, body = drive("Investigate user pnair", _deep_obs)
-    assert ("- **5 events** for `pnair` in the last 30 days (since 24 Sep 2026; 2 of 2 sources answered); by host, "
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert ("- **5 records** for `pnair` in the last 30 days (since 24 Sep 2026; 2 of 2 sources answered); by host, "
             "`host-a` leads") in body, body[:600]
-    assert "- By rule, `rule-a` leads with 3 events" in body, body[:900]
+    assert "- By rule, `rule-a` leads with 3 records" in body, body[:900]
     assert "\n- 2 of 2 sources answered)" not in body and "- 2 of 2 sources" not in body
 
 
@@ -205,12 +206,13 @@ def test_an_investigation_of_a_named_source_reads_its_health_and_events() -> Non
     assert ("source_health", {}) in calls
     assert any(t == "search_logs" and i.get("source_id") == "s1" for t, i in calls), calls
     assert body.startswith("`Wazuh Manager (endpoint telemetry)` is silent.\n"), body[:300]
-    assert "Recent events from `Wazuh Manager (endpoint telemetry)`" in body
+    # Round 20 (CHATUI review X6): a source's newest records are alerts, events or both.
+    assert "Recent records from `Wazuh Manager (endpoint telemetry)`" in body
 
 
 def test_a_source_that_is_not_configured_says_so_and_lists_the_configured_ones() -> None:
     _rounds, _header, body = drive("Investigate source wazuh-prod", _sources_obs)
-    assert body == ("No log source named `wazuh-prod` is configured, so there are no events to show.\n\n"
+    assert body == ("No log source named `wazuh-prod` is configured, so there are no records to show.\n\n"
                     "Configured sources: `Wazuh Manager (endpoint telemetry)` and `IBM QRadar SIEM`."), body
 
 

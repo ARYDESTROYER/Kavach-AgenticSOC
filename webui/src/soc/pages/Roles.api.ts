@@ -154,6 +154,7 @@ export const RESOURCE_ACTIONS: Record<string, string[]> = {
   audit: ['view', 'export'],
   metrics: ['view'],
   team: ['view'],
+  hunts: ['read', 'run', 'manage'],
   notifications: ['read', 'manage'],
   branding: ['read', 'manage'],
   sessions: ['read', 'manage'],

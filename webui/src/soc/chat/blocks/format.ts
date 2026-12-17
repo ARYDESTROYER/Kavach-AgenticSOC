@@ -250,9 +250,13 @@ function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
 
+/**
+ * A UTC day, day first ("9 Dec"), as `@/lib/time` writes a day everywhere else in the
+ * Console (review of the Round 20 integration, CX-8; it was month first, "Dec 9").
+ */
 export function utcDay(ms: number): string {
   const d = new Date(ms);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
 }
 
 export function utcHm(ms: number): string {
@@ -269,6 +273,45 @@ export function formatUtc(value: string | null | undefined): string {
   const date = `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
   if (value.length <= 10) return date;
   return `${date} ${utcHm(ms)} UTC`;
+}
+
+/**
+ * How a table's time column prints its cells (Round 20 CHATUI review X2): the day and
+ * month, then the time, with the zone named once in the column header ("Time (UTC)").
+ * Seconds show when any cell carries them (log records ordered within a minute); the year
+ * shows when any cell falls outside the current UTC year. `null` when a cell is a
+ * date-only value or does not parse: the column then keeps `formatUtc`.
+ */
+export interface CompactTimeStyle {
+  seconds: boolean;
+  year: boolean;
+}
+
+export function compactTimeStyle(values: ReadonlyArray<unknown>, nowMs: number = Date.now()): CompactTimeStyle | null {
+  const year = new Date(nowMs).getUTCFullYear();
+  let seconds = false;
+  let otherYear = false;
+  let any = false;
+  for (const value of values) {
+    if (value === null || value === '' || value === undefined) continue;
+    if (typeof value !== 'string' || value.length <= 10) return null;
+    const ms = instantOf(value);
+    if (ms === null) return null;
+    any = true;
+    const d = new Date(ms);
+    if (d.getUTCSeconds() !== 0) seconds = true;
+    if (d.getUTCFullYear() !== year) otherYear = true;
+  }
+  return any ? { seconds, year: otherYear } : null;
+}
+
+/** "15 Dec 05:25:41" (or "15 Dec 2025 05:25"), in UTC, per {@link compactTimeStyle}. */
+export function formatUtcCompact(value: string, style: CompactTimeStyle): string {
+  const ms = instantOf(value);
+  if (ms === null) return value;
+  const d = new Date(ms);
+  const day = `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${style.year ? ` ${d.getUTCFullYear()}` : ''}`;
+  return `${day} ${utcHm(ms)}${style.seconds ? `:${pad(d.getUTCSeconds())}` : ''}`;
 }
 
 /** The UTC calendar day of a timestamp ("2026-10-08"), for timeline day dividers. */
@@ -308,8 +351,9 @@ export function shortTimeLabel(value: string, bucket: TimeBucket | undefined): s
 }
 
 /**
- * The full UTC range of one bucket, e.g. "Oct 5, 14:00–15:00 UTC" (the same grammar as
- * the Overview's close-attribution chart). Without a bucket size it is the instant.
+ * The full UTC range of one bucket, e.g. "5 Oct, 14:00 to 15:00 UTC": day first and "to"
+ * between the ends, as `@/lib/time` writes a range (review of the Round 20 integration,
+ * CX-8). Without a bucket size it is the instant.
  */
 export function bucketRangeLabel(value: string, bucket: TimeBucket | undefined): string {
   const s = instantOf(value);
@@ -319,13 +363,13 @@ export function bucketRangeLabel(value: string, bucket: TimeBucket | undefined):
   if (size === null) return `${utcDay(s)}, ${utcHm(s)} UTC`;
   const e = s + size;
   if (size >= 86_400_000) {
-    return size === 86_400_000 ? utcDay(s) : `${utcDay(s)} – ${utcDay(e - 1)}`;
+    return size === 86_400_000 ? utcDay(s) : `${utcDay(s)} to ${utcDay(e - 1)}`;
   }
   if (utcDay(s) === utcDay(e - 1)) {
     const endHm = e % 86_400_000 === 0 ? '24:00' : utcHm(e);
-    return `${utcDay(s)}, ${utcHm(s)}–${endHm} UTC`;
+    return `${utcDay(s)}, ${utcHm(s)} to ${endHm} UTC`;
   }
-  return `${utcDay(s)}, ${utcHm(s)} – ${utcDay(e)}, ${utcHm(e)} UTC`;
+  return `${utcDay(s)}, ${utcHm(s)} to ${utcDay(e)}, ${utcHm(e)} UTC`;
 }
 
 /** The human label of an x position: a bucket range on a time axis, the category otherwise. */
@@ -358,7 +402,7 @@ export function hasCalendarLabels(x: AxisLike): boolean {
 /**
  * The full label of x position `i` (the tooltip heading, the keyboard reading, the data
  * table and every export): the server's calendar label ("Mar 2026", "Jul 2026 (from 12
- * Jul)") when it sent one, a week also naming the day it starts ("Week of Mar 30 (W14
+ * Jul)") when it sent one, a week also naming the day it starts ("Week of 30 Mar (W14
  * 2026)", see {@link weekFullLabel}), else the UTC bucket range on a time axis, else the
  * category. Never the in-progress marker (callers add it).
  */
@@ -372,11 +416,12 @@ const YEAR_SPLIT = /^(.*\S)\s(\d{4})$/;
 
 /**
  * The span from x position `a` to `b` in words, short enough for a narrow row: on a
- * time axis a year both ends share is said once ("23 Sep – 7 Oct 2026", "Jul – Oct
- * 2026"); weeks read by the days they start, then their ISO weeks ("Weeks of Mar 30 –
- * Apr 20 (W14 – W17 2026)"); different years, clock times, cut-edge notes and labels
- * that are ranges themselves read in full ("Dec 2025 – Feb 2026"). Categories always
- * read in full: a trailing number there is a name, not a year.
+ * time axis a year both ends share is said once ("23 Sep to 7 Oct 2026", "Jul to Oct
+ * 2026"); weeks read by the days they start, then their ISO weeks ("Weeks of 30 Mar to
+ * 20 Apr (W14 to W17 2026)"); different years, clock times, cut-edge notes and labels
+ * that are ranges themselves read in full ("Dec 2025 to Feb 2026"). Categories always
+ * read in full: a trailing number there is a name, not a year. The ends are joined by
+ * "to", never a dash (review of the Round 20 integration, CX-8).
  */
 export function xRangeLabel(x: AxisLike, a: number, b: number): string {
   const first = xPositionLabel(x, a);
@@ -387,11 +432,11 @@ export function xRangeLabel(x: AxisLike, a: number, b: number): string {
   if (x.kind === 'time') {
     const p = YEAR_SPLIT.exec(first);
     const q = YEAR_SPLIT.exec(last);
-    // "16 Sep 2026 – 22 Sep 2026" is itself a range: its inner year stays where it is.
-    const plain = (stem: string) => !stem.includes('–') && !/\d{4}/.test(stem);
-    if (p && q && p[2] === q[2] && plain(p[1]) && plain(q[1])) return `${p[1]} – ${q[1]} ${p[2]}`;
+    // "16 Sep 2026 to 22 Sep 2026" is itself a range: its inner year stays where it is.
+    const plain = (stem: string) => !/\sto\s/.test(stem) && !stem.includes('\u2013') && !/\d{4}/.test(stem);
+    if (p && q && p[2] === q[2] && plain(p[1]) && plain(q[1])) return `${p[1]} to ${q[1]} ${p[2]}`;
   }
-  return `${first} – ${last}`;
+  return `${first} to ${last}`;
 }
 
 const CLOCK_TAIL = /(\d{2}:\d{2})$/;
@@ -401,7 +446,7 @@ const NOTES_TAIL = /(?:\s*\([^()]*\))+$/;
 const DAY_LABEL = /^(\d{1,2}) ([A-Z][a-z]{2}) \d{4}$/;
 /** A server ISO week label ("W41 2026"). */
 const WEEK_LABEL = /^W(\d{1,2}) (\d{4})$/;
-/** A label that names a span by its two ends ("Aug 7 to Sep 5", a 30-day bucket). */
+/** A label that names a span by its two ends ("7 Aug to 5 Sep", a 30-day bucket). */
 const SPAN_LABEL = /^(\S.*?) to \S/;
 
 /**
@@ -419,7 +464,7 @@ export function isoWeekStartMs(isoYear: number, week: number): number | null {
 
 /**
  * A server week label ("W41 2026") as the day its week starts, in the chart kit's day
- * format ("Oct 5"; "W01 2026" is "Dec 29"), else null for any other text.
+ * format ("5 Oct"; "W01 2026" is "29 Dec"), else null for any other text.
  */
 export function weekStartDay(label: string): string | null {
   const week = WEEK_LABEL.exec(label.replace(NOTES_TAIL, '').trim());
@@ -428,33 +473,25 @@ export function weekStartDay(label: string): string | null {
   return ms === null ? null : utcDay(ms);
 }
 
-/** A day written day first ("1 Aug", the server's cut-edge grammar), for {@link kitDayOrder}. */
-const DAY_FIRST = new RegExp(`\\b(\\d{1,2}) (${MONTHS.join('|')})\\b`, 'g');
-
-/** Days written day first ("from 1 Aug") rewritten in the kit's one day format ("from Aug 1"). */
-function kitDayOrder(text: string): string {
-  return text.replace(DAY_FIRST, (_, day: string, month: string) => `${month} ${Number(day)}`);
-}
-
 /**
  * The full name of a server week label, for a tooltip, the keyboard reading, a data table
  * and an export: the day the week starts, then the ISO week, then any cut-edge note the
- * server added, its days in the same order as the week's own ("W14 2026" is "Week of Mar
- * 30 (W14 2026)"; "W31 2026 (from 1 Aug)" is "Week of Jul 27 (W31 2026) (from Aug 1)"),
- * so a reader sees which dates the week covers wherever a tick reads its first day, in one
- * day format. Null for any other text (a board's own full label, a month), which callers
- * show as it came.
+ * server added ("W14 2026" is "Week of 30 Mar (W14 2026)"; "W31 2026 (from 1 Aug)" is
+ * "Week of 27 Jul (W31 2026) (from 1 Aug)"), so a reader sees which dates the week covers
+ * wherever a tick reads its first day. Every day is day first, the server's notes and the
+ * kit's days alike (review of the Round 20 integration, CX-8). Null for any other text (a
+ * board's own full label, a month), which callers show as it came.
  */
 export function weekFullLabel(label: string): string | null {
   const text = label.trim();
   const bare = text.replace(NOTES_TAIL, '');
   if (!WEEK_LABEL.test(bare)) return null;
   const start = weekStartDay(bare);
-  return start ? `Week of ${start} (${bare})${kitDayOrder(text.slice(bare.length))}` : null;
+  return start ? `Week of ${start} (${bare})${text.slice(bare.length)}` : null;
 }
 
 /**
- * Two whole weeks as one span ("Weeks of Mar 30 – Apr 20 (W14 – W17 2026)", the ISO year
+ * Two whole weeks as one span ("Weeks of 30 Mar to 20 Apr (W14 to W17 2026)", the ISO year
  * said once when both share it), else null: a week cut by its window keeps its note, so
  * the caller reads both ends in full.
  */
@@ -464,15 +501,15 @@ function weekRangeLabel(a: string | undefined, b: string | undefined): string | 
   const from = p ? weekStartDay(p[0]) : null;
   const to = q ? weekStartDay(q[0]) : null;
   if (!p || !q || !from || !to) return null;
-  const codes = p[2] === q[2] ? `W${p[1]} – W${q[1]} ${p[2]}` : `${p[0]} – ${q[0]}`;
-  return `Weeks of ${from} – ${to} (${codes})`;
+  const codes = p[2] === q[2] ? `W${p[1]} to W${q[1]} ${p[2]}` : `${p[0]} to ${q[0]}`;
+  return `Weeks of ${from} to ${to} (${codes})`;
 }
 
 /**
  * A calendar label short enough for an axis tick, in the chart kit's one day format: a
  * cut-edge note ("(from 12 Jul)") is left to the tooltip and the table, a day reads
- * "Oct 10", a week reads the day it starts ("Oct 5", never an ISO week code), an hour
- * keeps its clock ("14:00"), and a span named by its two ends ("Aug 7 to Sep 5", the rule
+ * "10 Oct", a week reads the day it starts ("5 Oct", never an ISO week code), an hour
+ * keeps its clock ("14:00"), and a span named by its two ends ("7 Aug to 5 Sep", the rule
  * sheet's 30-day buckets) reads the day it starts, as a week does; months, quarters and
  * years read as sent. The chart's time axis (`charts/x-axis.ts`) reads the bucket's own
  * instant first and dates its ticks; this is the reading for a label whose instant cannot
@@ -486,7 +523,7 @@ export function shortCalendarLabel(label: string, bucket: TimeBucket | undefined
   }
   if (bucket === '1d') {
     const day = DAY_LABEL.exec(bare);
-    return day && MONTHS.includes(day[2]) ? `${day[2]} ${Number(day[1])}` : bare;
+    return day && MONTHS.includes(day[2]) ? `${Number(day[1])} ${day[2]}` : bare;
   }
   if (bucket === '1w') return weekStartDay(bare) ?? bare;
   const span = SPAN_LABEL.exec(bare);

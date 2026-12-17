@@ -219,6 +219,10 @@ back where it came from (WCAG 2.4.3): a sheet opened from a list row has no Radi
 so `SideSheet` remembers the element focused when it opened (beside the list, the last row
 focused while it was open) and hands focus back to it; a page that returns focus itself (the
 Audit inspector, to the row last shown) prevents the default in its own `onCloseAutoFocus`.
+Since Round 20 an inspector's host may decide its modality from its own geometry with the
+`beside` prop (true: non-modal at any width; false: modal; omitted: the 1280px rule), as the
+chat's one step inspector does when 640px of the conversation stay uncovered; a task sheet
+ignores it.
 
 **One event viewer (Round 19).** An event opens in `EventSheet`
 (`soc/components/logs/EventSheet.tsx`, an inspector at `record` width) wherever it is listed:
@@ -330,7 +334,8 @@ statement; `src/soc/__tests__/console-grammar.guard.test.ts` enforces its mechan
    the same total starts with `breakBefore` (a strong rule), on the tile itself or on a
    wrapper around it such as a hover trend card. `KpiTile` outside a strip uses the same
    `chrome="strip"` grammar on pages; `chrome="framed"` (the bordered tile with an icon
-   chip) is kept for the chat answer blocks and `StatCard`.
+   chip) is kept for `StatCard`; chat answer blocks draw the strip chrome on their panel
+   since Round 20.
 6. **Sections are underline tabs.** Page and record sections use
    `TabsList variant="underline"` (13px labels, no icons, a full-width hairline). The
    selected tab is its label colour and a 2px primary rule under the label, never colour
@@ -1264,7 +1269,9 @@ the window edge with no canvas strips beside them, and it is exactly
 cannot be scrolled by a `focus()`, a contents jump or find-in-page, so the toolbar never
 slides under the header and no blank band opens below the composer. It
 does not sit inside a `PageContainer` or `PageHeader`. Headings: one `sr-only`
-`<h1>Chat</h1>`; the thread title is the 44 px toolbar's `<h2>` (click to rename, full
+`<h1>Chat</h1>`; the thread title is the 48 px toolbar's `<h2>` (52 px and two lines on a
+phone: the title over the scope line, `ScopeLine`, one button that opens the composer's
+scope editor) (click to rename, full
 text in a tooltip, rendered as text only); every turn has a hidden `<h3>`. The toolbar
 holds, left to right, History (Sheet mode only), the title, **Report** (with a count
 badge only when the analyst has added items; its tooltip and accessible name say "items
@@ -1274,11 +1281,11 @@ conversation's usage line, "This chat: 12.4k tokens · $0.03" (`tabular-nums`, m
 "Usage not recorded" for an older thread, never a dash placeholder), then Rename, Pin
 (Unpin), Export ▸, Save conversation as report and Delete once the thread is saved (the
 rail's words), a separator, and a **View** group whose conversation width is three radio
-items described in words, not pixels: Comfortable ("Narrower, easier to read"), Wide
-("Wider, centred") and Full width ("Fills the space (default)"), offered on drafts too,
-but only where a choice changes the lane (`laneWidthChoiceMatters`: the lane, the
-conversation less its gutters, is wider than Comfortable's 64rem; not on a phone or beside
-a docked rail at 1440).
+items described in words about data, not pixels: Comfortable ("Charts and tables stay
+in the column"), Wide ("Charts and tables wider, centred") and Full width ("Charts and
+tables fill the space (default)"), offered on drafts too, but only where a choice can
+change anything (`laneWidthChoiceMatters`: the lane is at least 56rem, the column plus
+8rem; not on a phone).
 While a New chat's first answer is written, the title is the client title (the
 question's first 48 characters cut at a word boundary, with an ellipsis after the last
 whole word) and the thread has no actions until it is saved; the title the model names
@@ -1294,57 +1301,66 @@ control that had focus leaves the page (Collapse history and Show history swap t
 and the strip; the docked report's Close leaves with its panel), focus moves quietly to
 the toggle on screen then; focus kept elsewhere stays where it is.
 
-**Lane.** One lane, two edges (`message/lane.ts`). The conversation zone is an
-`@container`; the lane is `min(conversation − 2·gutter, cap)` with the gutter
-`clamp(1rem, 2.5cqi, 2.5rem)` and the cap the viewer's **Width** preference: Comfortable
-64rem, Wide 88rem, Full width (no cap, the default since the Round 12 final review, so with
-the side menus collapsed the conversation fills the screen), kept in localStorage and
-`UserPrefs.misc.chat_lane_width` (written through the prefs provider, so the choice
-survives leaving Chat and coming back; a stored Comfortable or Wide choice is kept, and the
-menu marks Full width "(default)"). However wide the lane, reading never widens with it
-(Round 13, SPEC-chat §5.1, A66): one **reading column** of 42rem (`READING_COL`) sits on
-the lane's LEFT edge (never centred) and holds notices, the run log, the clarify card,
-the follow-up row, the shared scope line, the meta row of an answer without a wide
-block, and every **compact** block. Answer prose and model-written `markdown` blocks keep
-a 38rem prose measure inside it (`PROSE_COL`: Inter at 15/24 holds about 86 to 90
-characters a full line; at 42rem it measured 99), and a `callout` box sits on the prose
-edge like a notice. A block is compact or wide from its type and size
-(`data-block-width`, `blocks/layout.ts`): a `kpi_group` of at most 4 figures, `entity`,
-`case_list`, `mitre`, a `table` of at most 3 columns and a categorical `hbar`, `bar`,
-`donut` or `funnel` of at most 12 categories are compact; everything else is wide and
-spans the lane, and a run of two or more entity cards shares one wide row. A block's own
-Full width toggle is unchanged. From a conversation of 40rem a framed card hangs into
-the gutter by its border and padding (13 px) so its title and table text start on the
-prose edge, and a compact card's text ends exactly on the reading column's right edge;
-below 40rem (a phone) cards sit inside the lane, so the scroll lane never clips a frame.
-The meta row follows the widest block of its answer: the whole lane under a wide block,
-the reading column otherwise. The user bubble sits on the lane's RIGHT edge; the
-composer and the start stack span the lane. Answer prose is `text-md` with `leading-6`
-(15/24); the Case Manager embed keeps its host's `text-sm`. Inline code has no border,
-wraps anywhere and keeps its background on every line
-(`[box-decoration-break:clone]`, `[overflow-wrap:anywhere]`). The gutters are grid tracks, never
-padding, so the transcript and the composer resolve the same edges. Every exchange repeats
-the same three-track list (an off-screen exchange uses `content-visibility: auto`, whose
-layout containment turns a subgrid into a plain grid) and each message subgrids its
-exchange, so every turn and the composer share the same edges. The scroll lane is
-`relative`, the containing block of every absolutely positioned descendant (the sr-only
-turn headings), so none can escape its clip. A `kpi_group` (a period comparison's tiles
-included) uses `KpiTileGrid` with as many
-columns as figures (never an empty track). Inside a framed host (a block card, an entity's
-own frame) it draws no frame of its own and hangs by the tiles' padding, so every label and
-numeral starts on the card's content edge, the same edge as the card title and the prose;
-where nothing frames it (a report leaf, the expanded sheet, a report panel item) it keeps
-its own closed frame. Its static and print form, an entity's counts included, has no tile
-buttons and puts each change chip on its own line.
-The
-transcript is the only scrolling region and the composer stays docked below it in the
-empty, restoring, error and populated states. The empty state is a **bottom-anchored
-stack** (Round 13, SPEC-chat D6): `Transcript` renders it in a cell that fills the scroll
-lane (`min-h-full`) and aligns it to the bottom, so the start stack sits 24 px above the
-docked composer frame and spans the lane (the card grid, the pills and the composer share
-both edges), next to where the analyst types. Nothing moves when the first question is
-sent, because the composer never changed position. A stack taller than the lane scrolls
-and opens at its end. It is never a centred marketing panel and never top-aligned.
+**Column (Round 20, CHATUI D2, D3).** One centred column, one edge (`message/lane.ts`).
+Every element of a conversation sits in one column, `--chat-col` = 48rem, centred on the
+lane's axis (`CHAT_COL`): the process line (its 24 px assistant mark first), the prose,
+every block, notices, the clarify card, the action row, the follow-ups label and list,
+the start stack and the composer start on its start edge; the question bubble, the
+composer and every block that does not break out end on its end edge. Boxes span the
+column and pad their own text (the composer, start tiles and notices 16 px, blocks 20 px,
+a Brief 24 px; blocks and Briefs 16 px below a 28rem block column, a phone); text outside a
+box starts on the edge. A follow-up row is not a box: its glyph and text stay on the
+edge and only its hover wash reaches 8 px past it. Answer prose keeps its own measure,
+`--chat-prose` = 40rem (`PROSE_COL`), at 16/28 (`text-lg leading-7`); a first paragraph
+of at most 280 characters is the **lead** at 18/28 (`text-xl leading-7`, `lead.ts`), latched
+to the body size once a streaming first paragraph passes 280 characters. The viewer's
+**Width** preference (Comfortable 48rem, Wide 72rem, or Full width (no cap, the default since
+the Round 12 final review), which is the whole lane) governs only how far a wide block (a
+time chart, a wide table, a timeline, a heatmap, a Brief; `data-block-width`,
+`blocks/layout.ts`) breaks out, and it breaks out
+only where the lane is at least the column plus 8rem (`wideBreaksOut`), decided from the
+before-paint geometry so no block changes width after it paints. The View hints read
+"Charts and tables stay in the column", "Charts and tables wider, centred" and "Charts
+and tables fill the space (default)". The Case Manager embed keeps its own 42rem column
+on its start edge through the variables' fallbacks. The gutters are grid tracks, never
+padding, so the transcript and the composer resolve the same edges; every exchange
+repeats the same track list and each message subgrids it. Off-screen exchanges use
+`content-visibility: auto`. The scroll lane is `relative`, so no absolutely positioned
+descendant escapes its clip.
+
+**Start layouts (Round 20, CHATUI D7, D8, D22).** A new chat is a **hero** where the
+conversation is at least 560 px wide and the section holds the whole hero (652 px of
+section height, 676 px below a 45rem conversation): centred on the axis, the 40 px mark,
+the greeting (30/36), the catch-up or capability line in a slot reserved for two lines,
+the 88 px composer, the trust line "Answers can be wrong. Check the evidence." 8 px under
+it, the 2 x 2 tiles of one fixed height and the outlined category pills. On the first
+Send the head and the tiles unmount and the dock (the same DOM node) glides to the foot
+(a 350 ms CSS FLIP, none under reduced motion); its size never changes. Elsewhere (a
+phone, a short screen, an arrival with a send on its way) the **docked** start is the
+**bottom-anchored stack** above the composer: the 32 px mark, the greeting at 24/30, one
+column of three tiles below 560 px and two columns of four from 560 px, the trust line
+under the composer. The layout is decided once per start screen (`useStartLayout`) and
+never re-decided while the composer holds focus or a draft; a restore keeps the
+transcript hidden behind its loader until the blocks chunk is in (1,000 ms at most).
+
+**Answer anatomy (Round 20, CHATUI D5, D9, D15, D40).** An assistant turn reads: the
+process line (`ProcessLine`, the same node from the first stream event to the settled
+answer: running, the state sentence, the lookups and the running totals; settled, the
+"what" from the tool steps that ended well, `process-text.ts`, then "N lookups · time" or
+"Answered in …", an outcome word first for a stopped, failed or partial turn; it is the
+run log's disclosure), the run log as a timeline under the mark (18 px nodes on a 1 px
+rail, parameter **data tokens** "Name value", progress only where a step reports it), a
+notice (the Callout look by class, always `role="note"`, never a live region), the prose
+with its lead, the blocks, the **action row** (`ActionRow`: Sources and the cost, which
+opens the usage card, and "simulated" in the Demo, on the start edge; In report, Copy, the
+rating pair and ⋯ on the end edge; one DOM order whose two groups swap below a 30rem row,
+so a phone keeps Sources and the cost in sight and nothing moves into ⋯), then **one
+list** (`AnswerList`): up to three follow-up rows under the visible label "Follow-ups"
+(the group named "Suggested follow-ups"), each at least 44 px with a hairline between
+rows, and the widening rows after them, each starting "Widen the search:", appended
+without moving anything above.
+
+
 
 **Suggestions (Round 13).** The Workspace start stack (`chat/starters/`) is, top to
 bottom: the greeting, an `h3` (`text-2xl`, 20/26, 600; "Good morning", "Good afternoon"
@@ -1355,12 +1371,14 @@ of your cases changed and Wazuh quiet for 3 hours.", `text-base` muted, each cla
 question it sends) or else the capability line "Ask about cases, logs, metrics or this
 console."; 16 px; the card grid (`gap-2`, `auto-rows-fr`); 12 px; the category pills.
 Columns follow the stack's MEASURED width, never a viewport query: 1 column and 3 cards
-below 560 px, 2 columns and 4 cards from 560 px, 4 columns from 1,040 px. A card is a
-`button`: `rounded-md`, `px-3 py-3`, `min-h-[4.5rem]`, no border, `bg-muted/40` at rest,
-`bg-hover` on hover, `bg-accent` pressed, the shared `focusRing`, and a 1 px
-`border-border-strong` under `prefers-contrast: more` (`CanvasText` in forced colours).
-It holds a 16 px muted family icon, the question in `text-base font-medium` (wrapping,
-never truncated or clamped) and the reason line in `text-xs text-muted-foreground` after
+below 560 px, 2 columns and 4 cards from 560 px (the hero always 2 x 2; Round 20 removed
+the 4-column row). A card is a `button` on the panel surface (Round 20, D37): from two
+columns every card has one fixed height of 104 px, the question clamped to two lines with
+the whole question in its tooltip; `bg-hover` on hover, `bg-accent` pressed, the shared
+`focusRing`, and a 1 px `border-border-strong` under `prefers-contrast: more`
+(`CanvasText` in forced colours). It leads with its family eyebrow (the 14 px family icon
+and the server's `ChatStarter.label`, muted, `aria-hidden`), then the question in
+`text-base font-medium` and the reason line in `text-xs text-muted-foreground` after
 a decorative 6 px urgency dot (`bg-critical` or `bg-warning`, `aria-hidden`; the reason
 words carry the meaning). No coloured badges. The stack is a `section` labelled by its
 greeting; the cards are a `ul` named "Suggested questions", each card named by its
@@ -1394,8 +1412,9 @@ catch-up line that usually replaces it; "Couldn't load suggestions." with **Retr
 row busy until the read lands and hands focus to the first card only when focus was still
 on Retry; a viewer who switched suggestions off gets the greeting, the capability line and
 the pills, and no request is made; below a 480 px lane height the greeting is visually
-hidden (it still names the section). The category pills are one row of ghost pills
-(`h-7 rounded-sm px-2.5 text-xs`, a 14 px icon, `gap-1.5`, `hover:bg-hover`):
+hidden (it still names the section). The category pills are one row of outlined pills
+(Round 20, D29: `h-7`, a hairline border, a 14 px icon, `gap-1.5`, `hover:bg-hover`;
+centred in the hero):
 Investigate, Hunt, Posture, Report, Learn the app and All prompts, each opening the
 prompt library filtered to its categories (`openPromptLibrary({categories})`); a pill
 whose categories hold no allowed prompt is hidden (all show while the catalogue is
@@ -1416,15 +1435,32 @@ moves to the composer), and it shows at most once per thread per visit. The view
 "Suggestions when a chat starts" switch (`UserPrefs.misc.chat_suggest_start`) turns off
 both the cards and the thread line.
 
-**Block chrome (Round 13).** At rest a block card's header shows only its ⋯ menu (T9,
+**Block chrome (Round 13; Round 20, CHATUI D6, D36, D38).** A framed block is the Console's
+Panel surface (`BlockFrame`: `.surface-panel rounded-xl`, no border, no shadow, no hang),
+20 px at its sides and foot (16 px in a block column under 28rem), publishing its side
+padding as `--frame-px` so a table bleeds to the panel's edges and scrolls sideways inside
+it; its header is the 14/20 semibold title, the 12/16 caption 2 px under it and the one
+control at rest. A Brief is a document panel padded 24 px with a 20/26 title and 18/24
+section headings. KPI groups draw the Overview's strip tiles on the panel. A chart legend
+draws a severity series as its `SeverityWord` and every series' total summed from the
+block's own data when the unit is a count. Table cells: `status` as `CaseStatus`, `case`
+as a case link, `risk` as the score and an `aria-hidden` 32 x 4 px bar in its band's
+colour, `entity` and `code` in mono without the inline-code chip, and the last text column
+at least 8.5rem, clamped to two lines with its whole text in `title`, before the table
+scrolls. A table with a `record_kind` column draws LOGS's word with its glyph (`BellRing`,
+`Activity`, `CircleDashed`), offers the kind view ("Rows shown", a `SegmentedControl` named
+"Rows shown by kind") when its rows hold two kinds or more, and below a 30rem block reads
+as the event list; a categories block counting by LOGS's record-kind dimension reads as
+Records by kind (one neutral bar and an entry per kind with its count and its
+largest-remainder share). At rest a block card's header shows only its ⋯ menu (T9,
 BLOCKS amendment 33). The menu's first line is a non-interactive provenance line
 ("Measured by a lookup", "Computed by code", "Stated by the model"), then Add to report,
 Expand, Show as, the chart's Series (when its lines are labelled at their ends), Show
 table or chart, Copy data, the downloads, Copy query and Open in; the italic "Values
 stated by the model, not measured" caption stays under a model-stated block. When two or
 more consecutive framed data blocks of one answer share caption parts (split on " · ")
-and the same "as of" minute, ONE scope line (`text-xs text-muted-foreground`, reading
-column) states them above the first, and each card's caption keeps only its other parts
+and the same "as of" minute, ONE scope line (`text-xs text-muted-foreground`, on the
+column edge) states them above the first, and each card's caption keeps only its other parts
 (the full caption stays available to screen readers). Only prose may sit between the
 cards a line covers, so no card sits under a neighbour stating another window. Print,
 every export, Add to report and the expanded sheet keep each block's full caption. A
@@ -1475,45 +1511,56 @@ retryable error, never the calm **No previous conversations** state. The footer
 discloses retention when history was truncated or at least 45 conversations exist.
 
 **Turns.** A user turn is a compact muted bubble, right-aligned, at most 36rem, showing
-the display form of the prompt. An assistant turn is unboxed with no avatar. While it
-runs, the run log sits expanded under the user turn. Before the first lookup it reads
+the display form of the prompt, ending on the column's end edge. An assistant turn is
+unboxed and led by its process line (Round 20, D5; see Answer anatomy). While it runs,
+the run log sits expanded under the process line as a timeline. Before the first lookup it reads
 "Reading your question…", then "Choosing lookups…" (never "No lookups yet."). Then one
 row per tool call or framed parallel batch, each with a leading 16 px status icon (a
 check with an sr-only "Done"; the status word is written only for Failed, Timed out,
-Denied, Skipped and Stopped), the engine label, a muted "· 61 ms", parameter chips in
-product words (verdicts, statuses, kinds and transitions through the shared label maps,
+Denied, Skipped and Stopped), the engine label, a muted "61 ms", parameter data tokens in
+product words (`h-5 rounded-sm bg-muted`, the name muted and the value at 500; Round 20,
+D29) (verdicts, statuses, kinds and transitions through the shared label maps,
 "Open to Escalated"; known reason codes in the server's words, unknown codes as written; a
 chip over several sources reads "3 sources" as a disclosure whose names element has an id
 per lookup), the summary, rows/basis/coverage, **Inspect** on the right, and the exact query
 behind a collapsed disclosure rendered as untrusted code. Engine values are never shown
 raw: a case reads by its number (mono) then title, the internal id in its tooltip. Model
 steps add no rows except the step the turn is waiting on and a failed call; their tokens
-tick on the header: "Working · 3 lookups" on the left and "1.2k tokens · $0.002" on the
-right, muted and `tabular-nums` (Round 13, T20). The state sentence wraps between words
+tick on the process line: "Working · 3 lookups" on the start edge and "1.2k tokens ·
+$0.002" at its end, muted and `tabular-nums` (Round 13, T20; Round 20, D5). Progress (the
+words and a 2 px bar at most 240 px wide) shows only for a step that reports
+`step.progress`; a log search never draws one (D39). The state sentence wraps between words
 and only the figure groups stay whole, so on a phone the usage drops under the progress
-and the chevron never covers text. A block placeholder reserves the block's height (a
-KPI row 112 px, a chart 280 px, a table 32 px per row up to 10) on `bg-muted/40`, with no
-dashed border. The log collapses when answer text starts. A finished turn reads answer →
-blocks → meta row → follow-ups (latest turn only).
-The meta row is one 28 px `text-xs` line (Round 13, T10, A68): on the left a disclosure
-that reopens the run log in place ("4 lookups · 6.2 s"; "Answered in 1.1 s" without
-lookups; the lead never truncates), the cost, which opens the usage card that holds the
+and the chevron never covers text. A block placeholder is the block's real panel frame (`BlockFrame`, in the route chunk)
+with its own title, the caption it will show and the scope line above it, and a body box
+of the height the block will take (`placeholder-geometry.ts`, from the block's data and
+width, the legend's wrap measured on a canvas, a cut block's note included; measured equal
+within 1 px by `measure-chat.mjs` M10), with no dashed border and no pulse. The log collapses
+in the same frame that first draws answer text (the open state is derived while rendering,
+never set by an effect, so the text never paints under an open log and jumps); once the
+analyst toggles it, their choice holds for the rest of the turn. A
+finished turn reads process line → notice → prose → blocks → action row → the one list
+(latest turn only).
+The action row is one 28 px `text-xs` line (Round 13, T10, A68; Round 20, D40, without the
+lead, which is on the process line): on the start edge **Sources n**, the cost, which opens the usage card that holds the
 tokens (a popover: click, tap, Enter, or hover with a mouse; a turn without a cost keeps
 the token figure as the trigger; its accessible name starts with the visible figure,
-"$0.004 · 2.1k tokens. Usage details"), and **Sources n**; on the right an "In report"
-chip while the whole answer is in the report (a pressed toggle that shows at rest on every
+"$0.004 · 2.1k tokens. Usage details"), and "simulated" in the Demo; on the end edge an
+"In report" chip while the whole answer is in the report (a pressed toggle that shows at rest on every
 turn), then Copy, the rating pair and ⋯ (Add answer to report, Add to case…, Ask again).
 The actions are always visible on the latest turn and revealed on hover or focus-within on
 older ones by opacity, never `visibility: hidden` (a hidden control cannot take focus),
-with their space reserved. Below a 30rem meta row the lead, the thumbs and ⋯ stay, and ⋯
-also holds Copy answer, Usage details and Sources, so no figure is ever cut.
+with their space reserved. Below a 30rem row the two groups swap ends in one DOM order
+(`flex-row-reverse`): Copy, the rating pair and ⋯ on the start edge, Sources and the cost
+on the end edge, "In report" as its check mark alone; nothing moves into ⋯.
 A turn without recorded usage reads "Usage not recorded", never 0 and never a dash,
 followed by the model and source it ran on when known; Demo Mode appends "simulated".
-Follow-ups are ONE wrapping row of ghost chips in the reading column, spaced by the
-turn's 8 px grid gap (the same as `mt-2`): no border, `min-h-7 rounded-sm px-2 text-xs
-text-foreground hover:bg-hover`, a leading `CornerDownRight` glyph (`size-3.5`, muted),
-and a label that wraps inside the chip, never truncated. Zero-result chips join the same
-row after them behind a muted "Widen the search:" label. After five answers in a row whose
+Follow-ups are ONE list (Round 20, D9): the visible label "Follow-ups" (`aria-hidden`; the
+group is named "Suggested follow-ups"), then rows of at least 44 px (`text-base`, a leading
+`CornerDownRight` glyph, an `ArrowRight` on hover or focus) with a hairline between rows
+that hides beside a hovered row; the row's glyph and text sit on the column edge and only
+its hover wash reaches 8 px past it. Zero-result suggestions join the same list after them
+as rows with a `ZoomOut` glyph, each starting with a muted "Widen the search:". After five answers in a row whose
 chips were shown and none used, only the first chip shows until one is used again (per
 browser, `soc.chat.followups.ignored`, every storage access guarded);
 `UserPrefs.misc.chat_suggest_follow_ups === false` hides the follow-ups but never the
@@ -1527,7 +1574,7 @@ Restored turns render collapsed. Aim for no more than 40 px of chrome per histor
 turn.
 
 **Add to report.** The answer's toggle is "Add answer to report" in its ⋯ menu, and the
-"In report" chip on the meta row is its pressed state. A block's Add to report shows
+"In report" chip on the action row is its pressed state. A block's Add to report shows
 beside its ⋯ on hover or focus-within (opacity), always while the block is in the report,
 and is also the first action of the block's ⋯ menu, so touch screens reach it. The
 toggles keep one stable name and use `aria-pressed`. They never unmount while a request is
@@ -1584,8 +1631,12 @@ labelled "Advisory: the case decision is made by policy, not by this brief" in c
 the Reports library, in Print and in every export.
 
 **Notices.** Partial, denied, timeout, provider, breaker, cancelled, unsupported, limited,
-stopped-repeating and budget notices are one callout at the top of the answer, with
-Retry only when the notice is retryable. Chat has no answer limits (Round 12 SPEC D2/D3):
+stopped-repeating and budget notices are one callout at the top of the answer, under the
+process line, with Retry only when the notice is retryable. Since Round 20 (D15) a notice
+takes the design-system `Callout`'s look by its classes only (error for failures, warning
+for partial and limited answers, neutral for stopped and unsupported ones) and keeps
+`role="note"` with no live region, so a restored thread with a failed turn announces
+nothing. Chat has no answer limits (Round 12 SPEC D2/D3):
 there is no Continue chip, and a limit never earns a "Partial" label (that word is kept
 for a real failure); in the operator's bounded mode a capped answer says so in its
 callout. A summary of earlier messages is a quiet line and a run-log note, never a
@@ -1601,8 +1652,12 @@ critical tone, never says AI answers are paused, and a spent budget never disabl
 Only the optional chat cap, off by default, stops a chat answer, and then the answer's own
 budget notice says so.
 
-**Composer.** A textarea over ONE 32 px control row of 28 px chips, about 86 px at rest and
-never more than 88 px; there is no permanent footer line. Left: the **Read-only** chip (it
+**Composer.** A textarea over ONE 32 px control row of 28 px chips, 88 px at rest in every
+layout (hero, docked and conversation; Round 20, D10, with `shadow-elev1` and a 40 px fade
+above it), never more; there is no permanent footer line. While the browser reports
+offline, one quiet line with a `WifiOff` glyph sits above it ("You seem to be offline.
+Sending may fail until the connection is back."), also in the field's description; Send
+is never blocked (D23). Left: the **Read-only** chip (it
 opens the access popover), the Scope chip (source and time range in one popover) and removable
 `@` scope chips. The Scope chip reads "<source> · <range>": the source truncates, the range
 never does. Its time presets sit in a three-column grid of radios (`SegmentedControl
@@ -1685,7 +1740,10 @@ reader scrolls, points or focuses inside it; content growth is observed, so **Ju
 latest** returns whenever new content lands below a reader who scrolled away. A requested
 message that is not in the restored thread is dropped and the thread opens at its
 latest turn. Reduced motion means no smooth scrolling and no typewriter effect.
-Off-screen exchanges use `content-visibility: auto`. The transcript is `role="log"` with
+Off-screen exchanges use `content-visibility: auto`, except the latest two and, after a deep
+link, the requested exchange, the one before it and every later one for the rest of the thread;
+block cards inside those are laid out at once too (Round 20), so a card's first frame is its
+real box and a requested message stays where the scroll put it. The transcript is `role="log"` with
 an explicit `aria-live="off"` (the role is implicitly polite and would read every
 delta); every announcement ("Working", throttled step progress, "Answer ready",
 "Stopped", "Error: …", "Added to report (n items)") goes through the shell announcer.

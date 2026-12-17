@@ -8,7 +8,9 @@
  *   `logEntityKind`, `logEntityRole`), and rejects a ref with a malformed one.
  * - A query that ran as a native request offers its Query DSL beside the readable query,
  *   indented, as text, with Copy; print shows the readable query only.
- * - A row with a raw event has a "View event" control (the row's click does the same)
+ * - A row with a raw event has an open control, "Open record: <time>" (Round 20 review X10:
+ *   named by the row's kind, "Open alert" or "Open event" where the table has a Kind column;
+ *   the row's click does the same)
  *   that opens the event in a side sheet read through `GET /api/logs/event`.
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
@@ -70,6 +72,13 @@ describe('the runtime validator', () => {
     expect(parseInternalRef({ page: 'logs', opts: { logEntity: 'x', logEntityRole: 'sideways' } })).toBeNull();
     expect(parseInternalRef({ page: 'logs', opts: { logEntity: 'two\nlines' } })).toBeNull();
     expect(parseInternalRef({ page: 'logs', opts: { logEntity: 'a‮b' } })).toBeNull();
+  });
+
+  it('keeps the alerts role of a level drill and rejects any other role (NP-4)', () => {
+    const ref = { page: 'logs', opts: { severity: 'high', logRole: 'alerts', from: 'now-7d', to: 'now' } };
+    expect(parseInternalRef(ref)).toEqual(ref);
+    expect(parseInternalRef({ page: 'logs', opts: { severity: 'high', logRole: 'events' } })).toBeNull();
+    expect(parseInternalRef({ page: 'logs', opts: { severity: 'high', logRole: 'Alerts' } })).toBeNull();
   });
 
   it('aligns event_refs with the rows and drops what is invalid', () => {
@@ -151,9 +160,10 @@ describe('View event', () => {
 
   it('offers View event only on rows that carry their raw event', () => {
     renderTable();
-    const buttons = screen.getAllByRole('button', { name: /^View event/ });
+    const buttons = screen.getAllByRole('button', { name: /^Open record/ });
     expect(buttons).toHaveLength(2);
-    expect(buttons[0]).toHaveAccessibleName(/^View event: /);
+    // No Kind column: a "record", named by its shown time with the zone (review X10).
+    expect(buttons[0]).toHaveAccessibleName(/^Open record: 7 Dec (2026 )?19:19:26 UTC$/);
     // A log value stays text: the markup in a message is shown, never rendered.
     const frame = screen.getByTestId('block-table');
     expect(frame.textContent).toContain('<b>GET /login 404</b>');
@@ -163,7 +173,7 @@ describe('View event', () => {
   it('opens the event in a side sheet, read through GET /api/logs/event', async () => {
     const user = userEvent.setup();
     renderTable();
-    await user.click(screen.getAllByRole('button', { name: /^View event/ })[0]);
+    await user.click(screen.getAllByRole('button', { name: /^Open record/ })[0]);
     const sheet = await screen.findByTestId('log-event-sheet');
     expect(getLogEvent).toHaveBeenCalledWith(
       { source_id: 'demo-elastic', id: 'demo-es-0007', index: 'logs-demo-ecs-2026.12.07' },
@@ -190,7 +200,7 @@ describe('View event', () => {
     getLogEvent.mockResolvedValue({ ...EVENT, available: false, reason: 'aged_out', row: {}, raw: {} });
     const user = userEvent.setup();
     renderTable();
-    await user.click(screen.getAllByRole('button', { name: /^View event/ })[1]);
+    await user.click(screen.getAllByRole('button', { name: /^Open record/ })[1]);
     const note = await screen.findByTestId('log-event-unavailable');
     expect(note).toHaveAttribute('data-reason', 'aged_out');
     expect(note).toHaveTextContent(/no longer held/);
@@ -198,6 +208,6 @@ describe('View event', () => {
 
   it('draws no event control in print', () => {
     renderTable(table(), true);
-    expect(screen.queryByRole('button', { name: /^View event/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Open record/ })).toBeNull();
   });
 });

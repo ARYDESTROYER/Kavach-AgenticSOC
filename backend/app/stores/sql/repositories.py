@@ -1481,6 +1481,9 @@ def _audit_sql(pred: Any) -> Any:
 class SqlAuditRepository(AuditRepository):
     """Append-only audit log. INSERT only — no update/delete path exists."""
 
+    #: Round 20 (HEALTH-D12): set only on the real writer (``AppState``).
+    health_counter: Any = None
+
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
         self._sm = _sessionmaker(engine)
@@ -1502,6 +1505,18 @@ class SqlAuditRepository(AuditRepository):
         payload is equivalent (the first append retains its timestamp); a hash
         collision fails closed.
         """
+        counter = self.health_counter
+        if counter is None:
+            await self._append_strict(doc)
+            return
+        try:
+            await self._append_strict(doc)
+        except Exception:
+            counter.note(ok=False)
+            raise
+        counter.note(ok=True)
+
+    async def _append_strict(self, doc: AuditDoc) -> None:
         payload = stamp_new_record(doc).model_dump(mode="json")
         row_id: int | None = None
         if doc.event_id:
@@ -1606,8 +1621,9 @@ class SqlAuditRepository(AuditRepository):
             return
         await self.write(doc)
 
-    async def records_for_case(self, case_id: str, limit: int = 500) -> list[dict[str, Any]]:
-        """Newest bounded audit rows, returned oldest-first for the trace timeline."""
+    async def records_for_case(self, case_id: str, limit: int = 500, *, strict: bool = False) -> list[dict[str, Any]]:
+        """Newest bounded audit rows, returned oldest-first for the trace timeline. Round 20
+        (LOGS SPEC 4.7 route 1): with ``strict`` a failed read raises."""
         cap = max(1, min(int(limit or 500), 500))
         stmt = (
             select(AuditRow)
@@ -1622,6 +1638,8 @@ class SqlAuditRepository(AuditRepository):
             return [r.doc or {} for r in rows]
         except Exception as exc:  # noqa: BLE001
             logger.warning("Audit read for case %s failed: %s", case_id, exc)
+            if strict:
+                raise
             return []
 
     async def records_for_actor(self, actor: str, limit: int = 50) -> list[dict[str, Any]]:

@@ -455,7 +455,9 @@ async def test_log_stats_compare_returns_computed_changes() -> None:
     assert events["periods"] == list(reversed(_whole_days(30)))
     assert events["rows"][0]["values"] == [5, 5]
     assert events["rows"][0]["change"] == 0 and events["rows"][0]["small_sample"] is True
-    total = _artifact(out, "comparison", "Events compared")
+    # Round 20 (CHATUI review X6): the periods' kinds are not known, so they compare records.
+    total = _artifact(out, "comparison", "Records compared")
+    assert total.data["rows"][0]["label"] == "Matching records"
     assert _blocks(total)[0]["type"] == "kpi_group"                    # a total compares as a tile
     values = _artifact(out, "comparison", "Top values compared")
     assert values.untrusted_labels is True
@@ -679,7 +681,11 @@ def test_prompt_routes_counts_windows_and_reports() -> None:
     for line in render_tool_signatures(catalogue()).splitlines():
         assert len(line) <= 620, line[:80]
     # Round 18 (LOGQ): two entity lookups and their guidance added about 1,800 characters.
-    assert len(system) < 18_500
+    # Round 20 (LOGS SPEC 4.9): the "Alerts and event logs" section and the record_kind and
+    # origin inputs added about 1,000 more.
+    # Round 20 (HUNT-03): the "## Threat hunting" section, the hunt header field and the three
+    # hunt lookups add about 2,300 more.
+    assert len(system) < 22_100
     chip = _full_prompt("last 7 days")
     assert "Time window selected by the analyst: last 7 days." in chip
     assert "No time window was selected" not in chip

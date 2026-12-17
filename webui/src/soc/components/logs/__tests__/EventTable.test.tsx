@@ -298,9 +298,10 @@ describe('EventTable: review fixes (EVT review)', () => {
     expect(plain).toHaveAttribute('title', 'Port scan');
   });
 
-  it('gives Level room for "Critical" and the bell, and one bell when Role shows (R11, RC-12)', () => {
+  it('gives Level room for "Critical" and the bell, and one bell when Kind shows (R11, RC-12)', () => {
     expect(eventColumn('level').width).toBe(112);
-    expect(eventTableMinWidth(['time', 'source', 'role', 'level', 'rule', 'message'])).toBe(104 + 132 + 72 + 96 + 152 + 220);
+    // Round 20 (LOGS): the Kind column (id `role`) is 100px, so "Undeclared" fits whole.
+    expect(eventTableMinWidth(['time', 'source', 'role', 'level', 'rule', 'message'])).toBe(104 + 132 + 100 + 96 + 152 + 220);
     render(
       <TooltipProvider>
         <EventTable rows={[row('b', { role: 'alerts', level: 'critical' })]} columns={['time', 'role', 'level', 'message']} caption="Events" />

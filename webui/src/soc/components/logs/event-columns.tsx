@@ -6,9 +6,9 @@
  * through `RuleLink` (which renders its value as text).
  */
 import * as React from 'react';
-import { BellRing } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { UNDECLARED_KIND_TEXT, isAlertRow, noFeedKindText, recordKindWord, rowRecordKind } from '@/lib/record-kind';
 import type { LogExploreRow } from '@/lib/types-logs';
 
 import { SourceMark } from '@/design-system/source-mark';
@@ -16,6 +16,7 @@ import { RuleLink, type RuleSheetWindow } from '@/soc/components/RuleLink';
 import type { BoundTimeFormat } from '@/soc/appearance';
 
 import { LogLevelBadge } from './LogLevelBadge';
+import { RecordKindGlyph, RecordKindLabel } from './RecordKindGlyph';
 
 /** The fixed columns; a requested field column is `field:<path>`. */
 export type EventColumnId =
@@ -80,7 +81,7 @@ export interface EventCellContext {
   sourceTypes: Record<string, string>;
   /** `{source_id: display name}`, for rows that carry only the id (case events). */
   sourceNames?: Record<string, string>;
-  /** The Role column is shown, so the Level cell draws no second bell. */
+  /** The Kind column (id `role`) is shown, so the Level cell draws no second bell. */
   roleShown?: boolean;
   /** The severity ceiling of a row's source. */
   scaleMax: (row: LogExploreRow) => number;
@@ -150,9 +151,15 @@ export function ruleLabel(row: LogExploreRow): string | undefined {
   return linked !== shown ? `Open rule ${shown} (${linked})` : undefined;
 }
 
-/** "From the Detections feed." or the no-feeds sentence. */
+/**
+ * The Kind cell's tooltip: the undeclared sentence for a record whose feed declares no role
+ * (Round 20, LOGS SPEC 6.3), else "From the Detections feed.", else, for a source without
+ * feeds, its kind ("Alert from a source without feeds."): an alert is never said to read as
+ * an event (R20-D4).
+ */
 export function roleTooltip(row: LogExploreRow): string {
-  if (!row.feed_id) return 'This source has no feeds, so its records read as events.';
+  if (row.record_kind === 'undeclared') return UNDECLARED_KIND_TEXT;
+  if (!row.feed_id) return noFeedKindText(row);
   return `From the ${row.feed_label || row.feed_id} feed.`;
 }
 
@@ -201,14 +208,15 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     label: 'Level',
     header: () => 'Level',
     width: 112,
-    text: (row, ctx) => `${row.level ?? ''}${row.role === 'alerts' && !ctx.roleShown ? ', alert' : ''}`,
-    // An events row draws the badge alone (one element less in every row of a long table).
+    text: (row, ctx) => `${row.level ?? ''}${isAlertRow(row) && !ctx.roleShown ? ', alert' : ''}`,
+    // An events row draws the badge alone (one element less in every row of a long table);
+    // only an alert draws the bell (Round 20: from its kind, never for an undeclared record).
     cell: (row, ctx) =>
-      row.role === 'alerts' && !ctx.roleShown ? (
+      isAlertRow(row) && !ctx.roleShown ? (
         <span className="flex min-w-0 items-center gap-1">
           <LogLevelBadge level={row.level} severity={row.severity} scaleMax={ctx.scaleMax(row)} />
           <span className="inline-flex shrink-0 text-foreground" title={roleTooltip(row)} data-testid="event-alert-glyph">
-            <BellRing className="size-3.5" aria-hidden />
+            <RecordKindGlyph kind="alert" />
             <span className="sr-only">, alert</span>
           </span>
         </span>
@@ -252,23 +260,17 @@ const FIXED_DEFS: Record<Exclude<EventColumnId, `field:${string}`>, EventColumnD
     text: (row) => plain(row.message),
     cell: (row) => <TextCell value={plain(row.message)} />,
   },
+  // Round 20 (LOGS SPEC 6.3): the Kind column (its id stays `role`, so saved column lists
+  // and links keep it): Alert, Event or Undeclared from `record_kind`, else from the role of
+  // an older row, each with its glyph.
   role: {
     id: 'role',
-    label: 'Role',
-    header: () => 'Role',
-    width: 72,
-    text: (row) => (row.role === 'alerts' ? 'Alert' : 'Event'),
-    cell: (row) =>
-      row.role === 'alerts' ? (
-        <span className="inline-flex items-center gap-1 text-foreground" title={roleTooltip(row)}>
-          <BellRing className="size-3.5 shrink-0" aria-hidden />
-          Alert
-        </span>
-      ) : (
-        <span className="text-muted-foreground" title={roleTooltip(row)}>
-          Event
-        </span>
-      ),
+    label: 'Kind',
+    header: () => 'Kind',
+    // "Undeclared" measures 55px in Inter at 12px: with its glyph, gap and padding, 100.
+    width: 100,
+    text: (row) => recordKindWord(rowRecordKind(row)),
+    cell: (row) => <RecordKindLabel kind={rowRecordKind(row)} title={roleTooltip(row)} className="max-w-full" />,
   },
   user: {
     id: 'user',
@@ -338,16 +340,24 @@ export function eventColumn(id: EventColumnId): EventColumnDef {
   return FIXED_DEFS[id as keyof typeof FIXED_DEFS] ?? FIXED_DEFS.message;
 }
 
-/** The Level column without its bell (the Role column shows the alert instead): "Critical" fits whole. */
+/** The Level column without its bell (the Kind column shows the alert instead): "Critical" fits whole. */
 export const LEVEL_WIDTH_WITHOUT_BELL = 96;
 
-/** A column's width among `ids`: Level is narrower where the Role column carries the bell. */
-export function eventColumnWidth(id: EventColumnId, ids: readonly EventColumnId[]): number | undefined {
+/** A table's own widths for some columns (a pane that must fit them, such as a case's Evidence). */
+export type EventColumnWidths = Readonly<Partial<Record<EventColumnId, number>>>;
+
+/**
+ * A column's width among `ids`: a table's own width first, then Level narrower where the
+ * Kind column carries the bell, else the registry's.
+ */
+export function eventColumnWidth(id: EventColumnId, ids: readonly EventColumnId[], widths?: EventColumnWidths): number | undefined {
+  const own = widths?.[id];
+  if (typeof own === 'number' && own > 0) return own;
   if (id === 'level' && ids.includes('role')) return LEVEL_WIDTH_WITHOUT_BELL;
   return eventColumn(id).width;
 }
 
 /** The pixel width the given columns need (Message at its minimum). */
-export function eventTableMinWidth(ids: readonly EventColumnId[]): number {
-  return ids.reduce((sum, id) => sum + (eventColumnWidth(id, ids) ?? MESSAGE_MIN_WIDTH), 0);
+export function eventTableMinWidth(ids: readonly EventColumnId[], widths?: EventColumnWidths): number {
+  return ids.reduce((sum, id) => sum + (eventColumnWidth(id, ids, widths) ?? MESSAGE_MIN_WIDTH), 0);
 }

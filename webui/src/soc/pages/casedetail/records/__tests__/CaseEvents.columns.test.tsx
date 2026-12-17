@@ -51,16 +51,17 @@ describe('CaseEvents columns (FXA1, on the one event table)', () => {
     render(<CaseEvents caseId="case-1" load={vi.fn(async () => PAGE)} />);
     await screen.findAllByTestId('event-row');
     const heads = Array.from(document.querySelectorAll('[data-testid="case-events"] thead th')).map((th) => th.textContent);
-    expect(heads).toEqual([expect.stringMatching(/^Time \(/), 'Source', 'Role', 'Level', 'Rule', 'Message']);
+    expect(heads).toEqual([expect.stringMatching(/^Time \(/), 'Source', 'Kind', 'Level', 'Rule', 'Message']);
     const cols = Array.from(document.querySelectorAll('[data-testid="case-events"] colgroup col')) as HTMLElement[];
     const widths = cols.map((col) => col.style.width);
-    expect(widths.slice(0, 5)).toEqual(['104px', '132px', '72px', '96px', '152px']);
+    // Round 20 (LOGS): Kind 100px fits "Undeclared"; the Rule column gives up 25px here.
+    expect(widths.slice(0, 5)).toEqual(['104px', '132px', '100px', '96px', '127px']);
     // Message declares no width: it takes the rest, at least 220px.
     expect(widths[5]).toBe('');
     expect(cols[5].style.minWidth).toBe('220px');
     const table = document.querySelector('[data-testid="case-events"] table') as HTMLElement;
     const minWidth = Number.parseInt(table.style.minWidth, 10);
-    expect(minWidth).toBe(104 + 132 + 72 + 96 + 152 + 220);
+    expect(minWidth).toBe(104 + 132 + 100 + 96 + 127 + 220);
     expect(minWidth).toBeLessThanOrEqual(48.7 * 16);
   });
 });

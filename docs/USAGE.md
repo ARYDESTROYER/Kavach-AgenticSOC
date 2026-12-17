@@ -955,8 +955,9 @@ model call goes through the single gateway and cost ledger (#6).
   Wazuh with clauses typed by `_field_caps` on the read-only client (#1). The answer gives
   the exact total, first and last seen, **Matched as** (overlapping role counts), what it
   touched (destination and source addresses, ports, hosts, users, domains, URL paths,
-  processes, outcomes), a role timeline, the newest events (at most 200; **View event**
-  opens one through `GET /api/logs/event`), one query block per source with its KQL and
+  processes, outcomes), a role timeline, the newest records (at most 200; the row's
+  **Open alert**, **Open event** or **Open record** opens one through
+  `GET /api/logs/event`), one query block per source with its KQL and
   native **Query DSL**, **Open in Logs** on the same entity filter, and related cases.
   `search_logs` and `log_stats` take the same `entity`, `entity_kind` and `entity_role`;
   `log_fields` lists a source's fields and types. An entity question reads the last 7
@@ -966,17 +967,20 @@ model call goes through the single gateway and cost ledger (#6).
   with `source_id`, `query_text` and the window read, including a source that timed out
   or failed and both windows of a widened question. First seen is given only from a read
   that counted every matching event; a network (CIDR) on a source whose address fields
-  are not `ip`-typed is reported as not searched, never as zero events. Example:
+  are not `ip`-typed is reported as not searched, never as zero records. A count that
+  spans alerts and event logs reads "records"; it reads "alerts" or "events" only when every
+  record counted is of that kind. Example:
 
   ```text
   You:   Investigate all logs from 198.51.100.77
-  Chat:  12 events hold the IP 198.51.100.77 in the last 7 days. It appears as
+  Chat:  12 records hold the IP 198.51.100.77 in the last 7 days. It appears as
          Destination in 6, Source in 5, Client in 2 and Related only in 1 ...
-         [Entity] [Matched as] [Top destination IPs] [Events over time by role]
-         [Matching events: View event] [Query: KQL | Query DSL, Open in Logs]
+         [Entity] [Records by kind: Alert 9, Event 3] [Matched as]
+         [Top destination IPs] [Records over time by role]
+         [Matching records: Open alert, Open event] [Query: KQL | Query DSL, Open in Logs]
   You:   Which hosts did it touch?
-  Chat:  Across 12 events holding the IP 198.51.100.77 in the last 7 days:
-         Hosts: appsrv02 leads with 7 events, then web-portal (2).
+  Chat:  Across 12 records holding the IP 198.51.100.77 in the last 7 days:
+         Hosts: appsrv02 leads with 7 records, then web-portal (2).
   ```
 - **Product questions** are answered from the bundled Help Center with `D*` citations,
   and at $0 from the Help Center alone when no model can run.

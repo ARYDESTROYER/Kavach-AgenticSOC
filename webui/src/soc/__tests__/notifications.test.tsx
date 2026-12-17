@@ -109,6 +109,8 @@ describe('NotificationsEditor', () => {
     expect(screen.getByText('On escalated')).toBeInTheDocument();
     expect(screen.getByText('On true positive')).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'On escalated' })).toHaveAttribute('aria-checked', 'true');
+    // Round 20 (HUNT SPEC 4.9.2): a scheduled daily event review that finished, off by default.
+    expect(screen.getByRole('switch', { name: 'Daily event review finished' })).toHaveAttribute('aria-checked', 'false');
     expect(screen.getByRole('switch', { name: 'On true positive' })).toHaveAttribute('aria-checked', 'false');
   });
 

@@ -10,6 +10,7 @@
 import type { ChatStep, ChatStepStatus, TurnUsage } from '@/lib/types';
 import { verdictLabel } from '@/soc/components/semantic-labels';
 import { KIND_LABEL, caseStatusWord, kindLabel } from '../display';
+import { isRecordKind, recordKindFilterWord } from '@/lib/record-kind';
 
 /** "820", "1.2k", "12.4k", "184k", "1.3M" (lower-case k, as in SPEC §8). */
 export function compactTokens(value: number | null | undefined): string {
@@ -139,6 +140,18 @@ const PARAM_KEY_LABELS: Record<string, string> = {
   top_n: 'Top',
   size: 'Limit',
   compare_previous: 'Compare with previous',
+  // Round 20 (CHATUI D18): a lookup filtered by kind reads "Records Alerts".
+  record_kind: 'Records',
+  // Review of the Round 20 integration (DEMO-2): a case lookup filtered by origin.
+  origin: 'Opened from',
+};
+
+/** A case origin filter's value in the case card's words (`chat_tools/common.py` ORIGIN_WORDS). */
+const ORIGIN_WORDS: Record<string, string> = {
+  alert: 'Alerts',
+  event: 'Event logs',
+  mixed: 'Alerts and event logs',
+  unknown: 'Not known',
 };
 
 /** "query" → "Query", "group_by" → "Group by", "ip" → "IP" (keys are engine-whitelisted). */
@@ -236,6 +249,14 @@ export function paramValue(value: string | number | boolean | null, key?: string
   if (key && KIND_KEYS.has(key) && ENUM_VALUE.test(value)) {
     return Object.prototype.hasOwnProperty.call(KIND_LABEL, value.toLowerCase()) ? kindLabel(value) : enumWords(value);
   }
+  if (key === 'record_kind') {
+    // The tool's stored filter value in LOGS's filter word ("Alerts", "Events", "Undeclared",
+    // "All kinds" for `any`); anything else as sent.
+    return isRecordKind(value) || value === 'any' ? recordKindFilterWord(value) : value;
+  }
+  if (key === 'origin') return ORIGIN_WORDS[value] ?? value;
+  // A count grouped by kind reads "Group by record kind", never the field name.
+  if (key === 'group_by') return value.replace(/\brecord_kind\b/g, 'record kind');
   if (key === 'time_from' || key === 'time_to') return relativeTimeLabel(value);
   if (key === 'sort_field') return SORT_FIELD_LABELS[value] ?? value.replace(/_/g, ' ');
   if (key === 'sort_order') return value === 'asc' ? 'oldest first' : value === 'desc' ? 'newest first' : value;

@@ -61,7 +61,8 @@ async def test_single_source_search_whitelists_and_bounds_the_observation() -> N
     obs = out.observation
     assert obs["total"] == 4 and obs["returned"] == 4 and obs["source"] == "Primary source"
     assert len(obs["sample_rows"]) <= 5
-    assert all(len(row) <= 9 for row in obs["sample_rows"])
+    # Round 20 (LOGS-D11, amendment A75): ten keys, ``record_kind`` included.
+    assert all(len(row) <= 10 for row in obs["sample_rows"])
     assert "s3cr3t-value" not in str(obs)  # the full document never reaches a model
     assert_observation_whitelisted(out)
     kinds = [a.kind for a in out.artifacts]
@@ -304,16 +305,17 @@ async def test_capped_total_is_recounted_exactly_when_the_source_can_count() -> 
     out = await SearchLogsTool().run(make_ctx(log_source=ElasticConnector(es)), size=5)
     assert es.counts == 1
     assert out.observation["total"] == 12 and out.observation["total_is_lower_bound"] is False
-    assert out.summary.startswith("12 events matched") and out.coverage == "newest 5 of 12"
+    # Round 20 (CHATUI review X6): these rows hold no declared role, so they are records.
+    assert out.summary.startswith("12 records matched") and out.coverage == "newest 5 of 12"
 
 
 async def test_capped_total_is_a_lower_bound_never_an_exact_count() -> None:
-    """G4: a 'gte' total of 10,000 is 'at least 10,000', never '10,000 events'."""
+    """G4: a 'gte' total of 10,000 is 'at least 10,000', never '10,000 records'."""
     es = _seed_capped(CappedES(count_fails=True))
     out = await SearchLogsTool().run(make_ctx(log_source=ElasticConnector(es)), size=5)
     obs = out.observation
     assert obs["total"] == 10_000 and obs["total_is_lower_bound"] is True and out.basis == "newest_n"
-    assert out.summary.startswith("at least 10,000 events matched")
+    assert out.summary.startswith("at least 10,000 records matched")
     assert out.coverage == "newest 5 of at least 10,000"
     table = out.artifacts[0]
     assert table.total is None and table.truncated  # no "5 of 10,000" claim in the UI
@@ -326,7 +328,7 @@ async def test_fan_out_reader_at_the_cap_is_a_lower_bound_or_recounted() -> None
     targets = [_target("a", rows=3, total=10_000), _target("b", rows=2, total=2)]
     out = await SearchLogsTool().run(make_ctx(browse_sources=lambda: targets))
     assert out.observation["total"] == 10_002 and out.observation["total_is_lower_bound"] is True
-    assert out.summary.startswith("at least 10,002 events")
+    assert out.summary.startswith("at least 10,002 records")
     by_name = {s["name"]: s for s in out.observation["sources"]}
     assert by_name["Source a"]["total_is_lower_bound"] is True
     assert by_name["Source b"]["total_is_lower_bound"] is False
@@ -358,7 +360,8 @@ async def test_log_stats_sample_path_treats_a_capped_total_as_a_lower_bound() ->
     conn = Capped(events=_named_events(["alice"] * 4))
     out = await LogStatsTool().run(make_ctx(log_source=conn), group_by=["user"])
     assert out.observation["total"] == 10_000 and out.observation["total_is_lower_bound"] is True
-    assert out.summary.startswith("at least 10,000 events")
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert out.summary.startswith("at least 10,000 records")
     kpis = next(a for a in out.artifacts if a.kind == "kpis")
     assert kpis.data["items"][0]["value"] == 10_000 and kpis.data["items"][0]["bound"] == "lower"
     assert "of at least 10,000" in (out.coverage or "")

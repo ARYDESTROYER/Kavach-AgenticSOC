@@ -1,0 +1,21 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/reports/hunt-5f6fae835d6f/download?format=csv"
+  },
+  "status": 200,
+  "seconds": 0.03,
+  "headers": {
+    "content-disposition": "attachment; filename=\"daily-event-review-2026-12-15-hunt-5f6fae835d6f.csv\"",
+    "content-type": "text/csv; charset=utf-8"
+  },
+  "body_first_lines": [
+    "kind,run_id,reviewed_date,zone,state,slot,method,outcome,not_run_reason,reads,leads,lead_id,entity_kind,entity,pair_kind,pair,score,methods,new,review_sample,event_total,event_total_basis,source_id,index,event_id,at,status,rule,user,host,source_ip,action,outcome_field,message,cost_usd",
+    "report,hunt-5f6fae835d6f,2026-12-15,UTC,succeeded,,,,,11,10,,,,,,,,,,,,,,,,,,,,,,,,0.0",
+    "slot,hunt-5f6fae835d6f,,,,1,Indicator sweep,validated,,1,1,,,,,,,,,,,,,,,,,,,,,,,,",
+    "slot,hunt-5f6fae835d6f,,,,2,First-seen pairs,validated,,2,4,,,,,,,,,,,,,,,,,,,,,,,,",
+    "slot,hunt-5f6fae835d6f,,,,3,Rare values,invalidated,,1,0,,,,,,,,,,,,,,,,,,,,,,,,",
+    "slot,hunt-5f6fae835d6f,,,,4,Random review,validated,,4,5,,,,,,,,,,,,,,,,,,,,,,,,"
+  ],
+  "body_lines": 51
+}

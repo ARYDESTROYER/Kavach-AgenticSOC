@@ -1573,6 +1573,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/investigation-reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Investigation Reads
+         * @description What one investigation run of a case read (SPEC 4.7 route 1, LOGS-D21), built from the
+         *     case's audit rows. Queries, Logs links and event references need ``sources:read``. ``404``
+         *     for an unknown case or a run not among the rows read; ``503
+         *     investigation_reads_unavailable`` when the audit rows cannot be read. Never sent to a model;
+         *     not audited (it reads audit rows the case permission already covers).
+         */
+        get: operations["investigation_reads_api_cases__case_id__investigation_reads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/notify": {
         parameters: {
             query?: never;
@@ -3395,6 +3419,397 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runtime Health Read
+         * @description Every runtime signal this backend keeps, its verdict and reasons, for this
+         *     viewer (see the module docstring). Writes nothing. A source or worker row leaves
+         *     out its optional fields that are ``null``.
+         */
+        get: operations["runtime_health_read_api_health_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/health/runtime/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runtime Health Support
+         * @description The Copy diagnostics summary (HEALTH-D11): ids, enums, counts, durations,
+         *     versions and timestamps only, withholding what the page withholds for this viewer.
+         *     One coalesced ``health.support_copied`` audit row per viewer per 10 minutes, written
+         *     before the answer; a failed write is counted as a dropped view row and the read
+         *     still answers.
+         */
+        get: operations["runtime_health_support_api_health_runtime_support_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Leads
+         * @description Lead rows from the lead day documents only: the last 14 reviewed dates by default and
+         *     at most 31 a request; ``more_in_reports`` counts the leads kept in their reports only.
+         */
+        get: operations["list_leads_api_hunts_leads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade Lead
+         * @description One grade (a later grade replaces the earlier one; both rows stay in the audit log).
+         */
+        post: operations["grade_lead_api_hunts_leads__lead_id__grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/investigate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Investigate Lead
+         * @description Promote (or use the open case the lead already is), then start a forced manual AI
+         *     investigation and answer at once (HUNT SPEC 5.4). The auto-close policy applies, as for any
+         *     investigation a person starts.
+         */
+        post: operations["investigate_lead_api_hunts_leads__lead_id__investigate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote Lead
+         * @description Make the lead a case (HUNT SPEC 5.4, HUNT-D17): audited before the case write; the
+         *     lead's events re-read on the read-only client; a held candidate taken by the assignee.
+         */
+        post: operations["promote_lead_api_hunts_leads__lead_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library
+         * @description The six built-in hunts; with ``sources:read`` also each hunt's readiness per source and
+         *     its ES|QL text per Elasticsearch source (HUNT SPEC 4.4, 4.5).
+         */
+        get: operations["library_api_hunts_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metrics
+         * @description 90 days from at most four month documents; precision only from 30 graded sample leads.
+         */
+        get: operations["metrics_api_hunts_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/plan/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Preview */
+        post: operations["plan_preview_api_hunts_plan_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_api_hunts_reports_get"];
+        put?: never;
+        post?: never;
+        /** Purge Reports */
+        delete: operations["purge_reports_api_hunts_reports_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_hunts_reports__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Report
+         * @description The report as a file built on request: its slots and leads, plus up to 1,000 re-read
+         *     rows for a caller with ``sources:read``; every CSV cell through ``defuse_formula``; no cost
+         *     column without ``cost:view``. One ``hunt.report_downloaded`` row per download.
+         */
+        get: operations["download_report_api_hunts_reports__run_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Rows
+         * @description The events a lead (``?lead=<lead key>``) or the random review's candidates
+         *     (``?candidates=1``) rest on, re-read (HUNT SPEC 4.5).
+         */
+        get: operations["report_rows_api_hunts_reports__run_id__rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Now */
+        post: operations["run_now_api_hunts_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/runs/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active Run */
+        get: operations["active_run_api_hunts_runs_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Schedule */
+        get: operations["get_schedule_api_hunts_schedule_get"];
+        /** Put Schedule */
+        put: operations["put_schedule_api_hunts_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable Schedule */
+        post: operations["disable_schedule_api_hunts_schedule_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable Schedule */
+        post: operations["enable_schedule_api_hunts_schedule_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suppressions */
+        get: operations["list_suppressions_api_hunts_suppressions_get"];
+        put?: never;
+        /**
+         * Add Suppression
+         * @description Mark benign: suppress the lead's method family for its lead key (HUNT-D44); later
+         *     reports drop that method's finding of the key and count it.
+         */
+        post: operations["add_suppression_api_hunts_suppressions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/suppressions/{sup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Suppression */
+        delete: operations["remove_suppression_api_hunts_suppressions__sup_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest/{source_id}": {
         parameters: {
             query?: never;
@@ -3456,6 +3871,80 @@ export interface paths {
         get: operations["investigations_active_api_investigations_active_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description Whether the investigator log access comparison can start, and its view. ``available`` is
+         *     false in Demo Mode (``demo``), with trials turned off (``trials_off``) and once
+         *     investigations read all sources (``mode_is_v2``; the last comparison's view, if one ran,
+         *     stays readable). ``409
+         *     investigator_logs_scope_unsupported`` under row-level data scope; ``503
+         *     investigator_logs_comparison_unavailable`` when the trial store, its cases or the review
+         *     ledger cannot be read.
+         */
+        get: operations["get_comparison_api_investigator_logs_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Comparison
+         * @description Start the comparison: audit first (``investigator_logs.comparison_started``), then the
+         *     strict compare-and-set write of the trial (``subject`` ``investigator_mode``, outside the
+         *     ``max_active_trials`` count). Refusals write no row: ``409`` for Demo Mode, row-level data
+         *     scope, trials off, investigations already reading all sources and a comparison already
+         *     running; ``503`` when the trial store cannot be read; ``422`` (the field named) for a
+         *     number out of range.
+         */
+        post: operations["start_comparison_api_investigator_logs_comparison_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Comparison
+         * @description Stop the comparison with an optional note: audit first
+         *     (``investigator_logs.comparison_stopped``, the final figures on the row when they can be
+         *     read), then the end (``stopped``). ``409 investigator_logs_comparison_not_running`` when none
+         *     runs; ``503`` when the trial store cannot be read.
+         */
+        post: operations["stop_comparison_api_investigator_logs_comparison_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8343,6 +8832,30 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** AiBlock */
+        AiBlock: {
+            /**
+             * Breaker Enforcing
+             * @default false
+             */
+            breaker_enforcing: boolean;
+            /**
+             * Breaker Open Keys
+             * @default 0
+             */
+            breaker_open_keys: number;
+            budget?: components["schemas"]["BudgetReading"] | null;
+            calls?: components["schemas"]["CallStats"];
+            /** Providers */
+            providers?: components["schemas"]["ProviderRow"][] | null;
+            /** Runtime Provider */
+            runtime_provider?: string | null;
+            /**
+             * Runtime Ready
+             * @default false
+             */
+            runtime_ready: boolean;
+        };
         /**
          * AnalyzeSampleRequest
          * @description A pasted sample log/alert record for field-mapping suggestion (F9).
@@ -8355,6 +8868,91 @@ export interface components {
         AnalyzeSampleRequest: {
             /** Sample */
             sample?: Record<string, never>;
+        };
+        /** ApiReading */
+        ApiReading: {
+            /**
+             * Client Errors
+             * @default 0
+             */
+            client_errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /**
+             * Per Minute
+             * @default 0
+             */
+            per_minute: number;
+            /**
+             * Requests
+             * @default 0
+             */
+            requests: number;
+            /** Server Error Fraction */
+            server_error_fraction?: number | null;
+            /**
+             * Server Errors
+             * @default 0
+             */
+            server_errors: number;
+            /**
+             * Window Minutes
+             * @default 15
+             */
+            window_minutes: number;
+        };
+        /** ApplicationBlock */
+        ApplicationBlock: {
+            api: components["schemas"]["ApiReading"];
+            /** Asyncio Tasks */
+            asyncio_tasks: number;
+            /** Background Started */
+            background_started: boolean;
+            /** Build Time */
+            build_time: string;
+            /** Commit Sha */
+            commit_sha: string;
+            cpu: components["schemas"]["ProcessCpu"];
+            data_volume?: components["schemas"]["DiskReading"] | null;
+            event_loop: components["schemas"]["EventLoopReading"];
+            /** Libraries */
+            libraries?: {
+                [key: string]: string;
+            };
+            memory: components["schemas"]["ProcessMemory"];
+            /** Open Files */
+            open_files?: number | null;
+            /** Open Files Limit */
+            open_files_limit?: number | null;
+            /** Platform */
+            platform: string;
+            /** Provenance Complete */
+            provenance_complete: boolean;
+            /** Python Implementation */
+            python_implementation?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+            /**
+             * Release Channel
+             * @enum {string}
+             */
+            release_channel: "stable" | "testing";
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /** Started At */
+            started_at: string;
+            /** Threads */
+            threads: number;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+            /** Version */
+            version: string;
         };
         /**
          * AppliesWhen
@@ -8403,6 +9001,54 @@ export interface components {
              * @default
              */
             assignee: string;
+        };
+        /**
+         * AuditBlock
+         * @description Needs ``audit:view``; counts the real writer only (HEALTH-D12).
+         */
+        AuditBlock: {
+            /**
+             * Failed 15M
+             * @default 0
+             */
+            failed_15m: number;
+            /**
+             * Failed 1H
+             * @default 0
+             */
+            failed_1h: number;
+            /**
+             * Failed Since Start
+             * @default 0
+             */
+            failed_since_start: number;
+            /** Failing Since */
+            failing_since?: string | null;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /** Last Write At */
+            last_write_at?: string | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * View Rows Dropped
+             * @default 0
+             */
+            view_rows_dropped: number;
+            /**
+             * Writes 15M
+             * @default 0
+             */
+            writes_15m: number;
+            /**
+             * Writes 1H
+             * @default 0
+             */
+            writes_1h: number;
         };
         /**
          * AuditChange
@@ -8656,7 +9302,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export" | "logs";
+            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export" | "logs" | "hunt";
         };
         /**
          * AutoClosePolicy
@@ -8742,6 +9388,15 @@ export interface components {
              * @default
              */
             avatar: string;
+        };
+        /** BackgroundBlock */
+        BackgroundBlock: {
+            chat?: components["schemas"]["ChatReading"];
+            investigations?: components["schemas"]["InvestigationsReading"] | null;
+            jobs?: components["schemas"]["JobsReading"];
+            notifications?: components["schemas"]["NotificationsReading"];
+            /** Workers */
+            workers?: components["schemas"]["WorkerRow"][] | null;
         };
         /**
          * BrandingConfig
@@ -8900,6 +9555,42 @@ export interface components {
              */
             soft_warn_pct: number;
         };
+        /**
+         * BudgetReading
+         * @description Needs ``models:read``.
+         */
+        BudgetReading: {
+            /**
+             * Budget Enabled
+             * @default false
+             */
+            budget_enabled: boolean;
+            /** Daily Cap Usd */
+            daily_cap_usd?: number | null;
+            /** Events Share */
+            events_share?: number | null;
+            /**
+             * Events Share Reached
+             * @default false
+             */
+            events_share_reached: boolean;
+            /** Events Share Reached At */
+            events_share_reached_at?: string | null;
+            /** Monthly Cap Usd */
+            monthly_cap_usd?: number | null;
+            /**
+             * On Exceed
+             * @default block
+             */
+            on_exceed: string;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            spend?: components["schemas"]["SpendFigures"] | null;
+        };
         /** BuildInfoResponse */
         BuildInfoResponse: {
             /** Build Time */
@@ -8993,6 +9684,124 @@ export interface components {
             status?: string | null;
             /** Tags */
             tags?: string[] | null;
+        };
+        /** CacheFamily */
+        CacheFamily: {
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "enrichment" | "notifications" | "other";
+            /**
+             * Hits
+             * @default 0
+             */
+            hits: number;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+        };
+        /** CacheReading */
+        CacheReading: {
+            /**
+             * Backend
+             * @default memory
+             * @enum {string}
+             */
+            backend: "redis" | "memory";
+            /**
+             * Configured
+             * @default false
+             */
+            configured: boolean;
+            /**
+             * Connected
+             * @default false
+             */
+            connected: boolean;
+            /**
+             * Errors 15M
+             * @default 0
+             */
+            errors_15m: number;
+            /** Families */
+            families?: components["schemas"]["CacheFamily"][];
+            /** Hit Rate */
+            hit_rate?: number | null;
+            /**
+             * Hits 15M
+             * @default 0
+             */
+            hits_15m: number;
+            /**
+             * Memory Cap
+             * @default 10000
+             */
+            memory_cap: number;
+            /**
+             * Memory Entries
+             * @default 0
+             */
+            memory_entries: number;
+            /** Ping Ms */
+            ping_ms?: number | null;
+            /** Reachable */
+            reachable?: boolean | null;
+            /**
+             * Reads 15M
+             * @default 0
+             */
+            reads_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+        };
+        /** CachesBlock */
+        CachesBlock: {
+            cache?: components["schemas"]["CacheReading"];
+            enrichment?: components["schemas"]["EnrichmentReading"];
+        };
+        /** CallStats */
+        CallStats: {
+            /** By Role */
+            by_role?: components["schemas"]["RoleCalls"][];
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Capped
+             * @default 0
+             */
+            capped: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Window Minutes
+             * @default 60
+             */
+            window_minutes: number;
         };
         /** Case */
         Case: {
@@ -10435,6 +11244,45 @@ export interface components {
             /** Output Per Million */
             output_per_million: number;
         };
+        /** ChatReading */
+        ChatReading: {
+            /**
+             * Global Limit
+             * @default 48
+             */
+            global_limit: number;
+            /**
+             * People
+             * @default 0
+             */
+            people: number;
+            /**
+             * Per User Limit
+             * @default 12
+             */
+            per_user_limit: number;
+            /**
+             * Refused Global 15M
+             * @default 0
+             */
+            refused_global_15m: number;
+            /**
+             * Refused Person 15M
+             * @default 0
+             */
+            refused_person_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Turns Running
+             * @default 0
+             */
+            turns_running: number;
+        };
         /**
          * ChatReportSaveError
          * @description Why the report a chat answer asked for was NOT saved (SPEC D11; additive). The
@@ -10567,6 +11415,7 @@ export interface components {
             effective_source_name?: string | null;
             /** Follow Ups */
             follow_ups?: string[];
+            hunt?: components["schemas"]["HuntOutcome"] | null;
             /** Idempotency Key */
             idempotency_key?: string | null;
             /** Memory Action */
@@ -10976,6 +11825,25 @@ export interface components {
              */
             untrusted: boolean;
         };
+        /** CollectionReading */
+        CollectionReading: {
+            /**
+             * Interval Seconds
+             * @default 30
+             */
+            interval_seconds: number;
+            /** Last Pass At */
+            last_pass_at?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("kill_switch" | "setup_incomplete" | "demo" | "polling_off" | "background_off") | null;
+            /**
+             * Pull Sources
+             * @default 0
+             */
+            pull_sources: number;
+            /** Running */
+            running: boolean;
+        };
         /**
          * ColumnState
          * @description Per-table column layout the user customised: the ordered column ids, the
@@ -11384,6 +12252,11 @@ export interface components {
             /** Scenario Id */
             scenario_id?: string | null;
         };
+        /** DisableBody */
+        DisableBody: {
+            /** Expected State Revision */
+            expected_state_revision: number;
+        };
         /**
          * DiscoverLink
          * @description Payload the plugin feeds to Kibana's locators API (Section 8.1).
@@ -11412,6 +12285,15 @@ export interface components {
              */
             time_to: string;
         };
+        /** DiskReading */
+        DiskReading: {
+            /** Free Bytes */
+            free_bytes: number;
+            /** Free Fraction */
+            free_fraction: number;
+            /** Total Bytes */
+            total_bytes: number;
+        };
         /**
          * Disposition
          * @description Investigative OUTCOME (verdict-class) axis — the analyst-confirmable,
@@ -11421,6 +12303,13 @@ export interface components {
          * @enum {string}
          */
         Disposition: "true_positive" | "false_positive" | "benign" | "suspicious" | "duplicate" | "undetermined";
+        /** EnableBody */
+        EnableBody: {
+            /** Expected Plan Revision */
+            expected_plan_revision: number;
+            /** Expected State Revision */
+            expected_state_revision: number;
+        };
         /** EnrichmentConfig */
         EnrichmentConfig: {
             /**
@@ -11652,6 +12541,29 @@ export interface components {
              */
             ok: boolean;
         };
+        /** EnrichmentReading */
+        EnrichmentReading: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Keyless On
+             * @default 0
+             */
+            keyless_on: number;
+            /**
+             * Providers Need Key
+             * @default 0
+             */
+            providers_need_key: number;
+            /**
+             * Providers On
+             * @default 0
+             */
+            providers_on: number;
+        };
         /** Entity */
         Entity: {
             type: components["schemas"]["EntityType"];
@@ -11680,14 +12592,108 @@ export interface components {
             /** Prompt Chars */
             prompt_chars?: number | null;
         };
-        /** EvidenceItem */
+        /** EventLoopReading */
+        EventLoopReading: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** P99 Ms */
+            p99_ms?: number | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Samples
+             * @default 0
+             */
+            samples: number;
+            /**
+             * Window Seconds
+             * @default 60
+             */
+            window_seconds: number;
+            /** Worst Ms */
+            worst_ms?: number | null;
+        };
+        /**
+         * EvidenceEventRef
+         * @description One event a finding cites, on any source: ``member`` (a case member), ``sample`` (a
+         *     sample row the AI was shown, ``read_ref`` ``R2.3``) or ``read`` (a row of a cited read
+         *     ``R2`` that the AI was not shown). Filled by code (``LogAccessRun.ground``), never by the
+         *     model. Every value is source-controlled UNTRUSTED data, rendered as text (#9).
+         */
+        EvidenceEventRef: {
+            /**
+             * Cited
+             * @default member
+             * @enum {string}
+             */
+            cited: "member" | "sample" | "read";
+            /** Id */
+            id: string;
+            /**
+             * Index
+             * @default
+             */
+            index: string;
+            /** Read Ref */
+            read_ref?: string | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * EvidenceItem
+         * @description One finding. ``event_ids`` holds native event ids only (cited members and the native
+         *     ids of cited sample rows the AI saw); Round 20 (LOGS-D10) adds ``event_refs`` (at most 20),
+         *     ``queries`` (at most 4) and ``read_refs`` (at most 10), which only code fills. The
+         *     truncating validators keep the first entries and never reject, so a stored case loads.
+         */
         EvidenceItem: {
             /** Event Ids */
             event_ids?: string[];
+            /** Event Refs */
+            event_refs?: components["schemas"]["EvidenceEventRef"][];
+            /** Queries */
+            queries?: components["schemas"]["EvidenceQuery"][];
             /** Query */
             query?: string | null;
+            /** Read Refs */
+            read_refs?: string[];
             /** Summary */
             summary: string;
+        };
+        /**
+         * EvidenceQuery
+         * @description One source's rendering of a cited read (KQL, or the in-memory ring's description).
+         */
+        EvidenceQuery: {
+            /** Grammar */
+            grammar?: string | null;
+            /**
+             * Language
+             * @default kql
+             * @enum {string}
+             */
+            language: "kql" | "ring" | "other";
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Source Id
+             * @default
+             */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
         };
         /** FeedbackBody */
         FeedbackBody: {
@@ -11810,10 +12816,77 @@ export interface components {
          * @enum {string}
          */
         FeedbackOutcome: "true_positive" | "false_positive" | "true_negative" | "false_negative" | "unknown";
+        /** GradeBody */
+        GradeBody: {
+            /** Grade */
+            grade: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HealthCheck
+         * @description One check that holds. ``title`` and ``detail`` are server sentences (times as
+         *     "09:31 UTC") for API clients and the Help Center tests; the Console builds its own
+         *     from ``id`` and ``args`` in the viewer's zone (HEALTH-D26).
+         */
+        HealthCheck: {
+            /** Args */
+            args?: {
+                [key: string]: number | string | boolean | null;
+            };
+            /** Detail */
+            detail: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused";
+            /** Key */
+            key: string;
+            /** Link */
+            link?: ("#/settings?s=health&a=health-application" | "#/settings?s=health&a=health-store" | "#/settings?s=health&a=health-sources" | "#/settings?s=health&a=health-ai" | "#/settings?s=health&a=health-background" | "#/settings?s=health&a=health-realtime" | "#/settings?s=health&a=health-caches" | "#/settings?s=health&a=health-audit" | "#/sources" | "#/batchjobs" | "#/audit" | "#/effectiveness" | "#/case_manager" | "#/tuning" | "#/baseline" | "#/campaigns" | "#/hunts" | "#/models" | "#/cost" | "#/settings?s=keys" | "#/settings?s=advanced" | "#/settings?s=general" | "#/settings?s=storage" | "#/settings?s=notifications") | null;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "unhealthy" | "degraded" | "note";
+            /** Since */
+            since?: string | null;
+            /** Since Basis */
+            since_basis?: ("data" | "observed") | null;
+            /** Title */
+            title: string;
+            /**
+             * Withheld
+             * @default false
+             */
+            withheld: boolean;
+        };
+        /** HealthHistory */
+        HealthHistory: {
+            /** End At */
+            end_at: string;
+            /** Series */
+            series: {
+                [key: string]: (number | null)[];
+            };
+            /** Started At */
+            started_at: string;
+            /** Step Seconds */
+            step_seconds: number;
+            /**
+             * Window
+             * @enum {string}
+             */
+            window: "hour" | "day";
         };
         /**
          * HealthResponse
@@ -11860,6 +12933,1599 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** HealthSectionState */
+        HealthSectionState: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "attention" | "failed" | "not_measured" | "hidden";
+        };
+        /** HealthSummary */
+        HealthSummary: {
+            /** Checks */
+            checks: components["schemas"]["HealthCheck"][];
+            /** Generated At */
+            generated_at: string;
+            /** Instance */
+            instance: string;
+            /** Sections */
+            sections: components["schemas"]["HealthSectionState"][];
+            /** Sentence */
+            sentence: string;
+            /** Started At */
+            started_at: string;
+            /** Unknowns */
+            unknowns: components["schemas"]["HealthUnknown"][];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "healthy" | "degraded" | "unhealthy";
+        };
+        /**
+         * HealthSupportSummary
+         * @description ``GET /api/health/runtime/support`` (Copy diagnostics, health SPEC 5.7).
+         */
+        HealthSupportSummary: {
+            ai: components["schemas"]["SupportAi"];
+            api: components["schemas"]["SupportApi"];
+            audit?: components["schemas"]["SupportAudit"] | null;
+            background: components["schemas"]["SupportBackground"];
+            caches: components["schemas"]["SupportCaches"];
+            /** Demo Active */
+            demo_active: boolean;
+            /** Generated At */
+            generated_at: string;
+            /** Instance */
+            instance: string;
+            process: components["schemas"]["SupportProcess"];
+            product: components["schemas"]["SupportProduct"];
+            realtime: components["schemas"]["SupportRealtime"];
+            /**
+             * Redactions
+             * @default 0
+             */
+            redactions: number;
+            runtime: components["schemas"]["SupportRuntime"];
+            /**
+             * Schema
+             * @default 1
+             * @constant
+             */
+            schema: 1;
+            sources: components["schemas"]["SupportSources"];
+            store: components["schemas"]["SupportStore"];
+            verdict: components["schemas"]["SupportVerdict"];
+        };
+        /** HealthUnknown */
+        HealthUnknown: {
+            /**
+             * Blocks Checks
+             * @default false
+             */
+            blocks_checks: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "process.memory" | "process.memory_limit" | "process.cpu" | "process.open_files" | "process.data_volume" | "event_loop" | "api.requests" | "store.probe" | "store.sizes" | "sources.read" | "sources.rows" | "sources.read_limiter" | "ai.readiness" | "ai.providers" | "ai.budget" | "background.workers" | "background.jobs" | "background.notifications" | "caches.ping" | "history";
+            /** Reason */
+            reason: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+        };
+        /** HuntActiveRun */
+        HuntActiveRun: {
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /**
+             * Of
+             * @default 0
+             */
+            of: number;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Slot
+             * @default 0
+             */
+            slot: number;
+            /** Started At */
+            started_at: string;
+        };
+        /**
+         * HuntActiveRunView
+         * @description ``GET /api/hunts/runs/active``.
+         */
+        HuntActiveRunView: {
+            active_run?: components["schemas"]["HuntActiveRun"] | null;
+        };
+        /**
+         * HuntAiNote
+         * @description Lead triage's note (REV-08, part 3): model text, shown fenced.
+         */
+        HuntAiNote: {
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Event Refs */
+            event_refs?: components["schemas"]["HuntEventRef"][];
+            /** Not Triaged Reason */
+            not_triaged_reason?: ("read_limit" | "spend_limit" | "headroom" | "failed" | "off") | null;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /**
+             * Status
+             * @default not_triaged
+             * @enum {string}
+             */
+            status: "written" | "not_triaged";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Text Truncated
+             * @default false
+             */
+            text_truncated: boolean;
+            /**
+             * Ungrounded Dropped
+             * @default 0
+             */
+            ungrounded_dropped: number;
+        };
+        /**
+         * HuntCandidate
+         * @description A sampled event that scored (``total`` at least 10), lead or not.
+         */
+        HuntCandidate: {
+            /** Components */
+            components?: components["schemas"]["HuntCandidateComponent"][];
+            /** Note */
+            note?: "not_seen_in_history_read" | null;
+            ref: components["schemas"]["HuntEventRef"];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** HuntCandidateComponent */
+        HuntCandidateComponent: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "indicator" | "first_seen" | "first_seen_success" | "rarity" | "library" | "fail_then_success" | "outside_hours" | "busy";
+            /** Points */
+            points: number;
+        };
+        /**
+         * HuntCodeOutcome
+         * @description The outcome code computed for one ``run_hunt`` call of the turn.
+         */
+        HuntCodeOutcome: {
+            /** Hunt Id */
+            hunt_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /**
+         * HuntDataGap
+         * @description A source the hunt could not read for lack of data, with the fields it lacks (an
+         *     empty list: the source, or no source, holds the record kind at all).
+         */
+        HuntDataGap: {
+            /** Fields */
+            fields?: string[];
+            /** Source */
+            source: string;
+        };
+        /**
+         * HuntDayRecord
+         * @description One fire date in the schedule's day ring (HUNT SPEC 4.8.1).
+         */
+        HuntDayRecord: {
+            /**
+             * Audit Pending
+             * @default false
+             */
+            audit_pending: boolean;
+            /** Claimed At */
+            claimed_at?: string | null;
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date: string;
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /** Reason */
+            reason?: string | null;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "claimed" | "running" | "succeeded" | "partial" | "failed" | "missed";
+        };
+        /**
+         * HuntEntity
+         * @description A lead's entity or pair. ``field`` names the field of a ``value`` kind (a rare value).
+         */
+        HuntEntity: {
+            /** Field */
+            field?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ip" | "user" | "host" | "domain" | "hash" | "url" | "network" | "value";
+            /** Value */
+            value: string;
+            /**
+             * Value Truncated
+             * @default false
+             */
+            value_truncated: boolean;
+        };
+        /**
+         * HuntEventRef
+         * @description One event a lead or candidate rests on: re-read by index and id (a native source) or
+         *     from a push ring by id.
+         */
+        HuntEventRef: {
+            /** At */
+            at?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Index
+             * @default
+             */
+            index: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * HuntFeedRef
+         * @description A declared event feed the review read (display only: the id is cut to 64 and the
+         *     label to 80 characters, so 8 sources of 16 feeds keep the report core in bound).
+         */
+        HuntFeedRef: {
+            /** Feed Id */
+            feed_id: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+        };
+        /**
+         * HuntHypothesis
+         * @description ABLE: actor, behaviour, location, evidence. ``behavior`` is the wire key; the
+         *     Console shows it as "Behaviour" and the header parser reads ``behaviour`` too.
+         */
+        HuntHypothesis: {
+            /**
+             * Actor
+             * @default
+             */
+            actor: string;
+            /**
+             * Behavior
+             * @default
+             */
+            behavior: string;
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+        };
+        /**
+         * HuntInvestigateStarted
+         * @description ``POST /api/hunts/leads/{lead_id}/investigate`` (202): the case and its AI run.
+         */
+        HuntInvestigateStarted: {
+            /** Case Id */
+            case_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** HuntLastTest */
+        HuntLastTest: {
+            /** Finished At */
+            finished_at?: string | null;
+            /** Overall */
+            overall: string;
+        };
+        /**
+         * HuntLead
+         * @description One lead: one entity (and pair) found by one or more methods (HUNT-D44).
+         */
+        HuntLead: {
+            ai_note?: components["schemas"]["HuntAiNote"] | null;
+            /** Case Id */
+            case_id?: string | null;
+            /** Case Number */
+            case_number?: string | null;
+            /**
+             * Earlier Reports
+             * @default 0
+             */
+            earlier_reports: number;
+            entity: components["schemas"]["HuntEntity"];
+            /** Event Refs */
+            event_refs?: components["schemas"]["HuntEventRef"][];
+            /**
+             * Event Total
+             * @default 0
+             */
+            event_total: number;
+            /**
+             * Event Total Basis
+             * @default exact
+             * @enum {string}
+             */
+            event_total_basis: "exact" | "at_least";
+            /** First Report Date */
+            first_report_date?: string | null;
+            /** Grade */
+            grade?: ("useful" | "benign" | "not_enough_information") | null;
+            /** Labels */
+            labels?: string[];
+            /** Lead Id */
+            lead_id: string;
+            /** Lead Key */
+            lead_key: string;
+            /** Methods */
+            methods?: string[];
+            /**
+             * New
+             * @default true
+             */
+            new: boolean;
+            pair?: components["schemas"]["HuntEntity"] | null;
+            /**
+             * Record Kind
+             * @default event
+             * @constant
+             */
+            record_kind: "event";
+            /**
+             * Refs Dropped
+             * @default 0
+             */
+            refs_dropped: number;
+            /**
+             * Review Sample
+             * @default false
+             */
+            review_sample: boolean;
+            score?: components["schemas"]["HuntLeadScore"];
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
+        };
+        /**
+         * HuntLeadRow
+         * @description A lead's compact row in its reviewed date's document (HUNT SPEC 4.8). ``case_number``
+         *     is the case's display number (the operator's case number template, so text).
+         */
+        HuntLeadRow: {
+            /** Case Id */
+            case_id?: string | null;
+            /** Case Number */
+            case_number?: string | null;
+            entity: components["schemas"]["HuntEntity"];
+            /**
+             * Event Total
+             * @default 0
+             */
+            event_total: number;
+            /** Grade */
+            grade?: ("useful" | "benign" | "not_enough_information") | null;
+            /** Graded At */
+            graded_at?: string | null;
+            /** Graded By */
+            graded_by?: string | null;
+            /** Lead Id */
+            lead_id: string;
+            /** Methods */
+            methods?: string[];
+            /**
+             * New
+             * @default true
+             */
+            new: boolean;
+            pair?: components["schemas"]["HuntEntity"] | null;
+            /** Promoted At */
+            promoted_at?: string | null;
+            /** Promoted By */
+            promoted_by?: string | null;
+            /**
+             * Review Sample
+             * @default false
+             */
+            review_sample: boolean;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Score Total
+             * @default 0
+             */
+            score_total: number;
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
+        };
+        /** HuntLeadScore */
+        HuntLeadScore: {
+            /** Components */
+            components?: components["schemas"]["HuntScoreComponent"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
+         * HuntLeadsPage
+         * @description ``GET /api/hunts/leads``: rows from the lead day documents only (HUNT SPEC 4.5, 4.8);
+         *     ``more_in_reports`` counts the leads of those dates kept in their reports only.
+         */
+        HuntLeadsPage: {
+            /** Items */
+            items?: components["schemas"]["HuntLeadRow"][];
+            /**
+             * More In Reports
+             * @default 0
+             */
+            more_in_reports: number;
+            /** Next */
+            next?: string | null;
+        };
+        /** HuntMethodMetrics */
+        HuntMethodMetrics: {
+            /**
+             * Benign
+             * @default 0
+             */
+            benign: number;
+            /**
+             * Graded Sample
+             * @default 0
+             */
+            graded_sample: number;
+            /**
+             * Investigated
+             * @default 0
+             */
+            investigated: number;
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /** Method */
+            method: string;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /**
+             * Not Enough Information
+             * @default 0
+             */
+            not_enough_information: number;
+            /** Precision */
+            precision?: number | null;
+            /** Precision Interval */
+            precision_interval?: number[] | null;
+            /**
+             * Promoted
+             * @default 0
+             */
+            promoted: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /**
+             * Useful
+             * @default 0
+             */
+            useful: number;
+        };
+        /** HuntMetrics */
+        HuntMetrics: {
+            /** By Method */
+            by_method?: components["schemas"]["HuntMethodMetrics"][];
+            cost_per_run?: components["schemas"]["HuntPercentiles"] | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Graded By Choice */
+            graded_by_choice?: {
+                [key: string]: number;
+            };
+            /**
+             * Missed Days
+             * @default 0
+             */
+            missed_days: number;
+            /** Outcomes */
+            outcomes?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            precision?: components["schemas"]["HuntMethodMetrics"];
+            reads_per_run?: components["schemas"]["HuntPercentiles"];
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            seconds_per_run?: components["schemas"]["HuntPercentiles"];
+            /**
+             * Suppressions Active
+             * @default 0
+             */
+            suppressions_active: number;
+            /** Techniques Covered */
+            techniques_covered?: string[];
+            /**
+             * Window Days
+             * @default 90
+             */
+            window_days: number;
+        };
+        /** HuntMissingFields */
+        HuntMissingFields: {
+            /** Fields */
+            fields?: string[];
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntNextFire */
+        HuntNextFire: {
+            /** At */
+            at: string;
+            /** Fire Date */
+            fire_date: string;
+            /** Local */
+            local: string;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Zone */
+            zone: string;
+        };
+        /**
+         * HuntOutcome
+         * @description A hypothesis hunt's outcome as the answer states it (HUNT-07, HUNT SPEC 4.10.3).
+         *
+         *     ``state`` is the model's reading, so the Console marks it as the assistant's. When
+         *     the turn ran ``run_hunt``, ``code_outcomes`` holds what code computed for each run
+         *     and ``matches_code`` says whether the stated state equals every one of them (``None``
+         *     when no ``run_hunt`` ran).
+         */
+        HuntOutcome: {
+            /** Code Outcomes */
+            code_outcomes?: components["schemas"]["HuntCodeOutcome"][];
+            /** Data Gaps */
+            data_gaps?: components["schemas"]["HuntDataGap"][];
+            /** Findings */
+            findings?: string[];
+            hypothesis?: components["schemas"]["HuntHypothesis"];
+            /** Matches Code */
+            matches_code?: boolean | null;
+            /** Mitre */
+            mitre?: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /** HuntPercentiles */
+        HuntPercentiles: {
+            /** Median */
+            median?: number | null;
+            /** P95 */
+            p95?: number | null;
+        };
+        /**
+         * HuntPlanPreview
+         * @description ``POST /api/hunts/plan/preview``: the read plan and the readiness, nothing read.
+         */
+        HuntPlanPreview: {
+            plan_reads: components["schemas"]["HuntPlanReads"];
+            /** Readiness */
+            readiness?: components["schemas"]["HuntSourceReadiness"][];
+        };
+        /**
+         * HuntPlanReads
+         * @description What the plan reads against its cap (HUNT SPEC 4.8.2).
+         */
+        HuntPlanReads: {
+            /**
+             * Cap
+             * @default 0
+             */
+            cap: number;
+            /**
+             * Fits
+             * @default true
+             */
+            fits: boolean;
+            /**
+             * Library Remaining
+             * @default 0
+             */
+            library_remaining: number;
+            /**
+             * May Hit Time Limit
+             * @default false
+             */
+            may_hit_time_limit: boolean;
+            /**
+             * Needed
+             * @default 0
+             */
+            needed: number;
+            /** Over Cap Slot */
+            over_cap_slot?: string | null;
+            /** Per Source */
+            per_source?: {
+                [key: string]: number;
+            };
+            /** Reserved */
+            reserved?: {
+                [key: string]: number;
+            };
+            /**
+             * Worst Case Minutes
+             * @default 0
+             */
+            worst_case_minutes: number;
+        };
+        /**
+         * HuntPromoted
+         * @description ``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:
+         *     the events went to an open case that already held the signature; ``policy_matched``: a
+         *     declared-benign policy covers the events and the case stays open (a person opened it);
+         *     ``assignee``: the case's assignee after the promotion; ``assignee_kept``: that open case
+         *     already belonged to someone else, who keeps it (the lead joins their case).
+         */
+        HuntPromoted: {
+            /** Assignee */
+            assignee?: string | null;
+            /**
+             * Assignee Kept
+             * @default false
+             */
+            assignee_kept: boolean;
+            /**
+             * Attached
+             * @default false
+             */
+            attached: boolean;
+            /** Case Id */
+            case_id: string;
+            /** Case Number */
+            case_number?: string | null;
+            /**
+             * Policy Matched
+             * @default false
+             */
+            policy_matched: boolean;
+        };
+        /**
+         * HuntQueryText
+         * @description The first read's query of one slot on one source (every read's query is in its
+         *     ``ES_QUERY`` audit row).
+         */
+        HuntQueryText: {
+            /** First Read Id */
+            first_read_id?: string | null;
+            /** Grammar */
+            grammar?: string | null;
+            /**
+             * Language
+             * @default dsl
+             * @enum {string}
+             */
+            language: "dsl" | "kql" | "ring";
+            /** Read Ids */
+            read_ids?: string[];
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /** Slot */
+            slot: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** HuntRandomReview */
+        HuntRandomReview: {
+            /** Allocation */
+            allocation?: {
+                [key: string]: number;
+            };
+            /**
+             * Basis
+             * @default native
+             * @enum {string}
+             */
+            basis: "native" | "ring";
+            /** Candidates */
+            candidates?: components["schemas"]["HuntCandidate"][];
+            /**
+             * N Actual
+             * @default 0
+             */
+            n_actual: number;
+            /**
+             * N Target
+             * @default 0
+             */
+            n_target: number;
+            /** Seeds */
+            seeds?: {
+                [key: string]: number;
+            };
+            /** Strata */
+            strata?: {
+                [key: string]: components["schemas"]["HuntStratum"][];
+            };
+        };
+        /** HuntReadsUsed */
+        HuntReadsUsed: {
+            /** By Slot */
+            by_slot?: {
+                [key: string]: number;
+            };
+            /** By Source */
+            by_source?: {
+                [key: string]: number;
+            };
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+        };
+        /**
+         * HuntReport
+         * @description One run's report, served as one (the core and detail documents, HUNT-D41).
+         */
+        HuntReport: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date?: string | null;
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /** Leads */
+            leads?: components["schemas"]["HuntLead"][];
+            /**
+             * Owner
+             * @default
+             */
+            owner: string;
+            /** Partial Flags */
+            partial_flags?: string[];
+            plan?: components["schemas"]["HuntReportPlan"];
+            /** Queries */
+            queries?: components["schemas"]["HuntQueryText"][];
+            random_review?: components["schemas"]["HuntRandomReview"] | null;
+            reads?: components["schemas"]["HuntReadsUsed"];
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Schema
+             * @default 1
+             */
+            schema: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Slots */
+            slots?: components["schemas"]["HuntSlotResult"][];
+            /** Sources */
+            sources?: components["schemas"]["HuntSourceScope"][];
+            /** Started At */
+            started_at: string;
+            /**
+             * State
+             * @default running
+             * @enum {string}
+             */
+            state: "running" | "succeeded" | "partial" | "failed";
+            suppressed?: components["schemas"]["HuntSuppressedCounts"];
+            /** Telemetry */
+            telemetry?: components["schemas"]["HuntTelemetryFinding"][];
+            /** Trimmed */
+            trimmed?: string[];
+            window: components["schemas"]["HuntWindow"];
+            /** Zone */
+            zone: string;
+        };
+        /** HuntReportPlan */
+        HuntReportPlan: {
+            /** Per Source */
+            per_source?: {
+                [key: string]: number;
+            };
+            /**
+             * Reads Cap
+             * @default 0
+             */
+            reads_cap: number;
+            /** Reserved */
+            reserved?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * HuntReportRow
+         * @description One event a report refers to, re-read (``GET /api/hunts/reports/{run_id}/rows``).
+         *     ``row`` is the Logs explorer's compact row (untrusted data, plain text) when ``ok``.
+         */
+        HuntReportRow: {
+            ref: components["schemas"]["HuntEventRef"];
+            /** Row */
+            row?: Record<string, never> | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "aged_out" | "source_unavailable" | "not_in_ring";
+        };
+        /** HuntReportRows */
+        HuntReportRows: {
+            /** Rows */
+            rows?: components["schemas"]["HuntReportRow"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** HuntReportSummary */
+        HuntReportSummary: {
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "succeeded" | "partial" | "failed";
+            /** Zone */
+            zone: string;
+        };
+        /**
+         * HuntReportsPage
+         * @description ``GET /api/hunts/reports``.
+         */
+        HuntReportsPage: {
+            /** Items */
+            items?: components["schemas"]["HuntReportSummary"][];
+            /** Next */
+            next?: string | null;
+        };
+        /**
+         * HuntRunStarted
+         * @description ``POST /api/hunts/runs`` (202).
+         */
+        HuntRunStarted: {
+            /** Job Id */
+            job_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
+         * HuntScheduleState
+         * @description The schedule as the Hunts page reads it (HUNT SPEC 4.4). The seed salt is never part
+         *     of it (HUNT-D42).
+         */
+        HuntScheduleState: {
+            active_run?: components["schemas"]["HuntActiveRun"] | null;
+            /** Changed At */
+            changed_at?: string | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /** Days */
+            days?: components["schemas"]["HuntDayRecord"][];
+            /** Enabled At */
+            enabled_at?: string | null;
+            /**
+             * Generation
+             * @default 0
+             */
+            generation: number;
+            last_attempt?: components["schemas"]["HuntDayRecord"] | null;
+            last_success?: components["schemas"]["HuntDayRecord"] | null;
+            /**
+             * Manual Runs Today
+             * @default 0
+             */
+            manual_runs_today: number;
+            next_fire?: components["schemas"]["HuntNextFire"] | null;
+            /** Owner */
+            owner?: string | null;
+            /** Owner Display */
+            owner_display?: string | null;
+            /** Owner Generation */
+            owner_generation?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("owner_lost" | "no_sources") | null;
+            /** Paused Sentence */
+            paused_sentence?: string | null;
+            plan?: components["schemas"]["HuntingConfig"];
+            plan_reads?: components["schemas"]["HuntPlanReads"];
+            /**
+             * Plan Revision
+             * @default 0
+             */
+            plan_revision: number;
+            /** Readiness */
+            readiness?: components["schemas"]["HuntSourceReadiness"][];
+            /**
+             * State
+             * @default off
+             * @enum {string}
+             */
+            state: "off" | "on" | "paused";
+            /**
+             * State Revision
+             * @default 0
+             */
+            state_revision: number;
+            /**
+             * Triage Available
+             * @default true
+             */
+            triage_available: boolean;
+            /**
+             * Zone
+             * @default UTC
+             */
+            zone: string;
+        };
+        /** HuntScoreComponent */
+        HuntScoreComponent: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "indicator" | "first_seen" | "first_seen_success" | "rarity" | "library" | "fail_then_success" | "outside_hours" | "busy";
+            /** Points */
+            points: number;
+        };
+        /** HuntSlotResult */
+        HuntSlotResult: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "at_least" | "estimate";
+            /**
+             * Cut Reads
+             * @default 0
+             */
+            cut_reads: number;
+            /** Hunt Id */
+            hunt_id?: string | null;
+            hypothesis?: components["schemas"]["HuntHypothesis"];
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /** Method */
+            method: string;
+            /** Missing Fields */
+            missing_fields?: components["schemas"]["HuntMissingFields"][];
+            /** Not Run Reason */
+            not_run_reason?: ("read_limit" | "time_limit" | "off" | "no_ready_source" | "breaker" | "spend_limit") | null;
+            /**
+             * Outcome
+             * @default not_run
+             * @enum {string}
+             */
+            outcome: "validated" | "invalidated" | "inconclusive" | "failed_no_data" | "not_run";
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /**
+             * Reads Reserved
+             * @default 0
+             */
+            reads_reserved: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Slot */
+            slot: number;
+            /** Sources Failed */
+            sources_failed?: components["schemas"]["HuntSourceFailure"][];
+            /** Sources Read */
+            sources_read?: string[];
+        };
+        /** HuntSourceFailure */
+        HuntSourceFailure: {
+            /** Code */
+            code: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntSourceReadiness */
+        HuntSourceReadiness: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Ready
+             * @default false
+             */
+            ready: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntSourceScope */
+        HuntSourceScope: {
+            /** Feeds */
+            feeds?: components["schemas"]["HuntFeedRef"][];
+            /** History Days Available */
+            history_days_available?: number | null;
+            last_test?: components["schemas"]["HuntLastTest"] | null;
+            /**
+             * Mode
+             * @default native
+             * @enum {string}
+             */
+            mode: "native" | "ring" | "none";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+            /** Skipped Reason */
+            skipped_reason?: ("no_event_feed" | "alerts_only" | "health_error" | "not_permitted" | "deleted" | "breaker" | "not_browsable" | "not_elasticsearch") | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntStratum */
+        HuntStratum: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Count Basis
+             * @default exact
+             * @enum {string}
+             */
+            count_basis: "exact" | "at_least" | "estimate";
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+            /**
+             * Feed
+             * @default other
+             */
+            feed: string;
+            /** Fill */
+            fill?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+        };
+        /** HuntSuppressedCounts */
+        HuntSuppressedCounts: {
+            /** By Method */
+            by_method?: {
+                [key: string]: number;
+            };
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+        };
+        /** HuntSuppression */
+        HuntSuppression: {
+            /** Created At */
+            created_at: string;
+            /**
+             * Created By
+             * @default
+             */
+            created_by: string;
+            /** Expires At */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Lead Id */
+            lead_id?: string | null;
+            /** Lead Key */
+            lead_key: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "indicators" | "first_seen" | "rare" | "random" | "library";
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * HuntSuppressionsPage
+         * @description ``GET /api/hunts/suppressions``: every stored suppression, the active count and the
+         *     bound (500).
+         */
+        HuntSuppressionsPage: {
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /** Items */
+            items?: components["schemas"]["HuntSuppression"][];
+            /**
+             * Limit
+             * @default 500
+             */
+            limit: number;
+        };
+        /** HuntTelemetryFinding */
+        HuntTelemetryFinding: {
+            /** Before */
+            before?: number | null;
+            /** Feed */
+            feed?: string | null;
+            /** Field */
+            field?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fill_drop" | "clock_skew" | "late_data" | "silent_feed";
+            /** Now */
+            now?: number | null;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+            /**
+             * Sentence
+             * @default
+             */
+            sentence: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntWindow */
+        HuntWindow: {
+            /** From */
+            from: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** To */
+            to: string;
+        };
+        /**
+         * HuntingConfig
+         * @description The daily event review's plan (Round 20, HUNT SPEC 4.1).
+         *
+         *     The plan only: whether the review is on, its owner, the seed salt and the day records
+         *     live in the ``hunts`` schedule document (HUNT-D4), so nothing here names a person. The
+         *     review ships off (Round 19 D22, R20-D3): a person turns it on from the Hunts page.
+         *
+         *     Every stored value is REPAIRED on load (HUNT-D39), cross-field rules included: a
+         *     malformed value reads its default, a number out of range is clamped, a bad zone reads
+         *     ``""``, a bad ``local_time`` reads ``"06:00"`` and one earlier than the ingestion delay
+         *     after midnight moves to it, an empty ``days`` reads all seven, an invalid watchlist entry
+         *     is dropped, more than 8 sources or 200 entries keep the first, and lead caps whose sum
+         *     passes 40 are scaled down. Nothing here can fail a stored ``Preferences`` (which would
+         *     reset ``auto_close`` and every other setting). Only ``PUT /api/hunts/schedule`` writes
+         *     it, strictly (:func:`hunting_write_problems`). It never feeds ``decide()`` (#3).
+         */
+        HuntingConfig: {
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            lead_caps?: components["schemas"]["HuntingLeadCaps"];
+            /**
+             * Lead Floor Points
+             * @default 25
+             */
+            lead_floor_points: number;
+            /**
+             * Lead Triage Top K
+             * @default 3
+             */
+            lead_triage_top_k: number;
+            /**
+             * Max Manual Runs Per Day
+             * @default 2
+             */
+            max_manual_runs_per_day: number;
+            /**
+             * Max Minutes Per Run
+             * @default 30
+             */
+            max_minutes_per_run: number;
+            /**
+             * Max Reads Per Run
+             * @default 60
+             */
+            max_reads_per_run: number;
+            /**
+             * Plan Revision
+             * @description Bumped by every save of the plan.
+             * @default 0
+             */
+            plan_revision: number;
+            /**
+             * Read Deadline Seconds
+             * @default 20
+             */
+            read_deadline_seconds: number;
+            /**
+             * Sample Size
+             * @default 200
+             */
+            sample_size: number;
+            schedule?: components["schemas"]["HuntingSchedule"];
+            slots?: components["schemas"]["HuntingSlots"];
+            /**
+             * Sources
+             * @description The sources the review reads (at most 8).
+             */
+            sources?: string[];
+            spend?: components["schemas"]["HuntingSpend"];
+            /**
+             * Suppression Default Days
+             * @default 30
+             */
+            suppression_default_days: number;
+            /** Watchlist */
+            watchlist?: components["schemas"]["HuntingWatchEntry"][];
+        };
+        /**
+         * HuntingLeadCaps
+         * @description The most leads each method may keep in one run.
+         */
+        HuntingLeadCaps: {
+            /**
+             * First Seen
+             * @default 4
+             */
+            first_seen: number;
+            /**
+             * Indicators
+             * @default 4
+             */
+            indicators: number;
+            /**
+             * Library
+             * @description Per library hunt.
+             * @default 2
+             */
+            library: number;
+            /**
+             * Random
+             * @default 5
+             */
+            random: number;
+            /**
+             * Rare
+             * @default 3
+             */
+            rare: number;
+        };
+        /**
+         * HuntingSchedule
+         * @description When the scheduled review fires, in its zone (HUNT SPEC 4.1).
+         */
+        HuntingSchedule: {
+            /**
+             * Catch Up Hours
+             * @description How late a fire may still run after a pause in service.
+             * @default 12
+             */
+            catch_up_hours: number;
+            /**
+             * Days
+             * @description The local weekdays of the fire date on which it fires.
+             */
+            days?: string[];
+            /**
+             * Ingestion Delay Minutes
+             * @description The window ends no later than now minus this.
+             * @default 15
+             */
+            ingestion_delay_minutes: number;
+            /**
+             * Local Time
+             * @description When the review fires, HH:MM in its zone.
+             * @default 06:00
+             */
+            local_time: string;
+            /**
+             * Timezone
+             * @description An IANA zone; empty uses the SLA policy's zone.
+             * @default
+             */
+            timezone: string;
+        };
+        /**
+         * HuntingSlots
+         * @description Which of the review's methods run (slots 1 to 7).
+         */
+        HuntingSlots: {
+            /**
+             * First Seen
+             * @default true
+             */
+            first_seen: boolean;
+            /**
+             * Indicators
+             * @default true
+             */
+            indicators: boolean;
+            /**
+             * Lead Triage
+             * @description Lead triage by the investigator (REV-08), off by default.
+             * @default false
+             */
+            lead_triage: boolean;
+            /**
+             * Library
+             * @description How many library hunts run (slots 5 and 6).
+             * @default 2
+             */
+            library: number;
+            /**
+             * Random Review
+             * @default true
+             */
+            random_review: boolean;
+            /**
+             * Rare
+             * @default true
+             */
+            rare: boolean;
+        };
+        /**
+         * HuntingSpend
+         * @description The lead triage spend (slot 7), inside the AI budget.
+         */
+        HuntingSpend: {
+            /**
+             * Budget Headroom
+             * @default 0.8
+             */
+            budget_headroom: number;
+            /**
+             * Daily Usd
+             * @default 1
+             */
+            daily_usd: number;
+            /**
+             * Per Run Usd
+             * @default 0.5
+             */
+            per_run_usd: number;
+        };
+        /**
+         * HuntingWatchEntry
+         * @description A value a person typed for the indicator sweep (slot 1).
+         */
+        HuntingWatchEntry: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ip" | "user" | "host" | "domain" | "hash" | "url";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Value */
+            value: string;
+        };
         /**
          * InvestigateRequest
          * @description Start an investigation. Provide either a known cluster signature/case, or an
@@ -11881,6 +14547,158 @@ export interface components {
             source_id?: string | null;
             /** @default investigate */
             source_surface: components["schemas"]["SourceSurface"];
+        };
+        /**
+         * InvestigationRead
+         * @description One source read of one investigation run (``R1``, ``R2``, ...).
+         */
+        InvestigationRead: {
+            /**
+             * Cited
+             * @default false
+             */
+            cited: boolean;
+            /** Entity */
+            entity?: {
+                [key: string]: string;
+            } | null;
+            /** Event Refs */
+            event_refs?: components["schemas"]["EvidenceEventRef"][];
+            /**
+             * Exact
+             * @default false
+             */
+            exact: boolean;
+            /** Hits */
+            hits?: number | null;
+            /** Language */
+            language?: string | null;
+            /** Logs Link */
+            logs_link?: Record<string, never> | null;
+            /** Query */
+            query?: string | null;
+            /** Read Id */
+            read_id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Record Kind
+             * @default any
+             * @enum {string}
+             */
+            record_kind: "alert" | "event" | "undeclared" | "any";
+            /** Record Kinds */
+            record_kinds?: {
+                [key: string]: number;
+            } | null;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /**
+             * Status
+             * @default no_outcome
+             * @enum {string}
+             */
+            status: "ok" | "timeout" | "error" | "busy" | "not_searchable" | "refused" | "audit_failed" | "no_outcome";
+            /** Tool */
+            tool: string;
+            /**
+             * Ts
+             * @default
+             */
+            ts: string;
+            /** Widen */
+            widen?: ("24h" | "7d" | "30d") | null;
+            /** Widen Note */
+            widen_note?: string | null;
+            /** Widen Reason */
+            widen_reason?: ("no_activity_in_window" | "need_baseline" | "need_first_seen_history" | "other") | null;
+            /** Window From */
+            window_from?: string | null;
+            /**
+             * Window Label
+             * @default
+             */
+            window_label: string;
+            /** Window To */
+            window_to?: string | null;
+        };
+        /**
+         * InvestigationReadsView
+         * @description ``GET /api/cases/{case_id}/investigation-reads``: one run's reads (newest run by default).
+         */
+        InvestigationReadsView: {
+            /** Cap */
+            cap?: number | null;
+            /** Case Id */
+            case_id: string;
+            /**
+             * Fail Safe
+             * @default false
+             */
+            fail_safe: boolean;
+            /** Mode */
+            mode?: ("v1" | "v2") | null;
+            /** Not Read */
+            not_read?: {
+                [key: string]: string | null;
+            }[];
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Read Nothing */
+            read_nothing?: ("router" | "no_source" | "killed") | null;
+            /** Reads */
+            reads?: components["schemas"]["InvestigationRead"][];
+            /** Run Id */
+            run_id?: string | null;
+            /** Runs */
+            runs?: components["schemas"]["InvestigationRunRef"][];
+            /**
+             * Sources Visible
+             * @default false
+             */
+            sources_visible: boolean;
+            /**
+             * Ungrounded
+             * @default 0
+             */
+            ungrounded: number;
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+            /** Window */
+            window?: {
+                [key: string]: string;
+            } | null;
+        };
+        /**
+         * InvestigationRunRef
+         * @description One investigation run of a case, for the run picker.
+         */
+        InvestigationRunRef: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "v1" | "v2";
+            /** Read Nothing */
+            read_nothing?: ("router" | "no_source" | "killed") | null;
+            /** Run Id */
+            run_id: string;
+            /** Ts */
+            ts: string;
         };
         /**
          * InvestigationSlots
@@ -11992,6 +14810,91 @@ export interface components {
             recent?: components["schemas"]["InvestigationView"][];
             slots?: components["schemas"]["InvestigationSlots"];
         };
+        /** InvestigationsReading */
+        InvestigationsReading: {
+            /**
+             * Finished Recently
+             * @default 0
+             */
+            finished_recently: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Slots Cap
+             * @default 1
+             */
+            slots_cap: number;
+            /**
+             * Slots In Use
+             * @default 0
+             */
+            slots_in_use: number;
+        };
+        /**
+         * InvestigatorLogsComparison
+         * @description ``GET /api/investigator-logs/comparison``: whether a comparison can start now
+         *     (``available``), why not, and its trial view (the runbook trial view's shape, blinding and
+         *     cost withholding included), ``None`` before any comparison ran or in Demo Mode. Once
+         *     investigations read all sources the reason is ``mode_is_v2`` and the last comparison's view
+         *     stays readable.
+         */
+        InvestigatorLogsComparison: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Reason */
+            reason?: ("demo" | "trials_off" | "mode_is_v2") | null;
+            view?: components["schemas"]["RunbookTrialView"] | null;
+        };
+        /**
+         * InvestigatorLogsComparisonStartBody
+         * @description ``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the
+         *     ``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry
+         *     run. Unknown keys are refused.
+         */
+        InvestigatorLogsComparisonStartBody: {
+            /**
+             * Max Cases Per Day
+             * @default 20
+             */
+            max_cases_per_day: number;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * InvestigatorLogsComparisonStopBody
+         * @description ``POST /api/investigator-logs/comparison/stop``: an optional note (plain text).
+         */
+        InvestigatorLogsComparisonStopBody: {
+            /** Note */
+            note?: string | null;
+        };
         /** JobFailure */
         JobFailure: {
             /**
@@ -12010,7 +14913,22 @@ export interface components {
          * @description Registered server-owned long-operation kinds.
          * @enum {string}
          */
-        JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export";
+        JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export" | "hunt_run";
+        /** JobKindCount */
+        JobKindCount: {
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /**
+             * Failed 24H
+             * @default 0
+             */
+            failed_24h: number;
+            /** Kind */
+            kind: string;
+        };
         /** JobListResponse */
         JobListResponse: {
             /** Jobs */
@@ -12114,6 +15032,54 @@ export interface components {
             /** Params */
             params: Record<string, never>;
         };
+        /** JobsReading */
+        JobsReading: {
+            /** By Kind */
+            by_kind?: components["schemas"]["JobKindCount"][];
+            /**
+             * Cancelled 24H
+             * @default 0
+             */
+            cancelled_24h: number;
+            /**
+             * Failed 24H
+             * @default 0
+             */
+            failed_24h: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /**
+             * Partial 24H
+             * @default 0
+             */
+            partial_24h: number;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Readable
+             * @default true
+             */
+            readable: boolean;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Succeeded 24H
+             * @default 0
+             */
+            succeeded_24h: number;
+        };
         /** LivenessResponse */
         LivenessResponse: {
             /** Service */
@@ -12178,8 +15144,10 @@ export interface components {
          *     ``not_found`` (the source answered without it), ``aged_out`` (a push source's
          *     live-tail ring no longer holds it) or ``source_unavailable`` (the source failed or
          *     timed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)
-         *     without ``_raw``; ``raw`` is the event document. Every value is source-controlled
-         *     UNTRUSTED data, rendered as text (#9), and the route never sends it to a model (#7).
+         *     without ``_raw``; since Round 20 (LOGS) it carries ``record_kind`` (``alert``, ``event`` or
+         *     ``undeclared``, from the feed's declared role). ``raw`` is the event document. Every value
+         *     is source-controlled UNTRUSTED data, rendered as text (#9), and the route never sends it to
+         *     a model (#7).
          */
         LogEventView: {
             /**
@@ -13345,6 +16313,55 @@ export interface components {
             /** Channel Id */
             channel_id: string;
         };
+        /** NotificationTypeCounts */
+        NotificationTypeCounts: {
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "email" | "resend" | "webhook" | "slack" | "teams" | "pagerduty" | "telegram" | "other";
+        };
+        /** NotificationsReading */
+        NotificationsReading: {
+            /** By Type */
+            by_type?: components["schemas"]["NotificationTypeCounts"][];
+            /**
+             * Channels Enabled
+             * @default 0
+             */
+            channels_enabled: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Window Minutes
+             * @default 60
+             */
+            window_minutes: number;
+        };
         /** NotifyCaseBody */
         NotifyCaseBody: {
             /** Channel Id */
@@ -13454,6 +16471,11 @@ export interface components {
              */
             type: "ping";
         };
+        /** PlanPreviewBody */
+        PlanPreviewBody: {
+            /** Plan */
+            plan?: Record<string, never>;
+        };
         /**
          * PrecedentBootstrapRequest
          * @description An explicit, honest ratification of MODEL verdicts as weak precedent.
@@ -13538,6 +16560,39 @@ export interface components {
             /** Output Per Million */
             output_per_million: number;
         };
+        /** ProcessCpu */
+        ProcessCpu: {
+            /** Capacity Fraction */
+            capacity_fraction?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Percent 1M */
+            percent_1m?: number | null;
+        };
+        /** ProcessMemory */
+        ProcessMemory: {
+            /** Cgroup Usage Bytes */
+            cgroup_usage_bytes?: number | null;
+            /** Limit Bytes */
+            limit_bytes?: number | null;
+            /**
+             * Limit Source
+             * @default none
+             * @enum {string}
+             */
+            limit_source: "cgroup_v2" | "cgroup_v1" | "none";
+            /** Peak Rss Bytes */
+            peak_rss_bytes?: number | null;
+            /** Rss Bytes */
+            rss_bytes?: number | null;
+            /** Used Fraction */
+            used_fraction?: number | null;
+        };
+        /** PromoteBody */
+        PromoteBody: {
+            /** Assignee */
+            assignee?: string | null;
+        };
         /**
          * ProposalBulkRejectRequest
          * @description Explicit ids plus one audited reason for clearing a review queue.
@@ -13550,6 +16605,29 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** ProviderRow */
+        ProviderRow: {
+            /** Channel */
+            channel: string;
+            /**
+             * Consecutive Failures
+             * @default 0
+             */
+            consecutive_failures: number;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /**
+             * Last Failure Class
+             * @default
+             */
+            last_failure_class: string;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Provider */
+            provider: string;
+            /** State */
+            state: string;
         };
         /**
          * ProviderSecretsBody
@@ -13568,6 +16646,14 @@ export interface components {
             api_key?: string | null;
             /** Base Url */
             base_url: string;
+        };
+        /** PurgeBody */
+        PurgeBody: {
+            /**
+             * Confirm
+             * @default
+             */
+            confirm: string;
         };
         /**
          * RagDocumentsResponse
@@ -13713,6 +16799,24 @@ export interface components {
              */
             remove: boolean;
         };
+        /** ReadClassCounts */
+        ReadClassCounts: {
+            /**
+             * Granted
+             * @default 0
+             */
+            granted: number;
+            /**
+             * Refused
+             * @default 0
+             */
+            refused: number;
+            /**
+             * Waited
+             * @default 0
+             */
+            waited: number;
+        };
         /** ReadinessResponse */
         ReadinessResponse: {
             /** Checks */
@@ -13727,6 +16831,55 @@ export interface components {
             store_type: string;
             /** Version */
             version: string;
+        };
+        /** RealtimeBlock */
+        RealtimeBlock: {
+            /**
+             * Dropped 15M
+             * @default 0
+             */
+            dropped_15m: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Evicted 15M
+             * @default 0
+             */
+            evicted_15m: number;
+            /**
+             * Heartbeat Seconds
+             * @default 15
+             */
+            heartbeat_seconds: number;
+            /**
+             * History Topics
+             * @default 0
+             */
+            history_topics: number;
+            /**
+             * Max Subscribers
+             * @default 1024
+             */
+            max_subscribers: number;
+            /**
+             * Published 15M
+             * @default 0
+             */
+            published_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Subscribers
+             * @default 0
+             */
+            subscribers: number;
         };
         /** ReauthBody */
         ReauthBody: {
@@ -14617,6 +17770,21 @@ export interface components {
              * @default 0
              */
             volume: number;
+        };
+        /** RoleCalls */
+        RoleCalls: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /** Role */
+            role: string;
         };
         /**
          * RolePreviewBody
@@ -16804,7 +19972,7 @@ export interface components {
              */
             days_running: number;
             /** End Reason */
-            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed") | null;
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
             /** Ended At */
             ended_at?: string | null;
             /** Ended By */
@@ -17009,7 +20177,7 @@ export interface components {
             /** End Note */
             end_note?: string | null;
             /** End Reason */
-            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed") | null;
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
             /** Ended At */
             ended_at?: string | null;
             /** Ended By */
@@ -17047,6 +20215,12 @@ export interface components {
              * @default
              */
             started_by: string;
+            /**
+             * Subject
+             * @default runbook
+             * @enum {string}
+             */
+            subject: "runbook" | "investigator_mode";
             /** Trial Id */
             trial_id: string;
             /** Version */
@@ -17494,7 +20668,7 @@ export interface components {
              */
             excluded: boolean;
             /** Exclusion Reason */
-            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused") | null;
+            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused" | "guidance_unavailable") | null;
             /**
              * Incumbent Kind
              * @default none
@@ -17863,6 +21037,12 @@ export interface components {
             started_at?: string | null;
             /** Started By */
             started_by?: string | null;
+            /**
+             * Subject
+             * @default runbook
+             * @enum {string}
+             */
+            subject: "runbook" | "investigator_mode";
             /** Target Pairs */
             target_pairs?: number | null;
             /**
@@ -18245,6 +21425,32 @@ export interface components {
             /** Withdrawn Reason */
             withdrawn_reason?: string | null;
         };
+        /**
+         * RuntimeHealth
+         * @description ``GET /api/health/runtime`` (``settings:read``).
+         */
+        RuntimeHealth: {
+            ai: components["schemas"]["AiBlock"];
+            application: components["schemas"]["ApplicationBlock"];
+            audit?: components["schemas"]["AuditBlock"] | null;
+            background: components["schemas"]["BackgroundBlock"];
+            caches: components["schemas"]["CachesBlock"];
+            /** Demo Active */
+            demo_active: boolean;
+            history?: components["schemas"]["HealthHistory"] | null;
+            realtime: components["schemas"]["RealtimeBlock"];
+            /** Restricted */
+            restricted?: ("source_rows" | "providers" | "budget" | "spend" | "investigations" | "workers" | "audit" | "runtime_versions")[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            sources: components["schemas"]["SourcesBlock"];
+            store: components["schemas"]["StoreBlock"];
+            summary: components["schemas"]["HealthSummary"];
+        };
         /** SSOProviderSecretBody */
         SSOProviderSecretBody: {
             /** Client Secret */
@@ -18346,6 +21552,13 @@ export interface components {
             /** Sort */
             sort?: string | null;
         };
+        /** SchedulePut */
+        SchedulePut: {
+            /** Expected Plan Revision */
+            expected_plan_revision: number;
+            /** Plan */
+            plan?: Record<string, never>;
+        };
         /** SchedulerHealthPublic */
         SchedulerHealthPublic: {
             /** Scheduler Runtime Running */
@@ -18385,6 +21598,25 @@ export interface components {
             processed: number;
             /** Running */
             running: boolean;
+        };
+        /** SchemaMigrationReading */
+        SchemaMigrationReading: {
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
+            /**
+             * Remediation
+             * @default
+             */
+            remediation: string;
+            /**
+             * State
+             * @default not_applicable
+             * @enum {string}
+             */
+            state: "ok" | "failed" | "not_applicable";
         };
         /**
          * SearchResponse
@@ -18441,6 +21673,54 @@ export interface components {
              * @description the first super_admin's login username
              */
             username: string;
+        };
+        /** SourceRow */
+        SourceRow: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pull" | "push" | "unknown";
+            /** Lag Seconds */
+            lag_seconds?: number | null;
+            /** Last Event At */
+            last_event_at?: string | null;
+            /** Last Poll At */
+            last_poll_at?: string | null;
+            /** Name */
+            name: string;
+            /** Poll Error Kind */
+            poll_error_kind?: string | null;
+            /** Reads By Class */
+            reads_by_class?: {
+                [key: string]: components["schemas"]["ReadClassCounts"];
+            } | null;
+            /** Reads Granted 1H */
+            reads_granted_1h?: number | null;
+            /** Reads Refused 1H */
+            reads_refused_1h?: number | null;
+            /** Reads Waited 1H */
+            reads_waited_1h?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Receiver Restarts */
+            receiver_restarts?: number | null;
+            /** Source Id */
+            source_id: string;
+            /** Source Type */
+            source_type: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "collecting" | "waiting" | "failing" | "silent" | "off" | "paused" | "receiving" | "not_started" | "retrying" | "stopped";
         };
         /**
          * SourceSurface
@@ -18542,6 +21822,78 @@ export interface components {
             severity_scale_max?: number | null;
             /** Source Type */
             source_type: string;
+        };
+        /** SourcesBlock */
+        SourcesBlock: {
+            collection: components["schemas"]["CollectionReading"];
+            /**
+             * Enabled
+             * @default 0
+             */
+            enabled: number;
+            /**
+             * Events 24H
+             * @default 0
+             */
+            events_24h: number;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /**
+             * Failing
+             * @default 0
+             */
+            failing: number;
+            /** Reads Refused Sources 1H */
+            reads_refused_sources_1h?: number | null;
+            /**
+             * Retrying
+             * @default 0
+             */
+            retrying: number;
+            /** Rows */
+            rows?: components["schemas"]["SourceRow"][] | null;
+            /**
+             * Rows Total
+             * @default 0
+             */
+            rows_total: number;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Silent
+             * @default 0
+             */
+            silent: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Worst Last Event Seconds */
+            worst_last_event_seconds?: number | null;
+        };
+        /**
+         * SpendFigures
+         * @description Needs ``models:read`` and ``cost:view``.
+         */
+        SpendFigures: {
+            /** Chat Today Usd */
+            chat_today_usd?: number | null;
+            /** Daily Band */
+            daily_band?: ("ok" | "warn" | "over") | null;
+            /** Daily Fraction */
+            daily_fraction?: number | null;
+            /** Month Usd */
+            month_usd?: number | null;
+            /** Today Usd */
+            today_usd?: number | null;
         };
         /**
          * StatusHistoryEntry
@@ -18900,6 +22252,73 @@ export interface components {
              */
             warm_days: number;
         };
+        /** StoreBlock */
+        StoreBlock: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "postgres" | "sqlite" | "elasticsearch";
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** Last Probe At */
+            last_probe_at?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latency P95 Ms 5M */
+            latency_p95_ms_5m?: number | null;
+            /** Persistent */
+            persistent: boolean;
+            /**
+             * Probes
+             * @default 0
+             */
+            probes: number;
+            /** Reachable */
+            reachable?: boolean | null;
+            schema_migration?: components["schemas"]["SchemaMigrationReading"];
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            sizes?: components["schemas"]["StoreSizes"] | null;
+            /**
+             * Slow Probes
+             * @default 0
+             */
+            slow_probes: number;
+            /** Store Type */
+            store_type: string;
+            /**
+             * Top Bar
+             * @enum {string}
+             */
+            top_bar: "healthy" | "degraded" | "in_memory" | "unreachable";
+        };
+        /** StoreSizes */
+        StoreSizes: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Audit Rows */
+            audit_rows?: number | null;
+            /** Cases */
+            cases?: number | null;
+            /** Database Bytes */
+            database_bytes?: number | null;
+            /** Knowledge Chunks */
+            knowledge_chunks?: number | null;
+            /** Kv Documents */
+            kv_documents?: number | null;
+            /** Read At */
+            read_at: string;
+            /** Usage Rows */
+            usage_rows?: number | null;
+        };
         /** SupervisorIdentity */
         SupervisorIdentity: {
             /**
@@ -18916,6 +22335,475 @@ export interface components {
             protocol_version?: string | null;
             /** Updater Version */
             updater_version?: string | null;
+        };
+        /** SupportAi */
+        SupportAi: {
+            /** Breaker Enforcing */
+            breaker_enforcing: boolean;
+            /** Breaker Open Keys */
+            breaker_open_keys: number;
+            budget?: components["schemas"]["SupportBudget"] | null;
+            calls: components["schemas"]["SupportCalls"];
+            /** Providers */
+            providers?: components["schemas"]["SupportProvider"][] | null;
+            /** Runtime Ready */
+            runtime_ready: boolean;
+            spend?: components["schemas"]["SupportSpend"] | null;
+        };
+        /** SupportApi */
+        SupportApi: {
+            /** Client Errors */
+            client_errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /** Per Minute */
+            per_minute: number;
+            /** Requests */
+            requests: number;
+            /** Server Error Fraction */
+            server_error_fraction?: number | null;
+            /** Server Errors */
+            server_errors: number;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportAudit */
+        SupportAudit: {
+            /** Failed 15M */
+            failed_15m: number;
+            /** Failed 1H */
+            failed_1h: number;
+            /** Failed Since Start */
+            failed_since_start: number;
+            /** View Rows Dropped */
+            view_rows_dropped: number;
+            /** Writes 15M */
+            writes_15m: number;
+            /** Writes 1H */
+            writes_1h: number;
+        };
+        /** SupportBackground */
+        SupportBackground: {
+            chat: components["schemas"]["SupportChat"];
+            investigations?: components["schemas"]["SupportInvestigations"] | null;
+            jobs: components["schemas"]["SupportJobs"];
+            notifications: components["schemas"]["SupportNotifications"];
+            /** Workers */
+            workers?: components["schemas"]["SupportWorker"][] | null;
+        };
+        /** SupportBudget */
+        SupportBudget: {
+            /** Budget Enabled */
+            budget_enabled: boolean;
+            /** Events Share Reached */
+            events_share_reached: boolean;
+            /** On Exceed */
+            on_exceed: string;
+        };
+        /** SupportCacheFamily */
+        SupportCacheFamily: {
+            /** Family */
+            family: string;
+            /** Hits */
+            hits: number;
+            /** Reads */
+            reads: number;
+        };
+        /** SupportCaches */
+        SupportCaches: {
+            /** Backend */
+            backend: string;
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            enrichment: components["schemas"]["SupportEnrichment"];
+            /** Families */
+            families?: components["schemas"]["SupportCacheFamily"][];
+            /** Hit Rate */
+            hit_rate?: number | null;
+            /** Reachable */
+            reachable?: boolean | null;
+        };
+        /** SupportCalls */
+        SupportCalls: {
+            /** By Role */
+            by_role?: components["schemas"]["SupportRoleCalls"][];
+            /** Calls */
+            calls: number;
+            /** Capped */
+            capped: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /** Errors */
+            errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportChat */
+        SupportChat: {
+            /** Global Limit */
+            global_limit: number;
+            /** People */
+            people: number;
+            /** Per User Limit */
+            per_user_limit: number;
+            /** Refused Global 15M */
+            refused_global_15m: number;
+            /** Refused Person 15M */
+            refused_person_15m: number;
+            /** Turns Running */
+            turns_running: number;
+        };
+        /** SupportCheck */
+        SupportCheck: {
+            /** Id */
+            id: string;
+            /** Severity */
+            severity: string;
+            /** Since */
+            since?: string | null;
+            /** Since Basis */
+            since_basis?: string | null;
+        };
+        /** SupportEnrichment */
+        SupportEnrichment: {
+            /** Enabled */
+            enabled: boolean;
+            /** Keyless On */
+            keyless_on: number;
+            /** Providers Need Key */
+            providers_need_key: number;
+            /** Providers On */
+            providers_on: number;
+        };
+        /** SupportInvestigations */
+        SupportInvestigations: {
+            /** Finished Recently */
+            finished_recently: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+            /** Slots Cap */
+            slots_cap: number;
+            /** Slots In Use */
+            slots_in_use: number;
+        };
+        /** SupportJobs */
+        SupportJobs: {
+            /** Cancelled 24H */
+            cancelled_24h: number;
+            /** Failed 24H */
+            failed_24h: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /** Partial 24H */
+            partial_24h: number;
+            /** Queued */
+            queued: number;
+            /** Readable */
+            readable: boolean;
+            /** Running */
+            running: number;
+            /** Succeeded 24H */
+            succeeded_24h: number;
+        };
+        /** SupportNotificationType */
+        SupportNotificationType: {
+            /** Failed */
+            failed: number;
+            /** Sent */
+            sent: number;
+            /** Type */
+            type: string;
+        };
+        /** SupportNotifications */
+        SupportNotifications: {
+            /** By Type */
+            by_type?: components["schemas"]["SupportNotificationType"][];
+            /** Channels Enabled */
+            channels_enabled: number;
+            /** Failed */
+            failed: number;
+            /** Sent */
+            sent: number;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportProcess */
+        SupportProcess: {
+            /** Cgroup Usage Bytes */
+            cgroup_usage_bytes?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Cpu Percent 1M */
+            cpu_percent_1m?: number | null;
+            /** Data Volume Free Fraction */
+            data_volume_free_fraction?: number | null;
+            /** Event Loop P99 Ms */
+            event_loop_p99_ms?: number | null;
+            /**
+             * Event Loop Samples
+             * @default 0
+             */
+            event_loop_samples: number;
+            /** Event Loop Worst Ms */
+            event_loop_worst_ms?: number | null;
+            /** Limit Bytes */
+            limit_bytes?: number | null;
+            /** Limit Source */
+            limit_source: string;
+            /** Peak Rss Bytes */
+            peak_rss_bytes?: number | null;
+            /** Rss Bytes */
+            rss_bytes?: number | null;
+        };
+        /** SupportProduct */
+        SupportProduct: {
+            /** Build Time */
+            build_time?: string | null;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Provenance Complete */
+            provenance_complete: boolean;
+            /** Release Channel */
+            release_channel: string;
+            /** Version */
+            version: string;
+        };
+        /** SupportProvider */
+        SupportProvider: {
+            /** Channel */
+            channel: string;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Last Failure Class */
+            last_failure_class?: string | null;
+            /** Provider */
+            provider: string;
+            /** State */
+            state: string;
+        };
+        /** SupportRealtime */
+        SupportRealtime: {
+            /** Dropped 15M */
+            dropped_15m: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Evicted 15M */
+            evicted_15m: number;
+            /** Heartbeat Seconds */
+            heartbeat_seconds: number;
+            /** History Topics */
+            history_topics: number;
+            /** Max Subscribers */
+            max_subscribers: number;
+            /** Published 15M */
+            published_15m: number;
+            /** Subscribers */
+            subscribers: number;
+        };
+        /** SupportRoleCalls */
+        SupportRoleCalls: {
+            /** Calls */
+            calls: number;
+            /** Errors */
+            errors: number;
+            /** Role */
+            role: string;
+        };
+        /** SupportRuntime */
+        SupportRuntime: {
+            /** Asyncio Tasks */
+            asyncio_tasks: number;
+            /** Background Started */
+            background_started: boolean;
+            /** Libraries */
+            libraries?: {
+                [key: string]: string;
+            };
+            /** Open Files */
+            open_files?: number | null;
+            /** Open Files Limit */
+            open_files_limit?: number | null;
+            /** Platform */
+            platform: string;
+            /** Python Implementation */
+            python_implementation?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+            /** Threads */
+            threads: number;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+        };
+        /** SupportSection */
+        SupportSection: {
+            /** Id */
+            id: string;
+            /** State */
+            state: string;
+        };
+        /** SupportSourceRow */
+        SupportSourceRow: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /** Kind */
+            kind: string;
+            /** Lag Seconds */
+            lag_seconds?: number | null;
+            /** N */
+            n: number;
+            /** Poll Error Kind */
+            poll_error_kind?: string | null;
+            /** Reads Granted 1H */
+            reads_granted_1h?: number | null;
+            /** Reads Refused 1H */
+            reads_refused_1h?: number | null;
+            /** Reads Waited 1H */
+            reads_waited_1h?: number | null;
+            /** Source Type */
+            source_type: string;
+            /** State */
+            state: string;
+        };
+        /** SupportSources */
+        SupportSources: {
+            /** Collection Paused Reason */
+            collection_paused_reason?: string | null;
+            /** Collection Running */
+            collection_running: boolean;
+            /** Enabled */
+            enabled: number;
+            /** Events 24H */
+            events_24h: number;
+            /** Events Per Min */
+            events_per_min: number;
+            /** Failing */
+            failing: number;
+            /** Interval Seconds */
+            interval_seconds: number;
+            /** Reads Refused Sources 1H */
+            reads_refused_sources_1h?: number | null;
+            /** Retrying */
+            retrying: number;
+            /** Rows */
+            rows?: components["schemas"]["SupportSourceRow"][] | null;
+            /** Silent */
+            silent: number;
+            /** Total */
+            total: number;
+            /** Worst Last Event Seconds */
+            worst_last_event_seconds?: number | null;
+        };
+        /** SupportSpend */
+        SupportSpend: {
+            /** Daily Band */
+            daily_band?: string | null;
+            /** Daily Fraction */
+            daily_fraction?: number | null;
+        };
+        /** SupportStore */
+        SupportStore: {
+            /** Backend */
+            backend: string;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latency P95 Ms 5M */
+            latency_p95_ms_5m?: number | null;
+            /** Persistent */
+            persistent: boolean;
+            /**
+             * Probes
+             * @default 0
+             */
+            probes: number;
+            /** Reachable */
+            reachable?: boolean | null;
+            /** Schema Migration */
+            schema_migration: string;
+            sizes?: components["schemas"]["SupportStoreSizes"] | null;
+            /**
+             * Slow Probes
+             * @default 0
+             */
+            slow_probes: number;
+            /** Store Type */
+            store_type: string;
+            /** Top Bar */
+            top_bar: string;
+        };
+        /** SupportStoreSizes */
+        SupportStoreSizes: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Audit Rows */
+            audit_rows?: number | null;
+            /** Cases */
+            cases?: number | null;
+            /** Knowledge Chunks */
+            knowledge_chunks?: number | null;
+            /** Kv Documents */
+            kv_documents?: number | null;
+            /** Usage Rows */
+            usage_rows?: number | null;
+        };
+        /** SupportUnknown */
+        SupportUnknown: {
+            /** Id */
+            id: string;
+        };
+        /** SupportVerdict */
+        SupportVerdict: {
+            /** Checks */
+            checks: components["schemas"]["SupportCheck"][];
+            /** Sections */
+            sections: components["schemas"]["SupportSection"][];
+            /** Unknowns */
+            unknowns: components["schemas"]["SupportUnknown"][];
+            /** Verdict */
+            verdict: string;
+        };
+        /** SupportWorker */
+        SupportWorker: {
+            /** Cadence */
+            cadence: string;
+            /** Failing */
+            failing: boolean;
+            /** Id */
+            id: string;
+            /** Paused Reason */
+            paused_reason?: string | null;
+            /** State */
+            state: string;
+        };
+        /** SuppressionBody */
+        SuppressionBody: {
+            /** Days */
+            days?: number | null;
+            /** Lead Id */
+            lead_id: string;
+            /** Method */
+            method: string;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * TableStateBody
@@ -20196,6 +24084,44 @@ export interface components {
              * @default 1440
              */
             objection_window_minutes: number;
+        };
+        /** WorkerRow */
+        WorkerRow: {
+            /**
+             * Cadence
+             * @default other
+             * @enum {string}
+             */
+            cadence: "nightly" | "daily" | "weekly" | "hourly" | "on_ingest" | "continuous" | "manual" | "other";
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Last Attempt At */
+            last_attempt_at?: string | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Local Time */
+            local_time?: string | null;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("demo" | "setup" | "kill_switch" | "owner_lost" | "manual") | null;
+            /** Processed */
+            processed?: number | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "off" | "failing" | "stopped" | "not_started";
+            /** Zone */
+            zone?: string | null;
         };
         /**
          * _PolicyIn
@@ -22483,6 +26409,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigation_reads_api_cases__case_id__investigation_reads_get: {
+        parameters: {
+            query?: {
+                /** @description An investigation run of the case; the newest when absent. */
+                run_id?: string | null;
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationReadsView"];
                 };
             };
             /** @description Validation Error */
@@ -25089,6 +29049,695 @@ export interface operations {
             };
         };
     };
+    runtime_health_read_api_health_runtime_get: {
+        parameters: {
+            query?: {
+                history?: "none" | "hour" | "day";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runtime_health_support_api_health_runtime_support_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthSupportSummary"];
+                };
+            };
+        };
+    };
+    list_leads_api_hunts_leads_get: {
+        parameters: {
+            query?: {
+                method?: string | null;
+                state?: string | null;
+                grade?: string | null;
+                new?: boolean | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntLeadsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grade_lead_api_hunts_leads__lead_id__grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntLeadRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigate_lead_api_hunts_leads__lead_id__investigate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PromoteBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntInvestigateStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    promote_lead_api_hunts_leads__lead_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PromoteBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntPromoted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    library_api_hunts_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    metrics_api_hunts_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntMetrics"];
+                };
+            };
+        };
+    };
+    plan_preview_api_hunts_plan_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntPlanPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_api_hunts_reports_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReportsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_reports_api_hunts_reports_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_hunts_reports__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report_api_hunts_reports__run_id__download_get: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_rows_api_hunts_reports__run_id__rows_get: {
+        parameters: {
+            query?: {
+                lead?: string | null;
+                candidates?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReportRows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_now_api_hunts_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntRunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    active_run_api_hunts_runs_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntActiveRunView"];
+                };
+            };
+        };
+    };
+    get_schedule_api_hunts_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+        };
+    };
+    put_schedule_api_hunts_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_schedule_api_hunts_schedule_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisableBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_schedule_api_hunts_schedule_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suppressions_api_hunts_suppressions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntSuppressionsPage"];
+                };
+            };
+        };
+    };
+    add_suppression_api_hunts_suppressions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuppressionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntSuppression"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_suppression_api_hunts_suppressions__sup_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ingest_push_api_ingest__source_id__post: {
         parameters: {
             query?: never;
@@ -25171,6 +29820,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvestigationsActive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_comparison_api_investigator_logs_comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
+                };
+            };
+        };
+    };
+    start_comparison_api_investigator_logs_comparison_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigatorLogsComparisonStartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_comparison_api_investigator_logs_comparison_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigatorLogsComparisonStopBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
                 };
             };
             /** @description Validation Error */

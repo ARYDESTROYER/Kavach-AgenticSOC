@@ -91,6 +91,18 @@ class CaseBudget:
     def kill_switch(self) -> bool:
         return self._caps.kill_switch
 
+    @property
+    def max_tool_calls(self) -> int:
+        """The tool call cap this budget was built with (Round 20, LOGS-D14): the
+        investigator's ``max_steps`` reads it, so a v2 run (``Preferences.investigation_caps``)
+        steps by its own cap and v1 by ``caps.max_tool_calls`` as before."""
+        return int(self._caps.max_tool_calls)
+
+    @property
+    def max_tokens(self) -> int:
+        """The token cap this budget was built with (the v2 digest rule reads it, 5.2 step 5)."""
+        return int(self._caps.max_tokens)
+
     def can_call_tool(self) -> bool:
         if self._caps.kill_switch:
             self.capped_reason = "kill switch engaged"

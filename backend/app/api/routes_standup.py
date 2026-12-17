@@ -105,8 +105,41 @@ def _handoff(state: AppState):
 # --------------------------------------------------------------------------- #
 # Report
 # --------------------------------------------------------------------------- #
+async def _may_read_hunts(request: Request, state: AppState) -> bool:
+    """Round 20 (HUNT SPEC 4.5): ``hunts:read``, and the read floor while role-based access
+    is off (HUNT-D23). Asked per request, after the review's shared index cache."""
+    from ..engine.hunt_schedule import READ_FLOOR
+    from .deps import _rbac_enabled, current_user, has_permission
+
+    try:
+        if not await has_permission(request, "hunts", "read"):
+            return False
+    except HTTPException:
+        return False
+    auth = getattr(state, "auth", None)
+    user = current_user(request)
+    if auth is None or not getattr(auth, "is_enabled", False) or user is None or _rbac_enabled(state):
+        return True
+    raw = getattr(user, "role", "")
+    return str(getattr(raw, "value", raw) or "") in READ_FLOOR
+
+
+async def _daily_review_line(request: Request, state: AppState, payload: dict[str, Any]) -> dict[str, Any]:
+    """``daily_review`` for a caller who may read the review (else the key is absent)."""
+    try:
+        if not await _may_read_hunts(request, state):
+            return payload
+        from ..engine.hunt_standup import daily_review
+
+        payload["daily_review"] = await daily_review(state)
+    except Exception as exc:  # noqa: BLE001 - the Standup never fails on the review
+        logger.debug("daily review line unavailable: %s", exc)
+    return payload
+
+
 @router.get("/standup/report")
 async def standup_report(
+    request: Request,
     window_hours: int | None = None,
     state: AppState = Depends(get_state),
     _=Depends(require_permission(*_READ)),
@@ -120,7 +153,7 @@ async def standup_report(
     prefs = state.execution_prefs
     window = window_hours or prefs.standup.window_hours
     if not prefs.standup.enabled:
-        return {
+        return await _daily_review_line(request, state, {
             "enabled": False,
             "window_hours": window,
             "window": _current_window(),
@@ -128,7 +161,7 @@ async def standup_report(
             "action_items": [],
             "acknowledgements": [],
             "degraded": False,
-        }
+        })
     now = now_utc()
     win_label = _current_window(now)
     try:
@@ -152,7 +185,7 @@ async def standup_report(
             acks = [a.model_dump(mode="json") for a in await store.list_acks(window=win_label)]
         except Exception as exc:  # noqa: BLE001
             logger.warning("ack list failed (%s); continuing", exc)
-    return {
+    return await _daily_review_line(request, state, {
         "enabled": True,
         "window_hours": window,
         "window": win_label,
@@ -166,7 +199,7 @@ async def standup_report(
         "action_items": snapshot.get("action_items", []),
         "acknowledgements": acks,
         "degraded": not bool(snapshot),
-    }
+    })
 
 
 # --------------------------------------------------------------------------- #

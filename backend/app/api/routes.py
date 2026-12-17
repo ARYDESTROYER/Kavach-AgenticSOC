@@ -34,6 +34,7 @@ from ..auth.session_limits import (
 from ..build_identity import build_identity_advisories, build_stamp
 from ..config import (
     AUTO_CLOSE_REVIEW_BOUNDS,
+    CAPS_MAXIMUMS,
     CAPS_MINIMUMS,
     RUNBOOK_GUIDANCE_CHARS_MAX,
     RUNBOOK_GUIDANCE_CHARS_MIN,
@@ -42,6 +43,7 @@ from ..config import (
     SourceInstance,
     SuppressionRule,
     map_retired_runbook_writes,
+    whole_cap_value,
 )
 from ..connectors.registry import get_registry
 from ..constants import (
@@ -449,7 +451,7 @@ async def health_build_info(state: AppState = Depends(get_state)) -> BuildInfoRe
 # 'cases:{case_id}' (exact-match topic) — allowed via the prefix below. ``chat``
 # (Round 12) carries only owner-targeted ``chat.turn`` frames (``realtime.publish_chat_turn``).
 _REALTIME_TOPICS = frozenset({
-    "notifications", "inbox", "jobs", "cases", "agent", "chat", "runbooks", "investigations",
+    "notifications", "inbox", "jobs", "cases", "agent", "chat", "runbooks", "investigations", "hunts",
 })
 
 # The grants a principal must hold for a topic to be served (Round 12 WP-CM: case
@@ -462,6 +464,9 @@ _REALTIME_TOPIC_GRANTS: dict[str, tuple[tuple[str, str], ...]] = {
     "cases": (("cases", "read"),),
     "runbooks": (("runbooks", "read"), ("cases", "read")),
     "investigations": (("cases", "read"),),
+    # Round 20 (HUNT SPEC 4.9.1): ``hunt.run``, ``hunt.schedule`` and ``hunt.lead`` frames
+    # (ids, enums and counts only, never a cost figure).
+    "hunts": (("hunts", "read"),),
 }
 
 
@@ -1329,7 +1334,11 @@ async def delete_source(
         remaining = [s for s in p.sources if s.id != source_id]
         if len(remaining) == len(p.sources):
             raise HTTPException(status_code=404, detail="Source not found")
-        return p.model_copy(update={"sources": remaining})
+        # Round 20 (OPS-1): the daily event review stops naming the deleted source in the
+        # same write, so the audit row's changes record it and the review pauses with
+        # no_sources at its next tick when none of its sources remains.
+        hunting = p.hunting.model_copy(update={"sources": [sid for sid in p.hunting.sources if sid != source_id]})
+        return p.model_copy(update={"sources": remaining, "hunting": hunting})
 
     # Round 14 (SPEC §3.6): audited before the source disappears.
     gone = next((s for s in state.prefs.sources if s.id == source_id), None)
@@ -2165,8 +2174,10 @@ def _reject_out_of_range_caps(body: Any) -> None:
     It inspects the BODY, never the merged document, so an already-poisoned stored
     configuration stays loadable and repairable. The floors are read off
     :data:`CAPS_MINIMUMS` (derived from ``CapsConfig`` itself) rather than restated, so
-    this can never drift from what it enforces. There is no upper bound to check — one
-    would encode a single vendor's latency/context envelope as product policy.
+    this can never drift from what it enforces. Most caps have no upper bound (one would
+    encode a single vendor's latency/context envelope as product policy); Round 20
+    (LOGS-D18): the two log read caps guard the SIEM and carry a maximum, read off
+    :data:`CAPS_MAXIMUMS` the same way.
     """
     if not isinstance(body, dict):
         return
@@ -2177,17 +2188,40 @@ def _reject_out_of_range_caps(body: Any) -> None:
         if key not in caps:
             continue
         raw = caps[key]
-        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        if key in CAPS_MAXIMUMS:
+            # OPS-4: ``Preferences._clamp_caps`` repairs a malformed stored value of these
+            # caps to its default, so a malformed value in a body is refused here instead.
+            whole = whole_cap_value(raw)
+            if whole is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"Invalid settings: caps.{key} must be a whole number from {floor} to "
+                        f"{CAPS_MAXIMUMS[key]} (received {raw!r})"
+                    ),
+                )
+            value: float = whole
+        elif isinstance(raw, bool) or not isinstance(raw, (int, float)):
             continue  # let normal field validation report a non-numeric value
-        if float(raw) >= floor:
-            continue
-        raise HTTPException(
-            status_code=422,
-            detail=(
-                f"Invalid settings: caps.{key} must be at least {floor} "
-                f"(received {raw!r})"
-            ),
-        )
+        else:
+            value = float(raw)
+        if value < floor:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Invalid settings: caps.{key} must be at least {floor} "
+                    f"(received {raw!r})"
+                ),
+            )
+        ceiling = CAPS_MAXIMUMS.get(key)
+        if ceiling is not None and value > ceiling:
+            raise HTTPException(
+                status_code=422,
+                detail=(
+                    f"Invalid settings: caps.{key} must be at most {ceiling} "
+                    f"(received {raw!r})"
+                ),
+            )
 
 
 def _reject_out_of_range_remember_me(body: Any) -> None:
@@ -2416,6 +2450,61 @@ def _guard_rbac_settings_change(current: Preferences, validated: Preferences, *,
         raise _RbacEditAuthorityNeeded()
 
 
+def _guard_hunting_settings_change(current: Preferences, validated: Preferences) -> None:
+    """Round 20 (HUNT-D22): ``hunting`` is edited only on the Hunts page (``PUT
+    /api/hunts/schedule``). A request whose validated ``hunting`` differs from the stored
+    one answers ``409 hunting_moved``. The stored block is first repaired against the
+    validated source list, so a request that removes a source (which the load repair then
+    drops from ``hunting.sources``) is not a change to ``hunting``."""
+    known = {s.id for s in validated.sources}
+    stored = current.hunting.model_copy(update={"sources": [sid for sid in current.hunting.sources if sid in known]})
+    if validated.hunting.model_dump(mode="json") != stored.model_dump(mode="json"):
+        raise HTTPException(
+            status_code=409,
+            detail={"code": "hunting_moved",
+                    "message": "Change the daily event review on the Hunts page, Schedule tab."},
+        )
+
+
+async def _note_review_zone_move(request: Request, state: AppState, before: Preferences,
+                                  after: Preferences) -> None:
+    """Round 20 (BS-7): the daily event review runs in its own zone, else the SLA policy's
+    (``hunting.schedule.timezone`` empty, the default). A settings save that moves that
+    effective zone while the review is on writes the ``hunt.schedule_changed`` row the
+    Schedule tab's warning reads, with ``unreviewed_from`` and ``unreviewed_to`` when the
+    move leaves hours no run reads (a zone moved west), as ``PUT /api/hunts/schedule``
+    does. Written after the save it describes (the save has its own row); best effort."""
+    from ..engine import hunt_schedule as sched
+    from ..stores.hunts import SCHEDULE_KEY
+
+    try:
+        _old_tz, old_name = sched.schedule_zone(before)
+        _new_tz, new_name = sched.schedule_zone(after)
+        if old_name == new_name:
+            return
+        doc = sched.with_defaults(await state.hunt_store.read(SCHEDULE_KEY))
+        if doc.get("state") != "on":
+            return
+        gap = sched.zone_change_gap(before, after, doc, now=sched.now_utc())
+        summary = f"the SLA policy's time zone moved the daily event review from {old_name} to {new_name}"
+        tool_input: dict[str, Any] = {"zone_from": old_name, "zone_to": new_name, "cause": "sla_timezone"}
+        if gap is not None:
+            summary += f"; the zone change leaves {sched.iso(gap[0])} to {sched.iso(gap[1])} (UTC) unreviewed"
+            tool_input.update({"unreviewed_from": sched.iso(gap[0]), "unreviewed_to": sched.iso(gap[1])})
+
+        async def nothing() -> None:
+            return None
+
+        await audited_write(
+            state, sink="control", action="hunt.schedule_changed", target={"type": "hunt", "id": "schedule"},
+            expected_revision=None, changes=None, write=nothing, action_type=ActionType.STATUS,
+            actor=current_username(request) or "", surface="hunts", context=audit_context(request),
+            result_summary=summary[:500], tool_input=tool_input,
+        )
+    except Exception as exc:  # noqa: BLE001 - the settings save already happened
+        logger.warning("daily event review zone move not recorded: %s", type(exc).__name__)
+
+
 class _SsoEditAuthorityNeeded(Exception):
     """Raised by the settings transform when the body changes the single sign-on block
     and the caller's Super admin authority has not been checked yet (Round 16, B15)."""
@@ -2618,6 +2707,13 @@ async def put_settings(
         )
 
         reject_out_of_range_events_routing(body)
+        # Round 20 (LOGS SPEC 4.1): investigator log access.
+        from .investigator_logs_settings import (
+            keep_mode_version,
+            reject_out_of_range_investigator_logs,
+        )
+
+        reject_out_of_range_investigator_logs(body)
         # Round 16 (B51): values that would save but cannot work answer 422.
         _reject_incoherent_settings(body, current)
         # Round 14 (SPEC §4.10.19): a retired runbook key the body CHANGES
@@ -2628,6 +2724,8 @@ async def put_settings(
         merged = _deep_update(current.model_dump(mode="json"), mapped)
         # Round 19 (EVR, C34): ``changed_on_upgrade`` clears when the body saves the mode.
         keep_changed_on_upgrade(body, merged, current)
+        # Round 20 (LOGS SPEC 4.1): ``mode_version`` is a migration marker, never an edit.
+        keep_mode_version(merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -2637,6 +2735,8 @@ async def put_settings(
         # Round 15 (SPEC D1.3): the role-based access switch moved to PUT /api/rbac, and
         # the role matrix needs the role-management grant and a fresh sign-in.
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
+        # Round 20 (HUNT-D22): the daily event review's plan has its own editor.
+        _guard_hunting_settings_change(current, validated)
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
@@ -2681,6 +2781,8 @@ async def put_settings(
                 raise
             await _require_super_admin_for(request, state, message=SSO_SUPER_ADMIN_MESSAGE)
             sso_authority["checked"] = True
+    # Round 20 (BS-7): an SLA zone change that moves the daily event review's zone.
+    await _note_review_zone_move(request, state, old_prefs, prefs)
     # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
     # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
     # never inherits a key bound to the old address.
@@ -9589,7 +9691,11 @@ async def case_trace(
     are replaced (Round 16, WP16: ``api.cost_text``); tool output is never changed."""
     rows = await state.audit.records_for_case(case_id)
     include_prompts = state.prefs.trace.include_prompts
-    steps = [_trace_step(row, include_prompts) for row in rows]
+    # Round 20 (LOGS-D25): a read's pre-send row folds into the row recording its outcome; an
+    # orphan reads "Read sent; no outcome recorded".
+    from ..engine.read_audit import fold_for_display
+
+    steps = [_trace_step(row, include_prompts) for row in fold_for_display(rows)]
     if not await _case_spend_visible(request):
         from .cost_text import withhold_row_cost_text
 

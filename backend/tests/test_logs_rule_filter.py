@@ -421,8 +421,11 @@ def test_an_analysed_text_rule_field_is_filtered_exactly(client, monkeypatch) ->
     es.add_log(INDEX_B, _doc(module="web", name="Web scanner user agent detected"))
     _add_source(client, "ecs", INDEX_B)
 
-    # The emulation is analysed: a bare term matches one word inside another name.
+    # The emulation is analysed: a bare term matches one word inside another name, and a
+    # search reads through it (``fake._matcher`` interprets every query while a step of the
+    # interpreter is replaced), so the counts below compare a real exact clause with it.
     assert fake._matches({"term": {"rule.name": "ssh"}}, "x", _text_mapped(_doc(name="SSH brute force")))
+    assert fake._matcher({"term": {"rule.name": "ssh"}})("x", _text_mapped(_doc(name="SSH brute force")))
 
     rule = "Web scanner user agent detected"
     body = _logs(client, rule=rule)

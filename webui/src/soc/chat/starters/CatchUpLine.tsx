@@ -27,6 +27,8 @@ export interface CatchUpLineProps {
   /** A turn runs or a thread restores: the clauses are shown but not usable. */
   disabled?: boolean;
   variant?: 'home' | 'thread';
+  /** `home` only: the hero centres the line at 15/24 (Round 20 6.2); the docked start keeps 14px. */
+  align?: 'start' | 'center';
   /** `thread` only: the Hide button. */
   onHide?: () => void;
   className?: string;
@@ -38,7 +40,14 @@ function separator(index: number, count: number): string {
   return index === count - 1 ? ' and ' : ', ';
 }
 
-export function CatchUpLine({ catchUp, onSend, disabled = false, variant = 'home', onHide, className }: CatchUpLineProps) {
+/**
+ * A clause button (Round 20 6.2): foreground at 500 weight, underlined 1px at 55% of the
+ * strong border, 4px under the text, so it reads as the thing to press.
+ */
+export const CATCH_UP_CLAUSE =
+  'inline rounded-sm font-medium text-foreground underline decoration-border-strong/55 decoration-1 underline-offset-4 hover:decoration-foreground';
+
+export function CatchUpLine({ catchUp, onSend, disabled = false, variant = 'home', align = 'start', onHide, className }: CatchUpLineProps) {
   const baseId = React.useId();
   const clauses = catchUp.clauses;
   if (!clauses.length) return null;
@@ -46,7 +55,11 @@ export function CatchUpLine({ catchUp, onSend, disabled = false, variant = 'home
     <p
       className={cn(
         // Proportional numerals: the line is prose (tabular ones set hyphens wide).
-        variant === 'home' ? 'text-base text-muted-foreground proportional-nums' : 'min-w-0 flex-1 text-sm text-muted-foreground proportional-nums',
+        variant === 'home'
+          ? align === 'center'
+            ? 'text-center text-md leading-6 text-pretty text-muted-foreground proportional-nums'
+            : 'text-base text-muted-foreground proportional-nums'
+          : 'min-w-0 flex-1 text-sm text-muted-foreground proportional-nums',
         variant === 'home' && className,
       )}
       data-testid={variant === 'home' ? 'catch-up-line' : 'thread-catch-up-line'}
@@ -66,7 +79,7 @@ export function CatchUpLine({ catchUp, onSend, disabled = false, variant = 'home
                 if (!disabled) onSend(clause.starter);
               }}
               className={cn(
-                'inline rounded-sm font-medium text-foreground underline-offset-4 hover:underline',
+                variant === 'home' ? CATCH_UP_CLAUSE : 'inline rounded-sm font-medium text-foreground underline-offset-4 hover:underline',
                 'aria-disabled:cursor-not-allowed aria-disabled:no-underline aria-disabled:opacity-60',
                 focusRing,
               )}

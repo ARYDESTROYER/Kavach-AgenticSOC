@@ -154,6 +154,8 @@ const SIMPLE_DESTINATIONS: Readonly<Record<string, PageId>> = {
   runbooks: 'runbooks',
   batchjobs: 'batchjobs',
   audit: 'audit',
+  // Round 20 (HUNT SPEC 4.9.2): a daily event review run's report or the pause notice's tab.
+  hunts: 'hunts',
 };
 
 /** An export's bounds as its job params hold them: absolute instants, to the second. */
@@ -166,8 +168,12 @@ const AUDIT_EXPORT_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
  * grammar decides, and the page receives only opts a typed link could carry. An open
  * record is never part of an export, and both bounds must be absolute, so the link shows
  * the exported rows rather than a window that moves with the clock.
+ *
+ * Round 20 (HUNT SPEC 4.9.2): the Hunts page's links (`#/hunts?run=<run id>` from a run's
+ * job and notice, `?tab=schedule` from the pause notice) pass the same check against the
+ * Hunts page's grammar (`page`).
  */
-function auditDestination(query: URLSearchParams): JobDestination | null {
+function auditDestination(query: URLSearchParams, page: 'audit' | 'hunts' = 'audit'): JobDestination | null {
   const opts: Record<string, string> = {};
   for (const [key, value] of query) {
     if (!value || key === 'record' || key in opts) return null;
@@ -176,9 +182,9 @@ function auditDestination(query: URLSearchParams): JobDestination | null {
   if ((opts.from || opts.to) && !(AUDIT_EXPORT_INSTANT.test(opts.from) && AUDIT_EXPORT_INSTANT.test(opts.to))) {
     return null;
   }
-  const written = new URLSearchParams(pageHash('audit', opts).split('?')[1]);
+  const written = new URLSearchParams(pageHash(page, opts).split('?')[1]);
   for (const key in opts) if (written.get(key) !== opts[key]) return null;
-  return { page: 'audit', opts: Object.keys(opts).length ? opts : undefined };
+  return { page, opts: Object.keys(opts).length ? opts : undefined };
 }
 
 const SAFE_SETTINGS_SECTIONS = new Set(['data_export', 'danger', 'storage', 'knowledge']);
@@ -226,10 +232,10 @@ export function jobDestinationFromUrl(url?: string | null): JobDestination | nul
 
   const page = SIMPLE_DESTINATIONS[route];
   if (!page) return null;
-  if (page === 'audit') {
+  if (page === 'audit' || page === 'hunts') {
     // An audit export opens the audit log in the view the server names (engine/jobs.py
     // job_url): the exported scope, range and search, and the filters the route carries.
-    return auditDestination(query);
+    return auditDestination(query, page);
   }
   const allowed =
     page === 'cases'
@@ -277,6 +283,8 @@ export function jobDestination(job: BackgroundJob): JobDestination {
   // BackgroundJobKind is a closed current wire enum, so this normally resolves to
   // a domain surface. A future server kind falls back to the unified Jobs surface,
   // never an unrelated unfiltered list or a self-loop back to Inbox.
+  // A daily event review run opens its report (the router keeps only a route token).
+  if (job.kind === 'hunt_run') return { page: 'hunts', opts: { run: String(job.params?.run_id) } };
   return jobDestinationForKind(job.kind) ?? { page: 'batchjobs' };
 }
 
@@ -301,7 +309,7 @@ export function jobActionLabel(
 }
 
 /** Truthful plain-text summary when the server did not provide a curated one. */
-export function jobSummary(job: BackgroundJob): string {
+export function jobSummary(job: BackgroundJob, label = humanizeToken(job.kind)): string {
   const counts = job.result?.counts ?? {};
   const total = Number.isFinite(counts.total) ? counts.total : job.progress.total;
   const succeeded = Number.isFinite(counts.succeeded)
@@ -313,7 +321,7 @@ export function jobSummary(job: BackgroundJob): string {
     return `Cancelled after ${job.progress.done.toLocaleString()} of ${total.toLocaleString()} ${unit}.`;
   }
   if (job.status === 'failed' && job.progress.done === 0) {
-    return `${humanizeToken(job.kind)} failed before any ${unit} completed.`;
+    return `${label} failed before any ${unit} completed.`;
   }
   const failurePart = failed > 0 ? ` · ${failed.toLocaleString()} failed` : '';
   return `${succeeded.toLocaleString()} of ${total.toLocaleString()} ${unit} completed${failurePart}.`;

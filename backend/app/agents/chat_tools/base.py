@@ -241,11 +241,15 @@ class ToolOutcome:
 
 @dataclass(frozen=True)
 class ChatToolContext:
-    """Everything a chat tool may read for ONE turn (§5.1). Built ONLY by
+    """Everything a chat tool may read for ONE turn (§5.1). Built by
     ``AppState.build_chat_tool_context(request, body)`` from demo-switchable state,
-    so Demo Mode isolation is structural. Store fields are typed ``Any`` on purpose:
-    the concrete store classes import heavy modules, and this contract must stay
-    importable from everywhere without cycles.
+    so Demo Mode isolation is structural. Round 20 (LOGS SPEC 4.10, LOGS-D24): a
+    second builder, the investigator's tool-context factories in
+    ``agents.investigator_logs`` (``tenant_log_tool_context_factory`` and
+    ``demo_log_tool_context_factory``), each bound at construction to one stack, never
+    to the Demo switch; they set ``read_timeouts``. Store fields are typed ``Any`` on
+    purpose: the concrete store classes import heavy modules, and this contract must
+    stay importable from everywhere without cycles.
 
     ``grants`` is the caller's pre-resolved ``(resource, action)`` set (resolved once,
     without audit writes). ``scopes``/``time_range``/``source_id`` come from the
@@ -302,6 +306,10 @@ class ChatToolContext:
     runbook_runs: Any = None
     playbooks: Any = None
     rule_versions: Any = None
+    # Round 20 (HUNT SPEC 4.10.1, HUNT-D14): ``await hunts()`` is the daily event review's
+    # store of the ACTIVE view (the Demo's seven reports while Demo Mode is on), which
+    # ``hunt_reports`` and the ``daily_review`` starter read. None = no review here.
+    hunts: Callable[[], Any] | None = None
     # Round 12 (SYNTHESIS-chat P1-4): the caller's chat answer ratings
     # (``stores.chat_feedback.ChatFeedbackStore`` over the ACTIVE chat KV). Tools read
     # aggregates only (``breakdown``), never a comment. None = not measured.
@@ -318,6 +326,11 @@ class ChatToolContext:
     # of the calling step. Set by the chat engine per turn; ``None`` elsewhere. Tools
     # call :func:`report_progress`, which never raises.
     progress: Callable[..., Any] | None = None
+    # Round 20 (LOGS-D31, SPEC 5.5): ``(per-source browse seconds, aggregate seconds)`` the
+    # investigator's adapter derives from its per-call deadline, read first by the log tools'
+    # timeout helpers, so every server-side body ``timeout`` sits inside the call's deadline.
+    # ``None`` (chat): the configured lookup times, as before.
+    read_timeouts: tuple[float, float] | None = None
 
     @property
     def default_range(self) -> TimeRange | None:

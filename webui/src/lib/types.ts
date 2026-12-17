@@ -14,7 +14,8 @@
  * contract. Their names never repeat a name declared here (a test pins it).
  */
 import type { AuditExportJobParams } from './types-audit';
-import type { MatchExplanation, RunbookGuidanceStatus } from './types-runbooks';
+import type { HuntOutcome, HuntingConfig } from './types-hunts';
+import type { MatchExplanation, RunbookGuidanceStatus, RunbookTrialView } from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
 // Auth (optional; the gate is a no-op when `enabled` is false).
@@ -928,8 +929,22 @@ export interface SourceHealthRow {
   volume_24h?: number[] | null;
   /** `held` on the Demo Elasticsearch row (events in the Demo copy, never ingested). */
   volume_unit?: 'held' | 'ingested';
+  /** Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source over the last 60
+   * minutes, per class. Process-local. Demo rows carry it too: a Demo simulator's memory reads
+   * take no permit, so its row reads zeros. */
+  read_limiter?: SourceReadLimiterCounters;
   /** `true` on the Demo-Mode overlay rows (never a real configured source). */
   demo?: boolean;
+}
+
+/** Round 20 (LOGS SPEC 4.4): per-class read counters, keyed `chat`, `investigation`, `review`. */
+export interface SourceReadLimiterCounters {
+  granted: Record<string, number>;
+  waited: Record<string, number>;
+  refused: Record<string, number>;
+  capacity: number;
+  window_minutes: number;
+  process_local: boolean;
 }
 
 /** Response of GET /api/sources/health. */
@@ -980,6 +995,11 @@ export interface SourceLogRow {
   user: string | null;
   host: string | null;
   rule: string | null;
+  /**
+   * Review of the Round 20 integration (NP-2, additive): the event's rule name (`rule` keeps the
+   * rule identity it carried; chat names this where `rule` is the event's own module).
+   */
+  rule_name?: string | null;
   severity: number;
   message: string;
   _raw: Record<string, unknown>;
@@ -992,6 +1012,9 @@ export interface SourceLogRow {
   role?: 'events' | 'alerts';
   /** Round 19 (EVT, additive): the id of that feed (`''` for a source without feeds). */
   feed_id?: string;
+  /** Round 20 (LOGS): the record's kind from its feed's declared role (`role` reads `events`
+   * for an undeclared record; this does not). */
+  record_kind?: RecordKind;
 }
 
 /**
@@ -1433,6 +1456,11 @@ export type BackgroundJobKind =
   | 'storage_lifecycle_apply'
   /** A replay experiment (submitted from the replay harness; never from a Console page). */
   | 'replay_experiment'
+  /**
+   * Round 20 (HUNT-D24): one run of the daily event review. Listed and shown only: it is
+   * started from the Hunts page, never submitted here (`POST /api/jobs` answers 422).
+   */
+  | 'hunt_run'
   /** Round 14 (SPEC §4.5.6): params `AuditExportJobParams` (`types-audit.ts`). */
   | 'audit_export';
 
@@ -1671,6 +1699,28 @@ export interface CapsConfig {
    * throughput only (never feeds the deterministic decision, #3).
    */
   max_concurrent?: number;
+  max_auto_investigations_per_tick?: number;
+  /** Round 20 (LOGS): source reads one v2 investigation may make (1 to 100). */
+  max_log_reads_per_investigation?: number;
+  /** Round 20 (LOGS): the read limiter's refill per source per minute (10 to 6,000). */
+  max_log_reads_per_minute_per_source?: number;
+}
+
+/** Round 20 (LOGS SPEC 4.1): how the automatic investigator reads your logs. */
+export interface InvestigatorLogsConfig {
+  mode?: 'v1' | 'v2';
+  sources?: 'all' | 'origin';
+  max_window?: '24h' | '7d' | '30d';
+  opening_read?: boolean;
+  /** 2 to 20; the opening read counts one. */
+  max_tool_calls?: number;
+  /** At least 1,000. */
+  max_tokens?: number;
+  /** At least 30. */
+  timeout_seconds?: number;
+  enrich_counterparts?: boolean;
+  /** Internal migration marker (kept as stored on a settings write). */
+  mode_version?: number;
 }
 
 export interface EnrichmentConfig {
@@ -1960,6 +2010,8 @@ export interface Preferences {
   risk_weights?: RiskWeights;
 
   caps?: CapsConfig;
+  /** Round 20 (LOGS): investigator log access (`v1` by default). */
+  investigator_logs?: InvestigatorLogsConfig;
 
   background_scan_enabled?: boolean;
   auto_forward_allowlist?: string[];
@@ -2105,6 +2157,8 @@ export interface NotificationTriggers {
   on_true_positive?: boolean;
   on_needs_human?: boolean;
   on_closed?: boolean;
+  /** Round 20 (HUNT-D16): the daily event review's line to the channels (default off). */
+  on_daily_review?: boolean;
   /** 0..100 risk floor. */
   min_severity?: number;
   min_risk?: number;
@@ -2486,8 +2540,129 @@ export interface Entity {
 
 export interface Evidence {
   summary: string;
+  /** Native event ids only (cited members, and the native ids of cited samples the AI saw). */
   event_ids?: string[];
   query?: string;
+  /** Round 20 (LOGS-D10): the events a finding cites, on any source (filled by code). */
+  event_refs?: EvidenceEventRef[];
+  /** Round 20: each cited read's rendering per source, at most 4. */
+  queries?: EvidenceQuery[];
+  /** Round 20: the read refs cited (`R2`), at most 10. */
+  read_refs?: string[];
+}
+
+// --- Round 20 (LOGS SPEC 4.6): record kinds, evidence references, investigation reads. --- //
+/** A record's kind from its feed's declared role; `undeclared` is never called alert or event. */
+export type RecordKind = 'alert' | 'event' | 'undeclared';
+
+/** One event a finding cites: a case member, a sample row the AI saw, or a row of a cited
+ * read the AI was not shown. Every value is untrusted text. */
+export interface EvidenceEventRef {
+  source_id: string;
+  index?: string;
+  id: string;
+  cited?: 'member' | 'sample' | 'read';
+  /** `R2` or `R2.3`. */
+  read_ref?: string | null;
+}
+
+/** One source's rendering of a cited read. */
+export interface EvidenceQuery {
+  source_id?: string;
+  source_name?: string;
+  language?: 'kql' | 'ring' | 'other';
+  query?: string;
+  grammar?: string | null;
+}
+
+export type InvestigationReadStatus =
+  | 'ok'
+  | 'timeout'
+  | 'error'
+  | 'busy'
+  | 'not_searchable'
+  | 'refused'
+  | 'audit_failed'
+  | 'no_outcome';
+
+/** One source read of one investigation run (`GET /api/cases/{id}/investigation-reads`). */
+export interface InvestigationRead {
+  read_id: string;
+  tool: string;
+  source_id?: string | null;
+  source_name?: string;
+  window_from?: string | null;
+  window_to?: string | null;
+  window_label?: string;
+  widen?: '24h' | '7d' | '30d' | null;
+  widen_reason?: 'no_activity_in_window' | 'need_baseline' | 'need_first_seen_history' | 'other' | null;
+  /** Model-written, untrusted text. */
+  widen_note?: string | null;
+  record_kind?: RecordKind | 'any';
+  /** `{kind, value}`; the value is untrusted. */
+  entity?: Record<string, string> | null;
+  status?: InvestigationReadStatus;
+  reason?: string;
+  hits?: number | null;
+  exact?: boolean;
+  record_kinds?: Record<string, number> | null;
+  /** Present only for viewers holding `sources:read`. */
+  query?: string | null;
+  language?: string | null;
+  logs_link?: Record<string, unknown> | null;
+  event_refs?: EvidenceEventRef[];
+  cited?: boolean;
+  ts?: string;
+}
+
+export interface InvestigationRunRef {
+  run_id: string;
+  ts: string;
+  mode: 'v1' | 'v2';
+  read_nothing?: 'router' | 'no_source' | 'killed' | null;
+}
+
+export interface InvestigationReadsView {
+  case_id: string;
+  run_id?: string | null;
+  mode?: 'v1' | 'v2' | null;
+  read_nothing?: 'router' | 'no_source' | 'killed' | null;
+  runs?: InvestigationRunRef[];
+  reads?: InvestigationRead[];
+  cap?: number | null;
+  used?: number;
+  ungrounded?: number;
+  fail_safe?: boolean;
+  window?: Record<string, string> | null;
+  sources_visible?: boolean;
+  partial?: boolean;
+  /** The sources the run could not read and why (the "No log source could be read" state). */
+  not_read?: Array<{ source_id?: string | null; source?: string | null; reason?: string | null }>;
+}
+
+/** Round 20 (LOGS SPEC 4.7): why the investigator log access comparison is unavailable. */
+export type InvestigatorLogsComparisonReason = 'demo' | 'trials_off' | 'mode_is_v2';
+
+/** `GET /api/investigator-logs/comparison` (and the start and stop answers): the runbook trial
+ * view's shape for the comparison (subject `investigator_mode`), null before any ran. */
+export interface InvestigatorLogsComparison {
+  /** A comparison can start now (false in Demo, with trials off, and while investigations
+   *  read all sources, `mode_is_v2`, when the last comparison's view stays readable). */
+  available: boolean;
+  reason: InvestigatorLogsComparisonReason | null;
+  view: RunbookTrialView | null;
+}
+
+/** `POST /api/investigator-logs/comparison/start`. */
+export interface InvestigatorLogsComparisonStartBody {
+  target_pairs?: number;
+  min_days?: number;
+  max_cases_per_day?: number;
+}
+
+/** `POST /api/investigator-logs/comparison/stop`. */
+export interface InvestigatorLogsComparisonStopBody {
+  note?: string | null;
 }
 
 /** Analyst feedback / grading attached to a closed case (mirrors backend). */
@@ -3234,6 +3409,12 @@ export interface ChatResponse {
    * real usage (zero when no model call ran).
    */
   command?: ChatCommand | null;
+  /**
+   * Round 20 (HUNT-07): a hypothesis hunt's outcome as the answer states it, compared with
+   * the outcomes code computed for its `run_hunt` calls. The state is the assistant's
+   * reading; the answer's blocks already show it as a callout marked as the assistant's.
+   */
+  hunt?: HuntOutcome | null;
 }
 
 /** Round 12 (SPEC §3.1). Options are model-authored: render as untrusted text (#9). */
@@ -6414,6 +6595,8 @@ export interface Preferences {
   team_activity?: TeamActivityConfig;
   /** Round 15 (SPEC D6.2): the random auto-close review sample. */
   auto_close_review?: AutoCloseReviewConfig;
+  /** Round 20 (HUNT): the daily event review's plan, saved only through the Hunts page. */
+  hunting?: HuntingConfig;
 }
 
 /** `Preferences.team_activity` (Round 15 SPEC D3.4). Repaired on load, never rejected. */
