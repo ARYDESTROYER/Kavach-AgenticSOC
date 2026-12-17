@@ -17,6 +17,11 @@ opaque JSON string field, so a log value never becomes a field name of the confi
 | ``m-<YYYY-MM>`` | ``hunt_metrics_json`` | per reviewed date: method counts, reads, cost, seconds, outcomes | 64 KiB, 4 months |
 | ``suppressions`` | ``hunt_suppressions_json`` | the suppressions | 500, 256 KiB |
 
+The lead index, the lead day documents and the metrics months also hold ``applied_runs``, the
+newest :data:`APPLIED_RUNS` run ids whose finalize step each holds: a ``hunt_run`` job resumed
+after a restart repeats finalize's steps, and a run a document already holds changes nothing
+(``engine/hunt_run.py``, HUNT-D43).
+
 Writes are strict compare-and-set (``put_if_strict``, four retries) under a per-key lock;
 reads go through ``get_strict`` and never a process cache (the schedule decides claims).
 The KV has no delete: a removed document is blanked. Every document is cut to its bound
@@ -91,6 +96,9 @@ LEADS_PER_DAY = 160
 METRICS_MONTHS = 4
 METRICS_METHODS = 16
 MAX_SUPPRESSIONS = 500
+#: Run ids a lead index, lead day or metrics month document keeps in ``applied_runs`` (the
+#: newest last). One run is active at a time, so a run that resumes is always the newest.
+APPLIED_RUNS = 16
 #: The report core's and detail's trimming step names (``HuntReport.trimmed``), in order.
 CORE_STEPS: tuple[str, ...] = ("score_details", "ai_notes", "event_refs", "missing_fields", "last_resort")
 DETAIL_STEPS: tuple[str, ...] = ("query_texts", "candidates", "telemetry", "strata", "last_resort")
@@ -156,6 +164,18 @@ def day_number(text: str) -> int:
 
 def day_text(number: int) -> str:
     return (date(1970, 1, 1) + timedelta(days=int(number))).isoformat()
+
+
+def applied_runs(payload: Mapping[str, Any]) -> list[str]:
+    """The run ids a document holds the finalize step of (``applied_runs``), the newest
+    :data:`APPLIED_RUNS`, oldest first."""
+    raw = payload.get("applied_runs") if isinstance(payload, Mapping) else None
+    return [str(r) for r in raw or [] if isinstance(r, str) and r][-APPLIED_RUNS:]
+
+
+def _trim_applied(out: dict[str, Any]) -> None:
+    if "applied_runs" in out:
+        out["applied_runs"] = applied_runs(out)
 
 
 # --------------------------------------------------------------------------- #
@@ -395,6 +415,7 @@ def fit_index(doc: Mapping[str, Any]) -> dict[str, Any]:
 def fit_lead_index(doc: Mapping[str, Any]) -> dict[str, Any]:
     """At most 5,000 keys, the least recently seen evicted first."""
     out = copy.deepcopy(dict(doc))
+    _trim_applied(out)
     keys = out.get("keys") if isinstance(out.get("keys"), dict) else {}
     if len(keys) > LEAD_INDEX_KEYS or size_of(out) > BOUNDS["lead_index"]:
         ordered = sorted(keys.items(), key=lambda kv: (int((kv[1] or [0, 0])[1]), kv[0]), reverse=True)
@@ -414,6 +435,7 @@ def fit_leads(doc: Mapping[str, Any]) -> dict[str, Any]:
     """At most 160 rows; rows past the bound stay in their report and are counted in
     ``more_in_reports``."""
     out = copy.deepcopy(dict(doc))
+    _trim_applied(out)
     rows = [r for r in out.get("rows") or [] if isinstance(r, dict)]
     more = int(out.get("more_in_reports") or 0)
     if len(rows) > LEADS_PER_DAY:
@@ -431,6 +453,7 @@ def fit_leads(doc: Mapping[str, Any]) -> dict[str, Any]:
 def fit_metrics(doc: Mapping[str, Any]) -> dict[str, Any]:
     """At most 16 method names; the oldest days dropped first to fit 64 KiB."""
     out = copy.deepcopy(dict(doc))
+    _trim_applied(out)
     methods = [str(m) for m in out.get("methods") or []][:METRICS_METHODS]
     out["methods"] = methods
     days = out.get("days") if isinstance(out.get("days"), dict) else {}
@@ -650,9 +673,7 @@ class HuntStore:
             run_id = str(summary.get("run_id") or "")
             found = await self.read_report(run_id) if run_id else None
             if found is not None:
-                report = report_payload(*found)
-                report.pop("_pending", None)
-                rows.append({"kind": "report", "report": report})
+                rows.append({"kind": "report", "report": report_payload(*found)})
             date = str(summary.get("reviewed_date") or "")
             if date and date not in dates:
                 dates.append(date)
@@ -680,8 +701,9 @@ class RevisionConflict(Exception):
 
 
 def report_payload(core: Mapping[str, Any], detail: Mapping[str, Any]) -> dict[str, Any]:
-    """The served report (``HuntReport``): the core and detail documents as one."""
-    out = dict(core)
+    """The served report (``HuntReport``): the core and detail documents as one, without the
+    run's private working keys (``_pending``, ``_ai_notes``, ``_history_days``, ``_final``)."""
+    out = {k: v for k, v in core.items() if not str(k).startswith("_")}
     out["queries"] = list(detail.get("queries") or [])
     out["random_review"] = detail.get("random_review")
     out["telemetry"] = list(detail.get("telemetry") or [])
@@ -701,8 +723,8 @@ def split_report(report: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, A
 
 
 __all__ = [
-    "BOUNDS", "CORE_STEPS", "DETAIL_STEPS", "FIELDS", "HuntStore", "HuntStoreUnavailable", "INDEX_KEY",
-    "JSON_FIELDS", "LEAD_INDEX_KEY", "RevisionConflict", "SCHEDULE_KEY", "STORE_TAG_FIELD", "SUPPRESSIONS_KEY",
-    "canonical", "day_number", "day_text", "detail_key", "fit", "fit_core", "fit_detail", "hunt_store_for",
+    "APPLIED_RUNS", "BOUNDS", "CORE_STEPS", "DETAIL_STEPS", "FIELDS", "HuntStore", "HuntStoreUnavailable",
+    "INDEX_KEY", "JSON_FIELDS", "LEAD_INDEX_KEY", "RevisionConflict", "SCHEDULE_KEY", "STORE_TAG_FIELD",
+    "SUPPRESSIONS_KEY", "applied_runs", "canonical", "day_number", "day_text", "detail_key", "fit", "fit_core", "fit_detail", "hunt_store_for",
     "kind_of_key", "leads_key", "metrics_key", "report_key", "report_payload", "size_of", "split_report",
 ]

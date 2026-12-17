@@ -9,6 +9,9 @@ write of the schedule document that takes a manual run from today's allowance an
 journal (one item per method and ``finalize``, so a restart resumes the remaining methods
 and fails closed the one that was running) and finishes the job itself with the report's
 state (HUNT-D43). The report is two documents written as the run goes (HUNT-D25, HUNT-D41).
+Once finalize has saved the finished report (marked by its private ``_final`` key) a resumed
+job never computes it again: it finishes the steps after the save, each applied once
+(:func:`_finish_steps`), and ends the job with the report's own state.
 
 Reads (HUNT-D7, HUNT-D15): one primitive call against one source is one read, made through
 ``engine/hunt_reader.py`` inside LOGS' ``read_scope`` under the ``review`` class, with a
@@ -31,7 +34,7 @@ import contextlib
 import logging
 import secrets
 import time
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -41,11 +44,13 @@ from ..config import configured_hunting_sources
 from ..connectors.base import AuditWriteFailed
 from ..constants import HUNT_ACTOR, HUNT_LEDGER_SURFACE, READ_CLASS_REVIEW, ActionType, JobStatus
 from ..stores.hunts import (
+    APPLIED_RUNS,
     INDEX_KEY,
     LEAD_INDEX_KEY,
     SCHEDULE_KEY,
     SUPPRESSIONS_KEY,
     HuntStoreUnavailable,
+    applied_runs,
     day_number,
     day_text,
     leads_key,
@@ -395,6 +400,8 @@ class Run:
     core: dict[str, Any] = field(default_factory=dict)
     detail: dict[str, Any] = field(default_factory=dict)
     flags: list[str] = field(default_factory=list)
+    #: The stored report is the finished one finalize saved (its core holds ``_final``).
+    finalized: bool = False
 
     @property
     def run_id(self) -> str:
@@ -1435,6 +1442,12 @@ async def run_job(runner: Any, job: Any, token: str) -> None:
         run = await _prepare(runner, job, token, params)
         await _run_items(run)
     except _Superseded:
+        # A stop after finalize ended the day (``active_run`` cleared) leaves a finished
+        # report: the job ends with its state, not ``hunt_superseded``.
+        finished = await _finalized_run(runner, job, token, params, run)
+        if finished is not None:
+            await _complete(runner, job, token, finished)
+            return
         await _end_superseded_day(runner.state, params)
         await _finish_job(runner, job, token, JobStatus.FAILED, code="hunt_superseded")
         return
@@ -1495,6 +1508,20 @@ async def _prepare(runner: Any, job: Any, token: str, params: HuntRunParams) -> 
     if active is None or active.get("run_id") != params.run_id:
         raise _Superseded()
     _check_schedule_on(doc, params)
+    run = _new_run(runner, job, token, params, doc)
+    await _mark_running(run)
+    existing = await store.read_report(params.run_id)
+    run.core, run.detail = (dict(existing[0]), dict(existing[1])) if existing else ({}, {})
+    run.finalized = isinstance(run.core.get("_final"), dict)
+    return run
+
+
+def _new_run(runner: Any, job: Any, token: str, params: HuntRunParams, doc: Mapping[str, Any]) -> Run:
+    """The run of ``job`` under the schedule document ``doc`` (its salt and active run)."""
+    from . import hunt_schedule as sched
+
+    state = runner.state
+    active = doc.get("active_run") if isinstance(doc.get("active_run"), dict) else {}
     tz, _name = sched.schedule_zone(state.prefs)
     try:
         from zoneinfo import ZoneInfo
@@ -1505,15 +1532,20 @@ async def _prepare(runner: Any, job: Any, token: str, params: HuntRunParams) -> 
     started = sched.parse_iso(active.get("started_at")) or datetime.now(timezone.utc)
     if job.started_at:
         started = sched.parse_iso(job.started_at) or started
-    run = Run(state=state, runner=runner, job=job, token=token, params=params,
-              plan=run_plan(state.prefs.hunting, job.item_states), store=store,
-              principal=str(job.actor or ""), salt=str(doc.get("salt") or ""), started_at=started,
-              window_from_ms=_ms(params.window_from), window_to_ms=_ms(params.window_to), zone=tz,
-              zone_name=params.zone or "UTC", reads_cap=int(state.prefs.hunting.max_reads_per_run))
-    await _mark_running(run)
-    existing = await store.read_report(params.run_id)
-    run.core, run.detail = (dict(existing[0]), dict(existing[1])) if existing else ({}, {})
-    return run
+    return Run(state=state, runner=runner, job=job, token=token, params=params,
+               plan=run_plan(state.prefs.hunting, job.item_states), store=state.hunt_store,
+               principal=str(job.actor or ""), salt=str(doc.get("salt") or ""), started_at=started,
+               window_from_ms=_ms(params.window_from), window_to_ms=_ms(params.window_to), zone=tz,
+               zone_name=params.zone or "UTC", reads_cap=int(state.prefs.hunting.max_reads_per_run))
+
+
+def _restore_counts(run: Run) -> None:
+    """The flags and read counts a resumed run takes back from its stored report."""
+    run.flags = list(run.core.get("partial_flags") or [])
+    reads_held = run.core.get("reads") or {}
+    run.reads_used = int(reads_held.get("used") or 0)
+    run.by_slot = dict(reads_held.get("by_slot") or {})
+    run.by_source = dict(reads_held.get("by_source") or {})
 
 
 def _check_schedule_on(doc: Mapping[str, Any], params: HuntRunParams) -> None:
@@ -1611,6 +1643,15 @@ async def _run_items(run: Run) -> None:
     from ..stores.source_tests import source_test_store_for
 
     runner, job, token = run.runner, run.job, run.token
+    if run.finalized:
+        # A resume after finalize saved the finished report: its methods are done and its
+        # leads are final, so only the steps after the save are left (each applies once).
+        _restore_counts(run)
+        await runner.store.begin_item(job.job_id, token, FINALIZE)
+        await finalize(run)
+        await runner.store.complete_item(job.job_id, token, FINALIZE)
+        await _finish_job(runner, job, token, _job_status(run), code=run.core.get("failure_code"), run=run)
+        return
     now = datetime.now(timezone.utc)
     async with contextlib.AsyncExitStack() as stack:
         await _targets(run, stack)
@@ -1626,11 +1667,7 @@ async def _run_items(run: Run) -> None:
             run.core = _new_core(run, last_tests(reports), reads)
             run.detail = {"run_id": run.run_id, "queries": [], "random_review": None, "telemetry": []}
         else:
-            run.flags = list(run.core.get("partial_flags") or [])
-            reads_held = run.core.get("reads") or {}
-            run.reads_used = int(reads_held.get("used") or 0)
-            run.by_slot = dict(reads_held.get("by_slot") or {})
-            run.by_source = dict(reads_held.get("by_source") or {})
+            _restore_counts(run)
         if not run.readable:
             raise _Ended("hunt_no_readable_source")
         if not reads.fits:
@@ -1717,9 +1754,13 @@ async def _run_items(run: Run) -> None:
         await runner.store.begin_item(job.job_id, token, FINALIZE)
         await finalize(run)
         await runner.store.complete_item(job.job_id, token, FINALIZE)
+    await _finish_job(runner, job, token, _job_status(run), code=run.core.get("failure_code"), run=run)
+
+
+def _job_status(run: Run) -> Any:
+    """The job's end from the report's state (HUNT-D43)."""
     state_name = str(run.core.get("state") or "failed")
-    status = {"succeeded": JobStatus.SUCCEEDED, "partial": JobStatus.PARTIAL}.get(state_name, JobStatus.FAILED)
-    await _finish_job(runner, job, token, status, code=run.core.get("failure_code"), run=run)
+    return {"succeeded": JobStatus.SUCCEEDED, "partial": JobStatus.PARTIAL}.get(state_name, JobStatus.FAILED)
 
 
 class _Ended(Exception):
@@ -1781,9 +1822,18 @@ async def _time_limit_rest(run: Run, rest: Sequence[str]) -> None:
 # Finalize (HUNT SPEC 5.2 step 4)
 # --------------------------------------------------------------------------- #
 async def finalize(run: Run) -> None:
+    """The finished report, saved once (its private ``_final`` key holds the figures the
+    later steps need), then :func:`_finish_steps`. A job resumed after the save never computes
+    the report again: ``_pending`` is gone, so it would find no leads (HUNT-D43)."""
     if not await _named(run):
         # Reset or replaced since the last slot: no report, lead rows, index or metrics.
         raise _Superseded()
+    if not run.finalized:
+        await _finalize_report(run)
+    await _finish_steps(run)
+
+
+async def _finalize_report(run: Run) -> None:
     now = datetime.now(timezone.utc)
     findings = _pending(run)
     leads = sc.cap_run(sc.merge(findings), run.seed)
@@ -1815,19 +1865,47 @@ async def finalize(run: Run) -> None:
     run.core["state"] = state_name
     run.core["finished_at"] = _iso(now)
     _sync_counts(run)
-    await _save(run)
-    new_leads = sum(1 for lead in out if lead.get("new"))
-    problems = _data_problems(run)
-    await _write_lead_rows(run, out)
+    run.core["_final"] = {"leads": len(out), "new_leads": sum(1 for lead in out if lead.get("new")),
+                          "problems": _data_problems(run), "gap": _gap(run) if state_name == "partial" else "",
+                          "notified": False}
+    try:
+        await _save(run)
+    except _StoreDown:
+        # Not saved: the run ends as a stopped one (``_end``), not as a finished report.
+        run.core.pop("_final", None)
+        raise
+    run.finalized = True
+
+
+async def _finish_steps(run: Run) -> None:
+    """The steps after the finished report's save, each applied once however often a job
+    resumed after a restart repeats them (HUNT-D43): the lead day rows, the lead index and the
+    metrics month record the run in the same write (:func:`_apply_once`), the index row is
+    replaced by run id, the notice is marked sent in the report before the day ends (so a
+    resume after the day ended has nothing left to send), and the day record ends once. The
+    figures come from ``_final``, so a resume counts what the run counted."""
+    final = run.core.get("_final") if isinstance(run.core.get("_final"), dict) else {}
+    leads = [lead for lead in run.core.get("leads") or [] if isinstance(lead, dict)]
+    state_name = str(run.core.get("state") or "failed")
+    count = int(final.get("leads", len(leads)))
+    new_leads = int(final.get("new_leads") or 0)
+    problems = int(final.get("problems") or 0)
+    await _write_lead_rows(run, leads)
     await _update_lead_index(run, leads)
-    summary = _summary(run, len(out), new_leads, problems)
+    summary = _summary(run, count, new_leads, problems)
     await _update_index(run, summary)
-    await _update_metrics(run, out, problems)
+    await _update_metrics(run, leads, problems)
+    if not final.get("notified"):
+        await _notices(run, summary, gap=str(final.get("gap") or ""))
+        final["notified"] = True
+        # A stop between the notice and this save sends it once more on the resume.
+        if await _named(run):
+            with contextlib.suppress(_StoreDown):
+                await _save(run)
     await _end_day(run.state, run.store, run.params, run.run_id, run.job.job_id, state_name,
-                   run.core.get("failure_code"), leads=len(out), new_leads=new_leads, problems=problems)
+                   run.core.get("failure_code"), leads=count, new_leads=new_leads, problems=problems)
     _publish_run(run.state, {"run_id": run.run_id, "state": state_name, "kind": run.params.kind,
-                             "leads": len(out), "new_leads": new_leads, "data_problems": problems})
-    await _notices(run, summary)
+                             "leads": count, "new_leads": new_leads, "data_problems": problems})
     _drop_standup_cache()
 
 
@@ -1838,12 +1916,38 @@ def _data_problems(run: Run) -> int:
     return len(failed | skipped) + len(run.detail.get("telemetry") or [])
 
 
+def _gap(run: Run) -> str:
+    """What a partial run could not read, for its notice (the sources it skipped)."""
+    return ", ".join(sorted({s.name for s in run.sources if not s.ready}))[:200] or "a source or a method"
+
+
 def _summary(run: Run, leads: int, new_leads: int, problems: int) -> dict[str, Any]:
     return {"run_id": run.run_id, "kind": run.params.kind, "reviewed_date": run.params.reviewed_date,
             "fire_date": run.params.fire_date, "zone": run.zone_name, "state": run.core.get("state") or "failed",
             "leads": leads, "new_leads": new_leads, "data_problems": problems,
             "started_at": run.core.get("started_at"), "finished_at": run.core.get("finished_at"),
             "failure_code": run.core.get("failure_code")}
+
+
+class _Applied(Exception):
+    """The document already holds this run's finalize step (a resumed job)."""
+
+
+async def _apply_once(run: Run, key: str, change: Callable[[dict[str, Any]], dict[str, Any]]) -> None:
+    """``change`` applied to the document ``key`` once per run: the same compare-and-set write
+    adds the run to the document's ``applied_runs`` (the newest :data:`APPLIED_RUNS`), and a
+    document that already holds the run is left as it is, so no stop between two steps counts
+    a run twice. A store failure is skipped, as before."""
+    def once(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+        held = applied_runs(payload)
+        if run.run_id in held:
+            raise _Applied()
+        out = change(payload)
+        out["applied_runs"] = [*held, run.run_id][-APPLIED_RUNS:]
+        return out
+
+    with contextlib.suppress(HuntStoreUnavailable, _Applied):
+        await run.store.mutate(key, once)
 
 
 async def _write_lead_rows(run: Run, leads: Sequence[dict[str, Any]]) -> None:
@@ -1853,13 +1957,13 @@ async def _write_lead_rows(run: Run, leads: Sequence[dict[str, Any]]) -> None:
              "review_sample": lead["review_sample"], "event_total": lead["event_total"], "state": "open"}
             for lead in leads]
 
-    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+    def change(payload: dict[str, Any]) -> dict[str, Any]:
         held = [r for r in payload.get("rows") or [] if isinstance(r, dict) and r.get("run_id") != run.run_id]
         return {"reviewed_date": run.params.reviewed_date, "rows": [*held, *rows],
                 "more_in_reports": int(payload.get("more_in_reports") or 0)}
 
-    with contextlib.suppress(HuntStoreUnavailable):
-        await run.store.mutate(leads_key(run.params.reviewed_date), change)
+    # Once: a grade, a promotion or a suppression made since stays on its row.
+    await _apply_once(run, leads_key(run.params.reviewed_date), change)
 
 
 def _method_bit(family: str) -> int:
@@ -1867,25 +1971,29 @@ def _method_bit(family: str) -> int:
     return 1 << families.index(family) if family in families else 0
 
 
-async def _update_lead_index(run: Run, leads: Sequence[sc.Lead]) -> None:
+async def _update_lead_index(run: Run, leads: Sequence[Mapping[str, Any]]) -> None:
+    """Each report lead's key seen once more (``leads`` are the report's lead entries, whose
+    ``methods`` hold all of a lead's methods: one per slot, at most six)."""
     today = day_number(run.params.reviewed_date)
 
-    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+    def change(payload: dict[str, Any]) -> dict[str, Any]:
         keys = dict(payload.get("keys") or {}) if isinstance(payload.get("keys"), dict) else {}
         for lead in leads:
+            key = str(lead.get("lead_key") or "")
+            if not key:
+                continue
             bits = 0
-            for m in lead.methods:
-                bits |= _method_bit(sc.family_of(m))
-            held = keys.get(lead.key)
+            for m in lead.get("methods") or []:
+                bits |= _method_bit(sc.family_of(str(m)))
+            held = keys.get(key)
             if isinstance(held, list) and len(held) >= 4:
-                keys[lead.key] = [min(int(held[0]), today), max(int(held[1]), today), int(held[2]) + 1,
-                                  int(held[3]) | bits]
+                keys[key] = [min(int(held[0]), today), max(int(held[1]), today), int(held[2]) + 1,
+                             int(held[3]) | bits]
             else:
-                keys[lead.key] = [today, today, 1, bits]
+                keys[key] = [today, today, 1, bits]
         return {"keys": keys}
 
-    with contextlib.suppress(HuntStoreUnavailable):
-        await run.store.mutate(LEAD_INDEX_KEY, change)
+    await _apply_once(run, LEAD_INDEX_KEY, change)
 
 
 async def _update_index(run: Run, summary: Mapping[str, Any]) -> None:
@@ -1916,7 +2024,7 @@ async def _update_metrics(run: Run, leads: Sequence[dict[str, Any]], problems: i
     day = run.params.reviewed_date
     slots = run.core.get("slots") or []
 
-    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+    def change(payload: dict[str, Any]) -> dict[str, Any]:
         methods = [str(m) for m in payload.get("methods") or []]
         days = dict(payload.get("days") or {}) if isinstance(payload.get("days"), dict) else {}
         entry = dict(days.get(day) or {})
@@ -1958,15 +2066,16 @@ async def _update_metrics(run: Run, leads: Sequence[dict[str, Any]], problems: i
         days[day] = entry
         return {**payload, "methods": methods, "days": days}
 
-    with contextlib.suppress(HuntStoreUnavailable):
-        await run.store.mutate(metrics_key(day[:7]), change)
+    await _apply_once(run, metrics_key(day[:7]), change)
 
 
 def _family_of_slot(slot: int) -> str | None:
     return {1: "indicators", 2: "first_seen", 3: "rare", 4: "random"}.get(slot)
 
 
-async def _notices(run: Run, summary: Mapping[str, Any]) -> None:
+async def _notices(run: Run, summary: Mapping[str, Any], *, gap: str | None = None) -> None:
+    """The run's notice; ``gap`` is what a partial run could not read (computed from the run's
+    sources when not given)."""
     from . import hunt_schedule as sched
     from .hunt_notify import notify_run
 
@@ -1975,9 +2084,10 @@ async def _notices(run: Run, summary: Mapping[str, Any]) -> None:
 
     code = summary.get("failure_code")
     sentence = sched.failure_sentence(str(code), minutes=int(run.plan.max_minutes_per_run)) if code else ""
-    gap = ""
-    if summary.get("state") == "partial":
-        gap = ", ".join(sorted({s.name for s in run.sources if not s.ready}))[:200] or "a source or a method"
+    if summary.get("state") != "partial":
+        gap = ""
+    elif not gap:
+        gap = _gap(run)
     with contextlib.suppress(Exception):
         await notify_run(run.state, summary, principal=run.principal, sentence=sentence, gap=gap,
                          scheduled=run.params.kind == "scheduled")
@@ -2076,10 +2186,44 @@ async def _end_superseded_day(state: Any, params: HuntRunParams) -> None:
             await sched._flush_day_row(state, store, int(ended["generation"]), str(params.fire_date))  # noqa: SLF001
 
 
+async def _finalized_run(runner: Any, job: Any, token: str, params: HuntRunParams, run: Run | None) -> Run | None:
+    """The run when its finished report is saved (finalize's ``_final``), else ``None``: the
+    run in hand, or, when it stopped before its run was built (a resumed job's first
+    checkpoint, the schedule's checks), the stored report's."""
+    if run is not None:
+        return run if run.finalized else None
+    try:
+        found = await runner.state.hunt_store.read_report(params.run_id)
+    except HuntStoreUnavailable:
+        return None
+    if found is None or not isinstance(found[0].get("_final"), dict):
+        return None
+    finished = _new_run(runner, job, token, params, {})
+    finished.core, finished.detail = dict(found[0]), dict(found[1])
+    finished.finalized = True
+    _restore_counts(finished)
+    return finished
+
+
+async def _complete(runner: Any, job: Any, token: str, run: Run) -> None:
+    """End a run whose finished report finalize saved, whatever stopped it since (a restart,
+    then a cancellation, Demo Mode, an owner check or the schedule turned off): its reads are
+    done, so the steps left run while the schedule still names it (each applies once) and the
+    job ends with the report's state. The report is never rewritten (HUNT-D43)."""
+    if await _named(run):
+        await _finish_steps(run)
+    await _finish_job(runner, job, token, _job_status(run), code=run.core.get("failure_code"), run=run)
+
+
 async def _end(runner: Any, job: Any, token: str, params: HuntRunParams, run: Run | None, *, state_name: str,
                code: str, job_status: Any = None, day: tuple[str, str] | None = None) -> None:
     """End a run that stopped: its report (kept with what it read) reads ``failed`` with the
-    code, the day record and ``active_run`` are ended, the job finishes."""
+    code, the day record and ``active_run`` are ended, the job finishes. A run whose finished
+    report is already saved is completed instead (:func:`_complete`)."""
+    finished = await _finalized_run(runner, job, token, params, run)
+    if finished is not None:
+        await _complete(runner, job, token, finished)
+        return
     state = runner.state
     problems = 0
     if run is not None and run.core and await _named(run):

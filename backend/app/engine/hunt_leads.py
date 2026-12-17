@@ -208,7 +208,8 @@ async def update_row(store: Any, ref: LeadRef, change: Callable[[dict[str, Any]]
         change(found)
         out.clear()
         out.update(found)
-        return {"reviewed_date": ref.reviewed_date, "rows": rows, "more_in_reports": more}
+        # The document's other keys (``applied_runs``, the runs whose rows it holds) stay.
+        return {**payload, "reviewed_date": ref.reviewed_date, "rows": rows, "more_in_reports": more}
 
     await store.mutate(leads_key(ref.reviewed_date), apply)
     ref.row = dict(out)

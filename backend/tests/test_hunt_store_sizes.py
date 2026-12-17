@@ -189,7 +189,7 @@ def _lead_rows(ch: str) -> dict[str, Any]:
            "review_sample": True, "event_total": 123_456, "state": "promoted", "grade": "not_enough_information",
            "graded_by": s(128, ch), "graded_at": "2026-12-16T06:00:00.000Z", "case_id": s(128, ch),
            "case_number": 123456, "promoted_by": s(128, ch), "promoted_at": "2026-12-16T06:00:00.000Z"}
-    return {"rows": [dict(row) for _ in range(170)], "more_in_reports": 0}
+    return {"rows": [dict(row) for _ in range(170)], "more_in_reports": 0, "applied_runs": _applied()}
 
 
 def _metrics(ch: str) -> dict[str, Any]:
@@ -199,7 +199,8 @@ def _metrics(ch: str) -> dict[str, Any]:
                                                                        "failed_no_data", "not_run")}
                                              for n in range(1, 8)},
            "missed": {r: 9 for r in ("backend_down", "gated_setup", "busy")}}
-    return {"month": "2026-12", "methods": methods, "days": {f"2026-12-{d:02d}": dict(day) for d in range(1, 32)}}
+    return {"month": "2026-12", "methods": methods, "days": {f"2026-12-{d:02d}": dict(day) for d in range(1, 32)},
+            "applied_runs": _applied()}
 
 
 def _suppressions(ch: str) -> dict[str, Any]:
@@ -210,7 +211,13 @@ def _suppressions(ch: str) -> dict[str, Any]:
 
 
 def _lead_index(_ch: str) -> dict[str, Any]:
-    return {"keys": {f"{i:016x}": [20000 + i % 90, 20300 + i % 90, 999, 2**16 - 1] for i in range(5200)}}
+    return {"keys": {f"{i:016x}": [20000 + i % 90, 20300 + i % 90, 999, 2**16 - 1] for i in range(5200)},
+            "applied_runs": _applied()}
+
+
+def _applied() -> list[str]:
+    """More finalized runs than a document keeps (a resumed run's finalize steps apply once)."""
+    return [f"hunt-{i:012x}" for i in range(hs.APPLIED_RUNS + 24)]
 
 
 @pytest.mark.parametrize("kind", ["ascii", "three_byte"])
@@ -267,6 +274,16 @@ def test_the_lead_index_evicts_the_least_recently_seen() -> None:
     keys = {f"{i:016x}": [0, i, 1, 1] for i in range(5005)}
     fitted = hs.fit_lead_index({"keys": keys})
     assert len(fitted["keys"]) == 5000 and f"{0:016x}" not in fitted["keys"] and f"{5004:016x}" in fitted["keys"]
+
+
+@pytest.mark.parametrize("name", ["leads", "metrics", "lead_index"])
+def test_the_applied_runs_keep_the_newest(name: str) -> None:
+    """The runs a document holds the finalize step of: the newest ``APPLIED_RUNS``, in order,
+    and a document that holds none gains no key."""
+    fitted = hs.fit(name, {"applied_runs": [*_applied(), 7, ""]})
+    assert fitted["applied_runs"] == _applied()[-hs.APPLIED_RUNS:]
+    assert hs.fit(name, fitted)["applied_runs"] == fitted["applied_runs"]
+    assert "applied_runs" not in hs.fit(name, {})
 
 
 def test_suppressions_drop_expired_entries() -> None:
