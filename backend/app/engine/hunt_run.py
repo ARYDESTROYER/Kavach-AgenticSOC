@@ -1891,10 +1891,15 @@ async def _update_lead_index(run: Run, leads: Sequence[sc.Lead]) -> None:
 async def _update_index(run: Run, summary: Mapping[str, Any]) -> None:
     def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
         rows = [r for r in payload.get("rows") or [] if isinstance(r, dict) and r.get("run_id") != run.run_id]
-        return {"rows": [dict(summary), *rows]}
+        # The runs the trim dropped earlier stay listed until their documents are purged.
+        return {**payload, "rows": [dict(summary), *rows]}
 
     with contextlib.suppress(HuntStoreUnavailable):
         await run.store.mutate(INDEX_KEY, change)
+    # INT-R5: a run the 90-day index no longer lists loses its report, its lead day and its
+    # metrics month documents with the trim (bounded per run; the rest at the next run).
+    with contextlib.suppress(HuntStoreUnavailable):
+        await run.store.purge_expired(today=datetime.now(timezone.utc).date())
 
 
 #: The runs of one reviewed date whose reads, cost and seconds a month entry keeps (the

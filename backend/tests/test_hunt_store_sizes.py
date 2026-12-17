@@ -243,6 +243,21 @@ def test_the_index_keeps_90_days_and_the_ring_120_days() -> None:
     assert len(days) == 120 and days[-1]["fire_date"] == hs.day_text(20149)
 
 
+def test_the_index_trim_lists_the_runs_it_drops_once() -> None:
+    """INT-R5: a run the 90-day trim drops is listed in ``expired`` (newest first, never twice,
+    never a kept run) until its documents are purged."""
+    rows = [{"run_id": f"hunt-{i:012x}", "reviewed_date": hs.day_text(20500 - i), "started_at": "x"} for i in range(150)]
+    fitted = hs.fit_index({"rows": rows})
+    assert [e["run_id"] for e in fitted["expired"]] == [f"hunt-{i:012x}" for i in range(90, 150)]
+    assert fitted["expired"][0]["reviewed_date"] == hs.day_text(20500 - 90)
+    again = hs.fit_index(fitted)
+    assert again["expired"] == fitted["expired"] and len(again["rows"]) == 90
+    many = hs.fit_index({"rows": rows, "expired": [{"run_id": f"hunt-{i:012x}", "reviewed_date": "2026-01-01"}
+                                                   for i in range(1000, 1300)]})
+    assert len(many["expired"]) == hs.EXPIRED_MAX
+    assert "expired" not in hs.fit_index({"rows": rows[:10]})
+
+
 def test_leads_past_160_are_counted_as_kept_in_reports() -> None:
     fitted = hs.fit_leads({"rows": [{"lead_id": str(i)} for i in range(175)], "more_in_reports": 2})
     assert len(fitted["rows"]) == 160 and fitted["more_in_reports"] == 17
@@ -290,3 +305,38 @@ async def test_a_store_that_cannot_be_read_says_so() -> None:
 
     with pytest.raises(hs.HuntStoreUnavailable):
         await hs.HuntStore(_Broken(InMemoryESClient())).read(hs.SCHEDULE_KEY)
+
+
+@pytest.mark.asyncio
+async def test_the_purge_removes_the_documents_of_runs_the_trim_dropped() -> None:
+    """INT-R5: an old run's report core and detail, its lead day document and the metrics
+    months older than the four the Metrics tab reads are removed with the trim; a kept run's
+    documents stay; a second purge finds nothing (idempotent); one call purges at most 40."""
+    from datetime import date
+
+    kv = EsKVStore(InMemoryESClient())
+    store = hs.hunt_store_for(kv)
+    old, new = "hunt-00000000000a", "hunt-00000000000b"
+    for run_id, day in ((old, "2026-08-01"), (new, "2026-12-14")):
+        await store.write_report(run_id, {"run_id": run_id, "reviewed_date": day}, {"run_id": run_id})
+        await store.mutate(hs.leads_key(day), lambda _p, _r: {"rows": [{"lead_id": "x"}]})
+    for month in ("2026-08", "2026-09", "2026-12"):
+        await store.mutate(hs.metrics_key(month), lambda _p, _r: {"methods": ["random"], "days": {}})
+    summaries = [{"run_id": run_id, "reviewed_date": day, "started_at": "x"}
+                 for run_id, day in ((new, "2026-12-14"), (old, "2026-08-01"))]
+    written, _ = await store.mutate(hs.INDEX_KEY, lambda _p, _r: {"rows": summaries})
+    assert [r["run_id"] for r in written["rows"]] == [new] and written["expired"][0]["run_id"] == old
+    removed = await store.purge_expired(today=date(2026, 12, 15))
+    assert removed == 4  # the old core, detail and lead day, and August (September is kept)
+    assert await store.read_report(old) is None and await store.read(hs.leads_key("2026-08-01")) == {}
+    assert await store.read(hs.metrics_key("2026-08")) == {}
+    assert await store.read(hs.metrics_key("2026-09")) and await store.read(hs.metrics_key("2026-12"))
+    assert await store.read_report(new) is not None and await store.read(hs.leads_key("2026-12-14"))
+    index = await store.read(hs.INDEX_KEY)
+    assert "expired" not in index and [r["run_id"] for r in index["rows"]] == [new]
+    assert await store.purge_expired(today=date(2026, 12, 15)) == 0
+
+    many = [{"run_id": f"hunt-{i:012x}", "reviewed_date": "2026-01-01"} for i in range(1000, 1100)]
+    await store.mutate(hs.INDEX_KEY, lambda p, _r: {**p, "expired": many})
+    await store.purge_expired(today=date(2026, 12, 15))
+    assert len((await store.read(hs.INDEX_KEY))["expired"]) == 100 - hs.PURGE_PER_CALL

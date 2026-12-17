@@ -297,6 +297,31 @@ def test_a_report_read_without_sources_read_carries_no_event_reference(box, monk
     assert stored[0]["leads"][0]["ai_note"]["event_refs"][0]["id"] == "doc-AAA"
 
 
+def test_a_report_the_90_day_index_dropped_is_purged_and_reads_not_found(box) -> None:
+    """INT-R5: when a run's summary trims an old run out of the index, that run's report is
+    purged with it, so GET /api/hunts/reports/{run_id} answers 404; the new one reads."""
+    from app.engine import hunt_run as hr
+    from app.stores.hunts import hunt_store_for
+
+    store = hunt_store_for(box.state.kv)
+    old, new = "hunt-0000000000a1", "hunt-0000000000b2"
+    for run_id, day in ((old, "2026-08-01"), (new, "2026-12-14")):
+        core, detail = _report_with_refs(run_id)
+        core["reviewed_date"] = day
+        box.client.portal.call(store.write_report, run_id, core, detail)
+    seed = {"rows": [{"run_id": old, "kind": "manual", "reviewed_date": "2026-08-01", "zone": "UTC",
+                      "state": "succeeded", "started_at": "2026-08-02T06:00:00Z"}]}
+    box.client.portal.call(store.mutate, "index", lambda _p, _r: seed)
+    assert box.client.get(f"/api/hunts/reports/{old}").status_code == 200
+    summary = {"run_id": new, "kind": "manual", "reviewed_date": "2026-12-14", "zone": "UTC",
+               "state": "succeeded", "started_at": "2026-12-15T06:00:00Z"}
+    box.client.portal.call(hr._update_index, SimpleNamespace(store=store, run_id=new), summary)  # noqa: SLF001
+    gone = box.client.get(f"/api/hunts/reports/{old}")
+    assert gone.status_code == 404 and _code(gone) == "hunt_report_not_found"
+    assert box.client.get(f"/api/hunts/reports/{new}").status_code == 200
+    assert [r["run_id"] for r in box.client.get("/api/hunts/reports").json()["items"]] == [new]
+
+
 def test_the_purge_needs_its_confirmation(box) -> None:
     resp = box.client.request("DELETE", "/api/hunts/reports", json={"confirm": "yes"})
     assert resp.status_code == 400 and _code(resp) == "hunt_confirm_required"

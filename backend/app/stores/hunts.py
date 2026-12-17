@@ -11,7 +11,7 @@ opaque JSON string field, so a log value never becomes a field name of the confi
 | ``schedule`` | ``hunt_schedule_json`` | state, owner, generation, salt, active run, manual-run counter, the day ring | 120 days, 64 KiB |
 | ``r-<run_id>`` | ``hunt_report_json`` | the report core (header, scope, plan, slots, leads) | 256 KiB after trimming |
 | ``x-<run_id>`` | ``hunt_report_detail_json`` | the report detail (queries, random review, telemetry) | 256 KiB after trimming |
-| ``index`` | ``hunt_index_json`` | report summaries, newest first | 90 days, 200 rows, 96 KiB |
+| ``index`` | ``hunt_index_json`` | report summaries, newest first, and the runs the trim dropped whose documents are still to purge | 90 days, 200 rows, 96 KiB |
 | ``lead_index`` | ``hunt_lead_index_json`` | ``{lead_key: [first_day, last_day, count, method_bits]}`` | 5,000 keys, 256 KiB |
 | ``l-<reviewed_date>`` | ``hunt_leads_json`` | the compact lead rows of that reviewed date | 160 rows, 160 KiB |
 | ``m-<YYYY-MM>`` | ``hunt_metrics_json`` | per reviewed date: method counts, reads, cost, seconds, outcomes | 64 KiB, 4 months |
@@ -79,6 +79,13 @@ BOUNDS: dict[str, int] = {
 MAX_DAY_RECORDS = 120
 INDEX_DAYS = 90
 INDEX_ROWS = 200
+#: Runs the index trim dropped whose report, lead day and metrics documents are still to be
+#: purged (INT-R5): held in the index, newest first, at most this many.
+EXPIRED_MAX = 200
+#: Expired runs purged per :meth:`HuntStore.purge_expired` call (the rest wait for the next).
+PURGE_PER_CALL = 40
+#: Metrics months older than the kept window that each purge looks for (a bounded sweep).
+METRICS_SWEEP_MONTHS = 12
 LEAD_INDEX_KEYS = 5_000
 LEADS_PER_DAY = 160
 METRICS_MONTHS = 4
@@ -356,15 +363,33 @@ def fit_schedule(doc: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def fit_index(doc: Mapping[str, Any]) -> dict[str, Any]:
-    """Summaries newest first, within 90 days of the newest and at most 200 rows."""
+    """Summaries newest first, within 90 days of the newest and at most 200 rows. A run the
+    trim drops is listed in ``expired`` (its run id and reviewed date, newest first, at most
+    200) until :meth:`HuntStore.purge_expired` removes its documents (INT-R5)."""
     out = copy.deepcopy(dict(doc))
-    rows = [r for r in out.get("rows") or [] if isinstance(r, dict) and r.get("reviewed_date")]
-    rows.sort(key=lambda r: (str(r.get("reviewed_date")), str(r.get("started_at") or "")), reverse=True)
+    held = [{"run_id": str(e.get("run_id")), "reviewed_date": str(e.get("reviewed_date") or "")}
+            for e in out.pop("expired", None) or [] if isinstance(e, dict) and e.get("run_id")]
+    candidates = [r for r in out.get("rows") or [] if isinstance(r, dict) and r.get("reviewed_date")]
+    candidates.sort(key=lambda r: (str(r.get("reviewed_date")), str(r.get("started_at") or "")), reverse=True)
+    rows = candidates
     if rows:
         newest = day_number(rows[0]["reviewed_date"])
         rows = [r for r in rows if newest - day_number(r["reviewed_date"]) < INDEX_DAYS]
     out["rows"] = rows[:INDEX_ROWS]
-    return _cut_list_to_bound(out, "rows", BOUNDS["index"], drop_first=False)
+    out = _cut_list_to_bound(out, "rows", BOUNDS["index"], drop_first=False)
+    kept = {str(r.get("run_id")) for r in out["rows"]}
+    dropped = [{"run_id": str(r.get("run_id")), "reviewed_date": str(r.get("reviewed_date"))}
+               for r in candidates if r.get("run_id") and str(r.get("run_id")) not in kept]
+    expired: list[dict[str, str]] = []
+    seen: set[str] = set(kept)
+    for entry in [*dropped, *held]:
+        if entry["run_id"] not in seen:
+            seen.add(entry["run_id"])
+            expired.append(entry)
+    if expired:
+        out["expired"] = expired[:EXPIRED_MAX]
+        out = _cut_list_to_bound(out, "expired", BOUNDS["index"], drop_first=False)
+    return out
 
 
 def fit_lead_index(doc: Mapping[str, Any]) -> dict[str, Any]:
@@ -550,6 +575,52 @@ class HuntStore:
         if not core:
             return None
         return core, await self.read(detail_key(run_id))
+
+    async def purge_expired(self, *, today: date, limit: int = PURGE_PER_CALL) -> int:
+        """Remove the documents of runs the index trim dropped (INT-R5): for at most ``limit``
+        of the index's ``expired`` runs, their report core and detail, and the lead day
+        document of a reviewed date no kept summary names; then the metrics months older than
+        the four the Metrics tab reads (``today``'s month and the three before), looking back
+        12 months. The processed runs leave ``expired``. Idempotent (a document already gone
+        is skipped) and bounded per call. Returns the documents removed."""
+        async def gone(key: str) -> int:
+            # A document already blanked (or never written) is left as it is.
+            if not await self.read(key):
+                return 0
+            await self.mutate(key, lambda _p, _r: None)
+            return 1
+
+        index = await self.read(INDEX_KEY)
+        expired = [e for e in index.get("expired") or [] if isinstance(e, dict) and e.get("run_id")]
+        batch = expired[:max(0, int(limit))]
+        kept_dates = {str(r.get("reviewed_date")) for r in index.get("rows") or [] if isinstance(r, dict)}
+        removed = 0
+        for entry in batch:
+            run_id = str(entry.get("run_id"))
+            removed += await gone(report_key(run_id)) + await gone(detail_key(run_id))
+            day = str(entry.get("reviewed_date") or "")
+            if day and day not in kept_dates:
+                removed += await gone(leads_key(day))
+        if batch:
+            done = {str(e.get("run_id")) for e in batch}
+
+            def drop(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+                out = dict(payload)
+                out["expired"] = [e for e in payload.get("expired") or []
+                                  if isinstance(e, dict) and str(e.get("run_id")) not in done]
+                if not out["expired"]:
+                    out.pop("expired")
+                return out
+
+            await self.mutate(INDEX_KEY, drop)
+        year, month = today.year, today.month
+        for back in range(METRICS_MONTHS + METRICS_SWEEP_MONTHS):
+            if back >= METRICS_MONTHS:
+                removed += await gone(metrics_key(f"{year:04d}-{month:02d}"))
+            month -= 1
+            if month == 0:
+                year, month = year - 1, 12
+        return removed
 
     async def write_report(self, run_id: str, core: Mapping[str, Any], detail: Mapping[str, Any]) -> tuple[
             dict[str, Any], dict[str, Any]]:
