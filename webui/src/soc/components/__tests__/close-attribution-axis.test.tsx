@@ -3,14 +3,14 @@
  * closing fixes, FX6f; the rule is src/soc/chat/blocks/charts/x-axis.ts):
  *
  *   - the first shown tick, and every tick that starts a new UTC day, names its day
- *     ("Nov 4 06:00", "Nov 5" for a bucket at midnight); a later tick on the same day
+ *     ("4 Nov 06:00", "5 Nov" for a bucket at midnight); a later tick on the same day
  *     reads its hour ("12:00"). A 24-hour board used to label its first tick "06:00",
  *     with no day at all;
  *   - ticks a week or more apart follow the calendar, as the kit charts beside it do:
  *     Mondays, every other Monday, the first of each month. They used to land on epoch
- *     multiples, so a 30-day board read Thursdays (Oct 8, 15, 22, 29, Nov 5);
+ *     multiples, so a 30-day board read Thursdays (8 Oct, 15, 22, 29, 5 Nov);
  *   - the rule holds on a board of any length: a 7-day board's midnight tick reads
- *     "Oct 30", not "Oct 30 00:00" (the long label used to cost it ticks, so it ticked at
+ *     "30 Oct", not "30 Oct 00:00" (the long label used to cost it ticks, so it ticked at
  *     other positions from the kit chart beside it);
  *   - the chart builds its tick texts from each bucket's start, never from the caller's
  *     label, so the Cyber Defence Center card (bare clocks, "07-01 06:00") and a board
@@ -92,41 +92,41 @@ function renderedTicks(points: HumanVsAiPoint[]): string[] {
 describe('Human vs AI x axis: dated ticks', () => {
   it('a 24-hour board dates its first tick and the tick that starts the next day', () => {
     const points = series(trends('2026-11-04T06:00:00Z', 24, 60, 24));
-    expect(renderedTicks(points)).toEqual(['Nov 4 06:00', '12:00', '18:00', 'Nov 5']);
+    expect(renderedTicks(points)).toEqual(['4 Nov 06:00', '12:00', '18:00', '5 Nov']);
   });
 
   it('keeps the tooltip range in full UTC words (the bucket labels do not reach it)', () => {
     const points = series(trends('2026-11-04T06:00:00Z', 24, 60, 24));
-    expect(points[0].x).toBe('Nov 4 06:00');
-    expect(points[18].x).toBe('Nov 5');
+    expect(points[0].x).toBe('4 Nov 06:00');
+    expect(points[18].x).toBe('5 Nov');
     render(<CloseAttributionChart points={points} bands={BANDS} ariaLabel="Cases closed by the agent versus by a human" />);
     // The screen-reader table reads the same range the tooltip does.
     const rows = screen.getByTestId('human-vs-ai-table').querySelectorAll('tbody tr');
-    expect(rows[0].textContent).toContain('Nov 4, 06:00–07:00 UTC');
-    expect(rows[18].textContent).toContain('Nov 5, 00:00–01:00 UTC');
+    expect(rows[0].textContent).toContain('4 Nov, 06:00 to 07:00 UTC');
+    expect(rows[18].textContent).toContain('5 Nov, 00:00 to 01:00 UTC');
   });
 
   it('a 7-day board names a midnight by its day alone, as the kit charts beside it do', () => {
     expect(renderedTicks(series(trends('2026-10-29T06:00:00Z', 28, 360, 168)))).toEqual([
-      'Oct 30',
-      'Nov 1',
-      'Nov 3',
-      'Nov 5',
+      '30 Oct',
+      '1 Nov',
+      '3 Nov',
+      '5 Nov',
     ]);
   });
 
   it('a 72-hour board of 3-hour buckets ticks each midnight by its day', () => {
     expect(renderedTicks(series(trends('2026-11-02T12:00:00Z', 24, 180, 72)))).toEqual([
-      'Nov 3',
-      'Nov 4',
-      'Nov 5',
+      '3 Nov',
+      '4 Nov',
+      '5 Nov',
     ]);
   });
 
   it('labels a bucket the same on a board of any length', () => {
     const day = series(trends('2026-10-28T18:00:00Z', 2, 360, 24));
     const week = series(trends('2026-10-28T18:00:00Z', 2, 360, 168));
-    expect(day.map((p) => p.x)).toEqual(['Oct 28 18:00', 'Oct 29']);
+    expect(day.map((p) => p.x)).toEqual(['28 Oct 18:00', '29 Oct']);
     expect(week.map((p) => p.x)).toEqual(day.map((p) => p.x));
   });
 
@@ -143,12 +143,12 @@ describe('Human vs AI x axis: dated ticks', () => {
       };
     });
     // The first tick used to read a bare "05:00", with no day anywhere on the axis.
-    expect(renderedTicks(points)).toEqual(['Jul 1 05:00', '06:00', '07:00', '08:00']);
+    expect(renderedTicks(points)).toEqual(['1 Jul 05:00', '06:00', '07:00', '08:00']);
   });
 
   it('reads a caller\'s "07-01 06:00" labels in the kit\'s one day format', () => {
     // The Cyber Defence Center writes "MM-DD HH:mm" on a board longer than a day: a second
-    // day format beside the kit's "Jul 1". The chart reads the bucket start instead.
+    // day format beside the kit's "1 Jul". The chart reads the bucket start instead.
     const at = (iso: string): HumanVsAiPoint => ({
       x: `${iso.slice(5, 10)} ${iso.slice(11, 16)}`,
       ai: 1,
@@ -157,47 +157,47 @@ describe('Human vs AI x axis: dated ticks', () => {
       start: iso,
     });
     const points = [at('2026-07-01T00:00:00Z'), at('2026-07-01T06:00:00Z'), at('2026-07-02T00:00:00Z')];
-    expect(renderedTicks(points)).toEqual(['Jul 1', '06:00', 'Jul 2']);
+    expect(renderedTicks(points)).toEqual(['1 Jul', '06:00', '2 Jul']);
   });
 
   it('reads daily buckets as their day whatever the caller labels them', () => {
     const at = (iso: string): HumanVsAiPoint => ({ x: iso.slice(5, 10), ai: 1, human: 0, system: 0, start: iso });
     const points = [at('2026-07-01T00:00:00Z'), at('2026-07-02T00:00:00Z'), at('2026-07-03T00:00:00Z')];
-    expect(xTickTexts(points, [0, 1, 2])).toEqual(['Jul 1', 'Jul 2', 'Jul 3']);
+    expect(xTickTexts(points, [0, 1, 2])).toEqual(['1 Jul', '2 Jul', '3 Jul']);
   });
 
   it('reads a lone bucket by its own span: a day, or an hour that names its day', () => {
     const lone = (start: string, end: string): HumanVsAiPoint[] => [
       { x: 'own label', ai: 1, human: 0, system: 0, start, end },
     ];
-    expect(xTickTexts(lone('2026-07-01T00:00:00Z', '2026-07-02T00:00:00Z'), [0])).toEqual(['Jul 1']);
-    expect(xTickTexts(lone('2026-07-01T00:00:00Z', '2026-07-01T01:00:00Z'), [0])).toEqual(['Jul 1']);
-    expect(xTickTexts(lone('2026-07-01T05:00:00Z', '2026-07-01T06:00:00Z'), [0])).toEqual(['Jul 1 05:00']);
+    expect(xTickTexts(lone('2026-07-01T00:00:00Z', '2026-07-02T00:00:00Z'), [0])).toEqual(['1 Jul']);
+    expect(xTickTexts(lone('2026-07-01T00:00:00Z', '2026-07-01T01:00:00Z'), [0])).toEqual(['1 Jul']);
+    expect(xTickTexts(lone('2026-07-01T05:00:00Z', '2026-07-01T06:00:00Z'), [0])).toEqual(['1 Jul 05:00']);
   });
 
   it('tells two years\' same date apart: a tick a year on is a new day', () => {
     const at = (iso: string): HumanVsAiPoint => ({ x: '', ai: 1, human: 0, system: 0, start: iso });
     const points = [at('2025-11-04T06:00:00Z'), at('2025-11-04T12:00:00Z'), at('2026-11-04T12:00:00Z')];
-    expect(xTickTexts(points, [0, 1, 2])).toEqual(['Nov 4 06:00', '12:00', 'Nov 4 12:00']);
+    expect(xTickTexts(points, [0, 1, 2])).toEqual(['4 Nov 06:00', '12:00', '4 Nov 12:00']);
   });
 
   it('reads a later tick on the same day as its hour, and lets an undated tick name nothing', () => {
     const at = (iso: string, x: string): HumanVsAiPoint => ({ x, ai: 1, human: 0, system: 0, start: iso });
     const points = [
-      at('2026-11-04T06:00:00Z', 'Nov 4 06:00'),
-      at('2026-11-04T12:00:00Z', 'Nov 4 12:00'),
+      at('2026-11-04T06:00:00Z', '4 Nov 06:00'),
+      at('2026-11-04T12:00:00Z', '4 Nov 12:00'),
       { x: 'bucket 3', ai: 1, human: 0, system: 0, start: null },
-      at('2026-11-04T18:00:00Z', 'Nov 4 18:00'),
-      at('2026-11-05T00:00:00Z', 'Nov 5'),
-      at('2026-11-05T06:00:00Z', 'Nov 5 06:00'),
+      at('2026-11-04T18:00:00Z', '4 Nov 18:00'),
+      at('2026-11-05T00:00:00Z', '5 Nov'),
+      at('2026-11-05T06:00:00Z', '5 Nov 06:00'),
     ];
     const texts = xTickTexts(points, [0, 1, 2, 3, 4, 5]);
     // After a tick that cannot be placed, the next one names its day again.
-    expect(texts).toEqual(['Nov 4 06:00', '12:00', 'bucket 3', 'Nov 4 18:00', 'Nov 5', '06:00']);
+    expect(texts).toEqual(['4 Nov 06:00', '12:00', 'bucket 3', '4 Nov 18:00', '5 Nov', '06:00']);
     // Only the shown ticks are read: the first SHOWN tick is the one that is dated.
     const sparse = xTickTexts(points, [1, 5]);
-    expect(sparse[1]).toBe('Nov 4 12:00');
-    expect(sparse[5]).toBe('Nov 5 06:00');
+    expect(sparse[1]).toBe('4 Nov 12:00');
+    expect(sparse[5]).toBe('5 Nov 06:00');
   });
 
   it('never draws two labels over each other, and still dates the first at a board cell width', () => {
@@ -208,7 +208,7 @@ describe('Human vs AI x axis: dated ticks', () => {
       const labels = layoutXLabels(points, (i) => x0 + (i + 0.5) * slot, width);
       expect(labels.length).toBeGreaterThan(0);
       // The first shown tick names its day.
-      expect(labels[0].text).toMatch(/^Nov \d+( \d{2}:\d{2})?$/);
+      expect(labels[0].text).toMatch(/^\d+ Nov( \d{2}:\d{2})?$/);
       for (let k = 1; k < labels.length; k += 1) {
         const left = labels[k].x - (labels[k].text.length * 6.6) / 2;
         const right = labels[k - 1].x + (labels[k - 1].text.length * 6.6) / 2;
@@ -259,23 +259,23 @@ describe('Human vs AI x axis: the same ticks as the chart kit', () => {
 
 describe('Human vs AI x axis: calendar steps', () => {
   const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  /** The UTC weekday of a 2026 "Oct 12" tick (0 is Sunday). */
+  /** The UTC weekday of a 2026 "12 Oct" tick (0 is Sunday). */
   const weekday = (label: string) => {
-    const [month, day] = label.split(' ');
+    const [day, month] = label.split(' ');
     return new Date(Date.UTC(2026, MONTHS.indexOf(month), Number(day))).getUTCDay();
   };
 
   it('a 30-day daily board that starts on a Thursday ticks on Mondays', () => {
-    // Oct 8 2026 is a Thursday: epoch-aligned weekly ticks read Oct 8, 15, 22, 29, Nov 5.
+    // 8 Oct 2026 is a Thursday: epoch-aligned weekly ticks read 8 Oct, 15, 22, 29, 5 Nov.
     expect(new Date('2026-10-08T00:00:00Z').getUTCDay()).toBe(4);
     const ticks = renderedTicks(series(trends('2026-10-08T00:00:00Z', 30, 1440, 720)));
-    expect(ticks).toEqual(['Oct 12', 'Oct 19', 'Oct 26', 'Nov 2']);
+    expect(ticks).toEqual(['12 Oct', '19 Oct', '26 Oct', '2 Nov']);
     for (const t of ticks) expect(weekday(t)).toBe(1);
   });
 
   it('a 90-day daily board ticks on the first of each month', () => {
     const ticks = renderedTicks(series(trends('2026-08-07T00:00:00Z', 90, 1440, 2160)));
-    expect(ticks).toEqual(['Sep 1', 'Oct 1', 'Nov 1']);
+    expect(ticks).toEqual(['1 Sep', '1 Oct', '1 Nov']);
   });
 
   it('picks every other Monday for a fortnightly step', () => {

@@ -378,7 +378,7 @@ export function CartesianChart({
       nav.moveTo({ i: i - a, j: cur.j });
       if (nav.focusRing) point = ` ${summarize({ i, j: cur.j })}`;
     }
-    announce(`Zoomed to ${fullX(a)} – ${fullX(b)}, ${b - a + 1} of ${full.x.values.length} points.${point}`);
+    announce(`Zoomed to ${fullX(a)} to ${fullX(b)}, ${b - a + 1} of ${full.x.values.length} points.${point}`);
   };
   const drillAt = (i: number) => block.drill?.[i] ?? null;
   const nav = useChartNavigator({
@@ -737,7 +737,7 @@ export function CartesianChart({
     announce(`Zoom reset: showing all ${full.x.values.length} points.`);
     plotRef.current?.focus({ preventScroll: true });
   };
-  const zoomText = range ? `Zoomed to ${fullX(0)} – ${fullX(n - 1)} (${n} of ${full.x.values.length} points)` : '';
+  const zoomText = range ? `Zoomed to ${fullX(0)} to ${fullX(n - 1)} (${n} of ${full.x.values.length} points)` : '';
   const zoomRange = range ? xRangeLabel(block.x, 0, n - 1) : '';
 
   return (

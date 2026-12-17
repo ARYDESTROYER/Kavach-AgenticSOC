@@ -447,6 +447,12 @@ export interface InternalRef {
     logEntity?: string;
     logEntityKind?: LogEntityKind;
     logEntityRole?: LogEntityRole;
+    /**
+     * Hunts (review of the Round 20 integration, CX-5): one daily event review report and one
+     * of its leads, the router's `hunts` keys, so "Open in Hunts" opens the report itself.
+     */
+    run?: string;
+    lead?: string;
   };
 }
 /** Round 18 (LOGQ SPEC §2): the kinds and roles of a log entity filter. */
@@ -1020,6 +1026,8 @@ const NAV_OPT_KEYS = [
   'logEntity',
   'logEntityKind',
   'logEntityRole',
+  'run',
+  'lead',
 ] as const;
 /*
  * The Logs deep-link grammar, EXACTLY the router's `DEEP_LINK_KEYS.logs` (soc/router.tsx;
@@ -1093,6 +1101,10 @@ export function parseInternalRef(raw: unknown): InternalRef | null {
     } else if (key === 'logEntityRole') {
       if (!isLogEntityRole(value)) return null;
       opts.logEntityRole = value;
+    } else if (key === 'run' || key === 'lead') {
+      // A report or lead id, checked as the router checks the `hunts` keys (a plain id).
+      if (typeof value !== 'string' || !NAV_ID_RE.test(value)) return null;
+      opts[key] = value;
     } else {
       if (typeof value !== 'string' || !isSafeRouteToken(value)) return null;
       opts[key as 'tab' | 'section' | 'anchor'] = value;

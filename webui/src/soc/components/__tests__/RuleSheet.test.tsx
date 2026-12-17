@@ -128,23 +128,23 @@ describe('rule sheet helpers', () => {
     expect(initialRuleWindow(undefined)).toEqual({ from: 'now-3d', to: 'now', label: 'Last 3 days' });
     expect(initialRuleWindow({ from: 'now-7d', to: 'now' }).label).toBe('Last 7 days');
     expect(initialRuleWindow({ from: 'now-2h', to: 'now' }).label).toBe('Last 2 hours');
-    expect(windowLabel({ from: '2026-10-22T00:00:00Z', to: '2026-10-25T00:00:00Z' })).toMatch(/^Oct 22(, 2026)? to Oct 25(, 2026)?$/);
+    expect(windowLabel({ from: '2026-10-22T00:00:00Z', to: '2026-10-25T00:00:00Z' })).toMatch(/^22 Oct( 2026)? to 25 Oct( 2026)?$/);
     expect(windowLabel({ from: 'x', to: 'y', label: 'From the answer' })).toBe('From the answer');
   });
 
   it('names the times of a window of minutes or hours (a case window), in UTC', () => {
     // Three minutes on one day: the day once, then both times.
     expect(windowLabel({ from: '2026-10-29T12:14:13.079000+00:00', to: '2026-10-29T12:17:14.079000+00:00' })).toMatch(
-      /^Oct 29(, 2026)?, 12:14 to 12:17 UTC$/,
+      /^29 Oct( 2026)?, 12:14 to 12:17 UTC$/,
     );
     // Across midnight: each bound with its day.
     expect(windowLabel({ from: '2026-10-28T22:10:00Z', to: '2026-10-29T01:05:00Z' })).toMatch(
-      /^Oct 28(, 2026)? 22:10 to Oct 29(, 2026)? 01:05 UTC$/,
+      /^28 Oct( 2026)? 22:10 to 29 Oct( 2026)? 01:05 UTC$/,
     );
     // Two days or more: the days alone, as before.
-    expect(windowLabel({ from: '2026-10-27T00:00:00Z', to: '2026-10-29T00:00:00Z' })).toMatch(/^Oct 27(, 2026)? to Oct 29(, 2026)?$/);
+    expect(windowLabel({ from: '2026-10-27T00:00:00Z', to: '2026-10-29T00:00:00Z' })).toMatch(/^27 Oct( 2026)? to 29 Oct( 2026)?$/);
     // An offset is read as the instant it names.
-    expect(windowLabel({ from: '2026-10-29T14:14:00+02:00', to: '2026-10-29T14:20:00+02:00' })).toMatch(/^Oct 29(, 2026)?, 12:14 to 12:20 UTC$/);
+    expect(windowLabel({ from: '2026-10-29T14:14:00+02:00', to: '2026-10-29T14:20:00+02:00' })).toMatch(/^29 Oct( 2026)?, 12:14 to 12:20 UTC$/);
   });
 
   it('keeps one label for a window across the sheet: the server\'s for a relative one, the picker\'s for an absolute one', () => {
@@ -171,10 +171,10 @@ describe('rule sheet helpers', () => {
   it('says when the rule was last and first seen, in UTC', () => {
     const now = new Date('2026-10-25T14:30:00Z');
     expect(seenLine('2026-10-25T14:02:00Z', '2026-10-22T06:41:00Z', now)).toBe(
-      'Last seen 14:02 UTC · first seen Oct 22',
+      'Last seen 14:02 UTC · first seen 22 Oct',
     );
-    expect(seenLine('2026-10-24T09:05:00Z', null, now)).toBe('Last seen Oct 24 09:05 UTC');
-    expect(seenLine(null, '2025-12-30T00:00:00Z', now)).toBe('First seen Dec 30, 2025');
+    expect(seenLine('2026-10-24T09:05:00Z', null, now)).toBe('Last seen 24 Oct 09:05 UTC');
+    expect(seenLine(null, '2025-12-30T00:00:00Z', now)).toBe('First seen 30 Dec 2025');
     expect(seenLine(null, null, now)).toBeNull();
   });
 
@@ -281,7 +281,7 @@ describe('rule sheet helpers', () => {
     expect(block?.series.map((s) => s.semantic)).toEqual(['critical', 'high', 'medium', 'low', 'info']);
     expect(block?.series[0].values).toEqual([0, 0, 0, 0, 0, 0, 0]);
     // The tooltip and the table name every bucket in full; the axis dates its own ticks.
-    expect(block?.x.labels?.slice(0, 3)).toEqual(['Oct 22, 00:00 to 12:00 UTC', 'Oct 22, 12:00 to 24:00 UTC', 'Oct 23, 00:00 to 12:00 UTC']);
+    expect(block?.x.labels?.slice(0, 3)).toEqual(['22 Oct, 00:00 to 12:00 UTC', '22 Oct, 12:00 to 24:00 UTC', '23 Oct, 00:00 to 12:00 UTC']);
     expect(alertsChartBlock({ bucket: '12h', levels: [], points: [{ t: '2026-10-22T00:00:00Z', critical: 0, high: 0, medium: 0, low: 0, info: 0 }] })).toBeNull();
     const minutes = alertsChartBlock(
       {
@@ -291,14 +291,14 @@ describe('rule sheet helpers', () => {
       },
       { now: new Date('2026-10-28T20:00:00Z') },
     );
-    expect(minutes?.x.labels).toEqual(['Oct 28, 18:30 to 18:45 UTC', 'Oct 28, 18:45 to 19:00 UTC', 'Oct 28, 19:00 to 19:15 UTC']);
+    expect(minutes?.x.labels).toEqual(['28 Oct, 18:30 to 18:45 UTC', '28 Oct, 18:45 to 19:00 UTC', '28 Oct, 19:00 to 19:15 UTC']);
     expect(minutes?.series.map((s) => s.label)).toEqual(['Critical', 'High', 'Medium', 'Low', 'Info']);
     // A day bucket reads its day, a week its days, a bucket outside this year its year.
     const days = alertsChartBlock(
       { bucket: '7d', levels: [], points: [{ t: '2025-12-29T00:00:00Z', critical: 0, high: 1, medium: 0, low: 0, info: 0 }] },
       { now: new Date('2026-01-10T00:00:00Z') },
     );
-    expect(days?.x.labels).toEqual(['Dec 29, 2025 to Jan 4']);
+    expect(days?.x.labels).toEqual(['29 Dec 2025 to 4 Jan']);
     expect(alertsChartBlock(null)).toBeNull();
   });
 
@@ -321,23 +321,23 @@ describe('rule sheet helpers', () => {
     );
     // The newest bucket has not ended, so it is still filling; it names the days so far.
     expect(block?.last_in_progress).toBe(true);
-    expect(block?.x.labels).toEqual(['Aug 7 to Sep 5', 'Sep 6 to Oct 5', 'Oct 6 to Nov 4']);
+    expect(block?.x.labels).toEqual(['7 Aug to 5 Sep', '6 Sep to 5 Oct', '6 Oct to 4 Nov']);
     // The axis tick still reads the day each bucket starts.
     const { container } = render(<CartesianChart block={block!} title="Alerts over time by severity" height={168} staticMode />);
     const ticks = Array.from(container.querySelectorAll('svg text[text-anchor="middle"]:not([data-testid])')).map(
       (t) => t.textContent ?? '',
     );
-    expect(ticks).toEqual(['Aug 7', 'Sep 6', 'Oct 6']);
+    expect(ticks).toEqual(['7 Aug', '6 Sep', '6 Oct']);
     // A year-long bucket outside this year carries its years.
     const years = alertsChartBlock(
       { bucket: '365d', levels: [], points: [{ t: '2024-11-03T00:00:00+00:00', critical: 1, high: 0, medium: 0, low: 0, info: 0 }] },
       { now: new Date('2026-11-04T14:05:00Z') },
     );
-    expect(years?.x.labels).toEqual(['Nov 3, 2024 to Nov 2, 2025']);
+    expect(years?.x.labels).toEqual(['3 Nov 2024 to 2 Nov 2025']);
   });
 
   it('dates every visible tick of a 3-day window in 12 h buckets that starts at noon (qa2-04)', () => {
-    // GET /api/rules/summary for now-3d at 14:05 UTC: 7 points from Nov 1 12:00.
+    // GET /api/rules/summary for now-3d at 14:05 UTC: 7 points from 1 Nov 12:00.
     const points = Array.from({ length: 7 }, (_, i) => ({
       t: new Date(Date.UTC(2026, 10, 1, 12) + i * 43_200_000).toISOString().replace('.000Z', '+00:00'),
       critical: 0,
@@ -357,9 +357,9 @@ describe('rule sheet helpers', () => {
     const ticks = Array.from(container.querySelectorAll('svg text[text-anchor="middle"]:not([data-testid])')).map(
       (t) => t.textContent ?? '',
     );
-    // The regular midnights, each naming its day (before: "Nov 1 12:00, 12:00, 12:00, 12:00").
-    // The newest bucket keeps its own tick, Nov 4's noon, read from the "Nov 4" before it.
-    expect(ticks).toEqual(['Nov 2', 'Nov 3', 'Nov 4', '12:00']);
+    // The regular midnights, each naming its day (before: "1 Nov 12:00, 12:00, 12:00, 12:00").
+    // The newest bucket keeps its own tick, 4 Nov's noon, read from the "4 Nov" before it.
+    expect(ticks).toEqual(['2 Nov', '3 Nov', '4 Nov', '12:00']);
     // The note sits under the newest bucket's own tick, the one still filling.
     expect(screen.getByTestId('chart-in-progress')).toHaveTextContent('(in progress)');
   });
@@ -385,23 +385,23 @@ describe('rule sheet helpers', () => {
       now,
     });
     expect(board?.last_in_progress).toBe(true);
-    expect(board?.x.labels?.[0]).toBe('Oct 29, 14:00 to 24:00 UTC');
-    expect(board?.x.labels?.at(-1)).toBe('Nov 5, 00:00 to 14:00 UTC');
+    expect(board?.x.labels?.[0]).toBe('29 Oct, 14:00 to 24:00 UTC');
+    expect(board?.x.labels?.at(-1)).toBe('5 Nov, 00:00 to 14:00 UTC');
     // A window that ends on a bucket boundary leaves its last bucket whole and finished.
     const boundary = alertsChartBlock(daily('2026-10-29T00:00:00Z', 7), {
       window: { from: '2026-10-29T00:00:00+00:00', to: '2026-11-05T00:00:00+00:00' },
       now,
     });
     expect(boundary?.last_in_progress).toBe(false);
-    expect(boundary?.x.labels?.[0]).toBe('Oct 29');
-    expect(boundary?.x.labels?.at(-1)).toBe('Nov 4');
+    expect(boundary?.x.labels?.[0]).toBe('29 Oct');
+    expect(boundary?.x.labels?.at(-1)).toBe('4 Nov');
     // A window that ended in the past mid-bucket: cut, named as cut, never "in progress".
     const past = alertsChartBlock(daily('2026-10-08T00:00:00Z', 3), {
       window: { from: '2026-10-08T00:00:00+00:00', to: '2026-10-10T12:00:00+00:00' },
       now,
     });
     expect(past?.last_in_progress).toBe(false);
-    expect(past?.x.labels?.at(-1)).toBe('Oct 10, 00:00 to 12:00 UTC');
+    expect(past?.x.labels?.at(-1)).toBe('10 Oct, 00:00 to 12:00 UTC');
   });
 
   it('names only the part of each bucket the window counted (second review)', () => {
@@ -414,7 +414,7 @@ describe('rule sheet helpers', () => {
         low: 0,
         info: 0,
       }));
-    // Last 30 days at 00:38: 7-day buckets from Thursday Oct 1. The first counts from Oct 6
+    // Last 30 days at 00:38: 7-day buckets from Thursday 1 Oct. The first counts from 6 Oct
     // (it keeps the day it starts and says where the window cuts it), the newest started
     // today and counts today only.
     const month = alertsChartBlock(
@@ -422,12 +422,12 @@ describe('rule sheet helpers', () => {
       { window: { from: '2026-10-06T00:38:00+00:00', to: '2026-11-05T00:38:00+00:00' }, now: new Date('2026-11-05T00:40:00Z') },
     );
     expect(month?.x.labels).toEqual([
-      'Oct 1 to Oct 7 (from Oct 6)',
-      'Oct 8 to Oct 14',
-      'Oct 15 to Oct 21',
-      'Oct 22 to Oct 28',
-      'Oct 29 to Nov 4',
-      'Nov 5',
+      '1 Oct to 7 Oct (from 6 Oct)',
+      '8 Oct to 14 Oct',
+      '15 Oct to 21 Oct',
+      '22 Oct to 28 Oct',
+      '29 Oct to 4 Nov',
+      '5 Nov',
     ]);
     expect(month?.last_in_progress).toBe(true);
     // Last 24 hours in 3-hour buckets: cut at both ends to the minute.
@@ -435,22 +435,22 @@ describe('rule sheet helpers', () => {
       { bucket: '3h', levels: [], points: points('2026-11-04T00:00:00Z', 9, 3 * 3_600_000) },
       { window: { from: '2026-11-04T00:38:00+00:00', to: '2026-11-05T00:38:00+00:00' }, now: new Date('2026-11-05T00:40:00Z') },
     );
-    expect(day?.x.labels?.[0]).toBe('Nov 4, 00:38 to 03:00 UTC');
-    expect(day?.x.labels?.[1]).toBe('Nov 4, 03:00 to 06:00 UTC');
-    expect(day?.x.labels?.at(-1)).toBe('Nov 5, 00:00 to 00:38 UTC');
+    expect(day?.x.labels?.[0]).toBe('4 Nov, 00:38 to 03:00 UTC');
+    expect(day?.x.labels?.[1]).toBe('4 Nov, 03:00 to 06:00 UTC');
+    expect(day?.x.labels?.at(-1)).toBe('5 Nov, 00:00 to 00:38 UTC');
     // Last 90 days in 30-day buckets: the first bucket starts two days before the window.
     const quarter = alertsChartBlock(
       { bucket: '30d', levels: [], points: points('2026-08-05T00:00:00Z', 4, 30 * 86_400_000) },
       { window: { from: 'now-90d', to: 'now' }, now: new Date('2026-11-05T00:38:00Z') },
     );
-    expect(quarter?.x.labels?.[0]).toBe('Aug 5 to Sep 3 (from Aug 7)');
-    expect(quarter?.x.labels?.at(-1)).toBe('Nov 3 to Nov 5');
+    expect(quarter?.x.labels?.[0]).toBe('5 Aug to 3 Sep (from 7 Aug)');
+    expect(quarter?.x.labels?.at(-1)).toBe('3 Nov to 5 Nov');
     // A cut that falls on the day the bucket starts adds nothing to say.
     const sameDay = alertsChartBlock(
       { bucket: '7d', levels: [], points: points('2026-10-06T00:00:00Z', 2, 7 * 86_400_000) },
       { window: { from: '2026-10-06T00:38:00+00:00', to: '2026-10-20T00:00:00+00:00' }, now: new Date('2026-11-05T00:40:00Z') },
     );
-    expect(sameDay?.x.labels).toEqual(['Oct 6 to Oct 12', 'Oct 13 to Oct 19']);
+    expect(sameDay?.x.labels).toEqual(['6 Oct to 12 Oct', '13 Oct to 19 Oct']);
   });
 
   it('names a long first bucket the window cuts from the day its tick reads (re-review F2)', () => {
@@ -475,32 +475,32 @@ describe('rule sheet helpers', () => {
       view.unmount();
       return { ticks, rows };
     };
-    // "Last 30 days": 7-day buckets from Oct 1, the window from Oct 6 02:44.
+    // "Last 30 days": 7-day buckets from 1 Oct, the window from 6 Oct 02:44.
     const week = alertsChartBlock(
       { bucket: '7d', levels: [], points: points('2026-10-01T00:00:00Z', 6, 7 * 86_400_000) },
       { window: { from: 'now-30d', to: 'now' }, now },
     );
     const weekly = shown(week!);
-    expect(weekly.ticks[0]).toBe('Oct 1');
-    expect(weekly.rows[0]).toBe('Oct 1 to Oct 7 (from Oct 6)');
+    expect(weekly.ticks[0]).toBe('1 Oct');
+    expect(weekly.rows[0]).toBe('1 Oct to 7 Oct (from 6 Oct)');
     expect(weekly.rows[0].startsWith(`${weekly.ticks[0]} `)).toBe(true);
-    // The window's first day is still named, so the count is never read as covering Oct 1 to 5.
-    expect(weekly.rows[0]).toContain('(from Oct 6)');
+    // The window's first day is still named, so the count is never read as covering 1 Oct to 5.
+    expect(weekly.rows[0]).toContain('(from 6 Oct)');
     // "Last 90 days": 30-day buckets agree the same way.
     const month = alertsChartBlock(
       { bucket: '30d', levels: [], points: points('2026-08-05T00:00:00Z', 4, 30 * 86_400_000) },
       { window: { from: 'now-90d', to: 'now' }, now },
     );
     const monthly = shown(month!);
-    expect(monthly.ticks[0]).toBe('Aug 5');
-    expect(monthly.rows[0]).toBe('Aug 5 to Sep 3 (from Aug 7)');
+    expect(monthly.ticks[0]).toBe('5 Aug');
+    expect(monthly.rows[0]).toBe('5 Aug to 3 Sep (from 7 Aug)');
     // An end the window cuts, and day buckets, keep naming only what was counted.
-    expect(weekly.rows.at(-1)).toBe('Nov 5 (in progress)');
+    expect(weekly.rows.at(-1)).toBe('5 Nov (in progress)');
     const day = alertsChartBlock(
       { bucket: '1d', levels: [], points: points('2026-10-29T00:00:00Z', 8, 86_400_000) },
       { window: { from: '2026-10-29T02:44:00+00:00', to: 'now' }, now },
     );
-    expect(day?.x.labels?.[0]).toBe('Oct 29, 02:44 to 24:00 UTC');
+    expect(day?.x.labels?.[0]).toBe('29 Oct, 02:44 to 24:00 UTC');
   });
 
   it('words a tuning proposal in one plain sentence', () => {
@@ -584,7 +584,7 @@ describe('the rule sheet', () => {
     expect(within(strip).getByTestId('kpi-rule-outcome')).toHaveTextContent(
       'Analyst outcome1 confirmed1 benign · 1 not graded',
     );
-    expect(within(dialog).getByTestId('rule-seen')).toHaveTextContent(/^Last seen .+ UTC · first seen Oct 22(, 2026)?$/);
+    expect(within(dialog).getByTestId('rule-seen')).toHaveTextContent(/^Last seen .+ UTC · first seen 22 Oct( 2026)?$/);
   });
 
   it('shows Still open from the first case, in the singular, and says when no case is graded yet', async () => {
@@ -771,7 +771,7 @@ describe('the rule sheet', () => {
   });
 
   it("marks today's bucket in progress on a board's absolute window, and a finished window's not at all", async () => {
-    // The fixture's window ends at 06:12 on Oct 25, inside its newest 12 h bucket.
+    // The fixture's window ends at 06:12 on 25 Oct, inside its newest 12 h bucket.
     vi.useFakeTimers({ toFake: ['Date'] });
     try {
       vi.setSystemTime(new Date('2026-10-25T06:20:00Z'));
@@ -781,8 +781,8 @@ describe('the rule sheet', () => {
       expect(within(section).getByTestId('chart-in-progress')).toHaveTextContent('(in progress)');
       const rows = within(within(section).getByTestId('chart-data-table')).getAllByRole('rowheader');
       // The first bucket counts from the window's start, the newest up to its end.
-      expect(rows[0]).toHaveTextContent('Oct 22, 06:00 to 12:00 UTC');
-      expect(rows.at(-1)).toHaveTextContent('Oct 25, 00:00 to 06:12 UTC (in progress)');
+      expect(rows[0]).toHaveTextContent('22 Oct, 06:00 to 12:00 UTC');
+      expect(rows.at(-1)).toHaveTextContent('25 Oct, 00:00 to 06:12 UTC (in progress)');
       unmount();
       // A week later the same window's newest bucket has ended: nothing is in progress.
       vi.setSystemTime(new Date('2026-11-01T00:00:00Z'));
@@ -897,7 +897,7 @@ describe('the rule sheet', () => {
     const table = await within(section).findByRole('table', { name: 'Latest alerts' });
     const rows = within(table).getAllByRole('row');
     expect(rows).toHaveLength(3); // header + 2
-    expect(rows[1]).toHaveTextContent('Oct 25 06:12');
+    expect(rows[1]).toHaveTextContent('25 Oct 06:12');
     expect(rows[1]).toHaveTextContent('Medium (30)');
     expect(rows[1]).toHaveTextContent('Nuclei user agent, 412 requests a minute');
     expect(section).toHaveTextContent('2 newest of 381 · shown to you only, never sent to the assistant');
@@ -978,7 +978,7 @@ describe('the rule sheet', () => {
     expect(about).toHaveTextContent(`A suite rule, ${RULE}, enabled`);
     expect(about).toHaveTextContent('ATT&CKT1595');
     expect(about).toHaveTextContent('Declared benign: Approved weekly scan');
-    expect(about).toHaveTextContent(/by aryan, until Dec 1/);
+    expect(about).toHaveTextContent(/by aryan, until 1 Dec/);
     const settings = within(about).getByRole('link', { name: 'Rule settings' });
     expect(settings).toHaveAttribute('href', '#/settings?s=detection_rules');
     // An in-app destination: a settings glyph, never the new-tab / external-site glyph.
@@ -1213,7 +1213,7 @@ describe('the rule sheet', () => {
       { window, origin: 'CASE-000044' },
     );
     const label = windowLabel(window);
-    expect(label).toMatch(/^Oct 29(, 2026)?, 12:14 to 12:17 UTC$/);
+    expect(label).toMatch(/^29 Oct( 2026)?, 12:14 to 12:17 UTC$/);
     expect(within(dialog).getByRole('button', { name: `${label}, time range` })).toBeInTheDocument();
     // The tile reads the picker's label, never the server's day-first form beside it.
     const tile = within(dialog).getByTestId('kpi-rule-alerts');

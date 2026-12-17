@@ -1,7 +1,7 @@
 /**
  * Board charts on the chart kit's one time axis (Round 14 closing acceptance, FX5c):
  *
- *   - qa1-09: a weekly breakdown reads the day each week starts ("Oct 5"), never "W41
+ *   - qa1-09: a weekly breakdown reads the day each week starts ("5 Oct"), never "W41
  *     2026"; the tooltip and the table still name the ISO week.
  *   - a breakdown's hours and days become the kit's time axis, so its ticks are dated by
  *     the same rule as the trends charts on the same board.
@@ -50,12 +50,12 @@ import { breakdown, fixtureGet, group, trends } from './dashboard-fixtures';
 
 describe('breakdown buckets on the kit time axis', () => {
   it('reads a week by the day it starts and keeps the ISO week in the full label (qa1-09)', () => {
-    expect(bucketDisplayLabel('W41 2026')).toBe('Oct 5');
-    expect(bucketDisplayLabel('W01 2026')).toBe('Dec 29');
-    expect(bucketFullLabel('W41 2026')).toBe('Week of Oct 5 (W41 2026)');
-    expect(bucketDisplayLabel('21 Oct 2026')).toBe('Oct 21');
-    expect(bucketDisplayLabel('27 Oct 21:00')).toBe('Oct 27 21:00');
-    expect(bucketFullLabel('21 Oct 2026')).toBe('Oct 21');
+    expect(bucketDisplayLabel('W41 2026')).toBe('5 Oct');
+    expect(bucketDisplayLabel('W01 2026')).toBe('29 Dec');
+    expect(bucketFullLabel('W41 2026')).toBe('Week of 5 Oct (W41 2026)');
+    expect(bucketDisplayLabel('21 Oct 2026')).toBe('21 Oct');
+    expect(bucketDisplayLabel('27 Oct 21:00')).toBe('27 Oct 21:00');
+    expect(bucketFullLabel('21 Oct 2026')).toBe('21 Oct');
     expect(bucketDisplayLabel('Other text')).toBe('Other text');
   });
 
@@ -65,13 +65,13 @@ describe('breakdown buckets on the kit time axis', () => {
       kind: 'time',
       bucket: '1w',
       values: ['2026-10-05T00:00:00Z', '2026-10-12T00:00:00Z'],
-      labels: ['Week of Oct 5 (W41 2026)', 'Week of Oct 12 (W42 2026)'],
+      labels: ['Week of 5 Oct (W41 2026)', 'Week of 12 Oct (W42 2026)'],
       label: 'Week',
     });
     expect(weeks).not.toHaveProperty('tz');
     expect(breakdownAxis({ bucket: 'day', buckets: [{ label: '21 Oct 2026' }] })).toMatchObject({
       values: ['2026-10-21T00:00:00Z'],
-      labels: ['Oct 21'],
+      labels: ['21 Oct'],
       label: 'Day',
     });
     // An hour label has no year: it comes from the window's end, counted back over New Year.
@@ -81,7 +81,7 @@ describe('breakdown buckets on the kit time axis', () => {
       window_to: '2027-01-01T00:30:00Z',
     });
     expect(hours?.values).toEqual(['2026-12-31T23:00:00Z', '2027-01-01T00:00:00Z']);
-    expect(hours?.labels).toEqual(['Dec 31 23:00', 'Jan 1 00:00']);
+    expect(hours?.labels).toEqual(['31 Dec 23:00', '1 Jan 00:00']);
   });
 
   it('keeps a category axis for any label the server grammar does not hold', () => {
@@ -173,10 +173,10 @@ describe('board charts', () => {
     await waitFor(() => expect(container.querySelector('svg[data-plot-x]')).not.toBeNull());
     const ticks = xTicks(container.querySelector('svg[data-plot-x]') as Element).map((t) => t.text);
     expect(ticks.join(' ')).not.toMatch(/W\d{2}/);
-    expect(ticks[0]).toBe('Oct 5');
-    expect(ticks[ticks.length - 1]).toBe('Nov 2');
+    expect(ticks[0]).toBe('5 Oct');
+    expect(ticks[ticks.length - 1]).toBe('2 Nov');
     // The week stays identifiable in the data table.
-    expect(container.querySelector('[data-testid="chart-data-table"]')).toHaveTextContent('Week of Oct 5 (W41 2026)');
+    expect(container.querySelector('[data-testid="chart-data-table"]')).toHaveTextContent('Week of 5 Oct (W41 2026)');
   });
 
   it('Cases by severity over time stacks all five levels and marks only the newest day in progress', async () => {
@@ -192,8 +192,8 @@ describe('board charts', () => {
     ]);
     const svg = container.querySelector('svg[data-plot-x]') as Element;
     const ticks = xTicks(svg);
-    expect(ticks[ticks.length - 1].text).toBe('Nov 4');
-    expect(ticks.map((t) => t.text)).not.toContain('Nov 2');
+    expect(ticks[ticks.length - 1].text).toBe('4 Nov');
+    expect(ticks.map((t) => t.text)).not.toContain('2 Nov');
     expect(svg.querySelector('[data-testid="chart-in-progress"]')).toHaveTextContent('(in progress)');
     // Operator-zone buckets written as UTC instants: the name claims no zone (never "UTC").
     expect(container.querySelector('[data-testid="chart-stacked_bar-plot"]')?.getAttribute('aria-label')).toBe(
@@ -208,11 +208,11 @@ describe('board charts', () => {
     ]);
     await waitFor(() => expect(container.querySelectorAll('svg[data-plot-x]')).toHaveLength(2));
     const [daily, weekly] = Array.from(container.querySelectorAll('svg[data-plot-x]')).map((svg) => xTicks(svg).map((t) => t.text));
-    expect(weekly).toEqual(['Oct 5', 'Oct 12', 'Oct 19', 'Oct 26', 'Nov 2']);
+    expect(weekly).toEqual(['5 Oct', '12 Oct', '19 Oct', '26 Oct', '2 Nov']);
     // Every regular daily tick is one of those Mondays; the last is the newest day's own.
     expect(daily.length).toBeGreaterThanOrEqual(3);
     for (const text of daily.slice(0, -1)) expect(weekly).toContain(text);
-    expect(daily[daily.length - 1]).toBe('Nov 4');
+    expect(daily[daily.length - 1]).toBe('4 Nov');
   });
 
   it('Alerts and cases over time lines both charts up on one dated day axis (qa1-03)', async () => {
@@ -224,7 +224,7 @@ describe('board charts', () => {
     expect(xTicks(alerts)).toEqual(xTicks(cases));
     const texts = xTicks(alerts).map((t) => t.text);
     expect(texts).not.toContain('00:00');
-    expect(texts[0]).toMatch(/^[A-Z][a-z]{2} \d{1,2}/);
+    expect(texts[0]).toMatch(/^\d{1,2} [A-Z][a-z]{2}/);
     // A trends chart is cut in UTC and says so in its accessible name.
     for (const plot of Array.from(container.querySelectorAll('[data-testid$="-plot"][aria-label]'))) {
       expect(plot.getAttribute('aria-label')).toMatch(/, UTC\.$/);
@@ -259,8 +259,8 @@ describe('board charts over the same buckets (review, FX5c fix)', () => {
     const { container } = board([w('chart.severity_trend')], 'now-24h');
     await waitFor(() => expect(container.querySelector('svg[data-plot-x]')).not.toBeNull());
     const texts = xTicks(container.querySelector('svg[data-plot-x]') as Element).map((t) => t.text);
-    // Before the fix: "Nov 3 20:00", "Nov 4 01:00", "06:00", "11:00", "16:00", "20:00".
-    expect(texts).toEqual(['Nov 4', '06:00', '12:00', '20:00']);
+    // Before the fix (then month first): "Nov 3 20:00", "Nov 4 01:00", "06:00", "11:00", "16:00", "20:00".
+    expect(texts).toEqual(['4 Nov', '06:00', '12:00', '20:00']);
   });
 
   it('starts every board chart over the same buckets at the same x, whatever its highest tick', async () => {

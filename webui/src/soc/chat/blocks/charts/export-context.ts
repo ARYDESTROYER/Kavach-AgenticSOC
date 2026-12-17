@@ -10,7 +10,7 @@ import * as React from 'react';
 
 import type { ChartBlock } from '../schema';
 
-/** A brush zoom, in words the image can carry ("Zoomed to Jul 2026 – Oct 2026 (4 of 12 points)"). */
+/** A brush zoom, in words the image can carry ("Zoomed to Jul 2026 to Oct 2026 (4 of 12 points)"). */
 export interface ChartZoomView {
   /** The first and last shown positions' full labels. */
   first: string;

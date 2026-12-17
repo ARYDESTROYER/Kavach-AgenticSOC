@@ -93,19 +93,19 @@ describe('format: calendar labels and the comparison change', () => {
   it('reads the server label, shortens it for ticks and names the zone in table headers', () => {
     const c = chart('daily-cases');
     expect(xPositionLabel(c.x, 0)).toBe('1 Aug 2026');
-    // Ticks read the chart kit's one day format (Round 14, SPEC §4.4.4): "Aug 1", and a
+    // Ticks read the chart kit's one day format (Round 14, SPEC §4.4.4): "1 Aug", and a
     // week reads the day it starts, never its ISO week code.
-    expect(xTickLabel(c.x, 0)).toBe('Aug 1');
+    expect(xTickLabel(c.x, 0)).toBe('1 Aug');
     expect(xAxisHeader(c.x)).toBe('Period (Asia/Kolkata)');
     expect(shortCalendarLabel('Jul 2026 (from 12 Jul)', '1M')).toBe('Jul 2026');
     expect(shortCalendarLabel('10 Oct 14:00', '1h')).toBe('14:00');
-    expect(shortCalendarLabel('10 Oct 2026 (in progress)', '1d')).toBe('Oct 10');
-    expect(shortCalendarLabel('W14 2026', '1w')).toBe('Mar 30');
-    expect(shortCalendarLabel('W01 2026', '1w')).toBe('Dec 29');
+    expect(shortCalendarLabel('10 Oct 2026 (in progress)', '1d')).toBe('10 Oct');
+    expect(shortCalendarLabel('W14 2026', '1w')).toBe('30 Mar');
+    expect(shortCalendarLabel('W01 2026', '1w')).toBe('29 Dec');
     // A plain time axis keeps its UTC reading.
     const plain = rawChart({});
     expect(xAxisHeader(plain.x)).toBe('Time (UTC)');
-    expect(xPositionLabel(plain.x, 0)).toBe('Oct 1');
+    expect(xPositionLabel(plain.x, 0)).toBe('1 Oct');
   });
 
   it('computes absolute and relative change; a zero baseline is "new", never ∞ or NaN', () => {
@@ -300,22 +300,22 @@ describe('zoom slice', () => {
       bucket: '1d' as const,
       labels: kind === 'time' ? labels : undefined,
     });
-    expect(xRangeLabel(axis(['23 Sep 2026', '7 Oct 2026']), 0, 1)).toBe('23 Sep – 7 Oct 2026');
-    expect(xRangeLabel(axis(['Jul 2026', 'Oct 2026']), 0, 1)).toBe('Jul – Oct 2026');
-    expect(xRangeLabel(axis(['W14 2026', 'W17 2026']), 0, 1)).toBe('W14 – W17 2026');
-    expect(xRangeLabel(axis(['Dec 2025', 'Feb 2026']), 0, 1)).toBe('Dec 2025 – Feb 2026');
+    expect(xRangeLabel(axis(['23 Sep 2026', '7 Oct 2026']), 0, 1)).toBe('23 Sep to 7 Oct 2026');
+    expect(xRangeLabel(axis(['Jul 2026', 'Oct 2026']), 0, 1)).toBe('Jul to Oct 2026');
+    expect(xRangeLabel(axis(['W14 2026', 'W17 2026']), 0, 1)).toBe('W14 to W17 2026');
+    expect(xRangeLabel(axis(['Dec 2025', 'Feb 2026']), 0, 1)).toBe('Dec 2025 to Feb 2026');
     // A cut-edge note, a clock or a label that is itself a range keeps every part.
-    expect(xRangeLabel(axis(['Jul 2026 (from 14 Jul)', 'Oct 2026']), 0, 1)).toBe('Jul 2026 (from 14 Jul) – Oct 2026');
-    expect(xRangeLabel(axis(['10 Oct 2026 14:00', '10 Oct 2026 18:00']), 0, 1)).toBe('10 Oct 2026 14:00 – 10 Oct 2026 18:00');
+    expect(xRangeLabel(axis(['Jul 2026 (from 14 Jul)', 'Oct 2026']), 0, 1)).toBe('Jul 2026 (from 14 Jul) to Oct 2026');
+    expect(xRangeLabel(axis(['10 Oct 2026 14:00', '10 Oct 2026 18:00']), 0, 1)).toBe('10 Oct 2026 14:00 to 10 Oct 2026 18:00');
     expect(xRangeLabel(axis(['16 Sep 2026 – 22 Sep 2026', '7 Oct 2026 – 13 Oct 2026']), 0, 1)).toBe(
-      '16 Sep 2026 – 22 Sep 2026 – 7 Oct 2026 – 13 Oct 2026',
+      '16 Sep 2026 – 22 Sep 2026 to 7 Oct 2026 – 13 Oct 2026',
     );
     // On a category axis a trailing number is a name, never a year.
-    expect(xRangeLabel(axis(['Host 1001', 'Gateway 1001'], 'category'), 0, 1)).toBe('Host 1001 – Gateway 1001');
+    expect(xRangeLabel(axis(['Host 1001', 'Gateway 1001'], 'category'), 0, 1)).toBe('Host 1001 to Gateway 1001');
     expect(xRangeLabel(axis(['Oct 2026', 'Oct 2026']), 0, 1)).toBe('Oct 2026');
     // The live daily chart: calendar days in the operator zone.
     const c = chart('daily-cases');
-    expect(xRangeLabel(c.x, 0, 9)).toBe('1 Aug – 10 Aug 2026');
+    expect(xRangeLabel(c.x, 0, 9)).toBe('1 Aug to 10 Aug 2026');
   });
 });
 
@@ -497,7 +497,7 @@ describe('export SVG', () => {
     // Nothing hidden, nothing zoomed: no note at all.
     expect(viewNotes(stack, [0, 1], null)).toEqual([]);
     const zoomed = viewNotes(chart('monthly-alerts'), [0, 1], { first: 'Jul 2026', last: 'Oct 2026', shown: 4, total: 12 });
-    expect(zoomed).toEqual(['Zoomed to Jul 2026 – Oct 2026 (4 of 12 points)']);
+    expect(zoomed).toEqual(['Zoomed to Jul 2026 to Oct 2026 (4 of 12 points)']);
   });
 
   it('writes a funnel stage larger than the one above as a rise, never as over 100% of it', () => {

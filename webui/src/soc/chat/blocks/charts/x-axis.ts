@@ -6,11 +6,11 @@
  *
  * One time-axis rule:
  *
- *   - the first tick, and every tick that starts a new day, names its day: "Nov 2 12:00",
- *     or "Nov 2" for a bucket that starts at midnight; a later tick on the same day shows
+ *   - the first tick, and every tick that starts a new day, names its day: "2 Nov 12:00",
+ *     or "2 Nov" for a bucket that starts at midnight; a later tick on the same day shows
  *     its time only ("18:00"), so a reader always knows which day a bar belongs to;
- *   - a daily bucket shows its day ("Nov 2"); a weekly bucket shows the day its week
- *     starts ("Oct 27"), never an ISO week code; months, quarters and years read as the
+ *   - a daily bucket shows its day ("2 Nov"); a weekly bucket shows the day its week
+ *     starts ("27 Oct"), never an ISO week code; months, quarters and years read as the
  *     server names them ("Mar 2026");
  *   - the newest bucket, while it is still filling, carries its own tick with
  *     "(in progress)" under it, and no other tick sits above that note, so the note can
@@ -23,7 +23,7 @@
  *   - ticks a week or more apart follow the calendar, not the epoch: weekly ticks fall on
  *     Mondays (the day an ISO week starts, so a daily chart and a weekly chart over the
  *     same window name the same days), fortnightly ticks on every other Monday, and the
- *     widest step on the first of each month ("Sep 1", "Oct 1"), as a calendar reads.
+ *     widest step on the first of each month ("1 Sep", "1 Oct"), as a calendar reads.
  *
  * Days and times are read in the axis's zone (a calendar axis's `tz`, else UTC), and so
  * are the regular clock times: a breakdown written as wall-clock instants, the rule sheet
@@ -63,7 +63,7 @@ export const IN_PROGRESS_NOTE = IN_PROGRESS_SUFFIX.trim();
 
 /** Where one x position falls in time, read in the axis's zone. */
 export interface TickMoment {
-  /** The day in the kit's one day format ("Nov 2"). */
+  /** The day in the kit's one day format, day first ("2 Nov"). */
   day: string;
   /** The calendar day itself, to tell when a tick starts a new day. */
   dayKey: string;
