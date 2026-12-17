@@ -2320,8 +2320,10 @@ async def _family_daily_review(b: _Build) -> _Built:
     if row is None:
         return _Built()
     reviewed = str(row.get("reviewed_date") or "")
-    starter = b.card("daily_review", {"n": int(row.get("leads") or 0), "k": int(row.get("new_leads") or 0)},
-                     reason_slots={"date": reviewed})
+    leads, new = int(row.get("leads") or 0), int(row.get("new_leads") or 0)
+    # Review of the Round 20 integration (DOC-5): one lead reads "1 lead" (its ``_one`` template).
+    starter = (b.card("daily_review_one", {"k": new}, reason_slots={"date": reviewed}) if leads == 1
+               else b.card("daily_review", {"n": leads, "k": new}, reason_slots={"date": reviewed}))
     if starter is None:
         return _Built()
     return _Built(StarterCandidate("daily_review", starter))

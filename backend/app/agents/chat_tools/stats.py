@@ -951,7 +951,7 @@ class CaseStatsTool(ChatTool):
     )
     display_keys: ClassVar[tuple[str, ...]] = (
         "group_by", "bucket", "metrics", "top_n", "window", "window_hours", "compare", "text", "status",
-        "status_group", "verdict", "entity", "severity", "priority", "assignee", "rule",
+        "status_group", "verdict", "entity", "severity", "priority", "assignee", "rule", "origin",
     )
 
     def display_params(self, inp: dict[str, Any]) -> dict[str, Any]:

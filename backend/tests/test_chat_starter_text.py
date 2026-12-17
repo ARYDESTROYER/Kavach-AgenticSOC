@@ -94,7 +94,8 @@ def test_the_table_is_the_spec_table() -> None:
     # silent_source_unnamed) the length rule falls back to; Round 20 (HUNT-D14) added the
     # sendable daily_review starter.
     assert "daily_review" in text.TEMPLATES and text.TEMPLATES["daily_review"].sendable
-    assert len(text.TEMPLATES) == 44 and len(sendable) == 41
+    # Review of the Round 20 integration (DOC-5): ``daily_review_one`` is the 45th template.
+    assert len(text.TEMPLATES) == 45 and len(sendable) == 42
     assert set(text.DISPLAY_TEMPLATES) == {"continue", "saved_prompt", "saved_book"}
     assert text.CASE_CHIP_TEMPLATES == (
         "case_needs_person", "case_undecided", "case_closed_why", "case_entity", "case_related", "case_handoff",
@@ -107,6 +108,18 @@ def test_the_table_is_the_spec_table() -> None:
         for line in spec.reasons.values():
             assert not any(d in line for d in dashes)
             assert line[:1].isupper() or line[:1].isdigit() or line[:1] == "{", line
+
+
+def test_a_one_lead_morning_reads_one_lead() -> None:
+    """Review of the Round 20 integration (DOC-5): the plural template is never worded with 1."""
+    assert text.try_render_question("daily_review", {"n": 1, "k": 0}) is None
+    for k in (0, 1):
+        assert text.render_question("daily_review_one", {"k": k}) == (
+            f"Walk me through this morning's daily event review: 1 lead, {k} new.")
+    assert text.render_question("daily_review", {"n": 2, "k": 1}) == (
+        "Walk me through this morning's daily event review: 2 leads, 1 new.")
+    assert text.parse_starter_question("Walk me through this morning's daily event review: 1 lead, 0 new.") == (
+        "daily_review_one", {"k": 0})
 
 
 def test_every_template_renders_and_parses_back_to_its_slots() -> None:

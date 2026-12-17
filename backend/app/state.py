@@ -4546,10 +4546,15 @@ class AppState:
                 band = band_of_case(case, band_prefs)
                 clustered[band] += 1
                 members = case.member_event_keys or case.member_event_ids
-                # Round 19 (EVR): an Event activity case counts every member it attached.
-                count = int(case.member_count or 0) if case.origin_role == "event" else 0
+                # Round 19 (EVR): an Event activity case counts every member it attached. Review of
+                # the Round 20 integration (BS-2): the seeded history cases opened from event logs
+                # carry the ``event`` origin but no routing record (the events gate never routed
+                # them), so only a routed event cluster counts in the role split and the Event
+                # activity lane, as the store's own event-deferred read keeps (``stores/base.py``).
+                routed_event = case.origin_role == "event" and case.routing is not None
+                count = int(case.member_count or 0) if routed_event else 0
                 case_events[band] += max(1, len(members), count)
-                if case.origin_role == "event":
+                if routed_event:
                     events_ingested[band] += max(1, len(members), count)
                     events_clustered[band] += 1
                     if getattr(case.routing, "gate", None) == "no_signal":

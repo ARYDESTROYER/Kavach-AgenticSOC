@@ -26,10 +26,12 @@ from app.engine import demo_chat
 from app.models import ChatRequest, ChatResponse
 from tests.test_chat_tools_support import build_demo_state
 
-#: The sentence a Demo simulator carries when a hunt cannot read it (HUNT-D37).
+#: The sentence a Demo simulator carries when a hunt cannot read it (HUNT-D37); since the review of
+#: the Round 20 integration (DEMO-3, DOC-10) the simulators' own sentence, never the one that names
+#: push sources as read (the simulators are push sources).
 NOT_HUNTED = ("Not hunted: Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry), "
-              "Network & Linux (RFC 5424 Syslog) and 1 other source. Hunting reads Elasticsearch sources and push "
-              "sources only in this version.")
+              "Network & Linux (RFC 5424 Syslog) and 1 other source. Demo simulators are not hunted; in the Demo, "
+              "hunting reads the Elasticsearch (ECS logs) source.")
 
 
 @pytest_asyncio.fixture
@@ -123,6 +125,7 @@ async def test_password_spraying_is_validated_with_its_source_and_query_blocks(d
     assert re.search(r"- Context `then_success`: \*\*(at least )?[\d,]+ candidates?\*\*", answer)
     assert "This hunt read event logs only." in answer
     assert "It read 1 of 6 sources." in answer and NOT_HUNTED in answer
+    assert "push sources only" not in answer
     # HUNT-07: the outcome first, as the assistant's reading, then the tables and queries.
     assert _blocks(first) == [("callout", None), ("table", "Finding: spray"), ("table", "Context: then_success"),
                               ("query", "Query: spray"), ("query", "ES|QL")]

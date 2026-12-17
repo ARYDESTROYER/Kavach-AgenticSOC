@@ -6,9 +6,9 @@ Hunting reads two kinds of source (HUNT-D37):
   included) natively, through the real ``ElasticConnector`` on its read-only client (#1);
 * a push source from its in-memory ring (its newest 500 events), matched in Python.
 
-OpenSearch and Wazuh sources (subclasses of the Elasticsearch connector) and the Demo
-simulators are not read: "Hunting reads Elasticsearch sources and push sources only in this
-version." The chat hunt tools read any record kind and say which (HUNT-D3); the daily
+OpenSearch and Wazuh sources (subclasses of the Elasticsearch connector) are not read:
+"Hunting reads Elasticsearch sources and push sources only in this version." Nor are the Demo
+simulators, which say so in their own words (:data:`DEMO_SIMULATOR_CHAT`). The chat hunt tools read any record kind and say which (HUNT-D3); the daily
 review reads declared event records only, leaves out ``event.kind`` alert and signal
 documents inside an events index, and never falls back to undeclared records.
 
@@ -35,6 +35,10 @@ from .record_kind import KindIndices, push_source_kind, record_kind_of
 # Sentences (code-built; the hunt tools' ``not_searchable`` reasons, the review's skips)
 # --------------------------------------------------------------------------- #
 NOT_ELASTICSEARCH_CHAT = "Hunting reads Elasticsearch sources and push sources only in this version."
+#: A Demo simulator (review of the Round 20 integration, DEMO-3, DOC-10): its own sentence, never
+#: the one above, which names push sources as read while the simulators are push sources.
+DEMO_SIMULATOR_CHAT = ("Demo simulators are not hunted; in the Demo, hunting reads the Elasticsearch (ECS logs) "
+                       "source.")
 NOT_ELASTICSEARCH_REVIEW = ("Not reviewed: the daily event review reads Elasticsearch sources and push "
                             "sources only in this version.")
 NO_EVENT_FEED_REVIEW = ("Not reviewed: this source does not say which feeds hold event logs. Declare an "
@@ -397,7 +401,7 @@ async def chat_sources(ctx: Any, source_id: str | None, all_sources: bool | None
             continue
         if target.simulated:
             src = HuntSource(target.source_id, target.source_name, "none")
-            src.mark("not_searchable", NOT_ELASTICSEARCH_CHAT, "not_elasticsearch")
+            src.mark("not_searchable", DEMO_SIMULATOR_CHAT, "demo_simulator")
             out.sources.append(src)
             continue
         resolved = await resolve_source(ctx, target.source_id) if ctx.source_resolver is not None else None
@@ -498,7 +502,8 @@ async def review_sources(
 
 __all__ = [
     "ALERTS_ONLY_REVIEW", "ALERT_KIND_EXCLUSION", "ChatSources", "EVENT_ONLY_SENTENCE", "FALLBACK_SENTENCE",
-    "FIELD_ABSENT", "HuntSource", "INDICES_UNLISTED_REVIEW", "NOT_BROWSABLE", "NOT_ELASTICSEARCH_CHAT",
+    "DEMO_SIMULATOR_CHAT", "FIELD_ABSENT", "HuntSource", "INDICES_UNLISTED_REVIEW", "NOT_BROWSABLE",
+    "NOT_ELASTICSEARCH_CHAT",
     "NOT_ELASTICSEARCH_REVIEW", "NO_EVENT_FEED_REVIEW", "NO_EVENT_SOURCE_GAP", "PUSH_GUIDE_PATH", "READINESS_NO_EVENT_FEED",
     "READINESS_NOT_ELASTICSEARCH", "READINESS_PUSH", "READINESS_SENTENCES", "RING_EMPTY_WINDOW_SENTENCE",
     "RING_FIELD_SENTENCE", "RING_KEEPS", "SKIP_REASONS", "readiness_sentence",

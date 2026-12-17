@@ -19,6 +19,7 @@ from app.config import Secrets
 from app.constants import CaseStatus, DecisionBy, EntityType
 from app.engine import demo_generator as gen
 from app.engine.analyst_outcomes import CLASSIFIED_DISPOSITION_KEY, analyst_confirmed_outcome
+from app.engine.events_routing import is_event_activity
 from app.engine.priority import band_of_case, derive_triage, severity_band_from_events
 from app.engine.risk import compute_risk
 from app.es.fake import InMemoryESClient
@@ -224,9 +225,11 @@ def test_b62_every_seeded_risk_reproduces_from_its_inputs(demo: TestClient) -> N
         inputs = b.inputs
         assert inputs is not None, case.case_id
         assert inputs.event_count == count and inputs.rule_type_count == len(rules), case.case_id
-        if case.origin_role == "event":
+        if is_event_activity(case):
             # Round 19 (EVR, SPEC 6): an Event activity case is a candidate, scored as the
-            # pipeline's candidate path scores one, with no reputation lookup.
+            # pipeline's candidate path scores one, with no reputation lookup. Review of the
+            # Round 20 integration (BS-2): seeded history cases opened from event logs carry the
+            # ``event`` origin too, so the test asks the Event activity read, not the origin.
             assert inputs.reputation_source == "not_looked_up", case.case_id
         elif case.entity.type != EntityType.IP:
             assert inputs.reputation_source == "not_ip_entity", case.case_id
@@ -239,7 +242,7 @@ def test_b62_every_seeded_risk_reproduces_from_its_inputs(demo: TestClient) -> N
         )
         again = compute_risk(cluster, scoring, inputs.reputation_input)
         assert again.model_dump(exclude={"inputs"}) == b.model_dump(exclude={"inputs"}), case.case_id
-        if case.origin_role == "event":
+        if is_event_activity(case):
             # Round 19 (EVR, SPEC 6): no signal sent an Event activity case to an
             # investigation, so nothing decided it: open, no verdict, no decision entry.
             assert case.status == CaseStatus.OPEN and case.verdict is None, case.case_id

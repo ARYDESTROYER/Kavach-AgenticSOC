@@ -783,19 +783,22 @@ def event_row(event: Any, source_name: str, *, match: EntityMatch | None = None,
     entity's "matched as" labels and counterpart, and the private event reference the
     analyst's "View event" opens."""
     doc = getattr(event, "source", None)
+    # Review of the Round 20 integration (DEMO-9): a rule that is the event's own module names
+    # no detection rule; its rule name does, as the Logs explorer shows it.
+    rule = event.rule_name if module_rule(event) else event.rule
     row: dict[str, Any] = {
         "ts": millis_to_iso(getattr(event, "timestamp_millis", 0)),
         "source": text(source_name, 120),
         "ip": text(event.ip, 128) or None if event.ip else None,
         "user": text(event.user, 160) or None if event.user else None,
         "host": text(event.host, 160) or None if event.host else None,
-        "rule": text(event.rule, 160) or None if event.rule else None,
+        "rule": text(rule, 160) or None if rule else None,
         "rule_name": text(event.rule_name, 200) or None if event.rule_name else None,
         "severity": finite(event.severity),
         "action": _action_of(doc),
         # Round 20 (LOGS SPEC 4.8): the record's kind (code-built, trusted).
         "record_kind": record_kind_of(event, simulated=simulated),
-        "_rule_raw": _raw_identity(event.rule),
+        "_rule_raw": _raw_identity(rule),
         "_rule_name_raw": _raw_identity(event.rule_name),
         "_ext": _extended_values(doc, overlay),
     }
@@ -998,6 +1001,38 @@ def compiles_rule_identity(conn: Any) -> bool:
     bundled Elastic-family connectors do; any other connector reads ``StructuredQuery.rule``
     its own way (the Demo adapters already match a rule on its rule and rule name)."""
     return callable(getattr(conn, "carve_outs_native", None))
+
+
+#: The rule field a source reads when its mapping names none (``Preferences.rule_field``): its
+#: value names the module that logged an event, not a detection rule (``log_explore``).
+MODULE_RULE_FIELD = "event.module"
+
+
+def module_rule_alias(conn: Any, prefs: Any, record_kind: str | None) -> str | None:
+    """Review of the Round 20 integration (DEMO-9): ``rule_name`` when an alert count on a native
+    source whose rule field is the default ``event.module`` (a module, not a detection rule) can
+    count by the source's separate rule name field instead, as the Logs explorer names an alert's
+    rule (``log_explore.compact_row``). ``None`` otherwise: other kinds keep the rule field."""
+    if record_kind != "alert" or not compiles_rule_identity(conn):
+        return None
+    effective = _effective(conn, prefs)
+    rule_field = getattr(effective, "rule_field", None)
+    name_field = getattr(effective, "rule_name_field", None)
+    if rule_field == MODULE_RULE_FIELD and isinstance(name_field, str) and name_field and name_field != rule_field:
+        return "rule_name"
+    return None
+
+
+def module_rule(event: Any) -> bool:
+    """Whether ``event``'s rule is its own ``event.module`` value (a module, never a detection
+    rule) while it carries a rule name (review of the Round 20 integration, DEMO-9)."""
+    rule, name = getattr(event, "rule", None), getattr(event, "rule_name", None)
+    if rule in (None, "") or name in (None, ""):
+        return False
+    doc = getattr(event, "source", None)
+    module = dotted_get(doc, MODULE_RULE_FIELD) if isinstance(doc, dict) else None
+    values = module if isinstance(module, list) else [module]
+    return str(rule) in {str(v) for v in values if v not in (None, "")}
 
 
 #: Round 20 (HUNT-D27): the ``where`` condition of the running call, compiled for its one source
@@ -2500,6 +2535,7 @@ def _fold_rows(rows: list[dict[str, Any]], scale_max: float, source: str, width:
 
 async def _fold_composite(
     conn: Any, prefs: Any, query: StructuredQuery, scale_max: float, source: str, width: tuple[str, int] | None,
+    *, rule_alias: str | None = None,
 ) -> _SeverityFold | None:
     """An EXACT fold through the connector's composite aggregation (severity then rule,
     every combination paged), and the trend through a second one (severity per time
@@ -2510,7 +2546,7 @@ async def _fold_composite(
     if not callable(composite):
         return None
     try:
-        result = await composite(prefs, query, ["severity", "rule"])
+        result = await composite(prefs, query, ["severity", rule_alias or "rule"])
     except Exception as exc:  # noqa: BLE001 -- the stated sample stands in
         logger.info("severity composite on %s failed: %s", source, exc)
         return None
@@ -2564,6 +2600,29 @@ async def _composite_trend(
 
 
 async def call_aggregate(
+    conn: Any, prefs: Any, query: StructuredQuery, group_by: list[str], interval: str | None, top_n: int,
+    tz: str, *, record_kind_indices: Any = None, rule_alias: str | None = None,
+) -> tuple[Any, bool]:
+    """:func:`_call_aggregate`, with ``rule_alias`` (:func:`module_rule_alias`) counting the
+    ``rule`` group by that field and reporting it under ``rule`` again."""
+    if not rule_alias or "rule" not in group_by or rule_alias in group_by:
+        return await _call_aggregate(conn, prefs, query, group_by, interval, top_n, tz,
+                                     record_kind_indices=record_kind_indices)
+    aliased = [rule_alias if g == "rule" else g for g in group_by]
+    agg, bucketed = await _call_aggregate(conn, prefs, query, aliased, interval, top_n, tz,
+                                          record_kind_indices=record_kind_indices)
+    if agg is not None:
+        for name in ("groups", "other", "distinct", "unavailable"):
+            values = getattr(agg, name, None)
+            if isinstance(values, dict) and rule_alias in values:
+                values["rule"] = values.pop(rule_alias)
+        overlapping = getattr(agg, "overlapping", None)
+        if isinstance(overlapping, list):
+            agg.overlapping = ["rule" if g == rule_alias else g for g in overlapping]
+    return agg, bucketed
+
+
+async def _call_aggregate(
     conn: Any, prefs: Any, query: StructuredQuery, group_by: list[str], interval: str | None, top_n: int,
     tz: str, *, record_kind_indices: Any = None,
 ) -> tuple[Any, bool]:
@@ -2883,9 +2942,10 @@ class LogStatsTool(ChatTool):
             query = _structured_query(args, window, size=0, conn=conn, match=match,
                                       timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
             try:
+                alias = module_rule_alias(conn, ctx.prefs, args.record_kind)
                 agg, bucketed = await call_aggregate(
                     conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
-                    record_kind_indices=await kinds_for_group(ctx, conn, group_by, window),
+                    record_kind_indices=await kinds_for_group(ctx, conn, group_by, window), rule_alias=alias,
                 )
             except (SourceBusy, AuditWriteFailed):
                 raise
@@ -2898,7 +2958,8 @@ class LogStatsTool(ChatTool):
                 stats.scale_max = scale_max
                 stats.entity_native = match is not None
                 if severity:
-                    stats.severity = await _fold_composite(conn, ctx.prefs, query, scale_max, name, width)
+                    stats.severity = await _fold_composite(conn, ctx.prefs, query, scale_max, name, width,
+                                                           rule_alias=alias)
                     if stats.severity is None:
                         stats.severity = await self._sampled_fold(ctx, conn, name, args, window, scale_max, width,
                                                                   match=match)
@@ -2965,12 +3026,15 @@ class LogStatsTool(ChatTool):
                             index_any = await kind_index_any(ctx, conn, args, window)
                             query = _structured_query(args, window, size=0, conn=conn, match=match,
                                                       timeout_ms=aggregate_timeout_ms(ctx), index_any=index_any)
+                            alias = module_rule_alias(conn, ctx.prefs, args.record_kind)
                             agg, bucketed = await call_aggregate(
                                 conn, ctx.prefs, query, group_by, interval, args.top_n, window.tz,
                                 record_kind_indices=await kinds_for_group(ctx, conn, group_by, window),
+                                rule_alias=alias,
                             )
                             if agg is not None and severity:
-                                fold = await _fold_composite(conn, ctx.prefs, query, scale, target.source_name, width)
+                                fold = await _fold_composite(conn, ctx.prefs, query, scale, target.source_name, width,
+                                                             rule_alias=alias)
                                 if fold is None:
                                     fold = await self._sampled_fold(ctx, conn, target.source_name, args, window,
                                                                     scale, width, match=match)

@@ -164,17 +164,19 @@ the expected result and the false lead to avoid.
 ## The daily event review in chat
 
 Ask "walk me through this morning's daily event review" and the assistant reads the newest
-report with `hunt_reports`: the window, the leads and how many are new, data problems, each
-method's outcome, and a link to the report on the Hunts page. When a scheduled review
-finished in the last 36 hours with a lead, the start screen offers it as a suggestion ("Walk
-me through this morning's daily event review: 4 leads, 2 new."). Lead values are read as
+report with `hunt_reports`: the window it read, the leads and how many are new, data
+problems, and each method's outcome, in the words the Hunts page uses (**Random review**,
+**First-seen pairs**, an **Address** lead), with a link to the Hunts page; the report's
+table opens that report there. When a scheduled review finished in the last 36 hours with a
+lead, the start screen offers it as a suggestion ("Walk me through this morning's daily
+event review: 4 leads, 2 new.", or "1 lead, 1 new." for a single lead). Lead values are read as
 untrusted data, and an AI note is never passed to chat. See
 [Daily event review](daily-event-review.md).
 
 ## Demo Mode
 
 In Demo Mode the hunt tools read the Demo's **Elasticsearch (ECS logs)** source (about 5,000
-event documents over 14 days); the other Demo sources answer that hunting does not read
-them. The assistant answers every step of the six promptbooks (the hunt, a follow-up on what
+event documents over 14 days); the other Demo sources answer "Demo simulators are not
+hunted; in the Demo, hunting reads the Elasticsearch (ECS logs) source." The assistant answers every step of the six promptbooks (the hunt, a follow-up on what
 it found, and a hunt report in the sections the step lists) and "walk me through this
 morning's review" at no cost.

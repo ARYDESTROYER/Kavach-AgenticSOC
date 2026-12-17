@@ -999,14 +999,16 @@ category of the prompt library holds six hunt promptbooks. See
 ### Severity breakdowns
 
 In **Triage → Workspace → Chat**, a question such as "Show alerts by severity for the
-last 3 days" answers with a severity breakdown: a table of the five named levels in a
-fixed order (Critical, High, Medium, Low, Info), zeros included.
+last 3 days" answers with a severity breakdown, titled **Alerts by severity** because the
+question counts alerts only: a table of the five named levels in a fixed order (Critical,
+High, Medium, Low, Info), zeros included. A question that names no kind, such as "Show
+log records by severity", counts every kind under **Records by severity**.
 
 | Column | What it shows |
 |---|---|
 | Severity | The level, with the raw source values it holds, such as "High (73, 8)"; its help tip names each source's scale ("73 on a 0 to 100 scale and 8 on a 0 to 10 scale") |
-| Events (or Cases) | How many fell in the level |
-| Share | Its share of the events counted, to one decimal, such as "0.0%" |
+| Records, or Alerts or Events when the question filters by kind, or Cases | How many fell in the level |
+| Share | Its share of the records counted, to one decimal, such as "0.0%" |
 | Trend | A small line over the window; dots when there are fewer than five points |
 | Top rules | Up to three rule names with their counts, each opening the rule sheet, then "+7 more rules" |
 
@@ -1644,10 +1646,10 @@ Client), and an answer in a DNS lookup (Related only); its records are alerts an
 logs, so the answer counts **12 records** and shows **Records by kind** (Alert 9, Event 3).
 "Everything about" a value named
 with its kind ("everything about host dc01") or an IP address keeps the in-depth look
-described above. Hunts read the same Elasticsearch source (the simulators answer that hunting
-does not read them): "Run the hunt hunt-auth-spray over the last 7 days" finds the Demo's
-spray, and "Walk me through this morning's daily event review" reads the Demo's seven review
-reports. When cases, rules or periods tie
+described above. Hunts read the same Elasticsearch source (the simulators answer "Demo simulators are not
+hunted; in the Demo, hunting reads the Elasticsearch (ECS logs) source."): "Run the hunt
+hunt-auth-spray over the last 7 days" finds the Demo's spray, and "Walk me through this
+morning's daily event review" reads the newest of the Demo's seven review reports. When cases, rules or periods tie
 for the highest risk, the most or the oldest, as the answer writes the figure, the
 answer says so and names each of them rather than presenting one as the only one. A
 demo conversation's name carries one

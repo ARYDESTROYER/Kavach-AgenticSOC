@@ -133,6 +133,17 @@ list shows only the Demo sources until Demo Mode is turned off.
 
 ### Sections new or moved in this release
 
+- **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a
+  link to the runbook library, attaching the matching runbook to a case and the
+  **Generic incident** fallback (a checklist for people, never given to the agent as
+  guidance), guiding the agent with the runbook that specifically matches a case, using
+  Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and
+  **Draft note** on Check steps, each one model call in the cost ledger), and the
+  publishing rules (the publisher must differ from the author, step approvals, and the
+  review interval for new runbooks, from 30 to 730 days). Only Published runbook text is
+  trusted, and a runbook never closes or escalates a case, although guidance can change
+  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows
+  whether Published runbooks are in retrieval and links here. See [Runbooks](../intelligence/runbooks.md).
 - **Organization → Health** comes first in its group. It is a live reading of the
   deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a
   state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);
@@ -150,17 +161,6 @@ list shows only the Demo sources until Demo Mode is turned off.
   the other notices. Without settings management the section is read-only. The usage ledger
   records the tier each call actually used, and neither path changes a verdict or a case
   decision.
-- **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a
-  link to the runbook library, attaching the matching runbook to a case and the
-  **Generic incident** fallback (a checklist for people, never given to the agent as
-  guidance), guiding the agent with the runbook that specifically matches a case, using
-  Published runbooks in retrieval, the two AI help offers (**Suggest a runbook** and
-  **Draft note** on Check steps, each one model call in the cost ledger), and the
-  publishing rules (the publisher must differ from the author, step approvals, and the
-  review interval for new runbooks, from 30 to 730 days). Only Published runbook text is
-  trusted, and a runbook never closes or escalates a case, although guidance can change
-  the verdict the agent returns. **Knowledge & threat context → Retrieval** shows
-  whether Published runbooks are in retrieval and links here. See [Runbooks](../intelligence/runbooks.md).
 - **General → Data scope** starts with **Connected sources**, one row that shows how
   many sources are enabled ("5 of 5 enabled") and opens the Sources page.
 - **Account → Security & two-factor** is one row, **Two-factor authentication**, with

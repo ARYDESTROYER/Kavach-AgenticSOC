@@ -280,8 +280,9 @@ def test_product_reference_is_parsed_into_sections_targets_and_facts() -> None:
     ("Any brute force on our VPN?", [("log_stats", {"group_by": ["ip"], "contains": "fail", "top_n": 10}),
                                      ("search_cases", {"text": "brute", "sort_field": "created_at", "limit": 10})]),
     ("How are we doing?", [("soc_metrics", {"kind": "posture"}), ("soc_metrics", {"kind": "trends"})]),
+    # Review of the Round 20 integration (BS-1, CX-2): a question about alerts counts alerts only.
     ("Which hosts have the most alerts?", [("log_stats", {"group_by": ["host"], "top_n": 10,
-                                                          "time_from": "now-7d"})]),
+                                                          "time_from": "now-7d", "record_kind": "alert"})]),
     # Round 12 (SPEC D7): "today" is the calendar day in the operator timezone.
     ("Summarise today's true positives", [
         ("search_cases", {"verdict": "TRUE_POSITIVE", "limit": 10, "window": "today"}),

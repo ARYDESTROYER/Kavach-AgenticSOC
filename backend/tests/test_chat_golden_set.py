@@ -311,8 +311,9 @@ COMPARISONS = [
       params=(P("case_stats", window="this_month", compare="previous_period"),)),
     G("Compare AI spend this month with last month", tools=("cost_usage",),
       params=(P("cost_usage", window="this_month", compare="previous_period"),)),
+    # Review of the Round 20 integration (BS-1, CX-2, DEMO-2): a question about alerts counts alerts.
     G("How many alerts did we get this week compared to last week?", tools=("log_stats",),
-      params=(P("log_stats", window="this_week", compare="previous_period"),)),
+      params=(P("log_stats", window="this_week", compare="previous_period", record_kind="alert"),)),
     G("Year over year cases", tools=("case_stats", "soc_metrics"),
       params=(P("case_stats", window="this_year", compare="same_period_last_year"),)),
 ]
@@ -352,7 +353,7 @@ LOGS = [
     G("Top rules in the last 90 days", tools=("log_stats",),
       params=(P("log_stats", group_by="rule", time_from="now-90d"),)),
     G("Which hosts generated the most alerts this week?", tools=("log_stats",),
-      params=(P("log_stats", group_by="host", window="this_week"),)),
+      params=(P("log_stats", group_by="host", window="this_week", record_kind="alert"),)),
     G("Show failed logins by source IP in the last 24 hours", tools=("log_stats", "search_cases"),
       params=(P("log_stats", group_by="ip", contains="fail", time_from="now-24h"),),
       # Round 20 (CHATUI review X6): alerts and event logs counted together are records.
@@ -371,9 +372,33 @@ LOGS = [
     # rule sheet, severities are named levels with the rules behind each, never raw numbers.
     G("What are the top detection rules this week?", tools=("log_stats",),
       params=(P("log_stats", group_by="rule", window="this_week"),)),
+    # Review of the Round 20 integration (CX-2): the Help Center's own example counts alerts only,
+    # and its table is titled for them.
     G("Show alerts by severity for the last 3 days", tools=("log_stats",),
-      params=(P("log_stats", group_by="severity", time_from="now-3d"),),
-      contains=("by severity, **",), absent=("`30.0`", "`10.0`")),
+      params=(P("log_stats", group_by="severity", time_from="now-3d", record_kind="alert"),),
+      contains=("by severity, **", r"re:\A\*\*[\d,]+ alerts?\*\* in the last 3 days"),
+      absent=("`30.0`", "`10.0`", "record kind")),
+    # Review of the Round 20 integration (BS-1, DEMO-2): counts by kind and of event logs, an alert
+    # count about one user or host (the same count as for an address), alerts for a host (the logs,
+    # never a case search), and cases by where they were opened from.
+    G("How many event logs came in today?", tools=("log_stats",),
+      params=(P("log_stats", window="today", record_kind="event"),), absent=("record kind",)),
+    G("Count log records by record kind over the last 7 days", tools=("log_stats",),
+      params=(P("log_stats", group_by="record_kind", time_from="now-7d", record_kind=None),),
+      contains=("; by kind, ",)),
+    G("How many alerts did user pnair trigger in the last 7 days?", tools=("log_stats",),
+      params=(P("log_stats", user="pnair", record_kind="alert", time_from="now-7d"),),
+      forbid=(P("log_stats", group_by="severity"),)),
+    G("How many alerts did host jumpbox01 trigger in the last 7 days?", tools=("log_stats",),
+      params=(P("log_stats", host="jumpbox01", record_kind="alert", time_from="now-7d"),)),
+    G("Show alerts for host jumpbox01 in the last 7 days", tools=("search_logs",),
+      params=(P("search_logs", host="jumpbox01", record_kind="alert", time_from="now-7d"),),
+      forbid=(P("search_cases"),)),
+    G("How many cases were opened from event logs?", tools=("search_cases",),
+      params=(P("search_cases", origin="event"),), contains=(" opened from event logs",)),
+    G("How many open cases were opened from alerts and how many from event logs?", tools=("case_stats",),
+      params=(P("case_stats", group_by="origin_role", status_group="active"),),
+      contains=("By where they were opened from: ",)),
     # The operator's open question, verbatim: the detection rules that fired (a table
     # whose rows open each rule) and the events over time, never a case list.
     G("Any suspicious activity in last 3 days ?", tools=("log_stats",), max_lookups=1,
@@ -709,9 +734,11 @@ REGRESSIONS = [
       params=(P("soc_metrics", kind="posture", window="2026-09", compare="2026-08"),),
       contains=("**Sep 2026 compared with Aug 2026**",)),
     # Alerts are log events, never cases.
-    G("How many alerts did we get today?", tools=("log_stats",), params=(P("log_stats", window="today"),),
+    G("How many alerts did we get today?", tools=("log_stats",),
+      params=(P("log_stats", window="today", record_kind="alert"),),
       forbid=(P("search_cases"), P("case_stats"))),
-    G("How many alerts did we get yesterday?", tools=("log_stats",), params=(P("log_stats", window="yesterday"),),
+    G("How many alerts did we get yesterday?", tools=("log_stats",),
+      params=(P("log_stats", window="yesterday", record_kind="alert"),),
       forbid=(P("search_cases"), P("case_stats"))),
     # Briefs without an id, and report titles that name the subject and period.
     G("Write me an investigation brief for the newest escalated case", tools=("search_cases", "get_case"),
@@ -2487,6 +2514,8 @@ def _starter_slots(client: TestClient) -> dict[str, dict[str, Any]]:
         "report": {}, "explain_metric": {}, "learn_app": {}, "connect_source": {},
         # Round 20 (HUNT-D14): the Demo's newest seeded morning review, read from its store.
         "daily_review": _daily_review_slots(client),
+        # Review of the Round 20 integration (DOC-5): the one-lead wording.
+        "daily_review_one": {"k": 1},
     }
 
 
@@ -2589,8 +2618,8 @@ def test_every_send_template_is_covered() -> None:
                "triage", "posture", "report", "explain_metric", "learn_app", "connect_source",
                # Polish round PB5: the wordings without a reference the length rule uses.
                "noisy_rule_unnamed", "silent_source_unnamed",
-               # Round 20 (HUNT-D14): the morning's daily event review.
-               "daily_review"}
+               # Round 20 (HUNT-D14): the morning's daily event review (and its one-lead wording).
+               "daily_review", "daily_review_one"}
     assert set(_SEND_TEMPLATES) == covered, set(_SEND_TEMPLATES) ^ covered
 
 
