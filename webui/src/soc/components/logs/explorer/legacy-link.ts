@@ -2,7 +2,8 @@
  * Round 19 (EVT SPEC 5.10): the Round 14 and Round 18 Logs links, read once and rewritten
  * into the explorer's query. A link may carry `logQuery`, `from`, `to`, `sourceId`, `rule`,
  * `severity`, `severity_gte` and the entity filter (`logEntity`, `logEntityKind`,
- * `logEntityRole`); `parseLogsDeepLink` validates it AGAIN (the router already did, but the
+ * `logEntityRole`) and, since the review of the Round 20 integration, the alerts role
+ * (`logRole`); `parseLogsDeepLink` validates it AGAIN (the router already did, but the
  * page is reachable through a typed-in hash) and ignores the whole link when any part is
  * malformed. A window longer than the 90 days Logs reads keeps every filter and reads the
  * last 90 days of it (`requestedFrom` keeps the asked start for the notice).
@@ -10,8 +11,9 @@
  * `legacyQuery` turns a valid link into explorer query text through `@/lib/query-text`,
  * the one value-to-text serialiser (#9): `sourceId` to `@source:"id"`, `rule` to
  * `@rule:"v"`, `severity` to `@level:"high"`, `severity_gte` to `@level>=high`, the entity
- * to `@ip:"v"` (`@ip.source:"v"` with a role), `logQuery` to a quoted phrase, joined with
- * AND. A value the serialiser refuses is dropped and the page says so.
+ * to `@ip:"v"` (`@ip.source:"v"` with a role), `logRole` to `@role:"alerts"`, `logQuery` to a
+ * quoted phrase, joined with AND. A value the serialiser refuses is dropped and the page
+ * says so.
  */
 import type { NavOpts } from '@/lib/types';
 import { andText, conditionText, phraseText } from '@/lib/query-text';
@@ -50,6 +52,11 @@ export interface LogsDeepLink {
    */
   entity?: LogEntityFilter;
   /**
+   * Review of the Round 20 integration (NP-4): the alerts role (`@role:alerts`), the record
+   * kind an alerts breakdown counted. Present only when set.
+   */
+  role?: 'alerts';
+  /**
    * The link asked for a window longer than Logs reads: `from` is the start of its last
    * 90 days and `requestedFrom` the start it asked for (kept in the hash when a chip is
    * removed, so the view and its notice stay the same). Present only when narrowed.
@@ -87,9 +94,9 @@ const isLevel = (value: unknown): value is LogSeverityLevel => typeof value === 
 export function parseLogsDeepLink(opts: NavOpts | null | undefined, now: number = Date.now()): LogsDeepLink | null {
   if (!opts) return null;
   const { logQuery, from, to, sourceId, rule, severity, severity_gte: severityGte } = opts;
-  const { logEntity, logEntityKind, logEntityRole } = opts;
+  const { logEntity, logEntityKind, logEntityRole, logRole } = opts;
   if (
-    [logQuery, from, to, sourceId, rule, severity, severityGte, logEntity, logEntityKind, logEntityRole].every(
+    [logQuery, from, to, sourceId, rule, severity, severityGte, logEntity, logEntityKind, logEntityRole, logRole].every(
       (value) => value === undefined,
     )
   ) {
@@ -104,6 +111,8 @@ export function parseLogsDeepLink(opts: NavOpts | null | undefined, now: number 
     return null;
   }
   if (logQuery !== undefined && (typeof logQuery !== 'string' || !QUERY_RE.test(logQuery) || !logQuery.trim())) return null;
+  // Review of the Round 20 integration (NP-4): only `alerts` names a record kind exactly.
+  if (logRole !== undefined && logRole !== 'alerts') return null;
   if (from !== undefined && (typeof from !== 'string' || !TIME_RE.test(from))) return null;
   if (to !== undefined && (typeof to !== 'string' || !TIME_RE.test(to))) return null;
   if (sourceId !== undefined && (typeof sourceId !== 'string' || !SOURCE_ID_RE.test(sourceId))) return null;
@@ -132,6 +141,7 @@ export function parseLogsDeepLink(opts: NavOpts | null | undefined, now: number 
     ...(rule !== undefined ? { rule } : {}),
     ...(isLevel(severity) ? { severity } : {}),
     ...(isLevel(severityGte) ? { severityGte } : {}),
+    ...(logRole === 'alerts' ? { role: 'alerts' as const } : {}),
     ...(logEntity !== undefined && logEntityKind !== undefined
       ? {
           entity: {
@@ -159,6 +169,7 @@ export function logsLinkOpts(link: LogsDeepLink): NavOpts {
     ...(link.rule !== undefined ? { rule: link.rule } : {}),
     ...(link.severity ? { severity: link.severity } : {}),
     ...(link.severityGte ? { severity_gte: link.severityGte } : {}),
+    ...(link.role ? { logRole: link.role } : {}),
     ...(link.entity
       ? {
           logEntity: link.entity.value,
@@ -179,6 +190,7 @@ export const LEGACY_LOG_KEYS = [
   'logEntity',
   'logEntityKind',
   'logEntityRole',
+  'logRole',
 ] as const;
 
 /** Whether the opts carry any legacy Logs key. */
@@ -202,6 +214,7 @@ export function legacyQuery(link: LogsDeepLink): { q: string; dropped: boolean }
     const role = link.entity.role && DIRECTED.has(link.entity.kind) ? `.${link.entity.role}` : '';
     push(conditionText(`@${link.entity.kind}${role}`, link.entity.value));
   }
+  if (link.role) push(conditionText('@role', link.role));
   if (link.rule !== undefined) push(conditionText('@rule', link.rule));
   if (link.severity) push(conditionText('@level', link.severity));
   // A validated level word, never source data: the comparator form is written directly.

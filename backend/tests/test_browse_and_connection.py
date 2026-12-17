@@ -167,7 +167,9 @@ def test_log_row_projection_shape_and_raw():
     row = _log_row(ev)
     # Round 19 (EVT SPEC 4.3, re-pinned): every row also carries its feed's role and id.
     # Round 20 (LOGS SPEC 4.3, re-pinned): and its record kind.
-    assert set(row.keys()) == {"id", "ts", "source_ip", "user", "host", "rule",
+    # Review of the Round 20 integration (NP-2, re-pinned): and the event's rule name, which chat
+    # names where the rule is the event's own module; ``rule`` keeps the identity.
+    assert set(row.keys()) == {"id", "ts", "source_ip", "user", "host", "rule", "rule_name",
                                "severity", "message", "role", "feed_id", "record_kind", "_raw"}
     assert row["role"] == "events" and row["feed_id"] == "" and row["record_kind"] == "undeclared"
     # _raw is the full source doc (log data), source_ip reflects the mapped field.

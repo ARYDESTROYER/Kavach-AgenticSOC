@@ -1563,9 +1563,11 @@ _LOG_SEARCH_RE = re.compile(
     r"(?:\s+(?:in|through|at|into|across))?\s+(?:the\s+|our\s+|all\s+(?:the\s+)?)?(?:raw\s+)?"
     # Round 20 (LOGS SPEC 5.12): "show me the event logs for host web-01", "the alert logs for ...";
     # since the integration review (DEMO-2) "show alerts for host jumpbox01" too, and "from" a window.
-    r"(?:(?:(?:event|alert)\s+)?"
+    # The noun and the connector are named: an indicator after "alerts" or "detections", and
+    # anything but a window after "from", is left to the other rules (:func:`_log_search`).
+    r"(?P<noun>(?:(?:event|alert)\s+)?"
     rf"{_LOG_NOUN}|alerts|detections)\s+"
-    r"(?:for|from|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
+    r"(?P<conn>for|from|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
     r"that match|which match|with|about|including|that include)\s+(?P<term>.+?)\s*$",
     re.IGNORECASE)
 _LOG_SEARCH_FOR_RE = re.compile(
@@ -1581,10 +1583,13 @@ _LOG_COUNT_RE = re.compile(
     re.IGNORECASE)
 # The words of a log search that are not part of the searched value. The window
 # pattern stops before a trailing "by <field>" so "… in the last 7 days by user" keeps
-# its grouping.
+# its grouping. Since the review of the Round 20 integration (NP-1) the preposition before a
+# named day goes with it ("host jumpbox01 from yesterday" searches host jumpbox01, never
+# "host jumpbox01 from"), and "the last hour" with no preposition is a window too.
 _LOG_TERM_WINDOW_RE = re.compile(
-    r"\s+(?:(?:in|over|for|during|from|within)\s+(?:the\s+)?(?:last|past|previous)\b"
-    r"(?:(?!\s+(?:by|per)\s+[a-z]).)*|today|yesterday|this (?:week|month)|overnight)$", re.IGNORECASE)
+    r"\s+(?:(?:(?:in|over|for|during|from|within)\s+(?:the\s+)?|the\s+)(?:last|past|previous)\b"
+    r"(?:(?!\s+(?:by|per)\s+[a-z]).)*|(?:(?:in|over|for|during|from|within|on|since)\s+)?"
+    r"(?:today|yesterday|this (?:week|month)|overnight))$", re.IGNORECASE)
 _LOG_WINDOW_ONLY_RE = re.compile(
     r"^(?:(?:the\s+)?(?:last|past|previous)\b.*|today|yesterday|this (?:week|month)|overnight)$", re.IGNORECASE)
 _LOG_TERM_GROUP_RE = re.compile(r"\s+(?:by|per)\s+((?:source |src )?[a-z]+(?: [a-z]+)?)$", re.IGNORECASE)
@@ -2740,6 +2745,24 @@ def _indicator(question: str, lowered: str) -> tuple[str, str] | None:
     return None
 
 
+def _term_indicator(term: str) -> tuple[str, str] | None:
+    """``(kind, value)`` when a searched value is one indicator and nothing else (an address, a
+    hash, a URL or a domain name), else None (review of the Round 20 integration, NP-1)."""
+    value = term.strip().strip("\"'`\u201c\u201d\u2018\u2019")
+    if _URL_RE.fullmatch(value):
+        return "url", value
+    if _IPV4_RE.fullmatch(value):
+        return "ip", value
+    if _HASH_RE.fullmatch(value):
+        return "hash", value.lower()
+    if _DOMAIN_RE.fullmatch(value):
+        domain = value.lower().rstrip(".")
+        if (domain.rsplit(".", 1)[-1] not in _FILE_SUFFIXES and "_" not in domain
+                and not _CASE_ID_RE.fullmatch(domain) and not re.fullmatch(r"[\d.]+", domain)):
+            return "domain", domain
+    return None
+
+
 def _console_entity_ask(ask: Callable[..., Ask], kind: str, value: str) -> Ask:
     """Round 12 WP-ASK: the plan for an "Ask AI" chip's question about one value — an
     in-depth look at an IP, host or user; a case's investigation; a rule's cases by
@@ -3026,7 +3049,9 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
     """``(intent, filter, group field)`` for explicit log-search phrasing, else None.
 
     ``intent`` is ``logs`` (``search_logs``) or ``log_count`` (``log_stats``, for "how
-    many events mention X"). The filter is the searched value (:func:`_log_term_filter`).
+    many events mention X"), or ``hunt`` with ``((kind, value),)`` for "alerts for
+    <domain>" (the indicator hunt, review of the Round 20 integration NP-1). The filter is
+    the searched value (:func:`_log_term_filter`).
     A window or a "by <field>" grouping the question names is taken off the value (the
     window is read separately). The value ends at a comma, "and" or "then": a clause
     after it may group the count, name a window, add a second field-named value, or ask
@@ -3048,6 +3073,15 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
     template, _headings = _report_request(question.lower())
     if template not in (None, "custom"):
         return None
+    # Review of the Round 20 integration (NP-1): the phrasings the integration review added
+    # ("alerts" or "detections" as the noun, "from" as the connector) never take an indicator
+    # away from the hunt, which searches it in any role over 7 days and keeps the kind the
+    # question names ("Show me alerts for 198.51.100.42", "Show logs from 198.51.100.42").
+    noun = (match.groupdict().get("noun") or "").lower()
+    via_from = (match.groupdict().get("conn") or "").lower() == "from"
+    widened = noun in ("alerts", "detections") or via_from
+    if widened and _indicator(question, question.lower()) is not None:
+        return None
     head, tail = _log_term_split(match.group("term").strip())
     head, group = _log_term_strip(head)
     log_filter: _LogFilter | None
@@ -3056,8 +3090,17 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
         # In the Case Manager chat that question is about the case's own logs.
         log_filter = None if case_scoped else ()
     else:
+        if widened:
+            found = _term_indicator(head)
+            if found is not None:
+                # "Show me alerts for evil-domain.com": the hunt, as for an address.
+                return "hunt", (found,), None
         log_filter = _log_term_filter(head, case_scoped=case_scoped)
     if log_filter is None:
+        return None
+    if via_from and log_filter:
+        # "From" names a window only: "Show alerts from Splunk" names a source, never a value
+        # to search for, and "Show logs from 198.51.100.42" is the hunt (above).
         return None
     rest = _LOG_TAIL_LEAD_RE.sub("", tail.strip(" ,;")).strip(" ,;")
     if rest:
@@ -4114,6 +4157,10 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
                 else _log_search(q, case_scoped=view.case_scoped))
     if searched is not None:
         intent, log_filter, group = searched
+        if intent == "hunt":
+            # Review of the Round 20 integration (NP-1): "Show me alerts for evil-domain.com".
+            kind, value = log_filter[0]
+            return ask("hunt", indicator=(value, kind))
         if any(key == "contains" and _BRUTE_RE.search(value.lower()) for key, value in log_filter):
             return ask("brute")
         # "Search logs for mimikatz by user" asks for a breakdown: a count by that field.
@@ -4647,10 +4694,12 @@ def _kind_arg(ask: Ask) -> dict[str, str]:
 _BY_KIND_RE = re.compile(
     r"\b(?:by|per|across|split by|broken down by) (?:record |log )?kinds?\b|\b(?:record|log) kinds?\b|"
     r"\bkind[- ]wise\b|"
-    r"\balerts? (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?event logs?\b|"
-    r"\bevent logs? (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?alerts?\b|"
-    r"\b(?:how many|number of|count of) alerts? and (?:how many |the number of )?event logs?\b|"
-    r"\b(?:how many|number of|count of) event logs? and (?:how many |the number of )?alerts?\b")
+    # Since the review of the Round 20 integration (NP-6) "events" as well as "event logs": a bare
+    # "events" alone stays every record ("Count events by host"), but naming both asks for the split.
+    r"\balerts? (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?(?:event logs?|events?)\b|"
+    r"\b(?:event logs?|events?) (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?alerts?\b|"
+    r"\b(?:how many|number of|count of) alerts? and (?:how many |the number of )?(?:event logs?|events?)\b|"
+    r"\b(?:how many|number of|count of) (?:event logs?|events?) and (?:how many |the number of )?alerts?\b")
 #: An alert count about one user or host ("how many alerts did user pnair trigger", "number of
 #: alerts on host jumpbox01"): the same alert count as for an address (LOGS1-R9 (2)).
 _ENTITY_COUNT_RE = re.compile(

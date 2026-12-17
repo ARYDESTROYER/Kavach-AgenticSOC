@@ -399,6 +399,24 @@ LOGS = [
     G("How many open cases were opened from alerts and how many from event logs?", tools=("case_stats",),
       params=(P("case_stats", group_by="origin_role", status_group="active"),),
       contains=("By where they were opened from: ",)),
+    # Review of the Round 20 integration (NP-1): those phrasings never take an indicator from the
+    # hunt (its 7-day search in any role keeps the kind asked), "from" before a window names the
+    # window, and a source name after "from" is never searched as text. NP-6: naming alerts and
+    # events together asks for the split by kind.
+    G("Show me alerts for 198.51.100.42", tools=("search_logs",),
+      params=(P("search_logs", entity="198.51.100.42", entity_kind="ip", record_kind="alert",
+                time_from="now-7d", ip=None),),
+      contains=(" alerts** match `198.51.100.42` in the last 7 days",), absent=("No alerts match",)),
+    G("Show logs from 198.51.100.42", tools=("search_logs",),
+      params=(P("search_logs", entity="198.51.100.42", entity_kind="ip", time_from="now-7d", ip=None),),
+      absent=("No log events match",)),
+    G("Show alerts for host jumpbox01 from yesterday", tools=("search_logs",),
+      params=(P("search_logs", host="jumpbox01", window="yesterday", record_kind="alert", contains=None),),
+      absent=("jumpbox01 from",)),
+    G("Show alerts from Splunk", kind="any", forbid=(P("search_logs", contains="Splunk"),)),
+    G("How many alerts versus events this week?", tools=("log_stats",),
+      params=(P("log_stats", group_by="record_kind", window="this_week", record_kind=None),),
+      contains=("; by kind, ",)),
     # The operator's open question, verbatim: the detection rules that fired (a table
     # whose rows open each rule) and the events over time, never a case list.
     G("Any suspicious activity in last 3 days ?", tools=("log_stats",), max_lookups=1,
@@ -1858,6 +1876,9 @@ def test_the_operator_rule_and_severity_answers_open_their_detail(client: TestCl
     assert abs(sum(shares) - 100.0) <= 0.1 * len(shares)
     for level, ref in zip(payload["levels"], table["drill"]):
         assert ref["page"] == "logs" and ref["opts"]["severity"] == level["level"]
+        # Review of the Round 20 integration (NP-4): the question counts alerts, so each level
+        # opens the alerts it counted (``@role:alerts``), never every kind.
+        assert ref["opts"]["logRole"] == "alerts", ref
         for rule in level["rules"]:
             assert rule["drill"]["page"] == "rule" and rule["drill"]["opts"]["rule"] == rule["key"]
     assert "30.0" not in json.dumps(table["rows"])

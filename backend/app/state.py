@@ -4547,14 +4547,15 @@ class AppState:
                 clustered[band] += 1
                 members = case.member_event_keys or case.member_event_ids
                 # Round 19 (EVR): an Event activity case counts every member it attached. Review of
-                # the Round 20 integration (BS-2): the seeded history cases opened from event logs
-                # carry the ``event`` origin but no routing record (the events gate never routed
-                # them), so only a routed event cluster counts in the role split and the Event
-                # activity lane, as the store's own event-deferred read keeps (``stores/base.py``).
-                routed_event = case.origin_role == "event" and case.routing is not None
-                count = int(case.member_count or 0) if routed_event else 0
+                # the Round 20 integration (NP-5): every case opened from event logs counts in the
+                # role split, the seeded history cases (``origin_role`` from their own rows, BS-2)
+                # as well as the Event activity cases, as the pipeline counts every record from a
+                # feed declared as Events. The alert reduction leaves those cases out of its cases
+                # (``noise_counters``), so its records leave their members out too: one population.
+                event_born = case.origin_role == "event"
+                count = int(case.member_count or 0) if event_born else 0
                 case_events[band] += max(1, len(members), count)
-                if routed_event:
+                if event_born:
                     events_ingested[band] += max(1, len(members), count)
                     events_clustered[band] += 1
                     if getattr(case.routing, "gate", None) == "no_signal":

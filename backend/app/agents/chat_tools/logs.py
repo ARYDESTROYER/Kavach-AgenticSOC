@@ -80,7 +80,14 @@ from ...connectors.entity_fields import (
     validate_entity,
 )
 from ...constants import DEFAULT_SEVERITY_SCALE_MAX
-from ...engine.log_rows import FilteredRead, is_simulator, kind_indices_for
+from ...engine.log_rows import (
+    MODULE_RULE_FIELD,
+    FilteredRead,
+    is_module_rule,
+    is_simulator,
+    kind_indices_for,
+    module_rule,
+)
 from ...engine.log_rows import (
     BrowseTarget,
     LogFilter,
@@ -97,6 +104,7 @@ from ...utils import dotted_get
 from .base import Artifact, ChatTool, ChatToolContext, ToolOutcome
 from .common import (
     EMPTY_VALUE_LABEL,
+    LOGS_UNEXPRESSIBLE_FILTERS,
     SEVERITY_LEVELS,
     SeverityLevelCounts,
     ToolInput,
@@ -105,6 +113,7 @@ from .common import (
     coarsen_counts,
     column,
     current_call,
+    entity_log_opts,
     finite,
     fmt_int,
     kpi,
@@ -674,7 +683,7 @@ def _raw_identity(value: Any) -> str | None:
 #: Private row keys: the raw rule identity a grouping and a drill read (the public
 #: ``rule``/``rule_name`` are bounded display copies) and the message free text is
 #: matched on. Never sent to the model or shown (:func:`_public_row`, :func:`_strip_private`).
-_PRIVATE_ROW_KEYS = ("_message", "_rule_raw", "_rule_name_raw", "_event_ref", "_ext", "_matched")
+_PRIVATE_ROW_KEYS = ("_message", "_rule_raw", "_rule_alt_raw", "_rule_name_raw", "_event_ref", "_ext", "_matched")
 
 
 def _strip_private(rows: list[dict[str, Any]]) -> None:
@@ -817,21 +826,31 @@ def event_row(event: Any, source_name: str, *, match: EntityMatch | None = None,
 
 def browse_row(row: dict[str, Any], *, match: EntityMatch | None = None) -> dict[str, Any]:
     """A ``log_rows.log_row`` (+ provenance) as the identity row. ``_raw`` is read for
-    ``event.action`` and the Round 18 table columns only and never copied."""
+    ``event.action`` and the Round 18 table columns only and never copied.
+
+    Review of the Round 20 integration (NP-2): a rule that is the event's own ``event.module``
+    names no detection rule, so the row names the event's rule name instead, as
+    :func:`event_row` and the Logs explorer do; its raw identity (a grouping and a drill read it)
+    is that name, and a rule filter checked here still matches the module (``_rule_alt_raw``)."""
     raw = row.get("_raw")
+    rule = row.get("rule")
+    module = rule if is_module_rule(rule, row.get("rule_name"), raw) else None
+    if module is not None:
+        rule = row.get("rule_name")
     out: dict[str, Any] = {
         "ts": row.get("ts") or None,
         "source": text(row.get("source_name") or row.get("source_id") or "", 120),
         "ip": text(row.get("source_ip"), 128) or None if row.get("source_ip") else None,
         "user": text(row.get("user"), 160) or None if row.get("user") else None,
         "host": text(row.get("host"), 160) or None if row.get("host") else None,
-        "rule": text(row.get("rule"), 160) or None if row.get("rule") else None,
+        "rule": text(rule, 160) or None if rule else None,
         "rule_name": None,
         "severity": finite(row.get("severity")),
         "action": _action_of(raw),
         "record_kind": row.get("record_kind") if row.get("record_kind") in RECORD_KIND_WORDS else "undeclared",
         "_message": str(row.get("message") or "")[:2000],
-        "_rule_raw": _raw_identity(row.get("rule")),
+        "_rule_raw": _raw_identity(rule),
+        "_rule_alt_raw": _raw_identity(module),
         "_rule_name_raw": None,
         "_ext": _extended_values(raw),
     }
@@ -860,8 +879,10 @@ def _matches_buffer(row: dict[str, Any], args: _LogFilters, window: Window, *, r
         return False
     for key in ("ip", "user", "host") if rule_applied else ("ip", "user", "host", "rule"):
         wanted = getattr(args, key)
-        # The rule is compared on the stored value (exact, never the bounded display copy).
-        if wanted is not None and str(raw_value(row, key) or "") != wanted:
+        # The rule is compared on the stored value (exact, never the bounded display copy), the
+        # module a row names by its rule name included (NP-2).
+        if wanted is not None and str(raw_value(row, key) or "") != wanted and not (
+                key == "rule" and row.get("_rule_alt_raw") == wanted):
             return False
     if args.severity_gte is not None and (finite(row.get("severity")) or 0.0) < args.severity_gte:
         return False
@@ -1003,11 +1024,6 @@ def compiles_rule_identity(conn: Any) -> bool:
     return callable(getattr(conn, "carve_outs_native", None))
 
 
-#: The rule field a source reads when its mapping names none (``Preferences.rule_field``): its
-#: value names the module that logged an event, not a detection rule (``log_explore``).
-MODULE_RULE_FIELD = "event.module"
-
-
 def module_rule_alias(conn: Any, prefs: Any, record_kind: str | None) -> str | None:
     """Review of the Round 20 integration (DEMO-9): ``rule_name`` when an alert count on a native
     source whose rule field is the default ``event.module`` (a module, not a detection rule) can
@@ -1021,18 +1037,6 @@ def module_rule_alias(conn: Any, prefs: Any, record_kind: str | None) -> str | N
     if rule_field == MODULE_RULE_FIELD and isinstance(name_field, str) and name_field and name_field != rule_field:
         return "rule_name"
     return None
-
-
-def module_rule(event: Any) -> bool:
-    """Whether ``event``'s rule is its own ``event.module`` value (a module, never a detection
-    rule) while it carries a rule name (review of the Round 20 integration, DEMO-9)."""
-    rule, name = getattr(event, "rule", None), getattr(event, "rule_name", None)
-    if rule in (None, "") or name in (None, ""):
-        return False
-    doc = getattr(event, "source", None)
-    module = dotted_get(doc, MODULE_RULE_FIELD) if isinstance(doc, dict) else None
-    values = module if isinstance(module, list) else [module]
-    return str(rule) in {str(v) for v in values if v not in (None, "")}
 
 
 #: Round 20 (HUNT-D27): the ``where`` condition of the running call, compiled for its one source
@@ -3536,16 +3540,22 @@ def _severity_breakdown(
               "exact": exact, "sources_exact": len(exact_folds), "sources_sampled": len(sampled_folds) + len(missing)}
 
     # A level (or a level of one source) opens the Logs page with the same filters the
-    # count ran with: the window, the rule and the free text it had. A filter the page
-    # cannot express (an IP, a user, a host, a raw severity floor) means no Logs view,
-    # and free text means none when a live-tail ring (which ignores it) was read.
-    expressible = (all(getattr(args, key, None) in (None, [], ()) for key in ("ip", "user", "host", "severity_gte"))
+    # count ran with: the window, the rule, the free text, the entity and, since the review of
+    # the Round 20 integration (NP-4), the alert kind it had (``severity_drill``). A filter the
+    # page cannot express (an IP, a user, a host, a raw severity floor, an event or undeclared
+    # kind, a ``where`` condition) means no Logs view, and free text means none when a
+    # live-tail ring (which ignores it) was read.
+    entity_opts = entity_log_opts(args)
+    expressible = (entity_opts is not None
+                   and all(getattr(args, key, None) in (None, [], ())
+                           for key in LOGS_UNEXPRESSIBLE_FILTERS if key != "record_kind")
                    and not (args.contains is not None and any(s.mode == "buffer" for s in answered)))
 
     def level_drill(level: str, source_id: str | None = named) -> Any:
         if not expressible:
             return None
-        return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains)
+        return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains,
+                              entity=entity_opts, record_kind=args.record_kind)
 
     def source_drill(level: str, key: str) -> Any:
         sid = ids.get(key)

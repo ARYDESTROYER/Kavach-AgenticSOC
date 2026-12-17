@@ -756,8 +756,10 @@ _NAV_TIME_RE = re.compile(NAV_TIME_PATTERN)
 # ``rule`` is expressible. The chat ``severity_gte`` is a raw number, not the page's
 # named level, so it stays out.
 #: Round 20 (LOGS-D28): ``record_kind`` too: the Logs page cannot express a record kind, so a
-#: kind-filtered read offers Copy query instead of Open in Logs (``any`` is no filter).
-LOGS_UNEXPRESSIBLE_FILTERS: tuple[str, ...] = ("ip", "user", "host", "severity_gte", "ids", "record_kind")
+#: kind-filtered read offers Copy query instead of Open in Logs (``any`` is no filter). Since the
+#: review of the Round 20 integration (NP-4) ``where`` too (HUNT-D27): a link carries no condition
+#: in the filter grammar, so a Logs view of such a read would show more than it counted.
+LOGS_UNEXPRESSIBLE_FILTERS: tuple[str, ...] = ("ip", "user", "host", "severity_gte", "ids", "record_kind", "where")
 #: The longest rule value a drill ref or the Logs "Rule is" filter takes (the router's
 #: ``rule`` deep link and ``blocks.NavRefOpts.rule``).
 RULE_REF_MAX_CHARS = 256
@@ -902,19 +904,10 @@ def logs_console_view(
         if not valid_rule_ref(rule):
             return None
         opts["rule"] = rule
-    entity = getattr(args, "entity", None)
-    if entity is not None:
-        # Round 18 (LOGQ SPEC §6): the Logs page's entity filter, validated exactly as
-        # the tool validated it, so the view shows the population the call counted.
-        from ...connectors.entity_fields import validate_entity
-
-        match = validate_entity(getattr(args, "entity_kind", None), entity,
-                                getattr(args, "entity_role", None) or "any")
-        if isinstance(match, str) or not is_safe_log_query(match.value):
-            return None
-        opts["logEntity"], opts["logEntityKind"] = match.value, match.kind
-        if match.role != "any":
-            opts["logEntityRole"] = match.role
+    entity = entity_log_opts(args)
+    if entity is None:
+        return None
+    opts.update(entity)
     opts["from"], opts["to"] = start, end
     source = getattr(ctx, "source_id", None) or getattr(args, "source_id", None)
     if source:
@@ -926,6 +919,25 @@ def logs_console_view(
     elif searched is None:
         return None  # the implicit primary source: its id is not known here
     return {"page": "logs", "opts": opts}
+
+
+def entity_log_opts(args: Any) -> dict[str, str] | None:
+    """Round 18 (LOGQ SPEC §6): the Logs page's entity filter of a log call (``logEntity``,
+    ``logEntityKind`` and a role other than any), validated exactly as the tool validated it, so
+    a view shows the population the call counted: ``{}`` when the call named no entity, ``None``
+    when its entity cannot be carried exactly."""
+    entity = getattr(args, "entity", None)
+    if entity is None:
+        return {}
+    from ...connectors.entity_fields import validate_entity
+
+    match = validate_entity(getattr(args, "entity_kind", None), entity, getattr(args, "entity_role", None) or "any")
+    if isinstance(match, str) or not is_safe_log_query(match.value):
+        return None
+    opts = {"logEntity": match.value, "logEntityKind": match.kind}
+    if match.role != "any":
+        opts["logEntityRole"] = match.role
+    return opts
 
 
 # --------------------------------------------------------------------------- #
@@ -968,13 +980,19 @@ def rule_drill(rule: Any, window: Window, source_id: str | None = None) -> dict[
 
 def severity_drill(
     level: str, window: Window, source_id: str | None = None, *, rule: str | None = None,
-    log_query: str | None = None,
+    log_query: str | None = None, entity: dict[str, str] | None = None, record_kind: str | None = None,
 ) -> dict[str, Any] | None:
     """The Logs page filtered to one named level over ``window`` ("Severity is High"),
-    plus the call's own rule and free text when it had them (so the view is the same
-    population the level counted), or ``None`` when the window or a filter has no exact
-    Logs view."""
+    plus the call's own rule, free text, entity (``entity_log_opts``) and record kind when it
+    had them (so the view is the same population the level counted), or ``None`` when the
+    window or a filter has no exact Logs view.
+
+    Review of the Round 20 integration (NP-4): an alert count opens the level's alerts
+    (``logRole`` alerts, ``@role:alerts``); an event or undeclared count has no exact Logs view
+    (``@role:events`` also holds records whose feed declares no role), so it gets ``None``."""
     if level not in SEVERITY_LEVELS:
+        return None
+    if record_kind not in (None, "alert"):
         return None
     bounds = drill_window(window, logs=True)
     if bounds is None:
@@ -988,6 +1006,10 @@ def severity_drill(
         if log_query != log_query.strip() or not is_safe_log_query(log_query):
             return None
         opts["logQuery"] = log_query
+    if entity:
+        opts.update(entity)
+    if record_kind == "alert":
+        opts["logRole"] = "alerts"
     return {"page": "logs", "opts": {**opts, **bounds, **_drill_source(source_id)}}
 
 

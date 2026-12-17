@@ -108,6 +108,28 @@ def feed_labels_of(conn: Any) -> dict[str, str]:
         return {}
 
 
+#: The rule field a source reads when its mapping names none (``Preferences.rule_field``): its
+#: value names the module that logged an event, not a detection rule (``log_explore``).
+MODULE_RULE_FIELD = "event.module"
+
+
+def is_module_rule(rule: Any, name: Any, doc: Any) -> bool:
+    """Whether ``rule`` is the document's own ``event.module`` value (a module, never a detection
+    rule) while the event carries a rule ``name`` (review of the Round 20 integration, DEMO-9 and
+    NP-2): chat then names the rule name, as the Logs explorer does (``log_explore.compact_row``)."""
+    from ..utils import dotted_get
+
+    if rule in (None, "") or name in (None, ""):
+        return False
+    module = dotted_get(doc, MODULE_RULE_FIELD) if isinstance(doc, dict) else None
+    return str(rule) in set(_str_values(module))
+
+
+def module_rule(ev: Any) -> bool:
+    """:func:`is_module_rule` of a ``RawEvent``."""
+    return is_module_rule(getattr(ev, "rule", None), getattr(ev, "rule_name", None), getattr(ev, "source", None))
+
+
 def log_row(ev, scale_max: Any = None, *, simulated: bool = False,
             feed_labels: Mapping[str, str] | None = None) -> dict[str, Any]:
     """Project a RawEvent → the browse-logs row contract. _raw is the full log
@@ -115,6 +137,9 @@ def log_row(ev, scale_max: Any = None, *, simulated: bool = False,
     when the caller knows the source's severity ceiling (``scale_max``), the named
     ``level`` on that ceiling and the ceiling itself, so a pull source's native value
     (a Wazuh ``rule.level`` 12 of 15) reads Critical, never Low on the 0 to 100 ladder.
+
+    Since the review of the Round 20 integration (NP-2) the row also carries ``rule_name`` (the
+    event's rule name, ``None`` when it has none); ``rule`` stays the rule identity it carried.
 
     Round 20 (LOGS SPEC 4.8): ``record_kind`` (``alert``, ``event`` or ``undeclared``, from the
     feed's declared role; ``simulated`` for a Demo simulator's record). ``role`` stays as it was
@@ -134,6 +159,9 @@ def log_row(ev, scale_max: Any = None, *, simulated: bool = False,
         "user": ev.user,
         "host": ev.host,
         "rule": ev.rule or ev.rule_name,
+        # Review of the Round 20 integration (NP-2, additive): the event's rule name, so chat's rows
+        # can name the detection where ``rule`` is the event's own module (:func:`is_module_rule`).
+        "rule_name": ev.rule_name,
         "severity": ev.severity,
         "message": log_message(ev.source or {}),
         # Round 19 (EVT SPEC 4.3, additive): the role of the feed the event came from

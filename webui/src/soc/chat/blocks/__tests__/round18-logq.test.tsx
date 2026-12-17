@@ -74,6 +74,13 @@ describe('the runtime validator', () => {
     expect(parseInternalRef({ page: 'logs', opts: { logEntity: 'a‮b' } })).toBeNull();
   });
 
+  it('keeps the alerts role of a level drill and rejects any other role (NP-4)', () => {
+    const ref = { page: 'logs', opts: { severity: 'high', logRole: 'alerts', from: 'now-7d', to: 'now' } };
+    expect(parseInternalRef(ref)).toEqual(ref);
+    expect(parseInternalRef({ page: 'logs', opts: { severity: 'high', logRole: 'events' } })).toBeNull();
+    expect(parseInternalRef({ page: 'logs', opts: { severity: 'high', logRole: 'Alerts' } })).toBeNull();
+  });
+
   it('aligns event_refs with the rows and drops what is invalid', () => {
     const block = parseBlock(ENTITY_TABLE_RAW) as TableBlock;
     expect(block.event_refs).toEqual([

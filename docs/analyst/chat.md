@@ -966,8 +966,11 @@ records read Undeclared in chat, in investigations and on the Logs page.
 
 **Copy query instead of Open in Logs.** The Logs query language cannot say a record kind yet,
 so an answer filtered by kind offers **Copy query** (the query the source ran) rather than an
-**Open in Logs** link that would show a different population. An answer over every kind keeps
-its Open in Logs link.
+**Open in Logs** link that would show a different population. A hunt read with a condition in
+the Logs query language (`where`) does the same. An answer over every kind keeps its Open in
+Logs link. A severity breakdown of alerts is the exception: each level opens that level's
+alerts in Logs (`@role:"alerts"`), while a breakdown of event logs opens no level, since Logs
+cannot tell an event log from a record whose feed declares no role.
 
 Every log read chat makes is written to the audit log before it is sent to the source. When
 the audit log cannot be written, the read is refused ("not read: the audit log could not be
@@ -1019,7 +1022,8 @@ log records by severity", counts every kind under **Records by severity**.
 - **Open a level** with the chevron in its first cell (a button: Enter or Space). The
   opened row lists the level's rules (up to 20, then "+N more rules"), each with its count,
   its rule sheet and a Logs view of that rule at that level, then the level's own Logs
-  view.
+  view, which keeps the breakdown's rule, text and entity. A breakdown of alerts opens the
+  level's alerts (`@role:"alerts"`); a breakdown of event logs has no level Logs views.
 - **Split by**, in the block header when the answer carries more than one split (on a
   phone or in the Case Manager column, in the block's `⋯` menu, so the title keeps the
   full width): None, Rule or Source. Source swaps the Top column for the top sources, and

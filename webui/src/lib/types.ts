@@ -995,6 +995,11 @@ export interface SourceLogRow {
   user: string | null;
   host: string | null;
   rule: string | null;
+  /**
+   * Review of the Round 20 integration (NP-2, additive): the event's rule name (`rule` keeps the
+   * rule identity it carried; chat names this where `rule` is the event's own module).
+   */
+  rule_name?: string | null;
   severity: number;
   message: string;
   _raw: Record<string, unknown>;

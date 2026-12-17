@@ -636,6 +636,10 @@ class NavRefOpts(_Strict):
     logEntity: str | None = Field(default=None, min_length=1, max_length=MAX_LOG_QUERY_CHARS)
     logEntityKind: Literal["ip", "user", "host", "domain", "hash", "url"] | None = None
     logEntityRole: Literal["any", "source", "destination"] | None = None
+    # Review of the Round 20 integration (NP-4): the Logs page's role filter (``@role:alerts``),
+    # so a level of an alerts breakdown opens the alerts it counted. Only ``alerts`` names a
+    # record kind exactly (``@role:events`` also holds records whose feed declares no role).
+    logRole: Literal["alerts"] | None = None
     # Review of the Round 20 integration (CX-5): one daily event review report on the Hunts page
     # and one of its leads, the router's ``hunts`` keys (``run``, ``lead``), checked as it checks
     # them (a plain id).
