@@ -260,7 +260,12 @@ class HuntGateway(LLMGateway):
 class TriageAudit:
     """The real append-only audit, every row stamped: surface ``hunt``, the run id, and the
     lead id in ``tool_input`` (#2). ``record_strict`` stays strict: a read whose pre-send row
-    cannot be written is not sent (LOGS' seam raises before the request)."""
+    cannot be written is not sent (LOGS' seam raises before the request).
+
+    The investigator and formatter lead triage builds write through it as they write
+    through the pipeline's ``RunStampedAudit``, leaving the outcome and often the actor's
+    kind to the logger, so it stamps both the same way (``audit_actor_type`` and
+    ``default_audit_outcome``) when a writer names none (INT-R7)."""
 
     def __init__(self, real: Any, *, run_id: str, lead_id: str) -> None:
         self._real = real
@@ -269,7 +274,13 @@ class TriageAudit:
         self.rows = 0
 
     def _stamp(self, fields: Mapping[str, Any]) -> dict[str, Any]:
+        from ..agents.pipeline import audit_actor_type, default_audit_outcome
+
         out = dict(fields)
+        if out.get("actor_type") is None:
+            out["actor_type"] = audit_actor_type(str(out.get("actor") or ""))
+        if out.get("outcome") is None:
+            out["outcome"] = default_audit_outcome(out.get("action_type"))
         out["surface"] = HUNT_LEDGER_SURFACE
         out.setdefault("run_id", self._run_id)
         tool_input = out.get("tool_input")
