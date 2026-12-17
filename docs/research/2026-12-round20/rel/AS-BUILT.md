@@ -213,10 +213,12 @@ event sheet (`investigator-evidence`), four of the Hunts page (`hunts-leads`, `h
 Health on a fresh install (`health-degraded`). The Help Center pages that show them: chat,
 investigation, the daily event review and Health and backup.
 
-The final run of both scenes took 644 seconds (report: `acceptance/screenshots-run.json`): 36
-written, 25 unchanged, none failed. The served images grow by 1,224,136 bytes (5,104,616 to
-6,328,752 in the two screenshot folders), inside the 4 MB the spec allows; every image is under
-250,000 bytes.
+The final run of both scenes took 648 seconds (report: `acceptance/screenshots-run.json`): 37
+written, 24 unchanged, none failed. The served images grow by 1,223,208 bytes (5,104,616 to
+6,327,824 in the two screenshot folders), inside the 4 MB the spec allows; every image is under
+250,000 bytes. The Demo's figures depend on the day and the time of day (the chat start screen's
+"Since" time, the review's lead counts, the Hunts precision), so the alt texts were rewritten from
+this run's captures.
 
 ### Deviations from the spec
 
@@ -247,6 +249,46 @@ address's first and last seen times with a quarter of an hour either side.
 - The 0.2.0 notes figures stay as published (REL-D8); only 0.2.1's are retaken.
 - `health/SPEC.md` keeps its quoted Demo notice as written: it is the historical spec, and the
   Console's notice now names the Cost page for the simulated spend.
+
+### The verifier's findings and how they closed
+
+- **Event activity figure (NP1).** With the labelled navigation drawer the case facts opened as
+  a sheet over the case and hid its header actions. The step now takes the figure beside the
+  64 px icon rail (the saved `nav_collapsed` preference and its local mirror, restored after
+  the take), so the case facts dock beside the whole case.
+- **Light and dark pairs that differed (NP2).** Every chat step deletes the earlier
+  conversations through the API before it opens the chat page, so each figure, and each theme
+  of a pair, shows its own conversation alone in the history rail. The durations in a process
+  line and the test's timings are live figures and differ between two takes; they stay.
+- **No widened read in the investigator's reads (NP3).** Kept as a deviation from SPEC 10.1
+  and 10.3. The Demo investigator's plan is fixed (the opening read code makes, then one
+  search of the event logs), it reads only the case window and never asks to widen, so no
+  Demo case has a widened read to show. Making the Demo widen would change the Demo
+  investigation and its evidence for a figure; the Help Center describes the widening ladder
+  and the read list's Widened mark instead.
+- **The daily review's first lead (NP4).** The step takes the report two days ago, or the
+  nearest earlier one (up to six days back) whose first lead is still Open, so the headline
+  lead never reads as dismissed.
+- **Cut text (NP5).** The alerts and events figure is taken beside the icon rail with the chat
+  history folded to its strip, so the Matching records table shows every column. The lead
+  sheet's Message cell is cut where the sheet's event table scrolls sideways: that is how the
+  table behaves in a side sheet, and the figure keeps it.
+- **An Event activity case in the chat attention list (NP6).** A product bug, now fixed: the
+  Demo planner's answer to the New cases suggestion listed open Event activity as needing
+  attention first and counted it as still open, unlike the open cases to triage, which read
+  chat's open filter (the Case Manager's Active scope). It now reads the open ones with that
+  filter and says how many of the new cases wait in Event activity
+  (`engine/demo_chat.py`, test
+  `test_the_new_cases_answer_never_lists_open_event_activity_as_needing_attention`).
+- **Synthetic identifiers (NP7).** Kept: `dsingh@lumenpay.example` is a Demo user entity on a
+  reserved documentation domain, not a person's address, and the Audit log's
+  `session_create sid=` summary shows eight characters of the capture's own session, which
+  ended with the run (the Round 19 figure showed the same kind of row). The model names in the
+  Models figure are the product's own defaults.
+- **Figure order (NP8).** The chat start screen figure sits before "The start screen holds:"
+  and its list, and the Leads tab figure comes before the lead sheet, as the text reads.
+- **The Kind column (NP9).** It is not a default column: the notes, the CHANGELOG and the 0.2.1
+  page now say **Columns** adds it.
 
 ### The What's new check (SPEC section 6)
 

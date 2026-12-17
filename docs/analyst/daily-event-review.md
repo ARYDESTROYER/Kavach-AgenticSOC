@@ -140,13 +140,13 @@ and the review sample mark. Filter by method, state, grade or new. When a day he
 than its list keeps, a row says how many more are in that day's report.
 
 <figure markdown="span">
-[![The lead sheet over the Leads tab: Lead on 10.40.1.50 from the review of Wednesday 16 Dec 2026 (UTC), score 50, found by Random review and new today, its events with Open in Logs, the state Open, and Promote, Investigate, Mark benign and the three grades, which Demo mode cannot change.](../assets/screenshots/hunts-lead.webp) ](../assets/screenshots/hunts-lead.webp)
-<figcaption>A lead's sheet in the seeded Demo.</figcaption>
+[![The Leads tab of the Hunts page: filters for the last 14 days, any state, any grade, any method and new or seen before, 55 leads, and a table of reviewed date in UTC, entity, methods such as Random review, Indicator sweep and First-seen pairs, score, New or Seen before, state and the Sample mark.](../assets/screenshots/hunts-leads.webp) ](../assets/screenshots/hunts-leads.webp)
+<figcaption>The Leads tab in the seeded Demo.</figcaption>
 </figure>
 
 <figure markdown="span">
-[![The Leads tab of the Hunts page: filters for the last 14 days, any state, any grade, any method and new or seen before, 56 leads, and a table of reviewed date in UTC, entity, methods such as Random review, Indicator sweep and First-seen pairs, score, New or Seen before, state and the Sample mark.](../assets/screenshots/hunts-leads.webp) ](../assets/screenshots/hunts-leads.webp)
-<figcaption>The Leads tab in the seeded Demo.</figcaption>
+[![The lead sheet over the Leads tab: Lead on 10.40.1.50 from the review of Wednesday 16 Dec 2026 (UTC), score 50, found by Random review and new today, its events with Open in Logs, the state Open, and Promote, Investigate, Mark benign and the three grades, which Demo mode cannot change.](../assets/screenshots/hunts-lead.webp) ](../assets/screenshots/hunts-lead.webp)
+<figcaption>A lead's sheet in the seeded Demo.</figcaption>
 </figure>
 
 The table is one tab stop: Up and Down (or j and k) move between leads, Space selects, Enter
@@ -204,7 +204,7 @@ and the ATT&CK techniques the hunts covered, over the last 90 days. Every figure
 Explain.
 
 <figure markdown="span">
-[![The Metrics tab of the Hunts page with Demo figures: lead precision 16.7% with its 95% interval of 7.3% to 33.6%, 7 runs and 0 missed days, 56 leads with 50 new, 0 data problems, a Leads per day chart over the last 7 reports split into new and seen before, and the By method table from First-seen pairs.](../assets/screenshots/hunts-metrics.webp) ](../assets/screenshots/hunts-metrics.webp)
+[![The Metrics tab of the Hunts page with Demo figures: lead precision 13.3% with its 95% interval of 5.3% to 29.7%, 7 runs and 0 missed days, 55 leads with 49 new, 0 data problems, a Leads per day chart over the last 7 reports split into new and seen before, and the By method table from First-seen pairs.](../assets/screenshots/hunts-metrics.webp) ](../assets/screenshots/hunts-metrics.webp)
 <figcaption>The Metrics tab, Demo figures.</figcaption>
 </figure>
 

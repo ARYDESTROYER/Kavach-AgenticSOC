@@ -245,7 +245,7 @@ The screenshots below come from the demo. On **Sources**, each connected source 
 its type, status, enabled switch, last event, its last 24 hours and its last test.
 
 <figure markdown="span">
-[![Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 618 events in 24 hours, 41 cases opened and 0 needing attention.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
+[![Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 617 events in 24 hours, 41 cases opened and 0 needing attention.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
 <figcaption>Sources in the demo: six connected sources, all ready.</figcaption>
 </figure>
 

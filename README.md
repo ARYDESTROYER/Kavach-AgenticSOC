@@ -198,11 +198,11 @@ dark theme by default. Select a thumbnail to open it full size.
       <sub><b>Case Manager.</b> The Summary tab draws the situation and the code's decision (Code) above the AI's advisory reading (AI).</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat with the start screen's New cases suggestion asked and answered on one centred column: the question on the right, a first line reading Counted cases, searched cases with 3 lookups, the answer that 40 cases opened since yesterday and 8 are still open, the three that need attention first with their case numbers, rules and risk, and a New cases by risk list on a tinted panel."></a><br>
+      <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat with the start screen's New cases suggestion asked and answered on one centred column: the question on the right, a first line reading Counted cases, searched cases with 4 lookups, the answer that 40 cases opened since 00:29 today, 5 of them are still open and 3 more wait in Event activity, the three open cases that need attention first with their case numbers, rules and risk, and a New cases by risk list on a tinted panel."></a><br>
       <sub><b>Workspace Chat.</b> A read-only answer that opens with what the assistant did, then the cases to look at first.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 618 events in 24 hours, 41 cases opened and 0 needing attention."></a><br>
+      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 617 events in 24 hours, 41 cases opened and 0 needing attention."></a><br>
       <sub><b>Sources.</b> The demo's six synthetic sources, each with its status, its last 24 hours and its last test.</sub>
     </td>
   </tr>

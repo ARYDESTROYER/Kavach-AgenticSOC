@@ -85,13 +85,14 @@ Check the evidence." under it, then the suggestions and the category pills. When
 the first question, the suggestions go and the message box glides to the foot of the
 page, keeping its size (with reduced motion it moves at once). On a phone, a short
 screen, or when you arrive with a question already on its way (an Ask AI chip), the
-start sits at the foot instead, directly above the message box, with the same parts. The
-start screen holds:
+start sits at the foot instead, directly above the message box, with the same parts.
 
 <figure markdown="span">
-[![A new chat on its start screen: the assistant's mark, Good morning, Admin, a line saying 40 new cases (6 critical) and 2 new campaigns since yesterday, the message box in the middle of the page with Read-only and All sources, Auto, four suggested questions in two rows, and the category pills from Investigate to All prompts.](../assets/screenshots/chat-start.webp) ](../assets/screenshots/chat-start.webp)
+[![A new chat on its start screen: the assistant's mark, Good morning, Admin, a line saying 40 new cases (6 critical) and 1 new campaign since 00:29, the message box in the middle of the page with Read-only and All sources, Auto, four suggested questions in two rows, and the category pills from Investigate to All prompts.](../assets/screenshots/chat-start.webp) ](../assets/screenshots/chat-start.webp)
 <figcaption>The start screen of a new chat in the seeded Demo.</figcaption>
 </figure>
+
+The start screen holds:
 
 - **A greeting**, such as "Good afternoon, Priya", from your display name (set it on
   **Account**), else your username.

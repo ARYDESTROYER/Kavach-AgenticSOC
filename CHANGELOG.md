@@ -79,8 +79,8 @@ History is reconstructed from `git log`.
   declares no role), and an undeclared record is never called an alert or an event
   (`engine/record_kind.py`; records on data streams are matched to their feed by stream name).
   `search_logs`, `log_stats` and `investigate_entity` take a `record_kind` filter, and
-  `log_stats` groups by it ("Records by kind"). The Logs page has a **Kind** column, the event
-  sheet a kind line ("Event, ECS event logs feed"), and one glyph per kind across the Console
+  `log_stats` groups by it ("Records by kind"). The Logs page offers a **Kind** column under
+  **Columns**, the event sheet a kind line ("Event, ECS event logs feed"), and one glyph per kind across the Console
   (Alert, Event, Undeclared; `webui/src/lib/record-kind.ts`). Chat tables of log records show
   the kind with its glyph, **Rows shown** to narrow a table to one kind, a **Records by kind**
   panel with the exact split, and a list that leads with the kind on a phone. A count over more
@@ -1074,6 +1074,14 @@ History is reconstructed from `git log`.
   longer landmarks, so two hunt answers in one conversation pass the accessibility check. The
   runbook settings help answer finds **Settings → Integrations → Runbooks**, and the Help
   Center's Severity breakdowns table matches the answer.
+
+- **The Demo's New cases answer leaves open Event activity out of the work to do** (Round 20,
+  REL; found while retaking the README chat figure). Asked which of the cases opened since a
+  time need attention first, the Demo listed an Event activity cluster nobody had picked up and
+  counted it as still open. The answer now reads the open ones in the Case Manager's Active
+  scope (chat's open filter), as the open cases to triage do: its still open count and its
+  list leave open Event activity out, and the lead says how many of the new cases wait in
+  Event activity.
 
 - **The daily event review in chat and in the Demo** (Round 20, the integration review;
   problems in this round's new code, fixed before release). Chat's review answer uses the Hunts
