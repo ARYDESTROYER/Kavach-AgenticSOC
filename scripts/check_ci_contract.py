@@ -35,6 +35,14 @@ HUNT_EVALUATION_MODULES = (
 HUNT_LOGS_LANE_MODULE = "tests/test_investigator_logs_corpus.py"
 HUNT_EVALUATION_TIMEOUT_MINUTES = 25
 HUNT_CANARY_SEEDS_IN_LANE = "50"
+#: The Help Center lane (Round 20 review OPS-3): every generated page or corpus the Help Center
+#: ships is checked against its sources, so an edit that is not regenerated fails the lane.
+DOCS_JOB = "docs"
+DOCS_GENERATED_CHECKS = (
+    "python scripts/build_app_knowledge.py --check",
+    "python scripts/build_release_notes.py --check",
+    "python scripts/build_hunt_usecases.py --check",
+)
 #: Flags that turn the rollback lane into a one-off rehearsal or drop its
 #: self-forward scenario; the required lane never passes them.
 ROLLBACK_REHEARSAL_FLAGS = ("--pinned-only", "--previous-backend", "--previous-release")
@@ -261,6 +269,7 @@ def _assert_ci(path: Path, workflow: dict[str, Any]) -> None:
     _assert_rollback_lane(path, jobs)
     _assert_verdict_stability(path, jobs)
     _assert_hunt_evaluation(path, jobs)
+    _assert_docs_lane(path, jobs)
     aggregate = jobs.get("ci")
     if not isinstance(aggregate, dict) or aggregate.get("name") != "CI passed":
         raise ValueError(f"{path}: fail-closed aggregate job 'ci' is missing")
@@ -866,6 +875,18 @@ def _assert_hunt_evaluation(path: Path, jobs: dict[str, Any]) -> None:
         )
     if "--deselect" in text or " -k " in text:
         raise ValueError(f"{path}: hunt evaluation gate must run its modules whole")
+
+
+def _assert_docs_lane(path: Path, jobs: dict[str, Any]) -> None:
+    """The Help Center lane checks every generated page and corpus against its sources (the
+    knowledge corpus, the release notes and the hunt use cases page, review OPS-3)."""
+    job = jobs.get(DOCS_JOB)
+    if not isinstance(job, dict):
+        raise ValueError(f"{path}: Help Center docs lane is missing")
+    text = _job_run_text(job)
+    for command in DOCS_GENERATED_CHECKS:
+        if command not in text:
+            raise ValueError(f"{path}: Help Center docs lane does not run {command!r}")
 
 
 def _job_run_text(job: Any) -> str:

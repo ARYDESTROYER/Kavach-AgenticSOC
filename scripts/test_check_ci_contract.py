@@ -133,6 +133,13 @@ def _ci_workflow() -> dict[str, object]:
             )
         },
     ]
+    docs = _job()
+    docs["steps"] = [
+        {"uses": PINNED_CHECKOUT},
+        {"run": "python scripts/build_app_knowledge.py --check"},
+        {"run": "python scripts/test_build_release_notes.py\npython scripts/build_release_notes.py --check\n"},
+        {"run": "python scripts/build_hunt_usecases.py --check"},
+    ]
     gated = [
         "quality",
         "bootstrap-bash32",
@@ -141,6 +148,7 @@ def _ci_workflow() -> dict[str, object]:
         "rollback-lane",
         "verdict-stability",
         "hunt-evaluation",
+        "docs",
     ]
     return {
         "on": {"pull_request": {}, "push": {}},
@@ -153,6 +161,7 @@ def _ci_workflow() -> dict[str, object]:
             "rollback-lane": rollback_lane,
             "verdict-stability": verdict_stability,
             "hunt-evaluation": hunt_evaluation,
+            "docs": docs,
             "ci": {
                 "name": "CI passed",
                 "runs-on": "ubuntu-latest",
@@ -423,6 +432,44 @@ class WorkflowPolicyTests(unittest.TestCase):
         step["run"] = step["run"].replace('elif [[ "${HUNT_REQUIRE_LOGS_LANE}" == "1" ]]; then exit 1; fi\n', "fi\n")
         with self.assertRaisesRegex(ValueError, "missing LOGS module when required"):
             policy._assert_ci(Path("ci.yml"), workflow)
+
+    def test_the_docs_lane_checks_every_generated_page(self) -> None:
+        """Review OPS-3: removing a generated-page check from the Help Center lane fails, the
+        hunt use cases page among them."""
+        self.assertIn("python scripts/build_hunt_usecases.py --check", policy.DOCS_GENERATED_CHECKS)
+        for command in policy.DOCS_GENERATED_CHECKS:
+            with self.subTest(command=command):
+                workflow = _ci_workflow()
+                steps = workflow["jobs"]["docs"]["steps"]  # type: ignore[index]
+                for step in steps:
+                    if "run" in step:
+                        step["run"] = step["run"].replace(command, "true")
+                with self.assertRaisesRegex(ValueError, "Help Center docs lane does not run"):
+                    policy._assert_ci(Path("ci.yml"), workflow)
+
+    def test_the_docs_lane_is_required(self) -> None:
+        workflow = _ci_workflow()
+        del workflow["jobs"]["docs"]  # type: ignore[index]
+        workflow["jobs"]["ci"]["needs"].remove("docs")  # type: ignore[index]
+        with self.assertRaisesRegex(ValueError, "Help Center docs lane is missing"):
+            policy._assert_ci(Path("ci.yml"), workflow)
+
+    def test_the_real_ci_workflow_checks_the_hunt_use_cases_page(self) -> None:
+        workflow = policy._load(policy.WORKFLOW_DIR / "ci.yml")
+        text = policy._job_run_text(workflow["jobs"]["docs"])
+        self.assertIn("python scripts/build_hunt_usecases.py --check", text)
+
+    def test_the_contributing_guide_runs_the_hunt_lane_as_ci_does(self) -> None:
+        """Review OPS-3: the local command for the Hunt evaluation gate in CONTRIBUTING.md runs
+        every module the lane runs, LOGS' corpus lane module included, with the lane's switch."""
+        text = (policy.ROOT / "CONTRIBUTING.md").read_text(encoding="utf-8")
+        row = next(line for line in text.splitlines() if line.startswith("| Hunt evaluation gate |"))
+        command = row.split("Run it locally", 1)[1].split("`", 2)[1]
+        self.assertIn("HUNT_CANARY_SEEDS=50", command)
+        self.assertIn("HUNT_REQUIRE_LOGS_LANE=1", command)
+        for module in (*policy.HUNT_EVALUATION_MODULES, policy.HUNT_LOGS_LANE_MODULE):
+            with self.subTest(module=module):
+                self.assertIn(module, command)
 
     def test_the_new_lanes_must_enter_the_aggregate(self) -> None:
         for job_id in ("rollback-lane", "verdict-stability", "hunt-evaluation"):
