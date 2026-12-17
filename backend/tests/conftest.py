@@ -141,6 +141,24 @@ def _demo_investigation_pace_off(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 0)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _demo_hunt_reports_not_in_background():
+    """Autouse, whole session: turning Demo Mode on does not compute the daily event review's
+    seven Demo reports in the background in the suite (Round 20, DEMO-6).
+
+    In the product, Demo Mode starts that computation (about ten seconds of work) when it turns
+    on, so a fresh Demo's Standup line and chat starter appear without anyone opening Hunts.
+    Many tests turn Demo Mode on and none of them needs those reports unless it reads a Hunts
+    route, which computes them on first read as before; so the switch is off for the session
+    (session scope, because a module's Demo fixture is set up before any function-scoped
+    fixture runs). The tests of the background start turn it on themselves
+    (``tests/test_hunt_demo.py``)."""
+    from app.engine import demo_hunts
+
+    demo_hunts.BACKGROUND_START = False
+    yield
+
+
 #: The chat starter build's bounds while a test reads what the cards say (see
 #: ``_steady_starter_budgets``). Far above any build on test data, and still a bound: a
 #: family that never answers fails the test in seconds, not minutes.

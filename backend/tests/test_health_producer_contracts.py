@@ -145,8 +145,6 @@ async def test_hunt_daily_review_channel_sends_reach_the_notification_counters()
         triggers=NotificationTriggers(on_daily_review=True)))
 
     class _Secrets:
-        notification_secrets: dict[str, Any] = {}
-
         def notification_channel_secrets(self, _cid: str) -> dict[str, Any]:
             return {}
 

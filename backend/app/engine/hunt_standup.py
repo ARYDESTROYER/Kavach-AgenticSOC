@@ -70,14 +70,16 @@ _FIELDS = ("reviewed_date", "zone", "state", "leads", "new_leads", "data_problem
 
 async def _demo_line(state: Any) -> dict[str, Any] | None:
     """The Demo's newest seeded report while Demo Mode is on (Round 20 HUNT part 3): read from
-    the Demo's own computed store only, never the real ``hunts`` store, and never starting the
-    Demo's computation (the Hunts page or chat starts it), so the line appears once the seeded
+    the Demo's own computed store only, never the real ``hunts`` store, and never waiting for
+    the Demo's computation, which Demo Mode starts in the background when it turns on (a read
+    that finds the reports missing starts it too, DEMO-6), so the line appears once the seeded
     reports exist. The seeded reports are pinned to the Demo's days, so no age check applies."""
     try:
         from . import demo_hunts
 
         store = demo_hunts.computed_store(state)
         if store is None:
+            demo_hunts.start_in_background(state)
             return None
         index = await store.read("index")
     except Exception:  # noqa: BLE001 - the Standup never fails on the review
