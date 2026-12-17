@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -379,10 +380,12 @@ def test_triage_reads_at_most_four_per_lead_in_the_review_class_audited_before_t
 
 
 def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypatch) -> None:
-    """SEC-3 (R20-D5): an aggregate-only lead's member re-read returns up to 50 events; the
-    investigation in lead mode gets the newest five as its cluster, so at most five sample
-    rows of that read reach the model."""
+    """SEC-3 (R20-D5): an aggregate-only lead's member re-read returns up to 50 events; at most
+    five of them reach the model as sample rows of the first prompt. NP-2: the cluster keeps
+    every re-read event, so the prompt's event count and counts by kind state the whole re-read,
+    not the five samples."""
     from app.agents import investigator as inv
+    from app.agents.prompts import CLUSTER_CONTEXT_HEADING
 
     real_reread = tr.reread_members
     padded: list[int] = []
@@ -394,17 +397,20 @@ def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypa
             events = [*events, *[base.model_copy(update={"id": f"{base.id}-copy-{i}",
                                                          "timestamp_millis": base.timestamp_millis - i})
                                  for i in range(30)]]
-            padded.append(len(events))
+            padded.append(len({(ev.index, ev.id) for ev in events}))
         return events, sid
 
-    rendered: list[tuple[int, list[str]]] = []
+    #: (members in the cluster, samples shown, the prompt's cluster block) per investigation.
+    rendered: list[tuple[int, int, str]] = []
     real_render = inv.render_cluster
 
     def render(cluster: Any, *args: Any, **kwargs: Any) -> Any:
-        members = list(cluster.member_events)
-        newest = sorted(members, key=lambda ev: ev.timestamp_millis, reverse=True)
-        rendered.append((len(members), [ev.id for ev in newest]))
-        return real_render(cluster, *args, **kwargs)
+        text = real_render(cluster, *args, **kwargs)
+        block = text[text.index(CLUSTER_CONTEXT_HEADING):]
+        samples = block[block.index("## Sample events"):]
+        shown = sum(1 for ev in cluster.member_events if f'"id": "{ev.id}"' in samples)
+        rendered.append((len(cluster.member_events), shown, block))
+        return text
 
     monkeypatch.setattr(tr, "reread_members", many)
     monkeypatch.setattr(inv, "render_cluster", render)
@@ -416,7 +422,13 @@ def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypa
 
     _run(go())
     assert padded and all(n > 30 for n in padded)
-    assert rendered and all(count <= 5 for count, _ids in rendered), rendered
+    assert len(rendered) == len(padded), (rendered, padded)
+    for (members, shown, block), total in zip(rendered, padded, strict=True):
+        assert 1 <= shown <= 5, (shown, block)
+        assert members == total
+        assert f"- event_count: {total}\n" in block
+        kinds = re.search(r"- record_kinds: alert (\d+), event (\d+), undeclared (\d+)", block)
+        assert kinds and sum(int(n) for n in kinds.groups()) == total
 
 
 def _trace(state: Any, stack: Any, monkeypatch: Any, *, fail_triage_rows: bool = False) -> list[tuple[str, str]]:

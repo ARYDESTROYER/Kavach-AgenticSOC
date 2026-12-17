@@ -521,10 +521,10 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
         reads_by_source[sid] = 1
     if not events:
         return LeadTriage(not_triaged("failed", reads=1 if sid else 0), reads_by_source=reads_by_source)
-    # SEC-3 (R20-D5): never more than five sample rows of one read reach a model. An
-    # aggregate-only lead's member re-read returns up to 50 events; the newest five are the
-    # investigation's members (the lead's event_total in the report still counts them all).
-    events = sorted(events, key=lambda ev: int(getattr(ev, "timestamp_millis", 0) or 0), reverse=True)[:SAMPLE_ROWS]
+    # The cluster keeps every event the member re-read returned (up to 50 for an aggregate-only
+    # lead), so the prompt's event count, time span and counts by kind describe the whole lead;
+    # only five of them are shown as sample rows (SEC-3, R20-D5: never more than five sample rows
+    # of one read reach a model), through the investigator's max_sample_events below.
     cluster = cluster_for_lead(lead, events, prefs)
     audit = TriageAudit(state.control_audit, run_id=run.run_id, lead_id=lead_id)
     options = LogAccessOptions(cap=INVESTIGATOR_READS, opening="entity_only", opening_entities=opening_entities(lead),
@@ -544,6 +544,7 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
                                               options=options, budget=budget)
         investigator = Investigator(stack.gateway, ToolRegistry([]), audit, Formatter(stack.gateway, audit))
         investigator.read_class = READ_CLASS_REVIEW
+        investigator.max_sample_events = SAMPLE_ROWS
         verdict, _cost = await asyncio.wait_for(
             investigator.investigate(cluster, None, None, prefs, budget, surface=HUNT_LEDGER_SURFACE, case_id=None,
                                      persona=_persona(), cost_sink=cost_sink, logs=logs_run),
