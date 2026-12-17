@@ -246,22 +246,42 @@ async function cropClip(page, crop, viewport) {
   if (!crop) return null;
   if (crop.selector === undefined) return { x: crop.x, y: crop.y, width: crop.width, height: crop.height };
   const element = page.locator(crop.selector).first();
-  await element.scrollIntoViewIfNeeded();
-  const box = await element.boundingBox();
+  // A step places its element; only an element whose top is off screen is scrolled, to the
+  // top of its pane 24 px below the edge (an element taller than the frame would otherwise
+  // be centred, its top and heading lost).
+  let box = await element.boundingBox();
+  if (!box || box.y < 0 || box.y > viewport.height - 120) {
+    await element.evaluate((el) => {
+      const before = el.style.scrollMarginTop;
+      el.style.scrollMarginTop = '24px';
+      el.scrollIntoView({ block: 'start', inline: 'nearest' });
+      el.style.scrollMarginTop = before;
+    });
+    await sleep(300);
+    box = await element.boundingBox();
+  }
   if (!box) throw new Error(`the crop element ${crop.selector} was not found`);
   if (!crop.box) {
     return { x: Math.max(0, box.x - 16), y: Math.max(0, box.y - 16), width: box.width + 32, height: box.height + 32 };
   }
   const [width, height] = crop.box;
+  // `top`: the space kept above the element (16 by default), for an element with something
+  // close above it that the frame must leave out (the chat question above an answer).
+  const above = Number.isInteger(crop.top) ? crop.top : 16;
   const x = Math.min(Math.max(0, box.x - 16), Math.max(0, viewport.width - width));
-  const y = Math.min(Math.max(0, box.y - 16), Math.max(0, viewport.height - height));
+  const y = Math.min(Math.max(0, box.y - above), Math.max(0, viewport.height - height));
   return { x, y, width, height };
+}
+
+/** A target's viewport: a phone, or a desktop 1440 (or its declared width) by 900 (or its height). */
+function viewportOf(target) {
+  return target.viewport === 'phone' ? { width: 390, height: 844 } : { width: target.width || 1440, height: target.height || 900 };
 }
 
 async function shoot(state, target, keys) {
   const { page } = state;
   const started = Date.now();
-  const viewport = target.viewport === 'phone' ? { width: 390, height: 844 } : { width: 1440, height: target.height || 900 };
+  const viewport = viewportOf(target);
   await page.setViewportSize(viewport);
   await page.emulateMedia({ colorScheme: target.theme, reducedMotion: target.motion ? 'no-preference' : 'reduce' });
   if (target.scroll) {
@@ -438,8 +458,18 @@ const STEPS = {
   async 'fresh.choose-connector'(s) {
     const { page } = s;
     await page.locator('footer').getByRole('button', { name: /Continue/ }).click();
-    await page.getByRole('button', { name: /Add your first source/ }).click();
     const search = page.getByRole('searchbox').or(page.getByPlaceholder(/Search connectors/)).first();
+    // A cold Console can reload once while Vite prepares the source flow's chunk: the
+    // wizard then comes back on its stage, so the step asks again (three tries).
+    for (let attempt = 0; attempt < 3 && !(await search.isVisible().catch(() => false)); attempt += 1) {
+      if (await page.getByRole('radiogroup', { name: 'Workspace mode' }).isVisible().catch(() => false)) {
+        await page.locator('footer').getByRole('button', { name: /Continue/ }).click().catch(() => {});
+      }
+      const add = page.getByRole('button', { name: /Add your first source/ });
+      await add.waitFor({ timeout: 20_000 }).catch(() => {});
+      await add.click().catch(() => {});
+      await search.waitFor({ timeout: 20_000 }).catch(() => {});
+    }
     await search.waitFor({ timeout: WAIT });
     return {
       search,
@@ -579,12 +609,71 @@ const STEPS = {
     s.resumeAfter = true;
     return {};
   },
+  async 'fresh.health-degraded'(s) {
+    const { page } = s;
+    if (s.resumeAfter) {
+      await stubControl('resume');
+      s.resumeAfter = false;
+    }
+    await page.goto(`${URL}/#/settings?s=health`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('[data-testid="health-verdict"]').first().waitFor({ timeout: WAIT });
+    await closeWhatsNew(page);
+    await sleep(2500);
+    s.facts['fresh.health-degraded'] = { verdict: await textOf(page.locator('[data-testid="health-status"]').first()) };
+    return {};
+  },
+  async 'fresh.hunts-enable'(s) {
+    const { page } = s;
+    // The wizard tested the source before it was saved; the review needs a stored passing
+    // test of the saved source, so Test now runs once on its Test tab.
+    const listed = await api(page, 'GET', '/api/sources');
+    const saved = ((listed.data && listed.data.sources) || []).find((x) => x.display_name === 'Production SIEM');
+    if (!saved) throw new Error('the saved source is not listed');
+    await page.goto(`${URL}/#/sources?sourceId=${encodeURIComponent(saved.id)}&tab=test`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const run = page.getByRole('button', { name: /^(Run test|Run again)$/ }).first();
+    await run.waitFor({ timeout: WAIT });
+    await closeWhatsNew(page);
+    await run.click();
+    await page.waitForFunction(() => document.querySelectorAll('li[data-check-id]').length > 0, null, { timeout: WAIT });
+    await page.waitForFunction(() => !document.querySelector('[data-check-status="running"], [data-check-status="waiting"]'), null, { timeout: 120_000 });
+    await sleep(1500);
+    await page.goto(`${URL}/#/hunts?tab=schedule`, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    const schedule = page.locator('[data-testid="hunt-schedule"]').first();
+    await schedule.waitFor({ timeout: WAIT });
+    await closeWhatsNew(page);
+    await sleep(1500);
+    // Choose the saved source under What it reads, save the plan, then open Turn on's dialog.
+    const source = schedule.locator('label').filter({ hasText: 'Production SIEM' }).getByRole('checkbox').first();
+    await source.waitFor({ timeout: WAIT });
+    if ((await source.getAttribute('aria-checked')) !== 'true') await source.click();
+    const save = page.getByRole('button', { name: 'Save', exact: true }).first();
+    await page.waitForFunction(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'Save');
+      return b && !b.disabled;
+    }, null, { timeout: WAIT });
+    await save.click();
+    await page.waitForFunction(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => (x.textContent || '').trim() === 'Turn on');
+      return b && !b.disabled;
+    }, null, { timeout: WAIT });
+    await page.getByRole('button', { name: 'Turn on', exact: true }).last().click();
+    const dialog = page.locator('[data-testid="hunt-enable-dialog"]').first();
+    await dialog.waitFor({ timeout: WAIT });
+    await sleep(2000);
+    s.facts['fresh.hunts-enable'] = { sentence: await textOf(page.locator('[data-testid="hunt-enable-sentence"]').first()) };
+    return {};
+  },
   async 'fresh.sign-in-code'(s) {
     const { page, browser } = s;
     if (s.resumeAfter) {
       await stubControl('resume');
       s.resumeAfter = false;
     }
+    // The Turn on dialog of the step before, if it ran, closes without turning anything on.
+    await page.keyboard.press('Escape').catch(() => {});
     const temp = job.analyst_temp;
     const created = await api(page, 'POST', '/api/users', {
       username: 'analyst-1', password: temp, role: 'analyst_tier1', display_name: 'Analyst One',
@@ -695,6 +784,66 @@ async function openTrial(page) {
   await sleep(2000);
 }
 
+/**
+ * Scroll the chat lane so the element `find` picks sits `offset` CSS pixels below the lane's
+ * top edge (the thread toolbar stays above it).
+ */
+async function scrollLane(page, find, offset) {
+  const found = await page.evaluate(
+    ({ find, offset }) => {
+      const lane = document.querySelector('[data-chat-scroll-lane]');
+      const answers = [...document.querySelectorAll('article[data-turn-status]')];
+      const answer = answers[answers.length - 1];
+      let el = null;
+      if (find.kind === 'process') el = answer && answer.querySelector('[data-testid="process-line"]');
+      else if (find.kind === 'answer') el = answer;
+      else if (find.kind === 'figure') {
+        el = [...(answer ? answer.querySelectorAll('[data-testid="answer-blocks"] figure') : [])]
+          .find((f) => (f.innerText || '').trim().startsWith(find.title)) || null;
+      }
+      if (!lane || !el) return false;
+      lane.scrollTop += el.getBoundingClientRect().top - lane.getBoundingClientRect().top - offset;
+      return true;
+    },
+    { find, offset },
+  );
+  if (!found) throw new Error(`the chat answer has no ${find.title || find.kind}`);
+  await sleep(800);
+}
+
+/** A case by its number (CASE-000005), from the case list. */
+async function caseByNumber(page, number) {
+  const res = await api(page, 'GET', '/api/cases?limit=200');
+  const cases = (res.data && (res.data.cases || res.data.items)) || [];
+  const pick = cases.find((c) => c.case_number === number);
+  if (!pick) throw new Error(`the Demo has no case ${number}`);
+  return pick.case_id;
+}
+
+/**
+ * The Demo's impossible-travel case after one Reinvestigate: in Demo Mode investigations read
+ * every source, so its AI investigation tab lists 12 reads on 6 sources and its finding cites
+ * events on two of them. Reinvestigated once per scene.
+ */
+async function investigatedCase(s, { queue = true } = {}) {
+  const id = await caseByNumber(s.page, 'CASE-000005');
+  if (!s.reinvestigated) {
+    const res = await api(s.page, 'POST', `/api/cases/${encodeURIComponent(id)}/investigate?wait=true`, {});
+    if (res.status >= 300) throw new Error(`Reinvestigate answered ${res.status}`);
+    s.reinvestigated = true;
+  }
+  // The queue shown and the case facts inspector closed, whatever an earlier step left (the
+  // Summary figure folds the queue): the reads panel then has the detail pane's width.
+  await s.page.evaluate((shown) => {
+    if (shown) window.localStorage.removeItem('soc.caseManager.queueCollapsed');
+    else window.localStorage.setItem('soc.caseManager.queueCollapsed', '1');
+    window.localStorage.setItem('soc.caseManager.inspector', 'closed');
+  }, queue);
+  await go(s.page, `#/case_manager?caseId=${encodeURIComponent(id)}&tab=investigation`, s.page.locator('[data-testid="reads-grid"]').first());
+  await sleep(1500);
+  return id;
+}
+
 async function firstEscalatedCase(page) {
   const res = await api(page, 'GET', '/api/cases?status=escalated&limit=50');
   const cases = (res.data && (res.data.cases || res.data.items)) || [];
@@ -716,15 +865,131 @@ Object.assign(STEPS, {
   async 'demo.case-manager'(s) {
     const id = await firstEscalatedCase(s.page);
     s.facts['demo.case-manager'] = { case_id: id };
-    await go(s.page, `#/case_manager?case=${encodeURIComponent(id)}`, s.page.getByRole('tab', { name: /Summary/ }).first());
+    await go(s.page, `#/case_manager?caseId=${encodeURIComponent(id)}`, s.page.getByRole('tab', { name: /Summary/ }).first());
     await sleep(2500);
     return {};
   },
+  async 'demo.chat-start'(s) {
+    const { page } = s;
+    await go(page, '#/chat', page.locator('main textarea').first());
+    const fresh = page.getByRole('button', { name: /^New chat/ }).first();
+    if (await fresh.count()) await fresh.click().catch(() => {});
+    await page.getByRole('button', { name: /All prompts/ }).first().waitFor({ timeout: WAIT });
+    await sleep(1500);
+    return {};
+  },
   async 'demo.chat'(s) {
-    await go(s.page, '#/chat', s.page.locator('main textarea').first());
-    const question = 'Show me the new cases to triage by severity, with their top rules';
-    await ask(s.page, question);
+    // The first suggestion of the start screen, New cases, as an analyst starts a shift.
+    const { page } = s;
+    await go(page, '#/chat', page.locator('main textarea').first());
+    const fresh = page.getByRole('button', { name: /^New chat/ }).first();
+    if (await fresh.count()) await fresh.click().catch(() => {});
+    const tile = page.locator('main button').filter({ hasText: /cases opened since/ }).first();
+    await tile.waitFor({ timeout: WAIT });
+    const question = await textOf(tile);
+    await tile.click();
+    await page.waitForFunction(
+      () => document.querySelectorAll('article[data-turn-status]').length > 0
+        && !document.querySelector('[data-turn-status="running"], [data-turn-status="pending"]'),
+      null,
+      { timeout: 90_000 },
+    );
+    await sleep(1500);
+    await scrollLane(page, { kind: 'answer' }, 90);
     s.facts['demo.chat'] = { question };
+    return {};
+  },
+  async 'demo.chat-page'(s) {
+    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    const question = 'Show cases by verdict for the last 30 days';
+    await ask(s.page, question);
+    // The process line 12 px below the lane's edge and the crop 8 px above it: the question,
+    // 12 px above the line, is scrolled out of the lane, not cut by the frame.
+    await scrollLane(s.page, { kind: 'process' }, 12);
+    s.facts['demo.chat-page'] = { question };
+    return {};
+  },
+  async 'demo.alerts-and-events'(s) {
+    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    const question = 'Investigate all logs from 198.51.100.77';
+    await ask(s.page, question);
+    await scrollLane(s.page, { kind: 'figure', title: 'Matching records' }, 16);
+    s.facts['demo.alerts-and-events'] = { question };
+    return {};
+  },
+  async 'demo.hunting-in-chat'(s) {
+    await go(s.page, '#/chat', s.page.locator('main textarea').first());
+    const question = 'Run the hunt hunt-auth-spray over the last 7 days';
+    await ask(s.page, question);
+    await scrollLane(s.page, { kind: 'process' }, 12);
+    s.facts['demo.hunting-in-chat'] = { question };
+    return {};
+  },
+  async 'demo.investigator-reads'(s) {
+    await investigatedCase(s);
+    // The panel 40 px below the case's sticky tabs, so the frame shows none of them.
+    await s.page.locator('[data-testid="investigation-reads"]').first().evaluate((el) => {
+      el.scrollIntoView({ block: 'start' });
+      let pane = el.parentElement;
+      while (pane && !(pane.scrollHeight > pane.clientHeight && /(auto|scroll)/.test(getComputedStyle(pane).overflowY))) pane = pane.parentElement;
+      if (pane) pane.scrollTop -= 40;
+    });
+    await sleep(800);
+    s.facts['demo.investigator-reads'] = { header: await textOf(s.page.locator('[data-testid="reads-header"]').first()) };
+    return {};
+  },
+  async 'demo.investigator-evidence'(s) {
+    const { page } = s;
+    // The queue folded, so the finding's event chips stay beside the event sheet.
+    await investigatedCase(s, { queue: false });
+    const findings = page.locator('[data-testid="investigation-findings"]').first();
+    await findings.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+    await sleep(600);
+    await findings.getByRole('button', { name: /on Elasticsearch \(ECS logs\)/ }).first().click();
+    await page.locator('[data-testid="event-sheet-ready"]').first().waitFor({ timeout: WAIT });
+    await sleep(2500);
+    return {};
+  },
+  async 'demo.daily-event-review'(s) {
+    const { page } = s;
+    await go(page, '#/hunts', page.locator('[data-testid="hunt-day-row"]').first());
+    // The report two days ago: the review of the day before yesterday.
+    await page.locator('[data-testid="hunt-day-row"]').nth(1).click();
+    await page.locator('[data-testid="hunt-report"]').first().waitFor({ timeout: WAIT });
+    await sleep(2000);
+    s.facts['demo.daily-event-review'] = { summary: await textOf(page.locator('[data-testid="hunt-report-summary"]').first()) };
+    return {};
+  },
+  async 'demo.health-page'(s) {
+    await go(s.page, '#/settings?s=health', s.page.locator('[data-testid="health-verdict"]').first());
+    await sleep(2500);
+    s.facts['demo.health-page'] = { verdict: await textOf(s.page.locator('[data-testid="health-status"]').first()) };
+    return {};
+  },
+  async 'demo.hunts-leads'(s) {
+    await go(s.page, '#/hunts?tab=leads', s.page.locator('[data-testid="hunt-leads-table"]').first());
+    await sleep(1500);
+    return {};
+  },
+  async 'demo.hunts-lead'(s) {
+    const { page } = s;
+    await go(page, '#/hunts?tab=leads', page.locator('[data-testid="hunt-lead-row"]').first());
+    await page.locator('[data-testid="hunt-lead-row"]').first().click();
+    const sheet = page.locator('[data-testid="hunt-lead-sheet"]').first();
+    await sheet.waitFor({ timeout: WAIT });
+    const show = sheet.getByRole('button', { name: /^Show the (\d+ )?events?$/ }).first();
+    if (await show.count()) await show.click();
+    await sleep(2500);
+    return {};
+  },
+  async 'demo.hunts-schedule'(s) {
+    await go(s.page, '#/hunts?tab=schedule', s.page.locator('[data-testid="hunt-schedule"]').first());
+    await sleep(1500);
+    return {};
+  },
+  async 'demo.hunts-metrics'(s) {
+    await go(s.page, '#/hunts?tab=metrics', s.page.locator('[data-testid="hunt-metrics"]').first());
+    await sleep(2000);
     return {};
   },
   async 'demo.sources'(s) {
@@ -796,31 +1061,69 @@ Object.assign(STEPS, {
   },
   async 'demo.visual-summary'(s) {
     const id = await firstEscalatedCase(s.page);
-    await go(s.page, `#/case_manager?case=${encodeURIComponent(id)}`, s.page.getByRole('tab', { name: /Summary/ }).first());
-    await s.page.keyboard.press('[');
+    // The queue folded and the case facts inspector closed, set rather than toggled: the step
+    // runs once a theme, and a toggle would unfold the queue on the second run.
+    await s.page.evaluate(() => {
+      window.localStorage.setItem('soc.caseManager.queueCollapsed', '1');
+      window.localStorage.setItem('soc.caseManager.inspector', 'closed');
+    });
+    await go(s.page, `#/case_manager?caseId=${encodeURIComponent(id)}`, s.page.getByRole('tab', { name: /Summary/ }).first());
     await sleep(2500);
     return {};
   },
   async 'demo.logs-explorer'(s) {
-    await go(s.page, `#/logs?q=${encodeURIComponent('@ip:192.0.2.150')}`, s.page.getByRole('button', { name: 'Search', exact: true }).first());
+    const q = encodeURIComponent('@ip:192.0.2.150');
+    const search = () => s.page.getByRole('button', { name: 'Search', exact: true }).first();
+    await go(s.page, `#/logs?q=${q}`, search());
     await sleep(1500);
     const widen = s.page.getByRole('button', { name: /Widen to the last 7 days/ }).first();
     if (await widen.isVisible().catch(() => false)) await widen.click();
     await sleep(2500);
+    // Frame the matches: the entity band's first and last seen with a quarter of an hour either
+    // side, so the chart shows the spray building up instead of one bar in a week.
+    const band = (await s.page.getByText(/First seen \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/).first().textContent().catch(() => '')) || '';
+    const seen = /First seen (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC\+0, last seen (\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) UTC\+0/.exec(band);
+    if (!seen) throw new Error('the entity band did not say when the address was first and last seen');
+    const minute = 60_000;
+    // The address takes absolute bounds as ISO times (not epoch milliseconds).
+    const from = new Date(Math.floor((Date.parse(`${seen[1]}T${seen[2]}Z`) - 15 * minute) / minute) * minute).toISOString();
+    const to = new Date(Math.ceil((Date.parse(`${seen[3]}T${seen[4]}Z`) + 13 * minute) / minute) * minute).toISOString();
+    await go(s.page, `#/logs?q=${q}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, search());
+    await sleep(3000);
+    s.facts['demo.logs-explorer'] = { band: band.trim() };
     return {};
   },
   async 'demo.event-activity'(s) {
-    await go(s.page, '#/case_manager?scope=activity', s.page.locator('main').first());
-    await sleep(2500);
+    await s.page.evaluate(() => window.localStorage.removeItem('soc.caseManager.queueCollapsed'));
+    await go(s.page, '#/case_manager', s.page.getByRole('radiogroup', { name: 'Case queue scope' }).first());
+    // Event activity is an in-memory scope with no address key: choose it in the scope control,
+    // open the first cluster, then its case facts (a sheet at this width) and "Why is this
+    // waiting?" in them.
+    await s.page.locator('[data-testid="case-queue-events-scope"]').first().click();
+    await sleep(1500);
+    const row = s.page.locator('[data-testid="case-queue-row"]').first();
+    await row.waitFor({ timeout: WAIT });
+    await row.click();
+    const reason = s.page.getByRole('button', { name: 'Why it waits and what you can do', exact: true }).first();
+    await reason.waitFor({ timeout: WAIT });
+    await sleep(1000);
+    await reason.click();
+    const why = s.page.getByRole('button', { name: 'Why is this waiting?', exact: true }).first();
+    await why.waitFor({ timeout: WAIT });
+    await sleep(1000);
+    await why.click();
+    await s.page.getByText('Why this case is waiting').first().waitFor({ timeout: WAIT });
+    await sleep(1500);
     return {};
   },
   async 'demo.source-test'(s) {
     await go(s.page, '#/sources?sourceId=demo-elastic&tab=test', s.page.locator('main').first());
-    const run = s.page.getByRole('button', { name: /Test connection|Run the test|Test again/ }).first();
-    if (await run.count()) {
-      await run.click().catch(() => {});
-      await s.page.waitForFunction(() => !document.querySelector('[data-check-status="running"], [data-check-status="waiting"]'), null, { timeout: 90_000 }).catch(() => {});
-    }
+    // The test runs on every take: the figure shows a finished run with each check's evidence.
+    const run = s.page.getByRole('button', { name: /^(Run test|Run again)$/ }).first();
+    await run.waitFor({ timeout: WAIT });
+    await run.click();
+    await s.page.waitForFunction(() => document.querySelectorAll('li[data-check-id]').length > 0, null, { timeout: WAIT });
+    await s.page.waitForFunction(() => !document.querySelector('[data-check-status="running"], [data-check-status="waiting"]'), null, { timeout: 90_000 });
     await sleep(1500);
     return {};
   },
@@ -897,6 +1200,9 @@ async function main() {
         if (job.scene === 'demo' && step.name !== 'demo.sign-in') {
           for (const target of targets) {
             await setConsoleTheme(page, target.theme);
+            // The step lays the page out at the target's size, so a responsive pane (the case
+            // queue, the chat column) is measured as it will be captured.
+            await page.setViewportSize(viewportOf(target));
             const keys = await STEPS[step.name](state);
             await shoot(state, target, keys);
           }

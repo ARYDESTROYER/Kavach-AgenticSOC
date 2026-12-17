@@ -59,6 +59,9 @@ OUT_PREFIXES = ("docs/assets/screenshots/", "docs/assets/releases/0.2.1/")
 VIEWPORTS = {"desktop": (1440, 900), "phone": (390, 844)}
 SCALE = 2
 MIN_HEIGHT, MAX_HEIGHT = 900, 1600
+#: A desktop target may declare a narrower width (a featured crop of a column that is wider
+#: than the crop box at 1440 CSS pixels, REL-D32); 1440 is the default.
+MIN_WIDTH, MAX_WIDTH = 1024, 1440
 MAX_BYTES = 250_000
 MAX_WIDTH_PX = 2880
 QUALITY_LADDER = (86, 80, 74, 68, 62)
@@ -162,11 +165,14 @@ def validate(manifest: dict[str, Any], steps: dict[str, Any], root: Path = ROOT,
         if target.get("theme") not in ("light", "dark"):
             errors.append(f"Target {tid} has no known theme.")
         height = target.get("height", 900)
+        width = target.get("width", MAX_WIDTH)
         if target.get("viewport") == "desktop":
             if not isinstance(height, int) or not MIN_HEIGHT <= height <= MAX_HEIGHT:
                 errors.append(f"Target {tid} declares a height outside {MIN_HEIGHT} to {MAX_HEIGHT}.")
-        elif "height" in target:
-            errors.append(f"Target {tid} is a phone target and cannot declare a height.")
+            if not isinstance(width, int) or not MIN_WIDTH <= width <= MAX_WIDTH:
+                errors.append(f"Target {tid} declares a width outside {MIN_WIDTH} to {MAX_WIDTH}.")
+        elif "height" in target or "width" in target:
+            errors.append(f"Target {tid} is a phone target and cannot declare a height or a width.")
         keys = set((step or {}).get("keys") or [])
         numbers = [int((note or {}).get("n") or 0) for note in target.get("annotate") or []]
         if numbers != list(range(1, len(numbers) + 1)):
@@ -204,6 +210,9 @@ def _crop_ok(crop: Any) -> bool:
     if not isinstance(crop, dict):
         return False
     if "selector" in crop:
+        top = crop.get("top", 16)
+        if not isinstance(top, int) or not 0 <= top <= 64:
+            return False
         box = crop.get("box")
         if box is None:
             return isinstance(crop["selector"], str) and bool(crop["selector"])
@@ -508,7 +517,7 @@ def expected_size(target: dict[str, Any]) -> tuple[int, int] | None:
     if target.get("viewport") == "phone":
         width, height = VIEWPORTS["phone"]
         return width * SCALE, height * SCALE
-    return VIEWPORTS["desktop"][0] * SCALE, int(target.get("height", 900)) * SCALE
+    return int(target.get("width", MAX_WIDTH)) * SCALE, int(target.get("height", 900)) * SCALE
 
 
 def size_problems(target: dict[str, Any], size: tuple[int, int], nbytes: int) -> list[str]:
@@ -807,6 +816,8 @@ def finish_target(target: dict[str, Any], record: dict[str, Any], png: Path, for
                               "viewport": target.get("viewport"), "callouts": len(target.get("annotate") or [])}
     if target.get("viewport") == "desktop":
         result["height"] = int(target.get("height", 900))
+        if "width" in target:
+            result["width"] = int(target["width"])
     allow = [str(entry.get("text")) for entry in target.get("allow") or []]
     problems: list[str] = list(record.get("problems") or [])
     hits = privacy_hits(record.get("snapshot") or {}, forbidden, allow)

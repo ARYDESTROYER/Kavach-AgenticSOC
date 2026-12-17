@@ -56,7 +56,7 @@ TARGETS = MANIFEST["targets"]
 # --------------------------------------------------------------------------- #
 def test_check_only_passes_the_manifest_and_step_table() -> None:
     assert take.validate(MANIFEST, STEPS, ROOT, outputs_exist=True) == []
-    assert len(TARGETS) == 43
+    assert len(TARGETS) == 61
 
 
 def test_capture_defines_exactly_the_steps_the_table_declares() -> None:
@@ -90,6 +90,31 @@ def test_the_validator_takes_a_canvas_reason_and_refuses_an_empty_one() -> None:
     empty = json.loads(json.dumps(MANIFEST))
     empty["targets"][0]["canvas"] = "  "
     assert any("canvas field without its reason" in e for e in take.validate(empty, STEPS, ROOT, outputs_exist=False))
+
+
+def test_the_validator_bounds_a_desktop_width_and_a_crop_top() -> None:
+    """Round 20: a desktop target may narrow its viewport (1024 to 1440) so a featured crop
+    holds one column, and a crop may keep 0 to 64 px above its element; a phone target
+    declares neither width nor height."""
+    first_desktop = next(i for i, t in enumerate(MANIFEST["targets"]) if t["viewport"] == "desktop")
+    first_phone = next((i for i, t in enumerate(MANIFEST["targets"]) if t["viewport"] == "phone"), None)
+    narrow = json.loads(json.dumps(MANIFEST))
+    narrow["targets"][first_desktop]["width"] = 1280
+    assert take.validate(narrow, STEPS, ROOT, outputs_exist=False) == []
+    assert take.expected_size(narrow["targets"][first_desktop]) in (None, (1280 * take.SCALE, int(narrow["targets"][first_desktop].get("height", 900)) * take.SCALE))
+    for width in (1000, 1500, "1280"):
+        wide = json.loads(json.dumps(MANIFEST))
+        wide["targets"][first_desktop]["width"] = width
+        assert any("width outside" in e for e in take.validate(wide, STEPS, ROOT, outputs_exist=False))
+    if first_phone is not None:
+        phone = json.loads(json.dumps(MANIFEST))
+        phone["targets"][first_phone]["width"] = 1280
+        assert any("phone target" in e for e in take.validate(phone, STEPS, ROOT, outputs_exist=False))
+    assert take._crop_ok({"selector": "main", "box": [752, 470], "top": 8})
+    assert take._crop_ok({"selector": "main", "box": [736, 460], "top": 0})
+    assert not take._crop_ok({"selector": "main", "box": [752, 470], "top": 65})
+    assert not take._crop_ok({"selector": "main", "box": [752, 470], "top": -1})
+    assert not take._crop_ok({"selector": "main", "box": [752, 470], "top": "8"})
 
 
 def test_predecessors_and_dependants_follow_the_step_table() -> None:

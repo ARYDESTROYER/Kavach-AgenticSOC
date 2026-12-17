@@ -25,7 +25,7 @@ backend/.venv/bin/python scripts/screenshots/take.py --only install-04c-test --r
 | `--report PATH` | Writes the run report (JSON). Inside the repository it may go only under the research folder |
 
 The command exits 0 when every requested target was written or unchanged, 1 when one failed,
-and 2 for a setup problem. A full run takes about 10 minutes.
+and 2 for a setup problem. A full run takes about 15 minutes.
 
 ## What it needs
 
@@ -69,12 +69,21 @@ folder, so it reads no `.env`. It runs with no cache server (`REDIS_URL` set emp
 scene does not run, so Health would otherwise read a cache server that is not answering. The
 scene walks: create the first administrator, the second factor offer, sign out and sign in,
 the four setup stages with the stepped Add a source flow (Connect, Test, Choose data, Review
-and save, the saved source), the empty Console after launch, then an account enrolled in
-two-factor sign-in through the API (`totp.py` computes its codes) for the Enter your code
-step. Before the AI runtime capture it checks that no provider key reads configured.
+and save, the saved source), the empty Console after launch, Settings, Health on the
+in-memory store with no model key, the daily event review's Turn on dialog after one Test
+connection of the saved source, then an account enrolled in two-factor sign-in through the
+API (`totp.py` computes its codes) for the Enter your code step. Before the AI runtime capture
+it checks that no provider key reads configured.
 
 **Demo** starts `scripts/run-demo.sh` with `DEMO_MODE=seeded`, signs in with the Demo account
-and visits each page a target needs, setting the theme through the personal preferences.
+and visits each page a target needs, setting the theme through the personal preferences and the
+viewport before each step. Its chat figures start a new chat each and ask a fixed question (or,
+for the README figure, select the start screen's first suggestion); the investigator's reads
+and evidence figures reinvestigate CASE-000005 once, which in Demo mode reads every source. A
+step runs once for each theme, so it sets the Case Manager's saved layout (the queue folded or
+shown, the case facts open or closed) before it loads the page instead of pressing a key that
+toggles it, and it chooses the Event activity scope in the scope control, which has no address
+key. The source test figure runs the test on every take.
 
 The stand-in and the shim are capture tools. They are never shipped, never imported by the
 application and never a test oracle: the real-cluster check is the operator probe
@@ -82,7 +91,7 @@ application and never a test oracle: the real-cluster check is the operator prob
 
 ## Targets and steps
 
-`scripts/screenshots/manifest.json` lists every target (43 today); `steps.json` lists every step
+`scripts/screenshots/manifest.json` lists every target (61 today); `steps.json` lists every step
 with its scene, the step it depends on and the callout keys it can resolve. `capture.mjs` holds
 one function per step and refuses to start when its functions and `steps.json` differ. When a
 step fails, its targets fail and the targets of every step that depends on it are reported
@@ -90,7 +99,9 @@ skipped.
 
 A target names its output file, scene, step, viewport (`desktop`, 1440 CSS pixels wide, or
 `phone`, 390 by 844), theme, an optional taller desktop height (900 to 1,600 CSS pixels), an
-optional element to scroll to the top of its pane, an optional crop, its numbered callouts,
+optional narrower desktop width (1,024 to 1,440 CSS pixels, for a featured crop of a column
+that is wider than the crop at 1440), an optional element to scroll to the top of its pane, an
+optional crop, its numbered callouts,
 its `allow` entries, a `canvas` reason when the captured area holds a canvas, and every file
 that uses it (`used_by`). A light and dark pair names each other in `pair`.
 
@@ -110,7 +121,11 @@ run the pipeline with `--only`, and run `backend/tests/test_round20_rel_screensh
   otherwise; featured What's new highlights have a light and a dark image of the same size.
 - A featured What's new figure is a crop of one 16:10 box of at most 752 by 470 CSS pixels, the
   same box in both themes, so its body text renders at 11 pixels or more in the 592 pixel wide
-  dialog.
+  dialog. The box starts 16 CSS pixels left of and above its element (`top` sets the space
+  above, 0 to 64, for an element with something close above it), and an element whose top is
+  off screen is first scrolled to the top of its pane. The chat page, the investigator's reads,
+  the daily event review and the Health page are taken narrower than 1440 so the column or
+  panel they show fits the box whole.
 - Numbered callouts are drawn over the page, then removed: a 3 pixel amber ring with a 1 pixel
   dark ink line inside it, and an amber disc with the number just outside the ring's left edge,
   centred on its height, so targets that touch keep their numbers beside their own rings. When

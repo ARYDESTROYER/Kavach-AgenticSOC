@@ -15,10 +15,13 @@
     {"name": "fresh.ai-runtime", "scene": "fresh", "after": "fresh.source-saved", "keys": ["openai", "skip"]},
     {"name": "fresh.setup-review", "scene": "fresh", "after": "fresh.ai-runtime", "keys": ["readiness", "launch"]},
     {"name": "fresh.after-launch", "scene": "fresh", "after": "fresh.setup-review", "keys": []},
+    {"name": "fresh.health-degraded", "scene": "fresh", "after": "fresh.after-launch", "keys": []},
+    {"name": "fresh.hunts-enable", "scene": "fresh", "after": "fresh.health-degraded", "keys": []},
     {"name": "fresh.sign-in-code", "scene": "fresh", "after": "fresh.after-launch", "keys": []},
     {"name": "demo.sign-in", "scene": "demo", "after": null, "keys": []},
     {"name": "demo.overview", "scene": "demo", "after": "demo.sign-in", "keys": []},
     {"name": "demo.case-manager", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.chat-start", "scene": "demo", "after": "demo.sign-in", "keys": []},
     {"name": "demo.chat", "scene": "demo", "after": "demo.sign-in", "keys": []},
     {"name": "demo.sources", "scene": "demo", "after": "demo.sign-in", "keys": []},
     {"name": "demo.dashboards", "scene": "demo", "after": "demo.sign-in", "keys": []},
@@ -34,6 +37,17 @@
     {"name": "demo.logs-explorer", "scene": "demo", "after": "demo.sign-in", "keys": []},
     {"name": "demo.event-activity", "scene": "demo", "after": "demo.sign-in", "keys": []},
     {"name": "demo.source-test", "scene": "demo", "after": "demo.sign-in", "keys": []},
-    {"name": "demo.runbook-trial-telemetry", "scene": "demo", "after": "demo.sign-in", "keys": []}
+    {"name": "demo.runbook-trial-telemetry", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.chat-page", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.alerts-and-events", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.hunting-in-chat", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.investigator-reads", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.investigator-evidence", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.daily-event-review", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.health-page", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.hunts-leads", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.hunts-lead", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.hunts-schedule", "scene": "demo", "after": "demo.sign-in", "keys": []},
+    {"name": "demo.hunts-metrics", "scene": "demo", "after": "demo.sign-in", "keys": []}
   ]
 }

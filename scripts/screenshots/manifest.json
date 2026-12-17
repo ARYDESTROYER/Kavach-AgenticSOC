@@ -375,6 +375,36 @@
       ]
     },
     {
+      "id": "health-degraded",
+      "out": "docs/assets/screenshots/health-degraded.webp",
+      "scene": "fresh",
+      "step": "fresh.health-degraded",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/operations/health-backup.md"
+      ]
+    },
+    {
+      "id": "hunts-enable",
+      "out": "docs/assets/screenshots/hunts-enable.webp",
+      "scene": "fresh",
+      "step": "fresh.hunts-enable",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/daily-event-review.md"
+      ]
+    },
+    {
       "id": "sign-in-code-step",
       "out": "docs/assets/screenshots/sign-in-code-step.webp",
       "scene": "fresh",
@@ -437,6 +467,21 @@
       "used_by": [
         "README.md",
         "docs/getting-started/quickstart.md"
+      ]
+    },
+    {
+      "id": "chat-start",
+      "out": "docs/assets/screenshots/chat-start.webp",
+      "scene": "demo",
+      "step": "demo.chat-start",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/chat.md"
       ]
     },
     {
@@ -584,6 +629,82 @@
         "INSTALL.md",
         "README.md",
         "docs/getting-started/install.md"
+      ]
+    },
+    {
+      "id": "investigator-evidence",
+      "out": "docs/assets/screenshots/investigator-evidence.webp",
+      "scene": "demo",
+      "step": "demo.investigator-evidence",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/investigation.md"
+      ]
+    },
+    {
+      "id": "hunts-leads",
+      "out": "docs/assets/screenshots/hunts-leads.webp",
+      "scene": "demo",
+      "step": "demo.hunts-leads",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/daily-event-review.md"
+      ]
+    },
+    {
+      "id": "hunts-lead",
+      "out": "docs/assets/screenshots/hunts-lead.webp",
+      "scene": "demo",
+      "step": "demo.hunts-lead",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/daily-event-review.md"
+      ]
+    },
+    {
+      "id": "hunts-schedule",
+      "out": "docs/assets/screenshots/hunts-schedule.webp",
+      "scene": "demo",
+      "step": "demo.hunts-schedule",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/daily-event-review.md"
+      ]
+    },
+    {
+      "id": "hunts-metrics",
+      "out": "docs/assets/screenshots/hunts-metrics.webp",
+      "scene": "demo",
+      "step": "demo.hunts-metrics",
+      "viewport": "desktop",
+      "height": 925,
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/analyst/daily-event-review.md"
       ]
     },
     {
@@ -853,6 +974,234 @@
       "annotate": [],
       "allow": [],
       "pair": "runbook-trial-telemetry-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "chat-page-light",
+      "out": "docs/assets/releases/0.2.1/chat-page-light.webp",
+      "scene": "demo",
+      "step": "demo.chat-page",
+      "viewport": "desktop",
+      "width": 1280,
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"process-line\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 8
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "chat-page-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "chat-page-dark",
+      "out": "docs/assets/releases/0.2.1/chat-page-dark.webp",
+      "scene": "demo",
+      "step": "demo.chat-page",
+      "viewport": "desktop",
+      "width": 1280,
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"process-line\"]",
+        "box": [
+          752,
+          470
+        ],
+        "top": 8
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "chat-page-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "investigator-reads-light",
+      "out": "docs/assets/releases/0.2.1/investigator-reads-light.webp",
+      "scene": "demo",
+      "step": "demo.investigator-reads",
+      "viewport": "desktop",
+      "width": 1350,
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"investigation-reads\"]",
+        "box": [
+          736,
+          460
+        ],
+        "top": 20
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "investigator-reads-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "investigator-reads-dark",
+      "out": "docs/assets/releases/0.2.1/investigator-reads-dark.webp",
+      "scene": "demo",
+      "step": "demo.investigator-reads",
+      "viewport": "desktop",
+      "width": 1350,
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"investigation-reads\"]",
+        "box": [
+          736,
+          460
+        ],
+        "top": 20
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "investigator-reads-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "daily-event-review-light",
+      "out": "docs/assets/releases/0.2.1/daily-event-review-light.webp",
+      "scene": "demo",
+      "step": "demo.daily-event-review",
+      "viewport": "desktop",
+      "width": 1264,
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"hunt-report\"]",
+        "box": [
+          752,
+          470
+        ]
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "daily-event-review-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "daily-event-review-dark",
+      "out": "docs/assets/releases/0.2.1/daily-event-review-dark.webp",
+      "scene": "demo",
+      "step": "demo.daily-event-review",
+      "viewport": "desktop",
+      "width": 1264,
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"hunt-report\"]",
+        "box": [
+          752,
+          470
+        ]
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "daily-event-review-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "health-page-light",
+      "out": "docs/assets/releases/0.2.1/health-page-light.webp",
+      "scene": "demo",
+      "step": "demo.health-page",
+      "viewport": "desktop",
+      "width": 1280,
+      "theme": "light",
+      "crop": {
+        "selector": "[data-testid=\"health-section\"]",
+        "box": [
+          752,
+          470
+        ]
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "health-page-dark",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "health-page-dark",
+      "out": "docs/assets/releases/0.2.1/health-page-dark.webp",
+      "scene": "demo",
+      "step": "demo.health-page",
+      "viewport": "desktop",
+      "width": 1280,
+      "theme": "dark",
+      "crop": {
+        "selector": "[data-testid=\"health-section\"]",
+        "box": [
+          752,
+          470
+        ]
+      },
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "pair": "health-page-light",
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "alerts-and-events-light",
+      "out": "docs/assets/releases/0.2.1/alerts-and-events-light.webp",
+      "scene": "demo",
+      "step": "demo.alerts-and-events",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
+      "used_by": [
+        "docs/releases/notes/0.2.1.json",
+        "docs/releases/whats-new.md"
+      ]
+    },
+    {
+      "id": "hunting-in-chat-light",
+      "out": "docs/assets/releases/0.2.1/hunting-in-chat-light.webp",
+      "scene": "demo",
+      "step": "demo.hunting-in-chat",
+      "viewport": "desktop",
+      "theme": "light",
+      "crop": null,
+      "motion": false,
+      "annotate": [],
+      "allow": [],
       "used_by": [
         "docs/releases/notes/0.2.1.json",
         "docs/releases/whats-new.md"
