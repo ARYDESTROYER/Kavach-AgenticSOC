@@ -5,7 +5,7 @@
  * (#9). Package-local, like `runbooks/trial/explain.ts`.
  */
 import type { Explanation, ExplanationInput } from '@/lib/explain/types';
-import type { LogExploreSourceStatus, LogFieldStat, LogHistogramSplit, LogTotal } from '@/lib/types-logs';
+import type { LogExploreSourceStatus, LogFieldStat, LogHistogramSplit, LogQueryParse, LogTotal } from '@/lib/types-logs';
 
 const n = (value: number) => Math.max(0, Math.round(value)).toLocaleString('en-US');
 
@@ -23,21 +23,43 @@ export function eventWord(count: number): string {
 /**
  * The noun the page counts in (Round 20 review N2): "records" under the chart's Kind split,
  * where the legend splits the count into Alerts, Events and Undeclared (R20-D4: an alert or an
- * undeclared record is never called an event), else the Logs page's "events".
+ * undeclared record is never called an event); "alerts" when the query that ran keeps only
+ * alerts (`alertsOnlyQuery`, the query an alerts answer's Open in Logs opens, ruling INT-R11);
+ * else the Logs page's "events".
  */
-export type CountNoun = 'records' | 'events';
+export type CountNoun = 'records' | 'events' | 'alerts';
 
-export function chartNoun(split: LogHistogramSplit): CountNoun {
-  return split === 'role' ? 'records' : 'events';
+/**
+ * Whether a parsed query keeps only alerts: one top-level `@role:"alerts"` term, not negated,
+ * with no top-level OR (the server's conjuncts; the value read as the server reads it, trimmed
+ * and in any case). A role inside a group or a list is not read here, so the page keeps
+ * "events" for it.
+ */
+export function alertsOnlyQuery(parse: Pick<LogQueryParse, 'top_or' | 'conjuncts'> | null | undefined): boolean {
+  if (!parse || parse.top_or) return false;
+  return (parse.conjuncts ?? []).some(
+    (c) => !c.negated && c.field === '@role' && typeof c.value === 'string' && c.value.trim().toLowerCase() === 'alerts',
+  );
 }
 
-/** "record" or "records" (or the event words) for a count. */
+export function chartNoun(split: LogHistogramSplit, parse?: Pick<LogQueryParse, 'top_or' | 'conjuncts'> | null): CountNoun {
+  if (split === 'role') return 'records';
+  return alertsOnlyQuery(parse) ? 'alerts' : 'events';
+}
+
+/** The noun's capitalised plural for a title: "Records", "Alerts" or "Events". */
+export function nounTitle(noun: CountNoun): string {
+  return noun === 'records' ? 'Records' : noun === 'alerts' ? 'Alerts' : 'Events';
+}
+
+/** "record" or "records", "alert" or "alerts" (or the event words) for a count. */
 export function countWord(count: number, noun: CountNoun = 'events'): string {
   if (noun === 'events') return eventWord(count);
-  return Math.round(count) === 1 ? 'record' : 'records';
+  const one = noun === 'alerts' ? 'alert' : 'record';
+  return Math.round(count) === 1 ? one : `${one}s`;
 }
 
-/** "1 event", "4,812 events" or "At least 10,000 events" (or records, under the Kind split). */
+/** "1 event", "4,812 events" or "At least 10,000 events" (or records, or alerts: `chartNoun`). */
 export function eventsText(total: LogTotal | null | undefined, noun: CountNoun = 'events'): string {
   const count = total?.count ?? 0;
   const word = countWord(count, noun);
@@ -88,7 +110,7 @@ export function explainTotal(
   const count = total?.count ?? 0;
   return {
     metric: 'logs_total',
-    title: noun === 'records' ? 'Total records' : 'Total events',
+    title: `Total ${noun}`,
     value: count,
     display: `${totalText(total)} ${countWord(count, noun)}`,
     summary: `${n(count)} ${countWord(count, noun)} ${count === 1 ? 'matches' : 'match'} this query in ${windowWords}, counted by each source and added up.`,
@@ -142,7 +164,7 @@ export function explainPosition(first: number, last: number, total: LogTotal | n
 
 /**
  * The volume chart. `noun` is "records" under the Kind split (whose kinds include events),
- * else the Logs page's "events".
+ * "alerts" when the query keeps only alerts, else the Logs page's "events".
  */
 export function explainChart(
   intervalWords: string,
@@ -154,7 +176,7 @@ export function explainChart(
   const word = countWord(count, noun);
   return {
     metric: 'logs_chart',
-    title: noun === 'records' ? 'Records over time' : 'Events over time',
+    title: `${nounTitle(noun)} over time`,
     value: count,
     display: `${totalText(total)} ${word}`,
     summary: `Each bar counts the matching ${noun} in one ${intervalWords} interval, split by ${splitWords}. The bars add up to ${totalText(total)}.`,

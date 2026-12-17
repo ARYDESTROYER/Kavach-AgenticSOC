@@ -972,8 +972,13 @@ level's alerts. An answer filtered to event logs or to undeclared records offers
 declares no role, so a link would show more records than the answer counted. An alerts answer
 that read a push source's in-memory events offers Copy query too, because Logs reads those
 records' role from the source's role as it is set now, which can differ from the role a record
-arrived with. A hunt read with a condition in the Logs query language (`where`) offers Copy
-query as well. An answer over every kind keeps its Open in Logs link.
+arrived with. An alerts answer over several sources offers no Open in Logs when one source's
+index list could not be read at the time, since Logs may list that source's alerts when you
+open it. A hunt read with a condition in the Logs query language (`where`) offers Copy query as
+well. An answer over every kind keeps its Open in Logs link. Logs reads `@role:"alerts"` against
+the feeds' roles when you open the link, so after a feed's role changes, a saved answer's link
+shows the alerts the feeds declare then. Logs counts the records of an alerts link as alerts
+("132 alerts", **Alerts over time**).
 
 Every log read chat makes is written to the audit log before it is sent to the source. When
 the audit log cannot be written, the read is refused ("not read: the audit log could not be
@@ -1026,8 +1031,9 @@ log records by severity", counts every kind under **Records by severity**.
   opened row lists the level's rules (up to 20, then "+N more rules"), each with its count,
   its rule sheet and a Logs view of that rule at that level, then the level's own Logs
   view, which keeps the breakdown's rule, text and entity. A breakdown of alerts opens the
-  level's alerts (`@role:"alerts"`), unless it read a push source's in-memory events; a breakdown
-  of event logs has no level Logs views.
+  level's alerts (`@role:"alerts"`), unless it read a push source's in-memory events (and, over
+  several sources, only each source's own view when one source's index list could not be
+  read); a breakdown of event logs has no level Logs views.
 - **Split by**, in the block header when the answer carries more than one split (on a
   phone or in the Case Manager column, in the block's `⋯` menu, so the title keeps the
   full width): None, Rule or Source. Source swaps the Top column for the top sources, and

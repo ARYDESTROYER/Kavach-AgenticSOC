@@ -297,6 +297,9 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   });
   const { search, chart, rows, run, setRows } = reads;
   const ranQuery = search.data?.query ?? null;
+  // What the status line and the chart count in: records under the Kind split, alerts when the
+  // query that ran keeps only alerts (an alerts answer's Open in Logs, ruling INT-R11), else events.
+  const noun = chartNoun(split, ranQuery);
   const entity =
     ranQuery?.entity && typeof (ranQuery.entity as LogQueryEntity).value === 'string' ? (ranQuery.entity as LogQueryEntity) : null;
   const columns = React.useMemo(() => visibleColumns(columnState, viewOverride, Boolean(entity)), [columnState, viewOverride, entity]);
@@ -678,9 +681,9 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm" data-testid="logs-status" aria-live="polite">
       <span className="font-medium tabular-nums text-foreground">
         {search.data ? (
-          <ExplainTrigger explanation={explainTotal(shownTotal, sources, words, chartNoun(split))}>{eventsText(shownTotal, chartNoun(split))}</ExplainTrigger>
+          <ExplainTrigger explanation={explainTotal(shownTotal, sources, words, noun)}>{eventsText(shownTotal, noun)}</ExplainTrigger>
         ) : (
-          `Counting ${chartNoun(split)}`
+          `Counting ${noun}`
         )}
       </span>
       {refining ? <span className="text-muted-foreground">Searching</span> : null}
@@ -1020,6 +1023,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
                 back={zoomBack}
                 height={isPhone ? 72 : 112}
                 dimmed={chart.phase === 'loading' && chart.data !== null}
+                noun={noun}
               />
               {statusLine}
               {liveLine}

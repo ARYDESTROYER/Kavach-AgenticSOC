@@ -219,8 +219,14 @@ nothing there.
   Open in Logs with `logRole` `alerts`, under the existing rules of `logs_console_view` (named
   sources, windows, entity defaults, the other unexpressible filters). `record_kind` left
   `LOGS_UNEXPRESSIBLE_FILTERS` and is judged by `common.logs_kind_opts` (`LOGS_KIND_ROLES`). A
-  fan-out source the kind filter answered without a read (an exact zero, or not searchable)
-  keeps the view, since the explorer shows nothing there either.
+  fan-out source the kind filter answered without a read keeps the view only when the explorer
+  shows nothing there either (`common.answered_by_kind`): an exact zero (its feeds declare roles
+  but no alerts), or not searchable because its feeds declare no role. A source whose index list
+  could not be listed is also not searchable, but its feeds may declare alerts that the explorer
+  lists when the link is opened, so the call keeps no view, and the severity breakdown's level
+  views keep only each answering source's own view, not the view over every source (review of
+  this ruling, NP-1). A fan-out source that failed (a timeout or an error) still keeps the view
+  of every kind, as before Round 20; the answer names it.
 - `event` and `undeclared` keep Copy query: `@role:"events"` also matches records whose feed
   declares no role. `any` stays no filter.
 - An alerts read of a push source's live-tail ring keeps Copy query, a rule-only one included:
@@ -236,17 +242,27 @@ nothing there.
   link's query, shows exactly the records the answer counted (an entity, a source role, a rule,
   a fan-out past answered sources, and the seeded Demo per source and over every source);
   `@role:"events"` shows more than an events answer counted; a ring shows an earlier record as
-  an alert that the count leaves out.
+  an alert that the count leaves out; a source whose index list could not be listed during the
+  answer shows its alerts in the explorer afterwards, so that fan-out keeps no link.
+- The Logs page counts what an alerts link opens as alerts (review of this ruling, NP-2): when
+  the query that ran has a top-level, positive `@role:"alerts"` term and no top-level OR, the
+  status line reads "132 alerts" and the chart **Alerts over time** under the Level and Source
+  splits (`chartNoun` in `webui/src/soc/components/logs/explorer/explain.ts`); the Kind split
+  keeps "records", since it names the kinds itself.
 - Known limitations: the line in section 3 ("A read filtered by record kind offers no Open in
   Logs on the AI investigation tab ...") now reads: a read filtered to event logs or to
   undeclared records offers no Open in Logs, because `@role:"events"` also matches records
   whose feed declares no role; an alerts read of a push source's in-memory events offers none
-  either.
+  either, nor does an investigation read whose query was not kept as KQL. Add (NP-4): an alerts
+  link carries only the role, and Logs resolves `@role:"alerts"` against the feeds' roles when
+  it is opened, so a saved answer reopened after a feed's role changes shows the alerts the
+  feeds declare then, not the ones the answer counted.
 - Help Center: `docs/analyst/chat.md` ("Open in Logs for alerts, Copy query for event logs"),
   `docs/analyst/investigation.md` (Open in Logs) and `docs/analyst/logs-search.md` (Open in Logs
   on a chat result).
-- CHANGELOG line, if REL wants one: "Chat answers and investigation reads filtered to alerts
-  open Logs on those alerts; event log answers offer Copy query."
+- CHANGELOG lines, if REL wants them: "Chat answers and investigation reads filtered to alerts
+  open Logs on those alerts; event log answers offer Copy query." and "The Logs page counts
+  alerts when its query keeps only alerts."
 
 Ruling INT-R12, the same review: the Logs chart's legend leaves out a series with no records in
 range (no "Undeclared 0" under the Kind split), each remaining series keeping its colour.

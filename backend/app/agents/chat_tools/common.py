@@ -809,14 +809,14 @@ def _searched_every_source(observation: dict[str, Any], *, kind_answered: bool =
     whole ring, so the Logs view of such a call would be WIDER than its block.
     Positive evidence only: a listed source whose mode is not ``search`` (missing,
     unknown) counts as not searched. ``kind_answered`` (an alerts call, INT-R11): a
-    source the kind filter answered without a read (:func:`_answered_by_kind`) counts as
+    source the kind filter answered without a read (:func:`answered_by_kind`) counts as
     searched, as long as at least one source was read with a search."""
     sources = observation.get("sources")
     if sources is None:
         return None
     if not isinstance(sources, list) or not sources:
         return False
-    read = [s for s in sources if not (kind_answered and _answered_by_kind(s))]
+    read = [s for s in sources if not (kind_answered and answered_by_kind(s))]
     return bool(read) and all(isinstance(s, dict) and s.get("mode") == "search" for s in read)
 
 
@@ -838,14 +838,24 @@ def logs_kind_opts(record_kind: Any) -> dict[str, str] | None:
     return {"logRole": role} if role else None
 
 
-def _answered_by_kind(entry: Any) -> bool:
+def answered_by_kind(entry: Any) -> bool:
     """A fan-out entry a record kind filter answered WITHOUT a read (``logs._skipped_entry``,
-    the only entry that names no ``mode``): a native source whose index list holds no index of
-    that kind (an exact zero) or whose feeds declare no role (``not_searchable``). The Logs page
-    applies ``@role`` to the same index list, so such a source shows nothing there either."""
-    return (isinstance(entry, dict) and "mode" not in entry and "source_id" in entry
-            and entry.get("status") in ("ok", "not_searchable")
-            and (entry.get("status") != "ok" or entry.get("total") == 0))
+    the only entry that names no ``mode``) that the Logs page shows nothing for either: a native
+    source whose index list holds no index of that kind (an exact zero) or whose feeds declare
+    no role (``not_searchable`` with :data:`engine.log_rows.KIND_FEEDS_UNDECLARED`). The Logs
+    page applies ``@role`` to the same feeds, and ``@role:"alerts"`` matches no index there.
+    A source whose index list could not be listed (``not_searchable`` with any other reason)
+    is not passed over: the Logs page may list its alerts when the link is opened, which the
+    answer did not count, so the call keeps no view."""
+    if not (isinstance(entry, dict) and "mode" not in entry and "source_id" in entry):
+        return False
+    if entry.get("status") == "ok":
+        return entry.get("total") == 0
+    if entry.get("status") != "not_searchable":
+        return False
+    from ...engine.log_rows import KIND_FEEDS_UNDECLARED  # lazy: no engine module loads with this one
+
+    return entry.get("reason") == KIND_FEEDS_UNDECLARED
 
 
 def logs_console_view(
@@ -866,8 +876,9 @@ def logs_console_view(
       push source's live-tail ring the Logs page reads ``@role`` from the source's role as it
       is set NOW as well as from each record's own role, while the call counted each record's
       own role, so a ring read of alerts gets no view, a rule-only one included. A source the
-      kind filter answered without a read (:func:`_answered_by_kind`) shows nothing on the
-      Logs page either, so it keeps the view;
+      kind filter answered without a read as an exact zero, or as not searchable because its
+      feeds declare no role (:func:`answered_by_kind`), shows nothing on the Logs page
+      either, so it keeps the view; one whose index list could not be listed does not;
     * its free text is router-safe (single line, no control/format characters) and
       has no edge whitespace (the Logs page trims what it sends);
     * every source it read APPLIED that filter: the call's ``observation`` must say

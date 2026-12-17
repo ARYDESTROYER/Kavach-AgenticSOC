@@ -54,7 +54,7 @@ from collections import Counter
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, AsyncIterator, ClassVar, Iterator, Literal, Mapping
+from typing import Any, AsyncIterator, ClassVar, Iterator, Literal, Mapping, Sequence
 
 from pydantic import Field, field_validator
 
@@ -106,6 +106,7 @@ from .common import (
     EMPTY_VALUE_LABEL,
     LOGS_UNEXPRESSIBLE_FILTERS,
     SEVERITY_LEVELS,
+    answered_by_kind,
     SeverityLevelCounts,
     ToolInput,
     Window,
@@ -3203,7 +3204,7 @@ class LogStatsTool(ChatTool):
         stats_kind_totals(counted, answered, args)
         noun = observation_noun(counted, args.record_kind)
         breakdown = (_severity_breakdown(answered, window, named, args, all_sources=plan.mode == "fanout" and not named,
-                                         noun=noun)
+                                         noun=noun, kind_skipped=plan.kind_skipped)
                      if "severity" in group_by else None)
         observation: dict[str, Any] = {
             "window": window.label,
@@ -3468,7 +3469,7 @@ def seen_bounds(spans: list[tuple[str | None, str | None, bool]], window: Window
 
 def _severity_breakdown(
     answered: list[_SourceStats], window: Window, named: str | None, args: Any, *, all_sources: bool,
-    noun: str = "records",
+    noun: str = "records", kind_skipped: Sequence[dict[str, Any]] = (),
 ) -> dict[str, Any] | None:
     """The severity breakdown of the answering sources (Round 14 SPEC §4.7.2): each
     source's fold merged level by level (raw values were already projected through that
@@ -3552,9 +3553,13 @@ def _severity_breakdown(
     expressible = (entity_opts is not None
                    and all(getattr(args, key, None) in (None, [], ()) for key in LOGS_UNEXPRESSIBLE_FILTERS)
                    and not ((args.contains is not None or args.record_kind is not None) and ring_read))
+    # A source the kind filter answered without a read whose index list could not be listed
+    # may hold alerts the Logs page lists (``common.answered_by_kind``): no view over every
+    # source then; each answering source's own view stays exact.
+    every_source = all(answered_by_kind(entry) for entry in kind_skipped)
 
     def level_drill(level: str, source_id: str | None = named) -> Any:
-        if not expressible:
+        if not expressible or (source_id is None and not every_source):
             return None
         return severity_drill(level, window, source_id, rule=args.rule, log_query=args.contains,
                               entity=entity_opts, record_kind=args.record_kind)

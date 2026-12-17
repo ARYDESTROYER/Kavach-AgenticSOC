@@ -449,6 +449,112 @@ async def test_an_alerts_fanout_keeps_its_link_past_sources_its_feeds_answered()
     assert plain.observation["total"] == 6 and all("logRole" not in link["opts"] for link in _links(plain))
 
 
+async def test_an_alerts_fanout_drops_its_link_when_a_source_index_list_could_not_be_listed(monkeypatch) -> None:
+    """A source whose index list could not be listed when the answer ran is ``not_searchable``
+    without a read, but its feeds may still declare alerts: the explorer lists its alerts when
+    the link is opened, which the answer did not count. The fan-out therefore keeps no link,
+    while a source whose feeds declare no role (also ``not_searchable``) is still passed over."""
+    from app.engine.log_rows import KIND_FEEDS_UNDECLARED, KIND_INDICES_UNLISTED
+
+    es = _mixed()
+    es.add_log("fl-alerts-1", _doc(34, source={"ip": IP}), doc_id="f1")
+    configs = {"mix": MIXED, "fl": {"data_view_pattern": "fl-*", "index_patterns": [
+        {"pattern": "fl-alerts-*", "role": "alerts", "id": "al"}]}}
+    prefs = Preferences()
+    targets = [_pull(sid, cfg, es, prefs) for sid, cfg in configs.items()]
+
+    def resolver(source_id: str):
+        return ElasticConnector(es, config=configs[source_id], connector_id=source_id), source_id.upper()
+
+    original = log_explore.index_list_with_time
+
+    async def unlisted_for_fl(conn, prefs_, source_id, **kwargs):
+        if source_id == "fl":
+            return None, 0
+        return await original(conn, prefs_, source_id, **kwargs)
+
+    monkeypatch.setattr(log_explore, "index_list_with_time", unlisted_for_fl)
+    ctx = make_ctx(browse_sources=lambda: targets, source_resolver=resolver, prefs=prefs)
+    out = await build_toolbox(ctx).execute("search_logs", {"entity": IP, "record_kind": "alert", "all_sources": True},
+                                           turn_id="t1", step=1, ordinal=1, taint=TaintLedger(max_log_reads=40))
+    assert out.status == "ok" and out.observation["total"] == 1
+    entries = {s["name"]: s for s in out.observation["sources"]}
+    assert entries["FL"]["status"] == "not_searchable" and entries["FL"]["reason"] == KIND_INDICES_UNLISTED
+    assert _row_ids(out) == {"a1"}
+    assert _links(out) == []
+    # Why: once the list can be read again, the explorer shows the alerts of that source too.
+    monkeypatch.setattr(log_explore, "index_list_with_time", original)
+    opts = {"logEntity": IP, "logEntityKind": "ip", "logRole": "alerts",
+            "from": "2026-01-01T00:00:00Z", "to": "2099-01-01T00:00:00Z"}
+    shown = await _explorer_ids([native_target(sid, es, config=cfg, order=i)
+                                 for i, (sid, cfg) in enumerate(configs.items())], opts)
+    assert shown == {"a1", "f1"} and shown > _row_ids(out)
+
+    # The same rule, entry by entry: only the declared-no-role reason is passed over.
+    from app.agents.chat_tools.common import logs_console_view
+    from app.agents.chat_tools.logs import SearchLogsInput
+
+    searched = [{"name": "Mix", "status": "ok", "mode": "search"}]
+    for reason, kept in ((KIND_FEEDS_UNDECLARED, True), (KIND_INDICES_UNLISTED, False), ("", False), (None, False)):
+        entry = {"name": "Fl", "source_id": "fl", "status": "not_searchable", "total": None, "basis": None,
+                 "reason": reason}
+        view = logs_console_view(make_ctx(), SearchLogsInput(record_kind="alert"), {"sources": searched + [entry]})
+        assert (view is not None) is kept, reason
+
+
+async def test_an_alert_count_past_an_unlisted_source_opens_each_answering_source_alone(monkeypatch) -> None:
+    """The severity breakdown's level views follow the same rule: past a source whose index list
+    could not be listed, a level opens no view over every source, while each answering source's
+    own view of that level stays (it names that source, so it is exact)."""
+    es = _mixed()
+    es.add_log("al2-alerts-1", _doc(34, source={"ip": IP}), doc_id="b1")
+    es.add_log("fl-alerts-1", _doc(35, source={"ip": IP}), doc_id="f1")
+    configs = {"mix": MIXED, "al2": {"data_view_pattern": "al2-*", "index_patterns": [
+        {"pattern": "al2-alerts-*", "role": "alerts", "id": "al"}]},
+        "fl": {"data_view_pattern": "fl-*", "index_patterns": [
+            {"pattern": "fl-alerts-*", "role": "alerts", "id": "al"}]}}
+    prefs = Preferences()
+    targets = [_pull(sid, cfg, es, prefs) for sid, cfg in configs.items()]
+
+    def resolver(source_id: str):
+        return ElasticConnector(es, config=configs[source_id], connector_id=source_id), source_id.upper()
+
+    async def levels(unlisted: set[str]) -> list[dict[str, Any]]:
+        original = log_explore.index_list_with_time
+
+        async def listing(conn, prefs_, source_id, **kwargs):
+            if source_id in unlisted:
+                return None, 0
+            return await original(conn, prefs_, source_id, **kwargs)
+
+        monkeypatch.setattr(log_explore, "index_list_with_time", listing)
+        try:
+            ctx = make_ctx(browse_sources=lambda: targets, source_resolver=resolver, prefs=prefs)
+            out = await build_toolbox(ctx).execute(
+                "log_stats", {"group_by": ["severity"], "record_kind": "alert", "all_sources": True},
+                turn_id="t1", step=1, ordinal=1, taint=TaintLedger(max_log_reads=40))
+        finally:
+            monkeypatch.setattr(log_explore, "index_list_with_time", original)
+        assert out.status == "ok", out.error
+        block = next(a for a in out.artifacts if a.kind == "categories" and (a.data or {}).get("levels"))
+        rows = [level for level in block.data["levels"] if level["count"]]
+        assert rows
+        for level in rows:
+            split = block.data["splits"]["source"][level["level"]]["top"]
+            answering = set(configs) - unlisted
+            assert {item["key"] for item in split} == {sid.upper() for sid in answering}
+            assert all(item["drill"]["opts"]["sourceId"] in answering
+                       and item["drill"]["opts"]["logRole"] == "alerts" for item in split)
+        return rows
+
+    listed = await levels(set())
+    assert all(level["drill"]["opts"]["logRole"] == "alerts" and "sourceId" not in level["drill"]["opts"]
+               for level in listed)
+    log_explore.clear_index_lists()
+    past_unlisted = await levels({"fl"})
+    assert all(level.get("drill") is None for level in past_unlisted)
+
+
 async def test_a_ring_read_of_alerts_keeps_copy_query() -> None:
     """INT-R11: on a push source's live-tail ring the explorer reads ``@role`` from the source's
     role as it is set now as well as from each record's own, so a record ingested before the
