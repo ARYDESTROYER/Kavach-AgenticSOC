@@ -15498,3 +15498,113 @@
 - Tests: on the merged tree before this step, the full backend suite gave 17,458 passed, 32 skipped and 4 failed (the four record counts the records now fix) and the full Vitest strict run 11,877 passed, 22 skipped, 0 failed over 969 files. After the merge, every record, docs, version guard, knowledge, record kind and golden set test passes (1,535); check_docs (98 pages), check_version and the knowledge check pass.
 - Status: in progress.
 - Next: the screenshots and the What's new update, the full gates with the baseline figures, then the pull request into Testing.
+
+### 2026-12-17 07:42Z, REL part 2a images agent, Round 20 figures retaken and the newest What's new update
+- Context: REL part 2a images.
+  - Add the Round 20 notes figures and the Help Center figures to the screenshot pipeline.
+  - Retake every image whose Console changed.
+  - Write the 0.2.1.2026-12-r20 update.
+  - Check What's new in a seeded Demo.
+  - Close the records.
+- Did:
+  - Pipeline: the manifest grows from 43 to 61 targets (48 steps), adding four featured crops in light and dark, two light notes figures, the chat start screen, the investigator's evidence, four Hunts page figures, the review's Turn on dialog and Health on a fresh install. take.py takes an optional desktop width (1024 to 1440) and a crop top (0 to 64).
+  - Fixed four steps that did not reproduce the published Round 19 figures:
+    - the Case Manager link now uses caseId;
+    - the Summary sets the queue layout instead of toggling it once per theme;
+    - Event activity is chosen in the scope control and opens 'Why is this waiting?';
+    - the source test runs on every take.
+    The Logs search is now framed on the address's first and last seen times.
+  - Ran the whole pipeline once for both scenes (644 s, none failed) and checked every image.
+  - Notes: added the update (seven highlights, four featured), the release title and summary, the reordered Round 19 highlights and the Kind sentence. Wrote every alt and caption from the final captures, then regenerated the notes and the knowledge corpus.
+  - Records:
+    - README and quick start alts, and the README 0.2.0 note removed;
+    - Help Center figures in the chat, investigation, daily event review and Health and backup pages;
+    - the exact CHANGELOG sentence;
+    - REL AS-BUILT part 2a.
+- Tests:
+  - Backend: the screenshot, records, notes and docs tests pass (250), and the knowledge plus screenshot tests pass (372).
+  - Webui: the What's new and guard Vitest suites pass (1,963 passed, 22 skipped).
+  - Build: npm run build and docs:check are clean.
+  - Scripts: check_docs (98 pages), check_version, build_release_notes --check and build_app_knowledge --check all pass.
+  - Dash check is 0 and the spine diff is empty.
+- Status: done, committed on r20/rel-2a-images in five focused commits, not pushed.
+- Next:
+  - Demo figures depend on the date, so a rerun on another day must re-read the alts.
+  - The closing gates and baseline figures for part 2a remain, then part 2b promotion.
+
+### 2026-12-17 08:52Z, REL part 2a images leftover fixer, verifier findings closed and the Demo New cases fix
+- Context:
+  - Finish the leftover fixer's work, which a container restart interrupted, on the Round 20 release images.
+  - Close the verifier's findings NP1 to NP9.
+  - Check whether an Event activity case in the chat attention list was intended.
+- Did:
+  - Kept the earlier fixer's capture changes:
+    - every chat figure starts from an empty history;
+    - the Event activity and the alerts and events figures are taken beside the icon rail, which is restored after the take;
+    - the daily review figure takes the nearest report whose first lead is open.
+  - NP6 was a product bug in the Demo planner. Its New cases answer listed open Event activity as needing attention first, against the Round 19 rule. It now reads the Active scope through chat's open filter and says how many new cases wait in Event activity. A regression test fails without the fix.
+  - Ran the whole pipeline once for both scenes (648 s, 37 written, 24 unchanged, none failed) and opened every retaken image.
+  - Rewrote the alt texts from the final captures and kept the notes alts within 400 characters.
+  - Rebuilt the notes and the knowledge corpus.
+  - Records:
+    - a CHANGELOG fix bullet;
+    - AS-BUILT part 2a with how each finding closed. NP3 is recorded as a deviation: the Demo investigator never widens. NP5 lead sheet clipping and NP7 are kept with reasons.
+  - Reran the What's new browser check on a seeded Demo.
+- Tests:
+  - Backend: the Demo and chat suites (4,261), the records, docs and notes suites (741) and the related suites (296) pass.
+  - Webui: the What's new and guard Vitest suites pass (1,983 passed, 1 skipped). npm run build and docs:check are clean.
+  - Scripts: check_docs (98 pages), check_version, the notes check and the knowledge check pass.
+  - Dash check is 0 and the spine diff is empty.
+- Status: done, seven focused commits on r20/rel-2a-images, not pushed.
+- Next:
+  - REL 2a closing gates and baseline figures, then part 2b promotion.
+  - The Demo figures depend on the date and time of day, so a rerun must re-read the alts.
+
+### 2026-12-17 10:54Z, REL closing gates agent, Round 20 closing measurements, gates and baseline figures
+- Context: Round 20 closing gates on the release branch that holds every Round 20 change, the release records and the images: measure on an idle machine first, then run the full gate of AGENTS section 7 and REL SPEC 9.3, then write the figures into the records.
+- Did:
+  - Measured on an idle four-CPU machine against a stamped build over a seeded Demo. The chat page script (M1 to M10, plus a repeat of M2, M3 and M5) passes every budget: M1 worst 0.002, M4 16 to 88 ms, M7 and M8 0, M9 Chat route 326,139 B, M10 +0.
+  - Ran the smoothness script over 34 pages, the Hunts page included. axe and reduced motion read 0 in both themes, and the Chat page no longer moves on a first load (0, from 0.102).
+  - Measured the Round 19 build in the same hour on the same machine. It reads the same or slower on every measure over budget (Cases, Knowledge header, Runbooks shift, the 2,000-case cold loads), so these are machine readings, not Round 20 regressions. Updated the known limitation on Console budgets and the ROADMAP line to match.
+  - Records: chatui AS-BUILT section 5 and its results JSON now hold the closing run, with the address replaced by a description. The REL AS-BUILT gains a closing measurement section and a closing gates section. The AGENTS Round 20 baseline, the HANDOFF Round 20 entry and both cheatsheets now carry the figures, and the knowledge corpus is regenerated.
+  - Two commits: the measurements, then the records.
+- Tests:
+  - Backend: 17,510 passed, 32 skipped, 0 failed, with the proxy and AWS variables unset. Ruff fatal set clean with the CI-pinned version.
+  - Console test:strict: 11,881 passed, 22 skipped / 969 files without a build, as CI runs it; 11,901 passed, 1 skipped with the stamped build; zero stderr both times. eslint 0 errors, 0 warnings.
+  - gates: 37 tokens, contrast on 290 axes, chart ramps separable, 365 login composites. check:types: no drift.
+  - Build: 3,828 modules. Entry chunk 318,063 B stamped and 318,017 B unstamped, against the 318,986 B budget. bundle-first-paint 34 of 34.
+  - docs:check, check_docs (98 pages), the knowledge corpus (1,521 chunks), check_version, the release notes (0.2.1.2026-12-r20), the hunt use cases (18) and the CI contract (3 workflows, 3 Dockerfiles) all pass.
+  - Rollback lane: the pinned v0.2.0 and self-forward scenarios both passed on a local PostgreSQL 16, and its 49 unit tests pass. Records tests: 841 passed.
+  - decide(), risk, signatures and case_manager are byte-identical to the Round 19 merge.
+- Status: done; every gate passes and nothing needed a fix.
+- Next: CI on the pull request confirms the lanes, the rollback lane on the pgvector image included. REL part 2b promotion waits for approval. The over-budget Cases, Knowledge, Runbooks and scale readings stay on the roadmap (compact case list read, steady Runbooks first load).
+
+### 2026-12-17 11:29Z, REL closing gates leftover fixer, corrections to the Round 20 closing records
+- Context: the verifier of the Round 20 closing gates confirmed every gate figure and raised five record problems (two major, three minor). This pass fixes them.
+- Did: the Help Center testing page now names the Round 20 closing figures as the latest baseline, with Rounds 19 to 16 kept as history. A second same-hour comparison of the Round 19 and Round 20 builds measured Case Manager and Cases at 2,000 cases in both themes, in the order 19, 20, 20, 19. Case Manager reads over its every-page 600 ms on both builds (609 to 649 against 587 to 682 ms), so the overage is the machine and it joins the known limitation. The Cases route at that scale is ready about 24 ms later on the Round 20 build (196 to 226 against 158 to 202 ms, budget 200); this is recorded as a Round 20 known limitation and on the roadmap. The chat page's pass now says its route header and longest task passed on the five-run repeat. The comparison summary lists every page that reads slower in Round 20 and corrects the earlier date's range. The records now name the round branch and commit instead of the working branch. The knowledge corpus was regenerated. One commit, records only, no code changed.
+- Tests: records tests 841 passed; the other tests that read the edited pages 647 passed; check_docs 98 pages; knowledge corpus current at 1,522 chunks; check_version consistent. No dash and no local detail in any added line. decide(), risk, signatures and case_manager are byte-identical to the Round 19 merge. The full-suite figures from the closing gates still hold.
+- Status: done.
+- Next: CI on the pull request. The Cases route ready at 2,000 cases and Case Manager's scale cold load are worth a look on CI hardware. The compact case list read stays on the roadmap.
+
+### 2026-12-17 11:32Z, orchestrator, Round 20 images, closing gates and records merged
+- Context: REL part 2a's last two steps: the screenshots with the newest What's new update, then the closing measurements, the full gate and the baseline figures. Each step had its own verifier and leftover fixer. A container restart stopped the images leftover fixer partway; it resumed with its uncommitted work and finished it.
+- Did:
+  - Fast-forwarded `claude/round20` to the images and gates branch: 15 commits.
+  - Images: 61 pipeline targets, 18 of them new. The images verifier raised NP1 to NP9; every one is fixed or recorded with a reason.
+  - NP6 was a Demo product bug: the New cases answer listed open Event activity as needing attention. It is fixed, with a test that fails without the fix. NP3 (no widened read in the Demo) is recorded as a deviation.
+  - Closing gates: the gates verifier raised NP1 to NP5, all fixed.
+    - The Help Center testing page now names the Round 20 baseline.
+    - Case Manager at 2,000 cases was measured on both builds in the same hour. Both read over 600 ms on this machine, so it is a known limitation, not a regression.
+    - The Cases route ready at 2,000 cases is about 24 ms slower in Round 20 and is a known limitation.
+    - The Chat pass is qualified as passing on the repeat.
+    - The records now name the round branch.
+- Tests: the closing gate on `4d42bd53`:
+  - Backend: 17,510 passed, 32 skipped, 0 failed. Ruff fatal set clean.
+  - Console: Vitest strict 11,881 passed, 22 skipped / 969 files. eslint 0/0. Design gates, check:types and the build (3,828 modules) pass.
+  - Entry chunk: 318,063 B stamped against 318,986 B. Chat route: 326,139 B against 330,000 B.
+  - Docs, knowledge, version, release notes, hunt use cases and CI contract checks pass.
+  - Rollback lane: both scenarios pass.
+  - After the merge: records, docs, knowledge, screenshots and Demo chat tests 1,124 passed. Knowledge corpus current (1,522 chunks), check_docs 98 pages, check_version and the release notes check pass.
+  - Dash check 0. The decision spine is unchanged against the Round 19 merge.
+- Status: done for part 2a.
+- Next: the pull request into Testing and its CI. Part 2b (the frozen release preparation, the promotion to `main` and the `v0.2.1` tag) waits for the maintainer's approval.
