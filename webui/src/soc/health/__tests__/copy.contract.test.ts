@@ -10,6 +10,9 @@
  * The viewer-zone half of the contract (A34) is `copy.zone.tz.test.ts`: it pins its own zone,
  * so it runs in a process of its own.
  */
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { bindTimeFormat } from '@/soc/appearance';
@@ -166,6 +169,13 @@ describe('plurals and wording', () => {
     expect(checkDetail(check({ id: 'provider_unavailable', args: { failures: 3 } }), { t })).toBe(
       'A provider failed the last 3 calls.',
     );
+  });
+
+  it('the provider label module is written in British spelling, comments included (review N3)', () => {
+    const source = readFileSync(path.resolve(__dirname, '../../../lib/provider-labels.ts'), 'utf8');
+    // Identifiers (`humanizeToken`) stay as they are; the prose around them is British.
+    const prose = source.replace(/`[^`]*`/g, '');
+    expect(prose).not.toMatch(/\b(humaniz|normaliz|customiz|organiz|recogniz|summariz)(e|es|ed|ing|ation)\b/i);
   });
 
   it('an unknown reason reads as a clause', () => {

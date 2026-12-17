@@ -25,7 +25,7 @@ export const PROVIDER_LABELS: Readonly<Record<string, string>> = {
   mock: 'Mock',
 };
 
-/** A consistent, correctly cased display label for a provider id (fallback: humanized). */
+/** A consistent, correctly cased display label for a provider id (fallback: humanised). */
 export function providerLabel(id?: string | null): string {
   if (!id) return humanizeToken(id);
   return PROVIDER_LABELS[id.toLowerCase()] ?? humanizeToken(id);
