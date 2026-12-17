@@ -486,7 +486,7 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
     lead mode. Never raises for the lead's own failures (they read "Not triaged")."""
     from ..agents.formatter import Formatter
     from ..agents.investigator import Investigator
-    from ..agents.investigator_logs import LogAccessOptions, build_log_access_run
+    from ..agents.investigator_logs import SAMPLE_ROWS, LogAccessOptions, build_log_access_run
     from ..tools.base import ToolRegistry
     from .cost_gate import CaseBudget
     from .hunt_leads import cluster_for_lead
@@ -510,6 +510,10 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
         reads_by_source[sid] = 1
     if not events:
         return LeadTriage(not_triaged("failed", reads=1 if sid else 0), reads_by_source=reads_by_source)
+    # SEC-3 (R20-D5): never more than five sample rows of one read reach a model. An
+    # aggregate-only lead's member re-read returns up to 50 events; the newest five are the
+    # investigation's members (the lead's event_total in the report still counts them all).
+    events = sorted(events, key=lambda ev: int(getattr(ev, "timestamp_millis", 0) or 0), reverse=True)[:SAMPLE_ROWS]
     cluster = cluster_for_lead(lead, events, prefs)
     audit = TriageAudit(state.control_audit, run_id=run.run_id, lead_id=lead_id)
     options = LogAccessOptions(cap=INVESTIGATOR_READS, opening="entity_only", opening_entities=opening_entities(lead),

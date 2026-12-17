@@ -330,6 +330,47 @@ def test_triage_reads_at_most_four_per_lead_in_the_review_class_audited_before_t
     _run(go())
 
 
+def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypatch) -> None:
+    """SEC-3 (R20-D5): an aggregate-only lead's member re-read returns up to 50 events; the
+    investigation in lead mode gets the newest five as its cluster, so at most five sample
+    rows of that read reach the model."""
+    from app.agents import investigator as inv
+
+    real_reread = tr.reread_members
+    padded: list[int] = []
+
+    async def many(run: Any, slot: Any, lead: Any) -> tuple[list[Any], str | None]:
+        events, sid = await real_reread(run, slot, lead)
+        if events:
+            base = events[0]
+            events = [*events, *[base.model_copy(update={"id": f"{base.id}-copy-{i}",
+                                                         "timestamp_millis": base.timestamp_millis - i})
+                                 for i in range(30)]]
+            padded.append(len(events))
+        return events, sid
+
+    rendered: list[tuple[int, list[str]]] = []
+    real_render = inv.render_cluster
+
+    def render(cluster: Any, *args: Any, **kwargs: Any) -> Any:
+        members = list(cluster.member_events)
+        newest = sorted(members, key=lambda ev: ev.timestamp_millis, reverse=True)
+        rendered.append((len(members), [ev.id for ev in newest]))
+        return real_render(cluster, *args, **kwargs)
+
+    monkeypatch.setattr(tr, "reread_members", many)
+    monkeypatch.setattr(inv, "render_cluster", render)
+
+    async def go() -> None:
+        state, _stack = await _state(TRIAGE_PLAN)
+        _job, rep = await _review(state)
+        assert len(_triaged(rep)) == 2
+
+    _run(go())
+    assert padded and all(n > 30 for n in padded)
+    assert rendered and all(count <= 5 for count, _ids in rendered), rendered
+
+
 def _trace(state: Any, stack: Any, monkeypatch: Any, *, fail_triage_rows: bool = False) -> list[tuple[str, str]]:
     """``[(event, source_id)]`` in order: ``triage`` when a triage read's ``ES_QUERY`` row is
     attempted, ``row`` for any ``ES_QUERY`` row written, ``request`` for a request sent. With
