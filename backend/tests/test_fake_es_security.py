@@ -95,6 +95,41 @@ async def test_index_terms_with_sub_aggregations(es: InMemoryESClient) -> None:
     resp2 = await es.search_logs("logs-a-*", {"size": 0, "timeout": "3s", "aggs": {
         "hosts": {"terms": {"field": "host.name", "size": 5}, "aggs": {"last": {"max": {"field": "@timestamp"}}}}}})
     assert {b["key"] for b in resp2["aggregations"]["hosts"]["buckets"]} == {"h1", "h2"}
+    # Searches and these aggregations read each query once (``fake._matcher``): it answers,
+    # and raises, exactly as the per-document interpreter (``fake._matches``) does, malformed
+    # clauses included.
+    from app.es import fake
+
+    es.add_log("logs-b", {"@timestamp": "2026-12-02T09:00:00Z", "source": {"ip": ["10.0.0.7", "x"]},
+                          "user": {"name": ["Root", "b"]}, "n": None, "sev": "high"})
+    queries = [
+        {}, None, {"match_all": {}}, {"match_none": {}},
+        {"term": {"host.name": "h1"}}, {"term": {"_index": "logs-b", "boost": 2}},
+        {"term": {"user.name": {"value": "root", "case_insensitive": True}}}, {"term": {"_id": "nope"}},
+        {"term": {"source.ip": "10.0.0.0/8"}}, {"terms": {"source.ip": ["10.0.0.7", "1.2.3.4"]}},
+        {"terms": {"n": [None]}}, {"terms": {"_index": ["logs-b", "logs-c"]}}, {"exists": {"field": "event.kind"}},
+        {"range": {"@timestamp": {"gte": "2026-12-02T00:00:00Z", "lt": "2026-12-03"}}},
+        {"range": {"sev": {"gte": "garbage", "lte": "high"}}},
+        {"bool": {"filter": [{"exists": {"field": "host.name"}}], "must_not": [{"term": {"host.name": "h2"}}]}},
+        {"bool": {"should": [{"term": {"host.name": "h1"}}, {"term": {"host.name": "h2"}}],
+                  "minimum_should_match": 2}},
+        {"bool": {"must": [{"prefix": {"host.name": "h"}}], "should": [{"ids": {"values": ["x"]}}]}},
+        {"bool": {"filter": {"term": {"host.name": "h1"}}}}, {"bool": {"should": [{}], "minimum_should_match": "75%"}},
+        {"term": {"a": 1, "b": 2}}, {"range": {"@timestamp": "gte"}}, {"exists": {}}, "term", ["match_all"],
+    ]
+
+    def outcome(answer, *args):  # the answer, or the type of what it raised
+        try:
+            return answer(*args)
+        except Exception as exc:  # noqa: BLE001
+            return type(exc)
+
+    rows = [(idx, did, src) for idx, docs in es.docs.items() for did, src in docs.items()]
+    for query in queries:
+        compiled = fake._matcher(query)
+        for idx, did, src in rows:
+            expected = outcome(fake._matches, query, did, src, idx)
+            assert outcome(compiled, did, src, idx) == expected, query
 
 
 async def test_field_caps_dates_and_unmapped(es: InMemoryESClient) -> None:
@@ -108,6 +143,18 @@ async def test_field_caps_dates_and_unmapped(es: InMemoryESClient) -> None:
     kind = caps["fields"]["event.kind"]
     assert kind["keyword"]["indices"] == ["logs-a-2026.12.02"]
     assert sorted(kind["unmapped"]["indices"]) == ["logs-a-2026.12.01", "logs-b"]
+    # A read for named fields walks only their branches (the index list read asks for the time
+    # field alone) and answers each of them exactly as the read of every field does: dotted
+    # keys, objects in lists, nulls, pinned types and addresses included.
+    es.add_log("logs-c", {"a.b": 1, "a": {"b": "x", "c": [1, None, {"d": "1.2.3.4"}]}, "n": None,
+                          "source": {"ip": ["10.0.0.1", "not an address"]}, "@timestamp": "2026-12-03T10:00:00Z"})
+    es.add_log("logs-c", {"a": [{"b": 2}, {"b": {"e": 3}}], "user": {"name": "x"}})
+    es.set_log_field_types("logs-c", {"user.name": ["text", "keyword"]})
+    full = await es.field_caps_logs("logs-*", None)
+    for fields in (["@timestamp"], ["a.b", "a.c", "a.c.d", "a.b.e", "a"], ["source.ip", "user.name", "n", "nope.x"]):
+        narrow = await es.field_caps_logs("logs-*", fields)
+        assert narrow["indices"] == full["indices"]
+        assert narrow["fields"] == {p: full["fields"][p] for p in fields if p in full["fields"]}
 
 
 async def test_errors_per_read(es: InMemoryESClient) -> None:

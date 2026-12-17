@@ -521,13 +521,19 @@ class InMemoryESClient(BaseESClient):
         dates: set[str] = self.__dict__.get("_log_date_fields") or set()
         closed: set[str] = self.__dict__.get("_closed_log_indices") or set()
         matched = [n for n in self._matching_indices(index) if n not in closed]
+        wanted = None if not fields or fields == ["*"] else set(fields)
+        # A read for named fields walks only the branches that can hold them (the same
+        # leaves, in the same order, as :func:`_flatten` gives for those paths): the index
+        # list read (``engine.log_explore``) asks for the time field alone on every log read.
+        prefixes = _path_prefixes(wanted) if wanted is not None else frozenset()
         types: dict[str, dict[str, set[str]]] = {}
         for name in matched:
             for path, kinds in (pinned_all.get(name) or {}).items():
                 for kind in kinds:
                     types.setdefault(path, {}).setdefault(kind, set()).add(name)
             for src in self.docs[name].values():
-                for path, value in _flatten(src):
+                leaves = _flatten(src) if wanted is None else _flatten_wanted(src, wanted, prefixes)
+                for path, value in leaves:
                     if path in (pinned_all.get(name) or {}):
                         continue
                     kind = _infer_type(path, value)
@@ -535,7 +541,6 @@ class InMemoryESClient(BaseESClient):
                             and parse_es_timestamp(value) is not None:
                         kind = "date"
                     types.setdefault(path, {}).setdefault(kind, set()).add(name)
-        wanted = None if not fields or fields == ["*"] else set(fields)
         out: dict[str, Any] = {}
         for path, kinds in types.items():
             if wanted is not None and path not in wanted:
@@ -883,10 +888,11 @@ class InMemoryESClient(BaseESClient):
             if skip:
                 # Round 19: a search does not read closed indices (as Elasticsearch).
                 candidates = [row for row in candidates if row[0] not in skip]
+        matches = _matcher(query)
         matched = [
             (idx, did, src)
             for (idx, did, src) in candidates
-            if _matches(query, did, src, idx)
+            if matches(did, src, idx)
         ]
 
         # Round 20 (HUNT-10): scores (only for a ``function_score``) and ``_seq_no``.
@@ -1033,17 +1039,49 @@ def _flatten(src: Any, prefix: str = "") -> list[tuple[str, Any]]:
     return out
 
 
+def _path_prefixes(wanted: set[str]) -> frozenset[str]:
+    """Every ``"a."``, ``"a.b."`` that starts a path of ``wanted`` (``"a.b.c"``): the
+    branches :func:`_flatten_wanted` walks into."""
+    return frozenset(path[: i + 1] for path in wanted for i, ch in enumerate(path) if ch == ".")
+
+
+def _flatten_wanted(src: Any, wanted: set[str], prefixes: frozenset[str],
+                    prefix: str = "") -> list[tuple[str, Any]]:
+    """The leaves of :func:`_flatten` whose path is in ``wanted``, in the same order,
+    without walking a branch none of them can be under (``prefixes``, from
+    :func:`_path_prefixes`)."""
+    out: list[tuple[str, Any]] = []
+    if isinstance(src, dict):
+        for key, value in src.items():
+            path = f"{prefix}{key}"
+            if isinstance(value, dict):
+                if path + "." in prefixes:
+                    out.extend(_flatten_wanted(value, wanted, prefixes, path + "."))
+            elif isinstance(value, list):
+                inner = path + "." in prefixes
+                leaf = path in wanted
+                if not (inner or leaf):
+                    continue
+                for item in value:
+                    if isinstance(item, dict):
+                        if inner:
+                            out.extend(_flatten_wanted(item, wanted, prefixes, path + "."))
+                    elif item is not None and leaf:
+                        out.append((path, item))
+            elif value is not None and path in wanted:
+                out.append((path, value))
+    return out
+
+
 def _infer_type(path: str, value: Any) -> str:
     if isinstance(value, bool):
         return "boolean"
     if isinstance(value, (int, float)):
         return "long" if isinstance(value, int) else "double"
     if _is_ip_field(path):
-        try:
-            ipaddress.ip_address(str(value).strip())
-            return "ip"
-        except ValueError:
-            return "keyword"
+        # The address parsed once (:func:`_parsed_ip`): a capabilities read infers the type
+        # of every document's value, and a corpus repeats the same few addresses.
+        return "ip" if _parsed_ip(str(value)) is not None else "keyword"
     return "keyword"
 
 
@@ -1270,6 +1308,207 @@ def _matches(
                     return False
         return True
     return False
+
+
+#: :func:`_matches` as this module defines it. :func:`_matcher` compiles a query only while
+#: it is the one in use, so a test that wraps ``_matches`` keeps the interpreted path.
+_MATCHES = _matches
+
+_Predicate = Callable[..., bool]
+
+
+def _matcher(query: Any) -> _Predicate:
+    """``query`` as a predicate ``(doc_id, src, index="") -> bool`` that answers exactly as
+    :func:`_matches` does, read once per search instead of once per document (a corpus of a
+    few thousand documents is scanned many times a run, and reading the query dominated it).
+
+    ``bool``, ``term``, ``terms``, ``range`` and ``exists`` are compiled, in the order
+    :func:`_matches` tries them; every other clause, and any clause of an unusual shape, is
+    answered by :func:`_matches` itself, so an error a malformed clause raises is still raised
+    when, and only when, a document reaches it."""
+    if _matches is not _MATCHES:
+        return _interpreted(query)
+    return _compile_child(query)
+
+
+def _interpreted(query: Any) -> _Predicate:
+    def pred(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        return _matches(query, doc_id, src, index)
+
+    return pred
+
+
+def _always(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+    return True
+
+
+def _compile_child(query: Any) -> _Predicate:
+    try:
+        return _compile_query(query)
+    except Exception:  # noqa: BLE001 - the interpreter answers (and raises) as before
+        return _interpreted(query)
+
+
+def _compile_query(query: Any) -> _Predicate:
+    if not query or "match_all" in query:
+        return _always
+    if not isinstance(query, dict):
+        return _interpreted(query)
+    if "bool" in query:
+        return _compile_bool(query["bool"])
+    if "function_score" in query or "match_none" in query:
+        return _interpreted(query)
+    if "term" in query:
+        return _compile_term(query["term"])
+    if "terms" in query:
+        return _compile_terms(query["terms"])
+    if "range" in query:
+        (field, bounds), = query["range"].items()
+        return _compile_range(field, bounds)
+    if "ids" in query:
+        return _interpreted(query)
+    if "exists" in query:
+        exists_field = query["exists"]["field"]
+
+        def exists(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return dotted_get(src, exists_field) is not None
+
+        return exists
+    return _interpreted(query)
+
+
+def _compile_bool(b: Any) -> _Predicate:
+    """:func:`_matches_bool`, compiled."""
+    hard = [_compile_child(clause) for clause in b.get("filter", []) + b.get("must", [])]
+    negated = [_compile_child(clause) for clause in b.get("must_not", [])]
+    should_clauses = b.get("should", [])
+    min_should = 0
+    should: list[_Predicate] = []
+    if should_clauses:
+        has_hard = bool(b.get("filter") or b.get("must"))
+        min_should = int(b.get("minimum_should_match", 0 if has_hard else 1))
+        should = [_compile_child(clause) for clause in should_clauses]
+    any_should = bool(should_clauses)
+
+    def pred(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        for clause in hard:
+            if not clause(doc_id, src, index):
+                return False
+        for clause in negated:
+            if clause(doc_id, src, index):
+                return False
+        if any_should:
+            if min_should <= 0:
+                return True
+            hits = 0
+            for clause in should:
+                if clause(doc_id, src, index):
+                    hits += 1
+                    if hits >= min_should:
+                        return True
+            return False
+        return True
+
+    return pred
+
+
+def _compile_term(term: Any) -> _Predicate:
+    """The ``term`` branch of :func:`_matches` and :func:`_term_match`, compiled."""
+    spec = {k: v for k, v in term.items() if k not in ("boost", "_name")}
+    (field, value), = spec.items()
+    if field == "_id":
+        wanted_id = str(value.get("value") if isinstance(value, dict) else value)
+
+        def by_id(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return wanted_id == doc_id
+
+        return by_id
+    insensitive = False
+    if isinstance(value, dict):
+        insensitive = bool(value.get("case_insensitive", False))
+        value = value.get("value")
+    if insensitive:
+        def folded(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return _term_match(src, field, value, index=index, insensitive=True)
+
+        return folded
+    on_index = field == "_index"
+    if _is_ip_field(field):
+        def address(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            actual = index if on_index else dotted_get(src, field)
+            if actual is None:
+                return False
+            return _ip_match(actual, value)
+
+        return address
+    text = str(value)
+
+    def exact(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        actual = index if on_index else dotted_get(src, field)
+        if actual is None:
+            return False
+        if isinstance(actual, list):
+            return text in {str(a) for a in actual}
+        return str(actual) == text
+
+    return exact
+
+
+def _compile_terms(terms: Any) -> _Predicate:
+    """The ``terms`` branch of :func:`_matches`, compiled."""
+    spec = {k: v for k, v in terms.items() if k not in ("boost", "_name")}
+    (field, values), = spec.items()
+    if field == "_id":
+        ids = {str(v) for v in values}
+
+        def by_id(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return doc_id in ids
+
+        return by_id
+    if _is_ip_field(field):
+        listed = list(values)
+
+        def address(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return any(_term_match(src, field, v, index=index) for v in listed)
+
+        return address
+    on_index = field == "_index"
+    wanted = {str(v) for v in values}
+
+    def exact(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        actual = index if on_index else dotted_get(src, field)
+        actual_list = actual if isinstance(actual, list) else [actual]
+        return any(str(a) in wanted for a in actual_list)
+
+    return exact
+
+
+def _compile_range(field: Any, bounds: Any) -> _Predicate:
+    """:func:`_range_match`, compiled: each bound read once."""
+    checks: list[tuple[str, float]] = []
+    for op in ("gte", "gt", "lte", "lt"):
+        if op in bounds:
+            bound = _to_comparable(bounds[op])
+            if bound is None:
+                continue
+            checks.append((op, bound))
+
+    def in_range(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        actual = _to_comparable(dotted_get(src, field))
+        if actual is None:
+            return False
+        for op, bound in checks:
+            if op == "gte" and not actual >= bound:
+                return False
+            if op == "gt" and not actual > bound:
+                return False
+            if op == "lte" and not actual <= bound:
+                return False
+            if op == "lt" and not actual < bound:
+                return False
+        return True
+
+    return in_range
 
 
 def _matches_bool(
@@ -1564,7 +1803,8 @@ def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]],
             sub = body.get("aggs") or body.get("aggregations")
             buckets: dict[str, Any] = {}
             for key, query in named.items():
-                picked = [pos for pos, src in enumerate(sources) if _matches(query, ids_of[pos], src, idx_of[pos])]
+                matches = _matcher(query)
+                picked = [pos for pos, src in enumerate(sources) if matches(ids_of[pos], src, idx_of[pos])]
                 bucket: dict[str, Any] = {"doc_count": len(picked)}
                 if sub:
                     # Round 18: a sub-aggregation per bucket (the entity role timeline).
@@ -1574,8 +1814,8 @@ def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]],
         elif "filter" in body:
             # Round 20 (HUNT-10): one query's documents, with sub-aggregations.
             sub = body.get("aggs") or body.get("aggregations")
-            picked = [pos for pos, src in enumerate(sources)
-                      if _matches(body["filter"], ids_of[pos], src, idx_of[pos])]
+            matches = _matcher(body["filter"])
+            picked = [pos for pos, src in enumerate(sources) if matches(ids_of[pos], src, idx_of[pos])]
             bucket = {"doc_count": len(picked)}
             if sub:
                 bucket.update(sub_call(sub, picked))
