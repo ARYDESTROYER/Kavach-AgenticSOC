@@ -15608,3 +15608,62 @@
   - Dash check 0. The decision spine is unchanged against the Round 19 merge.
 - Status: done for part 2a.
 - Next: the pull request into Testing and its CI. Part 2b (the frozen release preparation, the promotion to `main` and the `v0.2.1` tag) waits for the maintainer's approval.
+
+
+### 2026-12-17 12:12Z, HUNT finalize fixer, The daily event review keeps a finished report's work across a restart
+- Context: a review finding (P1) on backend/app/engine/hunt_run.py finalize. A hunt_run job that resumed after finalize had saved the finished report, but before the day was ended, ran finalize again with `_pending` gone. The report's leads became none, the day's lead rows were removed, and the lead index and metrics month could count the run twice. A stop just after `_end_day` failed the job as hunt_superseded.
+- Did: finalize now saves the finished report once with a private `_final` key (the lead counts, data problems, partial gap and whether the notice was sent), and a resumed job only finishes the steps left. The lead day, lead index and metrics documents record `applied_runs` (the newest 16) in the same compare-and-set write, so each run applies once. hunt_leads.update_row keeps the document's other keys. The notice is sent and noted before the day ends. A job whose report is finished ends with the report's state from the superseded branch and from `_end` (a cancellation, Demo Mode, an owner check or the schedule turned off), and the report is never rewritten. report_payload drops private keys. Records: one CHANGELOG Fixed bullet and one line in the hunt hand-off to REL.
+- Tests: new test_hunt_finalize_resume.py (11 tests; this report first counted 12, corrected in the next entry), which fail on the unchanged code and now pass. test_hunt_store_sizes extended (31 passed). All test_hunt_* plus test_jobs*: 967 passed, 1 skipped. Other review-related files: 300 passed. Records and docs tests: 666 passed. ruff fatal clean. No dashes in the diff. case_manager, risk and signatures unchanged.
+- Status: done. Two commits on r20/fix-finalize, not pushed.
+- Next: merge into claude/round20 for PR #159. Still open: a notice can be sent twice if the process stops between sending and noting it, and the job store's recovery still lists the interrupted finalize item among the job's failures.
+
+### 2026-12-17 13:05Z, HUNT finalize verifier fixer, A resumed daily event review keeps a person's lead rows and a stopped run's report
+- Context: the adversarial verifier's findings on the finalize resume fix (r20/fix-finalize). NP1: a grade, Promote or suppression made between the finished report's save and the lead rows' write was reset by the resume. NP2: the Intelligence export carried the metrics months' applied_runs. NP3: a run that stopped (Demo Mode, its owner check, the store) and saved its failed report, then lost its process before the day ended, ran the remaining methods when resumed once the cause had gone. It read succeeded with the stale code, kept only the new leads and sent the notice twice; a stop just after the day ended failed it as hunt_superseded. NP4: an unreadable schedule at the finish. NP5: the Help Center's background jobs page.
+- Did:
+  - NP1: the lead rows' write keeps rows already in the document (a person's) in place and adds only the run's missing rows.
+  - NP2: the export drops applied_runs from the metrics month.
+  - NP3: _end saves the failed report as ended (_final with the job status and the day's ending) and finishes through the shared steps: the index row, the notice once and the day. A resumed job with an ended report runs no more methods and ends with the stop's status and code, Cancelled for a cancellation.
+  - NP5: the page says a restart after a finished or stopped report keeps it and the job ends with its state and code, and that cancelling ends a run that is still reading; the knowledge corpus is regenerated (1,522 chunks).
+  - CHANGELOG and hunt hand-off updated. NP4 is judged equivalent to the behaviour before the fix (each finalize step is best effort under a store outage) and recorded as left.
+  - Three commits.
+- Tests:
+  - test_hunt_finalize_resume.py: 18 passed. The fixer's file had 11 tests, not 12; the new NP1 test and the six NP3 cases failed before their fixes.
+  - All test_hunt_* plus the jobs tests: 1,015 passed, 1 skipped. Other hunt-related, export and reset files: 1,138 passed. Docs, records and knowledge tests: 894 passed.
+  - check_version, check_docs (98 pages) and build_app_knowledge --check pass. ruff fatal set clean. No dashes in the diff. case_manager, risk and signatures unchanged.
+- Status: done; not pushed.
+- Next: merge r20/fix-finalize into claude/round20 for PR #159. Decide whether NP4 (an unreadable schedule when a resumed job finishes) becomes a follow-up or a known limitation. The notice resend window and the interrupted item listed among the job's failures remain.
+
+### 2026-12-17 15:27Z, backend CI-time agent, Round 20 suite speed-ups and the backend hang guard
+- Context: on PR #159 the CI lane "Backend tests (offline)" was cancelled at its 50 minute limit at 81% with no failure; Round 20 has 17,542 tests, against 15,569 in Round 19, which took 27 to 30 minutes on CI. The task was to profile the Round 20 test files, remove the waste without weakening any test, and set the hang guard truthfully.
+- Did: found that the process source read limiter (120 reads a minute) and the enrichment courtesy buckets were carried from test to test, so reads waited for refills in real time (0.5 s steps; 65 s inside one golden set test). Added two autouse conftest fixtures that reset them before each test. Gave the golden set's Demo apps the maximum per-source read rate, where answers are unchanged. Sped up the in-memory Elasticsearch, which is also the Demo's source, without changing behaviour: field_caps_logs walks only the named fields, and each query is compiled once instead of interpreted per document. Byte-identical outputs, a 480,000-pair differential check, identical Demo reports, and two existing tests extended. Demo Mode's start was not slower in Round 20; its storyline investigations were (investigator log access v2 over the Demo corpus), and they now take about half as long. Set the backend-tests timeout to 85 minutes with a comment giving the measured figures.
+- Tests: full backend suite 17,510 passed, 32 skipped, 0 failed in 54.5 minutes on a 4-CPU machine (57 to 65 before). Collected count unchanged at 17,542, per file. Round 20 files plus the golden set and Demo mode: 1,273 s to 836 s. Side by side: investigator log adapter 68 s to 9 s, golden set 226 s to 147 s, Demo hunts 154 s to 71 s, Demo mode 53 s to 41 s. Ruff fatal clean; check_ci_contract passes; the tests that read ci.yml pass; decide(), risk and signatures untouched.
+- Status: done on branch r20/fix-ci-time (4 commits, not pushed).
+- Next: watch the first CI run of the merged branch against the 85-minute guard. Candidates for further savings: the corpus lane's budget pre-flight scanning the usage ledger in the fake, a cached hunt corpus build, and the older audit test files.
+
+### 2026-12-17 16:02Z, backend CI-time fixer, verifier findings on the suite speed-ups
+- Context: the verifier of the Round 20 CI-time branch confirmed its speed-ups, timings, hang guard and rules. It found that the compiled matcher of the in-memory Elasticsearch silently narrowed one test (N1, major), that the matcher's fallback had no covering test (N2), and that the golden set left the process read limiter at 6,000 reads a minute for later modules (N3).
+- Did:
+  - Checked each finding first; all three are real. The bare-term mutant of the exact rule clause passed the analysed text field test on the branch.
+  - The matcher now interprets the whole query while a test has replaced any of the interpreter's four matching steps (_matches, _matches_bool, _term_match, _range_match). The compiled path is unchanged otherwise, so the Demo keeps its speed.
+  - Two existing tests gained guards: the analysed field test checks that the matcher reads through its emulation, and the fake's aggregation test replaces each step in turn and checks searches and the filter aggregations.
+  - The golden set saves the limiter's configuration before its Demo apps start and restores it after they stop.
+  - The CI hang guard's comment now dates its 17,542-test figure as Round 20's; the guard stays at 85 minutes.
+- Tests:
+  - Collected count unchanged at 17,542, identical per file.
+  - The bare-term mutant fails again, and so does each hook mutant.
+  - The golden module leaves the limiter at 120 a minute (6,000 without the fix).
+  - 551 fake and Demo tests, the 605 golden tests and 126 CI contract tests pass.
+  - check_ci_contract passes; ruff fatal clean; no new ruff findings in the changed files.
+  - decide(), risk and signatures untouched; the hunt finalize files untouched.
+- Status: done on the CI-time branch (3 more commits, not pushed).
+- Next: merge with the finalize branch and watch the first CI run against the 85-minute guard.
+
+### 2026-12-17 16:10Z, orchestrator, Round 20: the review's finalize fix and the backend CI time, merged
+- Context: pull request #159 (Round 20 into Testing) had one review finding (P1: a daily event review job resumed after its finished report was saved lost the report's leads and counted its lead index and metrics twice) and a red `CI passed`: Backend tests (offline) was cancelled by its 50 minute hang guard at 81% of the suite, with no failure.
+- Did:
+  - Ran two workflows, each a fixer, an independent verifier and a leftovers fixer (entries above). Merged `r20/fix-finalize` (fast forward) and `r20/fix-ci-time` (a merge commit) into `claude/round20`; the two touch no file in common.
+  - Added one bullet to known limitations (Version 0.2.1, Working with leads and the schedule): a review job resumed at its last step keeps its report and applies its leads once; a stop between the notice and its note resends the notice, Jobs lists the interrupted step as failed, and a schedule that cannot be read at that moment leaves that run's lead rows, lead counts and metrics unwritten while its report keeps its leads. Regenerated the knowledge corpus (1,523 chunks). Committed as one records commit.
+  - The backend tests lane's hang guard is 85 minutes, from the measured 55 minute suite; the suite is faster because the process read limiter and the enrichment buckets no longer carry waits from test to test and the in-memory Elasticsearch (also the Demo's source) compiles each query once, with identical answers.
+- Tests: on the merged tree, check_docs (98 pages), check_version, check_ci_contract, the release notes and hunt use case checks and the knowledge check pass; ruff fatal clean; every hunt and jobs test file, the records, docs and knowledge files, the fake Elasticsearch and rule filter files, the investigator log adapter, the golden set and the Demo mode and Demo chat files: 2,513 passed, 1 skipped, in 12 minutes. Dash check 0; `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged against the Round 19 merge.
+- Status: done; pushed to `claude/round20` for pull request #159.
+- Next: watch CI on the new head against the 85 minute guard, answer the review thread, then the maintainer's decision on merging into Testing and the 0.2.1 release (part 2b).
