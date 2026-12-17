@@ -15311,3 +15311,125 @@
 - Tests: on the merged tree, the promptbook, Demo chat planner, app knowledge, hunt Demo, hunt routes, triage, Health route and producer contract files: 516 passed; the Hunts, chat and Health Vitest suites: 184 files, 2,846 passed.
 - Status: in progress.
 - Next: the integration review of the whole tree with adversarial verification, its fixes, the full gates, the REL part 2a records and the pull request into Testing.
+
+### 2026-12-17 02:30Z, chat fix track, Round 20 integration review chat findings
+- Context: fix the confirmed chat findings from the Round 20 integration review (BS-1, CX-2, DEMO-2, BS-2, DEMO-9, CX-3, DEMO-5, DOC-3, CX-4, CX-5, DOC-4, DOC-5, DEMO-3, DOC-10, CX-7, CX-8, INT-R1) on branch r20/fix-chat.
+- Did:
+  - Demo planner:
+    - keeps the record kind a question names: alert counts, user and host alert counts, alerts for a host, a split by kind, cases opened from alerts or event logs;
+    - its answers say alerts, event logs or records.
+  - search_cases and case_stats show the origin filter; the Console run log reads it as Opened from.
+  - Seeded Demo cases carry the origin their rows give them, with no extra seed draw. The Demo funnel counts only routed event clusters in the Event activity lane.
+  - Alert reads on an Elasticsearch source with the default event.module rule field name the detection rule.
+  - The daily review in chat:
+    - uses the Hunts page's words for methods and lead kinds, with a golden test against the Console word table;
+    - names the review day and the window it read;
+    - links the Hunts page and the exact report through a run option on refs;
+    - in the Demo, no longer asks for a sample grade.
+  - A one-lead morning starter reads 1 lead.
+  - Demo simulators answer hunts with their own sentence.
+  - Scrolling code blocks are groups, not landmarks.
+  - Chart dates read day first with to in ranges, in chat, the dashboard boards and the Human vs AI card.
+  - Help Center: the Severity breakdowns table, the chart wording, the Demo hunt wording, the threat hunting daily review section and the runbook settings bullet order. Knowledge rebuilt.
+- Tests:
+  - Every new or changed test fails on the base tree and passes after the fix.
+  - Backend targeted sets: 5,558 passed, 1 skipped. Other seeded Demo suites: 1,738 passed and 2 failed in test_audit_writer_outcomes.py. Both also fail on the base tree, are in hunt_triage, and are outside this track.
+  - Golden set 600 passed.
+  - Console chat, components, dashboard and overview: 5,247 passed.
+  - Lint and tsc clean; check:types no drift; ruff fatal clean.
+  - Stamped entry chunk 317,999 B, inside the 318,986 B budget; first paint and console map 43 passed.
+  - check_docs 98 pages; knowledge 1,458 chunks, current.
+  - Seeded Demo: chat alert counts equal the Logs explorer's alert counts over the same 7 days (132, 10, 32, 15). The daily review's Open in Hunts opens the same report.
+- Status: done. Two commits, not pushed.
+- Next: the release step records the CHANGELOG lines, the BLOCKS amendment for the run and lead ref options, the chat SPEC amendments for day-first chart dates, the daily_review_one template and the hunt report links, and the known limitation for rule breakdowns with no kind filter on an event.module rule field. The hunt track should look at the audit writer outcome test failures in hunt_triage.
+
+### 2026-12-17 04:20Z, chat leftover fixer, Round 20 integration review, chat track leftovers
+- Context: The verifier found the chat track fixes partly done or newly broken: DEMO-2 regressed, DEMO-9 was partly fixed, and NP-1 to NP-6 were new problems.
+- Did: The Demo planner no longer takes an indicator from the hunt when a question uses the new alerts, detections or from phrasings. 'from' is read only before a window, and the preposition before a named day goes with the window. Naming alerts with events asks for the split by kind. Chat log rows name the detection rule where the rule field holds the event's own module, through an additive rule_name on the Logs row. The rule sheet reads the Demo Elasticsearch source's rule identity, so a Top rules drill counts what the bar counted. A severity level of an alerts breakdown opens that level's alerts through a new logRole link key, read as @role:"alerts". Level views keep the entity they counted, and an event-logs breakdown or a where condition gets no Logs view. The seeded Demo counts every case opened from event logs in its role split, so the alert reduction's records and cases come from the same feeds. The chat page and the API reference in the Help Center were updated and the knowledge corpus regenerated.
+- Tests: The targeted backend suites pass; every new test fails on the pre-fix sources. The ruff fatal set is clean. The core engine diff against 92ace0fe is empty. check_docs passes and the knowledge corpus is current. Console typecheck, lint and related Vitest suites pass. check:types shows no drift. The stamped entry chunk is 318,022 B, inside its budget, and first paint passes. Checked live on the seeded Demo.
+- Status: done.
+- Next: Rule on extending Open in Logs to alert-filtered reads (LOGS-D28). The release step records the additive rule_name field, the logRole link key and the Demo funnel change.
+
+### 2026-12-17 01:30Z, INT fix agent, hunt track step A, the Demo's review reports and the review's Health counts
+- Context: integration review findings DEMO-1, CX-1 and DOC-1 (one defect: the Demo's review reports stamped in the future for a Demo started before 06:00 or 09:00 UTC), DEMO-7 (schedule history disagreeing with the reports), DEMO-6 (no Standup line or chat starter on a fresh Demo until Hunts is opened) and BS-3 (daily review channel sends missing from the Health counters).
+- Did: The Demo keeps its reviewed dates (S - 1 to S - 7) and stamps no run, claim, finish or grade after the Demo start; a run's three stamps move back together. Each schedule day carries its report's claim and finish, and the review shows as turned on one hour before its first seeded morning. Demo Mode computes the seven reports in the background two seconds after it turns on, and the Standup line and chat starter reads start that work when the reports are missing; the suite turns this off for its many Demo starts. dispatch_daily_review counts each attempted channel send for the Health page, as notify() does. The next run for a start before 06:00 UTC stays the following morning, since that morning's fire already produced the newest report; this is reported for a ruling.
+- Tests: new cases for starts at 03:00 and 07:00 UTC (no stamp after the start, days agree with reports, switch time, next run, storyline pins), the background start through the Standup, the starter read and a real Demo enable, and a Health producer contract for the review's channel sends; each failed before its fix. 89 passed across the Demo hunts, Standup, Health producer and notice files; 321 and 94 passed in the related hunt, chat starter, notification and Demo mode files; ruff fatal set clean; case_manager, risk and signatures unchanged. A live seeded Demo started before 06:00 UTC showed no future stamp and the Standup line on the first read.
+- Status: done for step A; next_fire semantics for an early start await the orchestrator's ruling.
+- Next: step B takes the remaining backend findings; step C updates the Help Center sentence that says the first Hunts visit computes the Demo reports, regenerates the knowledge corpus, and covers the A and B docs; REL adds the CHANGELOG lines and the optional known limitation.
+
+### 2026-12-17 02:45Z, INT fix agent, hunt track step B, runtime correctness of the daily event review
+- Context: Round 20 integration review fixes, hunt track step B (BS-4, BS-5, BS-6, BS-7, SEC-1, SEC-3, OPS-1, OPS-4, DOC-6, INT-R5, INT-R7) on r20/fix-hunt, after step A.
+- Did:
+  - BS-4: a reset now ends a queued or superseded scheduled run's day as failed (cancelled) and writes its hunt.day_failed row.
+  - BS-5: Promote keeps an owned case's owner and says so (HuntPromoted.assignee and assignee_kept, and the Hunts toast).
+  - BS-6: Promote and Investigate are serialised per lead, so the second call answers 409 hunt_lead_already_promoted and the history, counters and audit count the promotion once.
+  - BS-7: an SLA zone change in Settings that moves the review writes the hunt.schedule_changed row with the unreviewed span.
+  - SEC-1: a report read without sources:read empties the note's event references.
+  - SEC-3: lead triage sends at most five member events to the model.
+  - OPS-1: a deleted source or a sources reset leaves the review's plan at once. A shared repair runs on every write path, and the tick pauses with no_sources when none of the plan's sources remains.
+  - OPS-4: malformed stored log read caps read their defaults, and a malformed write answers 422.
+  - DOC-6: the Run now refusal reads right at 0 and 1.
+  - INT-R5: documents of runs the 90-day index drops are purged with the trim (bounded, idempotent), and their report reads answer 404.
+  - INT-R7: lead triage's audit wrapper stamps outcome and actor kind like the pipeline's, and the outcome tests admit only that builder.
+- Tests: each fix has a test shown failing before and passing after. The targeted backend sets passed (749, 224 and 452). Ruff fatal set clean. Types regenerated with no drift, tsc clean, hunts Vitest 163 passed, copy guards passed. The protected engine files are unchanged.
+- Status: done. Ten commits; nothing pushed.
+- Next: step C writes the Help Center changes listed for these fixes and regenerates the knowledge corpus. REL records the CHANGELOG lines and the known limitations: the zone warning cache per plan revision after an SLA change, the process-local per-lead lock, and the bounded expired purge.
+
+### 2026-12-17 03:20Z, fix agent, Round 20 integration review, hunt track step C (Console and docs), review zones, Settings loading state, Help Center
+- Context: step C of the hunt fix track: CX-12, CX-9, DOC-7, DOC-8, the SEC-2 ruling sentence, and the Help Center for what steps A and B changed.
+- Did: the Leads tab's Reviewed column and the phone list name the review's zone, and the Standup line ends with the zone (CX-12). The Settings Daily event review row shows the delayed loading state 'Reading the schedule' instead of 'not loaded' (CX-9). The Schedule tab's zone-change warning cache is now keyed by plan revision and effective zone, so an SLA zone change made in Settings shows its warning (BS-7, Console half). The permissions reference and the Who can do what table name sources:read for Run now (DOC-7). Every reader sees the Suppressions list and only Remove needs hunts:manage (DOC-8). One sentence says lead triage sits outside budget.events_share (SEC-2 ruling). The daily event review, API, configuration, background jobs and Demo pages now cover the Demo times and background computation, Promote keeping an owner and counting once, the zone move from Settings, removed sources pausing the review, the manual-runs sentences, reset cancellation, report purging, triage's five member events, note references hidden without sources:read, and channel sends on the Health page. Knowledge corpus regenerated (1,461 chunks); Console map unchanged.
+- Tests: new backend test_hunt_docs.py (4 tests) and 6 new Vitest cases; hunts, settings and Standup Vitest 640 passed; tsc, lint and check:types clean; check_docs passed (98 pages); test_app_knowledge passed; stamped entry chunk 317,999 B against the 318,986 B budget (step C adds 0 B), first paint 34 of 34; ruff fatal set clean; decide(), risk and signatures untouched.
+- Status: done; two commits on r20/fix-hunt, not pushed.
+- Next: REL records (changelog lines, the known-limitations wording for the zone warning, test counts); the console track owns the Tailwind build warning.
+
+### 2026-12-17 04:30Z, fix-hunt leftover fixer, Round 20 INT hunt track, the verifier's leftovers
+- Context: the adversarial verifier left DEMO-1 partly fixed and found five new problems (NP-1 to NP-5) on the hunt fix track of the Round 20 integration review.
+- Did:
+  - NP-3: the Demo's newest run is never claimed before the day it reviews has closed. A Demo started seconds after 00:00 UTC fits the run between that midnight and the start.
+  - NP-2: lead triage keeps every re-read event in the lead's cluster, so the first prompt states the whole re-read by count, time and kind. A new Investigator.max_sample_events shows at most five of them as sample rows (R20-D5 holds); every other caller keeps render_cluster's default.
+  - NP-4: the hunt.lead_promoted audit summary names the assignee asked for and says an owned case keeps its owner.
+  - NP-1: the daily event review page says a second Promote is refused while Investigate investigates the open case.
+  - NP-5: the configuration page's Daily event review paragraph is wrapped again.
+  - The lead triage page sentence now matches NP-2. The knowledge corpus is regenerated.
+  - DEMO-1's remaining symptom (a pre-06:00 Demo start shows that morning as already run and the next run tomorrow) is left as the binding ruling prescribes, for a known limitation.
+- Tests: each fix has a test that fails without it. Hunt track gate 1,386 passed, 1 skipped. Investigator files 248 passed. Ruff fatal set clean. check_docs 98 pages. Knowledge current at 1,461 chunks. Spine diff on case_manager, risk and signatures empty. No Console change, so the entry chunk is unchanged.
+- Status: done; four commits on the hunt fix branch, not pushed.
+- Next: the orchestrator rules on DEMO-1's remainder or hands it to REL as a known limitation. REL records the changed Help Center sentences and the audit summary wording.
+
+### 2026-12-17 02:05Z, Round 20 console fix track, integration review fixes (console)
+- Context: The console track of the Round 20 integration review fixes on the merged tree, before it goes into Testing and then main as 0.2.1. Findings CX-6, CX-10, DEMO-4, DEMO-8, DOC-9, OPS-3, INT-R10, INT-R8, INT-R2 and the Tailwind build warning.
+- Did:
+  - CX-6: the Logs volume chart's role split is labelled Kind and gains an Undeclared series by the same rule as each row's record kind. A source without feeds, or an index whose feed names no role, is never counted as events.
+  - CX-10: Health names model providers by their display names, in the Console and in the backend's check sentences. The display names moved to a small shared Console module, pinned against the backend table.
+  - DEMO-4: the Health Demo notice and the Help Center say the AI budget and spend figures are the real server's.
+  - DEMO-8: Demo simulator reads are announced as in-memory ring reads, so no pre-send row shows a bare JSON window.
+  - DOC-9: the worker failing row lists Hunts.
+  - OPS-3: the Help Center CI lane checks the hunt use cases page, the CI contract requires the lane's generated-page checks, a backend test pins the committed page, and CONTRIBUTING runs the hunt gate as CI does.
+  - INT-R10: the configuration reference writes 0.10 to 0.90.
+  - INT-R8, INT-R2: the UI standard again records Full width as the default and the bottom-anchored stack. BLOCKS amendment 41 records CHATUI's Workspace block widths, and the amendment 32 test reads the current selectors.
+  - Tailwind: the first exchange's fade after the hero glide now has a real animation delay with a backwards fill. The ambiguous class had emitted no CSS, so the fade never waited. The build prints no warning.
+  - Knowledge corpus regenerated (1,458 chunks).
+- Tests:
+  - Targeted backend: 599 passed, with only the three release record tests failing as expected; 392 and 166 in the other targeted and Demo sets.
+  - Chat golden set: unchanged (only INT-R1, which is the chat track's).
+  - CI policy tests: 83 passed; CI contract passed; check_docs 98 pages; knowledge check current; ruff fatal clean; decide, risk and signatures untouched.
+  - Vitest on health, logs, chat workspace, lib and pages all passed; lint, tsc, check:types and gates clean.
+  - Stamped entry chunk 41 B above the same tree's base, inside the budget; first-paint 34 passed.
+- Status: done; six commits on the console fix branch, not pushed.
+- Next:
+  - The verifier checks the fade timing change against the CHATUI glide measurements.
+  - REL part 2a adds the changelog lines, adjusts known limitations (the Logs page still counts events where chat says records), and fixes the three record tests.
+
+### 2026-12-17 03:50Z, console leftover fixer, Round 20 integration review leftovers DEMO-8/N1, N2, N3
+- Context: the console track verifier found DEMO-8 partly fixed (a finding's cited query for a Demo simulator read still showed a JSON window without the entity) and three new problems (N1, the same; N2, the Logs chart calling records events under the Kind split; N3, an American spelling in a comment).
+- Did: the investigator keeps the ring text as the rendering of any read its source announced as a ring read, so a cited Demo simulator or push ring read stores a ring evidence query and the finding, its pre-send row and the read list agree (agents/investigator_logs.py). Under the Kind split the Logs page counts records: chart title, tooltip, empty state, Explain and the status count (explain.ts chartNoun and countWord, VolumeChart, LogsExplorer); Level and Source keep "events". Help Center logs-search page updated, knowledge corpus regenerated. provider-labels comment says "humanised".
+- Tests: new failing-first tests in test_announce_send.py, VolumeChart, LogsExplorer and the Health copy contract; targeted backend sets 254, 303, 423 and 143 passed (1 skipped); Vitest 244 files, 2,964 passed, 1 skipped; tsc and eslint clean; check_docs 98 pages; knowledge current at 1,458 chunks; stamped entry 318,040 B inside 318,986 B; first paint 34 passed; ruff fatal clean; protected engine files unchanged; seeded Demo check of a v2 reinvestigation and the Kind split.
+- Status: done.
+- Next: REL updates the 0.2.1 notes line that still names the Role split, and lists the Logs page's generic "events" noun under Level and Source as a known limitation (or the orchestrator rules a page-wide rename to records).
+
+### 2026-12-17 05:10Z, orchestrator, Round 20 integration review and its fixes merged
+- Context: the integration review of the merged Round 20 tree (six lenses: backend, security, Console, Demo, docs, upgrade), each finding checked by an adversarial verifier, then the fixes.
+- Did: 48 findings, 42 confirmed (34 after merging duplicates), 5 refuted, 1 policy ruling (a third-party name cited for attribution stays verbatim). Fixed in three tracks, each with its own verifier and a leftover fixer: chat (record kinds in the Demo planner, seeded case origins, rule names on module-ruled sources, hunt words and links, a one-lead starter, chart dates day first, the runbook settings help answer), hunts (Demo review stamps never after the Demo start, channel sends counted on Health, a reset ending a queued run's day, Promote keeping an owned case's owner and counting once, the zone change warning, triage evidence withheld without sources:read and at most five sample events, source deletion leaving the plan, malformed caps read as defaults, old report documents purged, every triage audit row with an outcome, zones on review dates) and the Console and docs (the Logs chart's Kind split with Undeclared, Health provider names, the Demo notice, ring reads recorded as ring queries, CI checks the hunt use cases page, the records the chat rebuild changed, the Tailwind warning). The verifiers' 14 new problems were all fixed. Merged `r20/fix-chat`, `r20/fix-hunt` and `r20/fix-console` into `claude/round20`; only the knowledge manifest conflicted (regenerated, 1,461 chunks). Rulings: alerts-filtered chat answers will offer Open in Logs with the new alerts role key (LOGS-D28 relaxed for alerts only); the Kind legend drops a series with no records; four items become known limitations (a Demo started before 06:00 UTC, the Logs page's event noun under Level and Source, the Demo's alerts from a named source, module-ruled rows outside chat).
+- Tests: on the merged tree the knowledge corpus, console map, generated types (no drift), check_docs (98 pages), the hunt use cases check and the CI contract pass; `decide()`, `risk.py`, `signatures.py` and `case_manager.py` are unchanged against `92ace0fe`. Each track's verifier reran its targeted suites green and showed every fix's test failing without the fix. The full backend suite is running on the merged head.
+- Status: in progress.
+- Next: the two polish rulings, then REL part 2a (records, What's new, screenshots, AGENTS, HANDOFF, ROADMAP), the full gates and the pull request into Testing.
