@@ -119,6 +119,67 @@ def test_the_settings_route_answers_hunting_moved(box) -> None:
     assert same.status_code == 200
 
 
+def _review_on(box: Any) -> None:
+    from app.engine import hunt_schedule as sched
+    from app.stores.hunts import SCHEDULE_KEY, hunt_store_for
+
+    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+        doc = sched.with_defaults(payload)
+        doc.update({"state": "on", "owner": "", "owner_display": "", "owner_generation": "", "owner_auth_off": True,
+                    "generation": int(doc["generation"]) + 1, "enabled_at": "2026-12-01T00:00:00Z",
+                    "changed_at": "2026-12-01T00:00:00Z", "salt": doc.get("salt") or "a" * 64})
+        return doc
+
+    box.client.portal.call(hunt_store_for(box.state.kv).mutate, SCHEDULE_KEY, change)
+
+
+def _zone_rows(box: Any) -> list[dict[str, Any]]:
+    async def read() -> list[dict[str, Any]]:
+        rows = await box.state.control_audit.records(limit=500)
+        return [r for r in rows if r.get("action") == "hunt.schedule_changed"]
+
+    return box.client.portal.call(read)
+
+
+def test_an_sla_zone_change_that_moves_the_review_names_the_hours_it_leaves(box, monkeypatch) -> None:
+    """BS-7: the review runs in the SLA policy's zone (its own is empty, the default). Moving
+    that zone west in Settings while the review is on writes the hunt.schedule_changed row
+    the Schedule tab's warning reads, with the unreviewed span; with the review off, or a
+    save that does not move the zone, nothing is written."""
+    from datetime import datetime, timezone
+
+    from app.engine import hunt_schedule as sched
+
+    monkeypatch.setattr(sched, "now_utc", lambda: datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc))
+    prefs = box.state.prefs.model_copy(deep=True)
+    prefs.hunting = prefs.hunting.model_copy(update={"schedule": prefs.hunting.schedule.model_copy(
+        update={"timezone": "", "local_time": "06:00"})})
+    prefs.sla = prefs.sla.model_copy(update={"timezone": "Asia/Kolkata"})
+    box.client.portal.call(box.state.update_prefs, prefs)
+    # Off: a zone move leaves nothing unreviewed, so nothing is noted.
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Europe/London"}}).status_code == 200
+    assert _zone_rows(box) == []
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Asia/Kolkata"}}).status_code == 200
+    _review_on(box)
+    # A save that does not move the zone writes nothing.
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Asia/Kolkata"}}).status_code == 200
+    assert _zone_rows(box) == []
+    moved = box.client.put("/api/settings", json={"sla": {"timezone": "America/New_York"}})
+    assert moved.status_code == 200, moved.text
+    (row,) = _zone_rows(box)
+    assert row["tool_input"]["unreviewed_from"] == "2026-12-15T18:30:00.000Z"
+    assert row["tool_input"]["unreviewed_to"] == "2026-12-16T05:00:00.000Z"
+    assert (row["tool_input"]["zone_from"], row["tool_input"]["zone_to"]) == ("Asia/Kolkata", "America/New_York")
+    assert "unreviewed" in row["result_summary"] and row["surface"] == "hunts"
+    # The review's own zone, when set, is not moved by the SLA policy.
+    prefs = box.state.prefs.model_copy(deep=True)
+    prefs.hunting = prefs.hunting.model_copy(update={"schedule": prefs.hunting.schedule.model_copy(
+        update={"timezone": "UTC"})})
+    box.client.portal.call(box.state.update_prefs, prefs)
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Asia/Tokyo"}}).status_code == 200
+    assert len(_zone_rows(box)) == 1
+
+
 def test_a_hunt_run_is_never_submitted_through_the_jobs_route(box) -> None:
     resp = box.client.post("/api/jobs", json={"kind": "hunt_run", "params": {}, "idempotency_key": "hunt-key-1"})
     assert resp.status_code == 422 and _code(resp) == "hunt_run_not_submittable"

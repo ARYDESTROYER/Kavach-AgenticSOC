@@ -2462,6 +2462,45 @@ def _guard_hunting_settings_change(current: Preferences, validated: Preferences)
         )
 
 
+async def _note_review_zone_move(request: Request, state: AppState, before: Preferences,
+                                  after: Preferences) -> None:
+    """Round 20 (BS-7): the daily event review runs in its own zone, else the SLA policy's
+    (``hunting.schedule.timezone`` empty, the default). A settings save that moves that
+    effective zone while the review is on writes the ``hunt.schedule_changed`` row the
+    Schedule tab's warning reads, with ``unreviewed_from`` and ``unreviewed_to`` when the
+    move leaves hours no run reads (a zone moved west), as ``PUT /api/hunts/schedule``
+    does. Written after the save it describes (the save has its own row); best effort."""
+    from ..engine import hunt_schedule as sched
+    from ..stores.hunts import SCHEDULE_KEY
+
+    try:
+        _old_tz, old_name = sched.schedule_zone(before)
+        _new_tz, new_name = sched.schedule_zone(after)
+        if old_name == new_name:
+            return
+        doc = sched.with_defaults(await state.hunt_store.read(SCHEDULE_KEY))
+        if doc.get("state") != "on":
+            return
+        gap = sched.zone_change_gap(before, after, doc, now=sched.now_utc())
+        summary = f"the SLA policy's time zone moved the daily event review from {old_name} to {new_name}"
+        tool_input: dict[str, Any] = {"zone_from": old_name, "zone_to": new_name, "cause": "sla_timezone"}
+        if gap is not None:
+            summary += f"; the zone change leaves {sched.iso(gap[0])} to {sched.iso(gap[1])} (UTC) unreviewed"
+            tool_input.update({"unreviewed_from": sched.iso(gap[0]), "unreviewed_to": sched.iso(gap[1])})
+
+        async def nothing() -> None:
+            return None
+
+        await audited_write(
+            state, sink="control", action="hunt.schedule_changed", target={"type": "hunt", "id": "schedule"},
+            expected_revision=None, changes=None, write=nothing, action_type=ActionType.STATUS,
+            actor=current_username(request) or "", surface="hunts", context=audit_context(request),
+            result_summary=summary[:500], tool_input=tool_input,
+        )
+    except Exception as exc:  # noqa: BLE001 - the settings save already happened
+        logger.warning("daily event review zone move not recorded: %s", type(exc).__name__)
+
+
 class _SsoEditAuthorityNeeded(Exception):
     """Raised by the settings transform when the body changes the single sign-on block
     and the caller's Super admin authority has not been checked yet (Round 16, B15)."""
@@ -2738,6 +2777,8 @@ async def put_settings(
                 raise
             await _require_super_admin_for(request, state, message=SSO_SUPER_ADMIN_MESSAGE)
             sso_authority["checked"] = True
+    # Round 20 (BS-7): an SLA zone change that moves the daily event review's zone.
+    await _note_review_zone_move(request, state, old_prefs, prefs)
     # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
     # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
     # never inherits a key bound to the old address.
