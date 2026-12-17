@@ -184,6 +184,38 @@ def test_a_lead_graded_before_the_resume_keeps_its_grade(run, monkeypatch) -> No
     run(go())
 
 
+def test_a_lead_graded_before_its_rows_were_written_keeps_its_grade(run, monkeypatch) -> None:
+    """The report was saved (so it is shown with its leads) and the job stopped before it
+    wrote the lead rows; a person graded a lead in that time, which gives the lead its row.
+    The resume adds the run's other rows and keeps that one as the person left it, and the
+    grade's counters move once."""
+    async def go() -> None:
+        from app.engine.hunt_leads import find_lead, grade_lead
+
+        state, _stack = await make_state(0, sources=NATIVE_AND_RING)
+        job, token, run_id = await _claimed_job(state)
+        _stop_at(monkeypatch, "_write_lead_rows", after=False)
+        await _crash(state, job, token)
+        saved = await report(state, run_id)
+        reviewed = saved["reviewed_date"]
+        store = hunt_store_for(state.kv)
+        sample = next(lead for lead in saved["leads"] if lead["review_sample"])
+        await grade_lead(store, await find_lead(store, sample["lead_id"]), "useful", actor="")
+        graded = (await store.read(f"m-{reviewed[:7]}"))["days"][reviewed]["all"]
+        await _resume(state, job.job_id)
+        rows = {r["lead_id"]: r for r in (await store.read(f"l-{reviewed}"))["rows"]}
+        assert (rows[sample["lead_id"]]["state"], rows[sample["lead_id"]]["grade"]) == ("graded", "useful")
+        assert sum(1 for r in rows.values() if r["state"] == "graded") == 1
+        after = (await store.read(f"m-{reviewed[:7]}"))["days"][reviewed]["all"]
+        assert after[2:] == graded[2:]  # the grade's counters, unchanged by the resume
+        await _counted_once(state, run_id, saved["leads"])
+        # A second grade replaces the first rather than counting it again.
+        await grade_lead(store, await find_lead(store, sample["lead_id"]), "useful", actor="")
+        assert (await store.read(f"m-{reviewed[:7]}"))["days"][reviewed]["all"] == after
+
+    run(go())
+
+
 @pytest.mark.parametrize("stop", ["cancel", "demo"])
 def test_a_stop_met_by_the_resumed_job_does_not_fail_the_saved_report(run, monkeypatch, stop: str) -> None:
     """The resumed job's first checkpoint meets a cancellation or Demo Mode: the report's
@@ -276,5 +308,9 @@ def test_an_uninterrupted_run_counts_once_and_serves_no_private_field(run) -> No
         for row in exported:
             if row["kind"] == "report":
                 _private_free(row["report"])
+        # The documents' bookkeeping of the runs they hold is not exported.
+        months = [row["metrics"] for row in exported if row["kind"] == "metrics_month"]
+        assert months and not [m for m in months if "applied_runs" in m]
+        assert not [row for row in exported if "applied_runs" in row.get("row", {})]
 
     run(go())

@@ -1958,8 +1958,14 @@ async def _write_lead_rows(run: Run, leads: Sequence[dict[str, Any]]) -> None:
             for lead in leads]
 
     def change(payload: dict[str, Any]) -> dict[str, Any]:
-        held = [r for r in payload.get("rows") or [] if isinstance(r, dict) and r.get("run_id") != run.run_id]
-        return {"reviewed_date": run.params.reviewed_date, "rows": [*held, *rows],
+        # Applied once per run, so a row of this run is already here only when a person
+        # graded, promoted or suppressed its lead after the report was saved and before
+        # this write (``hunt_leads.update_row`` gives the lead its row): it stays as they
+        # left it, where it is, and only the run's other rows are added.
+        held = [r for r in payload.get("rows") or [] if isinstance(r, dict)]
+        acted = {r.get("lead_id") for r in held if r.get("run_id") == run.run_id}
+        return {"reviewed_date": run.params.reviewed_date,
+                "rows": [*held, *(r for r in rows if r["lead_id"] not in acted)],
                 "more_in_reports": int(payload.get("more_in_reports") or 0)}
 
     # Once: a grade, a promotion or a suppression made since stays on its row.

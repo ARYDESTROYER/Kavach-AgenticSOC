@@ -688,7 +688,9 @@ class HuntStore:
         for month in sorted({d[:7] for d in dates}, reverse=True)[:METRICS_MONTHS]:
             metrics = await self.read(metrics_key(month))
             if metrics:
-                rows.append({"kind": "metrics_month", "month": month, "metrics": metrics})
+                # ``applied_runs`` is the store's own bookkeeping of the runs it holds, not data.
+                rows.append({"kind": "metrics_month", "month": month,
+                             "metrics": {k: v for k, v in metrics.items() if k != "applied_runs"}})
         return rows
 
 
