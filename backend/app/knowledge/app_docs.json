@@ -732,7 +732,7 @@
   },
   "releases/0.2.1.md": {
    "title": "Agentic SOC 0.2.1",
-   "description": "Testing candidate for the first patch of the 0.2 line, with event logs beside alerts, a Logs explorer, a page and a fuller Test connection for each source, runbook trial telemetry, entity investigations from chat on Elasticsearch, a visual case Summary, runbook trials, the restored sign-in page, longer runbooks and interface fixes.",
+   "description": "Release record of Agentic SOC 0.2.1, a Testing candidate for the first patch of the 0.2 line, with a rebuilt chat page, investigations that can read your log sources, alerts and event logs told apart, a daily event review, a Health page, event logs beside alerts, a Logs explorer, a page and a fuller Test connection for each source, runbook trials, a visual case Summary and the restored sign-in page.",
    "nav": [
     "Releases and versions",
     "Agentic SOC 0.2.1"
@@ -9344,8 +9344,11 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-made-for-021",
    "heading": "Changes made for 0.2.1",
-   "text": "Version 0.2.1 adds two key-value namespaces: `runbook_trials`, for the runbook trials and\ntheir records, which a cases reset clears, and `source_tests`, for each source's last Test\nconnection report and key check, which the sources reset and the factory reset clear. On\nElasticsearch the cases index gains the additive `member_count` property (a property that\nexists is never changed). It adds no index, table or migration, and it changes no updater\nprotocol, signed plan schema or frozen Compose base. Read these before upgrading:",
+   "text": "Version 0.2.1 adds three key-value namespaces: `runbook_trials`, for the runbook trials and\ntheir records, which a cases reset clears; `source_tests`, for each source's last Test\nconnection report and key check, which the sources reset and the factory reset clear; and\n`hunts`, for the daily event review's schedule, reports, lead index, lead day documents,\nmetrics months and suppressions, whose reports, leads and metrics the cases and sources resets\nremove (the schedule and suppressions stay) and which the factory reset clears. It adds no\nindex, table or migration, and it changes no updater protocol, signed plan schema or frozen\nCompose base. On Elasticsearch it adds properties to two existing mappings, each through the\none additive extension its contract already has (a property that exists is never changed):",
    "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
     "settings:advanced.advanced-event-routing"
    ]
   },
@@ -9354,8 +9357,11 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-made-for-021",
    "heading": "Changes made for 0.2.1",
-   "text": "- **A source key goes only to its own address.** A source with its own URL that relied on\n  the deployment's read key reads **Error** until it gets its own key. A source whose\n  connection settings could not be used, which was silently reading the deployment's\n  cluster, now reads **Error** with the reason. A CA certificate on an http address is\n  ignored. A key lost at a restart shows as lost until it is entered again. Changing a saved\n  source's address needs the key for the new address (`422 source_key_required`), and a key\n  with more access than Agentic SOC allows is refused when a new or changed connection is\n  saved (`422 source_key_too_powerful`); a saved source with such a key keeps polling with\n  an Error finding. Saving the primary source no longer rewrites the deployment's own\n  Elasticsearch connection, and choosing the deployment's connection on a source clears\n  that source's own key. Open **Sources** after the upgrade and run **Test now** on each source\n  (see Sources). Scripts and API clients change too:\n    - Changing `es_url` to another endpoint through `POST /api/setup/secrets` now needs,\n      for each read or management key the deployment holds, the key for the new address or\n      a null to clear it, and no source may use the deployment's address with a key of its\n      own; otherwise it answers `422 deployment_key_required` and changes nothing.",
+   "text": "- **The cases index** gains `member_count` (`long`) and, on each evidence item,\n  `evidence.event_refs` (an object of keyword fields: `source_id`, `index`, `id`, `cited`,\n  `read_ref`), `evidence.read_refs` (`keyword`) and `evidence.queries` (stored, never indexed,\n  because it holds query renderings with values from your logs). When the mapping of\n  `evidence.queries` cannot be proven, the case store leaves it out of the stored case and the\n  references stay. `deploy/mappings/tlsoc-agent-cases.template.json` matches.\n- **The config index** extension, which Round 15 added for the screenshot field\n  `case_file_data`, now adds every missing property of the config mapping: among them the\n  eight opaque fields of the `hunts` namespace (`hunt_schedule_json`, `hunt_report_json`,\n  `hunt_report_detail_json`, `hunt_index_json`, `hunt_lead_index_json`, `hunt_leads_json`,\n  `hunt_metrics_json`, `hunt_suppressions_json`), as text that is never indexed, so a daily\n  report of up to 256 KiB is not indexed as text. A field an earlier write already mapped\n  another way is left as it is (writes still work) and logged.\n\nThere is no operator step for either. Read these before upgrading:",
    "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
     "settings:advanced.advanced-event-routing"
    ]
   },
@@ -9364,8 +9370,11 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-made-for-021",
    "heading": "Changes made for 0.2.1",
-   "text": "- A new or changed source key (`es_api_key`) sent in a source's config goes to the\n      in-memory secret tier at that save, so it is entered again after a restart like every\n      other source key. A key stored in a config before the upgrade keeps working, unseen,\n      until it is replaced or cleared. `PUT /api/settings` refuses a new key in a source's\n      config with `422 source_secret_in_settings`; enter it on the source's page.\n    - A secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no\n      longer cleared by sending it empty or leaving it out. Clear it with `secrets:\n      {\"\": null}` on `POST /api/sources`.\n    - A webhook that holds a source key in its config and is turned into a pull type needs\n      the key for its address, or `secrets: {\"es_api_key\": null}`, in the same save.\n    - Write an IPv4 source address as four decimal numbers (`10.0.0.5`). A number in another\n      form, and a URL with a backslash, a space or an unusual character, is refused.\n- **Event clusters go to an investigation on a signal.** Only a deployment with a feed\n  explicitly declared as **Events** changes: its event clusters now go to an investigation\n  when a signal fires instead of on the routing score, and the rest wait as Event activity in\n  Case Manager. **Settings → Advanced → Event routing** says \"Changed on upgrade\" until an",
+   "text": "- **Investigations keep their original log access, with a new audit row and a shared limit.**\n  `investigator_logs.mode` stays `v1` (the case's own source over the last 24 hours); reading\n  all log sources is opt-in in **Settings → Advanced → Investigator log access** (see\n  What the investigator reads).\n  On the default path too, every investigation read now writes an `ES_QUERY` audit row before\n  it is sent and an outcome after it, so the audit log grows by about one row a read, and chat,\n  investigations, the daily event review and trial investigations share one read limit per\n  source, `caps.max_log_reads_per_minute_per_source` (120 a minute in each backend process,\n  10 to 6,000), with chat first; a read over it reports \"Not read: the source is busy.\" and is\n  not sent. `caps.max_log_reads_per_investigation` (12) bounds an investigation that reads all\n  sources. A malformed stored value of either reads its default; a write out of range answers\n  422.\n- **The daily event review is off.** It reads your SIEM on a schedule, so it stays off until\n  someone with `hunts:manage` turns it on from **Triage → Workspace → Hunts** after a passing\n  source test (see Daily event review). The new `hunts`\n  grants (`read`, `run`, `manage`) are in the built-in roles; a custom role needs them added.\n  `PUT /api/settings` refuses a change to `hunting` (`409 hunting_moved`); the plan is edited\n  through `PUT /api/hunts/schedule`. `POST /api/jobs` refuses the new job kind `hunt_run`\n  (`422 hunt_run_not_submittable`).\n- **Chat and the Health page.** The chat page is rebuilt (its conversations, reports and\n  settings carry over; a stored **Comfortable** width now caps charts and tables at 48rem),\n  and **Settings → Organization → Health** is new, for every reader of Settings.",
    "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
     "settings:advanced.advanced-event-routing"
    ]
   },
@@ -9374,8 +9383,11 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-made-for-021",
    "heading": "Changes made for 0.2.1",
-   "text": "admin changes the mode or chooses **Keep On a signal**; **On the routing score** restores\n  the earlier behaviour. Feeds that declare no role keep the routing score, and the same\n  group lists their sources. Event investigations stop at 60% of the AI budget by default\n  (`budget.events_share`). An open candidate from before the upgrade gains its origin on its\n  next event-born attach, so until then it stays in Active and on the SLA clock. See\n  Automation.\n- **Audit times follow your time zone.** The Audit log's times follow the **Appearance**\n  time zone (Local by default) instead of Audit's own UTC default, and the page offers an\n  earlier UTC choice back once.\n- **`POST /api/connectors/test` is deprecated.** It keeps its answer shape, is audited as\n  `source.tested` and answers `409 source_demo_active` while Demo Mode is on; scripts move to\n  `POST /api/sources/test`.",
+   "text": "- **A source key goes only to its own address.** A source with its own URL that relied on\n  the deployment's read key reads **Error** until it gets its own key. A source whose\n  connection settings could not be used, which was silently reading the deployment's\n  cluster, now reads **Error** with the reason. A CA certificate on an http address is\n  ignored. A key lost at a restart shows as lost until it is entered again. Changing a saved\n  source's address needs the key for the new address (`422 source_key_required`), and a key\n  with more access than Agentic SOC allows is refused when a new or changed connection is\n  saved (`422 source_key_too_powerful`); a saved source with such a key keeps polling with\n  an Error finding. Saving the primary source no longer rewrites the deployment's own\n  Elasticsearch connection, and choosing the deployment's connection on a source clears\n  that source's own key. Open **Sources** after the upgrade and run **Test now** on each source\n  (see Sources). Scripts and API clients change too:\n    - Changing `es_url` to another endpoint through `POST /api/setup/secrets` now needs,\n      for each read or management key the deployment holds, the key for the new address or\n      a null to clear it, and no source may use the deployment's address with a key of its\n      own; otherwise it answers `422 deployment_key_required` and changes nothing.",
    "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
     "settings:advanced.advanced-event-routing"
    ]
   },
@@ -9384,8 +9396,37 @@
    "page": "operations/upgrades.md",
    "anchor": "changes-made-for-021",
    "heading": "Changes made for 0.2.1",
-   "text": "- **A fresh sign-in checks the second factor.** For an account with two-factor sign-in,\n  `POST /api/auth/reauth` needs a current authenticator code or a recovery code beside the\n  password. A script that confirms its identity for such an account sends the optional\n  `code` field (see Authentication).\n- **Runbook requests are larger.** A runbook library request may be up to 5 MiB. The\n  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the\n  same allowance, or a long runbook save fails with HTTP 413.\n- **The guidance limit is a setting.** `runbooks.investigator_guidance_max_chars` is 6,000\n  characters by default. A Published version over it guides people only. Raise\n  `caps.max_tokens` with a higher limit (see\n  Runbooks).\n- **Rolling back to 0.2.0** keeps every runbook and run readable; see\n  Known limitations for what 0.2.0 refuses after\n  the runbook limits grew.",
+   "text": "- A new or changed source key (`es_api_key`) sent in a source's config goes to the\n      in-memory secret tier at that save, so it is entered again after a restart like every\n      other source key. A key stored in a config before the upgrade keeps working, unseen,\n      until it is replaced or cleared. `PUT /api/settings` refuses a new key in a source's\n      config with `422 source_secret_in_settings`; enter it on the source's page.\n    - A secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no\n      longer cleared by sending it empty or leaving it out. Clear it with `secrets:\n      {\"\": null}` on `POST /api/sources`.\n    - A webhook that holds a source key in its config and is turned into a pull type needs\n      the key for its address, or `secrets: {\"es_api_key\": null}`, in the same save.\n    - Write an IPv4 source address as four decimal numbers (`10.0.0.5`). A number in another\n      form, and a URL with a backslash, a space or an unusual character, is refused.\n- **Event clusters go to an investigation on a signal.** Only a deployment with a feed\n  explicitly declared as **Events** changes: its event clusters now go to an investigation\n  when a signal fires instead of on the routing score, and the rest wait as Event activity in\n  Case Manager. **Settings → Advanced → Event routing** says \"Changed on upgrade\" until an",
    "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-021:5",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-021",
+   "heading": "Changes made for 0.2.1",
+   "text": "admin changes the mode or chooses **Keep On a signal**; **On the routing score** restores\n  the earlier behaviour. Feeds that declare no role keep the routing score, and the same\n  group lists their sources. Event investigations stop at 60% of the AI budget by default\n  (`budget.events_share`). An open candidate from before the upgrade gains its origin on its\n  next event-born attach, so until then it stays in Active and on the SLA clock. See\n  Automation.\n- **Audit times follow your time zone.** The Audit log's times follow the **Appearance**\n  time zone (Local by default) instead of Audit's own UTC default, and the page offers an\n  earlier UTC choice back once.\n- **`POST /api/connectors/test` is deprecated.** It keeps its answer shape, is audited as\n  `source.tested` and answers `409 source_demo_active` while Demo Mode is on; scripts move to\n  `POST /api/sources/test`.",
+   "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
+    "settings:advanced.advanced-event-routing"
+   ]
+  },
+  {
+   "id": "operations/upgrades#changes-made-for-021:6",
+   "page": "operations/upgrades.md",
+   "anchor": "changes-made-for-021",
+   "heading": "Changes made for 0.2.1",
+   "text": "- **A fresh sign-in checks the second factor.** For an account with two-factor sign-in,\n  `POST /api/auth/reauth` needs a current authenticator code or a recovery code beside the\n  password. A script that confirms its identity for such an account sends the optional\n  `code` field (see Authentication).\n- **Runbook requests are larger.** A runbook library request may be up to 5 MiB. The\n  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the\n  same allowance, or a long runbook save fails with HTTP 413.\n- **The guidance limit is a setting.** `runbooks.investigator_guidance_max_chars` is 6,000\n  characters by default. A Published version over it guides people only. Raise\n  `caps.max_tokens` with a higher limit (see\n  Runbooks).\n- **Rolling back to 0.2.0** keeps every runbook and run readable, and the N to N-1 rollback\n  lane proves that 0.2.0 boots healthy on this release's data and keeps the daily event\n  review's plan, reports and job rows; see\n  Rolling back to 0.2.0 for what it\n  keeps and drops, and what 0.2.0 refuses after the runbook limits grew.",
+   "console": [
+    "settings:advanced.advanced-investigator-logs",
+    "page:hunts",
+    "settings:health",
     "settings:advanced.advanced-event-routing"
    ]
   },
@@ -11721,158 +11762,306 @@
    "page": "releases/0.2.1.md",
    "anchor": "",
    "heading": "",
-   "text": "Agentic SOC **0.2.1** is the first patch release of documentation line **0.2**. It is a\n**Testing candidate**. It is not tagged and it is not an installable Stable release yet. This\npage is its release record so far: what is new in 0.2.1, what changes for scripts and\noperators, and the upgrade from 0.2.0. The frozen release preparation completes the release\nnotes on this page before the tag.\n\nWarning: A candidate is not an installable Stable release\n\nBranch content, a version string, an image tag or a signature alone is not update\nauthority. Version 0.2.1 is installable only after the exact accepted `main` commit\nhas the immutable annotated tag `v0.2.1`, the tag and release workflows pass, all\nthree public pinned images and signatures verify, the canonical plan and bundle\npublish, and canonical supervised-update plus browser acceptance succeeds. Never move\nor reuse the tag.",
+   "text": "Agentic SOC **0.2.1** is the first patch release of documentation line **0.2**. It is a\n**Testing candidate**: it carries everything built on `Testing` after the `v0.2.0` tag, and it\nis not tagged and not an installable Stable release yet. This page is its release record: what\nis new, what changes for scripts and operators, the upgrade from 0.2.0 and the rollback to it,\nthe signed artifacts and how to verify them.\n\nThe frozen release preparation names the intended tag date here. The `[0.2.1]` heading in\n`CHANGELOG.md`, the What's new notes `date` and the newest update's `date` take that date;\n`scripts/check_version.py` requires them to match on `main` and on the tag, but no gate\ncompares them with the day the tag is cut. So if the tag slips past that day, a change through\n`Testing` re-dates the heading, the notes `date`, the newest update's `date` and this\nparagraph, runs `python3 scripts/build_release_notes.py` and\n`python3 scripts/build_app_knowledge.py` and commits what they regenerate, and a fresh\npromotion follows. The three earlier 0.2.1 updates keep their dates (3, 9 and 14 December\n2026).\n\nWarning: A candidate is not an installable Stable release",
    "console": []
   },
   {
-   "id": "releases/0.2.1#what-is-new:0",
+   "id": "releases/0.2.1#:1",
    "page": "releases/0.2.1.md",
-   "anchor": "what-is-new",
-   "heading": "What is new",
-   "text": "- **Event logs beside alerts.** A feed declared as **Events** sends a cluster to an\n  investigation only when a signal fires (an allowlisted rule, a detection rule mapped to\n  ATT&CK, a high or critical event, a known bad address, a baseline anomaly or a busy\n  critical asset), never on volume alone. The rest wait in Case Manager's new **Event\n  activity** scope, outside Active and the response clock, where a person can see why each\n  waits, suppress similar events or send a detection rule's clusters on. Event\n  investigations stop at 60% of the AI budget by default, so alerts keep the rest. Feeds\n  that declare no role keep the routing score as before. See\n  Automation.\n- **A Logs explorer.** **Triage → Logs** searches every source with one query language,\n  with a volume chart, a field sidebar, an entity band, autocomplete, Live, keyboard\n  shortcuts and a phone layout, up to 2,000 rows and 90 days a query. One event table serves\n  Logs, case Evidence and a source's Events tab, and one event sheet, with the events around\n  each event, opens an event from those and from chat. See\n  Logs and search.\n- **A page for each source, and a fuller Test connection.** Each source\n  has its own page (Overview, Feeds, Fields, Events, Test, Configuration, History). Test\n  connection runs 21 checks in five groups, from the connection and the key's identity and",
+   "anchor": "",
+   "heading": "",
+   "text": "Branch content, a version string, an image tag or a signature alone is not update\nauthority. Version 0.2.1 is installable only after the exact accepted `main` commit\nhas the immutable annotated tag `v0.2.1`, the tag and release workflows pass, all\nthree public pinned images and signatures verify, the canonical plan and bundle\npublish, and canonical supervised-update plus browser acceptance succeeds: the v0.1.1\nbootstrap, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0 (see\nMaintainer actions). Until then the last verified installable\nStable release is v0.1.1. Never move or reuse the tag.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#a-rebuilt-chat-page:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "a-rebuilt-chat-page",
+   "heading": "A rebuilt chat page",
+   "text": "Workspace Chat is one centred column that every part of an answer lines up with. A new chat\nputs the message box in the middle of the page where there is room, with the suggestions under\nit. Every answer opens with one line saying what the assistant did, a short first paragraph is\nset larger, charts and tables sit on panels like the dashboards', follow-ups are a short list,\nand on a phone each answer keeps its sources and cost in sight. Chat says when the browser\nreports you are offline. See Workspace Chat.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#investigations-that-can-read-your-log-sources:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "investigations-that-can-read-your-log-sources",
+   "heading": "Investigations that can read your log sources",
+   "text": "By default the investigator reads the case's own source, as before, and now every read is\naudited before it is sent and listed on the case's **AI investigation** tab under **What the\ninvestigator read**, with its source, window, result and query. Turned on in **Settings →\nAdvanced → Investigator log access**, investigations read every log source you can browse,\nfrom the case's window, within 12 reads by default, and a finding cites only events the\ninvestigation saw, by source. **Compare with your analysts' classifications** measures the\nchange on your own cases before you switch. It is off by default because its caps are about six\ntimes the original access's. See\nWhat the investigator reads.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#alerts-event-logs-and-undeclared-records:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "alerts-event-logs-and-undeclared-records",
+   "heading": "Alerts, event logs and undeclared records",
+   "text": "Every row and count that chat, investigations, hunts and the Logs page read says whether a\nrecord is an alert, an event log or from a feed with no declared role, from the feed's declared\nrole, and an undeclared record is never called either. The Logs page has a **Kind** column and\na **Kind** split, chat tables show each record's kind with **Rows shown** and **Records by\nkind**, and an answer filtered to alerts opens them in Logs. See\nAlerts, event logs and undeclared records.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#a-daily-event-review-and-threat-hunting:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "a-daily-event-review-and-threat-hunting",
+   "heading": "A daily event review and threat hunting",
+   "text": "Every morning at 06:00 the daily event review reads the previous day's event logs, not the\nalerts, finds leads by code (an indicator sweep, first-seen pairs, rare values, a seeded random\nsample and two library hunts) and writes a report with the exact query of each method. It is\noff until someone with `hunts:manage` turns it on from **Triage → Workspace → Hunts** after a\npassing source test. On the Hunts page a lead can be graded, promoted to a case held for a\nperson, investigated or marked benign for a time, and lead precision is measured from graded\nleads. Chat can hunt too, with code-built queries and six built-in hunts, and says whether it\nread alerts or events. See Daily event review and\nThreat hunting.",
+   "console": [
+    "page:hunts"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#a-health-page-in-settings:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "a-health-page-in-settings",
+   "heading": "A Health page in Settings",
+   "text": "**Settings → Organization → Health** says whether this deployment is healthy and why: a\nHealthy, Degraded or Unhealthy verdict with its reasons and since when, a state for each part,\nthen the server, state store, sources, AI and models, background work, live updates, caches and\naudit trail, with one hour and 24 hour trends. **Copy diagnostics** gives support a summary\nwith no keys, addresses or names. See The Health page.",
+   "console": [
+    "settings:health"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#event-logs-beside-alerts:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "event-logs-beside-alerts",
+   "heading": "Event logs beside alerts",
+   "text": "A feed declared as **Events** sends a cluster to an investigation only when a signal fires (an\nallowlisted rule, a detection rule mapped to ATT&CK, a high or critical event, a known bad\naddress, a baseline anomaly or a busy critical asset), never on volume alone. The rest wait in\nCase Manager's **Event activity** scope, outside Active and the response clock, where a person\ncan see why each waits, suppress similar events or send a detection rule's clusters on. Event\ninvestigations stop at 60% of the AI budget by default. Feeds that declare no role keep the\nrouting score as before. See Automation.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#a-logs-explorer:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "a-logs-explorer",
+   "heading": "A Logs explorer",
+   "text": "**Triage → Logs** searches every source with one query language, with a volume chart, a field\nsidebar, an entity band, autocomplete, Live, keyboard shortcuts and a phone layout, up to 2,000\nrows and 90 days a query. One event table serves Logs, case Evidence and a source's Events tab,\nand one event sheet, with the events around each event, opens an event from those and from\nchat. See Logs and search.",
    "console": [
     "page:logs"
    ]
   },
   {
-   "id": "releases/0.2.1#what-is-new:1",
+   "id": "releases/0.2.1#a-page-for-each-source-and-a-fuller-test-connection:0",
    "page": "releases/0.2.1.md",
-   "anchor": "what-is-new",
-   "heading": "What is new",
-   "text": "privileges to the data and a preview of the next poll, and shows exactly what it saw,\n  with options; push sources get receiver checks and a parse preview. Adding a source is a\n  step-by-step flow. A key is only ever sent to the address it was saved for (a per-source\n  key from the environment is bound to its source id; see\n  Known limitations), and a key with more access than Agentic SOC\n  allows is refused. See\n  Sources.\n- **Runbook trials you can find and read.** To a publisher, a runbook always shows\n  **Start trial** or **Trial a change**, with the reason when it cannot start; a published version\n  can be **moved back to trial**; a trial's view shows outcomes, breakdowns, the days, the\n  sample and spend and the recorded cases side by side; the library lists the running trials and up\n  to 25 ended in the last 90 days, and a published runbook has a **Performance** view. See\n  Runbooks.\n- **A more consistent Console.** **Appearance** gains table density and a time zone (Local\n  or UTC), every time names its zone, one range picker offers calendar and custom ranges,\n  a case's status and severity read the same on every page, the release chip is calmer\n  with its notices in its popover, Approvals shows its count on the rail, pages hold their\n  place while they load, and interface copy uses British spelling.",
-   "console": [
-    "page:logs"
-   ]
+   "anchor": "a-page-for-each-source-and-a-fuller-test-connection",
+   "heading": "A page for each source, and a fuller Test connection",
+   "text": "Each source has its own page (Overview, Feeds, Fields, Events, Test, Configuration, History).\nTest connection runs 21 checks in five groups for an Elasticsearch source and shows what it\nsaw; push sources get receiver checks and a parse preview. Adding a source is a step-by-step\nflow, and the setup wizard embeds it with one filled primary action a step. A key is only ever\nsent to the address it was saved for, and a key with more access than Agentic SOC allows is\nrefused. See Sources.",
+   "console": []
   },
   {
-   "id": "releases/0.2.1#what-is-new:2",
+   "id": "releases/0.2.1#runbook-trials:0",
    "page": "releases/0.2.1.md",
-   "anchor": "what-is-new",
-   "heading": "What is new",
-   "text": "- **Investigate an IP, user or host from chat.** Ask \"Investigate all logs from\n  198.51.100.77\" (or a user, host, domain, file hash or URL) and chat finds every event\n  that holds the value in any role, not only the source IP field, says how it matched and\n  what it touched, and shows per source the exact query it ran, as KQL and as the Query\n  DSL, with **Open in Logs** on the same events. **View event** opens a whole event beside\n  the answer. An entity question reads the last 7 days and widens once to 30 days when\n  nothing matched, every log source read is its own audit row, and a question makes at\n  most 40 log source reads by default. On Elasticsearch, OpenSearch and Wazuh the search\n  runs in the source; other sources match in their newest events and say \"at least\". The\n  seeded Demo gains a read-only **Elasticsearch (ECS logs)** source for these questions. See\n  Workspace Chat.\n- **A visual case Summary.** The Summary tab is an incident overview at a glance: a\n  **Situation** band (the AI verdict and its confidence against the auto-close bar, the\n  risk drawn as its factors, the SLA clocks), then the AI summary with its key findings,\n  the runbook's **Response** strip, the **Attack chain** on the ATT&CK tactics, **Activity**\n  on two lanes (the detection window and the case clock), the **Scope** of who touched what,",
-   "console": [
-    "page:logs"
-   ]
+   "anchor": "runbook-trials",
+   "heading": "Runbook trials",
+   "text": "A publisher can run a version in review beside the normal investigation on new cases, read\nwhether it does better, then publish it: **In trial**, then **Published**. A runbook always\nshows **Start trial** or **Trial a change**, with the reason when it cannot start; a published\nversion can be **moved back to trial**; a trial's view shows outcomes, breakdowns, the days,\nthe sample and spend and the recorded cases side by side; and a published runbook has a\n**Performance** view. A trial never changes a case, a verdict or a decision. See\nRunbooks.",
+   "console": []
   },
   {
-   "id": "releases/0.2.1#what-is-new:3",
+   "id": "releases/0.2.1#investigate-a-value-from-chat:0",
    "page": "releases/0.2.1.md",
-   "anchor": "what-is-new",
-   "heading": "What is new",
-   "text": "and **Related cases**, each with one small graphic. It replaces the Summary layout of the\n  first 0.2.1 build. See Case Manager.\n- **Interface fixes.** A visible highlight on the keyboard row of menus, selects and the\n  command palette, whose Enter now opens the first row on screen; Case Manager opens on the\n  queue on a phone and shows each queue row's status whole; the Metrics Operational range\n  sits on the one figure it changes; distinct disposition colours; a scale on the spend\n  chart; 24px selection targets; one style for panel links; and the Settings section\n  **Detection** renamed **Correlation, risk, auto-close**.\n- **Runbook trials.** A publisher can run a version in review beside the normal\n  investigation on new cases, read whether it does better, then publish it: **In trial**,\n  then **Published**. A trial never changes a case, a verdict or a decision, and its spend\n  counts inside the daily AI budget with its own caps. See\n  Runbooks.\n- **The Summary tab.** The first case tab is the **Summary** again, in place of the\n  Brief; a link to the Brief (`tab=overview`) still opens it.\n- **The sign-in page.** The earlier sign-in design is back, with the appearance buttons in\n  the corner, and an account with two-factor sign-in gets an **Enter your code** step with\n  one box per digit, two groups of three for the default six digits. A fresh sign-in now\n  checks the code too. See\n  Authentication.\n- **Longer runbooks.** Most runbook text fields and lists are ten times larger; the titles,\n  identifiers, phases, lookups and the library's size keep their limits, and the\n  investigator guidance limit is a setting (6,000 characters by default).\n  See Runbook limits.",
-   "console": [
-    "page:logs"
-   ]
+   "anchor": "investigate-a-value-from-chat",
+   "heading": "Investigate a value from chat",
+   "text": "Ask \"Investigate all logs from 198.51.100.77\" (or a user, host, domain, file hash or URL) and\nchat finds every event that holds the value in any role, says how it matched, and shows per\nsource the exact query it ran, as KQL and as the Query DSL, with **Open in Logs** and **View\nevent**. See\nWorkspace Chat.",
+   "console": []
   },
   {
-   "id": "releases/0.2.1#what-is-new:4",
+   "id": "releases/0.2.1#a-visual-case-summary:0",
    "page": "releases/0.2.1.md",
-   "anchor": "what-is-new",
-   "heading": "What is new",
-   "text": "The changelog\nlists every change under `[Unreleased]` until the release is cut.",
-   "console": [
-    "page:logs"
-   ]
+   "anchor": "a-visual-case-summary",
+   "heading": "A visual case Summary",
+   "text": "The first case tab is the **Summary** again, as an incident overview: a **Situation** band (the\nAI verdict and its confidence against the auto-close bar, the risk drawn as its factors, the\nSLA clocks), the AI summary with its key findings, the runbook's **Response** strip, the\n**Attack chain**, **Activity** on two lanes, the **Scope** of who touched what and **Related\ncases**. See Case Manager.",
+   "console": []
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:0",
+   "id": "releases/0.2.1#the-sign-in-page-and-the-code-step:0",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
-   "text": "- **Event routing.** New settings `events_routing` (`mode` `signal` or `volume`,\n  `severity_signal`, `mitre_rule_signal`, `asset_criticality_min`, `asset_cooldown_hours`,\n  `attach_save_seconds`) and `budget.events_share` (0.6), each repaired on load and refused\n  with 422 when a write is out of range. A deployment with a feed declared as Events\n  switches to signal routing on upgrade, and Settings says so (`changed_on_upgrade`) until\n  an admin changes the mode or keeps it. New audit actions `routing.forwarded` and\n  `routing.events_share_reached`.\n- **New routes.** `GET /api/events-routing`, `POST\n  /api/cases/{case_id}/event-activity/suppression` and `.../allowlist`; the Logs explorer\n  under `/api/logs/explore` (`POST parse`, `search`, `histogram`, `fields`, `values`; `GET\n  catalog`, `context`); `POST /api/sources/test`, `GET /api/sources/{id}/test`, `POST\n  /api/sources/parse-preview` and `GET /api/sources/{id}/insights`; `GET /api/runbook-trials`,\n  `GET /api/runbooks/{id}/trial/telemetry`, `POST /api/runbooks/{id}/return-to-trial` and\n  `GET /api/runbooks/{id}/performance`; `GET /api/nav/counts`. See the\n  API reference.\n- **The case list.** `GET /api/cases` takes `activity=only|exclude`, `compact=true` and\n  `sort_field=member_count`, and echoes `activity_applied` and `events_routing` (with",
-   "console": [
-    "settings:chat_agent"
-   ]
+   "anchor": "the-sign-in-page-and-the-code-step",
+   "heading": "The sign-in page and the code step",
+   "text": "The earlier sign-in design is back, and an account with two-factor sign-in gets an **Enter\nyour code** step with one box per digit. A fresh sign-in now checks the code too. See\nAuthentication.",
+   "console": []
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:1",
+   "id": "releases/0.2.1#also-in-this-release:0",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
-   "text": "`activity`) and `compact_applied` (with `compact=true`); `sortable_fields` lists\n  `member_count`. The full case model stays the default this release; `compact=true`, which\n  leaves out each row's member id lists, is the path forward.\n- **Additive fields.** Cases add `origin_role`, `member_count`, `member_event_millis`,\n  `member_floor_millis` and `routing` (with `held` when the events share or the per-poll cap\n  kept a sent cluster waiting); `GET /api/cases/{id}/events` adds `member_total`; the\n  forwarding explainer adds the routing keys, `recorded` and `unknown_reason`; the triage SLA\n  reading adds `start_source`; `GET /api/budget/status` adds `events_share`; the noise\n  reduction answer adds `role_split`, `alert_reduction`, `event_lane` (its\n  `event_activity_open` is the store's count now) and `routing_by_day`, and its first stage\n  is labelled \"Records ingested\". `GET /api/metrics` adds `event_activity_open`; the posture's\n  `open_now` leaves open Event activity out; `GET /api/metrics/breakdown` takes\n  `activity=exclude|only` for `kind=cases`; the case triage read adds `rule_kind` (`module` or\n  `rule`); `GET /api/rules/summary` adds `alerts.record_kind` (`alerts`, `events` or\n  `records`); the threat context's `clustering` adds `input_listed`, and its `input_count`\n  counts every member. Source health rows add findings,",
+   "anchor": "also-in-this-release",
+   "heading": "Also in this release",
+   "text": "- **Longer runbooks.** Most runbook text fields and lists are ten times larger, and the\n  investigator guidance limit is a setting (6,000 characters by default). See\n  Runbook limits.\n- **A more consistent Console.** **Appearance** gains table density and a time zone (Local or\n  UTC), every time names its zone, one range picker offers calendar and custom ranges, status\n  and severity read the same on every page, Approvals shows its count on the rail, pages hold\n  their place while they load, and interface copy uses British spelling.\n- **Interface fixes.** A visible keyboard highlight in menus, selects and the command palette,\n  Case Manager on the queue on a phone, distinct disposition colours, a scale on the spend\n  chart, 24px selection targets, and chart dates written day first.\n- **The Help Center** draws the Console's own self-hosted fonts and asks no font host, and its\n  install guide walks the stepped Add a source flow with new figures.\n\nThe changelog\nlists every change under `[Unreleased]` until the release is cut.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#compatibility-and-api-changes:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "Scripts and integrations that call the API should check these before upgrading. Every new\nresponse field is additive.",
    "console": [
     "settings:chat_agent"
    ]
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:2",
+   "id": "releases/0.2.1#compatibility-and-api-changes:1",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
-   "text": "`poll_error_kind`, `status_reason`, `secret_lost`, the key posture, the last test,\n  `config_hash`, the receiver, `events_24h` and `volume_24h`; coverage adds `events_24h` and\n  `cases_opened_24h`. Log rows add `role` and `feed_id`, and Logs explorer rows `rule_kind`\n  and `rule_id`. `GET /api/rag/documents` adds\n  `case_label` and `case_closed_at`, and `GET /api/roles` `modified_builtin_roles`. The trial\n  reads add the telemetry fields, the records filters and the preview estimates; the runbook\n  detail adds `return_to_trial` (whether the live version can move back), and version records\n  add `withdrawn_at`, `withdrawn_by`, `withdrawn_reason`, `reinstated_at`, `reinstated_by`\n  and `copied_from`. `UserPrefs.misc` gains `table_density` and `time_zone`.\n- **Source saves.** `POST /api/sources` takes `secrets` and `expected_updated_at` and\n  answers `key_check`; it can refuse with `409 source_changed`, `422\n  source_key_too_powerful` (also on `POST /api/sources/{id}/secrets`) and `422\n  source_key_required` (an address change, also through a type change, without the key for\n  the new address; `PUT /api/settings` refuses the same move). A new or changed source key\n  sent in a source's config goes to the in-memory secret tier, and `PUT /api/settings`\n  refuses one (`422 source_secret_in_settings`). Every answer that lists sources leaves out",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "- **Investigator log access.** New settings `investigator_logs` (`mode` `v1` or `v2`, default\n  `v1`; `sources`, `max_window`, `opening_read`, `max_tool_calls`, `max_tokens`,\n  `timeout_seconds`, `enrich_counterparts`) and `caps.max_log_reads_per_investigation` (12, 1\n  to 100) and `caps.max_log_reads_per_minute_per_source` (120, 10 to 6,000), each repaired on\n  load and refused with 422 when a write is out of range. Every investigation read writes its\n  `ES_QUERY` audit row before it is sent and an outcome after it, on the default path too, and\n  a read over the per-source limit is not sent (\"Not read: the source is busy.\"). New routes `GET\n  /api/cases/{case_id}/investigation-reads?run_id=` (`cases:read`; queries, Logs links and event\n  references need `sources:read`), `GET /api/investigator-logs/comparison` (`settings:read` and\n  `cases:read`) and `POST /api/investigator-logs/comparison/start` and `/stop`\n  (`settings:manage`); new audit actions `investigator_logs.comparison_started`,\n  `investigator_logs.comparison_stopped` and their `_failed` rows. Evidence items add\n  `event_refs`, `read_refs` and `queries`.\n- **Record kinds.** Log rows and chat observations carry `record_kind` (`alert`, `event`,\n  `undeclared`); `search_logs`, `log_stats` and `investigate_entity` take a `record_kind` filter",
    "console": [
     "settings:chat_agent"
    ]
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:3",
+   "id": "releases/0.2.1#compatibility-and-api-changes:2",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
-   "text": "the source key and the config fields the connector marks secret; a secret field stored in a\n  config is cleared with `secrets: {\"\": null}`. `POST /api/setup/secrets` refuses to\n  move the deployment's Elasticsearch URL to another endpoint unless the same request names\n  the key for the new address, or a null, for each key the deployment holds, and no source\n  uses the deployment's address with a key of its own (`422 deployment_key_required`).\n  `POST /api/connectors/test` keeps its shape, builds its client from the one connection it\n  resolves, is audited and refused in Demo Mode, and is deprecated in OpenAPI. New audit\n  actions `source.tested`, `source.key_refused` and `source.key_checked`.\n- **Logs and trials in the audit log.** Every Logs search, chart, field and value read writes\n  one coalesced `logs.searched` row per viewer, query and set of sources every ten minutes,\n  with the new audit target type `logs`, and Surrounding events writes `logs.event_viewed`.\n  Move back to trial writes `runbook.returned_to_trial`, `runbook.return_to_trial_failed`,\n  `runbook.return_to_trial_reverted` and `runbook.return_to_trial_revert_failed`. The Round\n  17 `per_rule` and `incumbents` rows of a trial now count only cases that can be shown and\n  carry `blinded`; the incumbents' waiting count reads 0 for one release, and the Console\n  column reads **Hidden**.",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "and `log_stats` groups by it. Log rows of `/api/logs`, a case's events and `GET\n  /api/logs/event` add `rule_name`. The Logs route takes the link key `logRole` (`alerts`).\n- **The daily event review.** New permission `hunts` (`read`, `run`, `manage`; held by the\n  built-in roles, with role floors while role-based access is off, `403 hunts_role_required`),\n  21 routes under `/api/hunts` (schedule and plan, Run now, reports, rows and downloads, leads,\n  grades, Promote and Investigate, suppressions, metrics and the library), the realtime topic\n  `hunts`, the job kind `hunt_run` (refused by `POST /api/jobs` with `422\n  hunt_run_not_submittable`), the setting `hunting` (edited only through `PUT\n  /api/hunts/schedule`; `PUT /api/settings` answers `409 hunting_moved`), the notification\n  trigger `on_daily_review` (off) and its built-in template `daily_review`, the Standup's\n  `daily_review` field, and the audit actions `hunt.*` with the service actor\n  `daily_event_review`. Chat gains the read-only lookups `hunt_analyze`, `run_hunt`,\n  `hunt_library` (`sources:read`) and `hunt_reports` (`hunts:read`), the response field `hunt`,\n  and a `where` condition on `search_logs` and `log_stats` for one Elasticsearch source.\n- **The Health page.** New `GET /api/health/runtime?history=none|hour|day` and `GET",
    "console": [
     "settings:chat_agent"
    ]
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:4",
+   "id": "releases/0.2.1#compatibility-and-api-changes:3",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
-   "text": "- **Trials.** `422 runbook_trial_ineligible` gains the reason `same_as_live` (a version whose\n  text is the live version's cannot start a trial). `POST /api/runbooks/{id}/return-to-trial`\n  needs `runbooks:publish` and a reason, with no distinct approver and no fresh sign-in.\n  `GET /api/runbook-trials` needs `cases:read` beside the runbooks read grant.\n- **New refusals.** On the Event activity routes `409 event_activity_required`, `409\n  single_rule_required`, `409 rule_is_module` (the allowlist, for a value read from the\n  default rule field `event.module`), `422 events_not_readable` and `422\n  suppression_not_derivable`; on `PUT /api/settings` `422 source_secret_in_settings`; on `POST\n  /api/setup/secrets` `422 deployment_key_required`; on\n  `/api/logs/explore` `400 logs_query_invalid`, `logs_window_invalid`,\n  `logs_window_too_wide`, `logs_split_unavailable`, `logs_cursor_invalid` and\n  `logs_columns_invalid`, `409 logs_superseded`, `429 logs_busy` and `503 logs_no_sources`;\n  on the source test routes `404 source_test_none`, `413 source_test_too_large` and `429\n  source_test_busy`.\n- **Operator probes.** `scripts/probe_source_test.py` runs Test connection against a real\n  cluster and `scripts/probe_log_explore.py` checks the explorer's reads of a data view;\n  both are read-only; `probe_log_explore.py` prints no document value, and\n  `probe_source_test.py` prints no secret but shows host and dataset names from its checks\n  (and, with `--json`, the sample events).",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "/api/health/runtime/support` (`settings:read`; each group, field and check also needs its own\n  grant), `503 health_unavailable` when the page's assembler fails, and the audit action\n  `health.support_copied`.\n- **Event routing.** New settings `events_routing` (`mode` `signal` or `volume`,\n  `severity_signal`, `mitre_rule_signal`, `asset_criticality_min`, `asset_cooldown_hours`,\n  `attach_save_seconds`) and `budget.events_share` (0.6), each repaired on load and refused\n  with 422 when a write is out of range. A deployment with a feed declared as Events\n  switches to signal routing on upgrade, and Settings says so (`changed_on_upgrade`) until\n  an admin changes the mode or keeps it. New audit actions `routing.forwarded` and\n  `routing.events_share_reached`.\n- **New routes.** `GET /api/events-routing`, `POST\n  /api/cases/{case_id}/event-activity/suppression` and `.../allowlist`; the Logs explorer\n  under `/api/logs/explore` (`POST parse`, `search`, `histogram`, `fields`, `values`; `GET\n  catalog`, `context`); `POST /api/sources/test`, `GET /api/sources/{id}/test`, `POST\n  /api/sources/parse-preview` and `GET /api/sources/{id}/insights`; `GET /api/runbook-trials`,\n  `GET /api/runbooks/{id}/trial/telemetry`, `POST /api/runbooks/{id}/return-to-trial` and\n  `GET /api/runbooks/{id}/performance`; `GET /api/nav/counts`. See the\n  API reference.",
    "console": [
     "settings:chat_agent"
    ]
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:5",
+   "id": "releases/0.2.1#compatibility-and-api-changes:4",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "- **The case list.** `GET /api/cases` takes `activity=only|exclude`, `compact=true` and\n  `sort_field=member_count`, and echoes `activity_applied` and `events_routing` (with\n  `activity`) and `compact_applied` (with `compact=true`); `sortable_fields` lists\n  `member_count`. The full case model stays the default this release; `compact=true`, which\n  leaves out each row's member id lists, is the path forward.\n- **Additive fields.** Cases add `origin_role`, `member_count`, `member_event_millis`,\n  `member_floor_millis` and `routing` (with `held` when the events share or the per-poll cap\n  kept a sent cluster waiting); `GET /api/cases/{id}/events` adds `member_total`; the\n  forwarding explainer adds the routing keys, `recorded` and `unknown_reason`; the triage SLA\n  reading adds `start_source`; `GET /api/budget/status` adds `events_share`; the noise\n  reduction answer adds `role_split`, `alert_reduction`, `event_lane` (its\n  `event_activity_open` is the store's count now) and `routing_by_day`, and its first stage\n  is labelled \"Records ingested\". `GET /api/metrics` adds `event_activity_open`; the posture's\n  `open_now` leaves open Event activity out; `GET /api/metrics/breakdown` takes\n  `activity=exclude|only` for `kind=cases`; the case triage read adds `rule_kind` (`module` or\n  `rule`); `GET /api/rules/summary` adds `alerts.record_kind` (`alerts`, `events` or",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#compatibility-and-api-changes:5",
+   "page": "releases/0.2.1.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "`records`); the threat context's `clustering` adds `input_listed`, and its `input_count`\n  counts every member. Source health rows add findings,\n  `poll_error_kind`, `status_reason`, `secret_lost`, the key posture, the last test,\n  `config_hash`, the receiver, `events_24h` and `volume_24h`; coverage adds `events_24h` and\n  `cases_opened_24h`. Log rows add `role` and `feed_id`, and Logs explorer rows `rule_kind`\n  and `rule_id`. `GET /api/rag/documents` adds\n  `case_label` and `case_closed_at`, and `GET /api/roles` `modified_builtin_roles`. The trial\n  reads add the telemetry fields, the records filters and the preview estimates; the runbook\n  detail adds `return_to_trial` (whether the live version can move back), and version records\n  add `withdrawn_at`, `withdrawn_by`, `withdrawn_reason`, `reinstated_at`, `reinstated_by`\n  and `copied_from`. `UserPrefs.misc` gains `table_density` and `time_zone`.\n- **Source saves.** `POST /api/sources` takes `secrets` and `expected_updated_at` and\n  answers `key_check`; it can refuse with `409 source_changed`, `422\n  source_key_too_powerful` (also on `POST /api/sources/{id}/secrets`) and `422\n  source_key_required` (an address change, also through a type change, without the key for\n  the new address; `PUT /api/settings` refuses the same move). A new or changed source key",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#compatibility-and-api-changes:6",
+   "page": "releases/0.2.1.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "sent in a source's config goes to the in-memory secret tier, and `PUT /api/settings`\n  refuses one (`422 source_secret_in_settings`). Every answer that lists sources leaves out\n  the source key and the config fields the connector marks secret; a secret field stored in a\n  config is cleared with `secrets: {\"\": null}`. `POST /api/setup/secrets` refuses to\n  move the deployment's Elasticsearch URL to another endpoint unless the same request names\n  the key for the new address, or a null, for each key the deployment holds, and no source\n  uses the deployment's address with a key of its own (`422 deployment_key_required`).\n  `POST /api/connectors/test` keeps its shape, builds its client from the one connection it\n  resolves, is audited and refused in Demo Mode, and is deprecated in OpenAPI. New audit\n  actions `source.tested`, `source.key_refused` and `source.key_checked`.\n- **Logs and trials in the audit log.** Every Logs search, chart, field and value read writes\n  one coalesced `logs.searched` row per viewer, query and set of sources every ten minutes,\n  with the new audit target type `logs`, and Surrounding events writes `logs.event_viewed`.\n  Move back to trial writes `runbook.returned_to_trial`, `runbook.return_to_trial_failed`,\n  `runbook.return_to_trial_reverted` and `runbook.return_to_trial_revert_failed`. The Round",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#compatibility-and-api-changes:7",
+   "page": "releases/0.2.1.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "17 `per_rule` and `incumbents` rows of a trial now count only cases that can be shown and\n  carry `blinded`; the incumbents' waiting count reads 0 for one release, and the Console\n  column reads **Hidden**.\n- **Trials.** `422 runbook_trial_ineligible` gains the reason `same_as_live` (a version whose\n  text is the live version's cannot start a trial). `POST /api/runbooks/{id}/return-to-trial`\n  needs `runbooks:publish` and a reason, with no distinct approver and no fresh sign-in.\n  `GET /api/runbook-trials` needs `cases:read` beside the runbooks read grant.\n- **New refusals.** On the Event activity routes `409 event_activity_required`, `409\n  single_rule_required`, `409 rule_is_module` (the allowlist, for a value read from the\n  default rule field `event.module`), `422 events_not_readable` and `422\n  suppression_not_derivable`; on `PUT /api/settings` `422 source_secret_in_settings`; on `POST\n  /api/setup/secrets` `422 deployment_key_required`; on\n  `/api/logs/explore` `400 logs_query_invalid`, `logs_window_invalid`,\n  `logs_window_too_wide`, `logs_split_unavailable`, `logs_cursor_invalid` and\n  `logs_columns_invalid`, `409 logs_superseded`, `429 logs_busy` and `503 logs_no_sources`;\n  on the source test routes `404 source_test_none`, `413 source_test_too_large` and `429\n  source_test_busy`.\n- **Operator probes.** `scripts/probe_source_test.py` runs Test connection against a real\n  cluster and `scripts/probe_log_explore.py` checks the explorer's reads of a data view;\n  both are read-only; `probe_log_explore.py` prints no document value, and\n  `probe_source_test.py` prints no secret but shows host and dataset names from its checks\n  (and, with `--json`, the sample events).",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#compatibility-and-api-changes:8",
+   "page": "releases/0.2.1.md",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
    "text": "- **New chat lookups.** `investigate_entity` (the entity profile in one call) and\n  `log_fields` (the fields a source records), both read-only, in the `logs` scope and under\n  `sources:read`. `search_logs` and `log_stats` take `entity`, `entity_kind` and\n  `entity_role`; `log_stats` groups by the new fixed fields `dest_ip`, `src_ip_any`,\n  `dest_port`, `domain`, `dns`, `url_path`, `process`, `parent_process`, `hash`, `outcome`,\n  `category`, `country`, `user_agent` and `matched_as`. The single-field `ip`, `user` and\n  `host` filters keep their meaning.\n- **New route.** `GET /api/logs/event?source_id=&id=&index=` (`sources:read`) reads one\n  event on the read-only client for the **View event** sheet and writes one coalesced\n  `logs.event_viewed` audit row per viewer and source every ten minutes. `GET /api/logs`\n  takes `entity`, `entity_kind` and `entity_role`.\n- **Audit rows for chat log reads.** Every log source a chat lookup reads is its own\n  `ES_QUERY` row with `source_id`, `query_text` and, in `tool_input`, `read_window`,\n  `read_from` and `read_to`; a lookup that reads more than 400 sources names the rest in\n  `tool_input.more_source_ids`. A script that counted one row per lookup now sees one per\n  source read.\n- **A new setting.** `chat_agent.max_log_reads_per_turn` (default 40, 1 to 400, repaired\n  and clamped on load), in **Settings → General → Chat assistant → Log reads**.\n- **Field capabilities on the read-only key.** Entity searches read `_field_caps` on the\n  read-only log key, which needs only the `read` or `view_index_metadata` privilege the\n  documented read-only role already holds. `scripts/probe_entity_fields.py` shows, for your\n  own data view, which fields exist and the clause chat sends (see DEPLOY.md).\n- **Settings section renamed.** **Detection** is now **Correlation, risk, auto-close**; its\n  id stays `detection`, so `#/settings?s=detection` links keep working.",
    "console": [
     "settings:chat_agent"
    ]
   },
   {
-   "id": "releases/0.2.1#what-changes-for-scripts-and-operators:6",
+   "id": "releases/0.2.1#compatibility-and-api-changes:9",
    "page": "releases/0.2.1.md",
-   "anchor": "what-changes-for-scripts-and-operators",
-   "heading": "What changes for scripts and operators",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
    "text": "- **`POST /api/auth/reauth`.** For an account with two-factor sign-in, it now needs a\n  current authenticator code or a recovery code in the optional `code` field beside the\n  password. No code answers `401 reauth_required` with `reason: code_required`, a wrong\n  one `reason: bad_code`, and too many wrong codes `429 mfa_locked`. An account without\n  two-factor signs in again with the password alone.\n- **Runbook writes.** A Published version over the investigator guidance limit is no longer\n  refused: it publishes and guides people only, and the investigator is not given it. The\n  new setting is `runbooks.investigator_guidance_max_chars` (3,000 to 30,000). Every 1,000\n  characters adds about 250 tokens to each investigation step, so raise `caps.max_tokens`\n  with a higher limit.\n- **Request size on the runbook paths.** A runbook library request may be up to 5 MiB. The\n  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the\n  same allowance (see the install guide).\n- **New routes.** `GET /api/runbooks/{id}/trial`, `GET /api/runbooks/{id}/trial/records`,\n  `GET /api/runbooks/{id}/trial/preview`, `POST /api/runbooks/{id}/trial` and\n  `POST /api/runbooks/{id}/trial/stop`. See the API reference.\n- **Additive fields.** The case triage read adds `mitre`, `mitre_total` and `related` (at\n  most five related cases from the case store); chat query blocks add `dsl` and\n  `source_id`, and table blocks `event_refs`; the auto-close\n  review metrics add `trial_requested`; the runbook library adds `prompt_budget`,\n  `prompt_chars` and `over_guidance_budget`.\n- **Case links.** `tab=summary` opens the Summary tab (its id stays `overview`).",
    "console": [
     "settings:chat_agent"
    ]
   },
   {
-   "id": "releases/0.2.1#upgrade-from-020:0",
+   "id": "releases/0.2.1#compatibility-and-api-changes:10",
    "page": "releases/0.2.1.md",
-   "anchor": "upgrade-from-020",
-   "heading": "Upgrade from 0.2.0",
-   "text": "The upgrade is additive:\n\n- no SQL migration and no new index or table;\n- one new key-value namespace, `runbook_trials`, for the trials and their records, which a\n  cases reset clears; the chat log investigations and the visual Summary add none;\n- one more key-value namespace, `source_tests`, for each source's last test report and key\n  check, which\n  the sources reset and the factory reset clear; on Elasticsearch the cases index gains\n  the additive `member_count` property;\n- no change to the updater protocol, the signed plan schema or the frozen Compose base;\n- the update repository stays `ARYDESTROYER/Kavach-AgenticSOC`.",
+   "anchor": "compatibility-and-api-changes",
+   "heading": "Compatibility and API changes",
+   "text": "The API reference lists every route and status.",
+   "console": [
+    "settings:chat_agent"
+   ]
+  },
+  {
+   "id": "releases/0.2.1#upgrade-steps:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "upgrade-steps",
+   "heading": "Upgrade steps",
+   "text": "Read Upgrade operations first. In order:",
    "console": [
     "settings:advanced.advanced-event-routing"
    ]
   },
   {
-   "id": "releases/0.2.1#upgrade-from-020:1",
+   "id": "releases/0.2.1#upgrade-steps:1",
    "page": "releases/0.2.1.md",
-   "anchor": "upgrade-from-020",
-   "heading": "Upgrade from 0.2.0",
-   "text": "Three behaviours change on upgrade. A source key is sent only to the address it was saved\nfor: a source with its own URL that relied on the deployment's read key, or whose\nconnection settings could not be used and silently read the deployment's cluster, now\nreads **Error** until it gets its own key or valid settings; a CA certificate on an http\naddress is ignored; a key lost at a restart shows as lost; changing a saved source's\naddress needs the key for the new address. API clients moving `es_url` to another\nendpoint through `POST /api/setup/secrets` send the deployment's keys for the new address\n(or a null for each) in the same request, after any source that uses the deployment's\naddress with a key of its own gets its own address or loses that key. They enter a source\nkey on the source's page rather than in its config, clear a config secret field with\n`secrets: {\"\": null}`, turn a webhook that holds a source key in its config into a\npull type only with the key for its address or `secrets: {\"es_api_key\": null}`, and write\nan IPv4 source address as four decimal numbers. A deployment with a feed declared as Events\nroutes its event clusters on a signal (**Settings → Advanced → Event routing** restores the\nrouting score). And the Audit log's times follow the **Appearance** time zone (Local by\ndefault) instead of UTC. See the changelog's upgrade notes.",
+   "anchor": "upgrade-steps",
+   "heading": "Upgrade steps",
+   "text": "1. **Back up** the state store and the deployment secrets, to a place outside the deployment\n   checkout. The update repository line in `.env`\n   (`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC`) is unchanged since 0.2.0.\n2. **Storage.** Three new key-value namespaces, `runbook_trials`, `source_tests` and `hunts`,\n   need nothing; there is no SQL migration and no new index or table. On Elasticsearch the\n   backend adds, at startup, `member_count` and the evidence references\n   (`evidence.event_refs`, `evidence.read_refs`, and `evidence.queries`, stored and never\n   indexed) to the cases template and each live cases index, and the eight `hunt_*_json`\n   fields (text, never indexed) to the config index. It only adds, and a property that exists\n   is never changed.\n3. **Source keys.** After the upgrade a source key is sent only to the address it was saved\n   for. A source with its own URL that relied on the deployment's read key, or whose connection\n   settings could not be used and silently read the deployment's cluster, reads **Error** until\n   it gets its own key or valid settings. Open **Sources** and run **Test now** on each source.\n4. **Event routing.** A deployment with a feed declared as **Events** routes its event clusters\n   on a signal, and **Settings → Advanced → Event routing** says \"Changed on upgrade\";",
    "console": [
     "settings:advanced.advanced-event-routing"
    ]
   },
   {
-   "id": "releases/0.2.1#upgrade-from-020:2",
+   "id": "releases/0.2.1#upgrade-steps:2",
    "page": "releases/0.2.1.md",
-   "anchor": "upgrade-from-020",
-   "heading": "Upgrade from 0.2.0",
-   "text": "Back up the state store and deployment secrets before changing versions. Read\nKnown limitations for what a rollback to 0.2.0 keeps and what it\ncannot.",
+   "anchor": "upgrade-steps",
+   "heading": "Upgrade steps",
+   "text": "**On the routing score** restores the earlier behaviour.\n5. **Defaults that stay off.** Investigations keep their original log access and the daily\n   event review stays off. Expect about one more audit row for each investigation read (the\n   row written before the read is sent), and a shared read limit per source of 120 a minute.\n6. **Reverse proxies.** A runbook library request may be up to 5 MiB; the bundled Web UI allows\n   it on `/api/runbooks`, and a TLS proxy in front of the Console needs the same.\n7. **Tell people what they will notice:** the rebuilt chat page (a stored **Comfortable** width\n   now caps charts and tables at 48rem), the Hunts page under Workspace, the Health page in\n   Settings, the Kind column in Logs, the Audit log's times in the Appearance time zone (Local\n   by default), and the code a fresh sign-in now asks of an account with two-factor sign-in.",
    "console": [
     "settings:advanced.advanced-event-routing"
    ]
+  },
+  {
+   "id": "releases/0.2.1#rollback:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "rollback",
+   "heading": "Rollback",
+   "text": "An image-only rollback is the documented recovery path, and the updater performs it\nautomatically when an update fails readiness. Every field 0.2.1 stores is additive.\n\nThe N to N-1 rollback lane (`scripts/rollback_lane.py`) pins `v0.2.0`\n(`57eab67601ea04d8fe21932cca55c2799530f169`) with its forward contract. On the integrated\ncandidate tree, on 2026-12-17, both of its scenarios passed on a PostgreSQL 16 server:\n`pinned` (0.2.0 boots on 0.2.1's data, then 0.2.1 again) and `self-forward` (this build as the\nprevious release, with synthetic future data). What it proves:\n\n- 0.2.0 boots healthy on 0.2.1's data, serves the knowledge corpus, and tolerates and keeps\n  data it does not know.\n- It keeps preference keys it does not model, so the raised investigator guidance limit, the\n  `events_routing` choices and the daily event review's plan survive its settings writes.\n- A stored Test connection report, a daily event review report and its `hunt_run` job row read\n  back unchanged.\n- Its full save of a case drops the Event activity fields: `member_count` then reads the\n  retained list, and the origin and the routing record read \"not recorded\".",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#rollback:1",
+   "page": "releases/0.2.1.md",
+   "anchor": "rollback",
+   "heading": "Rollback",
+   "text": "From 0.2.0's code, and not planted by the lane: the `investigator_logs` block survives by the\nsame preference rule, and a case 0.2.0 saves loses its findings' evidence references. While\n0.2.0 runs, no daily event review runs and the Hunts and Health pages are absent. Turn the daily\nevent review off before a planned rollback so no run starts during it, and run **Test now** on\neach source after the return. The full list, with what 0.2.0 refuses after the runbook limits\ngrew and what it does with the Event activity cases, is in\nKnown limitations.\n\nThe image-level rehearsal on a Docker host stays maintainer action M5: on a bootstrapped\ndeployment, update to 0.2.1 from the Console, write data, use **Roll back** in the Console's\nupdate panel as the built-in Super admin after signing in again, check the readings above on\n0.2.0, then update to 0.2.1 again and check that it starts healthy.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#immutable-release-artifacts:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "immutable-release-artifacts",
+   "heading": "Immutable release artifacts",
+   "text": "The canonical repository is `ARYDESTROYER/Kavach-AgenticSOC`. After successful publication,\nconvenience tags are:\n\n```text\nghcr.io/arydestroyer/kavach-agenticsoc/backend:v0.2.1\nghcr.io/arydestroyer/kavach-agenticsoc/webui:v0.2.1\nghcr.io/arydestroyer/kavach-agenticsoc/updater:v0.2.1\n```\n\nConvenience tags are not authority. The signed plan carries only exact digests:\n\n```text\nghcr.io/arydestroyer/kavach-agenticsoc/backend@sha256:<digest>\nghcr.io/arydestroyer/kavach-agenticsoc/webui@sha256:<digest>\nghcr.io/arydestroyer/kavach-agenticsoc/updater@sha256:<digest>\n```\n\nThe public GitHub Release must expose exactly:\n\n```text\nupgrade-plan.json\nupgrade-plan.sigstore.json\n```\n\nCanonical asset URLs are:\n\n```text\nhttps://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases/download/v0.2.1/upgrade-plan.json\nhttps://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases/download/v0.2.1/upgrade-plan.sigstore.json\n```\n\nThe keyless verification predicate is exact:\n\n```text\ncertificate identity: https://github.com/ARYDESTROYER/Kavach-AgenticSOC/.github/workflows/release.yml@refs/tags/v0.2.1\nOIDC issuer:          https://token.actions.githubusercontent.com\n```",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#signed-plan-and-compatibility:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "signed-plan-and-compatibility",
+   "heading": "Signed plan and compatibility",
+   "text": "Plan schema remains **1**, updater protocol remains **1** and state schema remains **1**. The\nupdater's own version moves to 0.2.1, so the Console update from 0.2.0 replaces the installed\nsupervisor. The release record must bind:\n\n- product `agentic-soc`, version `0.2.1`, tag `v0.2.1`, channel `stable`, and the exact\n  40-character lowercase tag commit;\n- supported source versions `>=0.1.1,<0.3.0`, so the v0.1.1 baseline (through the bootstrap)\n  and a 0.2.0 install (through the Console) are admitted;\n- PostgreSQL-owned state only, a verified backup and migration strategy `none`;\n- rollout timeouts of 300 seconds for the backend, 180 for the Web UI and 30 seconds of\n  observation, the plan builder's defaults;\n- the exact frozen Compose SHA-256\n  `e3f7ecbb0f749cc9d88f4392c58c9a63ddbd064e80ecde9f21fe9de199086fd4`, unchanged since 0.2.0;\n- the three immutable component references and matching OCI labels.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#help-center-line-02:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "help-center-line-02",
+   "heading": "Help Center line 0.2",
+   "text": "The installed Help Center stays under `/docs/0.2/`; 0.2.1 updates the same documentation line,\nand the `/docs/0.1/` redirect pages stay.",
+   "console": []
   },
   {
    "id": "releases/0.2.1#exact-stable-build-identity:0",
@@ -11887,7 +12076,55 @@
    "page": "releases/0.2.1.md",
    "anchor": "immutable-annotated-tag-checklist",
    "heading": "Immutable annotated-tag checklist",
-   "text": "1. Merge the exact candidate through protected `Testing` after its fail-closed\n   `CI passed` aggregate succeeds.\n2. Verify the resulting Testing push aggregate, then promote the content to protected\n   `main` through a pull request without release-content drift.\n3. Verify the exact `main` push aggregate.\n4. Create the annotated tag once from that accepted main commit:\n\n   ```bash\n   git tag -a v0.2.1 -m \"Agentic SOC v0.2.1\"\n   git show --no-patch --format=fuller v0.2.1\n   git push origin refs/tags/v0.2.1\n   ```\n\n5. Require exact-tag CI and the signed-release workflow to pass completely. Do not use\n   `continue-on-error`, move the tag, or republish altered artifacts.\n6. Verify public assets, anonymous digest reads, keyless signatures, supervised update,\n   application health and browser controls before declaring the release installable.\n\nSee Agentic SOC 0.2, Agentic SOC 0.2.0,\nKnown limitations, Upgrade operations\nand Release channels.",
+   "text": "1. Merge the exact candidate through protected `Testing` after its fail-closed\n   `CI passed` aggregate succeeds.\n2. Verify the resulting Testing push aggregate, then promote the content to protected `main`\n   through a pull request without release-content drift (a tree replacement whose tree equals\n   the accepted Testing tree).\n3. Verify the exact `main` push aggregate, and repeat the browser matrix on a Stable build of\n   that commit.\n4. Check that the `[0.2.1]` CHANGELOG heading and the What's new notes carry the tag date. If\n   the tag slips past the intended tag date at the top of this page, re-date them through\n   `Testing` first, as described there.\n5. Create the annotated tag once from that accepted main commit:\n\n   ```bash\n   git tag -a v0.2.1 -m \"Agentic SOC v0.2.1\"\n   git show --no-patch --format=fuller v0.2.1\n   git push origin refs/tags/v0.2.1\n   ```\n\n6. Require exact-tag CI and the signed-release workflow to pass completely. Do not use\n   `continue-on-error`, move the tag, or republish altered artifacts.\n7. Verify public assets, anonymous digest reads, keyless signatures, canonical bootstrap, the\n   Console update from 0.2.0, supervisor receipt, application health and browser controls\n   before declaring the release installable.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#maintainer-actions:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "maintainer-actions",
+   "heading": "Maintainer actions",
+   "text": "M1 and M3 come before the tag, M4 is the promotion and the tag itself, and M5 needs the\npublished, signed release.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#maintainer-actions:1",
+   "page": "releases/0.2.1.md",
+   "anchor": "maintainer-actions",
+   "heading": "Maintainer actions",
+   "text": "- **M1** The default branch is `main` (since 2026-12-02); verify it before the tag.\n- **M2** Not required: the GHCR packages are Public since 0.2.0. If the release workflow's\n  anonymous-pull step pauses, follow Release channels.\n- **M3** Verify the `stable-release` and `github-pages` environment policies and the required\n  `CI passed` check on `main` and `Testing`.\n- **M4** Authorize the promotion and push the tag.\n- **M5** On a Docker host, after publication: the canonical bootstrap from v0.1.1 to v0.2.1 on\n  PostgreSQL Compose with the repository line set first; the Console update from a bootstrapped\n  0.2.0 to 0.2.1 (if 0.2.0's own bootstrap has not run, run it first with the `v0.2.0` tag),\n  including the supervisor's self-replacement; and the post-success **Roll back** to 0.2.0 with\n  the pass condition in Rollback. M5 also covers the release browser checks the\n  build sandbox cannot run (the release update area, the updater fault injection and the Web\n  image's own proxy).\n- **M6** On an iOS device: focusing the chat composer and the Hunts and Health inputs does not\n  zoom.\n- **M7** A dress rehearsal in a disposable repository is not required: the release and\n  documentation workflows, the bootstrap script and the updater code are unchanged since\n  v0.2.0 except the updater's version.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#operator-bootstrap-and-console-update:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "operator-bootstrap-and-console-update",
+   "heading": "Operator bootstrap and Console update",
+   "text": "A deployment that still runs v0.1.1 bootstraps once, in the checkout that runs it, as the\n0.2.0 release record describes, with the exact `v0.2.1` tag in\nplace of `v0.2.0`:\n\n```bash\ngit switch --detach v0.2.1\ntest \"$(shasum -a 256 deploy/docker-compose.agnostic.yml | awk '{print $1}')\" = \\\n  \"$(tr -d '[:space:]' < deploy/update-base-v1.sha256)\"\ntest \"$(git cat-file -t v0.2.1)\" = \"tag\"\ntest \"$(git describe --tags --exact-match)\" = \"v0.2.1\"\ntest \"$(git rev-parse HEAD)\" = \"$(git rev-parse 'v0.2.1^{}')\"\ntest -z \"$(git status --porcelain --untracked-files=all)\"\n./scripts/bootstrap-updater.sh\n```\n\nA deployment already bootstrapped on 0.2.0 needs no bootstrap: its release badge offers\n**Update v0.2.1** once the release is published, and the built-in Super admin starts it from\nthe Console after signing in again. The Console must then report `v0.2.1 · Stable`, and its\nrelease manifest and the healthy backend must agree on the exact commit.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#independent-artifact-verification:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "independent-artifact-verification",
+   "heading": "Independent artifact verification",
+   "text": "```bash\ngit ls-remote --tags \\\n  https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git \\\n  refs/tags/v0.2.1 'refs/tags/v0.2.1^{}'\n\ncosign verify-blob \\\n  --bundle upgrade-plan.sigstore.json \\\n  --certificate-identity \\\n  'https://github.com/ARYDESTROYER/Kavach-AgenticSOC/.github/workflows/release.yml@refs/tags/v0.2.1' \\\n  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \\\n  upgrade-plan.json\n```\n\nRepeat image verification and an anonymous pull for backend, Web and updater. Match every\nobserved digest and OCI label to the signed plan.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#verification-evidence:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "verification-evidence",
+   "heading": "Verification evidence",
+   "text": "Recorded so far; the frozen release preparation adds its own gates, and the evidence that\nonly the maintainer's steps can produce is listed as pending, never estimated.\n\n- **The rollback lane** on the integrated candidate tree: both scenarios passed against\n  `v0.2.0` on a PostgreSQL 16 server (see Rollback).\n- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  byte-identical to Round 19's merge into `Testing`, `92ace0fe`.\n- **Pending:** the frozen preparation's pull request CI and its gates, the browser matrix on a\n  Stable-stamped build of the prepared head and of the promoted `main` commit, the `main` push\n  run, tag CI, the signed-release and Documentation runs, and M5.",
+   "console": []
+  },
+  {
+   "id": "releases/0.2.1#known-limitations:0",
+   "page": "releases/0.2.1.md",
+   "anchor": "known-limitations",
+   "heading": "Known limitations",
+   "text": "The full list is Known limitations, under Version 0.2.1. Among them:\n\n- Reading all log sources and the daily event review are opt-in; the comparison does not run\n  in Demo Mode or under row-level data scope.\n- The per-source read limit, Health's figures and the Promote lock are held in each backend\n  process; one backend replica only.\n- The daily event review samples and reads only records declared as events, on Elasticsearch\n  and push sources; \"no leads\" is never \"no threat\".\n- In places chat and the Logs page name records differently (the Logs page says events under\n  its Level and Source splits, chat says records).\n- Three Help Center diagrams load their renderer from a public script host.\n- A rollback to 0.2.0 drops the Event activity fields and evidence references of the cases it\n  saves (see Rollback).\n\nSee Agentic SOC 0.2, Agentic SOC 0.2.0,\nUpgrade operations, Release channels and\nWhat's new.",
    "console": []
   },
   {
@@ -12275,6 +12512,22 @@
    "console": []
   },
   {
+   "id": "releases/known-limitations#rolling-back-to-020:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020",
+   "heading": "Rolling back to 0.2.0",
+   "text": "The N to N-1 rollback lane (`scripts/rollback_lane.py`) boots 0.2.0, the release pinned in\n`scripts/rollback_previous_release.json` with its forward contract, on PostgreSQL data this\nrelease wrote, then this release again. On the integrated 0.2.1 tree, on 2026-12-17, both of\nits scenarios passed on a PostgreSQL 16 server. What it proves after an image-only rollback to\n0.2.0 and the return:\n\n- **0.2.0 boots healthy on this release's data** and serves the knowledge corpus; it keeps\n  data it does not know (a job of an unknown kind, unknown preference keys, a newer corpus).\n- **Kept through 0.2.0's own saves:** the auto-close review grade's marker, recorded risk\n  inputs, ledger rates, the second-factor lockout counter, the What's new marker, the raised\n  investigator guidance limit (so a long Published runbook still guides the investigator),\n  the `events_routing` choices, a stored Test connection report, a daily event review report\n  with its `hunt_run` job row, and the review's plan (`hunting`), because 0.2.0 keeps\n  preference keys it does not model.\n- **Dropped by 0.2.0's full save of a case:** the Event activity fields (`member_count` reads\n  the retained list, 5 rather than 1,250 in the lane; the origin and the routing record read\n  \"not recorded\").",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#rolling-back-to-020:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "rolling-back-to-020",
+   "heading": "Rolling back to 0.2.0",
+   "text": "Two more follow from 0.2.0's code and are not planted by the lane: the `investigator_logs`\nblock survives by the same preference rule, and a case 0.2.0 saves loses its findings'\n`event_refs`, `read_refs` and `queries`, because 0.2.0's evidence model does not define them.\nWhile 0.2.0 runs, no daily event review runs, the Hunts and Health pages are absent,\ninvestigations read with 0.2.0's own access, without the audit row written before each read\nor the shared read limit, and the `hunts`, `source_tests` and `runbook_trials` namespaces are left as they are.\nThe rollbacks after the runbook limits grew and after Round 19 are described above.\n\n**Required change:** none; 0.2.0 cannot be changed. Turn the daily event review off before a\nplanned rollback so no run starts during it, and run **Test now** on each source after the\nreturn. The image-level rollback rehearsal on a Docker host stays a maintainer action (M5).",
+   "console": []
+  },
+  {
    "id": "releases/known-limitations#runbook-trials-measure-the-ai-investigation-not-people:0",
    "page": "releases/known-limitations.md",
    "anchor": "runbook-trials-measure-the-ai-investigation-not-people",
@@ -12453,11 +12706,11 @@
    "console": []
   },
   {
-   "id": "releases/known-limitations#demo-cases-investigated-live-cite-no-events:0",
+   "id": "releases/known-limitations#demo-cases-investigated-live-cite-events-resolved-in-021:0",
    "page": "releases/known-limitations.md",
-   "anchor": "demo-cases-investigated-live-cite-no-events",
-   "heading": "Demo cases investigated live cite no events",
-   "text": "Every finding of a seeded Demo case cites its first three member events, so the Summary's\n**Key findings** show their event chips. A case Demo Mode investigates live, with its mock\nmodel, records findings without event ids, so its findings show no chip.\n\n**Required change:** none.",
+   "anchor": "demo-cases-investigated-live-cite-events-resolved-in-021",
+   "heading": "Demo cases investigated live cite events (resolved in 0.2.1)",
+   "text": "Every finding of a seeded Demo case cites its first three member events. Since Round 20 Demo\nMode investigates with access to all log sources (`investigator_logs.mode` `v2` in its\nsandbox), and its mock model cites the case's first member event and, where its read found\nthem, the read and an event on a host the case's own events do not name. A case Demo Mode\ninvestigates live, a Reinvestigate included, records findings with event ids, so the\nSummary's **Key findings** show their event chips.",
    "console": []
   },
   {
@@ -12713,7 +12966,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "a-rows-role-comes-from-its-feeds-index-pattern",
    "heading": "A row's role comes from its feed's index pattern",
-   "text": "`@role`, `@feed` and a row's role come from the feed patterns matched against the concrete\nindex name, read within the last 60 seconds. Data stream backing indices (`.ds-...`) and\naliased alert indices do not match a pattern written for the stream or the alias, and a\nfeed's own query is not applied to the role, so those events read as events.\n\n**Required change:** write feed patterns that match the concrete index names.",
+   "text": "`@role`, `@feed` and a row's role come from the feed patterns matched against the concrete\nindex name, read within the last 60 seconds. Since Round 20, the read paths (Logs,\nchat, investigations, the event reads and the record kind) also match a data stream's backing\nindex (`.ds--...`) by its stream's name, so a feed pattern written for the stream\ngives its records the feed's role; the poll path, and so ingestion and event routing, still\nmatch the concrete index name. Aliased alert indices do not match a pattern written for the\nalias, and a feed's own query is not applied to the role, so those records read by the pattern\nthey match.\n\n**Required change:** write feed patterns that match the concrete index names or the stream.",
    "console": []
   },
   {
@@ -12721,7 +12974,7 @@
    "page": "releases/known-limitations.md",
    "anchor": "some-event-rows-still-show-a-module-as-their-rule",
    "heading": "Some event rows still show a module as their rule",
-   "text": "A case event read from the log store (case Evidence, `GET /api/logs/event`) carries no\n`rule_kind`, so it shows its rule field even where that is the default `event.module`;\nLogs and the source's rows mark the module. A row's rule link scopes the rule sheet to that\nrow's source. A severity link from an earlier version is rewritten as a quoted level\n(`@level:\"high\"`).\n\n**Required change:** none.",
+   "text": "A case event read from the log store (case Evidence, `GET /api/logs/event`) carries no\n`rule_kind`, so it shows its rule field even where that is the default `event.module`;\nLogs and the source's rows mark the module. Since Round 20 these rows and `/api/logs` rows\ncarry an additive `rule_name`, and chat names the detection rule rather than the module, but\nthe rows' `rule` is unchanged. An unfiltered rule breakdown in chat (for example **Top\ndetection rules** over records, with no kind filter) on a source whose rule field is the\ndefault `event.module` still groups by the module; the rule name is used only when the question\nfilters to alerts. A row's rule link scopes the rule sheet to that row's source. A severity\nlink from an earlier version is rewritten as a quoted level (`@level:\"high\"`).\n\n**Required change:** none; ask for alerts by name to group by rule name.",
    "console": []
   },
   {
@@ -12733,11 +12986,11 @@
    "console": []
   },
   {
-   "id": "releases/known-limitations#chat-and-the-investigator-do-not-use-the-query-language-yet:0",
+   "id": "releases/known-limitations#chat-and-the-investigator-use-the-query-language-only-in-part:0",
    "page": "releases/known-limitations.md",
-   "anchor": "chat-and-the-investigator-do-not-use-the-query-language-yet",
-   "heading": "Chat and the investigator do not use the query language yet",
-   "text": "The Logs query language (`connectors/filter_grammar.py`) serves Logs only. Chat's log\nlookups and the investigator keep their own fixed filters until the hunting and\ninvestigator plans adopt the grammar (ROADMAP section L).\n\n**Required change:** none.",
+   "anchor": "chat-and-the-investigator-use-the-query-language-only-in-part",
+   "heading": "Chat and the investigator use the query language only in part",
+   "text": "The Logs query language (`connectors/filter_grammar.py`) serves Logs, and since Round 20 the\nmodel may write conditions in it, restricted to a fixed field list (`FieldPolicy.MODEL`):\n`hunt_analyze` applies them across sources, and `search_logs` and `log_stats` take a `where`\ncondition for one Elasticsearch source. Otherwise chat's log lookups and the investigator keep\ntheir own fixed filters.\n\n**Required change:** none.",
    "console": []
   },
   {
@@ -12818,6 +13071,184 @@
    "anchor": "small-interface-limits-from-the-sweep",
    "heading": "Small interface limits from the sweep",
    "text": "The Overview phone strip hides its fifth and sixth figures below 640px and does not remember\n**Show all figures**. Knowledge labels cover the 200 most recently updated closed cases;\nolder or reopened ones read \"Resolved case\". Of Review, Inbox and Approvals, only Approvals\nhas a navigation rail count; Review and Inbox keep theirs in Case Manager and on the bell.\nIn the first frames of a 500-row Audit page, a keyboard move to a row not drawn yet (End)\nmoves the tab stop without moving focus, and a **Load more** page appears all at once.\nCompact table density changes the row padding only. The Baseline, Campaigns and Auto-tuning\npolicy forms keep their own layout. A first visit in a new browser with Demo Mode on can\nshift the header once.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "reading-all-log-sources-is-opt-in-and-its-time-default-is-an-estimate",
+   "heading": "Reading all log sources is opt-in, and its time default is an estimate",
+   "text": "Investigations keep the original access (`investigator_logs.mode` `v1`) unless an admin turns\non **Read all log sources during investigations**. The time default of reading all sources (300\nseconds) is an estimate, because model latency cannot be measured offline; the token default\n(120,000) is measured on a worst-case offline planner (about 88,000 tokens). The\noffline evaluation uses scripted planners: the injection rows it plants never reach a planner,\nbecause the rows the investigator is shown carry no message text, so the lane's forced pass\ncovers that category instead. Replay runs stay on the original access.\n\n**Required change:** none; compare with your analysts' classifications before switching.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-investigator-log-access-comparison-has-bounds:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-investigator-log-access-comparison-has-bounds",
+   "heading": "The investigator log access comparison has bounds",
+   "text": "The comparison does not run in Demo Mode or under row-level data scope, its reading is recorded\nand never acts on its own, and the default stays the original access whatever it reads. Its\nInbox notices do not open Settings: the Inbox follows case and job links only.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-per-source-read-limit-is-counted-in-each-backend-process:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-per-source-read-limit-is-counted-in-each-backend-process",
+   "heading": "The per-source read limit is counted in each backend process",
+   "text": "`caps.max_log_reads_per_minute_per_source` is counted in each backend process, so two replicas\neach allow the full rate (one daily event review runs at a time everywhere). People's own reads\n(the Logs page, View event) are not metered by it and keep their coalesced audit rows.\n\n**Required change:** none; 0.2 supports one backend replica.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#what-the-ai-investigation-tab-reads-is-bounded:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "what-the-ai-investigation-tab-reads-is-bounded",
+   "heading": "What the AI investigation tab reads is bounded",
+   "text": "- A later investigation of the same case can see events indexed late inside the same window.\n- A run recorded before 0.2.1 lists its event lookups with the count it recorded, as a lower\n  bound (\"at least 7 records\"), because the old audit row did not say whether the count was\n  exact; its window is the original access's \"last 24 hours\", not two instants.\n- A search's kind counts are counted in the events it returned, not over its whole total; when\n  the two differ the row says \"returned\" (\"5 events returned\").\n- The investigator's fail-safe acts only on citations it cannot verify: a verdict that cites\n  nothing is not sent to a person by it.\n- A read filtered to event logs or to undeclared records offers no **Open in Logs** (on the AI\n  investigation tab or in a chat answer), because `@role:events` in the Logs query language also\n  matches undeclared records; **Copy query** gives the read instead. A read filtered to alerts\n  opens with the alerts role, except one that read a push source's in-memory events (Logs reads\n  those records' role from the source's role as it is set now) and, on the AI investigation tab,\n  one recorded without a stored query: those keep **Copy query** or **Query** too.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#chat-and-the-logs-page-name-records-differently-in-places:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "chat-and-the-logs-page-name-records-differently-in-places",
+   "heading": "Chat and the Logs page name records differently in places",
+   "text": "Records from a feed that declares no role are never called alerts or events, but the words\ndiffer in a few places:",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#chat-and-the-logs-page-name-records-differently-in-places:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "chat-and-the-logs-page-name-records-differently-in-places",
+   "heading": "Chat and the Logs page name records differently in places",
+   "text": "- In the Logs query language `@role:events` matches undeclared records as events; the **Kind**\n  column and the chart's **Kind** split tell them apart. Under the **Level** and **Source**\n  splits the Logs page calls every matching record an event (the status count, the\n  explanations, the field sidebar and the entity band), where chat says records.\n- Only `search_logs`, `investigate_entity` and a `log_stats` count filtered or grouped by kind\n  learn the kinds they counted. An unfiltered, ungrouped `log_stats` count (log volume, top\n  hosts, severity) and any comparison of periods without a kind filter always say \"records\",\n  even on a source whose feeds hold one kind; asking for alerts or event logs by name, or for a\n  count by kind, names them.\n- An entity profile's **Records by kind** can count fewer records than its **Records** figure (a\n  source that counted none by kind); its caption then says so (\"Counted in 16 of the 36\n  records\").\n- Chat's compatibility mode (the single-query path kept byte-identical) does not count by kind,\n  and its matching table is titled \"Matching events\" whatever the kinds.\n- The Kind column shows only in tables the log lookups build; answers saved before 0.2.1 show\n  none. **Rows shown** counts the rows a table holds (its newest records), not every record the\n  search found; the caption and Records by kind give the totals.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#chat-and-the-logs-page-name-records-differently-in-places:2",
+   "page": "releases/known-limitations.md",
+   "anchor": "chat-and-the-logs-page-name-records-differently-in-places",
+   "heading": "Chat and the Logs page name records differently in places",
+   "text": "**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#in-the-demo-show-alerts-from-a-named-source-lists-cases:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "in-the-demo-show-alerts-from-a-named-source-lists-cases",
+   "heading": "In the Demo, \"Show alerts from\" a named source lists cases",
+   "text": "The Demo's chat planner cannot map a source's name to a source filter, so \"Show alerts from\nSplunk\" answers with the newest cases, as before, not with that source's alerts. A real\ndeployment's assistant chooses its own lookups.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "in-the-demo-a-hunt-promptbooks-later-steps-run-the-hunt-again",
+   "heading": "In the Demo, a hunt promptbook's later steps run the hunt again",
+   "text": "The Demo's chat planner reads earlier answers only through the conversation's digest, so a\nhunt promptbook's follow-up step (a question about what the hunt found) and its report step\nrun the earlier hunt again over that hunt's window before following its top candidate in the\nlogs or writing the report; the run log shows a second hunt lookup. A real deployment's\nassistant chooses its own lookups.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-daily-event-review-samples-and-reads-only-declared-event-logs:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-daily-event-review-samples-and-reads-only-declared-event-logs",
+   "heading": "The daily event review samples, and reads only declared event logs",
+   "text": "The review samples and counts; it does not see every event, and \"no leads\" is never \"no\nthreat\". Lead precision is measured from graded leads, never assumed. It reads only records\nwhose feed declares the **Events** role, on Elasticsearch sources and push sources: a source\nwhose feeds declare no role is not reviewed until an Events feed is declared (chat hunts read\nsuch records and label them undeclared), and OpenSearch and Wazuh sources are not read in this\nversion. A push source keeps only its newest 500 events, so it cannot be reviewed after that.\n\n**Required change:** forward event logs to Elasticsearch and add it as a pull source (see\nSend event logs to a searchable store).",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-reviews-window-and-its-first-day:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-reviews-window-and-its-first-day",
+   "heading": "The review's window and its first day",
+   "text": "Data indexed after the fire time for the reviewed day is not reviewed: the window ends at local\nmidnight, and the default fire time leaves six hours of slack. Turning the review on never\nreviews earlier days: the first scheduled review is the next fire time, and **Run once now**\ncovers the last 24 hours. A history read that times out or loses a shard makes its candidates\n\"not seen in the part of the history read\", never leads, so a slow cluster can hide a\nfirst-seen or rare finding for that day (the report says which reads were cut).\n`hunt-auth-spray` needs at least 3 accounts and 10 failures from one source in the window, so a\nslower spray is missed by that hunt. Before the first run the expected reads assume every\nindicator group (addresses; users and hosts; domains, hashes and URLs); a run reads only the\ngroups it has values for. A case's indicators are its entity only, and the library rotation\ncounts the top technique of last week's cases.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-reviews-sampling-is-proven-on-the-in-memory-client:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-reviews-sampling-is-proven-on-the-in-memory-client",
+   "heading": "The review's sampling is proven on the in-memory client",
+   "text": "`top_hits` under `composite` with a random score is verified on the in-memory test client and\nby the read-only operator probe `scripts/probe_hunt_sampling.py`, not in CI against a real\ncluster; the random score can repeat across shards at equal `_seq_no`, a mild correlation the\nreport states. A sequence's ES|QL counts first and then events per key; Agentic SOC checks the\norder and the time bound in code, and the ES|QL says so in a comment. Only 9 of the 18 hunt use\ncases are in the evaluation gate (Tested); the other 9 are drafts. The investigator scenarios'\nrule-grouped clusters carry a host as their entity, an evaluation detail.\n\n**Required change:** run the probe against your own cluster once.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#lead-triage-is-narrow:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "lead-triage-is-narrow",
+   "heading": "Lead triage is narrow",
+   "text": "Lead triage by the investigator is off by default. It re-reads a lead's events on one source,\nthe one holding most of them (the investigator's own reads can reach the others), tells the\ninvestigator about the whole re-read (up to 50 events) and shows it the earliest five as sample\nrows, as every case cluster is sampled. It writes notes and finds no leads, so it adds no\nper-method precision row. The Demo shows no AI note: its seven reports run the code methods\nonly, at no cost.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#working-with-leads-and-the-schedule:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "working-with-leads-and-the-schedule",
+   "heading": "Working with leads and the schedule",
+   "text": "- A lead's events are read when you ask (**Show the event**), not when the card opens, because\n  each read is an audited read of your SIEM.\n- **Mark benign** stores one suppression per method family, so hiding a lead found by two\n  families makes two suppressions (the dialog does it in one step).\n- The schedule's time is a 24-hour text field (`HH:MM`), not a time picker, and **Run now**\n  checks no source test: the source's own read decides.\n- Deleting reports is an API call (`DELETE /api/hunts/reports`, a fresh sign-in and the phrase\n  `DELETE HUNT REPORTS`); the Hunts page has no button for it. A cases or sources reset also\n  deletes them. Documents of reports that leave the 90-day list are removed by later runs, at\n  most 40 runs' documents a run, the rest waiting in a list of at most 200.\n- `where` on `search_logs` and `log_stats` reads one Elasticsearch source; across several\n  sources or on a push source it is refused with a sentence (`hunt_analyze` applies conditions\n  across sources).\n- Promote and Investigate of one lead run one at a time through a lock held in the backend\n  process, like the case locks. When Promote keeps the owner of an open case, the toast names the\n  owner by user name, and the audit row alone does not say the owner was kept (the case's history\n  and the response do).\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-zone-change-warning-reads-the-audit-log:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-zone-change-warning-reads-the-audit-log",
+   "heading": "The zone change warning reads the audit log",
+   "text": "On the Schedule tab, after a change of time zone while the review is on (on the Hunts page, or\nof the SLA policy's zone in Settings when the review has no zone of its own, which writes the\nsame `hunt.schedule_changed` row), the warning about the unreviewed hours comes from the\nchange's audit record. A viewer without `audit:view` sees no warning, and each read is recorded\nas a view of the audit log, at most once per plan change or zone in a browser session.\n\n**Required change:** none; a server-side field would remove both.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-plan-preview-in-demo-mode-previews-the-deployments-plan:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-plan-preview-in-demo-mode-previews-the-deployments-plan",
+   "heading": "The plan preview in Demo Mode previews the deployment's plan",
+   "text": "`POST /api/hunts/plan/preview` while Demo Mode is on checks the plan against the deployment's\nown sources, so a Demo source id is refused with `422 hunt_schedule_invalid`, and it shows the\ndeployment's sources' stored test readiness (their names need `sources:read`). It reads no\nsource and changes nothing, and the Console never calls it in Demo Mode; only a direct API call\nreaches it.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-demos-daily-event-review-is-a-fixed-week:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-demos-daily-event-review-is-a-fixed-week",
+   "heading": "The Demo's daily event review is a fixed week",
+   "text": "The Demo's seven reports review the seven days before the Demo started (in UTC), and the\nMetrics month is seeded: 30 graded sample leads, 9 of them counted before the seven reports so\nprecision shows. Grades and promotions are refused in Demo Mode, and the Hunts page shows one\nDemo notice (the Metrics tab says \"Demo figures\"). A Demo started before 06:00 UTC shows its\nnewest report as run just before it started, that morning as already succeeded, and the next\nrun as tomorrow at 06:00. Turning Demo Mode on computes the reports in the background for about\n8 to 13 seconds, during which the Console can pause for up to about a second.\n\n**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-chat-page-has-a-few-bounds:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-chat-page-has-a-few-bounds",
+   "heading": "The chat page has a few bounds",
+   "text": "- Offline detection follows the browser's own signal, which can be wrong both ways (a local Demo\n  with the network off still answers; a captive network reads as online).\n- A stored **Comfortable** conversation width now caps charts and tables at 48rem (it was\n  64rem); text never followed the width.\n- The assistant mark is a generic sparkle; an organisation's logo is not used in answers.\n- The step inspector sits beside the conversation only when 640 px of conversation stay\n  uncovered (with the history rail docked, from a window of about 1,530 px with the navigation\n  collapsed or 1,710 px with it open); otherwise it is modal.\n- A hunt outcome has no block of its own: it shows as a callout at the top of the answer, with\n  the findings and a note naming the data gaps.\n- An event table with many columns is wider than the 48rem column: its last text column wraps\n  first, then the table scrolls inside its panel.\n- An answer's first paragraph is set larger as its lead while it stays within 280 characters, so\n  one that grows past that while it is written switches once to the body size.\n- On a phone, a case list's loading placeholder can be shorter than the list it becomes, so the\n  answer below moves down once when the list arrives.\n- After an Ask AI question fails, the docked start that appears has no \"Answers can be wrong\"\n  line, so the message box does not move; a new chat brings the line back.\n- The chat's accessibility check does not cover the brief frame drawn before the conversation\n  list loads.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#the-chat-page-has-a-few-bounds:1",
+   "page": "releases/known-limitations.md",
+   "anchor": "the-chat-page-has-a-few-bounds",
+   "heading": "The chat page has a few bounds",
+   "text": "**Required change:** none.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#health-figures-belong-to-one-backend-process:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "health-figures-belong-to-one-backend-process",
+   "heading": "Health figures belong to one backend process",
+   "text": "Health's trends and its model call, request, notification, live update, cache and audit write\ncounts belong to the backend process that answers and start empty after a restart; with more\nthan one backend process the page says so but does not combine them. A **Noticed** time is when\nthis process first saw a condition, so after a restart it is the restart.\n\n**Required change:** none; 0.2 supports one backend replica.",
+   "console": []
+  },
+  {
+   "id": "releases/known-limitations#some-health-readings-are-approximate:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "some-health-readings-are-approximate",
+   "heading": "Some Health readings are approximate",
+   "text": "PostgreSQL store sizes are the planner's estimates, and Elasticsearch store sizes in bytes are\nnot measured. Memory limits and processor quotas are read from Linux cgroups; elsewhere they read\n**Not measured**. Model call and request latencies are approximate (the upper bound of a\nhistogram bin). Health thresholds are fixed in this release, and chat does not read the Health\nfigures yet. The top bar's status pill covers the state store and the knowledge corpus only;\n**Settings → Organization → Health** checks everything. The strip's tiles explain their state\nword on mouse hover only; keyboard and screen reader users get the same explanation from each\ngroup's state word.\n\n**Required change:** none.",
+   "console": [
+    "settings:health"
+   ]
+  },
+  {
+   "id": "releases/known-limitations#three-help-center-diagrams-load-their-renderer-from-a-public-script-host:0",
+   "page": "releases/known-limitations.md",
+   "anchor": "three-help-center-diagrams-load-their-renderer-from-a-public-script-host",
+   "heading": "Three Help Center diagrams load their renderer from a public script host",
+   "text": "The Help Center's home page, the release channels page and the ingestion architecture page draw\na diagram with Mermaid, which the documentation theme loads from a public script host\n(`unpkg.com`). An offline or air-gapped install shows each diagram's source instead of the\ndrawing, and an online one asks that host for the script. The Help Center's fonts are\nself-hosted since 0.2.1.\n\n**Required change:** none for this release; bundling the renderer would add about 3 MB to the\nHelp Center.",
    "console": []
   },
   {

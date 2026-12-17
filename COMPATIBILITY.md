@@ -34,6 +34,16 @@ SQL-backed stores, so every caller (pipeline/chat/standup/poller/routes) is
 backend-agnostic. **Audit is append-only in every backend** — the repository
 interface exposes no update/delete on a recorded action (non-negotiable #2).
 
+**Elasticsearch state mappings.** Bootstrap creates the `tlsoc-agent-*` templates and indices
+that are missing and never remaps or reindexes them, with one additive mapping extension per
+contract: the audit mapping (since Round 14), the config index (since Round 15, and since 0.2.1
+every missing property of the config mapping, among them the eight never-indexed
+`hunt_*_json` fields of the daily event review's `hunts` namespace) and the cases index (since
+0.2.0 `risk_breakdown.inputs` and `awaiting_reason`, and since 0.2.1 `member_count` and the
+evidence references `evidence.event_refs`, `evidence.read_refs` and `evidence.queries`, the last
+stored and never indexed). A property that already exists is never changed. PostgreSQL and
+SQLite keep these values in the existing JSON documents, so 0.2.1 needs no SQL migration.
+
 ---
 
 ## B. Log sources (what the agent reads security events FROM)
@@ -67,6 +77,16 @@ hint, never an import-time crash.
 > server answered, but this backend reads Elasticsearch only." Before 0.2.1 this read as a
 > key or network failure. A read path for them is on the roadmap. Connect a Wazuh
 > deployment to its indexer, not its dashboard.
+
+> **What else reads your sources (0.2.1).** Chat, an investigation that reads all log sources
+> (opt-in), the daily event review (off by default) and its hunts read through the same
+> read-only connectors, each read audited before it is sent and all of them sharing one read
+> limit per source (`caps.max_log_reads_per_minute_per_source`, 120 a minute per backend
+> process). The daily event review and chat's hunts read Elasticsearch sources and push
+> sources only (a push source over the newest 500 events it holds); OpenSearch and Wazuh
+> sources are not read. Every record carries its kind from its feed's declared role (alert,
+> event or undeclared), and on read paths a data stream's backing index is matched to its
+> feed by the stream's name.
 
 > `SourceType` also enumerates Splunk, Microsoft Sentinel, QRadar, Chronicle,
 > CrowdStrike, SentinelOne, and Defender as **planned** pull/stream connectors.

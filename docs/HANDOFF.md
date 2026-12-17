@@ -6,9 +6,55 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-13
-- **Round 19 (newest, 2026-12):** a UI foundations package and five packages on
-  `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`), each reviewed twice
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-17
+- **Round 20 (newest, 2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
+  19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
+  built in parts, reviewed and fixed, then merged with a chat integration agent and an
+  integration review of the merged tree from six lenses (48 findings, 42 confirmed, fixed in
+  three tracks with their own verifiers), folding into the same untagged **0.2.1** Testing
+  candidate (no version change). **LOGS**, investigator log access:
+  `investigator_logs.mode`, `v1` (the original access) by default and `v2` opt-in
+  (`backend/app/agents/investigator_logs.py`), gives the investigator chat's log tools across
+  every browsable source with an opening read by code, the case window and its widening, a read
+  cap (`caps.max_log_reads_per_investigation`, 12) and grounded citations (evidence
+  `event_refs`, `read_refs`, `queries`); the AI investigation tab lists **What the
+  investigator read** (`GET /api/cases/{case_id}/investigation-reads`,
+  `api/routes_investigator_logs.py`), and **Compare with your analysts' classifications** runs
+  v2 beside v1 on the runbook trial machinery (`/api/investigator-logs/comparison`). Every agent
+  log read writes its `ES_QUERY` audit row before it is sent (`engine/read_audit.py`) and shares
+  one read limit per source and process (`engine/source_read_limiter.py`); every row chat and
+  the investigator see carries its record kind, alert, event or undeclared
+  (`engine/record_kind.py`, `webui/src/lib/record-kind.ts`). **HUNT**, threat hunting and the
+  daily event review: the chat tools `hunt_analyze`, `run_hunt`, `hunt_library` and
+  `hunt_reports` with a hunt outcome checked by code (`agents/chat_hunt.py`,
+  `agents/chat_tools/hunt.py`), six built-in hunts and 18 use cases
+  (`backend/app/hunts/`), an evaluation corpus with the Hunt evaluation gate lane
+  (`engine/hunt_eval/`), and the **daily event review** at 06:00, off by default, owned by the
+  person who turns it on (`engine/hunt_schedule.py`, `engine/hunt_run.py`, the `hunt_run` job
+  kind, the KV namespace `hunts`, 21 routes in `api/routes_hunts.py`, `hunts:read`, `hunts:run`
+  and `hunts:manage`), with leads, Promote, Investigate and Mark benign, lead triage off by
+  default, and the **Hunts** page under Workspace (`webui/src/soc/hunts/**`). **CHATUI**: the
+  chat page rebuilt as one centred column with one process line per answer
+  (`webui/src/soc/chat/**`). **HEALTH**: **Settings → Organization → Health**
+  (`settings:read`; `GET /api/health/runtime` and `/api/health/runtime/support` in
+  `api/routes_health.py`, 45 checks in `engine/runtime_health.py` and
+  `engine/health_assess.py`, `webui/src/soc/health/**`). **REL**: the rollback lane boots the
+  published v0.2.0 against this release's data and back (`scripts/rollback_lane.py`), the
+  screenshot pipeline (`scripts/screenshots/`), the setup wizard's one primary action and
+  these records. Read `docs/research/2026-12-round20/hunt/SPEC.md` with its `HANDOFF-part2.md`,
+  `HANDOFF-part3.md`, `STEP-3A.md`, `STEP-3B.md`, `MEASURE.md` and `HANDOFF-REL.md`, the
+  matching files of `logs/`, `chatui/`, `health/` and `rel/`, and the Help Center pages
+  `analyst/threat-hunting.md`, `analyst/daily-event-review.md`, `analyst/hunt-use-cases.md`,
+  `intelligence/hunt-library.md`, `development/hunt-evaluation.md`,
+  `sources/event-logs-by-push.md`, the investigator's reads in `analyst/investigation.md` and
+  Health in `operations/health-backup.md`. See [Agentic SOC 0.2.1](releases/0.2.1.md), the
+  changelog's upgrade notes (investigator log access stays `v1`; the daily event review stays
+  off; storage: the `hunts` namespace, the cases evidence fields and the config mapping's
+  `hunt_*_json` fields) and the Round 20 bullet in `AGENTS.md`. TODO-GATES: the Round 20
+  closing gate figures (backend and Console test counts, the entry chunk against its budget).
+- **Round 19 (2026-12):** a UI foundations package and five packages on
+  `claude/round19` (from `b35d7587`, Round 18's merge into `Testing`; merged into `Testing` as
+  `92ace0fe`, PR #158), each reviewed twice
   and fixed (UIF built first in one part, the five packages each in two parts), then merged
   with two integration agents fixing the seams, folding into the same untagged **0.2.1**
   Testing candidate (no version change); an integration review of the merged tree (42
@@ -46,7 +92,7 @@
   (`api/routes_nav.py`) and a sweep measured by
   `docs/research/2026-12-round19/ui/measure-smoothness.mjs`. The plan for investigator log
   access and a daily event review is `docs/research/2026-12-round19/hunting/PLAN.md` (ROADMAP
-  section L); nothing of it ships yet. See [Agentic SOC 0.2.1](releases/0.2.1.md), the
+  section L); Round 20 built it. See [Agentic SOC 0.2.1](releases/0.2.1.md), the
   changelog's upgrade notes (a source key goes only to its own address; event routing on a
   signal; Audit times follow the Appearance time zone; storage: the `source_tests` namespace
   and the `member_count` mapping) and the Round 19 bullet in `AGENTS.md`. At the Round 19
@@ -271,10 +317,10 @@
   runtime acceptance gate passes. See
   `docs/releases/channels.md`. Repository administrators remain responsible for enforcing
   the documented branch and environment protections.
-- **Current CI contract:** every candidate exposes twenty independent quality lanes
+- **Current CI contract:** every candidate exposes twenty-one independent quality lanes
   plus the fail-closed **CI passed** aggregate. In addition to the complete backend,
   Console, contract, design, package, and documentation checks, CI runs the verdict
-  stability gate in its own lane, boots the supported
+  stability gate and the Hunt evaluation gate (Round 20) in their own lanes, boots the supported
   PostgreSQL+pgvector/Redis state path, boots the previous release on the candidate's
   PostgreSQL data (the N to N-1 rollback lane), runs fail-closed workflow/ShellCheck and fatal
   Python static checks separately from deploy/updater contracts, and builds the
@@ -606,14 +652,21 @@ manual MkDocs install.
 ```
 backend/app/
   config.py        Secrets (env-only) + Preferences (UI-editable). EVERY new setting lands here.
+                   Round 20: `investigator_logs`, the two log read caps and `hunting` (the
+                   daily event review's plan, whose sources `repair_hunting_sources`
+                   repairs on load and on every save in `state._apply_prefs_locked`)
   constants.py     enums (CaseStatus/Disposition, Verdict, UserRole, IndexRole incl. ignore, ...)
   models.py        Pydantic contracts (Case, User(+profile/MFA/SSO), Session, SavedView,
                    MemoryEntry with approved/pending review state, ...)
+  models_hunts.py  Round 20: the hunt outcome and the daily event review's report, lead,
+                   schedule, plan, metrics and library models (`HuntPromoted` carries
+                   `assignee` and `assignee_kept`, whether Promote kept an open case's owner)
+  models_health.py Round 20: the Health page's reading and the support summary
   api/routes.py    THE base FastAPI router (incl. /sources, /auth+/users, /sessions,
                    /account/me, /demo/*, /proposals, /settings/schema, `/chat`, and
                    per-user `/chat/conversations` list/detail/rename/delete).
                    api/deps.py =
-                   auth/RBAC gates (+ custom-role union). **53 feature routers total**,
+                   auth/RBAC gates (+ custom-role union). **56 feature routers total**,
                    ALL auto-discovered at boot
                    (`main.py::discover_feature_routers()` walks `app.api.routes_*`, needs
                    only a top-level `router: APIRouter` — no manual registration):
@@ -675,7 +728,11 @@ backend/app/
                    routes_logs_explore (the Logs explorer's seven routes),
                    routes_source_test (Test connection, the stored report and the parse
                    preview), routes_source_insights (a source page's figures) and
-                   routes_nav (the Approvals navigation count).
+                   routes_nav (the Approvals navigation count); Round 20 added
+                   routes_investigator_logs (a case's investigation reads and the log
+                   access comparison), routes_hunts (the daily event review's 21 routes
+                   under /api/hunts) and routes_health (the Health page's runtime reading
+                   and support summary).
                    Direct reset mutation also returns 410;
                    canonical tiered reset is a Job.
   auth/            passwords (PBKDF2) · tokens (stdlib HS256 JWT, sid/tv claims) · service ·
@@ -703,8 +760,16 @@ backend/app/
                    image and thumbnail documents, usage total) · auto_close_review (the
                    strict-CAS review ledger: a ring of 2,000 picks and 90 days of counts) +
                    Round 19: source_tests (each source's last Test connection report,
-                   secret-free; cleared by the sources and factory resets)
-  notifications/   channel SPI · email (SMTP+SES) · resend · webhook/slack/teams · templates · dispatch ·
+                   secret-free; cleared by the sources and factory resets) +
+                   Round 20: hunts (the daily event review's schedule, reports, leads,
+                   metrics and suppressions; strict CAS; the index's `expired` list holds
+                   runs whose documents `HuntStore.purge_expired` removes, 40 a call; the
+                   cases and sources resets remove the reports, leads and metrics, the
+                   factory reset all of it)
+  hunts/           Round 20: catalog.py and usecases/ (18 hunt use cases), library.py and
+                   library/ (six built-in hunts); package data
+  notifications/   channel SPI · email (SMTP+SES) · resend · webhook/slack/teams · templates
+                   (Round 20: the sixth built-in, daily_review) · dispatch ·
                    InAppChannel (Round 3 — fan-out to InboxStore, no network) · jobs
                    (one strict-CAS bounded registry, renewable leases, intent
                    idempotency, bounded failures, terminal compaction, sanitized
@@ -725,7 +790,8 @@ backend/app/
   es/              base · client (two keys) · fake · querybuilder · indices · Round 19
                    source_connection (the one resolver: a saved key goes only to its own
                    address, an environment CONNECTOR_SECRETS key to its source id; the client
-                   is built from the address the checks compared)
+                   is built from the address the checks compared) · Round 20
+                   fake_sampling (the strict in-memory client's sampling, opt-in)
   engine/          correlation · risk · case_manager (decide()/apply() — #3) · case_id · poller ·
                    poller_manager (Round-4 — fans out over EVERY enabled PULL source) · ingest ·
                    metrics (+ Round-3 posture + evidence-qualified case-level knowledge-reference
@@ -759,13 +825,25 @@ backend/app/
                    log_explore (the Logs explorer) · demo_event_logs (the Demo events
                    corpus) · source_test, receiver_test, receiver_status, source_insights
                    and source_posture (Test connection, the receiver checks, a source's
-                   figures and the key check) · runbook_performance · demo_inbox
+                   figures and the key check) · runbook_performance · demo_inbox +
+                   Round 20: record_kind · source_read_limiter · read_audit (LOGS: the
+                   record kind, the per-source read limit, the audit row before a read)
+                   · investigator_eval and investigator_mode_trial (the corpus lane and
+                   the comparison) · runtime_health and health_assess (HEALTH) ·
+                   hunt_grammar · hunt_primitives · hunt_reader · hunt_targets ·
+                   hunt_rotation · hunt_plan · hunt_schedule · hunt_jobs · hunt_run ·
+                   hunt_scoring · hunt_review · hunt_leads · hunt_triage (its
+                   `TriageAudit` stamps each row's outcome and actor kind) · hunt_notify ·
+                   hunt_standup · hunt_health · demo_hunts · hunt_eval/ (HUNT)
   llm/             gateway (the one cost-ledger choke point) · providers · pricing · batch ·
                    readiness (Round 15: whether the router and investigator models can be
                    called with the credentials held; the wizard's `ai_runtime_ready`)
   agents/          router · investigator · formatter · chat · standup · overview · personas · pipeline ·
                    chat_tools/ (Round 18: log_entity with `investigate_entity` and
-                   `log_fields`; the entity filter and read cap in logs.py)
+                   `log_fields`; the entity filter and read cap in logs.py; Round 20:
+                   hunt with `hunt_analyze`, `run_hunt`, `hunt_library` and
+                   `hunt_reports`) · Round 20: investigator_logs (v2 log access) ·
+                   chat_hunt (the hunt outcome)
   threat/          bundled compact MITRE ATT&CK technique map (+ refresh script)
 webui/src/
   soc/pages/       Login, Cases (Round-9c: 6-tile summary strip + monogram Assignee column),
@@ -817,6 +895,10 @@ webui/src/
                    Round 15: TeamActivity (+ team/**: range control, per-day chart, person
                    sheet), RbacSwitchPanel (the Role-based access group on Roles &
                    permissions), effectiveness/AutoCloseReviewModule (Agent effectiveness)
+                   + Round 20: casedetail/reads/** (the AI investigation tab's What the
+                   investigator read) and casedetail/records/FindingRefs (a finding's
+                   cited events), settings/investigator-logs.tsx (Investigator log access
+                   and its comparison panel) and settings/health.tsx (the Health page)
   soc/pages/settings/  Round-5 — one file per Settings section (general/security/models/detection/
                    cases/automation/enrichment/knowledge/keys/standup/storage/advanced/...) driven by
                    settings-sections.ts (the registry) — replaces the old god-file
@@ -828,6 +910,12 @@ webui/src/
                    DashboardBuilder/DashboardDataProvider
   soc/sources/     Round 19: the lazy source page (seven tabs), the Test panel, the stepped
                    Add a source flow (also embedded in the first-run wizard), draft and save
+  soc/hunts/       Round 20 (lazy): the Hunts page (Reports, Leads, Schedule, Metrics), the
+                   lead card and its actions, the enable dialog
+  soc/health/      Round 20 (lazy): the Health page's verdict, strip, groups, trends and
+                   Copy diagnostics
+  soc/chat/        the lazy chat package; Round 20 rebuilt its page (one centred column, the
+                   process line, answer panels, the inspector host, the offline line)
   soc/registry.tsx Round-5 — the SINGLE FEATURES[] registry that DERIVES nav + routes + the command
                    palette (one source of truth; useNavigate() replaced the onNavigate prop-drill)
   soc/hooks/       Round-5 — useAsync · useDirtyDraft · usePosture · useLiveAnnouncer (a11y) ·
@@ -840,13 +928,16 @@ webui/src/
                    StatusDot/Callout (`@/design-system`) + Round 19: logs/ (EventTable,
                    EventSheet, LogLevelBadge, SurroundingEvents, SearchInLogs and the
                    explorer/ Logs page), SeverityWord, DemoNotice, TimeText,
-                   DelayedLoadingState and LoadingNumeral +
+                   DelayedLoadingState and LoadingNumeral + Round 20: logs/RecordKindGlyph +
                    Round-5 ~15 shared primitives (Field, SegmentedControl, ConfirmDialog, NumberField,
                    LabeledSlider, SecretField, TagInput, IconButton, PageContainer, TimeRangePicker,
                    DashboardGroup, collapsible, typography) + shared ComparisonMetric/
                    MetricDefinition evidence presentation, ...
   ui/              shadcn/radix primitives (button, dialog, command, table, ...)
-  lib/             api.ts (client) · types.ts (keep in sync with backend models) · format · cn
+  lib/             api.ts (client) · types.ts (keep in sync with backend models) · format · cn ·
+                   Round 20: record-kind.ts (the one home of the kind words and glyphs) ·
+                   api-investigator-logs · api-hunts and types-hunts · hunt-prompts (the
+                   six hunt promptbooks) · hunt-zone · api-health and types-health
 ```
 
 ---
@@ -1190,6 +1281,7 @@ hunting/query builder, case linking/merge, and an integrations marketplace.
 | Round 13 chat design + as built (starters, follow-ups, titles) | `docs/research/2026-10-round13/SPEC-chat.md` §10 |
 | Round 14 design + as built (dashboards library, audit log, rule sheet, Runbooks, console grammar) | `docs/research/2026-10-round14/SPEC.md` §11 |
 | Round 19 specs + as built (events routing, Logs explorer, sources, runbook trials, UI) and the hunting plan | `docs/research/2026-12-round19/` (each package's `SPEC.md`; the critiques and `HANDOFF-part2.md` of all but ui-foundations; `ui/AS-BUILT.md`; the measurement notes of events, events-routing, sources and ui; `hunting/PLAN.md`) |
+| Round 20 specs + as built (investigator log access, threat hunting and the daily event review, the chat page, Health, release) | `docs/research/2026-12-round20/` (each package's `SPEC.md` and `CRITIQUE.md`; the hand-offs of logs, hunt, chatui and health; `chatui/AS-BUILT.md`, `health/AS-BUILT.md`, `rel/AS-BUILT.md`; the measurement notes of logs, hunt and health) |
 | Audit findings + dispositions | `docs/research/2026-06-round2/ROUND2_AUDIT.md` · `docs/research/2026-07-round5/AUDIT_FINDINGS.md` |
 | What's next | `ROADMAP.md` · `ROUND2_BEST_OF_BEST.md` |
 
