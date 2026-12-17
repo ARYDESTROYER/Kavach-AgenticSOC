@@ -269,6 +269,19 @@ describe('the actions', () => {
     );
   });
 
+  it('Promote onto a case someone else owns says the lead joined it and who keeps it', async () => {
+    api.promoteHuntLead.mockResolvedValue({
+      case_id: 'case-1', case_number: 'SOC-1042', attached: true, policy_matched: false,
+      assignee: 'alice', assignee_kept: true,
+    });
+    const { card } = renderCard(lead({ state: 'open', grade: null }));
+    fireEvent.click(within(card).getByRole('button', { name: 'Promote' }));
+    const dialog = await screen.findByRole('alertdialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Open case' }));
+    await waitFor(() => expect(toastMock.success).toHaveBeenCalled());
+    expect(toastMock.success.mock.calls[0][0]).toBe('The lead joined case SOC-1042, which stays with alice.');
+  });
+
   it('Promote says when holding a case for someone else needs a permission', async () => {
     grants.current = new Set(['hunts:read', 'hunts:run', 'cases:write']);
     const { card } = renderCard(lead({ state: 'open', grade: null }));

@@ -170,6 +170,104 @@ def test_promote_makes_a_held_case_and_refuses_a_second(box) -> None:
     assert reads and all(r["actor_type"] == "human" for r in reads)
 
 
+def test_promote_onto_a_case_someone_owns_keeps_the_owner_and_says_so(box) -> None:
+    """BS-5: the open case for the lead's events already belongs to Alice; Promote (asked for
+    the caller) attaches the lead to it, Alice keeps it, and the answer says so."""
+    from app.constants import SourceSurface
+
+    lead = next((x for x in box.report["leads"] if x["event_refs"]), box.report["leads"][0])
+
+    async def own() -> str:
+        ref = await hl.find_lead(box.state.hunt_store, lead["lead_id"])
+        events, _gone = await hl.reread_members(box.state, ref, actor="alice", purpose="make a case")
+        cluster = hl.cluster_for_lead(ref.lead, events, box.state.prefs)
+        entry = {"ts": "2026-12-15T07:00:00Z", "event": "assigned", "assignee": "alice", "by": "alice"}
+        case, _a, _p = await box.state.pipeline.register_held_candidate(
+            cluster, SourceSurface.INVESTIGATE, box.state.prefs, assignee="alice", actor="alice",
+            history_entries=[entry])
+        return case.case_id
+
+    owned = box.client.portal.call(own)
+    resp = box.client.post(f"/api/hunts/leads/{lead['lead_id']}/promote", json={})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["case_id"] == owned and body["attached"] is True
+    assert body["assignee"] == "alice" and body["assignee_kept"] is True
+    case = box.client.portal.call(box.state.cases.get, owned)
+    assert case.assignee == "alice"
+    assert [e.get("assignee") for e in case.history if e.get("event") == "assigned"] == ["alice"]
+
+
+def _concurrently(box: Any, monkeypatch: Any, paths: list[str]) -> list[Any]:
+    """POST ``paths`` at once on the app's own loop (the lead's re-read slowed so both calls
+    are inside it together, the window BS-6 found)."""
+    import asyncio
+
+    import httpx
+
+    real = hl.reread_members
+
+    async def slow(*args: Any, **kwargs: Any) -> Any:
+        await asyncio.sleep(0.05)
+        return await real(*args, **kwargs)
+
+    monkeypatch.setattr(hl, "reread_members", slow)
+
+    async def go() -> list[Any]:
+        transport = httpx.ASGITransport(app=box.client.app)
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            return list(await asyncio.gather(*(client.post(p, json={}) for p in paths)))
+
+    return box.client.portal.call(go)
+
+
+def _promoted_once(box: Any, lead: dict[str, Any], case_id: str) -> None:
+    case = box.client.portal.call(box.state.cases.get, case_id)
+    promoted = [e for e in case.history if e.get("event") == "hunt_promoted" and e.get("lead_id") == lead["lead_id"]]
+    assert len(promoted) == 1
+    assert [e.get("event") for e in case.history].count("assigned") == 1
+    store = hunt_store_for(box.state.kv)
+    month = box.client.portal.call(store.read, metrics_key(box.report["reviewed_date"][:7]))
+    assert month["days"][box.report["reviewed_date"]]["all"][hl.C_PROMOTED] == 1
+    assert len(_rows(box, action="hunt.lead_promoted")) == 1
+
+
+def test_two_promotes_at_once_make_one_promotion(box, monkeypatch) -> None:
+    """BS-6: two Promote calls on one lead at the same moment: one makes the case, the other
+    answers 409 hunt_lead_already_promoted; the history, the counters and the audit count
+    the promotion once."""
+    lead = next((x for x in box.report["leads"] if x["event_refs"]), box.report["leads"][0])
+    path = f"/api/hunts/leads/{lead['lead_id']}/promote"
+    first, second = _concurrently(box, monkeypatch, [path, path])
+    codes = sorted([first.status_code, second.status_code])
+    assert codes == [200, 409], (first.text, second.text)
+    refused = first if first.status_code == 409 else second
+    made = second if refused is first else first
+    assert _code(refused) == "hunt_lead_already_promoted"
+    _promoted_once(box, lead, made.json()["case_id"])
+
+
+def test_promote_and_investigate_at_once_promote_once(box, monkeypatch) -> None:
+    """BS-6: Promote and Investigate on one lead at the same moment promote it once; the
+    Investigate that comes second uses the case the Promote made."""
+    from app.api import routes as base_routes
+
+    async def no_run(*_args: Any, **_kwargs: Any) -> None:
+        return None
+
+    monkeypatch.setattr(base_routes, "_run_manual_investigation", no_run)
+    lead = next((x for x in box.report["leads"] if x["event_refs"]), box.report["leads"][0])
+    promote, investigate = _concurrently(box, monkeypatch, [f"/api/hunts/leads/{lead['lead_id']}/promote",
+                                                            f"/api/hunts/leads/{lead['lead_id']}/investigate"])
+    assert promote.status_code in (200, 409) and investigate.status_code == 202, (promote.text, investigate.text)
+    case_id = investigate.json()["case_id"]
+    if promote.status_code == 200:
+        assert promote.json()["case_id"] == case_id
+    else:
+        assert _code(promote) == "hunt_lead_already_promoted"
+    _promoted_once(box, lead, case_id)
+
+
 def test_metrics_and_rows_and_download(box) -> None:
     metrics = box.client.get("/api/hunts/metrics")
     assert metrics.status_code == 200

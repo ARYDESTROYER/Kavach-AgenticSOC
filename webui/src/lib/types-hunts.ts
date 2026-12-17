@@ -493,6 +493,10 @@ export interface HuntPromoted {
   case_number?: string | null;
   attached?: boolean;
   policy_matched?: boolean;
+  /** The case's assignee after the promotion. */
+  assignee?: string | null;
+  /** The open case already belonged to someone else, who keeps it (the lead joins their case). */
+  assignee_kept?: boolean;
 }
 
 export interface HuntInvestigateStarted {
