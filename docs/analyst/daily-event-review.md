@@ -302,9 +302,10 @@ sheets update on every console at once.
   joined case 1042, which stays with Dana."). When a declared-benign policy matches the
   events, the case still stays open, because you opened it, and the notice says so. If none of
   the lead's events can be read any more: "This lead's events are no longer in SIEM, so it
-  cannot become a case." A lead becomes a case once: a second Promote or Investigate, even at
-  the same moment from another console, answers "This lead is already case 1042." and the
-  case's history, the metrics and the audit log count the promotion once.
+  cannot become a case." While the lead's case is open, a second Promote, even at the same
+  moment from another console, answers "This lead is already case 1042.", and Investigate
+  starts an AI investigation of that case instead; the case's history, the metrics and the
+  audit log count the promotion once.
 - **Investigate** (`hunts:run`, `cases:write` and `cases:reinvestigate`; shown only to holders
   of `cases:reinvestigate`): opens the case as Promote does and starts an AI investigation at
   once. "The auto-close policy applies, as for any investigation a person starts."
@@ -323,10 +324,11 @@ depend on model text.
 **What it reads**) to have the investigator read the top leads of each run (3 by default, 1 to
 5) and write a note on each, after the other methods:
 
-- Per lead it re-reads the lead's events on the source holding most of them (one read) and
-  gives the investigator the newest five of them, then it makes at most 3 reads of its own in
-  lead mode, starting from the lead's entity and pair. All four count in the run's read limit
-  and are audited before they are sent.
+- Per lead it re-reads the lead's events on the source holding most of them (one read, up to
+  50 events) and tells the investigator how many there are, over what time and of which kinds,
+  with the earliest five as sample rows; then it makes at most 3 reads of its own in lead mode,
+  starting from the lead's entity and pair. All four count in the run's read limit and are
+  audited before they are sent.
 - The note opens with "Assessment: likely malicious", "likely benign" or "needs a person to
   look", with the confidence, then up to five findings and a next step. The report keeps 600
   characters of it ("The full note is in the audit log.") and up to three event references

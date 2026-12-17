@@ -1,5 +1,5 @@
 """The daily event review's Help Center pages agree with the product (Round 20 integration
-review: DOC-7, DOC-8, the SEC-2 ruling and CX-12).
+review: DOC-7, DOC-8, the SEC-2 ruling and CX-12, then the verifier's NP-1, NP-2 and NP-5).
 
 Each check reads the code that decides the behaviour and the sentences that describe it, so a
 change to either without the other fails here: Run now's grants, who sees the Suppressions
@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REVIEW = ROOT / "docs" / "analyst" / "daily-event-review.md"
 PERMISSIONS = ROOT / "docs" / "reference" / "permissions.md"
+CONFIGURATION = ROOT / "docs" / "reference" / "configuration.md"
 API = ROOT / "docs" / "reference" / "api.md"
 ROUTES = ROOT / "backend" / "app" / "api" / "routes_hunts.py"
 ENGINE = ROOT / "backend" / "app" / "engine"
@@ -100,3 +101,54 @@ def test_the_standup_line_names_the_reviews_zone_as_the_page_quotes_it() -> None
     quoted = re.search(r'\*\*Standup\*\*: "(Daily event review of [^"]+)"', notices)
     assert quoted, "the Standup line is not quoted"
     assert re.match(r"Daily event review of \d{1,2} \w{3} \d{4} \([A-Za-z_]+(?:/[A-Za-z_]+)*\): ", quoted.group(1))
+
+
+def test_lead_triage_is_said_to_show_five_samples_of_the_whole_re_read() -> None:
+    """NP-2: lead triage keeps every re-read event in the lead's cluster and shows the
+    investigator five of them as sample rows (render_cluster's earliest members); the page says
+    so rather than that the investigator gets five events."""
+    triage = (ENGINE / "hunt_triage.py").read_text(encoding="utf-8")
+    assert "investigator.max_sample_events = SAMPLE_ROWS" in triage
+    assert "[:SAMPLE_ROWS]" not in triage
+    section = _flat(_section(REVIEW.read_text(encoding="utf-8"), "## Lead triage by the investigator"))
+    assert "newest five" not in section
+    assert ("(one read, up to 50 events) and tells the investigator how many there are, over what "
+            "time and of which kinds, with the earliest five as sample rows" in section)
+
+
+def test_a_second_promote_is_refused_and_investigate_investigates_the_open_case() -> None:
+    """NP-1: while a lead's case is open, Promote answers 409 hunt_lead_already_promoted, and
+    Investigate skips the promotion and starts an investigation of that case (202). The page
+    says both, never that a second Investigate is refused."""
+    routes = ROUTES.read_text(encoding="utf-8")
+    checks = re.search(r"async def _promote_checks\(.*?(?=\n@router)", routes, re.DOTALL)
+    assert checks and "hunt_lead_already_promoted" in checks.group(0)
+    investigate = re.search(r"async def investigate_lead\(.*?(?=\n# -{20})", routes, re.DOTALL)
+    assert investigate, "investigate_lead not found in routes_hunts.py"
+    body = investigate.group(0)
+    assert re.search(r"case = await hunt_leads\.promoted_case\(state, ref\)\s+done = None\s+"
+                     r"if case is None:\s+actor, assignee = await _promote_checks", body)
+    assert "reserve_manual_run" in body
+
+    promote = _flat(_section(REVIEW.read_text(encoding="utf-8"), "## Grade, Promote, Investigate, Mark benign"))
+    assert "a second Promote or Investigate" not in promote
+    assert ('While the lead\'s case is open, a second Promote, even at the same moment from another '
+            'console, answers "This lead is already case 1042.", and Investigate starts an AI '
+            "investigation of that case instead" in promote)
+
+
+def test_the_daily_event_review_settings_wrap_at_the_page_width() -> None:
+    """NP-5: the configuration page's Daily event review section wraps its prose like the rest
+    of the page (tables and code blocks keep their own lines)."""
+    text = CONFIGURATION.read_text(encoding="utf-8")
+    start = text.index("\n### Daily event review\n")
+    end = min(i for i in (text.find("\n## ", start + 1), text.find("\n### ", start + 1)) if i > 0)
+    long_lines: list[str] = []
+    in_code = False
+    for line in text[start:end].splitlines():
+        if line.startswith("```"):
+            in_code = not in_code
+            continue
+        if not in_code and not line.startswith("|") and len(line) > 100:
+            long_lines.append(line)
+    assert long_lines == []

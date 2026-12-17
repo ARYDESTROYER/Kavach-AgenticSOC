@@ -400,16 +400,20 @@ def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypa
             padded.append(len({(ev.index, ev.id) for ev in events}))
         return events, sid
 
-    #: (members in the cluster, samples shown, the prompt's cluster block) per investigation.
-    rendered: list[tuple[int, int, str]] = []
+    #: (members in the cluster, samples shown, whether they are the earliest members, the
+    #: prompt's cluster block) per investigation.
+    rendered: list[tuple[int, int, bool, str]] = []
     real_render = inv.render_cluster
 
     def render(cluster: Any, *args: Any, **kwargs: Any) -> Any:
         text = real_render(cluster, *args, **kwargs)
         block = text[text.index(CLUSTER_CONTEXT_HEADING):]
         samples = block[block.index("## Sample events"):]
-        shown = sum(1 for ev in cluster.member_events if f'"id": "{ev.id}"' in samples)
-        rendered.append((len(cluster.member_events), shown, block))
+        shown = [ev for ev in cluster.member_events if f'"id": "{ev.id}"' in samples]
+        # The earliest members in time order, as the Help Center says.
+        earliest = sorted(cluster.member_events, key=lambda ev: ev.timestamp_millis)[:len(shown)]
+        first = {ev.id for ev in shown} == {ev.id for ev in earliest}
+        rendered.append((len(cluster.member_events), len(shown), first, block))
         return text
 
     monkeypatch.setattr(tr, "reread_members", many)
@@ -423,8 +427,8 @@ def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypa
     _run(go())
     assert padded and all(n > 30 for n in padded)
     assert len(rendered) == len(padded), (rendered, padded)
-    for (members, shown, block), total in zip(rendered, padded, strict=True):
-        assert 1 <= shown <= 5, (shown, block)
+    for (members, shown, first, block), total in zip(rendered, padded, strict=True):
+        assert shown == 5 and first, (shown, block)
         assert members == total
         assert f"- event_count: {total}\n" in block
         kinds = re.search(r"- record_kinds: alert (\d+), event (\d+), undeclared (\d+)", block)
