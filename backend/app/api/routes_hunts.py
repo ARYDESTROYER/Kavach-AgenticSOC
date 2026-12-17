@@ -971,9 +971,11 @@ async def _promote(request: Request, state: AppState, ref: Any, *, actor: str, a
             state, sink="control", action="hunt.lead_promoted", target={"type": "hunt", "id": ref.lead_id},
             expected_revision=None, changes=[{"field": "state", "before": ref.current.get("state"), "after": "promoted"}],
             write=write, action_type=ActionType.COLLAB, actor=actor, surface="hunts", context=audit_context(request),
-            # The assignee asked for: an open case someone already owns keeps its owner (BS-5),
-            # which the case's hunt_promoted history entry records.
-            result_summary=f"made a case from a daily event review lead for {assignee}"[:300],
+            # Written before the case write, so it names the assignee asked for, never as the
+            # case's owner: an open case someone already owns keeps its owner (BS-5, NP-4), which
+            # the case's hunt_promoted history entry records.
+            result_summary=(f"made a case from a daily event review lead (assignee asked for: {assignee}; "
+                            "an open case that already has an owner keeps them)")[:300],
             tool_input={"lead_id": ref.lead_id, "assignee": assignee, "methods": ref.methods[:6]},
         )
     except hunt_leads.LeadError as exc:

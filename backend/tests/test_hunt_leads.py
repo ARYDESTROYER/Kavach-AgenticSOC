@@ -7,6 +7,7 @@ before its write."""
 
 from __future__ import annotations
 
+import re
 from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from typing import Any
@@ -196,6 +197,12 @@ def test_promote_onto_a_case_someone_owns_keeps_the_owner_and_says_so(box) -> No
     case = box.client.portal.call(box.state.cases.get, owned)
     assert case.assignee == "alice"
     assert [e.get("assignee") for e in case.history if e.get("event") == "assigned"] == ["alice"]
+    # NP-4: the audit row, written before the case write, names the assignee asked for and
+    # never reads as giving the case to them.
+    (row,) = _rows(box, action="hunt.lead_promoted")
+    summary = str(row.get("result_summary") or "")
+    assert "assignee asked for: analyst" in summary and "already has an owner keeps them" in summary
+    assert not re.search(r"\b(?:for|to) analyst$", summary)
 
 
 def _concurrently(box: Any, monkeypatch: Any, paths: list[str]) -> list[Any]:
