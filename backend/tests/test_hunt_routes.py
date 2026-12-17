@@ -195,6 +195,47 @@ def test_run_now_is_one_at_a_time_and_the_reports_read(box) -> None:
     assert box.client.get("/api/hunts/reports?kind=other").status_code == 422
 
 
+def _report_with_refs(run_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    ref = {"source_id": "siem", "index": "logs-events-2026.12.15", "id": "doc-AAA", "at": None}
+    lead = {"lead_id": f"{run_id}.0123456789abcdef", "lead_key": "0123456789abcdef", "methods": ["random"],
+            "entity": {"kind": "host", "value": "db-01"}, "event_refs": [ref], "event_total": 1,
+            "ai_note": {"text": "Looks routine.", "event_refs": [ref], "reads": 1, "status": "written"}}
+    core = {"run_id": run_id, "kind": "manual", "reviewed_date": "2026-12-14", "zone": "UTC",
+            "state": "succeeded", "started_at": "2026-12-15T06:00:00Z", "window": {"from": "a", "to": "b"},
+            "leads": [lead]}
+    detail = {"run_id": run_id, "queries": [{"slot": 1, "source_id": "siem", "text": "q"}],
+              "random_review": {"candidates": [{"ref": ref, "total": 12}]}, "telemetry": []}
+    return core, detail
+
+
+def test_a_report_read_without_sources_read_carries_no_event_reference(box, monkeypatch) -> None:
+    """SEC-1: without ``sources:read`` the queries, the leads' references, the review
+    sample's references and lead triage's cited events are all empty; the stored report
+    keeps them, and a reader with ``sources:read`` sees them."""
+    from app.api import routes_hunts
+    from app.stores.hunts import hunt_store_for
+
+    run_id = "hunt-0123456789ab"
+    store = hunt_store_for(box.state.kv)
+    core, detail = _report_with_refs(run_id)
+    box.client.portal.call(store.write_report, run_id, core, detail)
+    full = box.client.get(f"/api/hunts/reports/{run_id}").json()
+    assert full["leads"][0]["ai_note"]["event_refs"][0]["id"] == "doc-AAA"
+    real = routes_hunts.has_permission
+
+    async def no_sources(request: Any, resource: str, action: str) -> bool:
+        return False if resource == "sources" else await real(request, resource, action)
+
+    monkeypatch.setattr(routes_hunts, "has_permission", no_sources)
+    bare = box.client.get(f"/api/hunts/reports/{run_id}").json()
+    assert bare["queries"] == [] and bare["leads"][0]["event_refs"] == []
+    assert bare["leads"][0]["ai_note"]["event_refs"] == []
+    assert bare["leads"][0]["ai_note"]["text"] == "Looks routine."
+    assert all(c["ref"]["id"] == "" for c in bare["random_review"]["candidates"])
+    stored = box.client.portal.call(store.read_report, run_id)
+    assert stored[0]["leads"][0]["ai_note"]["event_refs"][0]["id"] == "doc-AAA"
+
+
 def test_the_purge_needs_its_confirmation(box) -> None:
     resp = box.client.request("DELETE", "/api/hunts/reports", json={"confirm": "yes"})
     assert resp.status_code == 400 and _code(resp) == "hunt_confirm_required"

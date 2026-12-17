@@ -514,6 +514,10 @@ async def get_report(request: Request, run_id: str = Path(pattern=HUNT_RUN_ID_PA
         payload["queries"] = []
         for lead in payload.get("leads") or []:
             lead["event_refs"] = []
+            # SEC-1: lead triage's note cites events too (source, index and id).
+            note = lead.get("ai_note")
+            if isinstance(note, dict):
+                lead["ai_note"] = {**note, "event_refs": []}
         review = payload.get("random_review")
         if isinstance(review, dict):
             review["candidates"] = [{**c, "ref": {"source_id": "", "index": "", "id": "", "at": None}}
