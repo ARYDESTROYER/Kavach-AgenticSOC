@@ -19,15 +19,140 @@ Each release record holds the full notes and the known limits of that release.
 
 ## Agentic SOC 0.2.1
 
-Testing candidate, not yet released. Event logs, a Logs explorer, source pages, chat log investigations and trials. Route event logs on a signal, search every source in the Logs explorer, test each source on its own page, investigate a value from chat, read a visual case Summary and trial runbooks.
+Testing candidate, not yet released. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.
 
 Read the [Agentic SOC 0.2.1 release record](0.2.1.md).
 
 What changed in this version, newest first.
 
+### Not yet released
+
+A rebuilt chat page, the investigator's reads, a daily review and a Health page.
+
+- **A calmer, sharper chat** (Improved, Chat). Chat has a new look: one centred column, a start screen that puts the message box first, answers that open with what the assistant did, and charts on the dashboards' panels. [Read more](../analyst/chat.md).
+    - Everything you could do before is where you expect it.
+    - Answers open with one line saying what the assistant did and a larger first sentence; charts and tables sit on soft panels like your dashboards, and log tables tell alerts from event logs.
+    - A new chat puts the message box in the middle of the page, with the suggestions under it. When you send the first question, the box moves to the foot of the page.
+    - **Comfortable** width now keeps charts and tables at the column's width; before, it allowed about 1,000 px.
+
+<figure markdown="span">
+[![The rebuilt chat page answering Show cases by verdict for the last 30 days: the line Counted cases, 1 lookup, opens the answer, 80 cases in the last 30 days with True positive 18, False positive 46, Needs human 13 and No verdict 3, then a Cases by verdict bar chart on a soft panel and the answer's simulated cost beside Copy, the two ratings and more actions.](../assets/releases/0.2.1/chat-page-light.webp#only-light) ](../assets/releases/0.2.1/chat-page-light.webp)
+[![The rebuilt chat page answering Show cases by verdict for the last 30 days: the line Counted cases, 1 lookup, opens the answer, 80 cases in the last 30 days with True positive 18, False positive 46, Needs human 13 and No verdict 3, then a Cases by verdict bar chart on a soft panel and the answer's simulated cost beside Copy, the two ratings and more actions.](../assets/releases/0.2.1/chat-page-dark.webp#only-dark) ](../assets/releases/0.2.1/chat-page-dark.webp)
+<figcaption>An answer on the rebuilt chat page.</figcaption>
+</figure>
+
+- **See everything the investigator read** (New, Cases). The AI investigation tab lists each log read the investigator made, with the source, the query it ran, the window and the events it returned. [Read more](../analyst/investigation.md#what-the-investigator-reads).
+    - Each row is one read on one source: what it did and the entity it searched, the kinds and the window it asked for, and the result with its counts by kind. A read the AI cited is marked **Cited**.
+    - **Query** shows the query a read ran, **View events** opens its events, and **Open in Logs** opens its source and window, or the source's alerts for a read filtered to alerts. A read of event logs offers its query instead.
+    - A finding names the events it cites on each source, and each opens in the event sheet.
+    - Every log read is written to the audit log before it is sent. In Demo mode investigations read every Demo source, so you can see how it works.
+
+<figure markdown="span">
+[![What the investigator read, on a case's AI investigation tab: 12 of 12 reads across 6 sources in the case window, one row a read with its tool and source, such as Opening read dsingh on IBM QRadar SIEM, the kinds and window, the result, such as 7 records, exact, Open in Logs where the source can show them, and Query to see what it ran.](../assets/releases/0.2.1/investigator-reads-light.webp#only-light) ](../assets/releases/0.2.1/investigator-reads-light.webp)
+[![What the investigator read, on a case's AI investigation tab: 12 of 12 reads across 6 sources in the case window, one row a read with its tool and source, such as Opening read dsingh on IBM QRadar SIEM, the kinds and window, the result, such as 7 records, exact, Open in Logs where the source can show them, and Query to see what it ran.](../assets/releases/0.2.1/investigator-reads-dark.webp#only-dark) ](../assets/releases/0.2.1/investigator-reads-dark.webp)
+<figcaption>Each log read the investigator made, with its query.</figcaption>
+</figure>
+
+- **A daily event review at 06:00** (New, Detection). Every morning the review reads yesterday's event logs, not the alerts, and writes a report of leads found by code, each with its exact query. It is off until you turn it on. [Read more](../analyst/daily-event-review.md).
+    - Turn it on from the Hunts page after a passing source test.
+    - Each lead can be promoted to a case for a person, investigated, or marked benign for a set time.
+    - The report lists the reads it made and why it found no leads, which never means no threat.
+    - Grade a lead **Useful**, **Benign** or **Not enough information**. Lead precision is measured from a random sample of graded leads, from 30 of them.
+
+<figure markdown="span">
+[![The report of the daily event review of Tuesday 15 Dec 2026 (UTC): Succeeded, 8 leads (7 new), 0 data problems, with when it ran, 10 of 60 reads, a cost of $0.00 and 12 days of history, the Elasticsearch (ECS logs) source it read, and the first lead, user sgupta with network 10.20.6.0/24, found by First-seen pairs with score 65, with Open in Logs, Promote, Investigate and Mark benign.](../assets/releases/0.2.1/daily-event-review-light.webp#only-light) ](../assets/releases/0.2.1/daily-event-review-light.webp)
+[![The report of the daily event review of Tuesday 15 Dec 2026 (UTC): Succeeded, 8 leads (7 new), 0 data problems, with when it ran, 10 of 60 reads, a cost of $0.00 and 12 days of history, the Elasticsearch (ECS logs) source it read, and the first lead, user sgupta with network 10.20.6.0/24, found by First-seen pairs with score 65, with Open in Logs, Promote, Investigate and Mark benign.](../assets/releases/0.2.1/daily-event-review-dark.webp#only-dark) ](../assets/releases/0.2.1/daily-event-review-dark.webp)
+<figcaption>A morning report and its first lead.</figcaption>
+</figure>
+
+- **A Health page in Settings** (New, Administration). Open Settings, Health to see whether this deployment is healthy and why: a verdict with its reasons, then the server, store, sources, AI, background work and audit trail. [Read more](../operations/health-backup.md#the-health-page).
+    - Short trends for the last hour and day.
+    - **Copy diagnostics** gives support a summary with no keys, addresses or names.
+
+<figure markdown="span">
+[![The Health page in the Demo: when it was checked, the Hour and Day switch, Copy diagnostics and refresh, the Demo mode note saying which figures are the Demo's and which are real, the verdict Healthy with every check passed and three notes, and the first row of the strip, Application, State store, Sources and AI and models, each OK.](../assets/releases/0.2.1/health-page-light.webp#only-light) ](../assets/releases/0.2.1/health-page-light.webp)
+[![The Health page in the Demo: when it was checked, the Hour and Day switch, Copy diagnostics and refresh, the Demo mode note saying which figures are the Demo's and which are real, the verdict Healthy with every check passed and three notes, and the first row of the strip, Application, State store, Sources and AI and models, each OK.](../assets/releases/0.2.1/health-page-dark.webp#only-dark) ](../assets/releases/0.2.1/health-page-dark.webp)
+<figcaption>Settings, Health: the verdict and its reasons come first.</figcaption>
+</figure>
+
+- **Chat and investigations tell alerts from event logs** (Improved, Chat). Every row and count says whether it came from an alert, an event log or a feed with no declared role, and chat can filter by it. [Read more](../analyst/chat.md#alerts-event-logs-and-undeclared-records).
+    - A count over more than one kind says **records**; it says alerts or events only when every record it counts is of that kind.
+    - An answer about alerts opens those alerts in Logs. An answer about event logs offers **Copy query** instead, because in Logs a link to event logs would also show records whose feed declares no role.
+    - The Logs page has a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console.
+
+<figure markdown="span">
+[![Workspace Chat after Investigate all logs from 198.51.100.77, at its Matching records table: Rows shown offers All kinds 12, Alerts 9 and Events 3, and the Kind column marks each row Alert or Event with its glyph, beside the time, the source, how the address matched, the source and destination addresses and the port.](../assets/releases/0.2.1/alerts-and-events-light.webp) ](../assets/releases/0.2.1/alerts-and-events-light.webp)
+<figcaption>Matching records told apart by kind.</figcaption>
+</figure>
+
+- **Hunt from chat** (New, Chat). Chat can run code-built hunts: distinct values, sequences, first seen, rare values and samples, six library hunts, and the morning's review, saying whether it read alerts or events. [Read more](../analyst/threat-hunting.md).
+    - A hunt answer opens with its outcome, marked as the assistant's reading: Validated, Invalidated, Inconclusive or Failed (no data). No candidates never means no threat.
+    - The **Hunt** category of the prompt library holds six hunt promptbooks.
+
+<figure markdown="span">
+[![Workspace Chat after Run the hunt hunt-auth-spray over the last 7 days: the line Ran a library hunt, 1 lookup, then the hunt Password spraying from one source is validated, its hypothesis, the spray finding with 1 candidate, 192.0.2.150 with 180 events, the then_success context, that the hunt read event logs only and 1 of 6 sources, and the callout Hunt outcome: Validated.](../assets/releases/0.2.1/hunting-in-chat-light.webp) ](../assets/releases/0.2.1/hunting-in-chat-light.webp)
+<figcaption>A library hunt run from chat.</figcaption>
+</figure>
+
+- **Let investigations read your log sources** (New, Automation). Off by default. Turn it on in Settings after comparing it with your analysts' classifications; reads share a per-source limit that keeps chat ahead. [Read more](../analyst/investigation.md#what-the-investigator-reads).
+    - **Settings**, **Advanced**, **Investigator log access** turns on reading all log sources. An investigation then reads every source you can browse from the case window, and widens a read only with a reason.
+    - **Compare with your analysts' classifications** runs a separate investigation beside the original access on a sample of new cases. It needs about 100 classified pairs and 14 days before it reads anything.
+
 ### 14 December 2026
 
 Event logs, a Logs explorer, a page for each source and trial telemetry.
+
+- **Event logs beside alerts, and Event activity in Case Manager** (New, Cases). A feed declared as Events sends a cluster to an AI investigation only when a signal fires, never on volume alone. The rest wait in Case Manager as Event activity, outside Active and the SLA. [Read more](../analyst/case-manager.md#event-activity).
+    - The signals: a rule on the auto-forward allowlist, a detection rule mapped to ATT&CK, a high or critical event, a known bad address in the reputation cache, a baseline anomaly, or a busy critical asset with a sign beyond volume.
+    - Every other cluster is still a case. The **Event activity** scope of the Case Manager queue lists them with their event counts, the most events first.
+    - An Event activity case reads **Not sent to the AI** and **No SLA: event activity**. **Why is this waiting?** shows the decision as it was recorded, beside a reading with today's settings.
+    - From an Event activity case with one rule, a person can draft a **Suppress similar** proposal for Approvals, send that rule's event clusters to an investigation, or **Set asset criticality**, each confirmed first.
+    - Investigate, assign or close it like any other case. Once it has a verdict, an owner or a person's decision it moves to Active, and its SLA clock starts then.
+    - Investigations of event clusters stop once the day's AI spend reaches the events share of the budget, 60% by default, so alerts keep the rest. Set it on the Budget card of the Models page.
+    - **Settings**, **Advanced**, **Event routing** chooses **On a signal**, the default, or **On the routing score**, as before. Alert feeds, and feeds that declare no role, keep the earlier behaviour.
+    - Event activity is left out of Active, the SLA and aging figures and the attention queue. **Metrics** gains an **Event routing** panel, and the Overview's noise flow counts **Records ingested**.
+
+<figure markdown="span">
+[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 78 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-light.webp#only-light) ](../assets/releases/0.2.1/event-activity-light.webp)
+[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 78 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-dark.webp#only-dark) ](../assets/releases/0.2.1/event-activity-dark.webp)
+<figcaption>An Event activity case and why it waits.</figcaption>
+</figure>
+
+- **The Logs explorer for event logs and alerts** (New, Detection). Search every source with one query language close to KQL, see the matches over time by level, and read each event with the events around it. [Read more](../analyst/logs-search.md#the-explorer).
+    - Type a query such as `@ip:192.0.2.150` or `@host:ws-0142 AND @role:events`. Keywords that start with `@` search a value in any role field, or a level, role, feed, source or rule.
+    - The bar checks the query as you type, underlines a problem where it is, and suggests fields, keywords and values. **Query syntax** opens a cheat sheet.
+    - One chip per source shows how many events it matched, or why it was not searched, and **Queries sent** shows the KQL and the Query DSL each source was sent.
+    - **Events over time** splits the matches by **Level**, **Kind** or **Source**; split by **Kind**, it counts records and reads **Records over time**. Click a bar, or drag across bars, to read that span.
+    - The field sidebar shows how often each field is set and its top values, with **Filter for**, **Filter out** and **Add as column**.
+    - An entity in the query, such as `@ip`, adds a band with when it was first and last seen and **Matched as**, with **Ask AI**.
+    - Select a row to read the event as a table of fields or as JSON. **Surrounding events** shows the events before and after it on the same source, host or user.
+    - **Live** follows new events every 5 seconds and pauses while you read. Press **?** for the keyboard shortcuts; a phone gets a list layout.
+    - A query reads up to 90 days and 2,000 rows, 200 at a time, and the address keeps the query, the window and the open event.
+    - The same event table and event sheet serve case Evidence, a source's **Events** tab and chat answers.
+    - Searches are recorded in the audit log, once per person, query and set of sources every ten minutes. Nothing here reaches an AI model.
+
+<figure markdown="span">
+[![Logs searching @ip:192.0.2.150 over a 50-minute window: 183 events from the Elasticsearch (ECS logs) source, a band saying the address matched as Source in all 183, and Events over time split by level, 180 Low, 1 Medium, 1 High and 1 Critical, above rows that start with j.okafor signed in from 192.0.2.150 after a password spray.](../assets/releases/0.2.1/logs-explorer-light.webp#only-light) ](../assets/releases/0.2.1/logs-explorer-light.webp)
+[![Logs searching @ip:192.0.2.150 over a 50-minute window: 183 events from the Elasticsearch (ECS logs) source, a band saying the address matched as Source in all 183, and Events over time split by level, 180 Low, 1 Medium, 1 High and 1 Critical, above rows that start with j.okafor signed in from 192.0.2.150 after a password spray.](../assets/releases/0.2.1/logs-explorer-dark.webp#only-dark) ](../assets/releases/0.2.1/logs-explorer-dark.webp)
+<figcaption>An address searched in every role, over time by level.</figcaption>
+</figure>
+
+- **A page for each source and a Test connection that checks everything** (New, Platform). Each source has its own page, and Test connection runs 21 checks in five groups, from the address and the key to the data, and shows what it saw, sample events included. [Read more](../sources/pull.md#test-connection).
+    - Select a source on **Sources** to open its page: **Overview**, **Feeds**, **Fields**, **Events**, **Test**, **Configuration** and **History**. A push receiver has no Feeds or Fields tab.
+    - **Test** checks the address and TLS, the key's identity and privileges, the indices, the time field and mapping coverage, freshness, volume and datasets, and previews the next poll.
+    - Each check reads **Pass**, **Warning**, **Fail**, **Not permitted**, **Not run** or **Info**. Open one for what it found, what to do, the requests it sent (never a key) and **Re-run this check**.
+    - **Sample events** shows each sample as its fields, the raw JSON or the normalised record, and the samples a scope filter left out.
+    - **Options** sets the window, the sample size, the scope filters and the feed, and **Copy report** copies the result as Markdown.
+    - Push sources get receiver checks, from the endpoint to the recent deliveries, and a parse preview that never ingests.
+    - The Sources list shows each source's status word and its reason, a 24-hour sparkline and its **Last test**, marked **changed since** when its settings changed after the test.
+    - **Add source** is a step by step flow in a side sheet. A pull source is tested before it is saved, and the first-run wizard uses the same flow.
+    - A source is edited on its **Configuration** tab and saved with its key in one request. **Test changes** tests the unsaved settings first.
+
+<figure markdown="span">
+[![The Test tab of the Elasticsearch (ECS logs) source after a run: Works, with 5 warnings, from 9 passed, 5 warnings, 1 not permitted and 6 info. The Connection, Identity and privileges, and Indices and fields groups list each check with its evidence, such as a key named agentic-soc-read that can read every feed pattern and cannot write, delete or manage anything.](../assets/releases/0.2.1/source-test-light.webp#only-light) ](../assets/releases/0.2.1/source-test-light.webp)
+[![The Test tab of the Elasticsearch (ECS logs) source after a run: Works, with 5 warnings, from 9 passed, 5 warnings, 1 not permitted and 6 info. The Connection, Identity and privileges, and Indices and fields groups list each check with its evidence, such as a key named agentic-soc-read that can read every feed pattern and cannot write, delete or manage anything.](../assets/releases/0.2.1/source-test-dark.webp#only-dark) ](../assets/releases/0.2.1/source-test-dark.webp)
+<figcaption>The Test tab of a source after a run, with each check's evidence.</figcaption>
+</figure>
 
 - **Runbook trials you can start, read in detail and move back** (Improved, Automation). Start a trial from the runbook or the library, move a published version back to trial, and read a trial in six sections, from its outcomes to its sample and spend. [Read more](../intelligence/runbooks.md#reading-the-telemetry).
     - To a publisher, a runbook always shows **Start trial** or **Trial a change**, and says why when a trial cannot start. The library's row menu offers **Open trial**, **Start trial**, **Move back to trial** and **Stop trial**.
@@ -44,61 +169,9 @@ Event logs, a Logs explorer, a page for each source and trial telemetry.
     - The person who started a trial gets an Inbox notice when its reading moves into **Trial ahead**, **Trial behind** or **No clear difference**.
 
 <figure markdown="span">
-[![The Trial view of the runbook in trial on its Sample and spend section, below the six section tabs. The funnel runs from 41 new cases matched to 36 sampled, 32 recorded, 31 paired, 3 that differed and 1 classified, with the reason each skipped case was not sampled. Below are the Limits, among them a $1.00 daily trial spend cap, and the Spend by model.](../assets/releases/0.2.1/runbook-trial-telemetry-light.webp#only-light) ](../assets/releases/0.2.1/runbook-trial-telemetry-light.webp)
-[![The Trial view of the runbook in trial on its Sample and spend section, below the six section tabs. The funnel runs from 41 new cases matched to 36 sampled, 32 recorded, 31 paired, 3 that differed and 1 classified, with the reason each skipped case was not sampled. Below are the Limits, among them a $1.00 daily trial spend cap, and the Spend by model.](../assets/releases/0.2.1/runbook-trial-telemetry-dark.webp#only-dark) ](../assets/releases/0.2.1/runbook-trial-telemetry-dark.webp)
+[![The Trial view of the runbook in trial on its Sample and spend section, below the six section tabs. The funnel runs from 41 new cases matched this version to 36 sampled, with the reason each skipped case was not sampled, then 32 recorded, 1 left out because its separate investigation timed out, and 31 paired.](../assets/releases/0.2.1/runbook-trial-telemetry-light.webp#only-light) ](../assets/releases/0.2.1/runbook-trial-telemetry-light.webp)
+[![The Trial view of the runbook in trial on its Sample and spend section, below the six section tabs. The funnel runs from 41 new cases matched this version to 36 sampled, with the reason each skipped case was not sampled, then 32 recorded, 1 left out because its separate investigation timed out, and 31 paired.](../assets/releases/0.2.1/runbook-trial-telemetry-dark.webp#only-dark) ](../assets/releases/0.2.1/runbook-trial-telemetry-dark.webp)
 <figcaption>A trial's Sample and spend section, one of six in the Trial view.</figcaption>
-</figure>
-
-- **A page for each source and a Test connection that checks everything** (New, Platform). Each source has its own page, and Test connection runs 21 checks in five groups, from the address and the key to the data, and shows what it saw, sample events included. [Read more](../sources/pull.md#test-connection).
-    - Select a source on **Sources** to open its page: **Overview**, **Feeds**, **Fields**, **Events**, **Test**, **Configuration** and **History**. A push receiver has no Feeds or Fields tab.
-    - **Test** checks the address and TLS, the key's identity and privileges, the indices, the time field and mapping coverage, freshness, volume and datasets, and previews the next poll.
-    - Each check reads **Pass**, **Warning**, **Fail**, **Not permitted**, **Not run** or **Info**. Open one for what it found, what to do, the requests it sent (never a key) and **Re-run this check**.
-    - **Sample events** shows each sample as its fields, the raw JSON or the normalised record, and the samples a scope filter left out.
-    - **Options** sets the window, the sample size, the scope filters and the feed, and **Copy report** copies the result as Markdown.
-    - Push sources get receiver checks, from the endpoint to the recent deliveries, and a parse preview that never ingests.
-    - The Sources list shows each source's status word and its reason, a 24-hour sparkline and its **Last test**, marked **changed since** when its settings changed after the test.
-    - **Add source** is a step by step flow in a side sheet. A pull source is tested before it is saved, and the first-run wizard uses the same flow.
-    - A source is edited on its **Configuration** tab and saved with its key in one request. **Test changes** tests the unsaved settings first.
-
-<figure markdown="span">
-[![The Test tab of the Elasticsearch (ECS logs) source after a run: Works, with 6 warnings, from 8 passed, 6 warnings, 1 not permitted and 6 info. The Connection, Identity and privileges, and Indices and fields groups list each check with its evidence, such as a key named agentic-soc-read that can read every feed pattern and cannot write, delete or manage anything.](../assets/releases/0.2.1/source-test-light.webp#only-light) ](../assets/releases/0.2.1/source-test-light.webp)
-[![The Test tab of the Elasticsearch (ECS logs) source after a run: Works, with 6 warnings, from 8 passed, 6 warnings, 1 not permitted and 6 info. The Connection, Identity and privileges, and Indices and fields groups list each check with its evidence, such as a key named agentic-soc-read that can read every feed pattern and cannot write, delete or manage anything.](../assets/releases/0.2.1/source-test-dark.webp#only-dark) ](../assets/releases/0.2.1/source-test-dark.webp)
-<figcaption>The Test tab of a source after Test now, with each check's evidence.</figcaption>
-</figure>
-
-- **The Logs explorer for event logs and alerts** (New, Detection). Search every source with one query language close to KQL, see the matches over time by level, and read each event with the events around it. [Read more](../analyst/logs-search.md#the-explorer).
-    - Type a query such as `@ip:192.0.2.150` or `@host:ws-0142 AND @role:events`. Keywords that start with `@` search a value in any role field, or a level, role, feed, source or rule.
-    - The bar checks the query as you type, underlines a problem where it is, and suggests fields, keywords and values. **Query syntax** opens a cheat sheet.
-    - One chip per source shows how many events it matched, or why it was not searched, and **Queries sent** shows the KQL and the Query DSL each source was sent.
-    - **Events over time** splits the matches by **Level**, **Role** or **Source**. Click a bar, or drag across bars, to read that span.
-    - The field sidebar shows how often each field is set and its top values, with **Filter for**, **Filter out** and **Add as column**.
-    - An entity in the query, such as `@ip`, adds a band with when it was first and last seen and **Matched as**, with **Ask AI**.
-    - Select a row to read the event as a table of fields or as JSON. **Surrounding events** shows the events before and after it on the same source, host or user.
-    - **Live** follows new events every 5 seconds and pauses while you read. Press **?** for the keyboard shortcuts; a phone gets a list layout.
-    - A query reads up to 90 days and 2,000 rows, 200 at a time, and the address keeps the query, the window and the open event.
-    - The same event table and event sheet serve case Evidence, a source's **Events** tab and chat answers.
-    - Searches are recorded in the audit log, once per person, query and set of sources every ten minutes. Nothing here reaches an AI model.
-
-<figure markdown="span">
-[![Logs searching @ip:192.0.2.150 over a 50-minute window: 183 events from the Elasticsearch (ECS logs) source, a band saying the address matched as Source in all 183, and Events over time by level, 180 Low, 1 Medium, 1 High and 1 Critical, above rows that start with j.okafor signed in from 192.0.2.150 after a password spray.](../assets/releases/0.2.1/logs-explorer-light.webp#only-light) ](../assets/releases/0.2.1/logs-explorer-light.webp)
-[![Logs searching @ip:192.0.2.150 over a 50-minute window: 183 events from the Elasticsearch (ECS logs) source, a band saying the address matched as Source in all 183, and Events over time by level, 180 Low, 1 Medium, 1 High and 1 Critical, above rows that start with j.okafor signed in from 192.0.2.150 after a password spray.](../assets/releases/0.2.1/logs-explorer-dark.webp#only-dark) ](../assets/releases/0.2.1/logs-explorer-dark.webp)
-<figcaption>An address searched in every role, over time by level.</figcaption>
-</figure>
-
-- **Event logs beside alerts, and Event activity in Case Manager** (New, Cases). A feed declared as Events sends a cluster to an AI investigation only when a signal fires, never on volume alone. The rest wait in Case Manager as Event activity, outside Active and the SLA. [Read more](../analyst/case-manager.md#event-activity).
-    - The signals: a rule on the auto-forward allowlist, a detection rule mapped to ATT&CK, a high or critical event, a known bad address in the reputation cache, a baseline anomaly, or a busy critical asset with a sign beyond volume.
-    - Every other cluster is still a case. The **Event activity** scope of the Case Manager queue lists them with their event counts, the most events first.
-    - An Event activity case reads **Not sent to the AI** and **No SLA: event activity**. **Why is this waiting?** shows the decision as it was recorded, beside a reading with today's settings.
-    - From an Event activity case with one rule, a person can draft a **Suppress similar** proposal for Approvals, send that rule's event clusters to an investigation, or **Set asset criticality**, each confirmed first.
-    - Investigate, assign or close it like any other case. Once it has a verdict, an owner or a person's decision it moves to Active, and its SLA clock starts then.
-    - Investigations of event clusters stop once the day's AI spend reaches the events share of the budget, 60% by default, so alerts keep the rest. Set it on the Budget card of the Models page.
-    - **Settings**, **Advanced**, **Event routing** chooses **On a signal**, the default, or **On the routing score**, as before. Alert feeds, and feeds that declare no role, keep the earlier behaviour.
-    - Event activity is left out of Active, the SLA and aging figures and the attention queue. **Metrics** gains an **Event routing** panel, and the Overview's noise flow counts **Records ingested**.
-
-<figure markdown="span">
-[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 52 events with every occurrence clustered. Why this case is waiting says no signal fired at the time, lists the six signals with today's settings, and says event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-light.webp#only-light) ](../assets/releases/0.2.1/event-activity-light.webp)
-[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 52 events with every occurrence clustered. Why this case is waiting says no signal fired at the time, lists the six signals with today's settings, and says event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-dark.webp#only-dark) ](../assets/releases/0.2.1/event-activity-dark.webp)
-<figcaption>An Event activity case and why it waits.</figcaption>
 </figure>
 
 - **A source key goes only to the address it was saved for** (Security). A saved source key, or this deployment's read key, is sent only to the address it was saved for, and a key with more access than Agentic SOC allows is refused. [Read more](../sources/pull.md#least-privilege-credential).
@@ -129,8 +202,8 @@ Investigate your logs from chat and a visual case Summary.
     - The AI model gets the counts, the top values and a few sample fields as untrusted data, never the raw events.
 
 <figure markdown="span">
-[![Workspace Chat answering Investigate all logs from 198.51.100.77: 12 events hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 events and 6 of 6 sources answered.](../assets/releases/0.2.1/investigate-logs-light.webp#only-light) ](../assets/releases/0.2.1/investigate-logs-light.webp)
-[![Workspace Chat answering Investigate all logs from 198.51.100.77: 12 events hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 events and 6 of 6 sources answered.](../assets/releases/0.2.1/investigate-logs-dark.webp#only-dark) ](../assets/releases/0.2.1/investigate-logs-dark.webp)
+[![Workspace Chat answering Investigate all logs from 198.51.100.77: 12 records hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 records and 6 of 6 sources answered.](../assets/releases/0.2.1/investigate-logs-light.webp#only-light) ](../assets/releases/0.2.1/investigate-logs-light.webp)
+[![Workspace Chat answering Investigate all logs from 198.51.100.77: 12 records hold the IP in the last 7 days, as Destination in 6, Source in 5, Client in 2 and Related only in 1, followed by the destination addresses, ports and hosts it touched, above the Entity card with 12 records and 6 of 6 sources answered.](../assets/releases/0.2.1/investigate-logs-dark.webp#only-dark) ](../assets/releases/0.2.1/investigate-logs-dark.webp)
 <figcaption>An IP investigated from chat: how it matched and what it touched.</figcaption>
 </figure>
 
@@ -177,9 +250,9 @@ Runbook trials and the sign-in code step.
     - The library shows **In trial**. When you are ready, **Publish** moves the version from In trial to Published; a weak reading asks why.
 
 <figure markdown="span">
-[![The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.](../assets/releases/0.2.1/runbook-trials-light.webp#only-light) ](../assets/releases/0.2.1/runbook-trials-light.webp)
-[![The Trial view of a runbook in the editor. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and progress toward the 100 case target and the 14 day minimum, above the Comparison table of the normal investigation and the version in trial.](../assets/releases/0.2.1/runbook-trials-dark.webp#only-dark) ](../assets/releases/0.2.1/runbook-trials-dark.webp)
-<figcaption>A runbook in trial, with its reading and the paired comparison.</figcaption>
+[![The Trial view of a runbook in the editor, on its Overview section. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and 2 disagreements waiting for people's classification, above the Progress panel toward the 100 case target, the 14 day minimum and 10 classified disagreements.](../assets/releases/0.2.1/runbook-trials-light.webp#only-light) ](../assets/releases/0.2.1/runbook-trials-light.webp)
+[![The Trial view of a runbook in the editor, on its Overview section. The Reading panel says Not enough evidence yet with 31 paired cases over 18 days and 2 disagreements waiting for people's classification, above the Progress panel toward the 100 case target, the 14 day minimum and 10 classified disagreements.](../assets/releases/0.2.1/runbook-trials-dark.webp#only-dark) ](../assets/releases/0.2.1/runbook-trials-dark.webp)
+<figcaption>A runbook in trial, with its reading and its progress.</figcaption>
 </figure>
 
 - **The earlier sign-in page and an Enter your code step** (Improved, Security). The earlier sign-in design is back, and an account with two-factor sign-in enters its code in one box per digit, two groups of three for the default six digits. [Read more](../administration/authentication.md#mfa).

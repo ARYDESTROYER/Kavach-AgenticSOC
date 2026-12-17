@@ -3,8 +3,8 @@
 Part 1 holds acceptance 11 (the three 0.2.1 updates, their ids and their dates, REL-D10),
 16 (the 0.2.0 notes and images are byte for byte the ones ``v0.2.0`` published, REL-D8) and
 17 (the rollback lane pins ``v0.2.0`` with the forward contract and plants the Round 19 data,
-REL-D16; the lane itself runs in CI's rollback lane). Part 2a adds acceptance 12 (the Round 20
-update); part 2b adds the frozen-tree checks (14, 15, 18 and 20), which skip until the notes
+REL-D16; the lane itself runs in CI's rollback lane), and part 2a acceptance 12 (the Round 20
+update and the Round 19 order). Part 2b adds the frozen-tree checks (14, 15, 18 and 20), which skip until the notes
 read ``released``. The notes are read as JSON; nothing here needs git, a tag or the network.
 """
 
@@ -83,6 +83,67 @@ def test_the_generated_notes_carry_the_same_dates() -> None:
     dated = {u["id"]: u.get("date") for u in release["updates"]}
     for update_id, date in UPDATES_BEFORE_ROUND20:
         assert dated.get(update_id) == date, update_id
+
+
+# --------------------------------------------------------------------------- #
+# Acceptance 12: the Round 20 update (REL SPEC 4.10 and 10.3)
+# --------------------------------------------------------------------------- #
+#: The Round 20 highlights in order: (id, kind, area, featured, requires, open page or None).
+ROUND20_HIGHLIGHTS = (
+    ("chat-page", "improved", "chat", True, None, "chat"),
+    ("investigator-reads", "new", "cases", True, "cases:read", "case_manager"),
+    ("daily-event-review", "new", "detection", True, "hunts:read", "hunts"),
+    ("health-page", "new", "administration", True, "settings:read", None),
+    ("alerts-and-events", "improved", "chat", False, None, "chat"),
+    ("hunting-in-chat", "new", "chat", False, "sources:read", "chat"),
+    ("investigator-log-access", "new", "automation", False, "settings:manage", None),
+)
+
+
+def _round20() -> dict:
+    return next(u for u in _notes()["updates"] if u["id"] == ROUND20_UPDATE)
+
+
+def test_the_round_20_update_has_its_seven_highlights_in_order() -> None:
+    update = _round20()
+    assert update["title"] == "A rebuilt chat page, the investigator's reads, a daily review and a Health page"
+    got = [
+        (h["id"], h["kind"], h["area"], bool(h.get("featured")), h.get("requires"), (h.get("open") or {}).get("page"))
+        for h in update["highlights"]
+    ]
+    assert got == list(ROUND20_HIGHLIGHTS)
+    for highlight in update["highlights"]:
+        if "open" in highlight:
+            assert set(highlight["open"]) == {"page"}, highlight["id"]
+
+
+def test_each_featured_round_20_highlight_has_a_light_and_a_dark_image() -> None:
+    folder = ROOT / "docs" / "assets" / "releases" / VERSION
+    for highlight in _round20()["highlights"]:
+        shot = highlight.get("screenshot")
+        if highlight.get("featured"):
+            assert shot and shot.get("light") and shot.get("dark"), highlight["id"]
+        if shot:
+            assert shot["light"] == f"{highlight['id']}-light.webp", highlight["id"]
+            assert shot.get("dark") in (None, f"{highlight['id']}-dark.webp"), highlight["id"]
+            for theme in ("light", "dark"):
+                if shot.get(theme):
+                    assert (folder / shot[theme]).is_file(), shot[theme]
+    assert "screenshot" not in next(h for h in _round20()["highlights"] if h["id"] == "investigator-log-access")
+
+
+def test_the_round_19_highlights_lead_with_event_activity() -> None:
+    update = next(u for u in _notes()["updates"] if u["id"] == "0.2.1.2026-12-r19")
+    assert [h["id"] for h in update["highlights"]] == [
+        "event-activity", "logs-explorer", "source-test", "runbook-trial-telemetry", "source-keys", "interface",
+    ]
+
+
+def test_the_release_names_round_20_in_its_title_and_summary() -> None:
+    notes = _notes()
+    assert notes["title"] == "A rebuilt chat page, event logs, a daily review and a Health page"
+    assert notes["summary"].startswith("Event logs beside alerts and a Logs explorer")
+    assert notes["docs"] == "releases/0.2.1/"
 
 
 # --------------------------------------------------------------------------- #
