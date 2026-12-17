@@ -1195,6 +1195,12 @@ only, at no cost.
   process, like the case locks. When Promote keeps the owner of an open case, the toast names the
   owner by user name, and the audit row alone does not say the owner was kept (the case's history
   and the response do).
+- A review job that stops while finishing its report (a restart, for example) and is resumed
+  keeps the report it saved and applies its lead rows, lead counts and metrics once. Three cases
+  remain: a stop between sending the run's notice and recording it sends the notice once more;
+  **Jobs** lists the interrupted step as failed while the job ends as the report reads; and if
+  the schedule cannot be read when the resumed job finishes, that run's lead rows, lead counts and
+  metrics are not written, though its report keeps its leads.
 
 **Required change:** none.
 
