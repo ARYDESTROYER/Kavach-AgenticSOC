@@ -117,12 +117,17 @@ turned off.
 
 The job keeps one item per method plus a final step, and the report is written as the run
 goes, so a restart loses at most the method in flight: another worker resumes the job, fails
-that method closed and finishes the rest, and the report reads Partial. The job's status
-follows its report: Succeeded, Partial (`partial`) or Failed with the review's own code
-(`error` reads `<code>: <sentence>`, for example `hunt_time_limit: The run reached its 30
-minute limit.`). Cancelling it ends the run as Failed (cancelled) and keeps what it read. A
-cases or sources reset cancels a run that is queued or running, and a scheduled run's day then
-reads Failed (cancelled) on the Schedule tab, with its `hunt.day_failed` audit row.
+that method closed and finishes the rest, and the report reads Partial. A restart after the
+report is finished, or after a run that stopped has saved its report, keeps that report as it
+is: the resumed job runs no more methods, counts the run once in the lead and metrics records,
+and ends with the report's own state and code, even when it then meets a cancellation, Demo
+Mode or a review turned off. The job may still list the interrupted step among its failures.
+The job's status follows its report: Succeeded, Partial (`partial`) or Failed with the
+review's own code (`error` reads `<code>: <sentence>`, for example `hunt_time_limit: The run
+reached its 30 minute limit.`). Cancelling a run that is still reading ends it as Failed
+(cancelled) and keeps what it read. A cases or sources reset cancels a run that is queued or
+running, and a scheduled run's day then reads Failed (cancelled) on the Schedule tab, with its
+`hunt.day_failed` audit row.
 
 The Jobs page names it **Daily event review**, and its row opens the report
 (`#/hunts?run=<run id>`). It writes no generic "Background job" Inbox row and shows no pop-up

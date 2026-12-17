@@ -366,10 +366,16 @@ Elasticsearch 8.19 CI lane, saved hunts, Sigma import, the lab run, and the 9 dr
   the notice was sent), and a resumed job only finishes the steps left; the lead day, lead index
   and metrics documents record `applied_runs` (the newest 16, `stores/hunts.py`) in the same
   write, so each run applies once; the notice goes before the day ends; a stop met by the
-  resumed job ends it with the report's state. `report_payload` drops private keys. Tests:
-  `backend/tests/test_hunt_finalize_resume.py`. Left: a stop between the notice and its note
-  sends it once more, and the job store's recovery still records the interrupted `finalize`
-  item as failed.
+  resumed job ends it with the report's state. `report_payload` drops private keys. A verifier's
+  follow-up: a row a person gave a lead (grade, Promote, suppression) between the report's save
+  and the lead rows' write stays; the export drops the metrics months' `applied_runs`; and
+  `_end` saves a stopped run's failed report the same way (`_final.ended`, the job status and the
+  day's ending), so a job resumed after the cause had gone runs no more methods and ends with the
+  stop's status and code. Tests: `backend/tests/test_hunt_finalize_resume.py`. Left: a stop
+  between the notice and its note sends it once more; the job store's recovery still records the
+  interrupted item as failed; and a schedule that cannot be read when a resumed job finishes
+  counts as not naming the run, so the job ends with the report's state and the lead rows, lead
+  index and metrics are not written (as before the fix; the loop then ends the day).
 - **For the orchestrator's ruling (HUNT3-C3R-7):** slot 2's tie-break (the pair's window events,
   most first, after prevalence) goes beyond HUNT2-R9's words; it restores the `S - 6` pin and
   leaves canary recall unchanged (a reviewer's 50-seed rerun matched `MEASURE.md`). Accept it
