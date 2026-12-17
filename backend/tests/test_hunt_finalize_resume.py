@@ -269,6 +269,85 @@ def test_a_resume_after_the_day_was_ended_finishes_with_the_report_state(run, mo
 
 
 # --------------------------------------------------------------------------- #
+# A run that stopped (Demo Mode, its owner) and saved its failed report, then a restart
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("when", ["before", "after"])
+@pytest.mark.parametrize("cause", ["demo", "owner", "cancel"])
+def test_a_resume_after_a_stopped_run_was_saved_keeps_its_end(run, monkeypatch, cause: str, when: str) -> None:
+    """The run stopped mid-way and saved its failed report with what it read; the process
+    stopped before (or just after) the day was ended. Demo Mode and the owner check have
+    passed by the restart (a cancellation stays asked for): the resumed job runs no more
+    methods, never rewrites the report, sends no second notice and ends with the stop's own
+    status and code (not ``hunt_superseded``)."""
+    async def go() -> None:
+        from hunt_run_support import audit_rows
+
+        state, _stack = await make_state(0, sources=NATIVE_AND_RING)
+        job, token, run_id = await _claimed_job(state)
+        on = {"value": False}
+        real = hr.slot_rare if cause == "demo" else hr.slot_indicators
+
+        async def then_stop(run_: Any, slot: Any) -> None:
+            await real(run_, slot)
+            on["value"] = True
+            if cause == "cancel":
+                await state.jobs.request_cancel(job.job_id, job.actor, job.actor_generation)
+
+        status = JobStatus.CANCELLED if cause == "cancel" else JobStatus.FAILED
+        if cause == "cancel":
+            monkeypatch.setattr(hr, "slot_rare", then_stop)
+            code, day = "cancelled", ("failed", "cancelled")
+        elif cause == "demo":
+            monkeypatch.setattr(hr, "slot_rare", then_stop)
+            monkeypatch.setattr(AppState, "demo_active", property(lambda self: on["value"]))
+            code, day = "job_demo_mode", ("missed", "demo")
+        else:
+            async def alive(_job: Any) -> bool:
+                return not on["value"]
+
+            async def check(*_a: Any, **_k: Any) -> sched.OwnerCheck:
+                return sched.OwnerCheck("unknown" if on["value"] else "alive")
+
+            monkeypatch.setattr(hr, "slot_indicators", then_stop)
+            monkeypatch.setattr(state.job_runner, "_permission_alive", alive)
+            monkeypatch.setattr(sched, "owner_check", check)
+            code, day = "hunt_owner_unverified", ("failed", "hunt_owner_unverified")
+        _stop_at(monkeypatch, "_end_day", after=when == "after")
+        with pytest.raises(_Crash):
+            await state.job_runner._execute(job, token)  # noqa: SLF001
+        assert (await state.jobs.get(job.job_id)).status == JobStatus.RUNNING
+        saved = await report(state, run_id)
+        assert (saved["state"], saved["failure_code"]) == ("failed", code) and saved["leads"]
+        store = hunt_store_for(state.kv)
+        reviewed = saved["reviewed_date"]
+        untouched = ("lead_index", f"m-{reviewed[:7]}", f"l-{reviewed}", f"r-{run_id}", f"x-{run_id}")
+        before = {key: await store.read_doc(key) for key in untouched}
+        on["value"] = False  # gone by the restart
+        final = await _resume(state, job.job_id)
+        rep = await report(state, run_id)
+        assert (rep["state"], rep["failure_code"]) == ("failed", code)
+        assert [(x["lead_key"], x["score"]) for x in rep["leads"]] == \
+            [(x["lead_key"], x["score"]) for x in saved["leads"]]
+        assert [s["slot"] for s in rep["slots"]] == [s["slot"] for s in saved["slots"]]
+        _private_free(rep)
+        assert final.status == status and final.failures[-1].reason.startswith(code)
+        assert not [f for f in final.failures if f.reason.startswith("hunt_superseded")]
+        assert final.result.counts["leads"] == len(rep["leads"])
+        assert await _notices(state, run_id) == 1
+        for key, doc in before.items():
+            assert await store.read_doc(key) == doc, key
+        summaries = [r for r in (await store.read("index"))["rows"] if r["run_id"] == run_id]
+        assert len(summaries) == 1 and (summaries[0]["state"], summaries[0]["leads"]) == ("failed", len(rep["leads"]))
+        doc = sched.with_defaults(await store.read(SCHEDULE_KEY))
+        assert doc["active_run"] is None
+        record = sched.day_record(doc, day0().date().isoformat())
+        assert (record["state"], record["reason"]) == day
+        assert len(await audit_rows(state, action="hunt.day_missed")) == (1 if cause == "demo" else 0)
+
+    run(go())
+
+
+# --------------------------------------------------------------------------- #
 # Two stops in a row
 # --------------------------------------------------------------------------- #
 def test_two_resumes_in_a_row_still_count_once(run, monkeypatch) -> None:

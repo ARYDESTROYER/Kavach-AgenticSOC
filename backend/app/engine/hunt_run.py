@@ -11,7 +11,9 @@ and fails closed the one that was running) and finishes the job itself with the 
 state (HUNT-D43). The report is two documents written as the run goes (HUNT-D25, HUNT-D41).
 Once finalize has saved the finished report (marked by its private ``_final`` key) a resumed
 job never computes it again: it finishes the steps after the save, each applied once
-(:func:`_finish_steps`), and ends the job with the report's own state.
+(:func:`_finish_steps`), and ends the job with the report's own state. A run that stopped
+(``_end``) saves its failed report the same way, marked ``ended``: a job resumed after a
+restart runs no more methods and ends with the status and code the stop recorded.
 
 Reads (HUNT-D7, HUNT-D15): one primitive call against one source is one read, made through
 ``engine/hunt_reader.py`` inside LOGS' ``read_scope`` under the ``review`` class, with a
@@ -1647,6 +1649,10 @@ async def _run_items(run: Run) -> None:
         # A resume after finalize saved the finished report: its methods are done and its
         # leads are final, so only the steps after the save are left (each applies once).
         _restore_counts(run)
+        if _ended(run):
+            # A run that stopped (``_end``) and saved its failed report: no more methods run.
+            await _complete(runner, job, token, run)
+            return
         await runner.store.begin_item(job.job_id, token, FINALIZE)
         await finalize(run)
         await runner.store.complete_item(job.job_id, token, FINALIZE)
@@ -1758,7 +1764,13 @@ async def _run_items(run: Run) -> None:
 
 
 def _job_status(run: Run) -> Any:
-    """The job's end from the report's state (HUNT-D43)."""
+    """The job's end from the report's state (HUNT-D43); a run that stopped keeps the job
+    status it ended with (``Cancelled`` for a cancellation)."""
+    final = run.core.get("_final")
+    held = final.get("job_status") if isinstance(final, dict) else None
+    if held:
+        with contextlib.suppress(ValueError):
+            return JobStatus(str(held))
     state_name = str(run.core.get("state") or "failed")
     return {"succeeded": JobStatus.SUCCEEDED, "partial": JobStatus.PARTIAL}.get(state_name, JobStatus.FAILED)
 
@@ -1883,18 +1895,23 @@ async def _finish_steps(run: Run) -> None:
     metrics month record the run in the same write (:func:`_apply_once`), the index row is
     replaced by run id, the notice is marked sent in the report before the day ends (so a
     resume after the day ended has nothing left to send), and the day record ends once. The
-    figures come from ``_final``, so a resume counts what the run counted."""
+    figures come from ``_final``, so a resume counts what the run counted. A run that stopped
+    (``_end``, ``_final.ended``) writes no lead rows, lead index or metrics, as before: only
+    its index row, its notice and the day, with the day's ending it recorded."""
     final = run.core.get("_final") if isinstance(run.core.get("_final"), dict) else {}
+    ended = bool(final.get("ended"))
     leads = [lead for lead in run.core.get("leads") or [] if isinstance(lead, dict)]
     state_name = str(run.core.get("state") or "failed")
     count = int(final.get("leads", len(leads)))
     new_leads = int(final.get("new_leads") or 0)
     problems = int(final.get("problems") or 0)
-    await _write_lead_rows(run, leads)
-    await _update_lead_index(run, leads)
+    if not ended:
+        await _write_lead_rows(run, leads)
+        await _update_lead_index(run, leads)
     summary = _summary(run, count, new_leads, problems)
     await _update_index(run, summary)
-    await _update_metrics(run, leads, problems)
+    if not ended:
+        await _update_metrics(run, leads, problems)
     if not final.get("notified"):
         await _notices(run, summary, gap=str(final.get("gap") or ""))
         final["notified"] = True
@@ -1902,11 +1919,26 @@ async def _finish_steps(run: Run) -> None:
         if await _named(run):
             with contextlib.suppress(_StoreDown):
                 await _save(run)
-    await _end_day(run.state, run.store, run.params, run.run_id, run.job.job_id, state_name,
-                   run.core.get("failure_code"), leads=count, new_leads=new_leads, problems=problems)
-    _publish_run(run.state, {"run_id": run.run_id, "state": state_name, "kind": run.params.kind,
-                             "leads": count, "new_leads": new_leads, "data_problems": problems})
+    code = run.core.get("failure_code")
+    if ended:
+        held = final.get("day")
+        day = (str(held[0]), str(held[1])) if isinstance(held, list) and len(held) == 2 else None
+        await _end_day(run.state, run.store, run.params, run.run_id, run.job.job_id, state_name, code,
+                       problems=problems, day=day)
+        _publish_run(run.state, {"run_id": run.run_id, "state": state_name, "kind": run.params.kind,
+                                 "failure_code": code})
+    else:
+        await _end_day(run.state, run.store, run.params, run.run_id, run.job.job_id, state_name, code,
+                       leads=count, new_leads=new_leads, problems=problems)
+        _publish_run(run.state, {"run_id": run.run_id, "state": state_name, "kind": run.params.kind,
+                                 "leads": count, "new_leads": new_leads, "data_problems": problems})
     _drop_standup_cache()
+
+
+def _ended(run: Run) -> bool:
+    """Whether the stored report is a stopped run's (``_end``) rather than a finished one."""
+    final = run.core.get("_final")
+    return isinstance(final, dict) and bool(final.get("ended"))
 
 
 def _data_problems(run: Run) -> int:
@@ -2231,7 +2263,7 @@ async def _end(runner: Any, job: Any, token: str, params: HuntRunParams, run: Ru
         await _complete(runner, job, token, finished)
         return
     state = runner.state
-    problems = 0
+    status = job_status or JobStatus.FAILED
     if run is not None and run.core and await _named(run):
         run.core["state"], run.core["failure_code"] = state_name, code
         run.core["finished_at"] = _iso(datetime.now(timezone.utc))
@@ -2241,18 +2273,22 @@ async def _end(runner: Any, job: Any, token: str, params: HuntRunParams, run: Ru
         run.core.pop("_pending", None)
         run.core.pop("_history_days", None)
         _sync_counts(run)
+        # Saved as ended: a job resumed after a restart (the stop's cause gone by then) runs
+        # no more methods and never rewrites this report; it finishes the steps below with
+        # the job status and the day's ending recorded here (HUNT-D43).
+        run.core["_final"] = {"ended": True, "leads": len(run.core.get("leads") or []), "new_leads": 0,
+                              "problems": _data_problems(run), "gap": "", "notified": False,
+                              "job_status": status.value, "day": list(day) if day else None}
         with contextlib.suppress(_StoreDown):
             await _save(run)
-        problems = _data_problems(run)
-        summary = _summary(run, len(run.core.get("leads") or []), 0, problems)
-        await _update_index(run, summary)
-        await _notices(run, summary)
-        _drop_standup_cache()
-    await _end_day(state, state.hunt_store, params, params.run_id, job.job_id, state_name, code, problems=problems,
-                   day=day)
+        run.finalized = True
+        await _finish_steps(run)
+        await _finish_job(runner, job, token, status, code=code, run=run)
+        return
+    await _end_day(state, state.hunt_store, params, params.run_id, job.job_id, state_name, code, day=day)
     _publish_run(state, {"run_id": params.run_id, "state": state_name, "kind": params.kind,
                          "failure_code": code})
-    await _finish_job(runner, job, token, job_status or JobStatus.FAILED, code=code, run=run)
+    await _finish_job(runner, job, token, status, code=code, run=run)
 
 
 async def _finish_job(runner: Any, job: Any, token: str, status: Any, *, code: Any = None,
