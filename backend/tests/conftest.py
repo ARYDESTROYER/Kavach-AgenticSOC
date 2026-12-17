@@ -187,6 +187,22 @@ def _steady_starter_budgets(request: pytest.FixtureRequest, monkeypatch: pytest.
 
 
 @pytest.fixture(autouse=True)
+def _fresh_source_read_limiter():
+    """Autouse: every test starts with full per-source read buckets (Round 20, LOGS SPEC 4.4).
+
+    The process read limiter (``engine.source_read_limiter.LIMITER``) is process-local, and the
+    suite runs in one process: without this, a test inherited the tokens earlier tests had spent
+    at the same source id (``s1``, the Demo sources) and each of its reads then waited for a
+    refill in real time (half a second a read at the default 120 a minute), which made the suite
+    slow and a test's timing depend on the tests before it. A restart clears the limiter the same
+    way (``SourceReadLimiter.reset``); tests of the limiter itself build their own or reset it."""
+    from app.engine import source_read_limiter
+
+    source_read_limiter.LIMITER.reset()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
 

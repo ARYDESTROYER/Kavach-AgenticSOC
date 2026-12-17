@@ -50,6 +50,19 @@ HISTORY_DAYS = 60
 ACTIVE_STATUSES = frozenset({"new", "open", "needs_human", "investigating", "escalated", "on_hold"})
 
 
+def _roomy_reads(prefs: Any) -> Any:
+    """``prefs.caps`` with the per-source read rate at its maximum
+    (``caps.max_log_reads_per_minute_per_source``), for every Demo app of this module.
+
+    These apps answer the golden questions back to back (the titles test asks them all in one
+    test), and once a source's bucket is spent the process read limiter waits for each refill in
+    real time (half a second a read at the default 120 a minute). Those waits are not what these
+    tests check: a chat read waits and is then granted at either rate, so no answer changes. The
+    limiter is one per process and reads the settings of the app started last, so every app of
+    the module sets it. The limiter's own tests are ``tests/test_source_read_limiter.py``."""
+    return prefs.caps.model_copy(update={"max_log_reads_per_minute_per_source": 6_000})
+
+
 def _in_active_scope(case: Any) -> bool:
     """Open and not open Event activity (the engine's own ``is_event_activity``): the Case
     Manager Active scope, which chat's open filter (``status_group`` active), its open list
@@ -1307,7 +1320,8 @@ def client() -> Iterator[TestClient]:
     async def lifespan(app: FastAPI):
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
-        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.update_prefs(state.prefs.model_copy(update={
+            "setup_complete": True, "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=HISTORY_DAYS)
         app.state.tlsoc = state
         yield
@@ -2406,7 +2420,8 @@ def starter_client() -> Iterator[TestClient]:
     async def lifespan(app: FastAPI):
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
-        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.update_prefs(state.prefs.model_copy(update={
+            "setup_complete": True, "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=HISTORY_DAYS)
         app.state.tlsoc = state
         yield
@@ -2955,7 +2970,8 @@ def signed_in_client() -> Iterator[TestClient]:
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
         await state.update_prefs(state.prefs.model_copy(update={
-            "setup_complete": True, "rbac": state.prefs.rbac.model_copy(update={"enabled": True})}))
+            "setup_complete": True, "rbac": state.prefs.rbac.model_copy(update={"enabled": True}),
+            "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=30)
         rows, _cursor, _snapshot, _consistency = await state.cases.export_page(limit=500, cursor=None)
         active = sorted((c for c in rows if _status(c) in ACTIVE_STATUSES),
@@ -3747,7 +3763,8 @@ def half_risk_client() -> Iterator[TestClient]:
     async def lifespan(app: FastAPI):
         state = AppState.create(secrets=secrets, es=InMemoryESClient(), provider_overrides=overrides)
         await state.startup(start_poller=False)
-        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.update_prefs(state.prefs.model_copy(update={
+            "setup_complete": True, "caps": _roomy_reads(state.prefs)}))
         await state.enable_demo(mode="seeded", seed=1337, history_days=HISTORY_DAYS)
         now = datetime.now(UTC)
         await state.cases.save(Case(
