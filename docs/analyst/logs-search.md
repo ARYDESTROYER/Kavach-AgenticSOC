@@ -312,7 +312,9 @@ Global search is bounded and requires `cases:read`. It is a navigation aid, not 
 unbounded raw-event search engine.
 
 **Open in Logs** on a Workspace Chat result opens Logs with the exact query and absolute
-time window behind that result, so you can inspect the events yourself.
+time window behind that result, so you can inspect the events yourself. A result filtered to
+alerts opens with `@role:"alerts"`; one filtered to event logs or to undeclared records offers
+Copy query instead, since `@role:"events"` also matches records whose feed declares no role.
 
 ## What is recorded
 

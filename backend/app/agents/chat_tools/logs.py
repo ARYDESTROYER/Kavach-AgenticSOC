@@ -3544,12 +3544,14 @@ def _severity_breakdown(
     # the Round 20 integration (NP-4), the alert kind it had (``severity_drill``). A filter the
     # page cannot express (an IP, a user, a host, a raw severity floor, an event or undeclared
     # kind, a ``where`` condition) means no Logs view, and free text means none when a
-    # live-tail ring (which ignores it) was read.
+    # live-tail ring (which ignores it) was read. An alert count that read a ring has none
+    # either (INT-R11): the Logs page reads a ring's ``@role`` from the push source's current
+    # role as well as from each record's own, the count from each record's own.
     entity_opts = entity_log_opts(args)
+    ring_read = any(s.mode == "buffer" for s in answered)
     expressible = (entity_opts is not None
-                   and all(getattr(args, key, None) in (None, [], ())
-                           for key in LOGS_UNEXPRESSIBLE_FILTERS if key != "record_kind")
-                   and not (args.contains is not None and any(s.mode == "buffer" for s in answered)))
+                   and all(getattr(args, key, None) in (None, [], ()) for key in LOGS_UNEXPRESSIBLE_FILTERS)
+                   and not ((args.contains is not None or args.record_kind is not None) and ring_read))
 
     def level_drill(level: str, source_id: str | None = named) -> Any:
         if not expressible:

@@ -501,22 +501,31 @@ def _absolute_bound(text: Any, ts: str) -> str | None:
 
 
 def logs_link(read: InvestigationRead, model_input: Mapping[str, Any]) -> dict[str, Any] | None:
-    """The Logs page view of one read when the page can express it exactly (LOGS-D28, the chat
-    tools' rule): one named source, no record kind filter and no other filter the page cannot
-    carry, an absolute window of at most 90 days, and an entity, free text or rule the page
-    filters by; else None (the Console offers the query instead)."""
+    """The Logs page view of one read when the page can express it exactly (LOGS-D28 as relaxed
+    by the integration ruling INT-R11, the chat tools' rule): one named source, no record kind
+    filter or the alerts one (``logRole`` alerts, ``@role:"alerts"``, only on a read the source
+    ran as a native search, never a ring's), no other filter the page cannot carry, an absolute
+    window of at most 90 days, and an entity, free text or rule the page filters by; else None
+    (the Console offers the query instead). An event or undeclared filter has no view:
+    ``@role:"events"`` also matches records whose feed declares no role."""
     from ..agents.blocks import is_safe_log_query
     from ..agents.chat_tools.common import (
         LOGS_PAGE_MAX_DAYS,
         _NAV_ID_RE,
         _NAV_TIME_RE,
+        logs_kind_opts,
         nav_instant,
         valid_rule_ref,
     )
 
-    if read.status not in ("ok",) or read.record_kind != "any" or not read.source_id:
+    kind_opts = logs_kind_opts(read.record_kind)
+    if read.status not in ("ok",) or kind_opts is None or not read.source_id:
         return None
     if read.language not in (None, "kql") or read.tool in ("log_fields", "surrounding_events", "es_query"):
+        return None
+    if kind_opts and read.language != "kql":
+        # Positive evidence that the source ran the kind as its alerts indices (a KQL query with
+        # the ``_index`` clause): a ring or a read with no stored query keeps Copy query.
         return None
     if any(model_input.get(key) not in (None, "", [], ()) for key in UNEXPRESSIBLE_KEYS):
         return None
@@ -548,6 +557,7 @@ def logs_link(read: InvestigationRead, model_input: Mapping[str, Any]) -> dict[s
             opts["logEntityRole"] = match.role
     if not opts:
         return None
+    opts.update(kind_opts)
     start_text, end_text = nav_instant(start, round_up=True), nav_instant(end, round_up=False)
     if not (_NAV_TIME_RE.fullmatch(start_text) and _NAV_TIME_RE.fullmatch(end_text)):
         return None

@@ -326,7 +326,13 @@ def test_a_level_drill_carries_the_entity_and_the_alert_kind() -> None:
     ``where`` condition, which no Logs link carries, leave no view."""
     from datetime import datetime, timedelta, timezone
 
-    from app.agents.chat_tools.common import LOGS_UNEXPRESSIBLE_FILTERS, Window, entity_log_opts, severity_drill
+    from app.agents.chat_tools.common import (
+        LOGS_UNEXPRESSIBLE_FILTERS,
+        Window,
+        entity_log_opts,
+        logs_kind_opts,
+        severity_drill,
+    )
     from app.agents.chat_tools.logs import LogStatsInput
 
     end = datetime(2026, 12, 10, tzinfo=timezone.utc)
@@ -343,4 +349,9 @@ def test_a_level_drill_carries_the_entity_and_the_alert_kind() -> None:
     assert severity_drill("high", window, record_kind="event") is None
     assert severity_drill("high", window, record_kind="undeclared") is None
     assert entity_log_opts(LogStatsInput()) == {}
-    assert {"record_kind", "where"} <= set(LOGS_UNEXPRESSIBLE_FILTERS)
+    # INT-R11: the kind is judged by itself, alerts expressible and the other kinds not.
+    assert "where" in LOGS_UNEXPRESSIBLE_FILTERS and "record_kind" not in LOGS_UNEXPRESSIBLE_FILTERS
+    assert logs_kind_opts("alert") == {"logRole": "alerts"}
+    assert logs_kind_opts(None) == logs_kind_opts("any") == {}
+    assert logs_kind_opts("event") is None and logs_kind_opts("undeclared") is None
+    assert logs_kind_opts("alerts") is None and logs_kind_opts(1) is None

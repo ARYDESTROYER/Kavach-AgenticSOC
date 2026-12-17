@@ -755,11 +755,19 @@ _NAV_TIME_RE = re.compile(NAV_TIME_PATTERN)
 # match a rule the way it does (any rule identity of an event, never a substring), so
 # ``rule`` is expressible. The chat ``severity_gte`` is a raw number, not the page's
 # named level, so it stays out.
-#: Round 20 (LOGS-D28): ``record_kind`` too: the Logs page cannot express a record kind, so a
-#: kind-filtered read offers Copy query instead of Open in Logs (``any`` is no filter). Since the
-#: review of the Round 20 integration (NP-4) ``where`` too (HUNT-D27): a link carries no condition
-#: in the filter grammar, so a Logs view of such a read would show more than it counted.
-LOGS_UNEXPRESSIBLE_FILTERS: tuple[str, ...] = ("ip", "user", "host", "severity_gte", "ids", "record_kind", "where")
+#: Since the review of the Round 20 integration (NP-4) ``where`` too (HUNT-D27): a link carries no
+#: condition in the filter grammar, so a Logs view of such a read would show more than it counted.
+#: ``record_kind`` is judged apart, by :func:`logs_kind_opts` (LOGS-D28, relaxed for alerts by the
+#: integration ruling INT-R11).
+LOGS_UNEXPRESSIBLE_FILTERS: tuple[str, ...] = ("ip", "user", "host", "severity_gte", "ids", "where")
+#: Round 20 (LOGS-D28, as relaxed by the integration ruling INT-R11): the record kinds the Logs page
+#: can express EXACTLY, with the ``logRole`` each opens. ``@role:"alerts"`` matches only the records
+#: whose feed declares the alerts role (on a native source, the indices of its alerts feeds; no
+#: feeds, no alerts), which is the ``alert`` population the log tools count
+#: (``engine.record_kind.feed_record_kind``). ``event`` and ``undeclared`` have no Logs view:
+#: ``@role:"events"`` also matches records whose feed declares no role, so a link would show a
+#: different population than the answer counted.
+LOGS_KIND_ROLES: dict[str, str] = {"alert": "alerts"}
 #: The longest rule value a drill ref or the Logs "Rule is" filter takes (the router's
 #: ``rule`` deep link and ``blocks.NavRefOpts.rule``).
 RULE_REF_MAX_CHARS = 256
@@ -792,7 +800,7 @@ def nav_instant(moment: datetime, *, round_up: bool) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%S") + (f".{millis:03d}" if millis else "") + "Z"
 
 
-def _searched_every_source(observation: dict[str, Any]) -> bool | None:
+def _searched_every_source(observation: dict[str, Any], *, kind_answered: bool = False) -> bool | None:
     """Whether the call's sources all applied its query (``True``), at least one
     did not (``False``), or the observation lists none (``None``: one connector).
 
@@ -800,13 +808,16 @@ def _searched_every_source(observation: dict[str, Any]) -> bool | None:
     the log tools filter its rows themselves, but ``GET /api/logs`` returns the
     whole ring, so the Logs view of such a call would be WIDER than its block.
     Positive evidence only: a listed source whose mode is not ``search`` (missing,
-    unknown) counts as not searched."""
+    unknown) counts as not searched. ``kind_answered`` (an alerts call, INT-R11): a
+    source the kind filter answered without a read (:func:`_answered_by_kind`) counts as
+    searched, as long as at least one source was read with a search."""
     sources = observation.get("sources")
     if sources is None:
         return None
     if not isinstance(sources, list) or not sources:
         return False
-    return all(isinstance(s, dict) and s.get("mode") == "search" for s in sources)
+    read = [s for s in sources if not (kind_answered and _answered_by_kind(s))]
+    return bool(read) and all(isinstance(s, dict) and s.get("mode") == "search" for s in read)
 
 
 def _only_known_modes(observation: dict[str, Any]) -> bool:
@@ -816,17 +827,47 @@ def _only_known_modes(observation: dict[str, Any]) -> bool:
             and all(isinstance(s, dict) and s.get("mode") in ("search", "buffer") for s in sources))
 
 
+def logs_kind_opts(record_kind: Any) -> dict[str, str] | None:
+    """The Logs link keys of a record kind filter (:data:`LOGS_KIND_ROLES`): ``{}`` without a
+    filter (``None``, or ``any``, which is no filter), ``{"logRole": "alerts"}`` for ``alert``,
+    and ``None`` for a kind the Logs page cannot express exactly (``event``, ``undeclared``,
+    anything else), which then gets no Logs view."""
+    if record_kind is None or record_kind == "any":
+        return {}
+    role = LOGS_KIND_ROLES.get(record_kind) if isinstance(record_kind, str) else None
+    return {"logRole": role} if role else None
+
+
+def _answered_by_kind(entry: Any) -> bool:
+    """A fan-out entry a record kind filter answered WITHOUT a read (``logs._skipped_entry``,
+    the only entry that names no ``mode``): a native source whose index list holds no index of
+    that kind (an exact zero) or whose feeds declare no role (``not_searchable``). The Logs page
+    applies ``@role`` to the same index list, so such a source shows nothing there either."""
+    return (isinstance(entry, dict) and "mode" not in entry and "source_id" in entry
+            and entry.get("status") in ("ok", "not_searchable")
+            and (entry.get("status") != "ok" or entry.get("total") == 0))
+
+
 def logs_console_view(
     ctx: ChatToolContext, args: Any, observation: Any = None, *, now: datetime | None = None,
 ) -> dict[str, Any] | None:
-    """``{"page": "logs", "opts": {logQuery?, rule?, from, to, sourceId?}}`` for a log
-    tool call whose filter the Logs page can express EXACTLY, else ``None``.
+    """``{"page": "logs", "opts": {logQuery?, rule?, logRole?, from, to, sourceId?}}`` for a
+    log tool call whose filter the Logs page can express EXACTLY, else ``None``.
 
     The Logs page (``GET /api/logs``) filters by free text (``contains``), an exact
     rule ("Rule is", Round 14), a time window and one optional source, so the view is
     exact only when:
 
-    * the call used no other filter (:data:`LOGS_UNEXPRESSIBLE_FILTERS`);
+    * the call used no other filter (:data:`LOGS_UNEXPRESSIBLE_FILTERS`), and its record
+      kind, if any, is one the page expresses (:func:`logs_kind_opts`: alerts, as
+      ``@role:"alerts"``, since the integration ruling INT-R11; an event or undeclared filter
+      gets no view). An alerts call keeps its view only when every source it read was a
+      search (a native source, or a Demo simulator, which declares each record's role): on a
+      push source's live-tail ring the Logs page reads ``@role`` from the source's role as it
+      is set NOW as well as from each record's own role, while the call counted each record's
+      own role, so a ring read of alerts gets no view, a rule-only one included. A source the
+      kind filter answered without a read (:func:`_answered_by_kind`) shows nothing on the
+      Logs page either, so it keeps the view;
     * its free text is router-safe (single line, no control/format characters) and
       has no edge whitespace (the Logs page trims what it sends);
     * every source it read APPLIED that filter: the call's ``observation`` must say
@@ -853,15 +894,20 @@ def logs_console_view(
     import the log tools). Pure apart from reading the clock when ``now`` is None."""
     if any(getattr(args, key, None) not in (None, [], ()) for key in LOGS_UNEXPRESSIBLE_FILTERS):
         return None
+    kind_opts = logs_kind_opts(getattr(args, "record_kind", None))
+    if kind_opts is None:
+        return None  # an event or undeclared filter: @role:events also holds undeclared records
     if not isinstance(observation, dict):
         return None  # nothing says what ran, so nothing says the view is exact
-    searched = _searched_every_source(observation)
-    if searched is False and not (getattr(args, "rule", None) is not None and getattr(args, "contains", None) is None
+    searched = _searched_every_source(observation, kind_answered=bool(kind_opts))
+    if searched is False and not (not kind_opts and getattr(args, "rule", None) is not None
+                                  and getattr(args, "contains", None) is None
                                   and _only_known_modes(observation)):
         # A live-tail ring ignores free text, so a Logs view of a call that used one
         # would show the whole ring. A "Rule is" filter is applied to ring rows by the
         # Logs page itself (Round 14 SPEC §4.6.1), within the window, so a rule-only call
-        # that read rings keeps its view.
+        # that read rings keeps its view; an alerts call that read a ring does not (INT-R11:
+        # the page reads a ring's @role from the push source's current role too).
         return None
     default = None
     if getattr(args, "entity", None) is not None:
@@ -908,6 +954,7 @@ def logs_console_view(
     if entity is None:
         return None
     opts.update(entity)
+    opts.update(kind_opts)
     opts["from"], opts["to"] = start, end
     source = getattr(ctx, "source_id", None) or getattr(args, "source_id", None)
     if source:
@@ -989,10 +1036,13 @@ def severity_drill(
 
     Review of the Round 20 integration (NP-4): an alert count opens the level's alerts
     (``logRole`` alerts, ``@role:alerts``); an event or undeclared count has no exact Logs view
-    (``@role:events`` also holds records whose feed declares no role), so it gets ``None``."""
+    (``@role:events`` also holds records whose feed declares no role), so it gets ``None``
+    (:func:`logs_kind_opts`). The caller leaves out an alert count that read a live-tail ring
+    (INT-R11)."""
     if level not in SEVERITY_LEVELS:
         return None
-    if record_kind not in (None, "alert"):
+    kind_opts = logs_kind_opts(record_kind)
+    if kind_opts is None:
         return None
     bounds = drill_window(window, logs=True)
     if bounds is None:
@@ -1008,8 +1058,7 @@ def severity_drill(
         opts["logQuery"] = log_query
     if entity:
         opts.update(entity)
-    if record_kind == "alert":
-        opts["logRole"] = "alerts"
+    opts.update(kind_opts)
     return {"page": "logs", "opts": {**opts, **bounds, **_drill_source(source_id)}}
 
 
@@ -1670,6 +1719,7 @@ __all__ = [
     # Round 14 (SPEC §4.6.3, §4.7.2, F7).
     "CASES_LIST_WINDOW_HOURS",
     "CASE_STATUS_WORDS",
+    "LOGS_KIND_ROLES",
     "LOGS_UNEXPRESSIBLE_FILTERS",
     "RULE_REF_MAX_CHARS",
     "SEVERITY_LEVELS",
@@ -1677,6 +1727,7 @@ __all__ = [
     "case_severity_drill",
     "coarsen_counts",
     "drill_window",
+    "logs_kind_opts",
     "rule_drill",
     "severity_categories",
     "severity_drill",

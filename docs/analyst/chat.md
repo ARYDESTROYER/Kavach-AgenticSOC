@@ -964,13 +964,16 @@ can filter by origin, and case counts group by it.
 to Alerts or Events (see [Feeds and mapping](../sources/feeds-mapping.md)). Until then its
 records read Undeclared in chat, in investigations and on the Logs page.
 
-**Copy query instead of Open in Logs.** The Logs query language cannot say a record kind yet,
-so an answer filtered by kind offers **Copy query** (the query the source ran) rather than an
-**Open in Logs** link that would show a different population. A hunt read with a condition in
-the Logs query language (`where`) does the same. An answer over every kind keeps its Open in
-Logs link. A severity breakdown of alerts is the exception: each level opens that level's
-alerts in Logs (`@role:"alerts"`), while a breakdown of event logs opens no level, since Logs
-cannot tell an event log from a record whose feed declares no role.
+**Open in Logs for alerts, Copy query for event logs.** An answer filtered to alerts opens Logs
+on the same alerts (`@role:"alerts"`, the records whose feed declares the alerts role), with its
+source, entity, rule and window, and each level of a severity breakdown of alerts opens that
+level's alerts. An answer filtered to event logs or to undeclared records offers **Copy query**
+(the query the source ran) instead: in Logs, `@role:"events"` also matches records whose feed
+declares no role, so a link would show more records than the answer counted. An alerts answer
+that read a push source's in-memory events offers Copy query too, because Logs reads those
+records' role from the source's role as it is set now, which can differ from the role a record
+arrived with. A hunt read with a condition in the Logs query language (`where`) offers Copy
+query as well. An answer over every kind keeps its Open in Logs link.
 
 Every log read chat makes is written to the audit log before it is sent to the source. When
 the audit log cannot be written, the read is refused ("not read: the audit log could not be
@@ -1023,7 +1026,8 @@ log records by severity", counts every kind under **Records by severity**.
   opened row lists the level's rules (up to 20, then "+N more rules"), each with its count,
   its rule sheet and a Logs view of that rule at that level, then the level's own Logs
   view, which keeps the breakdown's rule, text and entity. A breakdown of alerts opens the
-  level's alerts (`@role:"alerts"`); a breakdown of event logs has no level Logs views.
+  level's alerts (`@role:"alerts"`), unless it read a push source's in-memory events; a breakdown
+  of event logs has no level Logs views.
 - **Split by**, in the block header when the answer carries more than one split (on a
   phone or in the Case Manager column, in the block's `⋯` menu, so the title keeps the
   full width): None, Rule or Source. Source swaps the Top column for the top sources, and

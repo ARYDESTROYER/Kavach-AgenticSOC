@@ -7,7 +7,8 @@
  *
  * Each row: the read id, the tool's words, the source, the kind filter, the window, the
  * result and the counts by kind, a Cited badge, and its actions: Open in Logs (only when the
- * route sent `logs_link`: the Logs page cannot express a kind filter, LOGS-D28), Query (a
+ * route sent `logs_link`: an alerts read opens `@role:"alerts"`, while the Logs page cannot
+ * express an event or undeclared filter, LOGS-D28 and INT-R11), Query (a
  * disclosure with the window, the entity, the full reason and the query in its language,
  * with Copy) and View events (the one event sheet on the read's references, Previous and
  * Next between them). Queries, Logs links and events need `sources:read`; without it the

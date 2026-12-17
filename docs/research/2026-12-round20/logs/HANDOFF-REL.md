@@ -205,3 +205,48 @@ The sheet's kind line (`recordKindLine`): `Alert, {feed} feed`, `Event, {feed} f
   cites on other sources (`CaseDetail` and `EvidencePanel` pass `filterElsewhere` to
   `CaseEvents`); `readSourceName(read, names?)` and `rowName(read, names?)` take the sources
   list's names; the reads route marks a fan-out cited only on the sources its evidence holds.
+
+## 8. Integration ruling INT-R11: Open in Logs for alerts
+
+The review of the Round 20 integration relaxed LOGS-D28 for alerts only (ruling INT-R11). The
+deep-link key `logRole` (only `alerts`, written into the explorer query as `@role:"alerts"`)
+expresses the alert population exactly: `@role:"alerts"` matches the indices of a source's
+alerts feeds, the same indices the log tools count as `alert` (`feed_record_kind`); a source
+without feeds, or whose feeds declare no alerts role, shows nothing for it, as the tools count
+nothing there.
+
+- Chat (`search_logs`, `log_stats`, `investigate_entity`): an answer filtered to alerts offers
+  Open in Logs with `logRole` `alerts`, under the existing rules of `logs_console_view` (named
+  sources, windows, entity defaults, the other unexpressible filters). `record_kind` left
+  `LOGS_UNEXPRESSIBLE_FILTERS` and is judged by `common.logs_kind_opts` (`LOGS_KIND_ROLES`). A
+  fan-out source the kind filter answered without a read (an exact zero, or not searchable)
+  keeps the view, since the explorer shows nothing there either.
+- `event` and `undeclared` keep Copy query: `@role:"events"` also matches records whose feed
+  declares no role. `any` stays no filter.
+- An alerts read of a push source's live-tail ring keeps Copy query, a rule-only one included:
+  the explorer reads a ring's `@role` from the push source's role as it is set now as well as
+  from each record's own, the tools from each record's own, so a source switched to alerts
+  would show its earlier records as alerts there. The severity breakdown's level views follow
+  the same rule.
+- The AI investigation tab's reads list (`logs_link` in `routes_investigator_logs.py`): an
+  alerts read opens Logs with `logRole` `alerts` only when its stored query is KQL (positive
+  evidence of a native search) and it has an entity, free text or rule; a ring read, a read
+  without a stored query and an event or undeclared read keep Query.
+- Proof in the tests (`backend/tests/test_chat_logs_record_kind.py`): the explorer, given the
+  link's query, shows exactly the records the answer counted (an entity, a source role, a rule,
+  a fan-out past answered sources, and the seeded Demo per source and over every source);
+  `@role:"events"` shows more than an events answer counted; a ring shows an earlier record as
+  an alert that the count leaves out.
+- Known limitations: the line in section 3 ("A read filtered by record kind offers no Open in
+  Logs on the AI investigation tab ...") now reads: a read filtered to event logs or to
+  undeclared records offers no Open in Logs, because `@role:"events"` also matches records
+  whose feed declares no role; an alerts read of a push source's in-memory events offers none
+  either.
+- Help Center: `docs/analyst/chat.md` ("Open in Logs for alerts, Copy query for event logs"),
+  `docs/analyst/investigation.md` (Open in Logs) and `docs/analyst/logs-search.md` (Open in Logs
+  on a chat result).
+- CHANGELOG line, if REL wants one: "Chat answers and investigation reads filtered to alerts
+  open Logs on those alerts; event log answers offer Copy query."
+
+Ruling INT-R12, the same review: the Logs chart's legend leaves out a series with no records in
+range (no "Undeclared 0" under the Kind split), each remaining series keeping its colour.
