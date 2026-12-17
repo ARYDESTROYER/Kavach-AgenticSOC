@@ -740,6 +740,9 @@ class NotificationService:
                            "detail": f"dispatch error: {type(exc).__name__}"}
                 rec["trigger"] = trigger
                 rec["ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                # One attempted channel send for the Health page, as notify() counts a case
+                # notice's (HEALTH-D29): rate-limited and de-duplicated skips continued above.
+                runtime_health.note_notification(type=ch.type, ok=bool(rec.get("ok")))
                 sent.append(rec)
                 await self._audit_send("", rec, trigger)
         except Exception as exc:  # noqa: BLE001 - fire-and-forget
