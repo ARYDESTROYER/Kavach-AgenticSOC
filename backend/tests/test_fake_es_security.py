@@ -131,6 +131,52 @@ async def test_index_terms_with_sub_aggregations(es: InMemoryESClient) -> None:
             expected = outcome(fake._matches, query, did, src, idx)
             assert outcome(compiled, did, src, idx) == expected, query
 
+    # A test replaces one of the interpreter's steps (``_matches``, ``_matches_bool``,
+    # ``_term_match``, ``_range_match``) to emulate a real cluster: an analysed ``text`` field, an
+    # ``_index`` wildcard. While one is replaced, a search and these aggregations read every
+    # document through it, nested clauses included.
+    from app.utils import dotted_get
+
+    async def hosts(query):
+        found = await es.search_logs("logs-a-*", {"size": 10, "query": query, "aggs": {
+            "f": {"filter": query}, "fs": {"filters": {"filters": {"q": query}}}}})
+        names = sorted(hit["_source"]["host"]["name"] for hit in found["hits"]["hits"])
+        assert found["aggregations"]["f"]["doc_count"] == len(names), query
+        assert found["aggregations"]["fs"]["buckets"]["q"]["doc_count"] == len(names), query
+        return names
+
+    nested = {"bool": {"filter": [{"term": {"host.name": "zzz"}}]}}
+    in_bool = {"bool": {"filter": [{"term": {"host.name": "h1"}}]}}
+    folded = {"term": {"host.name": "H1"}}
+    newer = {"range": {"@timestamp": {"gte": "2026-12-02T00:00:00Z"}}}
+    assert not fake._hooks_replaced()
+    assert [await hosts(q) for q in (nested, in_bool, folded, newer)] == [[], ["h1"], [], ["h2"]]
+
+    original_matches, original_bool = fake._matches, fake._matches_bool
+    original_range = fake._range_match
+
+    def matches(query, doc_id, src, index=""):  # the term on "zzz" matches every document
+        if query == {"term": {"host.name": "zzz"}}:
+            return True
+        return original_matches(query, doc_id, src, index)
+
+    def term_match(src, field, value, *, index="", insensitive=False):  # an analysed field
+        return str(dotted_get(src, field)).lower() == str(value).lower()
+
+    cases = [
+        ("_matches", matches, nested, ["h1", "h2"]),
+        ("_matches_bool", lambda b, *args: not original_bool(b, *args), in_bool, ["h2"]),
+        ("_term_match", term_match, folded, ["h1"]),
+        ("_range_match", lambda *args: not original_range(*args), newer, ["h1"]),
+    ]
+    for name, replacement, query, expected in cases:
+        with pytest.MonkeyPatch.context() as mp:
+            mp.setattr(fake, name, replacement)
+            assert fake._hooks_replaced(), name
+            assert await hosts(query) == expected, name
+    assert not fake._hooks_replaced()
+    assert await hosts(nested) == [] and await hosts(newer) == ["h2"]
+
 
 async def test_field_caps_dates_and_unmapped(es: InMemoryESClient) -> None:
     plain = await es.field_caps_logs("logs-*", ["@timestamp"])

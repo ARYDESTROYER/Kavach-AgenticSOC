@@ -1310,10 +1310,6 @@ def _matches(
     return False
 
 
-#: :func:`_matches` as this module defines it. :func:`_matcher` compiles a query only while
-#: it is the one in use, so a test that wraps ``_matches`` keeps the interpreted path.
-_MATCHES = _matches
-
 _Predicate = Callable[..., bool]
 
 
@@ -1325,10 +1321,23 @@ def _matcher(query: Any) -> _Predicate:
     ``bool``, ``term``, ``terms``, ``range`` and ``exists`` are compiled, in the order
     :func:`_matches` tries them; every other clause, and any clause of an unusual shape, is
     answered by :func:`_matches` itself, so an error a malformed clause raises is still raised
-    when, and only when, a document reaches it."""
-    if _matches is not _MATCHES:
+    when, and only when, a document reaches it.
+
+    The compiled clauses fold in the interpreter's own steps (:func:`_matches_bool`,
+    :func:`_term_match`, :func:`_range_match`). A test replaces one of those, or ``_matches``
+    itself, to emulate what a real cluster does (an analysed ``text`` field, an ``_index``
+    wildcard), so while any of them is not the one this module defines (:data:`_HOOKS`) the
+    whole query is interpreted and every document reaches the replacement."""
+    if _hooks_replaced():
         return _interpreted(query)
     return _compile_child(query)
+
+
+def _hooks_replaced() -> bool:
+    """Whether a matching step :func:`_matcher` folds in has been replaced (a test's
+    ``monkeypatch.setattr(fake, "_term_match", ...)``)."""
+    module = globals()
+    return any(module[name] is not original for name, original in _HOOKS.items())
 
 
 def _interpreted(query: Any) -> _Predicate:
@@ -1638,6 +1647,16 @@ def _range_match(src: dict[str, Any], field: str, bounds: dict[str, Any]) -> boo
             if op == "lt" and not actual < bound:
                 return False
     return True
+
+
+#: The interpreter's matching steps as this module defines them: :func:`_matcher` compiles a
+#: query only while each of these is the one in use (:func:`_hooks_replaced`).
+_HOOKS: dict[str, Callable[..., bool]] = {
+    "_matches": _matches,
+    "_matches_bool": _matches_bool,
+    "_term_match": _term_match,
+    "_range_match": _range_match,
+}
 
 
 # --------------------------------------------------------------------------- #
