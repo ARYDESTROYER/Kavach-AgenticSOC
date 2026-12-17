@@ -76,9 +76,9 @@ With sign-in turned off there is no fresh sign-in step, and the owner reads "Any
 is off)". If sign-in is turned on later, the review pauses until someone turns it on again.
 
 **Settings → General → Automation → Daily event review** shows whether it is on and when it
-runs next, with **Open schedule**. The plan is edited only on the Schedule tab: a change to
-`hunting` through the general settings answers "Change the daily event review on the Hunts
-page, Schedule tab."
+runs next, with **Open schedule** ("Reading the schedule" while it loads). The plan is edited
+only on the Schedule tab: a change to `hunting` through the general settings answers "Change
+the daily event review on the Hunts page, Schedule tab."
 
 ## The Hunts page
 
@@ -127,7 +127,9 @@ The chosen report shows:
 ### Leads
 
 A table of leads from the last 14 reviewed dates (choose a range of at most 31 days), with
-the reviewed date, the entity, the methods, the score, New or Seen before, the state (Open,
+the reviewed date (the column head names the review's zone, as in "Reviewed (UTC)"; on a
+phone the list says "Reviewed dates in UTC"), the entity, the methods, the score, New or Seen
+before, the state (Open,
 Useful, Benign, Not enough information, Promoted to case 1042, Suppressed until 12 Jan 2027)
 and the review sample mark. Filter by method, state, grade or new. When a day held more leads
 than its list keeps, a row says how many more are in that day's report.
@@ -137,8 +139,10 @@ opens the lead sheet, Escape closes it and returns focus to the row. The grading
 (Useful), **2** (Benign) and **3** (Not enough information) work only while focus is in the
 table, and the page announces what they did ("Graded 3 leads Useful."); in Demo Mode they
 announce why nothing changed. The selection bar has the same grades as buttons. Opening a
-lead writes its `run=` and `lead=` to the address, so the link opens the same sheet. Holders of `hunts:manage` see the **Suppressions** list below the
-table.
+lead writes its `run=` and `lead=` to the address, so the link opens the same sheet.
+
+The **Suppressions** list below the table shows every active suppression; holders of
+`hunts:manage` can remove one.
 
 ### Schedule
 
@@ -167,9 +171,10 @@ table.
 
 After a change of time zone while the review is on, the tab warns, for a viewer who can read
 the audit log and run or change the review, which hours the change leaves unreviewed: "Run
-the review once now to cover it." The warning comes from the change's audit record, so
-reading it is recorded as a view of the audit log (once per plan change in a browser
-session).
+the review once now to cover it." This covers a change made on this tab and, when the review
+has no zone of its own, a change of the SLA policy's zone in **Settings**, which moves the
+review too. The warning comes from the change's audit record, so reading it is recorded as a
+view of the audit log (once per plan change or zone in a browser session).
 
 ### Metrics
 
@@ -293,9 +298,13 @@ sheets update on every console at once.
   (audited, as you), and opens a case held for the assignee you choose (yourself by default;
   someone else needs `cases:assign`). The case is in Active with its response clock running,
   and later events for it attach without an investigation. If an open case already holds those
-  events, the lead joins it. When a declared-benign policy matches the events, the case still
-  stays open, because you opened it, and the notice says so. If none of the lead's events can
-  be read any more: "This lead's events are no longer in SIEM, so it cannot become a case."
+  events, the lead joins it; when that case belongs to someone, it stays with them ("The lead
+  joined case 1042, which stays with Dana."). When a declared-benign policy matches the
+  events, the case still stays open, because you opened it, and the notice says so. If none of
+  the lead's events can be read any more: "This lead's events are no longer in SIEM, so it
+  cannot become a case." A lead becomes a case once: a second Promote or Investigate, even at
+  the same moment from another console, answers "This lead is already case 1042." and the
+  case's history, the metrics and the audit log count the promotion once.
 - **Investigate** (`hunts:run`, `cases:write` and `cases:reinvestigate`; shown only to holders
   of `cases:reinvestigate`): opens the case as Promote does and starts an AI investigation at
   once. "The auto-close policy applies, as for any investigation a person starts."
@@ -314,17 +323,21 @@ depend on model text.
 **What it reads**) to have the investigator read the top leads of each run (3 by default, 1 to
 5) and write a note on each, after the other methods:
 
-- Per lead it re-reads the lead's events on the source holding most of them (one read), then
-  makes at most 3 reads of its own in lead mode, starting from the lead's entity and pair. All
-  four count in the run's read limit and are audited before they are sent.
+- Per lead it re-reads the lead's events on the source holding most of them (one read) and
+  gives the investigator the newest five of them, then it makes at most 3 reads of its own in
+  lead mode, starting from the lead's entity and pair. All four count in the run's read limit
+  and are audited before they are sent.
 - The note opens with "Assessment: likely malicious", "likely benign" or "needs a person to
   look", with the confidence, then up to five findings and a next step. The report keeps 600
   characters of it ("The full note is in the audit log.") and up to three event references
-  the reads actually returned.
+  the reads actually returned; a viewer without `sources:read` sees the note without them.
 - Spend is capped by the run (**Spend per run**, USD 0.50), by the day (**Spend a day**, USD
   1.00) and by the AI budget: no model call once the day's AI spend would reach 80% of the
   daily budget, or the 30-day spend 80% of the monthly budget. Every call goes through the AI
-  gateway on the `hunt` usage surface, inside the AI budget.
+  gateway on the `hunt` usage surface, inside the AI budget. Like runbook trials, lead triage
+  follows this spend guard of its own and sits outside the events share of the budget
+  (`budget.events_share`), which only decides which event clusters are sent to an
+  investigation.
 - A lead not triaged says why: "Not triaged: read limit", "Not triaged: the daily review's
   spend limit is reached", "Not triaged: the AI budget is nearly used" or "Not triaged: the
   investigation did not finish". Triage never makes a run Partial.
@@ -353,8 +366,10 @@ to turn off.
 - **Channels**: the trigger **Daily event review finished** under **Settings → Integrations →
   Alerting & notifications** (off by default) sends the same line and a link to the report
   to every enabled channel after a scheduled run, through the overridable `daily_review`
-  template.
-- **Standup**: "Daily event review of 15 Dec 2026: 4 leads (1 new), 1 data problem." with
+  template. Each send counts in the notification figures of **Settings → Health**, like a case
+  notice.
+- **Standup**: "Daily event review of 15 Dec 2026 (Europe/London): 4 leads (1 new), 1 data
+  problem." with
   **Open the report**, from the newest scheduled report of the last 36 hours, for viewers who
   can read hunts.
 - **Jobs**: each run is a **Daily event review** job whose status follows its report; its row
@@ -370,7 +385,8 @@ to turn off.
 | Action | Permission | Default roles |
 |---|---|---|
 | Read reports, leads, the schedule and metrics | `hunts:read` | Every role |
-| Run now, grade, Promote | `hunts:run` (Promote also `cases:write`, and `cases:assign` for another assignee) | Super admin, SOC manager, Analyst tier 1 and 2, Responder |
+| Run now | `hunts:run` and `sources:read` | Super admin, SOC manager, Analyst tier 1 and 2, Responder |
+| Grade, Promote | `hunts:run` (Promote also `cases:write`, and `cases:assign` for another assignee) | Super admin, SOC manager, Analyst tier 1 and 2, Responder |
 | Investigate a lead | `hunts:run`, `cases:write`, `cases:reinvestigate` | Super admin, SOC manager, Analyst tier 2 |
 | Change the schedule, turn on or off, Mark benign | `hunts:manage` (turning on also `sources:read` and a fresh sign-in) | Super admin, SOC manager |
 | See a lead's events and the queries | `sources:read` | as for Logs |
@@ -412,7 +428,7 @@ least", and a history read that was cut never turns a value into "first seen" or
 |---|---|---|
 | Paused: Dana owned this review and can no longer run it | The owner's account was turned off, its sign-in generation changed, or it lost a grant | **Turn on again** to become its owner |
 | Paused: the review was turned on while sign-in was off | Sign-in was turned on later | **Turn on again** |
-| Paused: none of its sources remain | Its sources were deleted | Choose a source, then **Turn on again** |
+| Paused: none of its sources remain | Its sources were deleted, or a sources reset removed them (deleting a source takes it out of the review's plan at once) | Choose a source, then **Turn on again** |
 | Missed: The backend was not running at 06:00 | Later than the catch-up hours | Use **Run now** to review the last 24 hours |
 | Missed: Setup was not finished, The emergency stop was on, Demo mode was on | The pipeline was gated | Nothing; the next day runs |
 | Missed: A manual run was still running | A Run now outlasted the catch-up hours | Nothing |
@@ -422,23 +438,38 @@ least", and a history read that was cut never turns a value into "first seen" or
 A run whose owner could not be checked (a store read failed) fails that day only and does not
 pause. One review runs at a time: **Run now** while one runs answers "A daily event review is
 running. Wait for it to finish." Run now reviews the last 24 hours, at most twice a UTC day for
-everyone together ("You have used today's 2 manual runs.").
+everyone together ("You have used today's 2 manual runs."; with **Manual runs a day** at 1,
+"You have used today's manual run."; at 0, "Run now is off: Manual runs a day is set to 0.").
+While the review is on, the refusal adds when the scheduled run still runs ("The scheduled run
+still runs at 06:00 (Europe/London)."). With none of its sources still configured, Run now
+answers "Choose at least one source that holds event logs."
+
+A cases or sources reset taken while a run is queued or running cancels it; a scheduled run's
+day then reads Failed: "The run was cancelled."
 
 ## Keeping, deleting and exporting
 
-The report list keeps the last 90 days (at most 200 reports), and the metrics cover the last 90
-days. A cases reset deletes the reports, leads and metrics and keeps the schedule and the
-suppressions; a factory reset deletes everything. `DELETE /api/hunts/reports` (with a fresh
-sign-in and the phrase `DELETE HUNT REPORTS`) deletes the reports without a reset. The data
-export includes the plan, the schedule (without its owner or salt), the reports, leads,
-suppressions and metrics.
+The report list keeps the last 90 days (at most 200 reports), and the metrics cover the last
+90 days. A report the list no longer keeps is deleted, with its leads, by a later run (a link
+to it then says it is no longer kept). A cases reset deletes the reports, leads and metrics
+and keeps the schedule and the suppressions; a factory reset deletes everything.
+`DELETE /api/hunts/reports` (with a fresh sign-in and the phrase `DELETE HUNT REPORTS`)
+deletes the reports without a reset. The data export includes the plan, the schedule (without
+its owner or salt), the reports, leads, suppressions and metrics.
 
 ## Demo Mode
 
 The Demo shows seven reports, one for each of the seven days before the Demo started (in UTC),
 computed by the real review over the Demo's **Elasticsearch (ECS logs)** source with owner
-"Demo", at no cost. They are read-only: every write is refused ("Demo Mode is on. These
-reports are computed from the Demo events and cannot be changed."), and the Metrics tab shows
-**Demo figures**: the seven reports' runs, leads and per-run figures, with graded sample leads
-seeded before them so precision shows. Turning on, Run now and lead triage are not available in Demo Mode.
-The first visit computes the seven reports, which takes a few seconds.
+"Demo", at no cost. Each reads as run at 06:00 (UTC) the morning after its day, except that no
+time is later than the Demo start: a Demo started before 06:00 UTC shows its newest report as
+run just before it started. The schedule's history agrees with the reports, and the review
+reads as turned on an hour before its first morning. The reports are read-only: every write is
+refused ("Demo Mode is on. These reports are computed from the Demo events and cannot be
+changed."), and the Metrics tab shows **Demo figures**: the seven reports' runs, leads and
+per-run figures, with graded sample leads seeded before them so precision shows. Turning on,
+Run now and lead triage are not available in Demo Mode.
+
+Turning Demo Mode on computes the seven reports in the background, which takes a few seconds,
+so the Standup line and the chat suggestion appear without anyone opening Hunts first; opening
+Hunts before they are ready waits for them.
