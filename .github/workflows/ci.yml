@@ -40,9 +40,11 @@ jobs:
   backend-tests:
     name: Backend tests (offline)
     runs-on: ubuntu-latest
-    # A hang guard, not a speed budget: the complete suite (15,000+ tests) takes
-    # 21 to 35 minutes on hosted runners, so 50 leaves headroom for a slow runner.
-    timeout-minutes: 50
+    # A hang guard, not a speed budget. The complete suite (17,542 tests) took 55
+    # minutes on a 4-CPU development machine and is expected to take about as long
+    # on a slow hosted runner (Round 19's 15,569 tests took 27 to 30 minutes on
+    # hosted runners), so 85 leaves 1.5 times headroom over a slow runner.
+    timeout-minutes: 85
     defaults:
       run:
         working-directory: backend
