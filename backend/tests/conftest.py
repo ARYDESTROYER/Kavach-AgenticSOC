@@ -203,6 +203,21 @@ def _fresh_source_read_limiter():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_enrichment_rate_buckets():
+    """Autouse: every test starts with full enrichment courtesy buckets.
+
+    Each keyless or keyed provider is throttled to its free-tier rate by one process-wide token
+    bucket (``enrichment/providers/_common._BUCKETS``, created on first use). Without this, a
+    test whose investigation enriches an address inherited the buckets earlier tests had spent
+    and waited up to two seconds a lookup in real time before the network guard refused the
+    call. A restart starts with no buckets the same way; the tests of the bucket build their own."""
+    from app.enrichment.providers import _common
+
+    _common._BUCKETS.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
 
