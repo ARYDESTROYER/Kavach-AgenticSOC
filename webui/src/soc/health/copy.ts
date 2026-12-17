@@ -31,6 +31,8 @@ import type {
   WorkerState,
 } from '@/lib/types-health';
 
+import { providerLabel } from '@/lib/provider-labels';
+
 import { formatBytes, formatDuration, formatMs, formatPercent } from './format';
 
 /* ------------------------------------------------------------------ the page -- */
@@ -59,8 +61,10 @@ export const HEALTH_COPY = {
   statusHeading: 'Status',
   notes: 'Notes',
   notMeasured: 'Not measured',
+  // Review DEMO-4: the budget gate reads the real ledger, never the Demo's, so the AI budget
+  // and spend rows are the real server's; the Demo's simulated spend is on the Cost page.
   demoNotice:
-    "Sources, model calls, spend and investigations are the Demo's. The server, store, API, cache, notifications and audit figures are real.",
+    "Sources, model calls and investigations are the Demo's; its simulated spend is on the Cost page. The AI budget and spend, the server, store, API, cache, notifications and audit figures are real.",
   restart: (time: string) => `This server restarted at ${time}; figures marked This process start again.`,
   secondProcessTitle: 'More than one backend process is answering',
   secondProcessDetail:
@@ -329,11 +333,17 @@ const str = (a: Args, key: string): string | null => {
 const grouped = (n: number) => n.toLocaleString('en-GB');
 const count = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('{n}', grouped(n)));
 
-/** "openai completions", or "A provider" when the viewer may not read the provider. */
+/** "OpenAI completions" (the provider's display name, review CX-10), or "A provider" when the
+ * viewer may not read the provider. */
 const providerName = (a: Args) => {
   const provider = str(a, 'provider');
   const channel = str(a, 'channel');
-  return provider ? `${provider}${channel ? ` ${channelWord(channel)}` : ''}` : 'A provider';
+  return provider ? `${providerLabel(provider)}${channel ? ` ${channelWord(channel)}` : ''}` : 'A provider';
+};
+/** The provider's display name ("OpenAI"), else `fallback`. */
+const providerOr = (a: Args, fallback: string) => {
+  const provider = str(a, 'provider');
+  return provider ? providerLabel(provider) : fallback;
 };
 const usd = (n: number) => `$${n.toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -437,7 +447,7 @@ const DETAILS: Record<HealthCheckId, Builder> = {
   store_slow: (a) =>
     `${int(a, 'slow')} of its last ${int(a, 'probes')} answers took over 1 s; the slowest took ${formatMs(num(a, 'slowest_ms'))}.`,
   ai_not_ready: (a) =>
-    `There is no usable key for ${str(a, 'provider') ?? 'the investigation model'}. Cases go to a person until one is added.`,
+    `There is no usable key for ${providerOr(a, 'the investigation model')}. Cases go to a person until one is added.`,
   provider_unauthenticated: (a) =>
     `${providerName(a)} refused the last ${int(a, 'failures')} calls as unauthenticated. No case closes on a failed call.`,
   provider_quota: (a) => `${providerName(a)} refused the last ${int(a, 'failures')} calls for quota or rate limits.`,

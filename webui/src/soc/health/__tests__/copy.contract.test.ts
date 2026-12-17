@@ -147,6 +147,27 @@ describe('plurals and wording', () => {
     );
   });
 
+  it('names a provider by its display name, as Models does (review CX-10)', () => {
+    expect(checkDetail(check({ id: 'ai_not_ready', args: { provider: 'openai' } }), { t })).toBe(
+      'There is no usable key for OpenAI. Cases go to a person until one is added.',
+    );
+    expect(checkDetail(check({ id: 'ai_not_ready', args: {} }), { t })).toBe(
+      'There is no usable key for the investigation model. Cases go to a person until one is added.',
+    );
+    expect(
+      checkDetail(check({ id: 'provider_unauthenticated', args: { provider: 'anthropic', channel: 'completion', failures: 3 } }), { t }),
+    ).toMatch(/^Anthropic /);
+    expect(
+      checkDetail(check({ id: 'provider_quota', args: { provider: 'openai_compatible', failures: 4 } }), { t }),
+    ).toBe('OpenAI-compatible refused the last 4 calls for quota or rate limits.');
+    expect(checkDetail(check({ id: 'provider_unavailable', args: { provider: 'azure_openai', failures: 3 } }), { t })).toBe(
+      'Azure OpenAI failed the last 3 calls.',
+    );
+    expect(checkDetail(check({ id: 'provider_unavailable', args: { failures: 3 } }), { t })).toBe(
+      'A provider failed the last 3 calls.',
+    );
+  });
+
   it('an unknown reason reads as a clause', () => {
     expect(reasonClause('Did not answer within 3 seconds.')).toBe('did not answer within 3 seconds');
     expect(reasonClause('UTC drift.')).toBe('UTC drift');

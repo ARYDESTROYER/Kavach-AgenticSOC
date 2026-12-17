@@ -398,10 +398,28 @@ describe('Demo mode (A44)', () => {
     readMock.mockResolvedValue(demoSample());
     renderSection();
     await loaded();
-    expect(screen.getByTestId('health-demo').textContent).toBe(
-      "Demo mode: Sources, model calls, spend and investigations are the Demo's. The server, store, API, cache, notifications and audit figures are real.",
+    const notice = screen.getByTestId('health-demo').textContent ?? '';
+    expect(notice).toBe(
+      "Demo mode: Sources, model calls and investigations are the Demo's; its simulated spend is on the Cost page. The AI budget and spend, the server, store, API, cache, notifications and audit figures are real.",
     );
+    // Review DEMO-4: the budget gate reads the real ledger, so spend is never listed among the
+    // Demo's figures, and the notice names the AI budget and spend as real.
+    const demosPart = notice.slice(0, notice.indexOf("are the Demo's"));
+    expect(demosPart).not.toMatch(/spend/i);
+    expect(notice).toMatch(/The AI budget and spend, .* are real\.$/);
     expect(screen.getByText('Ready (Demo)')).toBeInTheDocument();
+  });
+});
+
+describe('provider names (review CX-10)', () => {
+  it('names a provider by its display name in the AI group, never its raw id', async () => {
+    readMock.mockResolvedValue(realSample());
+    renderSection();
+    await loaded();
+    const ai = within(document.getElementById('health-ai') as HTMLElement);
+    expect(ai.getByText('No usable key for OpenAI')).toBeInTheDocument();
+    expect(ai.getByText(/^OpenAI completions · /)).toBeInTheDocument();
+    expect(ai.queryByText(/\bopenai\b/)).toBeNull();
   });
 });
 
