@@ -654,8 +654,12 @@ History is reconstructed from `git log`.
   December) has runbook trials, the sign-in code step and longer runbooks. The earlier updates
   are dated by the day their round merged into `Testing`, in UTC; the Round 20 update takes the
   release date. The featured highlights carry light and dark screenshots of the 0.2.1 Console
-  from the seeded Demo, and the README, INSTALL and Help Center screenshots are retaken from
-  the same Console by `scripts/screenshots/`. Rounds 18, 19 and 20 fold into the same untagged
+  from the seeded Demo, and every README, INSTALL and Help Center screenshot of the Console and
+  every 0.2.1 What's new figure (61 images, 18 of them new: the Round 20 notes figures, the chat
+  start screen, the investigator's evidence, four of the Hunts page, the review's Turn on dialog
+  and Health on a fresh install) is retaken from the same Console in one run of
+  `scripts/screenshots/`; the 0.2.0 notes figures stay as published.
+  Rounds 18, 19 and 20 fold into the same untagged
   candidate: no version change. The upgrade from 0.2.0 is additive: three new key-value
   namespaces, `runbook_trials` (Round 17), `source_tests` (Round 19) and `hunts` (Round 20),
   additive Elasticsearch mapping properties on the cases index (`member_count`,

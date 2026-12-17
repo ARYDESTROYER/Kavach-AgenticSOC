@@ -65,6 +65,11 @@ and a fresh sign-in.
    reads, and warns when the run may reach its time limit. **Turn on** stays disabled, with
    the reason, until a source is ready.
 
+<figure markdown="span">
+[![The Turn on the daily event review? dialog over the Schedule tab: every day at 06:00 (UTC) it reads the previous day's event logs on Production SIEM, about 10 reads, at most 60, and never closes a case or sends a log value outside. Production SIEM reads Tested 17 Dec 2026: Ready, then what each method reads, Run once now (optional), Cancel and Turn on.](../assets/screenshots/hunts-enable.webp) ](../assets/screenshots/hunts-enable.webp)
+<figcaption>Turn on, on a fresh install with one Elasticsearch source declared as events.</figcaption>
+</figure>
+
 You become the review's **owner**: its reads are audited as made on your behalf, and it runs
 only while you still hold `hunts:manage`, `hunts:run` and `sources:read`.
 
@@ -134,6 +139,16 @@ Useful, Benign, Not enough information, Promoted to case 1042, Suppressed until 
 and the review sample mark. Filter by method, state, grade or new. When a day held more leads
 than its list keeps, a row says how many more are in that day's report.
 
+<figure markdown="span">
+[![The lead sheet over the Leads tab: Lead on 10.40.1.50 from the review of Wednesday 16 Dec 2026 (UTC), score 50, found by Random review and new today, its events with Open in Logs, the state Open, and Promote, Investigate, Mark benign and the three grades, which Demo mode cannot change.](../assets/screenshots/hunts-lead.webp) ](../assets/screenshots/hunts-lead.webp)
+<figcaption>A lead's sheet in the seeded Demo.</figcaption>
+</figure>
+
+<figure markdown="span">
+[![The Leads tab of the Hunts page: filters for the last 14 days, any state, any grade, any method and new or seen before, 56 leads, and a table of reviewed date in UTC, entity, methods such as Random review, Indicator sweep and First-seen pairs, score, New or Seen before, state and the Sample mark.](../assets/screenshots/hunts-leads.webp) ](../assets/screenshots/hunts-leads.webp)
+<figcaption>The Leads tab in the seeded Demo.</figcaption>
+</figure>
+
 The table is one tab stop: Up and Down (or j and k) move between leads, Space selects, Enter
 opens the lead sheet, Escape closes it and returns focus to the row. The grading keys **1**
 (Useful), **2** (Benign) and **3** (Not enough information) work only while focus is in the
@@ -169,6 +184,11 @@ The **Suppressions** list below the table shows every active suppression; holder
   if someone saved since, it says "Someone changed the daily event review a moment ago." with
   **Reload**.
 
+<figure markdown="span">
+[![The Schedule tab of the Hunts page in Demo mode: When, at 06:00 in UTC every day with the next run and the day it reviews, and What it reads, the Elasticsearch (ECS logs) source marked Ready, the four methods switched on, Library hunts a run set to 2 and Lead triage by the investigator off by default.](../assets/screenshots/hunts-schedule.webp) ](../assets/screenshots/hunts-schedule.webp)
+<figcaption>The Schedule tab in the seeded Demo, which cannot be changed there.</figcaption>
+</figure>
+
 After a change of time zone while the review is on, the tab warns, for a viewer who can read
 the audit log and run or change the review, which hours the change leaves unreviewed: "Run
 the review once now to cover it." This covers a change made on this tab and, when the review
@@ -182,6 +202,11 @@ Lead precision (below), leads and new leads per method and per day, runs, missed
 outcomes by method, data problems, reads, time and cost per run (median and 95th percentile),
 and the ATT&CK techniques the hunts covered, over the last 90 days. Every figure has an
 Explain.
+
+<figure markdown="span">
+[![The Metrics tab of the Hunts page with Demo figures: lead precision 16.7% with its 95% interval of 7.3% to 33.6%, 7 runs and 0 missed days, 56 leads with 50 new, 0 data problems, a Leads per day chart over the last 7 reports split into new and seen before, and the By method table from First-seen pairs.](../assets/screenshots/hunts-metrics.webp) ](../assets/screenshots/hunts-metrics.webp)
+<figcaption>The Metrics tab, Demo figures.</figcaption>
+</figure>
 
 ## The methods
 

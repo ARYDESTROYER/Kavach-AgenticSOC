@@ -90,6 +90,11 @@ the last 24 hours in 5 minute points); your choice is kept in this browser.
 - **Degraded** when any Degraded check holds and none is Unhealthy;
 - **Healthy** otherwise.
 
+<figure markdown="span">
+[![The Health page of a fresh install in Settings, Organization: Degraded, 2 checks need attention. State is kept in memory, since the process started, with View, and Investigations cannot call a model, because there is no usable key for OpenAI, with Open Secret keys; one note says no cache server is configured. The strip below reads State store and AI and models Needs attention and the other six OK.](../assets/screenshots/health-degraded.webp) ](../assets/screenshots/health-degraded.webp)
+<figcaption>Health on a fresh install with the state in memory and no model key.</figcaption>
+</figure>
+
 Notes never change the verdict. A figure that could not be read is listed apart, under
 **Not measured**, and the sentence under the verdict says how many: "Every check that could
 be run passed. 1 could not be measured." is not a clean bill of health. The verdict is three

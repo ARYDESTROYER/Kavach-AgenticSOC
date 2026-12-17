@@ -198,3 +198,59 @@ Part 2a also owns: the What's new decision on whether the wizard's one primary a
 line in the Round 20 update; `decide.test.ts` (acceptance 13) and acceptance 12 in
 `test_round20_rel_records.py`; the featured crops of the Round 20 notes figures (REL-D32); and
 the choice of the Demo case the Case Manager figure opens.
+
+## Part 2a: the images
+
+### What the pipeline takes now
+
+`scripts/screenshots/manifest.json` lists 61 targets (43 in part 1), 48 steps. New: the four
+featured notes figures as focused crops in light and dark (`chat-page`, `investigator-reads`,
+`daily-event-review`, `health-page`, REL-D32), two light notes figures (`alerts-and-events`,
+`hunting-in-chat`), the chat start screen (`chat-start`), the investigator's evidence in the
+event sheet (`investigator-evidence`), four of the Hunts page (`hunts-leads`, `hunts-lead`,
+`hunts-schedule`, `hunts-metrics`), the review's Turn on dialog on a fresh install
+(`hunts-enable`, after one Test connection of the saved source so the dialog reads Ready) and
+Health on a fresh install (`health-degraded`). The Help Center pages that show them: chat,
+investigation, the daily event review and Health and backup.
+
+The final run of both scenes took 644 seconds (report: `acceptance/screenshots-run.json`): 36
+written, 25 unchanged, none failed. The served images grow by 1,224,136 bytes (5,104,616 to
+6,328,752 in the two screenshot folders), inside the 4 MB the spec allows; every image is under
+250,000 bytes.
+
+### Deviations from the spec
+
+- A desktop target may declare a narrower `width` (1,024 to 1,440 CSS pixels). The chat page
+  (1,280), the investigator's reads (1,350), the daily event review (1,264) and the Health page
+  (1,280) are taken narrower so the column or panel fits the 16:10 crop whole; the investigator's
+  reads crop is 736 by 460 so it ends between two rows.
+- A crop may set `top`, the space kept above its element (0 to 64, 16 by default); the chat page
+  keeps 8 so the question above the answer stays out.
+- `hunts-metrics` is 925 CSS pixels tall so its last row ends inside the frame.
+
+### Steps corrected on the way
+
+The part 1 steps for four Round 19 figures did not reproduce what the figures claimed: the case
+link used `case=` (Case Manager reads `caseId`), the Summary figure toggled the queue with `[`
+once a theme (the dark figure came out unfolded), Event activity was asked for with an address
+key that does not exist (it is an in-memory scope), and the source test looked for button names
+the Test tab no longer uses (the figure showed an untested source). The steps now set the saved
+Case Manager layout before loading, choose Event activity in the scope control and open "Why is
+this waiting?" in the case facts, run the test on every take, and frame the Logs search on the
+address's first and last seen times with a quarter of an hour either side.
+
+### Decisions part 2a owned
+
+- The Case Manager figure opens the first escalated true positive the Demo lists (CASE-000044).
+- The wizard's one primary action gets no line in the Round 20 update: SPEC 10.3 fixes the
+  update's copy, and the change is in the CHANGELOG.
+- The 0.2.0 notes figures stay as published (REL-D8); only 0.2.1's are retaken.
+- `health/SPEC.md` keeps its quoted Demo notice as written: it is the historical spec, and the
+  Console's notice now names the Cost page for the simulated spend.
+
+### The What's new check (SPEC section 6)
+
+On a seeded Demo with the marker set to the Round 19 update: the welcome shows "One update since
+you last looked" with the four featured Round 20 highlights, each with its figure (light and dark
+by theme); Open goes to Chat, Case Manager and Hunts; the Health highlight has no Open; the
+Communication page lists the update first as "Not yet released".

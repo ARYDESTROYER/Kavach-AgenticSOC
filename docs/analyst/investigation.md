@@ -280,6 +280,11 @@ opens the case's own events; a sample from another source is not among them, so 
 tab says how many are on another source ("1 is on another source; open it from the finding's
 Events").
 
+<figure markdown="span">
+[![The AI investigation tab of a case with its finding: Found, The same account signed in from two countries less than an hour apart, Cites 2 events, and the chips 1 on Elasticsearch (ECS logs) and 1 on IBM QRadar SIEM. The event sheet is open beside it on the Elasticsearch event, its kind and feed reading Event, ECS event logs feed.](../assets/screenshots/investigator-evidence.webp) ](../assets/screenshots/investigator-evidence.webp)
+<figcaption>A finding's events by source, one opened in the event sheet (seeded Demo).</figcaption>
+</figure>
+
 A citation of an event the investigation never saw is removed and counted under the list
 ("2 cited events were not among the events this investigation saw and were removed."). When
 removed citations are at least as many as the kept ones, the verdict goes to a person with

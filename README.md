@@ -186,23 +186,23 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.1 (the
-Workspace Chat and Settings views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+All images are real captures of the Console. The product views show version 0.2.1 with
+synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab beside the queue: the Situation band shows the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, then the risk score 20 drawn as its factors and the SLA clocks; below it the AI summary, labelled AI, with the model's reading, its recommended action and a key finding citing 3 events, and the case facts on the right."></a><br>
+      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab beside the queue: the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, the risk score 20 drawn as its factors, and the SLA clocks; below them the AI summary, labelled AI, with its recommended action, the logs it queried and a key finding citing 3 events."></a><br>
       <sub><b>Case Manager.</b> The Summary tab draws the situation and the code's decision (Code) above the AI's advisory reading (AI).</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat at the end of an answer about new cases, showing a new-cases-by-severity table with top rules, the answer's lookups, time and simulated cost, and three suggested follow-up questions."></a><br>
-      <sub><b>Workspace Chat.</b> A read-only answer with a severity breakdown, its cost and suggested follow-ups.</sub>
+      <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat with the start screen's New cases suggestion asked and answered on one centred column: the question on the right, a first line reading Counted cases, searched cases with 3 lookups, the answer that 40 cases opened since yesterday and 8 are still open, the three that need attention first with their case numbers, rules and risk, and a New cases by risk list on a tinted panel."></a><br>
+      <sub><b>Workspace Chat.</b> A read-only answer that opens with what the assistant did, then the cases to look at first.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled, each with its last event, its last 24 hours and its last test, where Elasticsearch (ECS logs) reads 6 warnings, below the figures 6 of 6 sources enabled, 434 events in 24 hours, 41 cases opened and 0 needing attention."></a><br>
+      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 618 events in 24 hours, 41 cases opened and 0 needing attention."></a><br>
       <sub><b>Sources.</b> The demo's six synthetic sources, each with its status, its last 24 hours and its last test.</sub>
     </td>
   </tr>

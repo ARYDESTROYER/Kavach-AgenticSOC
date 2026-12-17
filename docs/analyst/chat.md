@@ -88,6 +88,11 @@ screen, or when you arrive with a question already on its way (an Ask AI chip), 
 start sits at the foot instead, directly above the message box, with the same parts. The
 start screen holds:
 
+<figure markdown="span">
+[![A new chat on its start screen: the assistant's mark, Good morning, Admin, a line saying 40 new cases (6 critical) and 2 new campaigns since yesterday, the message box in the middle of the page with Read-only and All sources, Auto, four suggested questions in two rows, and the category pills from Investigate to All prompts.](../assets/screenshots/chat-start.webp) ](../assets/screenshots/chat-start.webp)
+<figcaption>The start screen of a new chat in the seeded Demo.</figcaption>
+</figure>
+
 - **A greeting**, such as "Good afternoon, Priya", from your display name (set it on
   **Account**), else your username.
 - **What changed since you were last here**, for the first hour of a visit when anything

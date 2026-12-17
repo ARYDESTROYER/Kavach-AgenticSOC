@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "duration_s": 505.9,
+  "duration_s": 643.9,
   "scenes": {
     "fresh": {
       "steps": {
         "fresh.create-admin": {
           "status": "done",
-          "duration_s": 10.4
+          "duration_s": 14.9
         },
         "fresh.secure-account": {
           "status": "done",
@@ -14,27 +14,27 @@
         },
         "fresh.sign-in-username": {
           "status": "done",
-          "duration_s": 0.9
+          "duration_s": 1
         },
         "fresh.sign-in-password": {
           "status": "done",
-          "duration_s": 0.5
+          "duration_s": 0.6
         },
         "fresh.setup-workspace": {
           "status": "done",
-          "duration_s": 1
+          "duration_s": 1.4
         },
         "fresh.choose-connector": {
           "status": "done",
-          "duration_s": 1.4
+          "duration_s": 1.5
         },
         "fresh.connect": {
           "status": "done",
-          "duration_s": 0.7
+          "duration_s": 0.8
         },
         "fresh.test": {
           "status": "done",
-          "duration_s": 3.5
+          "duration_s": 3.6
         },
         "fresh.choose-data": {
           "status": "done",
@@ -50,129 +50,137 @@
         },
         "fresh.ai-runtime": {
           "status": "done",
-          "duration_s": 0.6
+          "duration_s": 0.7
         },
         "fresh.setup-review": {
           "status": "done",
-          "duration_s": 0.5
+          "duration_s": 0.6
         },
         "fresh.after-launch": {
           "status": "done",
-          "duration_s": 4
+          "duration_s": 5
+        },
+        "fresh.health-degraded": {
+          "status": "done",
+          "duration_s": 5.8
+        },
+        "fresh.hunts-enable": {
+          "status": "done",
+          "duration_s": 13.4
         },
         "fresh.sign-in-code": {
           "status": "done",
-          "duration_s": 4.3
+          "duration_s": 5
         }
       },
       "facts": {
         "fresh.test": {
-          "summary": "Works, with 3 warnings , explain 14 passed 3 warnings 1 not permitted 3 info Tested 16 Dec 2026, 12:40 UTC+0 by you, took 1.4 s",
+          "summary": "Works, with 3 warnings , explain 14 passed 3 warnings 1 not permitted 3 info Tested 17 Dec 2026, 07:20 UTC+0 by you, took 1.5 s",
           "checks": [
             {
               "id": "C1",
               "status": "pass",
-              "text": "Pass URL 'elasticsearch' resolves to 172.18.0.4; port 9200. 0 ms"
+              "text": "Pass URL 'elasticsearch' resolves to 172.18.0.4; port 9200. 1 ms"
             },
             {
               "id": "C2",
               "status": "pass",
-              "text": "Pass Reach and TLS Connected in 5 ms. TLS TLSv1.3, certificate for 'elasticsearch' issued by 'Example internal CA (documentation)', valid until 2028-01-20. 7 ms"
+              "text": "Pass Reach and TLS Connected in 6 ms. TLS TLSv1.3, certificate for 'elasticsearch' issued by 'Example internal CA (documentation)', valid until 2028-01-21. 9 ms"
             },
             {
               "id": "C3",
               "status": "pass",
-              "text": "Pass Identity An API key named 'agentic-soc-read', created by 'agentic-soc-read'. 47 ms"
+              "text": "Pass Identity An API key named 'agentic-soc-read', created by 'agentic-soc-read'. 48 ms"
             },
             {
               "id": "C4",
               "status": "pass",
-              "text": "Pass Privileges Read only: the key can read every feed pattern and cannot write, delete or manage anything. 44 ms"
+              "text": "Pass Privileges Read only: the key can read every feed pattern and cannot write, delete or manage anything. 48 ms"
             },
             {
               "id": "C5",
               "status": "not_permitted",
-              "text": "Not permitted Cluster and version The version is not visible to a read-only key. That is expected. 44 ms"
+              "text": "Not permitted Cluster and version The version is not visible to a read-only key. That is expected. 48 ms"
             },
             {
               "id": "C11",
               "status": "pass",
-              "text": "Pass Field capabilities 53 fields: 40 keyword, 0 text, 6 ip, 6 number, 1 date, 0 other. No conflicts on mapped fields. 160 ms"
+              "text": "Pass Field capabilities 53 fields: 40 keyword, 0 text, 6 ip, 6 number, 1 date, 0 other. No conflicts on mapped fields. 210 ms"
             },
             {
               "id": "C7",
               "status": "pass",
-              "text": "Pass Time field '@timestamp' is a date in all 21 matched indices. 197 ms"
+              "text": "Pass Time field '@timestamp' is a date in all 21 matched indices. 244 ms"
             },
             {
               "id": "C6",
               "status": "pass",
-              "text": "Pass Index resolution 'all-logs-*' matches 21 open indices; 487 events in the last 24 hours. 205 ms"
+              "text": "Pass Index resolution 'all-logs-*' matches 21 open indices; 489 events in the last 24 hours. 137 ms"
             },
             {
               "id": "C12",
               "status": "pass",
-              "text": "Pass Entity coverage Chat can search IP, user and host values in this source. 68 ms"
+              "text": "Pass Entity coverage Chat can search IP, user and host values in this source. 71 ms"
             },
             {
               "id": "C13",
               "status": "warn",
-              "text": "Warning Mapping coverage 'user.name' is set on 65% of events in 'all-logs-*'. 205 ms"
+              "text": "Warning Mapping coverage 'user.name' is set on 63% of events in 'all-logs-*'. 137 ms"
             },
             {
               "id": "C8",
               "status": "pass",
-              "text": "Pass Freshness Newest event 24 seconds ago in 'all-logs-*'. 300 ms"
+              "text": "Pass Freshness Newest event 66 seconds ago in 'all-logs-*'. 372 ms"
             },
             {
               "id": "C9",
               "status": "info",
-              "text": "Info Ingestion lag Lag cannot be measured: this data has no event.ingested field. 300 ms"
+              "text": "Info Ingestion lag Lag cannot be measured: this data has no event.ingested field. 372 ms"
             },
             {
               "id": "C10",
               "status": "pass",
-              "text": "Pass Volume About 20 events per hour in the last 24 hours (479 in all; the busiest hour held 36). 300 ms"
+              "text": "Pass Volume About 20 events per hour in the last 24 hours (481 in all; the busiest hour held 36). 372 ms"
             },
             {
               "id": "C14",
               "status": "info",
-              "text": "Info Alerts versus events 'all-logs-*' is 0% event.kind: alert. Without feeds every cluster is triaged; split the source into an Alerts feed and an Events feed to treat events differently. 300 ms"
+              "text": "Info Alerts versus events 'all-logs-*' is 0% event.kind: alert. Without feeds every cluster is triaged; split the source into an Alerts feed and an Events feed to treat events differently. 372 ms"
             },
             {
               "id": "C15",
               "status": "info",
-              "text": "Info Scope filters No scope filters are set; every event is read. 300 ms"
+              "text": "Info Scope filters No scope filters are set; every event is read. 372 ms"
             },
             {
               "id": "C18",
               "status": "warn",
-              "text": "Warning Sample events 2 of 5 samples have no user. They correlate by host. 300 ms"
+              "text": "Warning Sample events 2 of 5 samples have no source IP. They correlate by user. 372 ms"
             },
             {
               "id": "C22",
               "status": "pass",
-              "text": "Pass Reporting hosts 72 hosts reported in the last 24 hours (88 in 7 days; 1 new). 300 ms"
+              "text": "Pass Reporting hosts 72 hosts reported in the last 24 hours (88 in 7 days; 1 new). 372 ms"
             },
             {
               "id": "C23",
               "status": "pass",
-              "text": "Pass Datasets 'all-logs-*' holds 6 datasets (event.dataset) in the last 24 hours; the largest is 'dns.log' (29%). 300 ms"
+              "text": "Pass Datasets 'all-logs-*' holds 6 datasets (event.dataset) in the last 24 hours; the largest is 'dns.log' (30%). 372 ms"
             },
             {
               "id": "C16",
               "status": "warn",
-              "text": "Warning Poll preview The first poll starts 60 minutes back; older events in 'all-logs-*' are not read into cases. 109 ms"
+              "text": "Warning Poll preview The first poll starts 60 minutes back; older events in 'all-logs-*' are not read into cases. 115 ms"
             },
             {
               "id": "C17",
               "status": "pass",
-              "text": "Pass Point in time and window Point in time works, so busy feeds drain consistently. 136 ms"
+              "text": "Pass Point in time and window Point in time works, so busy feeds drain consistently. 132 ms"
             },
             {
               "id": "C21",
               "status": "pass",
-              "text": "Pass Latency Every call answered within 2 seconds (slowest: field capabilities, 197 ms). 0 ms"
+              "text": "Pass Latency Every call answered within 2 seconds (slowest: field capabilities, 244 ms). 0 ms"
             }
           ]
         },
@@ -181,7 +189,7 @@
           "role": "Alerts Events(suggested) Ignore"
         },
         "fresh.review": {
-          "review": "1 Choose a connector 2 Connect 3 Test 4 Choose data 5 Map fields 6 Review and save Step 6 of 6 Review and save Name Production SIEM Source ID production-siem-c4ap Connector Elasticsearch / ELK Address https://elasticsearch:9200 Feeds all-logs-*: Events Field mapping The defaults Test Works, with warnings Saved Turned on Back Save source Cancel"
+          "review": "1 Choose a connector 2 Connect 3 Test 4 Choose data 5 Map fields 6 Review and save Step 6 of 6 Review and save Name Production SIEM Source ID production-siem-cg59 Connector Elasticsearch / ELK Address https://elasticsearch:9200 Feeds all-logs-*: Events Field mapping The defaults Test Works, with warnings Saved Turned on Back Save source Cancel"
         },
         "fresh.source-saved": {
           "row": "Production SIEM Primary Elasticsearch · Pull · 1 secret configured Edit Remove"
@@ -231,6 +239,12 @@
         },
         "fresh.setup-review": {
           "readiness": "Workspace Ready Live environment Data sources Ready 1 enabled source · primary: Production SIEM AI runtime Needs attention No usable provider · cases wait for a person Automation posture Enabled by default. Tunes investigation routing and groups related cases. Close and escalation decisions remain deterministic. Setup does not change an existing automation policy. On by default"
+        },
+        "fresh.health-degraded": {
+          "verdict": "Status Degraded , explain 2 checks need attention. Needs attention State is kept in memory Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch. Since 17 Dec 2026, 07:20 UTC+0 View State store Needs attention Investigations cannot call a model There is no usable key for OpenAI. Cases go to a person until one is added. Noticed 17 Dec 2026, 07:20 UTC+0 Open Secret keys Notes (1) No cache server is configured. This server keeps its cache in memory, and a restart empties it."
+        },
+        "fresh.hunts-enable": {
+          "sentence": "Every day at 06:00 (UTC) this reads the previous day's event logs on Production SIEM: about 10 reads, at most 60. It never closes a case or sends a log value outside. You become its owner, and reads are audited as made for you. The first review runs Friday 18 Dec 2026 at 06:00 (UTC)."
         }
       },
       "health": {
@@ -252,8 +266,8 @@
           "service": "tlsoc-agentic-triage",
           "version": "0.2.1",
           "release_channel": "testing",
-          "commit_sha": "880b98a66e677e28a26f7c259c8612076dc2d7c0",
-          "build_time": "2026-12-16T12:01:26+00:00",
+          "commit_sha": "bf76b676f6a96414a7f7f52e3426b959f2f2fce5",
+          "build_time": "2026-12-17T06:12:22+00:00",
           "state_backend": "elasticsearch",
           "ocsf_version": "1.4.0",
           "provenance_complete": true,
@@ -266,79 +280,127 @@
       "steps": {
         "demo.sign-in": {
           "status": "done",
-          "duration_s": 15.9
+          "duration_s": 19.1
         },
         "demo.overview": {
           "status": "done",
-          "duration_s": 7
+          "duration_s": 6.2
         },
         "demo.case-manager": {
           "status": "done",
           "duration_s": 4.8
         },
+        "demo.chat-start": {
+          "status": "done",
+          "duration_s": 4.4
+        },
         "demo.chat": {
           "status": "done",
-          "duration_s": 4.8
+          "duration_s": 5
         },
         "demo.sources": {
           "status": "done",
-          "duration_s": 2.8
+          "duration_s": 3
         },
         "demo.dashboards": {
           "status": "done",
-          "duration_s": 2.5
+          "duration_s": 2.4
         },
         "demo.runbooks": {
           "status": "done",
-          "duration_s": 3.5
+          "duration_s": 3
         },
         "demo.audit": {
           "status": "done",
-          "duration_s": 3.1
+          "duration_s": 3.2
         },
         "demo.settings-models": {
           "status": "done",
-          "duration_s": 4
+          "duration_s": 4.5
         },
         "demo.users-rbac": {
           "status": "done",
-          "duration_s": 3.2
+          "duration_s": 2.5
         },
         "demo.users-add-user": {
           "status": "done",
-          "duration_s": 2.9
+          "duration_s": 3.7
         },
         "demo.help-center": {
           "status": "done",
-          "duration_s": 1.7
+          "duration_s": 1.6
         },
         "demo.runbook-trials": {
           "status": "done",
-          "duration_s": 127.2
+          "duration_s": 127.5
         },
         "demo.investigate-logs": {
           "status": "done",
-          "duration_s": 8.9
+          "duration_s": 10.8
         },
         "demo.visual-summary": {
           "status": "done",
-          "duration_s": 8.9
+          "duration_s": 8.7
         },
         "demo.logs-explorer": {
           "status": "done",
-          "duration_s": 11.2
+          "duration_s": 19
         },
         "demo.event-activity": {
           "status": "done",
-          "duration_s": 7.1
+          "duration_s": 16.1
         },
         "demo.source-test": {
           "status": "done",
-          "duration_s": 4.9
+          "duration_s": 7.9
         },
         "demo.runbook-trial-telemetry": {
           "status": "done",
-          "duration_s": 131.3
+          "duration_s": 132.1
+        },
+        "demo.chat-page": {
+          "status": "done",
+          "duration_s": 10.9
+        },
+        "demo.alerts-and-events": {
+          "status": "done",
+          "duration_s": 6.1
+        },
+        "demo.hunting-in-chat": {
+          "status": "done",
+          "duration_s": 5.7
+        },
+        "demo.investigator-reads": {
+          "status": "done",
+          "duration_s": 17.6
+        },
+        "demo.investigator-evidence": {
+          "status": "done",
+          "duration_s": 7.6
+        },
+        "demo.daily-event-review": {
+          "status": "done",
+          "duration_s": 7.7
+        },
+        "demo.health-page": {
+          "status": "done",
+          "duration_s": 8.5
+        },
+        "demo.hunts-leads": {
+          "status": "done",
+          "duration_s": 3.3
+        },
+        "demo.hunts-lead": {
+          "status": "done",
+          "duration_s": 6
+        },
+        "demo.hunts-schedule": {
+          "status": "done",
+          "duration_s": 3.8
+        },
+        "demo.hunts-metrics": {
+          "status": "done",
+          "duration_s": 3.9
         }
       },
       "facts": {
@@ -346,10 +408,31 @@
           "case_id": "demo-recent-00000539-0000"
         },
         "demo.chat": {
-          "question": "Show me the new cases to triage by severity, with their top rules"
+          "question": "New cases Which of the 40 cases opened since yesterday 23:22 need attention first? 6 critical"
         },
         "demo.help-center": {
           "note": "Matched to this app Documentation 0.2 describes Agentic SOC 0.2.1. The application bundles this Help Center from the same accepted source and serves it on the application origin under /docs/0.2/. Use it as the authority for the behaviour and controls available in the running build. The channel badge identifies whether that build is a Testing candidate or a supported Stable release."
+        },
+        "demo.logs-explorer": {
+          "band": "First seen 2026-12-14 02:10:02 UTC+0, last seen 2026-12-14 02:32:00 UTC+0 in this range · Matched as: Source 183, explain"
+        },
+        "demo.chat-page": {
+          "question": "Show cases by verdict for the last 30 days"
+        },
+        "demo.alerts-and-events": {
+          "question": "Investigate all logs from 198.51.100.77"
+        },
+        "demo.hunting-in-chat": {
+          "question": "Run the hunt hunt-auth-spray over the last 7 days"
+        },
+        "demo.investigator-reads": {
+          "header": "12 of 12 reads , explain · 6 sources · case window 5 Dec 2026, 01:54 to 03:11 UTC+0"
+        },
+        "demo.daily-event-review": {
+          "summary": "8 leads (7 new), 0 data problems."
+        },
+        "demo.health-page": {
+          "verdict": "Status Healthy , explain Every check passed. Notes (3) State is kept in memory. Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch. Demo mode is on. Sources, model calls and investigations shown here are the Demo's. No cache server is configured. This server keeps its cache in memory, and a restart empties it."
         }
       }
     }
@@ -359,19 +442,19 @@
       "id": "install-01-create-admin",
       "file": "docs/assets/screenshots/install-01-create-admin.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.6,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 5,
       "height": 900,
-      "mean_luminance": 0.9642,
+      "mean_luminance": 0.9641,
       "quality": 86,
-      "bytes": 49878,
+      "bytes": 50070,
       "size": [
         2880,
         1800
       ],
-      "status": "unchanged"
+      "status": "written"
     },
     {
       "id": "install-01b-secure-account",
@@ -395,7 +478,7 @@
       "id": "install-02a-sign-in-username",
       "file": "docs/assets/screenshots/install-02a-sign-in-username.webp",
       "facts": {},
-      "duration_s": 0.4,
+      "duration_s": 0.5,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 2,
@@ -431,7 +514,7 @@
       "id": "install-03-setup-workspace",
       "file": "docs/assets/screenshots/install-03-setup-workspace.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.6,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 3,
@@ -456,7 +539,7 @@
       "height": 900,
       "mean_luminance": 0.9585,
       "quality": 86,
-      "bytes": 126862,
+      "bytes": 126138,
       "size": [
         2880,
         1800
@@ -467,14 +550,14 @@
       "id": "install-04b-connect",
       "file": "docs/assets/screenshots/install-04b-connect.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.6,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 5,
       "height": 1040,
-      "mean_luminance": 0.9558,
+      "mean_luminance": 0.9559,
       "quality": 86,
-      "bytes": 151016,
+      "bytes": 149836,
       "size": [
         2880,
         2080
@@ -485,112 +568,112 @@
       "id": "install-04c-test",
       "file": "docs/assets/screenshots/install-04c-test.webp",
       "facts": {
-        "summary": "Works, with 3 warnings , explain 14 passed 3 warnings 1 not permitted 3 info Tested 16 Dec 2026, 12:40 UTC+0 by you, took 1.4 s",
+        "summary": "Works, with 3 warnings , explain 14 passed 3 warnings 1 not permitted 3 info Tested 17 Dec 2026, 07:20 UTC+0 by you, took 1.5 s",
         "checks": [
           {
             "id": "C1",
             "status": "pass",
-            "text": "Pass URL 'elasticsearch' resolves to 172.18.0.4; port 9200. 0 ms"
+            "text": "Pass URL 'elasticsearch' resolves to 172.18.0.4; port 9200. 1 ms"
           },
           {
             "id": "C2",
             "status": "pass",
-            "text": "Pass Reach and TLS Connected in 5 ms. TLS TLSv1.3, certificate for 'elasticsearch' issued by 'Example internal CA (documentation)', valid until 2028-01-20. 7 ms"
+            "text": "Pass Reach and TLS Connected in 6 ms. TLS TLSv1.3, certificate for 'elasticsearch' issued by 'Example internal CA (documentation)', valid until 2028-01-21. 9 ms"
           },
           {
             "id": "C3",
             "status": "pass",
-            "text": "Pass Identity An API key named 'agentic-soc-read', created by 'agentic-soc-read'. 47 ms"
+            "text": "Pass Identity An API key named 'agentic-soc-read', created by 'agentic-soc-read'. 48 ms"
           },
           {
             "id": "C4",
             "status": "pass",
-            "text": "Pass Privileges Read only: the key can read every feed pattern and cannot write, delete or manage anything. 44 ms"
+            "text": "Pass Privileges Read only: the key can read every feed pattern and cannot write, delete or manage anything. 48 ms"
           },
           {
             "id": "C5",
             "status": "not_permitted",
-            "text": "Not permitted Cluster and version The version is not visible to a read-only key. That is expected. 44 ms"
+            "text": "Not permitted Cluster and version The version is not visible to a read-only key. That is expected. 48 ms"
           },
           {
             "id": "C11",
             "status": "pass",
-            "text": "Pass Field capabilities 53 fields: 40 keyword, 0 text, 6 ip, 6 number, 1 date, 0 other. No conflicts on mapped fields. 160 ms"
+            "text": "Pass Field capabilities 53 fields: 40 keyword, 0 text, 6 ip, 6 number, 1 date, 0 other. No conflicts on mapped fields. 210 ms"
           },
           {
             "id": "C7",
             "status": "pass",
-            "text": "Pass Time field '@timestamp' is a date in all 21 matched indices. 197 ms"
+            "text": "Pass Time field '@timestamp' is a date in all 21 matched indices. 244 ms"
           },
           {
             "id": "C6",
             "status": "pass",
-            "text": "Pass Index resolution 'all-logs-*' matches 21 open indices; 487 events in the last 24 hours. 205 ms"
+            "text": "Pass Index resolution 'all-logs-*' matches 21 open indices; 489 events in the last 24 hours. 137 ms"
           },
           {
             "id": "C12",
             "status": "pass",
-            "text": "Pass Entity coverage Chat can search IP, user and host values in this source. 68 ms"
+            "text": "Pass Entity coverage Chat can search IP, user and host values in this source. 71 ms"
           },
           {
             "id": "C13",
             "status": "warn",
-            "text": "Warning Mapping coverage 'user.name' is set on 65% of events in 'all-logs-*'. 205 ms"
+            "text": "Warning Mapping coverage 'user.name' is set on 63% of events in 'all-logs-*'. 137 ms"
           },
           {
             "id": "C8",
             "status": "pass",
-            "text": "Pass Freshness Newest event 24 seconds ago in 'all-logs-*'. 300 ms"
+            "text": "Pass Freshness Newest event 66 seconds ago in 'all-logs-*'. 372 ms"
           },
           {
             "id": "C9",
             "status": "info",
-            "text": "Info Ingestion lag Lag cannot be measured: this data has no event.ingested field. 300 ms"
+            "text": "Info Ingestion lag Lag cannot be measured: this data has no event.ingested field. 372 ms"
           },
           {
             "id": "C10",
             "status": "pass",
-            "text": "Pass Volume About 20 events per hour in the last 24 hours (479 in all; the busiest hour held 36). 300 ms"
+            "text": "Pass Volume About 20 events per hour in the last 24 hours (481 in all; the busiest hour held 36). 372 ms"
           },
           {
             "id": "C14",
             "status": "info",
-            "text": "Info Alerts versus events 'all-logs-*' is 0% event.kind: alert. Without feeds every cluster is triaged; split the source into an Alerts feed and an Events feed to treat events differently. 300 ms"
+            "text": "Info Alerts versus events 'all-logs-*' is 0% event.kind: alert. Without feeds every cluster is triaged; split the source into an Alerts feed and an Events feed to treat events differently. 372 ms"
           },
           {
             "id": "C15",
             "status": "info",
-            "text": "Info Scope filters No scope filters are set; every event is read. 300 ms"
+            "text": "Info Scope filters No scope filters are set; every event is read. 372 ms"
           },
           {
             "id": "C18",
             "status": "warn",
-            "text": "Warning Sample events 2 of 5 samples have no user. They correlate by host. 300 ms"
+            "text": "Warning Sample events 2 of 5 samples have no source IP. They correlate by user. 372 ms"
           },
           {
             "id": "C22",
             "status": "pass",
-            "text": "Pass Reporting hosts 72 hosts reported in the last 24 hours (88 in 7 days; 1 new). 300 ms"
+            "text": "Pass Reporting hosts 72 hosts reported in the last 24 hours (88 in 7 days; 1 new). 372 ms"
           },
           {
             "id": "C23",
             "status": "pass",
-            "text": "Pass Datasets 'all-logs-*' holds 6 datasets (event.dataset) in the last 24 hours; the largest is 'dns.log' (29%). 300 ms"
+            "text": "Pass Datasets 'all-logs-*' holds 6 datasets (event.dataset) in the last 24 hours; the largest is 'dns.log' (30%). 372 ms"
           },
           {
             "id": "C16",
             "status": "warn",
-            "text": "Warning Poll preview The first poll starts 60 minutes back; older events in 'all-logs-*' are not read into cases. 109 ms"
+            "text": "Warning Poll preview The first poll starts 60 minutes back; older events in 'all-logs-*' are not read into cases. 115 ms"
           },
           {
             "id": "C17",
             "status": "pass",
-            "text": "Pass Point in time and window Point in time works, so busy feeds drain consistently. 136 ms"
+            "text": "Pass Point in time and window Point in time works, so busy feeds drain consistently. 132 ms"
           },
           {
             "id": "C21",
             "status": "pass",
-            "text": "Pass Latency Every call answered within 2 seconds (slowest: field capabilities, 197 ms). 0 ms"
+            "text": "Pass Latency Every call answered within 2 seconds (slowest: field capabilities, 244 ms). 0 ms"
           }
         ]
       },
@@ -599,9 +682,9 @@
       "viewport": "desktop",
       "callouts": 3,
       "height": 900,
-      "mean_luminance": 0.9569,
+      "mean_luminance": 0.9571,
       "quality": 86,
-      "bytes": 120134,
+      "bytes": 119898,
       "size": [
         2880,
         1800
@@ -622,7 +705,7 @@
       "height": 900,
       "mean_luminance": 0.9608,
       "quality": 86,
-      "bytes": 133178,
+      "bytes": 133200,
       "size": [
         2880,
         1800
@@ -633,16 +716,16 @@
       "id": "install-04e-review",
       "file": "docs/assets/screenshots/install-04e-review.webp",
       "facts": {
-        "review": "1 Choose a connector 2 Connect 3 Test 4 Choose data 5 Map fields 6 Review and save Step 6 of 6 Review and save Name Production SIEM Source ID production-siem-c4ap Connector Elasticsearch / ELK Address https://elasticsearch:9200 Feeds all-logs-*: Events Field mapping The defaults Test Works, with warnings Saved Turned on Back Save source Cancel"
+        "review": "1 Choose a connector 2 Connect 3 Test 4 Choose data 5 Map fields 6 Review and save Step 6 of 6 Review and save Name Production SIEM Source ID production-siem-cg59 Connector Elasticsearch / ELK Address https://elasticsearch:9200 Feeds all-logs-*: Events Field mapping The defaults Test Works, with warnings Saved Turned on Back Save source Cancel"
       },
-      "duration_s": 0.4,
+      "duration_s": 0.5,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 1,
       "height": 900,
-      "mean_luminance": 0.9618,
+      "mean_luminance": 0.9619,
       "quality": 86,
-      "bytes": 100114,
+      "bytes": 101092,
       "size": [
         2880,
         1800
@@ -655,7 +738,7 @@
       "facts": {
         "row": "Production SIEM Primary Elasticsearch · Pull · 1 secret configured Edit Remove"
       },
-      "duration_s": 4.6,
+      "duration_s": 4.5,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 2,
@@ -768,17 +851,57 @@
       "status": "unchanged"
     },
     {
+      "id": "health-degraded",
+      "file": "docs/assets/screenshots/health-degraded.webp",
+      "facts": {
+        "verdict": "Status Degraded , explain 2 checks need attention. Needs attention State is kept in memory Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch. Since 17 Dec 2026, 07:20 UTC+0 View State store Needs attention Investigations cannot call a model There is no usable key for OpenAI. Cases go to a person until one is added. Noticed 17 Dec 2026, 07:20 UTC+0 Open Secret keys Notes (1) No cache server is configured. This server keeps its cache in memory, and a restart empties it."
+      },
+      "duration_s": 0.6,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.9435,
+      "quality": 86,
+      "bytes": 127568,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "written"
+    },
+    {
+      "id": "hunts-enable",
+      "file": "docs/assets/screenshots/hunts-enable.webp",
+      "facts": {
+        "sentence": "Every day at 06:00 (UTC) this reads the previous day's event logs on Production SIEM: about 10 reads, at most 60. It never closes a case or sends a log value outside. You become its owner, and reads are audited as made for you. The first review runs Friday 18 Dec 2026 at 06:00 (UTC)."
+      },
+      "duration_s": 3.2,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.6013,
+      "quality": 86,
+      "bytes": 88768,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
       "id": "sign-in-code-step",
       "file": "docs/assets/screenshots/sign-in-code-step.webp",
       "facts": {},
-      "duration_s": 0.4,
+      "duration_s": 0.5,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
       "mean_luminance": 0.9717,
       "quality": 86,
-      "bytes": 30288,
+      "bytes": 30222,
       "size": [
         2880,
         1800
@@ -796,7 +919,7 @@
       "height": 900,
       "mean_luminance": 0.9717,
       "quality": 86,
-      "bytes": 30288,
+      "bytes": 30222,
       "size": [
         2880,
         1800
@@ -814,7 +937,7 @@
       "height": 900,
       "mean_luminance": 0.1019,
       "quality": 86,
-      "bytes": 29972,
+      "bytes": 29908,
       "size": [
         2880,
         1800
@@ -825,14 +948,14 @@
       "id": "hero-overview-light",
       "file": "docs/assets/screenshots/hero-overview-light.webp",
       "facts": {},
-      "duration_s": 0.7,
+      "duration_s": 0.6,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
       "mean_luminance": 0.9291,
       "quality": 86,
-      "bytes": 120324,
+      "bytes": 119898,
       "size": [
         2880,
         1800
@@ -843,14 +966,14 @@
       "id": "hero-overview-dark",
       "file": "docs/assets/screenshots/hero-overview-dark.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.6,
       "theme": "dark",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
       "mean_luminance": 0.1132,
       "quality": 86,
-      "bytes": 116550,
+      "bytes": 116330,
       "size": [
         2880,
         1800
@@ -868,9 +991,27 @@
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9227,
+      "mean_luminance": 0.9217,
       "quality": 86,
-      "bytes": 176780,
+      "bytes": 180074,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "chat-start",
+      "file": "docs/assets/screenshots/chat-start.webp",
+      "facts": {},
+      "duration_s": 0.5,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.9597,
+      "quality": 86,
+      "bytes": 112546,
       "size": [
         2880,
         1800
@@ -881,16 +1022,16 @@
       "id": "workspace-chat",
       "file": "docs/assets/screenshots/workspace-chat.webp",
       "facts": {
-        "question": "Show me the new cases to triage by severity, with their top rules"
+        "question": "New cases Which of the 40 cases opened since yesterday 23:22 need attention first? 6 critical"
       },
-      "duration_s": 0.5,
+      "duration_s": 0.7,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9685,
+      "mean_luminance": 0.9558,
       "quality": 86,
-      "bytes": 96686,
+      "bytes": 134226,
       "size": [
         2880,
         1800
@@ -908,7 +1049,7 @@
       "height": 900,
       "mean_luminance": 0.9425,
       "quality": 86,
-      "bytes": 106554,
+      "bytes": 106268,
       "size": [
         2880,
         1800
@@ -931,7 +1072,7 @@
         2880,
         1800
       ],
-      "status": "written"
+      "status": "unchanged"
     },
     {
       "id": "runbooks",
@@ -944,7 +1085,7 @@
       "height": 900,
       "mean_luminance": 0.9356,
       "quality": 86,
-      "bytes": 120158,
+      "bytes": 120304,
       "size": [
         2880,
         1800
@@ -955,14 +1096,14 @@
       "id": "audit-log",
       "file": "docs/assets/screenshots/audit-log.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.7,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9343,
+      "mean_luminance": 0.9339,
       "quality": 86,
-      "bytes": 179494,
+      "bytes": 182526,
       "size": [
         2880,
         1800
@@ -973,7 +1114,7 @@
       "id": "settings-models",
       "file": "docs/assets/screenshots/settings-models.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.6,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
@@ -985,7 +1126,7 @@
         2880,
         1800
       ],
-      "status": "written"
+      "status": "unchanged"
     },
     {
       "id": "users-rbac",
@@ -998,30 +1139,30 @@
       "height": 900,
       "mean_luminance": 0.9422,
       "quality": 86,
-      "bytes": 136318,
+      "bytes": 137094,
       "size": [
         2880,
         1800
       ],
-      "status": "written"
+      "status": "unchanged"
     },
     {
       "id": "users-add-user",
       "file": "docs/assets/screenshots/users-add-user.webp",
       "facts": {},
-      "duration_s": 0.9,
+      "duration_s": 1.3,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
       "mean_luminance": 0.709,
       "quality": 86,
-      "bytes": 70222,
+      "bytes": 70172,
       "size": [
         2880,
         1800
       ],
-      "status": "written"
+      "status": "unchanged"
     },
     {
       "id": "help-center",
@@ -1034,9 +1175,27 @@
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9264,
+      "mean_luminance": 0.9245,
       "quality": 86,
-      "bytes": 141824,
+      "bytes": 138870,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "investigator-evidence",
+      "file": "docs/assets/screenshots/investigator-evidence.webp",
+      "facts": {},
+      "duration_s": 0.8,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.9561,
+      "quality": 86,
+      "bytes": 168320,
       "size": [
         2880,
         1800
@@ -1044,22 +1203,94 @@
       "status": "written"
     },
     {
-      "id": "runbook-trials-light",
-      "file": "docs/assets/releases/0.2.1/runbook-trials-light.webp",
+      "id": "hunts-leads",
+      "file": "docs/assets/screenshots/hunts-leads.webp",
       "facts": {},
       "duration_s": 0.5,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.934,
+      "mean_luminance": 0.9647,
       "quality": 86,
-      "bytes": 149780,
+      "bytes": 121818,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "hunts-lead",
+      "file": "docs/assets/screenshots/hunts-lead.webp",
+      "facts": {},
+      "duration_s": 2.1,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.7383,
+      "quality": 86,
+      "bytes": 49628,
       "size": [
         2880,
         1800
       ],
       "status": "written"
+    },
+    {
+      "id": "hunts-schedule",
+      "file": "docs/assets/screenshots/hunts-schedule.webp",
+      "facts": {},
+      "duration_s": 0.6,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.9436,
+      "quality": 86,
+      "bytes": 89260,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "hunts-metrics",
+      "file": "docs/assets/screenshots/hunts-metrics.webp",
+      "facts": {},
+      "duration_s": 0.5,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 925,
+      "mean_luminance": 0.9258,
+      "quality": 86,
+      "bytes": 92944,
+      "size": [
+        2880,
+        1850
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "runbook-trials-light",
+      "file": "docs/assets/releases/0.2.1/runbook-trials-light.webp",
+      "facts": {},
+      "duration_s": 0.6,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.934,
+      "quality": 86,
+      "bytes": 149636,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
     },
     {
       "id": "runbook-trials-dark",
@@ -1072,25 +1303,25 @@
       "height": 900,
       "mean_luminance": 0.1078,
       "quality": 86,
-      "bytes": 143550,
+      "bytes": 143636,
       "size": [
         2880,
         1800
       ],
-      "status": "written"
+      "status": "unchanged"
     },
     {
       "id": "investigate-logs-light",
       "file": "docs/assets/releases/0.2.1/investigate-logs-light.webp",
       "facts": {},
-      "duration_s": 0.6,
+      "duration_s": 0.7,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9631,
+      "mean_luminance": 0.9554,
       "quality": 86,
-      "bytes": 129308,
+      "bytes": 136024,
       "size": [
         2880,
         1800
@@ -1101,14 +1332,14 @@
       "id": "investigate-logs-dark",
       "file": "docs/assets/releases/0.2.1/investigate-logs-dark.webp",
       "facts": {},
-      "duration_s": 0.6,
+      "duration_s": 0.8,
       "theme": "dark",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.0849,
+      "mean_luminance": 0.0911,
       "quality": 86,
-      "bytes": 126054,
+      "bytes": 133368,
       "size": [
         2880,
         1800
@@ -1124,9 +1355,9 @@
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9364,
+      "mean_luminance": 0.9325,
       "quality": 86,
-      "bytes": 159574,
+      "bytes": 145710,
       "size": [
         2880,
         1800
@@ -1137,14 +1368,14 @@
       "id": "visual-summary-dark",
       "file": "docs/assets/releases/0.2.1/visual-summary-dark.webp",
       "facts": {},
-      "duration_s": 0.6,
+      "duration_s": 0.7,
       "theme": "dark",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.1191,
+      "mean_luminance": 0.1103,
       "quality": 86,
-      "bytes": 169072,
+      "bytes": 138676,
       "size": [
         2880,
         1800
@@ -1154,15 +1385,17 @@
     {
       "id": "logs-explorer-light",
       "file": "docs/assets/releases/0.2.1/logs-explorer-light.webp",
-      "facts": {},
+      "facts": {
+        "band": "First seen 2026-12-14 02:10:02 UTC+0, last seen 2026-12-14 02:32:00 UTC+0 in this range · Matched as: Source 183, explain"
+      },
       "duration_s": 0.7,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9514,
+      "mean_luminance": 0.9394,
       "quality": 86,
-      "bytes": 177544,
+      "bytes": 182972,
       "size": [
         2880,
         1800
@@ -1172,15 +1405,17 @@
     {
       "id": "logs-explorer-dark",
       "file": "docs/assets/releases/0.2.1/logs-explorer-dark.webp",
-      "facts": {},
+      "facts": {
+        "band": "First seen 2026-12-14 02:10:02 UTC+0, last seen 2026-12-14 02:32:00 UTC+0 in this range · Matched as: Source 183, explain"
+      },
       "duration_s": 0.6,
       "theme": "dark",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.0969,
+      "mean_luminance": 0.1081,
       "quality": 86,
-      "bytes": 170380,
+      "bytes": 175094,
       "size": [
         2880,
         1800
@@ -1191,14 +1426,14 @@
       "id": "event-activity-light",
       "file": "docs/assets/releases/0.2.1/event-activity-light.webp",
       "facts": {},
-      "duration_s": 0.6,
+      "duration_s": 0.8,
       "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9227,
+      "mean_luminance": 0.9334,
       "quality": 86,
-      "bytes": 176642,
+      "bytes": 192816,
       "size": [
         2880,
         1800
@@ -1209,14 +1444,14 @@
       "id": "event-activity-dark",
       "file": "docs/assets/releases/0.2.1/event-activity-dark.webp",
       "facts": {},
-      "duration_s": 0.6,
+      "duration_s": 0.7,
       "theme": "dark",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.1191,
+      "mean_luminance": 0.1205,
       "quality": 86,
-      "bytes": 169228,
+      "bytes": 182050,
       "size": [
         2880,
         1800
@@ -1232,9 +1467,9 @@
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.9678,
+      "mean_luminance": 0.9632,
       "quality": 86,
-      "bytes": 80124,
+      "bytes": 122060,
       "size": [
         2880,
         1800
@@ -1245,14 +1480,14 @@
       "id": "source-test-dark",
       "file": "docs/assets/releases/0.2.1/source-test-dark.webp",
       "facts": {},
-      "duration_s": 0.5,
+      "duration_s": 0.6,
       "theme": "dark",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.0934,
+      "mean_luminance": 0.0974,
       "quality": 86,
-      "bytes": 76740,
+      "bytes": 116086,
       "size": [
         2880,
         1800
@@ -1270,7 +1505,213 @@
       "height": 900,
       "mean_luminance": 0.9295,
       "quality": 86,
-      "bytes": 107766,
+      "bytes": 107800,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "runbook-trial-telemetry-dark",
+      "file": "docs/assets/releases/0.2.1/runbook-trial-telemetry-dark.webp",
+      "facts": {},
+      "duration_s": 0.5,
+      "theme": "dark",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.1104,
+      "quality": 86,
+      "bytes": 105034,
+      "size": [
+        2880,
+        1800
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "chat-page-light",
+      "file": "docs/assets/releases/0.2.1/chat-page-light.webp",
+      "facts": {
+        "question": "Show cases by verdict for the last 30 days"
+      },
+      "duration_s": 0.4,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1280,
+      "mean_luminance": 0.9345,
+      "quality": 86,
+      "bytes": 32006,
+      "size": [
+        1504,
+        940
+      ],
+      "status": "written"
+    },
+    {
+      "id": "chat-page-dark",
+      "file": "docs/assets/releases/0.2.1/chat-page-dark.webp",
+      "facts": {
+        "question": "Show cases by verdict for the last 30 days"
+      },
+      "duration_s": 0.4,
+      "theme": "dark",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1280,
+      "mean_luminance": 0.1126,
+      "quality": 86,
+      "bytes": 30508,
+      "size": [
+        1504,
+        940
+      ],
+      "status": "written"
+    },
+    {
+      "id": "investigator-reads-light",
+      "file": "docs/assets/releases/0.2.1/investigator-reads-light.webp",
+      "facts": {
+        "header": "12 of 12 reads , explain · 6 sources · case window 5 Dec 2026, 01:54 to 03:11 UTC+0"
+      },
+      "duration_s": 0.5,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1350,
+      "mean_luminance": 0.9565,
+      "quality": 86,
+      "bytes": 58268,
+      "size": [
+        1472,
+        920
+      ],
+      "status": "written"
+    },
+    {
+      "id": "investigator-reads-dark",
+      "file": "docs/assets/releases/0.2.1/investigator-reads-dark.webp",
+      "facts": {
+        "header": "12 of 12 reads , explain · 6 sources · case window 5 Dec 2026, 01:54 to 03:11 UTC+0"
+      },
+      "duration_s": 0.5,
+      "theme": "dark",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1350,
+      "mean_luminance": 0.0913,
+      "quality": 86,
+      "bytes": 55554,
+      "size": [
+        1472,
+        920
+      ],
+      "status": "written"
+    },
+    {
+      "id": "daily-event-review-light",
+      "file": "docs/assets/releases/0.2.1/daily-event-review-light.webp",
+      "facts": {
+        "summary": "8 leads (7 new), 0 data problems."
+      },
+      "duration_s": 0.4,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1264,
+      "mean_luminance": 0.9592,
+      "quality": 86,
+      "bytes": 44684,
+      "size": [
+        1504,
+        940
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "daily-event-review-dark",
+      "file": "docs/assets/releases/0.2.1/daily-event-review-dark.webp",
+      "facts": {
+        "summary": "8 leads (7 new), 0 data problems."
+      },
+      "duration_s": 0.4,
+      "theme": "dark",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1264,
+      "mean_luminance": 0.0974,
+      "quality": 86,
+      "bytes": 41656,
+      "size": [
+        1504,
+        940
+      ],
+      "status": "unchanged"
+    },
+    {
+      "id": "health-page-light",
+      "file": "docs/assets/releases/0.2.1/health-page-light.webp",
+      "facts": {
+        "verdict": "Status Healthy , explain Every check passed. Notes (3) State is kept in memory. Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch. Demo mode is on. Sources, model calls and investigations shown here are the Demo's. No cache server is configured. This server keeps its cache in memory, and a restart empties it."
+      },
+      "duration_s": 0.5,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1280,
+      "mean_luminance": 0.9268,
+      "quality": 86,
+      "bytes": 51910,
+      "size": [
+        1504,
+        940
+      ],
+      "status": "written"
+    },
+    {
+      "id": "health-page-dark",
+      "file": "docs/assets/releases/0.2.1/health-page-dark.webp",
+      "facts": {
+        "verdict": "Status Healthy , explain Every check passed. Notes (3) State is kept in memory. Cases, audit rows and settings are lost when the backend restarts. Set the state backend to PostgreSQL or Elasticsearch. Demo mode is on. Sources, model calls and investigations shown here are the Demo's. No cache server is configured. This server keeps its cache in memory, and a restart empties it."
+      },
+      "duration_s": 0.4,
+      "theme": "dark",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "width": 1280,
+      "mean_luminance": 0.1159,
+      "quality": 86,
+      "bytes": 49970,
+      "size": [
+        1504,
+        940
+      ],
+      "status": "written"
+    },
+    {
+      "id": "alerts-and-events-light",
+      "file": "docs/assets/releases/0.2.1/alerts-and-events-light.webp",
+      "facts": {
+        "question": "Investigate all logs from 198.51.100.77"
+      },
+      "duration_s": 0.7,
+      "theme": "light",
+      "viewport": "desktop",
+      "callouts": 0,
+      "height": 900,
+      "mean_luminance": 0.9459,
+      "quality": 86,
+      "bytes": 127798,
       "size": [
         2880,
         1800
@@ -1278,17 +1719,19 @@
       "status": "written"
     },
     {
-      "id": "runbook-trial-telemetry-dark",
-      "file": "docs/assets/releases/0.2.1/runbook-trial-telemetry-dark.webp",
-      "facts": {},
+      "id": "hunting-in-chat-light",
+      "file": "docs/assets/releases/0.2.1/hunting-in-chat-light.webp",
+      "facts": {
+        "question": "Run the hunt hunt-auth-spray over the last 7 days"
+      },
       "duration_s": 0.6,
-      "theme": "dark",
+      "theme": "light",
       "viewport": "desktop",
       "callouts": 0,
       "height": 900,
-      "mean_luminance": 0.1104,
+      "mean_luminance": 0.9567,
       "quality": 86,
-      "bytes": 106110,
+      "bytes": 148314,
       "size": [
         2880,
         1800
