@@ -804,7 +804,7 @@ Stage 5, the agent in the review (after stage 4, INV-04 and HUNT-08):
 - ☐ A lab run with Atomic Red Team or Caldera for five to eight techniques per quarter (M).
 - ☐ Test the 9 draft hunt use cases (HUC catalogue) and mark them tested (M).
 - ☐ Read OpenSearch and Wazuh sources for hunting after a probe on each (M; the review and the
-  hunt tools read Elasticsearch sources only today).
+  hunt tools read Elasticsearch and push sources only today).
 - ☐ Investigator log access v2 as the default, once the live comparison reads **Reading all
   sources ahead** on a real deployment and the live benchmark passes (S, after INV-04).
 - ☐ A read limit shared across replicas (M; today it is per process, ROADMAP K item 21).

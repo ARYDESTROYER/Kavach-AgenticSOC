@@ -652,9 +652,16 @@ manual MkDocs install.
 ```
 backend/app/
   config.py        Secrets (env-only) + Preferences (UI-editable). EVERY new setting lands here.
+                   Round 20: `investigator_logs`, the two log read caps and `hunting` (the
+                   daily event review's plan, whose sources `repair_hunting_sources`
+                   repairs on load and on every save in `state._apply_prefs_locked`)
   constants.py     enums (CaseStatus/Disposition, Verdict, UserRole, IndexRole incl. ignore, ...)
   models.py        Pydantic contracts (Case, User(+profile/MFA/SSO), Session, SavedView,
                    MemoryEntry with approved/pending review state, ...)
+  models_hunts.py  Round 20: the hunt outcome and the daily event review's report, lead,
+                   schedule, plan, metrics and library models (`HuntPromoted` carries
+                   `assignee` and `assignee_kept`, whether Promote kept an open case's owner)
+  models_health.py Round 20: the Health page's reading and the support summary
   api/routes.py    THE base FastAPI router (incl. /sources, /auth+/users, /sessions,
                    /account/me, /demo/*, /proposals, /settings/schema, `/chat`, and
                    per-user `/chat/conversations` list/detail/rename/delete).
@@ -755,8 +762,10 @@ backend/app/
                    Round 19: source_tests (each source's last Test connection report,
                    secret-free; cleared by the sources and factory resets) +
                    Round 20: hunts (the daily event review's schedule, reports, leads,
-                   metrics and suppressions; strict CAS; the cases and sources resets
-                   remove the reports, leads and metrics, the factory reset all of it)
+                   metrics and suppressions; strict CAS; the index's `expired` list holds
+                   runs whose documents `HuntStore.purge_expired` removes, 40 a call; the
+                   cases and sources resets remove the reports, leads and metrics, the
+                   factory reset all of it)
   hunts/           Round 20: catalog.py and usecases/ (18 hunt use cases), library.py and
                    library/ (six built-in hunts); package data
   notifications/   channel SPI · email (SMTP+SES) · resend · webhook/slack/teams · templates
@@ -823,7 +832,8 @@ backend/app/
                    the comparison) · runtime_health and health_assess (HEALTH) ·
                    hunt_grammar · hunt_primitives · hunt_reader · hunt_targets ·
                    hunt_rotation · hunt_plan · hunt_schedule · hunt_jobs · hunt_run ·
-                   hunt_scoring · hunt_review · hunt_leads · hunt_triage · hunt_notify ·
+                   hunt_scoring · hunt_review · hunt_leads · hunt_triage (its
+                   `TriageAudit` stamps each row's outcome and actor kind) · hunt_notify ·
                    hunt_standup · hunt_health · demo_hunts · hunt_eval/ (HUNT)
   llm/             gateway (the one cost-ledger choke point) · providers · pricing · batch ·
                    readiness (Round 15: whether the router and investigator models can be
@@ -885,6 +895,10 @@ webui/src/
                    Round 15: TeamActivity (+ team/**: range control, per-day chart, person
                    sheet), RbacSwitchPanel (the Role-based access group on Roles &
                    permissions), effectiveness/AutoCloseReviewModule (Agent effectiveness)
+                   + Round 20: casedetail/reads/** (the AI investigation tab's What the
+                   investigator read) and casedetail/records/FindingRefs (a finding's
+                   cited events), settings/investigator-logs.tsx (Investigator log access
+                   and its comparison panel) and settings/health.tsx (the Health page)
   soc/pages/settings/  Round-5 — one file per Settings section (general/security/models/detection/
                    cases/automation/enrichment/knowledge/keys/standup/storage/advanced/...) driven by
                    settings-sections.ts (the registry) — replaces the old god-file
@@ -896,6 +910,12 @@ webui/src/
                    DashboardBuilder/DashboardDataProvider
   soc/sources/     Round 19: the lazy source page (seven tabs), the Test panel, the stepped
                    Add a source flow (also embedded in the first-run wizard), draft and save
+  soc/hunts/       Round 20 (lazy): the Hunts page (Reports, Leads, Schedule, Metrics), the
+                   lead card and its actions, the enable dialog
+  soc/health/      Round 20 (lazy): the Health page's verdict, strip, groups, trends and
+                   Copy diagnostics
+  soc/chat/        the lazy chat package; Round 20 rebuilt its page (one centred column, the
+                   process line, answer panels, the inspector host, the offline line)
   soc/registry.tsx Round-5 — the SINGLE FEATURES[] registry that DERIVES nav + routes + the command
                    palette (one source of truth; useNavigate() replaced the onNavigate prop-drill)
   soc/hooks/       Round-5 — useAsync · useDirtyDraft · usePosture · useLiveAnnouncer (a11y) ·
@@ -908,13 +928,16 @@ webui/src/
                    StatusDot/Callout (`@/design-system`) + Round 19: logs/ (EventTable,
                    EventSheet, LogLevelBadge, SurroundingEvents, SearchInLogs and the
                    explorer/ Logs page), SeverityWord, DemoNotice, TimeText,
-                   DelayedLoadingState and LoadingNumeral +
+                   DelayedLoadingState and LoadingNumeral + Round 20: logs/RecordKindGlyph +
                    Round-5 ~15 shared primitives (Field, SegmentedControl, ConfirmDialog, NumberField,
                    LabeledSlider, SecretField, TagInput, IconButton, PageContainer, TimeRangePicker,
                    DashboardGroup, collapsible, typography) + shared ComparisonMetric/
                    MetricDefinition evidence presentation, ...
   ui/              shadcn/radix primitives (button, dialog, command, table, ...)
-  lib/             api.ts (client) · types.ts (keep in sync with backend models) · format · cn
+  lib/             api.ts (client) · types.ts (keep in sync with backend models) · format · cn ·
+                   Round 20: record-kind.ts (the one home of the kind words and glyphs) ·
+                   api-investigator-logs · api-hunts and types-hunts · hunt-prompts (the
+                   six hunt promptbooks) · hunt-zone · api-health and types-health
 ```
 
 ---
@@ -1257,8 +1280,8 @@ hunting/query builder, case linking/merge, and an integrations marketplace.
 | Round 12 design + as built (chat without limits, Overview, Case Manager) | `docs/research/2026-10-round12/SPEC.md` §7 |
 | Round 13 chat design + as built (starters, follow-ups, titles) | `docs/research/2026-10-round13/SPEC-chat.md` §10 |
 | Round 14 design + as built (dashboards library, audit log, rule sheet, Runbooks, console grammar) | `docs/research/2026-10-round14/SPEC.md` §11 |
-| Round 20 specs + as built (investigator log access, threat hunting and the daily event review, the chat page, Health, release) | `docs/research/2026-12-round20/` (each package's `SPEC.md` and `CRITIQUE.md`; the hand-offs of logs, hunt, chatui and health; `chatui/AS-BUILT.md`, `health/AS-BUILT.md`, `rel/AS-BUILT.md`; the measurement notes of logs, hunt and health) |
 | Round 19 specs + as built (events routing, Logs explorer, sources, runbook trials, UI) and the hunting plan | `docs/research/2026-12-round19/` (each package's `SPEC.md`; the critiques and `HANDOFF-part2.md` of all but ui-foundations; `ui/AS-BUILT.md`; the measurement notes of events, events-routing, sources and ui; `hunting/PLAN.md`) |
+| Round 20 specs + as built (investigator log access, threat hunting and the daily event review, the chat page, Health, release) | `docs/research/2026-12-round20/` (each package's `SPEC.md` and `CRITIQUE.md`; the hand-offs of logs, hunt, chatui and health; `chatui/AS-BUILT.md`, `health/AS-BUILT.md`, `rel/AS-BUILT.md`; the measurement notes of logs, hunt and health) |
 | Audit findings + dispositions | `docs/research/2026-06-round2/ROUND2_AUDIT.md` · `docs/research/2026-07-round5/AUDIT_FINDINGS.md` |
 | What's next | `ROADMAP.md` · `ROUND2_BEST_OF_BEST.md` |
 

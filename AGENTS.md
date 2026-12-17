@@ -212,7 +212,9 @@ backend/app/
                      per-source limiter), `hunting` (HuntingConfig, the daily event
                      review's plan only: schedule, sources, read and time limits, lead
                      caps, methods, lead triage, watchlist, spend, suppression days;
-                     repaired on load, edited only through `PUT /api/hunts/schedule`,
+                     repaired on load and, through `repair_hunting_sources`, on every
+                     save in `state._apply_prefs_locked`, so a deleted source never
+                     stays in `hunting.sources`; edited only through `PUT /api/hunts/schedule`,
                      `409 hunting_moved` from `PUT /api/settings`) and
                      `NotificationTriggers.on_daily_review` (off)
                      + BrandingConfig.login_*
@@ -266,7 +268,8 @@ backend/app/
                      type `hunt`
   models_hunts.py    Round 20 (HUNT, the `models_sources.py` pattern): the hunt outcome,
                      the daily event review's report, leads, schedule, plan reads, metrics
-                     and library models
+                     and library models (`HuntPromoted` carries `assignee` and
+                     `assignee_kept`, whether Promote kept an open case's owner)
   models_health.py   Round 20 (HEALTH): the Health page's reading (`RuntimeHealth`, its
                      sections and checks) and the support summary (`HealthSupportSummary`)
   models_sources.py  Round 19 (SRC): the Test connection, source page and key check wire
@@ -585,7 +588,9 @@ backend/app/
                      (pure: points, caps, lead identity, the random review and the
                      telemetry check), hunt_leads (grades, Promote, suppressions,
                      metrics), hunt_triage (REV-08 lead triage, off by default, on its
-                     own tagged ledger and spend guard through the one gateway),
+                     own tagged ledger and spend guard through the one gateway; its
+                     `TriageAudit` stamps each row's `outcome` and `actor_type` when the
+                     writer names none),
                      hunt_notify, hunt_standup, hunt_health, demo_hunts (the Demo's seven
                      reports, computed in the background when Demo Mode turns on) and
                      hunt_eval/ (corpus, gate, planner, canaries: the evaluation corpus
@@ -731,7 +736,9 @@ backend/app/
                      `source_test_`-prefixed fields; cleared by the sources reset and the
                      factory reset) · hunts (Round 20: the `hunts` KV namespace: the daily
                      event review's schedule, report core and detail, the index (90 days,
-                     at most 200 rows, with the expired runs still to purge), the lead
+                     at most 200 rows, and its `expired` list of runs whose report, lead
+                     day and metrics documents `HuntStore.purge_expired` removes, 40 a
+                     call, at most 200 held), the lead
                      index, lead day documents, metrics months and suppressions; strict
                      CAS, byte bounds with fixed trimming, eight opaque `hunt_*_json`
                      fields; the cases and sources resets remove its reports, leads and
@@ -1269,11 +1276,11 @@ LICENSE       Apache-2.0 (Round 16), with byte-identical copies in backend/ and 
     questions run without per-question caps (`chat_agent.limits_mode="unlimited"`,
     correctness guards only), and chat sits outside the daily and monthly AI budget
     (metered, with an optional chat-only daily cap and no monthly chat bound); neither
-    touches `decide()`. The daily event review is the one default that stays off (Round 19
-    D22): it reads the customer's SIEM on a schedule, so an operator turns it on after a
-    passing source test. Round 20's investigator log access keeps `investigator_logs.mode`
-    at `v1`, the original access, until an operator chooses `v2`, which reads every log
-    source; neither touches `decide()` or the routing gate.
+    touches `decide()`. The daily event review is the one automatic job that stays off by
+    default (Round 19 D22): it reads the customer's SIEM on a schedule, so an operator turns
+    it on after a passing source test. Round 20's investigator log access keeps
+    `investigator_logs.mode` at `v1`, the original access, until an operator chooses `v2`,
+    which reads every log source; neither touches `decide()` or the routing gate.
 11. Spine first & tested (Gate 1); breadth degrades gracefully (Gate 2).
 12. Read-only consumer; upstream untouched; cold-deployable.
 
@@ -2313,8 +2320,9 @@ a retelling — do not re-derive round detail from here.
   Health page in Settings, and records complete and true because 0.2.1 goes to `main` after
   `Testing`. Five packages from five specifications, each critiqued independently and revised
   (round decisions R20-D1 to R20-D5), built in parts, reviewed and fixed, merged in the order
-  LOGS part 1, HUNT part 1, LOGS part 2, HUNT part 2, HEALTH, CHATUI, REL, HUNT part 3, with a
-  chat integration agent and an integration review of the merged tree from six lenses (48
+  LOGS part 1, HUNT part 1 items 1 to 3, HEALTH, REL part 1, HUNT parts 1 and 2, LOGS part 2,
+  CHATUI, the REL part 2a code fixes, the chat integration with LOGS and HUNT, and HUNT part 3,
+  then an integration review of the merged tree from six lenses (48
   findings, 42 confirmed, fixed in three tracks with their own verifiers). **Investigator log
   access** (LOGS): `investigator_logs.mode`, `v1` (the original access) by default and `v2`
   opt-in (`agents/investigator_logs.py`), gives the investigator chat's log tools across every
