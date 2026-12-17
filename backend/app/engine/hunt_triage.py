@@ -260,7 +260,12 @@ class HuntGateway(LLMGateway):
 class TriageAudit:
     """The real append-only audit, every row stamped: surface ``hunt``, the run id, and the
     lead id in ``tool_input`` (#2). ``record_strict`` stays strict: a read whose pre-send row
-    cannot be written is not sent (LOGS' seam raises before the request)."""
+    cannot be written is not sent (LOGS' seam raises before the request).
+
+    The investigator and formatter lead triage builds write through it as they write
+    through the pipeline's ``RunStampedAudit``, leaving the outcome and often the actor's
+    kind to the logger, so it stamps both the same way (``audit_actor_type`` and
+    ``default_audit_outcome``) when a writer names none (INT-R7)."""
 
     def __init__(self, real: Any, *, run_id: str, lead_id: str) -> None:
         self._real = real
@@ -269,7 +274,13 @@ class TriageAudit:
         self.rows = 0
 
     def _stamp(self, fields: Mapping[str, Any]) -> dict[str, Any]:
+        from ..agents.pipeline import audit_actor_type, default_audit_outcome
+
         out = dict(fields)
+        if out.get("actor_type") is None:
+            out["actor_type"] = audit_actor_type(str(out.get("actor") or ""))
+        if out.get("outcome") is None:
+            out["outcome"] = default_audit_outcome(out.get("action_type"))
         out["surface"] = HUNT_LEDGER_SURFACE
         out.setdefault("run_id", self._run_id)
         tool_input = out.get("tool_input")
@@ -486,7 +497,7 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
     lead mode. Never raises for the lead's own failures (they read "Not triaged")."""
     from ..agents.formatter import Formatter
     from ..agents.investigator import Investigator
-    from ..agents.investigator_logs import LogAccessOptions, build_log_access_run
+    from ..agents.investigator_logs import SAMPLE_ROWS, LogAccessOptions, build_log_access_run
     from ..tools.base import ToolRegistry
     from .cost_gate import CaseBudget
     from .hunt_leads import cluster_for_lead
@@ -510,6 +521,10 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
         reads_by_source[sid] = 1
     if not events:
         return LeadTriage(not_triaged("failed", reads=1 if sid else 0), reads_by_source=reads_by_source)
+    # The cluster keeps every event the member re-read returned (up to 50 for an aggregate-only
+    # lead), so the prompt's event count, time span and counts by kind describe the whole lead;
+    # only five of them are shown as sample rows (SEC-3, R20-D5: never more than five sample rows
+    # of one read reach a model), through the investigator's max_sample_events below.
     cluster = cluster_for_lead(lead, events, prefs)
     audit = TriageAudit(state.control_audit, run_id=run.run_id, lead_id=lead_id)
     options = LogAccessOptions(cap=INVESTIGATOR_READS, opening="entity_only", opening_entities=opening_entities(lead),
@@ -529,6 +544,7 @@ async def triage_lead(run: Any, slot: Any, stack: TriageStack, lead: Mapping[str
                                               options=options, budget=budget)
         investigator = Investigator(stack.gateway, ToolRegistry([]), audit, Formatter(stack.gateway, audit))
         investigator.read_class = READ_CLASS_REVIEW
+        investigator.max_sample_events = SAMPLE_ROWS
         verdict, _cost = await asyncio.wait_for(
             investigator.investigate(cluster, None, None, prefs, budget, surface=HUNT_LEDGER_SURFACE, case_id=None,
                                      persona=_persona(), cost_sink=cost_sink, logs=logs_run),

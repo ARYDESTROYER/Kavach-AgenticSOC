@@ -60,7 +60,7 @@ function rows(): HuntLeadRow[] {
 function renderTab(props: Partial<React.ComponentProps<typeof LeadsTab>> = {}) {
   return render(
     <TooltipProvider>
-      <LeadsTab demo={false} phone={false} canReadSources leadFrame={null} {...props} />
+      <LeadsTab demo={false} phone={false} zone="UTC" canReadSources leadFrame={null} {...props} />
     </TooltipProvider>,
   );
 }
@@ -212,6 +212,19 @@ describe('the rows, filters and bounds (6.2)', () => {
     api.listHuntLeads.mockResolvedValue(leadsSample());
     renderTab();
     expect((await table()).length).toBe(leadsSample().items?.length);
+  });
+
+  it("the Reviewed column names the review's zone, as the report title does (CX-12)", async () => {
+    renderTab({ zone: 'Europe/London' });
+    await table();
+    expect(screen.getByRole('columnheader', { name: 'Reviewed (Europe/London)' })).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: 'Reviewed' })).toBeNull();
+  });
+
+  it('on a phone the list names the zone of its reviewed dates once (CX-12)', async () => {
+    renderTab({ zone: 'Asia/Kolkata', phone: true });
+    await screen.findByTestId('hunt-leads-phone');
+    expect(screen.getByTestId('hunt-leads-zone')).toHaveTextContent('Reviewed dates in Asia/Kolkata');
   });
 });
 

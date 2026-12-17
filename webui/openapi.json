@@ -10535,8 +10535,25 @@
         "type": "object"
       },
       "HuntPromoted": {
-        "description": "``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:\nthe events went to an open case that already held the signature; ``policy_matched``: a\ndeclared-benign policy covers the events and the case stays open (a person opened it).",
+        "description": "``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:\nthe events went to an open case that already held the signature; ``policy_matched``: a\ndeclared-benign policy covers the events and the case stays open (a person opened it);\n``assignee``: the case's assignee after the promotion; ``assignee_kept``: that open case\nalready belonged to someone else, who keeps it (the lead joins their case).",
         "properties": {
+          "assignee": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignee"
+          },
+          "assignee_kept": {
+            "default": false,
+            "title": "Assignee Kept",
+            "type": "boolean"
+          },
           "attached": {
             "default": false,
             "title": "Attached",

@@ -2281,7 +2281,7 @@ async def _family_hunt(b: _Build) -> _Built:
 
 #: A scheduled daily event review finished within this long is "this morning's" (HUNT SPEC 4.10.4).
 DAILY_REVIEW_MAX_AGE = timedelta(hours=36)
-#: The longest the card waits for the review's store (the Demo computes its reports on first read).
+#: The longest the card waits for the review's store (the Demo computes its reports in the background).
 DAILY_REVIEW_WAIT_S = 0.5
 
 
@@ -2293,7 +2293,8 @@ async def _daily_review_summary(b: _Build) -> Mapping[str, Any] | None:
         return None
     try:
         try:
-            # Never starts the Demo's computation of its reports (``wait=False``).
+            # Never waits for the Demo's computation of its reports (``wait=False``); a
+            # fresh Demo computes them in the background (DEMO-6).
             pending = provider(wait=False)
         except TypeError:
             pending = provider()

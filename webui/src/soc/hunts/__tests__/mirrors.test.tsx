@@ -76,7 +76,9 @@ describe('placement (6.1)', () => {
     expect(dailyReviewLine(scheduleSample())).toBe('Daily event review: On, next run Thursday at 06:00 (UTC)');
     expect(dailyReviewLine({ ...scheduleSample(), state: 'off' })).toBe('Daily event review: Off');
     expect(dailyReviewLine({ ...scheduleSample(), state: 'paused' })).toBe('Daily event review: Paused');
-    expect(dailyReviewLine(null)).toBe('Daily event review: not loaded');
+    // Before the schedule is read the row says only its name; the Settings row shows a
+    // loading state beside it, never "not loaded" (CX-9, automation.render.test.tsx).
+    expect(dailyReviewLine(null)).toBe('Daily event review');
   });
 });
 

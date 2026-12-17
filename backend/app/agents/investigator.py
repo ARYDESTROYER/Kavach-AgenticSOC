@@ -378,6 +378,10 @@ class Investigator:
         # trial's separate investigation). Set by the pipeline.
         self.simulated_source_ids: frozenset[str] = frozenset()
         self.read_class: str = READ_CLASS_INVESTIGATION
+        # How many of the cluster's member events the first prompt shows as samples (None:
+        # render_cluster's own default). HUNT's lead triage sets five (R20-D5): its member
+        # re-read is one read, and the cluster keeps every event it returned for its counts.
+        self.max_sample_events: int | None = None
 
     async def investigate(
         self,
@@ -448,12 +452,14 @@ class Investigator:
             # config for the sources that actually contributed to THIS cluster, so a
             # deployment whose alerts carry decision-relevant fields the ECS default
             # does not name can surface them without a code change.
+            samples = {} if self.max_sample_events is None else {"max_events": self.max_sample_events}
             context = render_cluster(
                 cluster, enrichment, rag_chunks, runbook=runbook_text, memory=memory,
                 precedent=precedent,
                 evidence_fields=prefs.evidence_fields_for(cluster.contributing_source_ids()),
                 evidence_max_chars=prefs.evidence_budget_for(cluster.contributing_source_ids()),
                 simulated_source_ids=self.simulated_source_ids,
+                **samples,
             )
             # v2: the opening read runs before the first model step (5.3); its observation is
             # appended to the first user message, fenced, so the PROMPT row holds what the

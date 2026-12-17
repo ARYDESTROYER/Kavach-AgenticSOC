@@ -354,6 +354,16 @@ describe('the zone change warning (HUNT2-R5)', () => {
     expect(audit).toHaveBeenCalledTimes(1);
   });
 
+  it("is read again when the review's zone moved without a plan change (an SLA zone change, BS-7)", async () => {
+    renderTab(realSchedule());
+    await waitFor(() => expect(audit).toHaveBeenCalledTimes(1));
+    cleanup();
+    // The same plan revision, but the SLA policy's zone (the review's, with none of its own)
+    // moved in Settings: the settings save wrote the change's audit row, so it is read again.
+    renderTab(realSchedule({ zone: 'America/New_York' }));
+    await waitFor(() => expect(audit).toHaveBeenCalledTimes(2));
+  });
+
   it('is not read without the audit permission', async () => {
     grants.current = new Set(['hunts:read', 'hunts:manage']);
     renderTab(realSchedule());

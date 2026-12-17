@@ -154,7 +154,7 @@ on **Triage → Workspace → Hunts** and its API (`/api/hunts/*`):
 | Action | Allows |
 |---|---|
 | `hunts:read` | Reading the reports, leads, schedule, metrics, suppressions and the hunt library, the Standup line, the Inbox category, and chat's `hunt_reports` |
-| `hunts:run` | **Run now**, grading a lead, and Promote (with `cases:write`, and `cases:assign` to hold the case for someone else) and Investigate (with `cases:write` and `cases:reinvestigate`) |
+| `hunts:run` | **Run now** (also `sources:read`), grading a lead, and Promote (with `cases:write`, and `cases:assign` to hold the case for someone else) and Investigate (with `cases:write` and `cases:reinvestigate`) |
 | `hunts:manage` | Changing the schedule and its plan, turning the review on (also `sources:read` and a fresh sign-in) or off, Mark benign and removing a suppression, and deleting the reports |
 
 Reading a lead's events, the queries in a report and the library's readiness and ES|QL also

@@ -43,6 +43,7 @@ from ..config import (
     SourceInstance,
     SuppressionRule,
     map_retired_runbook_writes,
+    whole_cap_value,
 )
 from ..connectors.registry import get_registry
 from ..constants import (
@@ -1333,7 +1334,11 @@ async def delete_source(
         remaining = [s for s in p.sources if s.id != source_id]
         if len(remaining) == len(p.sources):
             raise HTTPException(status_code=404, detail="Source not found")
-        return p.model_copy(update={"sources": remaining})
+        # Round 20 (OPS-1): the daily event review stops naming the deleted source in the
+        # same write, so the audit row's changes record it and the review pauses with
+        # no_sources at its next tick when none of its sources remains.
+        hunting = p.hunting.model_copy(update={"sources": [sid for sid in p.hunting.sources if sid != source_id]})
+        return p.model_copy(update={"sources": remaining, "hunting": hunting})
 
     # Round 14 (SPEC §3.6): audited before the source disappears.
     gone = next((s for s in state.prefs.sources if s.id == source_id), None)
@@ -2183,9 +2188,24 @@ def _reject_out_of_range_caps(body: Any) -> None:
         if key not in caps:
             continue
         raw = caps[key]
-        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        if key in CAPS_MAXIMUMS:
+            # OPS-4: ``Preferences._clamp_caps`` repairs a malformed stored value of these
+            # caps to its default, so a malformed value in a body is refused here instead.
+            whole = whole_cap_value(raw)
+            if whole is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"Invalid settings: caps.{key} must be a whole number from {floor} to "
+                        f"{CAPS_MAXIMUMS[key]} (received {raw!r})"
+                    ),
+                )
+            value: float = whole
+        elif isinstance(raw, bool) or not isinstance(raw, (int, float)):
             continue  # let normal field validation report a non-numeric value
-        if float(raw) < floor:
+        else:
+            value = float(raw)
+        if value < floor:
             raise HTTPException(
                 status_code=422,
                 detail=(
@@ -2194,7 +2214,7 @@ def _reject_out_of_range_caps(body: Any) -> None:
                 ),
             )
         ceiling = CAPS_MAXIMUMS.get(key)
-        if ceiling is not None and float(raw) > ceiling:
+        if ceiling is not None and value > ceiling:
             raise HTTPException(
                 status_code=422,
                 detail=(
@@ -2444,6 +2464,45 @@ def _guard_hunting_settings_change(current: Preferences, validated: Preferences)
             detail={"code": "hunting_moved",
                     "message": "Change the daily event review on the Hunts page, Schedule tab."},
         )
+
+
+async def _note_review_zone_move(request: Request, state: AppState, before: Preferences,
+                                  after: Preferences) -> None:
+    """Round 20 (BS-7): the daily event review runs in its own zone, else the SLA policy's
+    (``hunting.schedule.timezone`` empty, the default). A settings save that moves that
+    effective zone while the review is on writes the ``hunt.schedule_changed`` row the
+    Schedule tab's warning reads, with ``unreviewed_from`` and ``unreviewed_to`` when the
+    move leaves hours no run reads (a zone moved west), as ``PUT /api/hunts/schedule``
+    does. Written after the save it describes (the save has its own row); best effort."""
+    from ..engine import hunt_schedule as sched
+    from ..stores.hunts import SCHEDULE_KEY
+
+    try:
+        _old_tz, old_name = sched.schedule_zone(before)
+        _new_tz, new_name = sched.schedule_zone(after)
+        if old_name == new_name:
+            return
+        doc = sched.with_defaults(await state.hunt_store.read(SCHEDULE_KEY))
+        if doc.get("state") != "on":
+            return
+        gap = sched.zone_change_gap(before, after, doc, now=sched.now_utc())
+        summary = f"the SLA policy's time zone moved the daily event review from {old_name} to {new_name}"
+        tool_input: dict[str, Any] = {"zone_from": old_name, "zone_to": new_name, "cause": "sla_timezone"}
+        if gap is not None:
+            summary += f"; the zone change leaves {sched.iso(gap[0])} to {sched.iso(gap[1])} (UTC) unreviewed"
+            tool_input.update({"unreviewed_from": sched.iso(gap[0]), "unreviewed_to": sched.iso(gap[1])})
+
+        async def nothing() -> None:
+            return None
+
+        await audited_write(
+            state, sink="control", action="hunt.schedule_changed", target={"type": "hunt", "id": "schedule"},
+            expected_revision=None, changes=None, write=nothing, action_type=ActionType.STATUS,
+            actor=current_username(request) or "", surface="hunts", context=audit_context(request),
+            result_summary=summary[:500], tool_input=tool_input,
+        )
+    except Exception as exc:  # noqa: BLE001 - the settings save already happened
+        logger.warning("daily event review zone move not recorded: %s", type(exc).__name__)
 
 
 class _SsoEditAuthorityNeeded(Exception):
@@ -2722,6 +2781,8 @@ async def put_settings(
                 raise
             await _require_super_admin_for(request, state, message=SSO_SUPER_ADMIN_MESSAGE)
             sso_authority["checked"] = True
+    # Round 20 (BS-7): an SLA zone change that moves the daily event review's zone.
+    await _note_review_zone_move(request, state, old_prefs, prefs)
     # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
     # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
     # never inherits a key bound to the old address.

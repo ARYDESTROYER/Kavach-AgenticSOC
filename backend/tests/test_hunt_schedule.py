@@ -221,6 +221,105 @@ def test_no_sources_pauses_and_later_fires_are_missed(run: Any) -> None:
     run(go())
 
 
+async def _paused_no_sources(state: AppState) -> None:
+    result = await sched.tick(state, at("2026-12-16T06:05:00"))
+    assert result.paused == "no_sources", result
+    doc = await schedule(state)
+    assert doc["state"] == "paused" and doc["paused_reason"] == "no_sources"
+    assert len(await audit_rows(state, "hunt.schedule_paused")) == 1
+
+
+def test_a_deleted_source_on_a_model_copy_write_path_pauses_the_review(run: Any) -> None:
+    """OPS-1: a writer that removes the only source with ``model_copy`` (the validators do not
+    run) no longer leaves its id in ``hunting.sources``: the write path repairs it as the load
+    does, and the next tick pauses with no_sources."""
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        await state.mutate_prefs(lambda p: p.model_copy(update={"sources": []}))
+        assert state.prefs.hunting.sources == []
+        await _paused_no_sources(state)
+        await state.shutdown()
+
+    run(go())
+
+
+def test_the_tick_pauses_when_none_of_the_plans_sources_is_configured(run: Any) -> None:
+    """OPS-1, defence in depth: a plan naming only sources that are no longer configured
+    pauses as an empty one does, and Run now refuses it."""
+    from app.engine import hunt_run as hr
+
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        # Bypass every repair: the live prefs keep naming a source that is gone.
+        state.prefs = state.prefs.model_copy(update={"sources": []})
+        assert state.prefs.hunting.sources == ["siem"]
+        await _paused_no_sources(state)
+        with pytest.raises(hr.ManualRunRefused) as refused:
+            await hr.start_manual(state, actor="", generation="", context=None, now=at("2026-12-16T07:00:00"))
+        assert (refused.value.status, refused.value.code) == (422, "hunt_no_sources")
+        await state.shutdown()
+
+    run(go())
+
+
+def test_a_sources_reset_pauses_the_review(run: Any) -> None:
+    """OPS-1: a sources reset drops the review's sources with the sources."""
+    from app.engine.reset import reset_service
+
+    async def go() -> None:
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        await reset_service(state, "sources")
+        assert state.prefs.sources == [] and state.prefs.hunting.sources == []
+        await _paused_no_sources(state)
+        await state.shutdown()
+
+    run(go())
+
+
+def test_the_delete_route_drops_the_source_from_the_review_and_records_it(secrets, mock_provider) -> None:
+    """OPS-1: DELETE /api/sources/{id} drops the id from hunting.sources in the same audited
+    write (its row's changes name it), and the next tick pauses with no_sources."""
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import router
+    from app.api.routes_hunts import router as hunts_router
+    from tests.conftest import mount_moved_routers
+
+    holder: dict[str, Any] = {}
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        state = await make_state()
+        await enable(state, at("2026-12-15T07:00:00"))
+        app.state.tlsoc = state
+        holder["state"] = state
+        yield
+        await state.shutdown()
+
+    api = FastAPI(lifespan=lifespan)
+    api.include_router(router)
+    api.include_router(hunts_router)
+    mount_moved_routers(api)
+    with TestClient(api) as client:
+        state = holder["state"]
+        resp = client.delete("/api/sources/siem")
+        assert resp.status_code == 200, resp.text
+        assert state.prefs.hunting.sources == []
+        rows = client.portal.call(audit_rows, state, "source.deleted")
+        assert len(rows) == 1
+        fields = {c.get("field") for c in rows[0].get("changes") or []}
+        assert any(str(f).startswith("hunting") for f in fields), fields
+        client.portal.call(_paused_no_sources, state)
+        refused = client.post("/api/hunts/runs", json={})
+        assert refused.status_code == 422 and refused.json()["detail"]["code"] == "hunt_no_sources", refused.text
+
+
 def test_a_manual_run_makes_the_claim_wait_then_busy(run: Any) -> None:
     async def go() -> None:
         state = await make_state()

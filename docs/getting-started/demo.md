@@ -46,8 +46,9 @@ Elasticsearch connector a real deployment uses. It is read only, never polled in
 chat's entity questions ("Investigate all logs from 198.51.100.77"), **Logs** and **View
 event** read it, so their answers show the real Query DSL. The
 [daily event review](../analyst/daily-event-review.md) on **Triage → Workspace → Hunts** shows
-seven read-only morning reports computed from it, one for each of the seven days before the
-Demo started, and chat's hunts read it too.
+seven read-only morning reports computed from it as Demo Mode turns on, one for each of the
+seven days before the Demo started (none of them run later than the Demo start), and chat's
+hunts read it too.
 
 Demo-generated cases, events, usage, retrieval data, and polling cursors are kept in
 an isolated demo store. Demo spend is simulated: the mock model is never billed, and

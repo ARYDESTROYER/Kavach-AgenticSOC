@@ -128,6 +128,46 @@ def test_hunt_daily_review_row_has_the_agreed_shape() -> None:
         assert row["paused_reason"] in (None, "demo", "setup", "kill_switch", "owner_lost", "manual")
 
 
+async def test_hunt_daily_review_channel_sends_reach_the_notification_counters() -> None:
+    """BS-3: the daily event review's channel sends count on the Health page like every case
+    notice's (HEALTH-D29): an attempted send is one sent, a failed one one failed, by channel
+    type; a send skipped by the de-duplication window is not counted, as in ``notify()``."""
+    from app.config import NotificationChannelConfig, NotificationConfig, NotificationTriggers, Preferences
+    from app.notifications.dispatch import NotificationService
+
+    _producer("app.engine.hunt_notify")
+    prefs = Preferences(notifications=NotificationConfig(
+        enabled=True, base_url="https://soc.example", rate_limit_per_hour=0,
+        channels=[NotificationChannelConfig(id="hook", type="webhook", name="Hook", enabled=True,
+                                            config={"url": "https://hooks.example/x"}),
+                  NotificationChannelConfig(id="chat", type="slack", name="Chat", enabled=True,
+                                            config={"url": "https://hooks.example/y"})],
+        triggers=NotificationTriggers(on_daily_review=True)))
+
+    class _Secrets:
+        def notification_channel_secrets(self, _cid: str) -> dict[str, Any]:
+            return {}
+
+    service = NotificationService(get_prefs=lambda: prefs, secrets=_Secrets())
+
+    async def send_one(ch: Any, _event: Any) -> dict[str, Any]:
+        # The webhook's credentials have expired; the chat channel still works.
+        return {"channel_id": ch.id, "type": ch.type, "ok": ch.type == "slack", "detail": ""}
+
+    service._send_one = send_one  # type: ignore[method-assign]
+    summary = {"run_id": "hunt-0123456789ab", "kind": "scheduled", "reviewed_date": "2026-12-14", "zone": "UTC",
+               "state": "succeeded", "leads": 3, "new_leads": 2, "data_problems": 0, "line": "Daily event review."}
+    sent = await service.dispatch_daily_review(summary)
+    assert [(r["type"], r["ok"]) for r in sent] == [("webhook", False), ("slack", True)]
+    stats = rh.NOTIFY_COUNTERS.stats(60)
+    assert (stats["sent"], stats["failed"]) == (2, 1)
+    assert {t["type"]: (t["sent"], t["failed"]) for t in stats["by_type"]} == {"webhook": (1, 1), "slack": (1, 0)}
+    # The chat channel's send is inside its de-duplication window now: skipped, not counted.
+    again = await service.dispatch_daily_review(summary)
+    assert [r["channel_id"] for r in again] == ["hook"]
+    assert rh.NOTIFY_COUNTERS.stats(60)["sent"] == 3
+
+
 def test_hunt_daily_review_row_reads_on_the_page() -> None:
     _producer("app.engine.hunt_schedule")
     with TestClient(_app()) as c:

@@ -1782,12 +1782,18 @@ class AppState:
     async def active_hunt_store(self, wait: bool = True):
         """The daily event review's store of the ACTIVE view (Round 20, HUNT-D14): the Demo's
         seven computed reports while Demo Mode is on (``engine/demo_hunts.py``), else the real
-        ``hunts`` store. ``wait=False`` never starts the Demo's computation: ``None`` until a
-        Hunts read or ``hunt_reports`` has computed it (the starters read it so)."""
+        ``hunts`` store. ``wait=False`` never waits for the Demo's computation: ``None`` until it
+        is done (the starters read it so), and it starts the computation in the background when
+        Demo Mode's enable has not (DEMO-6)."""
         if self._demo is not None:
             from .engine import demo_hunts
 
-            return await demo_hunts.demo_store(self) if wait else demo_hunts.computed_store(self)
+            if wait:
+                return await demo_hunts.demo_store(self)
+            store = demo_hunts.computed_store(self)
+            if store is None:
+                demo_hunts.start_in_background(self)
+            return store
         return self.hunt_store
 
     def _chat_feedback_store(self):
@@ -4155,6 +4161,12 @@ class AppState:
     async def _apply_prefs_locked(self, prefs: Preferences) -> Preferences:
         """Persist ``prefs`` + refresh the live components that cache it. MUST be called
         with ``self._prefs_lock`` held (via :meth:`update_prefs` / :meth:`mutate_prefs`)."""
+        # Round 20 (OPS-1): a writer that built the document with ``model_copy`` skipped the
+        # validators, so the daily event review's sources are repaired here as on load: a
+        # deleted source never stays in ``hunting.sources`` until the next restart.
+        from .config import repair_hunting_sources
+
+        prefs = repair_hunting_sources(prefs)
         await self.config_store.save(prefs)
         self.prefs = prefs
         # Keep the long-lived RagService pointed at the latest prefs so a settings
@@ -4637,6 +4649,15 @@ class AppState:
             schedule_demo_runbook_lookups(self, list(seeded_counter_cases), seed=new_demo.seed)
         except Exception as exc:  # noqa: BLE001 - seeded lookups never block enable
             logger.warning("demo runbook lookups not started: %s", exc)
+        # Round 20 (DEMO-6): the Demo's seven daily event review reports are computed in the
+        # background, shortly after the stack is the active one, so a fresh Demo's Standup line
+        # and chat starter appear without anyone opening Hunts first. Never blocks enable.
+        try:
+            from .engine import demo_hunts
+
+            demo_hunts.start_in_background(self, delay=demo_hunts.BACKGROUND_DELAY_S)
+        except Exception as exc:  # noqa: BLE001 - the seeded reports never block enable
+            logger.warning("demo daily event review reports not started: %s", exc)
         # Start the live simulator only after the complete stack is publicly visible.
         if new_demo.mode == "live":
             self._demo_sim = DemoSimulator(demo_stack, self.get_prefs, seed=new_demo.seed)

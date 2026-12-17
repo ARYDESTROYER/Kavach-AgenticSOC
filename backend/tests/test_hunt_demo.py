@@ -45,7 +45,12 @@ TIMING_KEYS = frozenset({"seconds", "started_at", "finished_at", "per_run", "ela
 
 
 @pytest.fixture(autouse=True)
-def _fresh() -> Any:
+def _fresh(request: pytest.FixtureRequest) -> Any:
+    # The routes' Demo keeps the computation its enable started (DEMO-6) from its own setup to
+    # its own teardown, which forget it then.
+    if "demo_box" in request.fixturenames:
+        yield
+        return
     demo_hunts.reset()
     yield
     demo_hunts.reset()
@@ -257,16 +262,233 @@ def test_concurrent_first_reads_compute_once(monkeypatch: pytest.MonkeyPatch) ->
 
 
 # --------------------------------------------------------------------------- #
+# Starts before 06:00 and before 09:00 UTC (DEMO-1, CX-1, DOC-1, DEMO-7)
+# --------------------------------------------------------------------------- #
+#: Wednesday 16 Dec 2026 at 03:00 UTC (08:30 in India): before the morning's 06:00 fire.
+EARLY_START = int(datetime(2026, 12, 16, 3, 0, tzinfo=UTC).timestamp() * 1000)
+#: The same day at 07:00 UTC: after the fire, before the three-hour grades.
+MID_START = int(datetime(2026, 12, 16, 7, 0, tzinfo=UTC).timestamp() * 1000)
+#: Three seconds after 00:00 UTC that day: the newest run is fitted between the close of the
+#: day it reviews and the start (NP-3).
+MIDNIGHT_START = int(datetime(2026, 12, 16, 0, 0, 3, tzinfo=UTC).timestamp() * 1000)
+STARTS = {"00:00:03": MIDNIGHT_START, "03:00": EARLY_START, "07:00": MID_START}
+
+
+@pytest.fixture(scope="module")
+def morning() -> dict[str, dict[str, Any]]:
+    """The seven reports for Demos started at 00:00:03, 03:00 and 07:00 UTC."""
+    return {name: _compute(start, f"morning-{name}") for name, start in STARTS.items()}
+
+
+def _at(text: Any) -> datetime:
+    return datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+
+
+def _instant(start_ms: int) -> datetime:
+    return datetime.fromtimestamp(start_ms / 1000, tz=UTC)
+
+
+def _stamps_in(value: Any, path: str = "") -> list[tuple[str, str]]:
+    """Every ISO date and time string in a document, with where it is."""
+    out: list[tuple[str, str]] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            out.extend(_stamps_in(item, f"{path}.{key}"))
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            out.extend(_stamps_in(item, f"{path}[{i}]"))
+    elif isinstance(value, str) and len(value) >= 16 and value[4] == "-" and value[10] == "T" and value[13] == ":":
+        out.append((path, value))
+    return out
+
+
+def _view(start_ms: int, snap: dict[str, Any]) -> Any:
+    state = _light_state(start_ms, "view")
+    return demo_hunts.schedule_view(state, snap[SCHEDULE_KEY], 1, now=_instant(start_ms),
+                                    cost_view=True)
+
+
+@pytest.mark.parametrize("name", sorted(STARTS))
+def test_no_seeded_stamp_is_later_than_the_demo_start(morning, name: str) -> None:
+    """Every started, finished, claimed and graded stamp of the index, the reports, the
+    schedule (its days, last attempt and last success) and the leads is at or before the Demo
+    start, wherever in the UTC day the Demo started."""
+    start = _instant(STARTS[name])
+    snap = morning[name]
+    stamps = _stamps_in(snap)
+    assert any(path.endswith(".graded_at") for path, _ in stamps)
+    later = [(path, text) for path, text in stamps if _at(text) > start]
+    assert later == [], f"stamps after the {name} start: {later}"
+    view = _view(STARTS[name], snap)
+    for day in (view.last_attempt, view.last_success):
+        assert day is not None and _at(day.claimed_at) <= _at(day.finished_at) <= start
+
+
+@pytest.mark.parametrize("name", sorted(STARTS))
+def test_the_schedule_days_agree_with_the_reports(morning, name: str) -> None:
+    """A day record carries its report's claim and finish (GET /schedule agrees with GET
+    /reports), claimed before the report started, finished after its claim, and the review
+    sample of a day is graded after its report finished."""
+    snap = morning[name]
+    rows = {str(r["run_id"]): r for r in snap[INDEX_KEY]["rows"]}
+    days = snap[SCHEDULE_KEY]["days"]
+    assert len(days) == len(rows) == 7
+    for day in days:
+        row = rows[str(day["run_id"])]
+        core = snap[report_key(str(day["run_id"]))]
+        assert day["state"] == "succeeded" and day["reviewed_date"] == row["reviewed_date"]
+        assert day["finished_at"] == row["finished_at"] == core["finished_at"]
+        assert _at(day["claimed_at"]) <= _at(core["started_at"]) <= _at(core["finished_at"])
+        # NP-3: never claimed before the reviewed day closed (00:00 UTC on the fire date).
+        assert _at(day["claimed_at"]) >= _at(f"{day['fire_date']}T00:00:00Z")
+        assert day["fire_date"] == (date.fromisoformat(day["reviewed_date"]) + timedelta(days=1)).isoformat()
+        graded = [lead for lead in snap[leads_key(str(row["reviewed_date"]))].get("rows") or []
+                  if lead.get("graded_at")]
+        assert all(_at(lead["graded_at"]) >= _at(core["finished_at"]) for lead in graded)
+
+
+@pytest.mark.parametrize("name", sorted(STARTS))
+def test_the_review_was_turned_on_just_before_the_first_seeded_morning(morning, name: str) -> None:
+    """DEMO-7: turned on one hour before the first seeded fire, so every fire due between the
+    switch and the Demo start holds a record (the Metrics tab's 0 missed days is true)."""
+    from app.engine import hunt_schedule as sched
+
+    snap = morning[name]
+    doc = snap[SCHEDULE_KEY]
+    first = min(_at(d["claimed_at"]) for d in doc["days"])
+    assert _at(doc["enabled_at"]) == first - timedelta(hours=1)
+    prefs = demo_hunts.demo_prefs(Preferences())
+    due = sched.due_fire_dates(prefs, now=_instant(STARTS[name]),
+                               enabled_at=_at(doc["enabled_at"]), limit=30)
+    assert due and {d.isoformat() for d in due} <= sched.recorded_dates(doc)
+
+
+@pytest.mark.parametrize("name", sorted(STARTS))
+def test_the_next_run_is_the_first_morning_still_to_come(morning, name: str) -> None:
+    """The next run is after the Demo start and reviews a day no report has reviewed yet: the
+    first 06:00 (UTC) after the start whose morning has not already run (a 03:00 start's 06:00
+    already produced the newest report, before the start)."""
+    start = _instant(STARTS[name])
+    snap = morning[name]
+    fire = _view(STARTS[name], snap).next_fire
+    assert fire is not None and _at(fire.at) > start
+    assert fire.reviewed_date not in {str(r["reviewed_date"]) for r in snap[INDEX_KEY]["rows"]}
+    s_day = start.date()
+    assert fire.fire_date == (s_day + timedelta(days=1)).isoformat() and fire.local.endswith("06:00")
+
+
+@pytest.mark.parametrize("name", sorted(STARTS))
+def test_the_pinned_leads_hold_for_morning_starts(morning, name: str) -> None:
+    """The storylines of 4.13 hang on the Demo start's date ``S``: they hold for a start before
+    06:00 and one before 09:00 UTC as for the seven 09:00 starts."""
+    start = STARTS[name]
+    snap = morning[name]
+    s_day = demo_hunts.start_date(start)
+    assert sorted(r["reviewed_date"] for r in snap[INDEX_KEY]["rows"]) == [
+        (s_day - timedelta(days=k)).isoformat() for k in range(7, 0, -1)]
+    failures = _pin_failures(start, snap)
+    assert not failures, "\n".join(failures) + "\n" + _table(start, snap)
+
+
+@pytest.mark.parametrize("after_midnight", [0.0, 0.5, 3.0, 5.9])
+@pytest.mark.parametrize("seconds", [0.2, 2.0, 30.0])
+def test_a_demo_started_just_after_midnight_never_claims_a_day_still_open(after_midnight: float,
+                                                                         seconds: float) -> None:
+    """NP-3: a Demo started a few seconds after 00:00 (UTC) on ``S`` fits the newest run (fired
+    on ``S``, reviewing ``S - 1``) between that midnight, when ``S - 1`` closed, and the start:
+    claimed no earlier than the close, started after the claim, finished at or before the start."""
+    fire = date(2026, 12, 16)
+    closed = datetime(2026, 12, 16, 0, 0, tzinfo=UTC)
+    limit = closed + timedelta(seconds=after_midnight)
+    claim, start, finish = demo_hunts._stamps(fire, seconds, limit)  # noqa: SLF001
+    assert closed <= claim <= start <= finish <= limit
+    # Later in the day the run keeps its 06:00 claim and its four seconds to start.
+    claim, start, finish = demo_hunts._stamps(fire, seconds, datetime(2026, 12, 16, 9, 0, tzinfo=UTC))  # noqa: SLF001
+    assert claim == datetime(2026, 12, 16, 6, 0, tzinfo=UTC) and start - claim == timedelta(seconds=4)
+    assert finish - start == timedelta(seconds=max(1.0, seconds))
+
+
+# --------------------------------------------------------------------------- #
+# Computed in the background (DEMO-6)
+# --------------------------------------------------------------------------- #
+async def _until_computed(state: Any, seconds: float = 180.0) -> Any:
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + seconds
+    while loop.time() < deadline:
+        store = demo_hunts.computed_store(state)
+        if store is not None:
+            return store
+        await asyncio.sleep(0.1)
+    raise AssertionError("the Demo's reports were never computed")
+
+
+def test_a_standup_read_starts_the_demo_reports_and_shows_the_line_once_ready(
+        monkeypatch: pytest.MonkeyPatch) -> None:
+    """The Standup's line never waits for the Demo's reports, but a read that finds them missing
+    starts their computation, so the line is there on a later read without opening Hunts."""
+    from app.engine import hunt_standup as hs
+
+    monkeypatch.setattr(demo_hunts, "BACKGROUND_START", True)
+    state = _light_state(FIRST_START, "standup-start")
+    state.demo_active = True
+    s_day = demo_hunts.start_date(FIRST_START)
+
+    async def go() -> tuple[Any, Any]:
+        hs.drop_cache()
+        first = await hs.daily_review(state)
+        await _until_computed(state)
+        return first, await hs.daily_review(state)
+
+    first, later = asyncio.run(go())
+    assert first is None
+    assert later is not None and later["reviewed_date"] == (s_day - timedelta(days=1)).isoformat()
+    assert later["run_id"] == demo_hunts.run_id_for(s_day - timedelta(days=1))
+
+
+def test_the_starters_read_starts_the_demo_reports_without_waiting(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``active_hunt_store(wait=False)`` (the chat starter's read) answers at once and starts
+    the computation, so the starter shows on a later read."""
+    monkeypatch.setattr(demo_hunts, "BACKGROUND_START", True)
+    state = _light_state(FIRST_START, "starter-start")
+    state.hunt_store = None
+
+    async def go() -> tuple[Any, Any]:
+        first = await AppState.active_hunt_store(state, wait=False)  # type: ignore[arg-type]
+        await _until_computed(state)
+        return first, await AppState.active_hunt_store(state, wait=False)  # type: ignore[arg-type]
+
+    first, later = asyncio.run(go())
+    assert first is None and later is not None
+
+
+def test_the_background_start_is_off_when_switched_off_and_without_a_demo(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The suite's switch, and Demo Mode being off, start nothing."""
+    async def go() -> tuple[Any, Any]:
+        monkeypatch.setattr(demo_hunts, "BACKGROUND_START", False)
+        off = demo_hunts.start_in_background(_light_state(FIRST_START, "off"))
+        monkeypatch.setattr(demo_hunts, "BACKGROUND_START", True)
+        no_demo = demo_hunts.start_in_background(SimpleNamespace(demo_run_id="x"))
+        return off, no_demo
+
+    assert asyncio.run(go()) == (None, None)
+
+
+# --------------------------------------------------------------------------- #
 # The routes in the seeded Demo
 # --------------------------------------------------------------------------- #
 @pytest.fixture(scope="module")
 def demo_box() -> Any:
     from app.api.routes import router
     from app.api.routes_hunts import router as hunts_router
+    from app.api.routes_standup import router as standup_router
     from tests.conftest import mount_moved_routers
 
     demo_hunts.reset()
     holder: dict[str, Any] = {}
+    # DEMO-6: this Demo computes its reports in the background as the product's does (the
+    # suite's switch is off elsewhere, tests/conftest.py).
+    background = demo_hunts.BACKGROUND_START
+    demo_hunts.BACKGROUND_START = True
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -276,6 +498,8 @@ def demo_box() -> Any:
         await state.startup(start_poller=False)
         await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
         await state.enable_demo(mode="seeded", seed=1337)
+        # Turning Demo Mode on never waits for the seven reports.
+        holder["computed_at_enable"] = demo_hunts.computed_store(state) is not None
         holder["state"] = state
         app.state.tlsoc = state
         yield
@@ -284,16 +508,38 @@ def demo_box() -> Any:
     api = FastAPI(lifespan=lifespan)
     api.include_router(router)
     api.include_router(hunts_router)
+    api.include_router(standup_router)
     mount_moved_routers(api)
-    with TestClient(api) as client:
-        holder["client"] = client
-        yield SimpleNamespace(**holder)
-    demo_hunts.reset()
+    try:
+        with TestClient(api) as client:
+            holder["client"] = client
+            yield SimpleNamespace(**holder)
+    finally:
+        demo_hunts.BACKGROUND_START = background
+        demo_hunts.reset()
 
 
 def _code(resp: Any) -> str:
     detail = resp.json().get("detail")
     return detail.get("code") if isinstance(detail, dict) else str(detail)
+
+
+def test_turning_the_demo_on_computes_the_reports_for_the_standup(demo_box) -> None:
+    """DEMO-6: a fresh Demo's Standup shows the daily event review line without anyone opening
+    Hunts or asking chat: the enable starts the computation in the background (and does not wait
+    for it). Runs before any test of this module reads a Hunts route."""
+    client = demo_box.client
+    assert demo_box.computed_at_enable is False
+    assert demo_box.state.demo_active
+
+    store = client.portal.call(_until_computed, demo_box.state)
+    assert store is not None
+    s_day = demo_hunts.demo_today(demo_box.state)
+    report = client.get("/api/standup/report")
+    assert report.status_code == 200, report.text
+    line = report.json().get("daily_review")
+    assert line is not None and line["reviewed_date"] == (s_day - timedelta(days=1)).isoformat()
+    assert line["run_id"] == demo_hunts.run_id_for(s_day - timedelta(days=1))
 
 
 def test_the_demo_reads_serve_the_seven_reports(demo_box) -> None:

@@ -124,6 +124,67 @@ async def test_promote_on_an_open_signature_attaches_and_opens_nothing(app_state
     assert mock_provider.calls == []
 
 
+async def _assigned_candidate(app_state: Any, prefs: Preferences, ip: str, owner: str) -> Any:
+    """An open candidate someone took through ``POST /cases/{id}/assign``: an assignee and an
+    ``assigned`` entry, no decision, no verdict (so a promotion rebuilds it)."""
+    clusters = correlate(_events(ip, 3), prefs)
+    await handle_clusters(clusters, prefs, cases=app_state.cases, pipeline=app_state.pipeline,
+                          source_surface=SourceSurface.AUTOMATED_SCAN)
+    (candidate,), _total = await app_state.cases.list(limit=10)
+    candidate.assignee = owner
+    candidate.history.append({"ts": STAMP, "event": "assigned", "assignee": owner, "analyst": owner, "by": owner})
+    await app_state.cases.save(candidate)
+    stored = await app_state.cases.get(candidate.case_id)
+    assert stored.decision_by is None and stored.verdict is None and stored.assignee == owner
+    return stored
+
+
+def _kept(stored: Any, owner: str, asked: str) -> None:
+    assert stored.assignee == owner
+    assigned = [e for e in stored.history if e.get("event") == "assigned"]
+    assert [e.get("assignee") for e in assigned] == [owner], "no entry claims the promoter took the case"
+    (promoted,) = [e for e in stored.history if e.get("event") == "hunt_promoted"]
+    assert promoted["kept_assignee"] == owner and promoted["by"] == asked
+
+
+@asyncio_mark
+async def test_promote_never_takes_an_assigned_candidate_from_its_owner(app_state, mock_provider) -> None:
+    """BS-5: an open candidate Alice assigned herself (no decision yet, so the promotion
+    rebuilds it) keeps Alice; the lead joins her case and no entry says Ann took it."""
+    prefs = _quiet(app_state.prefs)
+    prefs.background_scan_enabled = False
+    candidate = await _assigned_candidate(app_state, prefs, "192.0.2.63", "alice")
+    (again,) = correlate(_events("192.0.2.63", 3), prefs)
+    case, attached, _policy = await app_state.pipeline.register_held_candidate(
+        again, SourceSurface.INVESTIGATE, prefs, assignee="ann", actor="ann", history_entries=_entries("ann"))
+    assert attached is True and case.case_id == candidate.case_id
+    stored = await app_state.cases.get(candidate.case_id)
+    assert stored.decision_by == DecisionBy.ANALYST and stored.verdict is None
+    _kept(stored, "alice", "ann")
+    assert mock_provider.calls == []
+
+
+@asyncio_mark
+async def test_promote_keeps_the_owner_of_a_case_it_attaches_to(app_state, mock_provider) -> None:
+    """BS-5, the attach path: a case a person already owns (decided by a person) keeps its
+    owner, and a second promotion of the same lead adds nothing (BS-6)."""
+    prefs = _quiet(app_state.prefs)
+    prefs.background_scan_enabled = False
+    (cluster,) = correlate(_events("192.0.2.64", 3), prefs)
+    owned, _attached, _policy = await app_state.pipeline.register_held_candidate(
+        cluster, SourceSurface.INVESTIGATE, prefs, assignee="alice", actor="alice",
+        history_entries=[_entries("alice")[0]])
+    (again,) = correlate(_events("192.0.2.64", 3), prefs)
+    case, attached, _policy = await app_state.pipeline.register_held_candidate(
+        again, SourceSurface.INVESTIGATE, prefs, assignee="ann", actor="ann", history_entries=_entries("ann"))
+    assert attached is True and case.case_id == owned.case_id
+    _kept(await app_state.cases.get(owned.case_id), "alice", "ann")
+    (third,) = correlate(_events("192.0.2.64", 3), prefs)
+    await app_state.pipeline.register_held_candidate(
+        third, SourceSurface.INVESTIGATE, prefs, assignee="ann", actor="ann", history_entries=_entries("ann"))
+    _kept(await app_state.cases.get(owned.case_id), "alice", "ann")
+
+
 @asyncio_mark
 async def test_a_policy_match_leaves_the_case_open(app_state, mock_provider) -> None:
     prefs = _quiet(app_state.prefs)

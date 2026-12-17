@@ -119,6 +119,67 @@ def test_the_settings_route_answers_hunting_moved(box) -> None:
     assert same.status_code == 200
 
 
+def _review_on(box: Any) -> None:
+    from app.engine import hunt_schedule as sched
+    from app.stores.hunts import SCHEDULE_KEY, hunt_store_for
+
+    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+        doc = sched.with_defaults(payload)
+        doc.update({"state": "on", "owner": "", "owner_display": "", "owner_generation": "", "owner_auth_off": True,
+                    "generation": int(doc["generation"]) + 1, "enabled_at": "2026-12-01T00:00:00Z",
+                    "changed_at": "2026-12-01T00:00:00Z", "salt": doc.get("salt") or "a" * 64})
+        return doc
+
+    box.client.portal.call(hunt_store_for(box.state.kv).mutate, SCHEDULE_KEY, change)
+
+
+def _zone_rows(box: Any) -> list[dict[str, Any]]:
+    async def read() -> list[dict[str, Any]]:
+        rows = await box.state.control_audit.records(limit=500)
+        return [r for r in rows if r.get("action") == "hunt.schedule_changed"]
+
+    return box.client.portal.call(read)
+
+
+def test_an_sla_zone_change_that_moves_the_review_names_the_hours_it_leaves(box, monkeypatch) -> None:
+    """BS-7: the review runs in the SLA policy's zone (its own is empty, the default). Moving
+    that zone west in Settings while the review is on writes the hunt.schedule_changed row
+    the Schedule tab's warning reads, with the unreviewed span; with the review off, or a
+    save that does not move the zone, nothing is written."""
+    from datetime import datetime, timezone
+
+    from app.engine import hunt_schedule as sched
+
+    monkeypatch.setattr(sched, "now_utc", lambda: datetime(2026, 12, 16, 12, 0, tzinfo=timezone.utc))
+    prefs = box.state.prefs.model_copy(deep=True)
+    prefs.hunting = prefs.hunting.model_copy(update={"schedule": prefs.hunting.schedule.model_copy(
+        update={"timezone": "", "local_time": "06:00"})})
+    prefs.sla = prefs.sla.model_copy(update={"timezone": "Asia/Kolkata"})
+    box.client.portal.call(box.state.update_prefs, prefs)
+    # Off: a zone move leaves nothing unreviewed, so nothing is noted.
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Europe/London"}}).status_code == 200
+    assert _zone_rows(box) == []
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Asia/Kolkata"}}).status_code == 200
+    _review_on(box)
+    # A save that does not move the zone writes nothing.
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Asia/Kolkata"}}).status_code == 200
+    assert _zone_rows(box) == []
+    moved = box.client.put("/api/settings", json={"sla": {"timezone": "America/New_York"}})
+    assert moved.status_code == 200, moved.text
+    (row,) = _zone_rows(box)
+    assert row["tool_input"]["unreviewed_from"] == "2026-12-15T18:30:00.000Z"
+    assert row["tool_input"]["unreviewed_to"] == "2026-12-16T05:00:00.000Z"
+    assert (row["tool_input"]["zone_from"], row["tool_input"]["zone_to"]) == ("Asia/Kolkata", "America/New_York")
+    assert "unreviewed" in row["result_summary"] and row["surface"] == "hunts"
+    # The review's own zone, when set, is not moved by the SLA policy.
+    prefs = box.state.prefs.model_copy(deep=True)
+    prefs.hunting = prefs.hunting.model_copy(update={"schedule": prefs.hunting.schedule.model_copy(
+        update={"timezone": "UTC"})})
+    box.client.portal.call(box.state.update_prefs, prefs)
+    assert box.client.put("/api/settings", json={"sla": {"timezone": "Asia/Tokyo"}}).status_code == 200
+    assert len(_zone_rows(box)) == 1
+
+
 def test_a_hunt_run_is_never_submitted_through_the_jobs_route(box) -> None:
     resp = box.client.post("/api/jobs", json={"kind": "hunt_run", "params": {}, "idempotency_key": "hunt-key-1"})
     assert resp.status_code == 422 and _code(resp) == "hunt_run_not_submittable"
@@ -193,6 +254,72 @@ def test_run_now_is_one_at_a_time_and_the_reports_read(box) -> None:
     missing = box.client.get("/api/hunts/reports/hunt-000000000000")
     assert missing.status_code == 404 and _code(missing) == "hunt_report_not_found"
     assert box.client.get("/api/hunts/reports?kind=other").status_code == 422
+
+
+def _report_with_refs(run_id: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    ref = {"source_id": "siem", "index": "logs-events-2026.12.15", "id": "doc-AAA", "at": None}
+    lead = {"lead_id": f"{run_id}.0123456789abcdef", "lead_key": "0123456789abcdef", "methods": ["random"],
+            "entity": {"kind": "host", "value": "db-01"}, "event_refs": [ref], "event_total": 1,
+            "ai_note": {"text": "Looks routine.", "event_refs": [ref], "reads": 1, "status": "written"}}
+    core = {"run_id": run_id, "kind": "manual", "reviewed_date": "2026-12-14", "zone": "UTC",
+            "state": "succeeded", "started_at": "2026-12-15T06:00:00Z", "window": {"from": "a", "to": "b"},
+            "leads": [lead]}
+    detail = {"run_id": run_id, "queries": [{"slot": 1, "source_id": "siem", "text": "q"}],
+              "random_review": {"candidates": [{"ref": ref, "total": 12}]}, "telemetry": []}
+    return core, detail
+
+
+def test_a_report_read_without_sources_read_carries_no_event_reference(box, monkeypatch) -> None:
+    """SEC-1: without ``sources:read`` the queries, the leads' references, the review
+    sample's references and lead triage's cited events are all empty; the stored report
+    keeps them, and a reader with ``sources:read`` sees them."""
+    from app.api import routes_hunts
+    from app.stores.hunts import hunt_store_for
+
+    run_id = "hunt-0123456789ab"
+    store = hunt_store_for(box.state.kv)
+    core, detail = _report_with_refs(run_id)
+    box.client.portal.call(store.write_report, run_id, core, detail)
+    full = box.client.get(f"/api/hunts/reports/{run_id}").json()
+    assert full["leads"][0]["ai_note"]["event_refs"][0]["id"] == "doc-AAA"
+    real = routes_hunts.has_permission
+
+    async def no_sources(request: Any, resource: str, action: str) -> bool:
+        return False if resource == "sources" else await real(request, resource, action)
+
+    monkeypatch.setattr(routes_hunts, "has_permission", no_sources)
+    bare = box.client.get(f"/api/hunts/reports/{run_id}").json()
+    assert bare["queries"] == [] and bare["leads"][0]["event_refs"] == []
+    assert bare["leads"][0]["ai_note"]["event_refs"] == []
+    assert bare["leads"][0]["ai_note"]["text"] == "Looks routine."
+    assert all(c["ref"]["id"] == "" for c in bare["random_review"]["candidates"])
+    stored = box.client.portal.call(store.read_report, run_id)
+    assert stored[0]["leads"][0]["ai_note"]["event_refs"][0]["id"] == "doc-AAA"
+
+
+def test_a_report_the_90_day_index_dropped_is_purged_and_reads_not_found(box) -> None:
+    """INT-R5: when a run's summary trims an old run out of the index, that run's report is
+    purged with it, so GET /api/hunts/reports/{run_id} answers 404; the new one reads."""
+    from app.engine import hunt_run as hr
+    from app.stores.hunts import hunt_store_for
+
+    store = hunt_store_for(box.state.kv)
+    old, new = "hunt-0000000000a1", "hunt-0000000000b2"
+    for run_id, day in ((old, "2026-08-01"), (new, "2026-12-14")):
+        core, detail = _report_with_refs(run_id)
+        core["reviewed_date"] = day
+        box.client.portal.call(store.write_report, run_id, core, detail)
+    seed = {"rows": [{"run_id": old, "kind": "manual", "reviewed_date": "2026-08-01", "zone": "UTC",
+                      "state": "succeeded", "started_at": "2026-08-02T06:00:00Z"}]}
+    box.client.portal.call(store.mutate, "index", lambda _p, _r: seed)
+    assert box.client.get(f"/api/hunts/reports/{old}").status_code == 200
+    summary = {"run_id": new, "kind": "manual", "reviewed_date": "2026-12-14", "zone": "UTC",
+               "state": "succeeded", "started_at": "2026-12-15T06:00:00Z"}
+    box.client.portal.call(hr._update_index, SimpleNamespace(store=store, run_id=new), summary)  # noqa: SLF001
+    gone = box.client.get(f"/api/hunts/reports/{old}")
+    assert gone.status_code == 404 and _code(gone) == "hunt_report_not_found"
+    assert box.client.get(f"/api/hunts/reports/{new}").status_code == 200
+    assert [r["run_id"] for r in box.client.get("/api/hunts/reports").json()["items"]] == [new]
 
 
 def test_the_purge_needs_its_confirmation(box) -> None:

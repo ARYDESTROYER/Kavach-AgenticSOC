@@ -207,14 +207,17 @@ export function LeadActions({
         canAssign={grants.assignOthers}
         me={auth?.username ?? ""}
         returnFocusRef={returnTo("promote")}
-        onDone={(caseId, caseNumber, policyMatched) => {
+        onDone={(caseId, caseNumber, policyMatched, keptBy) => {
           onChanged?.({
             lead_id: lead.lead_id,
             state: "promoted",
             case_id: caseId,
             case_number: caseNumber,
           });
-          const opened = `Case ${caseNumber || caseId} opened.`;
+          // An open case someone else already owns keeps its owner; the lead joins it.
+          const opened = keptBy
+            ? `The lead joined case ${caseNumber || caseId}, which stays with ${keptBy}.`
+            : `Case ${caseNumber || caseId} opened.`;
           const policy = policyMatched
             ? " A declared-benign policy matches these events. The case stays open because you opened it."
             : "";
@@ -409,6 +412,7 @@ function PromoteDialog({
     caseId: string,
     caseNumber: string | null,
     policyMatched: boolean,
+    keptBy: string | null,
   ) => void;
 }) {
   const [assignee, setAssignee] = React.useState(ME);
@@ -450,6 +454,7 @@ function PromoteDialog({
             res.case_id,
             res.case_number ?? null,
             Boolean(res.policy_matched),
+            res.assignee_kept ? (res.assignee ?? null) : null,
           );
         } catch (e) {
           setError(writeErrorText(e, "The case could not be opened."));

@@ -37,6 +37,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from ..config import configured_hunting_sources
 from ..connectors.base import AuditWriteFailed
 from ..constants import HUNT_ACTOR, HUNT_LEDGER_SURFACE, READ_CLASS_REVIEW, ActionType, JobStatus
 from ..stores.hunts import (
@@ -98,7 +99,13 @@ CASE_SCAN = 500
 HOUR_MS = 3_600_000
 RUNNING = "A daily event review is running. Wait for it to finish."
 EXHAUSTED = "You have used today's {n} manual runs."
-EXHAUSTED_ON = "You have used today's {n} manual runs. The scheduled run still runs at {time} ({zone})."
+#: The same refusal when the plan allows one manual run a day (DOC-6).
+EXHAUSTED_ONE = "You have used today's manual run."
+#: Manual runs a day set to 0: nobody has used anything, Run now is simply off (DOC-6).
+MANUAL_OFF = "Run now is off: Manual runs a day is set to 0."
+#: Added to a refusal while the schedule is on.
+SCHEDULED_STILL = "The scheduled run still runs at {time} ({zone})."
+EXHAUSTED_ON = EXHAUSTED + " " + SCHEDULED_STILL
 NO_SOURCES = "Choose at least one source that holds event logs."
 STORE_DOWN = "The daily event review's store cannot be read right now. Try again in a minute."
 
@@ -161,6 +168,21 @@ def _ms(text: str) -> int:
 # --------------------------------------------------------------------------- #
 # Run now (HUNT-D30)
 # --------------------------------------------------------------------------- #
+def exhausted_sentence(limit: int, fire: Any = None) -> str:
+    """The ``429 hunt_runs_exhausted`` sentence for a plan allowing ``limit`` manual runs a
+    day: no count when the limit is 0 (Run now is off) or 1, and the scheduled run's time
+    when the schedule is on (``fire``, a ``HuntNextFire``)."""
+    if limit <= 0:
+        head = MANUAL_OFF
+    elif limit == 1:
+        head = EXHAUSTED_ONE
+    else:
+        head = EXHAUSTED.format(n=limit)
+    if fire is None:
+        return head
+    return head + " " + SCHEDULED_STILL.format(time=fire.local[-5:], zone=fire.zone)
+
+
 async def start_manual(state: Any, *, actor: str, generation: str, context: Any, now: datetime) -> tuple[str, str]:
     """Run now: ``(run_id, job_id)``. Raises :class:`ManualRunRefused`."""
     from ..audit.write import audited_write
@@ -170,7 +192,8 @@ async def start_manual(state: Any, *, actor: str, generation: str, context: Any,
     prefs = state.prefs
     plan = prefs.hunting
     store = state.hunt_store
-    if not plan.sources:
+    if not configured_hunting_sources(prefs):
+        # No source, or none of its sources is still configured (OPS-1).
         raise ManualRunRefused(422, "hunt_no_sources", NO_SOURCES)
     readable = [sid for sid in plan.sources if hunt_plan.static_readiness(prefs, sid)[0]]
     reads = hunt_plan.compute(plan, max(1, len(readable)))
@@ -187,10 +210,7 @@ async def start_manual(state: Any, *, actor: str, generation: str, context: Any,
         if sched.manual_runs_today(doc, now) >= limit:
             fire = sched.next_fire(prefs, now=now, enabled_at=sched.parse_iso(doc.get("enabled_at")),
                                    recorded=sched.recorded_dates(doc)) if doc.get("state") == "on" else None
-            if fire is not None:
-                return ManualRunRefused(429, "hunt_runs_exhausted", EXHAUSTED_ON.format(
-                    n=limit, time=fire.local[-5:], zone=fire.zone))
-            return ManualRunRefused(429, "hunt_runs_exhausted", EXHAUSTED.format(n=limit))
+            return ManualRunRefused(429, "hunt_runs_exhausted", exhausted_sentence(limit, fire))
         return None
 
     async def precheck() -> None:
@@ -1415,6 +1435,7 @@ async def run_job(runner: Any, job: Any, token: str) -> None:
         run = await _prepare(runner, job, token, params)
         await _run_items(run)
     except _Superseded:
+        await _end_superseded_day(runner.state, params)
         await _finish_job(runner, job, token, JobStatus.FAILED, code="hunt_superseded")
         return
     except _TurnedOff:
@@ -1870,10 +1891,15 @@ async def _update_lead_index(run: Run, leads: Sequence[sc.Lead]) -> None:
 async def _update_index(run: Run, summary: Mapping[str, Any]) -> None:
     def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
         rows = [r for r in payload.get("rows") or [] if isinstance(r, dict) and r.get("run_id") != run.run_id]
-        return {"rows": [dict(summary), *rows]}
+        # The runs the trim dropped earlier stay listed until their documents are purged.
+        return {**payload, "rows": [dict(summary), *rows]}
 
     with contextlib.suppress(HuntStoreUnavailable):
         await run.store.mutate(INDEX_KEY, change)
+    # INT-R5: a run the 90-day index no longer lists loses its report, its lead day and its
+    # metrics month documents with the trim (bounded per run; the rest at the next run).
+    with contextlib.suppress(HuntStoreUnavailable):
+        await run.store.purge_expired(today=datetime.now(timezone.utc).date())
 
 
 #: The runs of one reviewed date whose reads, cost and seconds a month entry keeps (the
@@ -2014,6 +2040,40 @@ async def _end_day(state: Any, store: Any, params: HuntRunParams, run_id: str, j
         return
     with contextlib.suppress(Exception):
         sched.publish_schedule(state, sched.with_defaults(await store.read(SCHEDULE_KEY)), now=now)
+
+
+async def _end_superseded_day(state: Any, params: HuntRunParams) -> None:
+    """A run the schedule no longer names (a reset, a newer run) ends its own day by run id
+    when the day record still names it unfinished: ``failed (cancelled)`` with its
+    ``hunt.day_failed`` row (BS-4). Nothing when the schedule is gone (a factory reset)."""
+    from . import hunt_schedule as sched
+
+    if not params.fire_date:
+        return
+    store = state.hunt_store
+    now = datetime.now(timezone.utc)
+    ended = {"value": False, "generation": 0}
+
+    def change(payload: dict[str, Any], _rev: int) -> dict[str, Any] | None:
+        if not payload:
+            return None
+        doc = sched.with_defaults(payload)
+        ended["value"] = sched.end_run_day(doc, run_id=params.run_id, fire_date=params.fire_date, now=now)
+        ended["generation"] = int(doc.get("generation") or 0)
+        return doc
+
+    try:
+        raw, _rev = await store.read_doc(SCHEDULE_KEY)
+        if not raw:
+            return
+        await store.mutate(SCHEDULE_KEY, change)
+    except HuntStoreUnavailable:
+        logger.warning("daily event review %s: the superseded day could not be ended; the loop repairs it",
+                       params.run_id)
+        return
+    if ended["value"]:
+        with contextlib.suppress(Exception):
+            await sched._flush_day_row(state, store, int(ended["generation"]), str(params.fire_date))  # noqa: SLF001
 
 
 async def _end(runner: Any, job: Any, token: str, params: HuntRunParams, run: Run | None, *, state_name: str,

@@ -719,6 +719,32 @@ def _caps_maximums() -> dict[str, int]:
 CAPS_MAXIMUMS: dict[str, int] = _caps_maximums()
 
 
+def whole_cap_value(raw: Any) -> int | None:
+    """Round 20 (OPS-4): a stored or sent value of a cap that carries a maximum
+    (:data:`CAPS_MAXIMUMS`) read as a whole number, or ``None`` when it cannot be one: a
+    bool, ``None``, a non-numeric string, a non-finite float or a float with a fractional
+    part. An integer, a whole float and a string holding a whole number read as that number.
+    ``Preferences._clamp_caps`` repairs ``None`` to the field default and
+    ``api.routes._reject_out_of_range_caps`` answers 422 on it, so both read one rule."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        return int(raw) if math.isfinite(raw) and raw.is_integer() else None
+    if isinstance(raw, str):
+        text = raw.strip()
+        try:
+            return int(text)
+        except ValueError:
+            try:
+                number = float(text)
+            except ValueError:
+                return None
+            return int(number) if math.isfinite(number) and number.is_integer() else None
+    return None
+
+
 class FpAutoCloseConfig(BaseModel):
     """DEPRECATED (kept for back-compat with stored configs). Superseded by
     ``AutoClosePolicy.false_positive`` (see below). A ``before`` validator on
@@ -4923,6 +4949,26 @@ def _repair_share(raw: Any) -> float:
     return max(0.0, min(1.0, number))
 
 
+def configured_hunting_sources(prefs: Any) -> list[str]:
+    """Round 20 (OPS-1): the daily event review's sources that are still configured sources,
+    in their order (the load repair's rule, HUNT-D39)."""
+    known = {s.id for s in getattr(prefs, "sources", None) or []}
+    return [sid for sid in getattr(getattr(prefs, "hunting", None), "sources", None) or [] if sid in known]
+
+
+def repair_hunting_sources(prefs: "Preferences") -> "Preferences":
+    """Round 20 (OPS-1): ``prefs`` with every id that is not a configured source dropped from
+    ``hunting.sources``, as the load repair drops it; ``prefs`` itself when nothing changes.
+    For write paths that build the document with ``model_copy`` (which skips the validators):
+    a deleted source, a sources reset, a source change. Never changes ``prefs`` in place."""
+    kept = configured_hunting_sources(prefs)
+    if kept == list(prefs.hunting.sources):
+        return prefs
+    logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
+                   len(prefs.hunting.sources) - len(kept))
+    return prefs.model_copy(update={"hunting": prefs.hunting.model_copy(update={"sources": kept})})
+
+
 class Preferences(BaseModel):
     """The complete UI-editable configuration. Every field has a working default."""
 
@@ -4952,7 +4998,10 @@ class Preferences(BaseModel):
         The floors are read back off ``CapsConfig`` (:data:`CAPS_MINIMUMS`) so this can never
         drift from the constraints it repairs. Round 20 (LOGS-D18): the caps that declare a
         maximum (:data:`CAPS_MAXIMUMS`, the two log read caps) are clamped down to it the same
-        way. A non-numeric value is left alone for normal field validation to report.
+        way, and (OPS-4) a malformed stored value of one of them (a bool, ``None``, a
+        non-numeric string, a non-finite or fractional float; :func:`whole_cap_value`) reads
+        its field default with one warning, so it never resets the whole document. For the
+        older caps a non-numeric value is still left alone for normal field validation.
 
         NOTE for the API path: because this ``before`` validator repairs first, the field
         constraint can never fire for a value that arrives in a REQUEST BODY either — a
@@ -4971,12 +5020,30 @@ class Preferences(BaseModel):
             if key not in caps:
                 continue
             raw = caps[key]
-            if isinstance(raw, bool):  # bools are ints in Python; never coerce one
+            if key in CAPS_MAXIMUMS:
+                whole = whole_cap_value(raw)
+                if whole is None:
+                    default = CapsConfig.model_fields[key].default
+                    if repaired is None:
+                        repaired = dict(caps)
+                    repaired[key] = default
+                    logger.warning(
+                        "Preferences.caps.%s=%r is not a whole number; repaired to its default %d "
+                        "(the rest of the stored configuration is preserved)", key, raw, default,
+                    )
+                    continue
+                value = whole
+                if type(raw) is not int:  # a whole float or numeric string: store the number
+                    if repaired is None:
+                        repaired = dict(caps)
+                    repaired[key] = whole
+            elif isinstance(raw, bool):  # bools are ints in Python; never coerce one
                 continue
-            try:
-                value = int(raw)
-            except (TypeError, ValueError):
-                continue  # not a number — let normal field validation report it
+            else:
+                try:
+                    value = int(raw)
+                except (TypeError, ValueError):
+                    continue  # not a number: let normal field validation report it
             floor = CAPS_MINIMUMS.get(key)
             ceiling = CAPS_MAXIMUMS.get(key)
             if floor is not None and value < floor:
@@ -5221,13 +5288,12 @@ class Preferences(BaseModel):
         """Drop from ``hunting.sources`` every id that is not a configured source (HUNT-D39):
         only this level sees both lists. A warning, never a rejection, so a deleted source can
         never fail the stored document; a schedule left with no source pauses at the next
-        tick. A copy is assigned, so a model the caller passed in is never changed in place."""
-        known = {s.id for s in self.sources}
-        wanted = list(self.hunting.sources)
-        kept = [sid for sid in wanted if sid in known]
-        if kept != wanted:
+        tick. A copy is assigned, so a model the caller passed in is never changed in place.
+        The same rule is applied on every write path (OPS-1, :func:`repair_hunting_sources`)."""
+        kept = configured_hunting_sources(self)
+        if kept != list(self.hunting.sources):
             logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
-                           len(wanted) - len(kept))
+                           len(self.hunting.sources) - len(kept))
             self.hunting = self.hunting.model_copy(update={"sources": kept})
         return self
 

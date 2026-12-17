@@ -393,6 +393,26 @@ class _Promotion:
         self.actor = actor
         self.entries = entries
 
+    def entries_for(self, history: Iterable[dict[str, Any]], owner: str) -> list[dict[str, Any]]:
+        """The entries to add to a case whose history is ``history`` and whose assignee is
+        ``owner`` (empty: unowned). A case someone already owns keeps its owner (BS-5): the
+        ``assigned`` entry is left out and the ``hunt_promoted`` entry names the kept owner.
+        A lead whose ``hunt_promoted`` entry the case already holds adds nothing (BS-6)."""
+        promoted = {str(e.get("lead_id") or "") for e in history
+                    if isinstance(e, dict) and e.get("event") == "hunt_promoted"}
+        out: list[dict[str, Any]] = []
+        for entry in self.entries:
+            event = entry.get("event")
+            if event == "hunt_promoted" and str(entry.get("lead_id") or "") in promoted:
+                return []
+            if event == "assigned" and owner:
+                continue
+            item = dict(entry)
+            if event == "hunt_promoted" and owner and owner.lower() != str(self.assignee or "").lower():
+                item["kept_assignee"] = owner
+            out.append(item)
+        return out
+
 
 def audit_actor_type(actor: str) -> str:
     """``system`` for a deterministic actor of the audit actor table, else ``agent``."""
@@ -2433,9 +2453,13 @@ class InvestigationPipeline:
             # Round 20 (HUNT-D17): a person's case, in the same held section, so no poll
             # can attach and forward between the writes. The ``assigned`` entry is the mark
             # Round 19's clocks read when a case leaves Event activity.
+            # BS-5: an open candidate someone already took (``POST /cases/{id}/assign`` sets no
+            # decision) keeps its owner, as ``_note_promotion`` keeps it on the attach path.
             case.decision_by = DecisionBy.ANALYST
-            case.assignee = promotion.assignee
-            case.history.extend(dict(e) for e in promotion.entries)
+            owner = str(case.assignee or "").strip()
+            case.history.extend(promotion.entries_for(case.history, owner))
+            if not owner:
+                case.assignee = promotion.assignee
         # Round 19 (EVR, 4.3): the case enters Event activity (one mark, read by the SLA rules).
         if is_event_activity(case) and not in_event_activity_history(case.history):
             case.history.append(event_activity_entry(case.updated_at, "entered"))
@@ -2469,7 +2493,9 @@ class InvestigationPipeline:
         ``history_entries`` (the ``assigned`` and ``hunt_promoted`` entries). An open case
         with the signature gets the events attached and the entries added; when it was an
         unowned candidate (Event activity included) it is taken by the assignee, so its
-        clocks start now. Never a second case (#4) and never ``decide()`` (#3).
+        clocks start now; one someone already owns keeps its owner, with no ``assigned``
+        entry and the kept owner on the ``hunt_promoted`` entry (BS-5). Never a second case
+        (#4) and never ``decide()`` (#3).
 
         Returns ``(case, attached, policy_matched)``: ``attached`` when the events went to
         an open case that already existed, ``policy_matched`` when a declared-benign policy
@@ -2509,13 +2535,15 @@ class InvestigationPipeline:
 
     async def _note_promotion(self, existing: Case, promotion: "_Promotion") -> Case:
         """Add a promotion's entries to an open case the events were attached to; an unowned
-        case is taken by the assignee (Round 20 HUNT-D17). Under the case's write lock."""
+        case is taken by the assignee, an owned one keeps its owner (Round 20 HUNT-D17,
+        BS-5). Under the case's write lock."""
         async with self.case_lock(existing.case_id):
             fresh = await self._cases.get(existing.case_id) or existing
-            fresh.history.extend(dict(e) for e in promotion.entries)
+            owner = str(fresh.assignee or "").strip()
+            fresh.history.extend(promotion.entries_for(fresh.history, owner))
             if fresh.decision_by is None:
                 fresh.decision_by = DecisionBy.ANALYST
-            if not str(fresh.assignee or "").strip():
+            if not owner:
                 fresh.assignee = promotion.assignee
             fresh.updated_at = iso_now()
             await self._cases.save(fresh)

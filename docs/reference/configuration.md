@@ -625,10 +625,13 @@ Stored values are repaired on load: a malformed value reads its default, a numbe
 is clamped, an unknown zone reads empty, a time earlier than the ingestion delay after midnight
 moves to it, an empty day set reads all seven, a watchlist entry that is not valid for its kind
 is dropped, lead caps adding up to more than 40 are scaled down, and a source that no longer
-exists is dropped from `hunting.sources`. Nothing in `hunting` can make the stored settings fail
-to load. A write through the Schedule tab with an out-of-range or malformed value is refused
-with `422 hunt_schedule_invalid` naming the field ("06:75 is not a time of day", "The lead limits
-add up to 44; the most is 40.").
+exists is dropped from `hunting.sources` (deleting a source, or a sources reset, drops it at
+once, not only on the next load). Nothing in `hunting` can make the stored settings fail to
+load. With `hunting.schedule.timezone` empty, a change of `sla.timezone` moves the review too;
+made while the review is on, it writes a `hunt.schedule_changed` audit row naming any hours it
+leaves unreviewed, and the Schedule tab warns about them. A write through the Schedule tab with
+an out-of-range or malformed value is refused with `422 hunt_schedule_invalid` naming the field
+("06:75 is not a time of day", "The lead limits add up to 44; the most is 40.").
 
 The read limiter's `caps.max_log_reads_per_minute_per_source` (above) is shared: the review reads
 at the lowest priority, at most a fifth of each source's refill.

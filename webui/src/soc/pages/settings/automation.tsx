@@ -18,6 +18,7 @@ import { ArrowRight } from 'lucide-react';
 import { request } from '@/lib/api';
 import type { ThresholdAutomationConfig } from '@/lib/types';
 import type { HuntScheduleState } from '@/lib/types-hunts';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
 import { usePermission } from '@/soc/pages/PageAccess';
 import { useNavigateOptional } from '@/soc/router';
 
@@ -30,10 +31,11 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 /**
  * The daily event review's state in one line (Round 20, HUNT SPEC 6.1): "On, next run
  * Thursday at 06:00 (UTC)", "Off" or "Paused". The next run's day and time are the review's
- * own local day and time in its zone, named beside them.
+ * own local day and time in its zone, named beside them. Before the schedule is read the row
+ * says only its name (the row shows a loading state beside it, CX-9).
  */
 export function dailyReviewLine(schedule: HuntScheduleState | null): string {
-  if (!schedule) return 'Daily event review: not loaded';
+  if (!schedule) return 'Daily event review';
   if (schedule.state === 'paused') return 'Daily event review: Paused';
   if (schedule.state !== 'on') return 'Daily event review: Off';
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})/.exec(schedule.next_fire?.local ?? '');
@@ -64,25 +66,38 @@ function DailyReviewGroup() {
     );
     return () => controller.abort();
   }, [readable]);
+  const open = readable ? (
+    <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate('hunts', { tab: 'schedule' })}>
+      Open schedule
+      <ArrowRight className="h-4 w-4" aria-hidden />
+    </Button>
+  ) : null;
+  const help = 'The schedule, the sources it reads, its limits and its reports are on the Hunts page.';
+  // While the one read is in flight (the Demo's first read computes its reports, about ten
+  // seconds), the row keeps its name and height and says what it is waiting for (CX-9).
+  const reading = readable && !failed && schedule === null;
   return (
     <SettingsGroup
       id="automation-daily-event-review"
       title="Daily event review"
       caption="Every morning it reads the previous day's event logs and finds leads by code. It is the one automation that stays off until someone turns it on."
     >
-      <SettingRow
-        variant="action"
-        label={readable ? (failed ? 'Daily event review: could not be read' : dailyReviewLine(schedule)) : 'Daily event review'}
-        help="The schedule, the sources it reads, its limits and its reports are on the Hunts page."
-        action={
-          readable ? (
-            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => navigate('hunts', { tab: 'schedule' })}>
-              Open schedule
-              <ArrowRight className="h-4 w-4" aria-hidden />
-            </Button>
-          ) : null
-        }
-      />
+      {reading ? (
+        <SettingRow
+          variant="status"
+          label="Daily event review"
+          help={help}
+          status={<DelayedLoadingState label="Reading the schedule" layout="inline" />}
+          action={open}
+        />
+      ) : (
+        <SettingRow
+          variant="action"
+          label={readable ? (failed ? 'Daily event review: could not be read' : dailyReviewLine(schedule)) : 'Daily event review'}
+          help={help}
+          action={open}
+        />
+      )}
     </SettingsGroup>
   );
 }

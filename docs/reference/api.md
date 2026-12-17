@@ -1178,7 +1178,7 @@ error body is `{code, message}` (under `detail`), and the Console shows `message
 | `POST /plan/preview` | `hunts:read` | `{plan}`: the reads it would reserve per method and source, whether it fits, the worst-case minutes and the readiness; reads no source |
 | `POST /schedule/enable` | `hunts:manage`, `sources:read`, a fresh sign-in | `{expected_state_revision, expected_plan_revision}`; the caller becomes the owner. `409 hunt_source_not_ready` (no passing source test in 7 days), `422 hunt_no_sources`, `422 hunt_plan_over_cap`, `401 reauth_required` |
 | `POST /schedule/disable` | `hunts:manage` | `{expected_state_revision}`; ends an unfinished scheduled run |
-| `POST /runs` | `hunts:run`, `sources:read` | `202 {run_id, job_id}`: the saved plan over the last 24 hours. `409 hunt_running`, `429 hunt_runs_exhausted` (the manual runs of the UTC day), `422 hunt_no_sources`, `422 hunt_plan_over_cap` |
+| `POST /runs` | `hunts:run`, `sources:read` | `202 {run_id, job_id}`: the saved plan over the last 24 hours. `409 hunt_running`, `429 hunt_runs_exhausted` (the manual runs of the UTC day, or none allowed), `422 hunt_no_sources` (none of the plan's sources is still configured), `422 hunt_plan_over_cap` |
 | `GET /runs/active` | `hunts:read` | `{active_run}` or `{active_run: null}` |
 | `GET /reports` | `hunts:read` | `?kind=scheduled\|manual&limit=1..100&before=<date>`: report summaries newest first, `next` |
 | `GET /reports/{run_id}` | `hunts:read` | `HuntReport`: scope, plan, the methods with their outcomes and queries, the leads (with each lead's state and grade), the random review, telemetry, reads, time and cost. Without `sources:read` the queries and event references are empty; the cost is withheld without `cost:view`. Writes a coalesced `hunt.report_viewed` row. `404 hunt_report_not_found` |
@@ -1187,7 +1187,7 @@ error body is `{code, message}` (under `detail`), and the Console shows `message
 | `DELETE /reports` | `hunts:manage`, a fresh sign-in | `{confirm: "DELETE HUNT REPORTS"}`: deletes the reports, leads and metrics, keeps the schedule and suppressions. `400 hunt_confirm_required`, `409 hunt_running` |
 | `GET /leads` | `hunts:read` | `?method=&state=&grade=&new=&from=&to=&limit=1..200&cursor=` (the last 14 reviewed dates by default, at most 31 a request): lead rows newest first, by score within a date, `next`, `more_in_reports` |
 | `POST /leads/{lead_id}/grade` | `hunts:run` | `{grade: useful\|benign\|not_enough_information}` |
-| `POST /leads/{lead_id}/promote` | `hunts:run`, `cases:write` (`cases:assign` for another assignee) | `{assignee?}`: `{case_id, case_number, attached, policy_matched}`, a case held for a person. `409 hunt_lead_already_promoted`, `409 hunt_lead_events_gone`, `422 hunt_assignee_invalid` |
+| `POST /leads/{lead_id}/promote` | `hunts:run`, `cases:write` (`cases:assign` for another assignee) | `{assignee?}`: `{case_id, case_number, attached, policy_matched, assignee, assignee_kept}`, a case held for a person; an open case someone else already owns keeps its owner (`assignee_kept` true, `assignee` names them). Promote and Investigate of one lead run one at a time: `409 hunt_lead_already_promoted` once the lead is a case, `409 hunt_lead_events_gone`, `422 hunt_assignee_invalid` |
 | `POST /leads/{lead_id}/investigate` | `hunts:run`, `cases:write`, `cases:reinvestigate` | `{assignee?}`: `202 {case_id, run_id}`, then the AI investigation runs |
 | `GET /suppressions` | `hunts:read` | `{items, active, limit: 500}` |
 | `POST /suppressions` | `hunts:manage` | `{lead_id, method, days?: 1..180, reason?}` (one of the lead's methods; stored for its method family). `409 hunt_suppressions_full` |
@@ -1204,7 +1204,12 @@ Changes to other routes:
 - `POST /api/jobs` refuses the kind `hunt_run` (`422 hunt_run_not_submittable`: "Start the
   daily event review from the Hunts page."); a run is listed by `GET /api/jobs` as any job.
 - `PUT /api/settings` answers `409 hunting_moved` when it changes `hunting` (removing a source
-  that the review used is not a change to it).
+  that the review used is not a change to it). A save that moves the review's effective zone
+  (`sla.timezone`, when `hunting.schedule.timezone` is empty) while the review is on writes a
+  `hunt.schedule_changed` row naming the zones and, when the move leaves hours unreviewed,
+  `unreviewed_from` and `unreviewed_to`, which the Schedule tab's warning reads.
+- `DELETE /api/sources/{id}` and the sources reset take the source out of `hunting.sources`
+  at once; a review left with none of its sources pauses at its next check (`no_sources`).
 - `GET /api/standup/report` gains `daily_review` (`{reviewed_date, zone, state, leads,
   new_leads, data_problems, run_id}`, or `null`) for a caller holding `hunts:read`.
 - `GET /api/schedulers/health` gains the `daily_event_review` worker row (see

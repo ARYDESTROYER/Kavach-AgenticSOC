@@ -9,10 +9,11 @@ small in-process stand-in for the jobs runner) over the Demo Elasticsearch sourc
 to 6, a watchlist of ``192.0.2.150``, owner "Demo", a fixed Demo seed salt and $0 (no model
 call, #6). Each run reviews ``min(14, days of corpus before its window)`` days of history.
 
-* **Lazy and single flight.** Computed on the first read of any Hunts route (or of
-  ``hunt_reports``) after Demo Mode turns on; concurrent first reads wait for the one
-  computation (:func:`demo_store`). The documents live in the Demo stack's own in-memory KV, so
-  they are gone when Demo turns off, and a new Demo start computes them again.
+* **Single flight.** Computed in the background shortly after Demo Mode turns on (DEMO-6), or
+  on the first read of any Hunts route (or of ``hunt_reports``) if that comes first; concurrent
+  first reads wait for the one computation (:func:`demo_store`). The documents live in the Demo
+  stack's own in-memory KV, so they are gone when Demo turns off, and a new Demo start computes
+  them again.
 * **Isolated.** The runs read through their own limiter (never a real source's permits), write
   their read rows to the Demo stack's audit (never the real audit log, #2), and send no frame,
   notice or channel line (``hunt_run.QUIET``).
@@ -22,6 +23,16 @@ call, #6). Each run reviews ``min(14, days of corpus before its window)`` days o
 * **The metrics month is seeded directly** (grades and promotions are refused in Demo): the
   review-sample leads of the seven reports are graded Useful for the storylines and Benign for
   routine pairs, and earlier plain counts bring the graded sample to 30, so precision shows.
+* **Never stamped after the Demo start** (DEMO-1, CX-1): each report claims at 06:00 (UTC) on the
+  morning after its reviewed date, starts four seconds later and is graded three hours later,
+  except that no stamp is later than the Demo start. A Demo started before 06:00 UTC shows its
+  newest report (reviewed ``S - 1``, whose day closed at midnight) as run just before the start,
+  and its grades at the start. The schedule's day records carry the same claim and finish as
+  the reports, and the review was turned on one hour before the first seeded morning.
+* **Started when Demo Mode turns on** (DEMO-6): :func:`start_in_background` computes the seven
+  reports in the background, so the Standup's review line and the chat starter appear on a
+  fresh Demo without anyone opening Hunts first; a non-blocking read that finds them missing
+  starts it too.
 
 Every value is synthetic Demo data, still untrusted log data (#9).
 """
@@ -68,6 +79,15 @@ DEMO_GRADED = 30
 _TASKS: dict[str, asyncio.Future[Any]] = {}
 #: Seconds the last computation took (HUNT SPEC 9.4), for the hand-off and the tests.
 LAST_SECONDS: dict[str, float] = {}
+#: Whether the seven reports are computed in the background when Demo Mode turns on, and when a
+#: read that never waits finds them missing (DEMO-6). The suite turns it off (``tests/conftest.py``)
+#: so its many Demo starts do not each compute them; the tests of it turn it back on.
+BACKGROUND_START = True
+#: Seconds after Demo Mode turns on before that computation starts, so the Console's first reads
+#: after the switch are not slowed by it (it yields to other requests, but some of its steps hold
+#: the event loop for most of a second).
+BACKGROUND_DELAY_S = 2.0
+_STARTERS: set[asyncio.Task[Any]] = set()
 
 
 def demo_start_ms(state: Any) -> int:
@@ -83,6 +103,11 @@ def start_date(start_ms: int) -> date:
 def demo_today(state: Any) -> date:
     """The Demo start's UTC date ``S`` (the Leads tab's and the metrics' today)."""
     return start_date(demo_start_ms(state))
+
+
+def start_instant(start_ms: int) -> datetime:
+    """The Demo start as a UTC instant: no seeded stamp is later than it."""
+    return datetime.fromtimestamp(start_ms / 1000, tz=timezone.utc)
 
 
 def run_id_for(reviewed: date) -> str:
@@ -189,11 +214,57 @@ async def demo_store(state: Any) -> Any:
 
 def computed_store(state: Any) -> Any:
     """The Demo's store when its seven reports are already computed, else ``None`` (never
-    starts the computation)."""
+    starts the computation; :func:`start_in_background` does)."""
     task = _TASKS.get(str(getattr(state, "demo_run_id", "") or ""))
     if task is None or not task.done() or task.cancelled() or task.exception() is not None:
         return None
     return task.result()
+
+
+def start_in_background(state: Any, *, delay: float = 0.0) -> asyncio.Task[Any] | None:
+    """Compute the Demo's seven reports in the background, never waiting for them (DEMO-6):
+    Demo Mode's enable calls it with :data:`BACKGROUND_DELAY_S`, and a read that never waits
+    (the Standup's line, the chat starter) calls it when they are missing, so they appear on a
+    fresh Demo without anyone opening Hunts. Single flight with :func:`demo_store`. ``None``
+    when they are computed or being computed already, :data:`BACKGROUND_START` is off, Demo
+    Mode is off or no event loop runs."""
+    if not BACKGROUND_START or getattr(state, "_demo", None) is None:
+        return None
+    key = str(getattr(state, "demo_run_id", "") or "")
+    if key in _TASKS:
+        return None
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return None
+
+    async def run() -> None:
+        if delay > 0:
+            await asyncio.sleep(delay)
+        # Demo Mode turned off, or started again under another run, while this waited.
+        if getattr(state, "_demo", None) is None or str(getattr(state, "demo_run_id", "") or "") != key:
+            return
+        try:
+            await demo_store(state)
+        except Exception:
+            if str(getattr(state, "demo_run_id", "") or "") != key:
+                return  # its Demo was turned off or started again under it: nothing to report
+            raise
+
+    task = loop.create_task(run())
+    _STARTERS.add(task)
+    task.add_done_callback(_started)
+    return task
+
+
+def _started(task: asyncio.Task[Any]) -> None:
+    _STARTERS.discard(task)
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        # The next Hunts read or non-blocking read starts it again (demo_store forgets a failure).
+        logger.warning("the Demo's daily event review reports were not computed: %s", type(exc).__name__)
 
 
 async def _compute(state: Any) -> Any:
@@ -207,14 +278,15 @@ async def _compute(state: Any) -> Any:
     if (await store.read(INDEX_KEY)).get("rows"):
         return store
     s_day = start_date(demo_start_ms(state))
+    limit = start_instant(demo_start_ms(state))
     limiter = SourceReadLimiter(lambda: 100_000, lambda: 100_000)
     token = LIMITER_OVERRIDE.set(limiter)
     quiet = hunt_run.QUIET.set(True)
     try:
-        await _seed_schedule(store, s_day)
+        await _seed_schedule(store, s_day, limit)
         for k in range(DEMO_DAYS, 0, -1):
-            await _one_run(state, store, s_day, k)
-        await _finish_demo(store, s_day)
+            await _one_run(state, store, s_day, k, limit)
+        await _finish_demo(store, s_day, limit)
     finally:
         # A computation the loop dropped at shutdown is closed in another context.
         with contextlib.suppress(ValueError):
@@ -229,10 +301,43 @@ def _fire(day: date) -> datetime:
     return datetime.combine(day, time(6, 0), tzinfo=timezone.utc)
 
 
-async def _seed_schedule(store: Any, s_day: date) -> None:
+def _stamps(fire: date, seconds: float, limit: datetime) -> tuple[datetime, datetime, datetime]:
+    """A seeded run's claim, start and finish: claimed at 06:00 (UTC) on ``fire``, started four
+    seconds later, finished ``seconds`` after that (at least one), the three moved back together
+    so the finish is never later than ``limit``, the Demo start (DEMO-1, CX-1).
+
+    The claim is never earlier than 00:00 (UTC) on ``fire``, when the reviewed day closed: a Demo
+    started in the first seconds of that day would otherwise show a review claimed before its day
+    ended, so the run is fitted between that midnight and the Demo start instead, the start at the
+    same share of the way as four seconds are of the whole run."""
+    claim = _fire(fire)
+    start = claim + timedelta(seconds=4)
+    run = max(1.0, float(seconds))
+    finish = start + timedelta(seconds=run)
+    if finish > limit:
+        back = finish - limit
+        claim, start, finish = claim - back, start - back, finish - back
+    closed = min(datetime.combine(fire, time(0, 0), tzinfo=timezone.utc), limit)
+    if claim < closed:
+        span = limit - closed
+        claim, start, finish = closed, closed + span * (4.0 / (4.0 + run)), limit
+    return claim, start, finish
+
+
+def _grade_stamp(fire: date, limit: datetime) -> datetime:
+    """When the Demo's review-sample leads of the run fired on ``fire`` were graded: three hours
+    after the fire, never later than the Demo start (and never before the run's finish, which is
+    at most the Demo start and earlier than three hours after the fire)."""
+    return min(_fire(fire) + timedelta(hours=3), limit)
+
+
+async def _seed_schedule(store: Any, s_day: date, limit: datetime) -> None:
     from . import hunt_schedule as sched
 
-    enabled = _fire(s_day - timedelta(days=DEMO_DAYS + 1)) - timedelta(hours=1)
+    # Turned on one hour before the first seeded morning (DEMO-7): no fire between the switch
+    # and the first report goes unrecorded, so the Metrics tab's 0 missed days holds.
+    first_fire = s_day - timedelta(days=DEMO_DAYS - 1)
+    enabled = min(_fire(first_fire), limit) - timedelta(hours=1)
 
     def change(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
         doc = sched.with_defaults(payload)
@@ -245,7 +350,7 @@ async def _seed_schedule(store: Any, s_day: date) -> None:
     await store.mutate(SCHEDULE_KEY, change)
 
 
-async def _one_run(state: Any, store: Any, s_day: date, k: int) -> None:
+async def _one_run(state: Any, store: Any, s_day: date, k: int, limit: datetime) -> None:
     from ..connectors import filter_grammar  # noqa: F401 - imported before the run (warm)
     from . import hunt_run
     from . import hunt_schedule as sched
@@ -270,8 +375,8 @@ async def _one_run(state: Any, store: Any, s_day: date, k: int) -> None:
         doc = sched.with_defaults(payload)
         sched.put_day(doc, {"fire_date": fire.isoformat(), "reviewed_date": reviewed.isoformat(),
                             "state": "claimed", "reason": None, "job_id": f"demo-{run_id}", "run_id": run_id,
-                            "claimed_at": _iso(_fire(fire)), "finished_at": None, "leads": 0, "new_leads": 0,
-                            "data_problems": 0, "audit_pending": False})
+                            "claimed_at": _iso(min(_fire(fire), limit)), "finished_at": None, "leads": 0,
+                            "new_leads": 0, "data_problems": 0, "audit_pending": False})
         doc["active_run"] = {"run_id": run_id, "job_id": f"demo-{run_id}", "kind": "scheduled",
                              "reviewed_date": reviewed.isoformat(), "started_at": _iso(now), "slot": 0, "of": 0}
         return doc
@@ -287,25 +392,46 @@ async def _one_run(state: Any, store: Any, s_day: date, k: int) -> None:
         await hunt_run.run_job(_Runner(shim, job), job, "demo")
 
 
-async def _finish_demo(store: Any, s_day: date) -> None:
-    """Mark every report ``demo`` at the morning it would have run, grade the review sample and
-    seed the metrics month (HUNT SPEC 4.13)."""
+async def _finish_demo(store: Any, s_day: date, limit: datetime) -> None:
+    """Mark every report ``demo`` at the morning it would have run (never after the Demo start),
+    give the schedule's day records the same claim and finish, grade the review sample and seed
+    the metrics month (HUNT SPEC 4.13)."""
+    from . import hunt_schedule as sched
+
     index = await store.read(INDEX_KEY)
     rows = [dict(r) for r in index.get("rows") or [] if isinstance(r, dict)]
+    stamped: dict[str, tuple[str, str]] = {}
     for row in rows:
         reviewed = date.fromisoformat(str(row["reviewed_date"]))
         fire = reviewed + timedelta(days=1)
         core = await store.read(report_key(str(row["run_id"])))
         seconds = float(core.get("seconds") or 0.0)
-        start = _fire(fire) + timedelta(seconds=4)
-        finish = start + timedelta(seconds=max(1.0, seconds))
+        claim, start, finish = _stamps(fire, seconds, limit)
         core.update({"kind": "demo", "demo": True, "owner": DEMO_OWNER, "cost_usd": 0.0,
                      "started_at": _iso(start), "finished_at": _iso(finish),
                      "history_days": int(core.get("history_days") or 14)})
         await store.mutate(report_key(str(row["run_id"])), lambda _p, _r, c=core: dict(c))
         row.update({"kind": "demo", "started_at": _iso(start), "finished_at": _iso(finish)})
+        stamped[str(row["run_id"])] = (_iso(claim), _iso(finish))
     await store.mutate(INDEX_KEY, lambda _p, _r: {"rows": rows})
-    await _grade_sample(store, rows, s_day)
+
+    # The day records were finished by the run at the computation's own clock: they carry the
+    # reports' claim and finish instead (DEMO-7), so GET /schedule (its days, last attempt and
+    # last success) agrees with GET /reports and nothing reads later than the Demo start.
+    def days(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+        doc = sched.with_defaults(payload)
+        out = []
+        for day in doc["days"]:
+            day = dict(day)
+            got = stamped.get(str(day.get("run_id") or ""))
+            if got is not None:
+                day["claimed_at"], day["finished_at"] = got
+            out.append(day)
+        doc["days"] = out
+        return doc
+
+    await store.mutate(SCHEDULE_KEY, days)
+    await _grade_sample(store, rows, s_day, limit)
 
 
 def _storyline(row: dict[str, Any]) -> bool:
@@ -315,14 +441,14 @@ def _storyline(row: dict[str, Any]) -> bool:
     return False
 
 
-async def _grade_sample(store: Any, rows: list[dict[str, Any]], s_day: date) -> None:
+async def _grade_sample(store: Any, rows: list[dict[str, Any]], s_day: date, limit: datetime) -> None:
     from .hunt_leads import C_BENIGN, C_SAMPLE, C_USEFUL, COUNTERS
 
     graded = 0
     useful_total = 0
     for summary in rows:
         reviewed = str(summary["reviewed_date"])
-        stamp = _iso(_fire(date.fromisoformat(reviewed) + timedelta(days=1)) + timedelta(hours=3))
+        stamp = _iso(_grade_stamp(date.fromisoformat(reviewed) + timedelta(days=1), limit))
         day = await store.read(leads_key(reviewed))
         changed: list[dict[str, Any]] = []
         for row in day.get("rows") or []:
@@ -405,15 +531,17 @@ def schedule_view(state: Any, doc: dict[str, Any], rev: int, *, now: datetime, c
 
 
 def reset() -> None:
-    """Forget every computed Demo set (tests)."""
-    for task in _TASKS.values():
+    """Forget every computed Demo set and stop every background start (tests)."""
+    for task in [*_TASKS.values(), *_STARTERS]:
         with contextlib.suppress(Exception):
             task.cancel()
     _TASKS.clear()
+    _STARTERS.clear()
     LAST_SECONDS.clear()
 
 
 __all__ = [
-    "DEMO_LIBRARY", "DEMO_OWNER", "DEMO_SALT", "DEMO_WATCHLIST", "LAST_SECONDS", "demo_prefs", "demo_source",
-    "computed_store", "demo_start_ms", "demo_store", "demo_today", "reset", "run_id_for", "schedule_view", "start_date",
+    "BACKGROUND_DELAY_S", "BACKGROUND_START", "DEMO_LIBRARY", "DEMO_OWNER", "DEMO_SALT", "DEMO_WATCHLIST",
+    "LAST_SECONDS", "computed_store", "demo_prefs", "demo_source", "demo_start_ms", "demo_store", "demo_today",
+    "reset", "run_id_for", "schedule_view", "start_date", "start_in_background", "start_instant",
 ]

@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from typing import Any
 
+from ..config import configured_hunting_sources
 from ..constants import HUNT_ACTOR, ActionType
 from ..models_hunts import HuntActiveRun, HuntDayRecord, HuntNextFire, HuntScheduleState
 from ..stores.hunts import SCHEDULE_KEY, HuntStoreUnavailable, RevisionConflict, hunt_store_for
@@ -661,6 +662,35 @@ def end_scheduled_claim(doc: dict[str, Any], *, now: datetime) -> dict[str, Any]
     return found
 
 
+def end_run_day(doc: dict[str, Any], *, run_id: str, fire_date: str | None, now: datetime) -> bool:
+    """Inside a compare-and-set write: end the day record of ``fire_date`` when it still names
+    ``run_id`` and is unfinished (``claimed`` or ``running``): ``failed (cancelled)`` with its
+    ``hunt.day_failed`` row pending, as :func:`end_scheduled_claim` does. True when it ended
+    one (BS-4: a reset that clears ``active_run``, and a run that finds itself superseded)."""
+    if not run_id or not fire_date:
+        return False
+    record = day_record(doc, str(fire_date))
+    if record is None or record.get("run_id") != run_id or record.get("state") not in ("claimed", "running"):
+        return False
+    record.update({"state": "failed", "reason": "cancelled", "finished_at": iso(now), "audit_pending": True})
+    return True
+
+
+def clear_active_for_reset(doc: dict[str, Any], *, now: datetime) -> str | None:
+    """Inside the compare-and-set write a cases or sources reset makes (BS-4): clear
+    ``active_run`` and, for a scheduled run, end its day (:func:`end_run_day`) whether its job
+    was queued (cancelled at once, so no handler ends it) or running (it finds itself
+    superseded). Returns the fire date whose ``hunt.day_failed`` row is pending, or None."""
+    active = doc.get("active_run") if isinstance(doc.get("active_run"), dict) else None
+    doc["active_run"] = None
+    if active is None or active.get("kind") != "scheduled":
+        return None
+    fire = str(active.get("fire_date") or "") or None
+    if end_run_day(doc, run_id=str(active.get("run_id") or ""), fire_date=fire, now=now):
+        return fire
+    return None
+
+
 async def stop_ended_claim(state: Any, store: Any, found: Mapping[str, Any] | None, *, now: datetime) -> None:
     """After :func:`end_scheduled_claim`'s write: the ``hunt.day_failed`` row of a claim it
     ended, or the cancellation of the job of a claim it kept (a queued job ends at once and its
@@ -811,7 +841,8 @@ async def tick(state: Any, now: datetime | None = None) -> TickResult:
         await repair(state, store, now=now, result=result)
         doc = with_defaults(await store.read(SCHEDULE_KEY))
         result.state = doc["state"]
-        if doc["state"] == "on" and not prefs.hunting.sources:
+        if doc["state"] == "on" and not configured_hunting_sources(prefs):
+            # None of the plan's sources is still a configured source (OPS-1).
             await pause(state, store, reason="no_sources", now=now, result=result)
             doc = with_defaults(await store.read(SCHEDULE_KEY))
             result.state = doc["state"]

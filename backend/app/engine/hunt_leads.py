@@ -28,11 +28,13 @@ text. Every value read from a log is data (#9): sentences are built in code.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import logging
 import re
 import secrets
 import statistics
+import weakref
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -760,8 +762,6 @@ def _pick(events: Sequence[Any], event_id: str, index: str | None) -> Any:
 async def read_refs(opened: Opened, refs: Sequence[Mapping[str, Any]], prefs: Any) -> dict[tuple[str, str], Any]:
     """The events of ``refs`` (all on ``opened``), keyed ``(index, id)``: a native source in one
     ``fetch_by_keys`` read, a ring by id. Raises when the source does not answer."""
-    import asyncio
-
     from ..connectors.base import announce_send
     from ..models import make_cursor_event_key
 
@@ -813,8 +813,6 @@ async def read_members_native(opened: Opened, lead: Mapping[str, Any], window: M
                               state: Any) -> list[Any]:
     """An aggregate-only lead's members on a native source: one read of its entity and pair in
     the report's window, declared event records only, newest first (at most 50)."""
-    import asyncio
-
     from ..connectors import filter_grammar as fg
     from .hunt_primitives import as_ms
     from .hunt_targets import HuntSource, apply_kind, compile_context, entity_clauses, prepare_native
@@ -966,12 +964,40 @@ class Promotion:
     cluster: Any
     attached: bool
     policy_matched: bool
+    #: The open case already had an owner other than the assignee asked for, who keeps it (BS-5).
+    assignee_kept: bool = False
+
+
+#: Process-local per-lead locks (BS-6): Promote and Investigate hold the lead's lock from the
+#: lead row read and the already-promoted check to the row's update, so a second concurrent
+#: call reads the first's case and answers ``409 hunt_lead_already_promoted``. Bounded like
+#: the pipeline's case locks (a lock lives only while someone holds it).
+_LEAD_LOCKS: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
+
+
+def lead_lock(lead_id: str) -> asyncio.Lock:
+    """The shared lock of ``lead_id`` (created lazily; no ``await`` between the lookup and
+    the insert, so one event loop never makes two)."""
+    key = str(lead_id or "")
+    lock = _LEAD_LOCKS.get(key)
+    if lock is None:
+        lock = asyncio.Lock()
+        _LEAD_LOCKS[key] = lock
+    return lock
+
+
+def _holds_promotion(case: Any, lead_id: str) -> bool:
+    return any(isinstance(e, dict) and e.get("event") == "hunt_promoted" and e.get("lead_id") == lead_id
+               for e in getattr(case, "history", None) or [])
 
 
 async def promote(state: Any, ref: LeadRef, *, actor: str, assignee: str, now: datetime | None = None) -> Promotion:
     """Make the lead a case (HUNT SPEC 5.4 steps 1 to 4). ``409 hunt_lead_events_gone`` only
-    when none of its events can be read."""
+    when none of its events can be read; ``409 hunt_lead_already_promoted`` when the open case
+    for its events already records this lead's promotion (its row was not marked: the row is
+    marked now and nothing is counted twice, BS-6). The caller holds :func:`lead_lock`."""
     from ..constants import SourceSurface
+    from .signatures import find_open_case_for_cluster
 
     events, gone = await reread_members(state, ref, actor=actor, purpose="make a case")
     if not events:
@@ -979,6 +1005,16 @@ async def promote(state: Any, ref: LeadRef, *, actor: str, assignee: str, now: d
     prefs = state.prefs
     cluster = cluster_for_lead(ref.lead, events, prefs)
     stamp = iso(now or now_utc())
+    holder = await find_open_case_for_cluster(state.cases, cluster)
+    if holder is not None and _holds_promotion(holder, ref.lead_id):
+        def remark(row: dict[str, Any]) -> None:
+            row.update({"state": "promoted", "case_id": holder.case_id,
+                        "case_number": str(holder.case_number or "") or None})
+
+        with contextlib.suppress(HuntStoreUnavailable):
+            publish_lead(await update_row(state.hunt_store, ref, remark))
+        raise LeadError(409, "hunt_lead_already_promoted",
+                        ALREADY_PROMOTED.format(number=str(holder.case_number or holder.case_id)))
     entries = [
         {"ts": stamp, "event": "assigned", "assignee": assignee, "analyst": actor, "by": actor, "to": assignee},
         {"ts": stamp, "event": "hunt_promoted", "run_id": ref.run_id, "lead_key": ref.lead_key,
@@ -994,7 +1030,9 @@ async def promote(state: Any, ref: LeadRef, *, actor: str, assignee: str, now: d
     with contextlib.suppress(HuntStoreUnavailable):
         publish_lead(await update_row(state.hunt_store, ref, mark))
     await apply_counters(state.hunt_store, ref.reviewed_date, ref.methods, {C_PROMOTED: 1})
-    return Promotion(case=case, cluster=cluster, attached=attached, policy_matched=policy)
+    owner = str(getattr(case, "assignee", "") or "").strip()
+    kept = bool(owner) and owner.lower() != str(assignee or "").strip().lower()
+    return Promotion(case=case, cluster=cluster, attached=attached, policy_matched=policy, assignee_kept=kept)
 
 
 async def promoted_case(state: Any, ref: LeadRef) -> Any:
@@ -1061,7 +1099,7 @@ __all__ = [
     "ALREADY_PROMOTED", "ASSIGNEE_INVALID", "C_INVESTIGATED", "C_PROMOTED", "EVENTS_GONE", "INVESTIGATE_SENTENCE",
     "LeadError", "LeadRef", "Opened", "POLICY_SENTENCE", "Promotion", "add_suppression", "apply_counters",
     "assignee_can_hold", "case_entity", "cluster_for_lead", "families", "find_lead", "fold_metrics", "grade_deltas",
-    "grade_lead", "lead_range", "method_family", "list_leads", "list_suppressions", "open_source", "overlay_states", "promote",
+    "grade_lead", "lead_lock", "lead_range", "method_family", "list_leads", "list_suppressions", "open_source", "overlay_states", "promote",
     "promoted_case", "read_metrics", "read_refs", "remove_suppression", "reread_members", "row_from_lead",
     "served_row", "split_lead_id", "update_row", "withhold_metrics_cost",
 ]

@@ -558,12 +558,16 @@ class HuntLeadsPage(_Hunt):
 class HuntPromoted(_Hunt):
     """``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:
     the events went to an open case that already held the signature; ``policy_matched``: a
-    declared-benign policy covers the events and the case stays open (a person opened it)."""
+    declared-benign policy covers the events and the case stays open (a person opened it);
+    ``assignee``: the case's assignee after the promotion; ``assignee_kept``: that open case
+    already belonged to someone else, who keeps it (the lead joins their case)."""
 
     case_id: str = Field(max_length=128)
     case_number: str | None = Field(default=None, max_length=64)
     attached: bool = False
     policy_matched: bool = False
+    assignee: str | None = Field(default=None, max_length=128)
+    assignee_kept: bool = False
 
 
 class HuntInvestigateStarted(_Hunt):

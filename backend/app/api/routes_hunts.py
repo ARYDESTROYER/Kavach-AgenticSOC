@@ -514,6 +514,10 @@ async def get_report(request: Request, run_id: str = Path(pattern=HUNT_RUN_ID_PA
         payload["queries"] = []
         for lead in payload.get("leads") or []:
             lead["event_refs"] = []
+            # SEC-1: lead triage's note cites events too (source, index and id).
+            note = lead.get("ai_note")
+            if isinstance(note, dict):
+                lead["ai_note"] = {**note, "event_refs": []}
         review = payload.get("random_review")
         if isinstance(review, dict):
             review["candidates"] = [{**c, "ref": {"source_id": "", "index": "", "id": "", "at": None}}
@@ -945,11 +949,15 @@ async def promote_lead(request: Request, body: PromoteBody | None = None,
     _no_demo(state)
     body = body or PromoteBody()
     store = state.hunt_store
-    ref = await _find(store, lead_id)
-    actor, assignee = await _promote_checks(request, state, ref, body)
-    done = await _promote(request, state, ref, actor=actor, assignee=assignee)
+    # BS-6: one Promote or Investigate of a lead at a time; the second reads the first's case
+    # (its lead row is read inside the lock) and answers 409 hunt_lead_already_promoted.
+    async with hunt_leads.lead_lock(lead_id):
+        ref = await _find(store, lead_id)
+        actor, assignee = await _promote_checks(request, state, ref, body)
+        done = await _promote(request, state, ref, actor=actor, assignee=assignee)
     return HuntPromoted(case_id=done.case.case_id, case_number=str(done.case.case_number or "") or None,
-                        attached=done.attached, policy_matched=done.policy_matched)
+                        attached=done.attached, policy_matched=done.policy_matched,
+                        assignee=str(done.case.assignee or "") or None, assignee_kept=done.assignee_kept)
 
 
 async def _promote(request: Request, state: AppState, ref: Any, *, actor: str, assignee: str) -> Any:
@@ -963,7 +971,11 @@ async def _promote(request: Request, state: AppState, ref: Any, *, actor: str, a
             state, sink="control", action="hunt.lead_promoted", target={"type": "hunt", "id": ref.lead_id},
             expected_revision=None, changes=[{"field": "state", "before": ref.current.get("state"), "after": "promoted"}],
             write=write, action_type=ActionType.COLLAB, actor=actor, surface="hunts", context=audit_context(request),
-            result_summary=f"made a case from a daily event review lead, assigned to {assignee}"[:300],
+            # Written before the case write, so it names the assignee asked for, never as the
+            # case's owner: an open case someone already owns keeps its owner (BS-5, NP-4), which
+            # the case's hunt_promoted history entry records.
+            result_summary=(f"made a case from a daily event review lead (assignee asked for: {assignee}; "
+                            "an open case that already has an owner keeps them)")[:300],
             tool_input={"lead_id": ref.lead_id, "assignee": assignee, "methods": ref.methods[:6]},
         )
     except hunt_leads.LeadError as exc:
@@ -991,12 +1003,16 @@ async def investigate_lead(request: Request, body: PromoteBody | None = None,
     _no_demo(state)
     body = body or PromoteBody()
     store = state.hunt_store
-    ref = await _find(store, lead_id)
     actor = current_username(request) or ""
-    case = await hunt_leads.promoted_case(state, ref)
-    if case is None:
-        actor, assignee = await _promote_checks(request, state, ref, body)
-        done = await _promote(request, state, ref, actor=actor, assignee=assignee)
+    # BS-6: the promotion half is serialised per lead with Promote (see promote_lead).
+    async with hunt_leads.lead_lock(lead_id):
+        ref = await _find(store, lead_id)
+        case = await hunt_leads.promoted_case(state, ref)
+        done = None
+        if case is None:
+            actor, assignee = await _promote_checks(request, state, ref, body)
+            done = await _promote(request, state, ref, actor=actor, assignee=assignee)
+    if done is not None:
         case, cluster = done.case, done.cluster
     else:
         try:

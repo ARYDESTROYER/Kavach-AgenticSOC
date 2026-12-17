@@ -86,6 +86,50 @@ def test_the_two_caps_are_clamped_to_their_maximum_on_load() -> None:
     assert floor.caps.max_log_reads_per_minute_per_source == 10
 
 
+_CAPS_DEFAULTS = {"max_log_reads_per_investigation": 12, "max_log_reads_per_minute_per_source": 120}
+
+
+@pytest.mark.parametrize("key", sorted(_CAPS_DEFAULTS))
+@pytest.mark.parametrize("raw", ["lots", None, 12.5, float("nan"), float("inf"), True, False, [3], {"n": 3}])
+def test_a_malformed_stored_cap_reads_its_default(key, raw, caplog) -> None:
+    """OPS-4: a malformed stored value of either Round 20 cap reads its default with one
+    warning; the rest of the document is kept (it never fails the whole load)."""
+    with caplog.at_level("WARNING", logger="tlsoc.config"):
+        prefs = Preferences.model_validate({"caps": {key: raw},
+                                            "auto_close": {"false_positive": {"enabled": False}}})
+    assert getattr(prefs.caps, key) == _CAPS_DEFAULTS[key]
+    assert prefs.auto_close.false_positive.enabled is False
+    assert any(f"Preferences.caps.{key}=" in r.getMessage() and "default" in r.getMessage()
+               for r in caplog.records)
+
+
+@pytest.mark.parametrize(("raw", "read"), [(40, 40), (40.0, 40), ("40", 40), (" 40 ", 40), ("40.0", 40),
+                                           ("1000", 100)])
+def test_a_whole_stored_cap_reads_as_that_number(raw, read) -> None:
+    prefs = Preferences.model_validate({"caps": {"max_log_reads_per_investigation": raw}})
+    assert prefs.caps.max_log_reads_per_investigation == read
+
+
+@pytest.mark.asyncio
+async def test_a_malformed_cap_keeps_the_stored_sources_through_the_loader() -> None:
+    """OPS-4: through the real loader, a stored document with a source and a malformed cap
+    keeps the source (it used to read the full defaults)."""
+    from app.constants import CONFIG_DOC_ID, CONFIG_INDEX
+    from app.es.fake import InMemoryESClient
+    from app.stores.config_store import ConfigStore
+
+    es = InMemoryESClient()
+    doc = Preferences.model_validate({"sources": [{"id": "src-a", "source_type": "elasticsearch", "display_name": "Main SIEM"}],
+                                      "setup_complete": True}).model_dump(mode="json")
+    doc["caps"]["max_log_reads_per_investigation"] = "lots"
+    doc["caps"]["max_log_reads_per_minute_per_source"] = None
+    await es.index_doc(CONFIG_INDEX, doc, doc_id=CONFIG_DOC_ID, refresh=True)
+    loaded = await ConfigStore(es).load()
+    assert [s.id for s in loaded.sources] == ["src-a"] and loaded.setup_complete is True
+    assert loaded.caps.max_log_reads_per_investigation == 12
+    assert loaded.caps.max_log_reads_per_minute_per_source == 120
+
+
 # --------------------------------------------------------------------------- #
 # The migration marker
 # --------------------------------------------------------------------------- #
@@ -138,6 +182,21 @@ def test_the_stamp_is_a_migration_key() -> None:
      "Invalid settings: caps.max_log_reads_per_investigation must be at most 100 (received 101)"),
     ({"caps": {"max_log_reads_per_minute_per_source": 9}},
      "Invalid settings: caps.max_log_reads_per_minute_per_source must be at least 10 (received 9)"),
+    # OPS-4: the load repair would hide a malformed value, so a write refuses it.
+    ({"caps": {"max_log_reads_per_investigation": "lots"}},
+     "Invalid settings: caps.max_log_reads_per_investigation must be a whole number from 1 to 100 "
+     "(received 'lots')"),
+    ({"caps": {"max_log_reads_per_investigation": True}},
+     "Invalid settings: caps.max_log_reads_per_investigation must be a whole number from 1 to 100 "
+     "(received True)"),
+    ({"caps": {"max_log_reads_per_minute_per_source": 12.5}},
+     "Invalid settings: caps.max_log_reads_per_minute_per_source must be a whole number from 10 to 6000 "
+     "(received 12.5)"),
+    ({"caps": {"max_log_reads_per_minute_per_source": None}},
+     "Invalid settings: caps.max_log_reads_per_minute_per_source must be a whole number from 10 to 6000 "
+     "(received None)"),
+    ({"caps": {"max_log_reads_per_investigation": "500"}},
+     "Invalid settings: caps.max_log_reads_per_investigation must be at most 100 (received '500')"),
 ])
 def test_settings_writes_answer_422(client, body, detail) -> None:
     res = client.put("/api/settings", json=body)

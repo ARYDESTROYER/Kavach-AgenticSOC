@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 from datetime import timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -222,6 +223,54 @@ def test_the_audit_wrapper_stamps_the_surface_run_and_lead() -> None:
     assert rows[0]["tool_input"]["q"] == 1
 
 
+def test_the_audit_wrapper_names_every_rows_outcome_and_actor_kind() -> None:
+    """INT-R7: the investigator and formatter lead triage builds write through this wrapper
+    and leave ``outcome`` (and often the actor's kind) to the pipeline's stamper; the wrapper
+    stamps them the same way (``RunStampedAudit._stamp``) and keeps what a writer names."""
+    from app.agents.pipeline import RunStampedAudit
+    from app.constants import ActionType
+    from app.models import AUDIT_ACTOR_TYPES, AUDIT_OUTCOMES
+
+    rows: list[dict[str, Any]] = []
+
+    class Real:
+        async def record(self, **fields: Any) -> None:
+            rows.append(fields)
+
+        async def record_strict(self, **fields: Any) -> None:
+            rows.append(fields)
+
+    audit = tr.TriageAudit(Real(), run_id="hunt-0123456789ab", lead_id="hunt-0123456789ab.0123456789abcdef")
+    for action_type in ActionType:
+        _run(audit.record(action_type=action_type, actor="investigator"))
+        expected = RunStampedAudit._stamp({"action_type": action_type, "actor": "investigator"})  # noqa: SLF001
+        assert (rows[-1]["outcome"], rows[-1]["actor_type"]) == (expected["outcome"], expected["actor_type"])
+        assert rows[-1]["outcome"] in AUDIT_OUTCOMES and rows[-1]["actor_type"] in AUDIT_ACTOR_TYPES
+    _run(audit.record_strict(action_type=ActionType.ES_QUERY, actor="daily_event_review", actor_type="service",
+                             outcome="failure"))
+    assert (rows[-1]["outcome"], rows[-1]["actor_type"]) == ("failure", "service")
+
+
+def test_every_audit_row_of_a_triage_run_names_its_outcome() -> None:
+    """INT-R7, at runtime: every row lead triage writes (its reads, the investigator's and
+    formatter's steps and the note) carries an outcome and an actor kind."""
+    from app.models import AUDIT_ACTOR_TYPES, AUDIT_OUTCOMES
+    from hunt_run_support import audit_rows
+
+    async def go() -> None:
+        state, _stack = await _state(TRIAGE_PLAN)
+        _job, rep = await _review(state)
+        assert _triaged(rep)
+        rows = [r for r in await audit_rows(state) if (r.get("tool_input") or {}).get("lead_id")]
+        kinds = {str(r.get("action_type")) for r in rows}
+        assert "es_query" in kinds and len(kinds) > 1, kinds
+        missing = [(r.get("action_type"), r.get("actor"), r.get("outcome"), r.get("actor_type")) for r in rows
+                   if r.get("outcome") not in AUDIT_OUTCOMES or r.get("actor_type") not in AUDIT_ACTOR_TYPES]
+        assert missing == []
+
+    _run(go())
+
+
 def test_a_lead_with_too_few_reads_left_is_not_triaged_and_reads_nothing() -> None:
     run = SimpleNamespace(state=SimpleNamespace(prefs=Preferences()), left=lambda: 3, reads_used=57)
     stack = SimpleNamespace(guard=_guard(), usage=SimpleNamespace(spent=0.0), gateway=None)
@@ -328,6 +377,62 @@ def test_triage_reads_at_most_four_per_lead_in_the_review_class_audited_before_t
         assert (await state.cases.list(limit=500))[1] == cases_before
 
     _run(go())
+
+
+def test_a_member_re_read_sends_at_most_five_sample_events_to_the_model(monkeypatch) -> None:
+    """SEC-3 (R20-D5): an aggregate-only lead's member re-read returns up to 50 events; at most
+    five of them reach the model as sample rows of the first prompt. NP-2: the cluster keeps
+    every re-read event, so the prompt's event count and counts by kind state the whole re-read,
+    not the five samples."""
+    from app.agents import investigator as inv
+    from app.agents.prompts import CLUSTER_CONTEXT_HEADING
+
+    real_reread = tr.reread_members
+    padded: list[int] = []
+
+    async def many(run: Any, slot: Any, lead: Any) -> tuple[list[Any], str | None]:
+        events, sid = await real_reread(run, slot, lead)
+        if events:
+            base = events[0]
+            events = [*events, *[base.model_copy(update={"id": f"{base.id}-copy-{i}",
+                                                         "timestamp_millis": base.timestamp_millis - i})
+                                 for i in range(30)]]
+            padded.append(len({(ev.index, ev.id) for ev in events}))
+        return events, sid
+
+    #: (members in the cluster, samples shown, whether they are the earliest members, the
+    #: prompt's cluster block) per investigation.
+    rendered: list[tuple[int, int, bool, str]] = []
+    real_render = inv.render_cluster
+
+    def render(cluster: Any, *args: Any, **kwargs: Any) -> Any:
+        text = real_render(cluster, *args, **kwargs)
+        block = text[text.index(CLUSTER_CONTEXT_HEADING):]
+        samples = block[block.index("## Sample events"):]
+        shown = [ev for ev in cluster.member_events if f'"id": "{ev.id}"' in samples]
+        # The earliest members in time order, as the Help Center says.
+        earliest = sorted(cluster.member_events, key=lambda ev: ev.timestamp_millis)[:len(shown)]
+        first = {ev.id for ev in shown} == {ev.id for ev in earliest}
+        rendered.append((len(cluster.member_events), len(shown), first, block))
+        return text
+
+    monkeypatch.setattr(tr, "reread_members", many)
+    monkeypatch.setattr(inv, "render_cluster", render)
+
+    async def go() -> None:
+        state, _stack = await _state(TRIAGE_PLAN)
+        _job, rep = await _review(state)
+        assert len(_triaged(rep)) == 2
+
+    _run(go())
+    assert padded and all(n > 30 for n in padded)
+    assert len(rendered) == len(padded), (rendered, padded)
+    for (members, shown, first, block), total in zip(rendered, padded, strict=True):
+        assert shown == 5 and first, (shown, block)
+        assert members == total
+        assert f"- event_count: {total}\n" in block
+        kinds = re.search(r"- record_kinds: alert (\d+), event (\d+), undeclared (\d+)", block)
+        assert kinds and sum(int(n) for n in kinds.groups()) == total
 
 
 def _trace(state: Any, stack: Any, monkeypatch: Any, *, fail_triage_rows: bool = False) -> list[tuple[str, str]]:

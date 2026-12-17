@@ -120,7 +120,9 @@ goes, so a restart loses at most the method in flight: another worker resumes th
 that method closed and finishes the rest, and the report reads Partial. The job's status
 follows its report: Succeeded, Partial (`partial`) or Failed with the review's own code
 (`error` reads `<code>: <sentence>`, for example `hunt_time_limit: The run reached its 30
-minute limit.`). Cancelling it ends the run as Failed (cancelled) and keeps what it read.
+minute limit.`). Cancelling it ends the run as Failed (cancelled) and keeps what it read. A
+cases or sources reset cancels a run that is queued or running, and a scheduled run's day then
+reads Failed (cancelled) on the Schedule tab, with its `hunt.day_failed` audit row.
 
 The Jobs page names it **Daily event review**, and its row opens the report
 (`#/hunts?run=<run id>`). It writes no generic "Background job" Inbox row and shows no pop-up
