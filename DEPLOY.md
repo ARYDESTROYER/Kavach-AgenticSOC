@@ -678,6 +678,41 @@ Before rolling back, ask users with more than 50 conversations to export the ext
 conversations they want to keep (history row menu → **Export**) and delete them, so
 the older build has nothing to evict.
 
+**Version 0.2.1 (Rounds 17 to 20).** No database migration, index or table is added. Three
+key-value namespaces are new: `runbook_trials` (runbook trials and their records, cleared by
+a cases reset), `source_tests` (each source's last Test connection report, cleared by the
+sources and factory resets) and `hunts` (the daily event review's schedule, reports, leads,
+metrics and suppressions: the cases and sources resets remove its reports, leads and metrics
+and keep the schedule and suppressions, and the factory reset clears it). The full list is in
+`docs/operations/upgrades.md` ("Changes made for 0.2.1") and the `CHANGELOG.md` upgrade notes.
+
+- **Elasticsearch state.** At start the backend adds `member_count` and the evidence
+  references (`evidence.event_refs`, `evidence.read_refs`, and `evidence.queries`, stored and
+  never indexed) to the cases template and each live cases index, and the eight `hunt_*_json`
+  fields (text, never indexed) to the config index; it only adds, and there is no operator
+  step.
+- **Source keys.** A source key is sent only to the address it was saved for; a source with
+  its own URL that relied on the deployment's read key reads **Error** until it gets its own
+  key, and changing a saved source's address needs the key for the new address. Run **Test
+  now** on each source after the upgrade.
+- **Defaults that stay off.** Investigations keep their original log access
+  (`investigator_logs.mode` `v1`), and the daily event review stays off until someone turns it
+  on from the Hunts page. Every investigation read now writes its `ES_QUERY` audit row before
+  it is sent, and chat, investigations and the review share
+  `caps.max_log_reads_per_minute_per_source` (120 a minute per source).
+- **Front proxy body size.** A runbook library request may be up to 5 MiB; the bundled Web UI
+  allows it on `/api/runbooks`, and a TLS proxy in front of the Console needs the same (§8).
+- **Rollback to 0.2.0.** The rollback lane (`scripts/rollback_lane.py`, pinned to `v0.2.0`
+  with its forward contract) proves that 0.2.0 boots healthy on 0.2.1's data. 0.2.0 keeps
+  preference keys it does not model, so the `hunting`, `investigator_logs` and
+  `events_routing` blocks and the raised runbook guidance limit survive its settings writes;
+  it leaves the `hunts`, `source_tests` and `runbook_trials` namespaces and the `hunt_run` job
+  rows as they are, and back on 0.2.1 the review's reports and plan read back unchanged. A case
+  0.2.0 saves loses its Event activity fields (`member_count`, the origin and the routing
+  record) and its findings' evidence references. While 0.2.0 runs no daily event review runs;
+  turn the review off before a planned rollback so no run starts during it. See
+  `docs/releases/known-limitations.md` ("Rolling back to 0.2.0").
+
 **Round 16 (0.2.0).** No database migration, index, table or key-value namespace is added;
 the new fields are additive and defaulted. The full list is in `docs/operations/upgrades.md`
 and the `CHANGELOG.md` Round 16 section.

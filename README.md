@@ -91,6 +91,19 @@ What it is not:
 - **Two-tier AI investigation:** a router does a cheap first triage, an investigator runs a
   ReAct loop over read-only tools, and a formatter returns a verdict, a confidence and
   compact evidence.
+- **Investigations that can read your log sources (opt-in):** by default the investigator
+  reads the case's own source; turned on in Settings, it reads every log source you can
+  browse from the case's window, within a per-investigation read cap, and cites only events
+  it saw. Every read is audited before it is sent and listed on the case's AI investigation
+  tab with its query, and one read limit per source keeps chat ahead.
+- **Alerts and event logs told apart:** every row and count in chat, investigations, hunts
+  and the Logs page says whether a record is an alert, an event log or from a feed with no
+  declared role, and an undeclared record is never called either.
+- **Threat hunting and a daily event review:** chat runs code-built hunts (distinct values,
+  sequences, first seen, rare values, samples and six library hunts). The daily event review
+  (off until you turn it on) reads the previous day's event logs at 06:00, finds leads by
+  code and writes a report with the exact queries; leads can be graded, promoted to a case
+  for a person, investigated or marked benign on the Hunts page.
 - **Threat context:** 38 built-in enrichment providers (quota-safe keyless providers are on
   by default, keyed providers are opt-in), cached in Redis, plus a bundled MITRE ATT&CK map of 697
   techniques with coverage and Navigator layer export.
@@ -158,6 +171,10 @@ What it is not:
 - **Durable background jobs:** exports, bulk case work, knowledge maintenance, resets and
   storage lifecycle continue server-side with progress, cancellation and verified
   artifacts.
+- **A Health page:** **Settings → Organization → Health** gives a Healthy, Degraded or
+  Unhealthy verdict with its reasons, then the server, state store, sources, AI and models,
+  background work, live updates, caches and audit trail, with short trends, and copies a
+  secret-free summary for support.
 - **Supervised updates:** a reference PostgreSQL Compose deployment that runs signed
   Stable release images can, after a one-time bootstrap, install a newer signed,
   digest-pinned Stable release from the Console. It makes a verified backup, runs
@@ -169,8 +186,8 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.1 (the
-Workspace Chat and Settings views 0.2.0) with synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
+All images are real captures of the Console. The product views show version 0.2.1 with
+synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
 
@@ -309,7 +326,7 @@ instructions. They are the project's
 
 | # | Guarantee | What it means | Where |
 | --- | --- | --- | --- |
-| 1 | Read-only source access | Pull connectors only read and search, and the application's own state uses a separate client. You supply the key: scope it to your log patterns with read access only (on Elasticsearch, the `read` and `view_index_metadata` index privileges), and never use `kibana_system`, an admin role or a superuser. The connection test does not reject an over-privileged key. | `backend/app/es/client.py`, `backend/app/connectors/elastic.py` |
+| 1 | Read-only source access | Pull connectors only read and search, and the application's own state uses a separate client. You supply the key: scope it to your log patterns with read access only (on Elasticsearch, the `read` and `view_index_metadata` index privileges), and never use `kibana_system`, an admin role or a superuser. Saving a new or changed connection refuses a key that Test connection's identity and privilege checks show is `elastic`, `kibana_system` or a superuser, or can write, delete or manage on a feed's pattern; a key whose access it may not check is saved with a warning. Each key is sent only to the address it was saved for. | `backend/app/es/client.py`, `backend/app/es/source_connection.py`, `backend/app/connectors/elastic.py` |
 | 2 | Append-only audit | Every agent and human action is recorded in an append-only audit log. | `backend/app/audit/` |
 | 3 | Deterministic decisions | `decide()` is a pure function of verdict, confidence, risk score and policy. | `backend/app/engine/case_manager.py` |
 | 4 | No skips, no duplicates | Durable polling cursors for pull sources, and cases idempotent by cluster signature. | `backend/app/engine/poller.py`, `signatures.py` |
