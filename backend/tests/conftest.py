@@ -187,6 +187,37 @@ def _steady_starter_budgets(request: pytest.FixtureRequest, monkeypatch: pytest.
 
 
 @pytest.fixture(autouse=True)
+def _fresh_source_read_limiter():
+    """Autouse: every test starts with full per-source read buckets (Round 20, LOGS SPEC 4.4).
+
+    The process read limiter (``engine.source_read_limiter.LIMITER``) is process-local, and the
+    suite runs in one process: without this, a test inherited the tokens earlier tests had spent
+    at the same source id (``s1``, the Demo sources) and each of its reads then waited for a
+    refill in real time (half a second a read at the default 120 a minute), which made the suite
+    slow and a test's timing depend on the tests before it. A restart clears the limiter the same
+    way (``SourceReadLimiter.reset``); tests of the limiter itself build their own or reset it."""
+    from app.engine import source_read_limiter
+
+    source_read_limiter.LIMITER.reset()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_enrichment_rate_buckets():
+    """Autouse: every test starts with full enrichment courtesy buckets.
+
+    Each keyless or keyed provider is throttled to its free-tier rate by one process-wide token
+    bucket (``enrichment/providers/_common._BUCKETS``, created on first use). Without this, a
+    test whose investigation enriches an address inherited the buckets earlier tests had spent
+    and waited up to two seconds a lookup in real time before the network guard refused the
+    call. A restart starts with no buckets the same way; the tests of the bucket build their own."""
+    from app.enrichment.providers import _common
+
+    _common._BUCKETS.clear()
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
 
