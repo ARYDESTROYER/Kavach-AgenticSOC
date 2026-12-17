@@ -358,6 +358,18 @@ Elasticsearch 8.19 CI lane, saved hunts, Sigma import, the lab run, and the 9 dr
   vocabulary, the phone layouts; a lead's AI note is shown only once its audit row is written;
   the Demo's Metrics tab agrees with its reports; Health reads the review paused while Demo Mode
   is on; Inbox preferences say In-app off for the review's category while it is off.
+- **Fix after the pull request review (finalize resume):** a `hunt_run` job that resumed after
+  finalize had saved the finished report used to compute it again with `_pending` gone (no
+  leads, the day's lead rows removed, the lead index and metrics counted twice), and one that
+  resumed after the day ended failed as `hunt_superseded`. `engine/hunt_run.py` now saves the
+  finished report once with a private `_final` key (the figures the later steps need and whether
+  the notice was sent), and a resumed job only finishes the steps left; the lead day, lead index
+  and metrics documents record `applied_runs` (the newest 16, `stores/hunts.py`) in the same
+  write, so each run applies once; the notice goes before the day ends; a stop met by the
+  resumed job ends it with the report's state. `report_payload` drops private keys. Tests:
+  `backend/tests/test_hunt_finalize_resume.py`. Left: a stop between the notice and its note
+  sends it once more, and the job store's recovery still records the interrupted `finalize`
+  item as failed.
 - **For the orchestrator's ruling (HUNT3-C3R-7):** slot 2's tie-break (the pair's window events,
   most first, after prevalence) goes beyond HUNT2-R9's words; it restores the `S - 6` pin and
   leaves canary recall unchanged (a reviewer's 50-seed rerun matched `MEASURE.md`). Accept it

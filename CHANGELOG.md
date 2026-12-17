@@ -1111,6 +1111,17 @@ History is reconstructed from `git log`.
   tab's Reviewed column and the Standup line name the review's zone, and the Settings Daily
   event review row shows "Reading the schedule" while it loads.
 
+- **A daily event review that resumes after a restart keeps its finished report** (Round 20,
+  a review of the pull request into Testing; a problem in this round's new code, fixed before
+  release). A backend that stopped after the review saved its finished report, and before the
+  day was ended, resumed into the final step again: the report lost its leads, the day's lead
+  rows were removed, and the lead index and the Metrics tab could count the run twice. A stop
+  just after the day ended failed the job as `hunt_superseded`. The finished report is now
+  saved once and never computed again; the lead rows, the lead index and the metrics month each
+  record the runs they hold, so a run counts once; a lead graded before the resume keeps its
+  grade; the notice is sent once (a stop in the moment between sending it and noting it sends
+  it again); and the job ends with the report's own state.
+
 - **Settings repair and the Help Center** (Round 20, the integration review). A malformed
   stored `caps.max_log_reads_per_investigation` or `caps.max_log_reads_per_minute_per_source`
   reads its default instead of resetting every setting, and a write answers 422 ("must be a
