@@ -616,7 +616,7 @@ that changes it answers `409 hunting_moved`.
 | `hunting.watchlist` | empty | at most 200 entries `{kind, value, note}` | Values swept every day: `ip` (an address or range), `user`, `host`, `domain`, `hash` or `url`; a note of at most 200 characters |
 | `hunting.spend.per_run_usd` | 0.50 | 0 to 5 | Lead triage spend per run |
 | `hunting.spend.daily_usd` | 1.00 | 0 to 20 | Lead triage spend per budget day |
-| `hunting.spend.budget_headroom` | 0.8 | 0.1 to 0.9 | No lead triage call once the day's AI spend would reach this share of the daily budget, or the 30-day spend this share of the monthly budget |
+| `hunting.spend.budget_headroom` | 0.8 | 0.10 to 0.90 | No lead triage call once the day's AI spend would reach this share of the daily budget, or the 30-day spend this share of the monthly budget |
 | `hunting.suppression_default_days` | 30 | 1 to 180 | Mark benign's default length |
 | `hunting.plan_revision` | 0 | 0 or more | Bumped by every save; a save sends the revision it read |
 | `notifications.triggers.on_daily_review` | `false` | `true`, `false` | Send each scheduled review's one-line notice and report link to every enabled notification channel (the switch **Daily event review finished** under **Settings → Integrations → Alerting & notifications**) |
