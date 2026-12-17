@@ -15433,3 +15433,68 @@
 - Tests: on the merged tree the knowledge corpus, console map, generated types (no drift), check_docs (98 pages), the hunt use cases check and the CI contract pass; `decide()`, `risk.py`, `signatures.py` and `case_manager.py` are unchanged against `92ace0fe`. Each track's verifier reran its targeted suites green and showed every fix's test failing without the fix. The full backend suite is running on the merged head.
 - Status: in progress.
 - Next: the two polish rulings, then REL part 2a (records, What's new, screenshots, AGENTS, HANDOFF, ROADMAP), the full gates and the pull request into Testing.
+
+### 2026-12-17 05:24Z, polish agent, Round 20 integration rulings INT-R11 and INT-R12
+- Context: two rulings from the Round 20 integration review. INT-R11 relaxes LOGS-D28 for alerts only: an answer filtered to alerts opens Logs on @role:"alerts". INT-R12: the Logs chart legend should not list a series with no records in range.
+- Did: record_kind left LOGS_UNEXPRESSIBLE_FILTERS and is judged by logs_kind_opts and LOGS_KIND_ROLES in agents/chat_tools/common.py. Answers from search_logs, log_stats and investigate_entity filtered to alerts carry logRole alerts. Event and undeclared filters keep Copy query. A fan-out source the kind filter answered without a read keeps the view. An alerts read of a push ring keeps Copy query, a rule-only one included, and so do the severity breakdown's level views, because the explorer reads a ring's role from the source's current role. The investigation reads list opens an alerts read only when its stored query is KQL and it has an entity, text or rule. VolumeChart leaves empty series out of its legend and keeps each series' colour by its place in the server's list. Help Center chat, investigation and logs search pages are updated, the knowledge corpus is regenerated, and the LOGS hand-off to REL records the ruling.
+- Tests: targeted backend suites, 2842 passed. New proofs show the explorer, given each link's query, returns exactly the records counted (entity, source role, rule, a fan-out past answered sources, the seeded Demo per source and over every source); @role:"events" returns more than an events answer counted; a ring shows an earlier record as an alert. Each new test fails without its fix. Vitest: chat blocks, logs, router and case detail suites pass. Lint, tsc, check:types, console map, knowledge, check_docs and ruff fatal are clean; the dash check is clean; the spine is unchanged. In the seeded Demo, the alert count and the alerts for an address each open Logs with the same count, and the Kind legend shows no Undeclared entry.
+- Status: done; two commits, not pushed.
+- Next: REL updates the known limitation on kind-filtered reads and adds the CHANGELOG lines. The four records test failures (router count, newest round, API path count) remain REL's.
+
+### 2026-12-17 06:06Z, polish leftover fixer, Round 20 INT-R11 follow-ups NP-1 to NP-4
+- Context: the verifier confirmed the INT-R11 (alerts answers open Logs on @role:"alerts") and INT-R12 (legend without empty series) fixes, found one hand-off sentence wrong, and raised four minor follow-ups.
+- Did: an alerts answer over several sources now passes over a source the kind filter answered without a read only when Logs shows nothing there: an exact zero, or feeds that declare no role. A source whose index list could not be listed drops the answer's Open in Logs, and the severity breakdown keeps only each answering source's own level view. The Logs page counts alerts ("132 alerts", Alerts over time) when its query keeps only alerts; the Kind split keeps records. The Help Center chat, investigation and logs search pages say when a read keeps Query, and that a saved alerts link resolves the feeds' roles when it is opened. The LOGS hand-off to REL corrects the answered-by-kind sentence and extends the known limitation. The knowledge corpus is regenerated.
+- Tests: targeted backend suites pass, 2844 tests. Knowledge tests pass. The docs tests show only the four records failures REL owes. Each new backend and Vitest test fails without its fix. The logs, chat blocks, router, reads and guard Vitest suites pass. Lint, tsc, check:types, console map, knowledge, check_docs and ruff fatal are clean; the dash check is clean; the spine is unchanged. In a seeded Demo, alert answers open Logs with equal counts and the alerts noun, the host and event log answers keep no link, and the Kind legend has no Undeclared entry.
+- Status: done; one commit, not pushed.
+- Next: REL folds the extended known limitation and the extra CHANGELOG line into the release records. The four records test failures remain REL's.
+
+### 2026-12-17 05:23Z, REL part 2a records agent, Round 20 release records (text half)
+- Context: REL part 2a, the text half. Write the Round 20 records so the 0.2.1 candidate's documents are complete and true before Testing and main.
+- Did:
+  - CHANGELOG `[Unreleased]`: the Round 20 entries, including INT-R11 and INT-R12 as shipped, and the Version 0.2.1 bullet.
+  - The 0.2.1 release page in its final structure, still a Testing candidate page.
+  - Known limitations: "Rolling back to 0.2.0", written from a live run of the rollback lane (both scenarios passed), and about twenty Round 20 entries, including the SEC-5 Demo plan preview.
+  - Upgrade notes, README capabilities and version note, DEPLOY rollback block, COMPATIBILITY lines, and the 0.2 line page.
+  - API reference: 355 paths.
+  - AGENTS: Round 20 is the newest work, the round bullet, module and router map (56 feature routers), the daily event review sentence in #10, the mapping extensions, three key-value namespaces, twenty-one CI lanes, the attribution sentence beside the retired word, and a Round 20 baseline placeholder.
+  - HANDOFF: the Round 20 entry, all 56 routers named, repo map and research index.
+  - ROADMAP section L: ticks with INV-04 in part, new backlog items, and the progress entry.
+  - Knowledge corpus regenerated (1,510 chunks).
+  - Corrected stale claims: README guarantee #1 on over-privileged keys, and the known limitations on data streams, module rules and the query language.
+- Tests: record and docs tests 905 passed; other record-reading tests 861 passed. check_docs (98 pages), check_version, CI contract, knowledge check and ruff fatal pass. No en or em dash added. `decide()`, `risk.py`, `signatures.py` and `case_manager.py` unchanged against 92ace0fe.
+- Status: done for the text half. The gates step fills the Round 20 baseline and the latest-run figures.
+- Next:
+  - Merge the polish track and regenerate the knowledge corpus.
+  - The notes and screenshot agents check the What's new wording.
+  - REL decides whether to plant the investigator log access block and the case evidence references in the rollback lane.
+  - Part 2b dates the 0.2.1 heading.
+
+### 2026-12-17 05:58Z, REL part 2a leftover fixer, Round 20 records corrected after verification
+- Context: The verifier of the REL part 2a text records found two wrong items, one missing limitation and fourteen smaller gaps. Fix each one, or show evidence that the verifier is wrong.
+- Did:
+  - AGENTS: the Round 20 bullet now gives the order the packages actually merged in, from the first-parent history. Section 4 names repair_hunting_sources on every save, HuntPromoted's assignee and assignee_kept, the hunts index's expired list with HuntStore.purge_expired, and TriageAudit's stamping. Item 10 says the daily event review is the one automatic job that stays off by default.
+  - HANDOFF: the same names, plus the Round 20 webui packages and lib files in the repo map. The research index lists Round 19 before Round 20.
+  - ROADMAP: the backlog line says the review and the hunt tools read Elasticsearch and push sources.
+  - Known limitations:
+    - "Demo cases investigated live cite events" is marked resolved in 0.2.1. In a seeded Demo, a reinvestigated case's Key finding shows an event chip.
+    - New entry: the Demo's hunt promptbook follow-up and report steps run the earlier hunt again.
+    - The alerts read exception now includes an AI investigation read recorded without a stored query.
+    - A title that called the measured token default an estimate is corrected.
+  - CHANGELOG: a read with a where condition keeps Copy query; the Logs page counts records under the Kind split; and who gets the review's Inbox notice by default.
+  - README: guarantee one names every reason a key is refused at save. The note that the Workspace Chat and Settings images are 0.2.0 captures is back until they are retaken.
+  - Knowledge corpus regenerated, 1,511 chunks.
+- Tests: Record and docs tests 1,188 passed. The chat golden set and knowledge tests 849 passed, and the Demo investigator tests 5 passed. check_docs (98 pages), check_version, the CI contract, the knowledge check and ruff's fatal set pass. No test changed and no dash was added. The decision spine is unchanged against the Round 19 merge.
+- Status: done.
+- Next:
+  - Merge the polish track and regenerate the knowledge corpus.
+  - The notes agent adds the Round 20 What's new update the 0.2.1 bullet describes.
+  - The screenshot agent retakes the Workspace Chat and Settings Models images, then drops the README's 0.2.0 note and updates the alt text.
+  - The gates step fills the Round 20 baseline.
+  - Part 2b dates the 0.2.1 heading.
+
+### 2026-12-17 06:50Z, orchestrator, Round 20 polish rulings and the release records (text) merged
+- Context: the two rulings after the integration fixes (alerts answers open their alerts in Logs; the chart legend leaves out empty series) and REL part 2a's text records, each written, checked by an adversarial verifier and corrected by a leftover fixer.
+- Did: merged `r20/polish` and `r20/rel-2a` into `claude/round20`; the knowledge manifest conflicted and the corpus is regenerated (1,515 chunks). The polish verifier found four problems (an unlisted source keeping an alerts link, the Logs status calling alerts events, two documentation gaps), all fixed; the records verifier found fourteen (among them the merge order, a stale Demo limitation, a missing limitation, the webui map and the README key refusals), all fixed except the two that wait on the screenshots and the What's new notes.
+- Tests: on the merged tree before this step, the full backend suite gave 17,458 passed, 32 skipped and 4 failed (the four record counts the records now fix) and the full Vitest strict run 11,877 passed, 22 skipped, 0 failed over 969 files. After the merge, every record, docs, version guard, knowledge, record kind and golden set test passes (1,535); check_docs (98 pages), check_version and the knowledge check pass.
+- Status: in progress.
+- Next: the screenshots and the What's new update, the full gates with the baseline figures, then the pull request into Testing.
