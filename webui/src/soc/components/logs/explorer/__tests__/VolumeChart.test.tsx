@@ -101,8 +101,44 @@ describe('VolumeChart', () => {
     expect(legend).toHaveTextContent('Undeclared6');
     expect(legend).toHaveTextContent('Alerts1');
     expect(screen.getByRole('radio', { name: 'Kind' })).toHaveAttribute('aria-checked', 'true');
-    fireEvent.click(screen.getByRole('button', { name: /Events over time/ }));
+    // Under the Kind split the title says records (review N2): "Events" is one of its kinds.
+    fireEvent.click(screen.getByRole('button', { name: /Records over time/ }));
     expect(await screen.findByText(/split by kind\./)).toBeInTheDocument();
+  });
+
+  it('counts records, never events, under the Kind split, where Events is one of the kinds (review N2)', async () => {
+    const undeclared: LogHistogramResult = {
+      ...RESULT,
+      series: [
+        { key: 'events', label: 'Events' },
+        { key: 'alerts', label: 'Alerts' },
+        { key: 'undeclared', label: 'Undeclared' },
+      ],
+      buckets: [0, 1].map((i) => ({ start_ms: i * 3_600_000, counts: { events: 0, alerts: 0, undeclared: 12 } })),
+      total: { count: 24, relation: 'eq' },
+      window: { from_ms: 0, to_ms: 2 * 3_600_000, from_iso: '', to_iso: '', now_ms: 0 },
+    };
+    show({ result: undeclared, split: 'role' });
+    expect(screen.queryByText(/Events over time/)).toBeNull();
+    const group = screen.getByRole('group', { name: 'Records over time' });
+    fireEvent.focus(group);
+    const tip = screen.getByRole('status');
+    expect(tip).toHaveTextContent(/: 12 records/);
+    expect(tip).toHaveTextContent('Undeclared: 12');
+    expect(tip).not.toHaveTextContent(/\d events/);
+    fireEvent.click(screen.getByRole('button', { name: /Records over time/ }));
+    expect(await screen.findByText(/Each bar counts the matching records/)).toBeInTheDocument();
+    render(
+      <VolumeChart result={{ ...undeclared, buckets: [{ start_ms: 0, counts: {} }] }} phase="ready" split="role" onSplit={vi.fn()} onZoom={vi.fn()} onRetry={vi.fn()} />,
+    );
+    expect(screen.getByText('No records in this range')).toBeInTheDocument();
+  });
+
+  it('keeps the Logs page noun, events, under the Level split', () => {
+    show();
+    const group = screen.getByRole('group', { name: 'Events over time' });
+    fireEvent.focus(group);
+    expect(screen.getByRole('status')).toHaveTextContent(/: 4 events/);
   });
 
   it('prints no scale over the skeleton of a first load, nor over an empty answer (R16)', () => {
