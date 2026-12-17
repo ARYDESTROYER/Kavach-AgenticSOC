@@ -43,6 +43,7 @@ from ..config import (
     SourceInstance,
     SuppressionRule,
     map_retired_runbook_writes,
+    whole_cap_value,
 )
 from ..connectors.registry import get_registry
 from ..constants import (
@@ -2183,9 +2184,24 @@ def _reject_out_of_range_caps(body: Any) -> None:
         if key not in caps:
             continue
         raw = caps[key]
-        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        if key in CAPS_MAXIMUMS:
+            # OPS-4: ``Preferences._clamp_caps`` repairs a malformed stored value of these
+            # caps to its default, so a malformed value in a body is refused here instead.
+            whole = whole_cap_value(raw)
+            if whole is None:
+                raise HTTPException(
+                    status_code=422,
+                    detail=(
+                        f"Invalid settings: caps.{key} must be a whole number from {floor} to "
+                        f"{CAPS_MAXIMUMS[key]} (received {raw!r})"
+                    ),
+                )
+            value: float = whole
+        elif isinstance(raw, bool) or not isinstance(raw, (int, float)):
             continue  # let normal field validation report a non-numeric value
-        if float(raw) < floor:
+        else:
+            value = float(raw)
+        if value < floor:
             raise HTTPException(
                 status_code=422,
                 detail=(
@@ -2194,7 +2210,7 @@ def _reject_out_of_range_caps(body: Any) -> None:
                 ),
             )
         ceiling = CAPS_MAXIMUMS.get(key)
-        if ceiling is not None and float(raw) > ceiling:
+        if ceiling is not None and value > ceiling:
             raise HTTPException(
                 status_code=422,
                 detail=(
