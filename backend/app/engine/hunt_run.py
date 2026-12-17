@@ -98,7 +98,13 @@ CASE_SCAN = 500
 HOUR_MS = 3_600_000
 RUNNING = "A daily event review is running. Wait for it to finish."
 EXHAUSTED = "You have used today's {n} manual runs."
-EXHAUSTED_ON = "You have used today's {n} manual runs. The scheduled run still runs at {time} ({zone})."
+#: The same refusal when the plan allows one manual run a day (DOC-6).
+EXHAUSTED_ONE = "You have used today's manual run."
+#: Manual runs a day set to 0: nobody has used anything, Run now is simply off (DOC-6).
+MANUAL_OFF = "Run now is off: Manual runs a day is set to 0."
+#: Added to a refusal while the schedule is on.
+SCHEDULED_STILL = "The scheduled run still runs at {time} ({zone})."
+EXHAUSTED_ON = EXHAUSTED + " " + SCHEDULED_STILL
 NO_SOURCES = "Choose at least one source that holds event logs."
 STORE_DOWN = "The daily event review's store cannot be read right now. Try again in a minute."
 
@@ -161,6 +167,21 @@ def _ms(text: str) -> int:
 # --------------------------------------------------------------------------- #
 # Run now (HUNT-D30)
 # --------------------------------------------------------------------------- #
+def exhausted_sentence(limit: int, fire: Any = None) -> str:
+    """The ``429 hunt_runs_exhausted`` sentence for a plan allowing ``limit`` manual runs a
+    day: no count when the limit is 0 (Run now is off) or 1, and the scheduled run's time
+    when the schedule is on (``fire``, a ``HuntNextFire``)."""
+    if limit <= 0:
+        head = MANUAL_OFF
+    elif limit == 1:
+        head = EXHAUSTED_ONE
+    else:
+        head = EXHAUSTED.format(n=limit)
+    if fire is None:
+        return head
+    return head + " " + SCHEDULED_STILL.format(time=fire.local[-5:], zone=fire.zone)
+
+
 async def start_manual(state: Any, *, actor: str, generation: str, context: Any, now: datetime) -> tuple[str, str]:
     """Run now: ``(run_id, job_id)``. Raises :class:`ManualRunRefused`."""
     from ..audit.write import audited_write
@@ -187,10 +208,7 @@ async def start_manual(state: Any, *, actor: str, generation: str, context: Any,
         if sched.manual_runs_today(doc, now) >= limit:
             fire = sched.next_fire(prefs, now=now, enabled_at=sched.parse_iso(doc.get("enabled_at")),
                                    recorded=sched.recorded_dates(doc)) if doc.get("state") == "on" else None
-            if fire is not None:
-                return ManualRunRefused(429, "hunt_runs_exhausted", EXHAUSTED_ON.format(
-                    n=limit, time=fire.local[-5:], zone=fire.zone))
-            return ManualRunRefused(429, "hunt_runs_exhausted", EXHAUSTED.format(n=limit))
+            return ManualRunRefused(429, "hunt_runs_exhausted", exhausted_sentence(limit, fire))
         return None
 
     async def precheck() -> None:

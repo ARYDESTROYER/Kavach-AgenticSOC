@@ -305,6 +305,39 @@ def test_run_now_takes_the_allowance_and_one_run_at_a_time(run) -> None:
     run(go())
 
 
+@pytest.mark.parametrize(("limit", "schedule_on", "message"), [
+    (0, False, "Run now is off: Manual runs a day is set to 0."),
+    (0, True, "Run now is off: Manual runs a day is set to 0. The scheduled run still runs at 06:00 (UTC)."),
+    (1, False, "You have used today's manual run."),
+    (1, True, "You have used today's manual run. The scheduled run still runs at 06:00 (UTC)."),
+    (2, False, "You have used today's 2 manual runs."),
+    (2, True, "You have used today's 2 manual runs. The scheduled run still runs at 06:00 (UTC)."),
+])
+def test_the_manual_runs_refusal_reads_right_for_every_limit(run, limit, schedule_on, message) -> None:
+    """DOC-6: at 0 nobody has used anything (Run now is off), at 1 there is no count, and
+    the scheduled run's time follows while the schedule is on."""
+    async def go() -> None:
+        state, _stack = await make_state(0, sources=NATIVE_AND_RING, plan={"max_manual_runs_per_day": limit})
+        now = day0() + timedelta(hours=7)
+        if schedule_on:
+            await enable(state, day0() + timedelta(minutes=30))
+        store = hunt_store_for(state.kv)
+
+        def used(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+            doc = sched.with_defaults(payload)
+            doc["manual_runs"] = {"day": now.date().isoformat(), "count": limit}
+            return doc
+
+        await store.mutate(SCHEDULE_KEY, used)
+        with pytest.raises(hr.ManualRunRefused) as refused:
+            await hr.start_manual(state, actor="", generation="", context=None, now=now)
+        assert (refused.value.status, refused.value.code) == (429, "hunt_runs_exhausted")
+        assert refused.value.message == message
+        assert (await _schedule(state))["active_run"] is None
+
+    run(go())
+
+
 def test_run_now_refunds_the_allowance_when_the_job_cannot_be_created(run, monkeypatch) -> None:
     async def go() -> None:
         state, _stack = await make_state(0, sources=NATIVE_AND_RING)
