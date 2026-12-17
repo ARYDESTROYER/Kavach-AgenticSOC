@@ -76,7 +76,7 @@
           "screenshot": {
             "light": "daily-event-review-light.webp",
             "dark": "daily-event-review-dark.webp",
-            "alt": "The report of the daily event review of Tuesday 15 Dec 2026 (UTC): Succeeded, 8 leads (7 new), 0 data problems, with when it ran, 10 of 60 reads, a cost of $0.00 and 12 days of history, the Elasticsearch (ECS logs) source it read, and the first lead, user sgupta with network 10.20.6.0/24, found by First-seen pairs with score 65, with Open in Logs, Promote, Investigate and Mark benign.",
+            "alt": "The daily event review of Monday 14 Dec 2026 (UTC): Succeeded, 10 leads (10 new), 0 data problems, 11 of 60 reads, a cost of $0.00, 11 days of history and the Elasticsearch (ECS logs) source it read. Its first lead, user j.okafor with score 100, found by the random review, is new today and still Open, with one event, Open in Logs, Promote, Investigate and Mark benign.",
             "caption": "A morning report and its first lead."
           }
         },
@@ -109,13 +109,13 @@
           "details": [
             "A count over more than one kind says **records**; it says alerts or events only when every record it counts is of that kind.",
             "An answer about alerts opens those alerts in Logs. An answer about event logs offers **Copy query** instead, because in Logs a link to event logs would also show records whose feed declares no role.",
-            "The Logs page has a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console."
+            "On the Logs page **Columns** adds a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console."
           ],
           "open": {"page": "chat"},
           "help": "analyst/chat/#alerts-event-logs-and-undeclared-records",
           "screenshot": {
             "light": "alerts-and-events-light.webp",
-            "alt": "Workspace Chat after Investigate all logs from 198.51.100.77, at its Matching records table: Rows shown offers All kinds 12, Alerts 9 and Events 3, and the Kind column marks each row Alert or Event with its glyph, beside the time, the source, how the address matched, the source and destination addresses and the port.",
+            "alt": "Workspace Chat, with the navigation and the chat history folded to icons, after Investigate all logs from 198.51.100.77, at its Matching records table: Rows shown offers All kinds 12, Alerts 9 and Events 3, and the Kind column marks each row Alert or Event with its glyph, beside the time, the source, how the address matched, the addresses, port, user, host, rule, action and message.",
             "caption": "Matching records told apart by kind."
           }
         },
@@ -181,7 +181,7 @@
           "screenshot": {
             "light": "event-activity-light.webp",
             "dark": "event-activity-dark.webp",
-            "alt": "Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 78 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).",
+            "alt": "Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 83 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).",
             "caption": "An Event activity case and why it waits."
           }
         },

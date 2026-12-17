@@ -60,8 +60,8 @@ A rebuilt chat page, the investigator's reads, a daily review and a Health page.
     - Grade a lead **Useful**, **Benign** or **Not enough information**. Lead precision is measured from a random sample of graded leads, from 30 of them.
 
 <figure markdown="span">
-[![The report of the daily event review of Tuesday 15 Dec 2026 (UTC): Succeeded, 8 leads (7 new), 0 data problems, with when it ran, 10 of 60 reads, a cost of $0.00 and 12 days of history, the Elasticsearch (ECS logs) source it read, and the first lead, user sgupta with network 10.20.6.0/24, found by First-seen pairs with score 65, with Open in Logs, Promote, Investigate and Mark benign.](../assets/releases/0.2.1/daily-event-review-light.webp#only-light) ](../assets/releases/0.2.1/daily-event-review-light.webp)
-[![The report of the daily event review of Tuesday 15 Dec 2026 (UTC): Succeeded, 8 leads (7 new), 0 data problems, with when it ran, 10 of 60 reads, a cost of $0.00 and 12 days of history, the Elasticsearch (ECS logs) source it read, and the first lead, user sgupta with network 10.20.6.0/24, found by First-seen pairs with score 65, with Open in Logs, Promote, Investigate and Mark benign.](../assets/releases/0.2.1/daily-event-review-dark.webp#only-dark) ](../assets/releases/0.2.1/daily-event-review-dark.webp)
+[![The daily event review of Monday 14 Dec 2026 (UTC): Succeeded, 10 leads (10 new), 0 data problems, 11 of 60 reads, a cost of $0.00, 11 days of history and the Elasticsearch (ECS logs) source it read. Its first lead, user j.okafor with score 100, found by the random review, is new today and still Open, with one event, Open in Logs, Promote, Investigate and Mark benign.](../assets/releases/0.2.1/daily-event-review-light.webp#only-light) ](../assets/releases/0.2.1/daily-event-review-light.webp)
+[![The daily event review of Monday 14 Dec 2026 (UTC): Succeeded, 10 leads (10 new), 0 data problems, 11 of 60 reads, a cost of $0.00, 11 days of history and the Elasticsearch (ECS logs) source it read. Its first lead, user j.okafor with score 100, found by the random review, is new today and still Open, with one event, Open in Logs, Promote, Investigate and Mark benign.](../assets/releases/0.2.1/daily-event-review-dark.webp#only-dark) ](../assets/releases/0.2.1/daily-event-review-dark.webp)
 <figcaption>A morning report and its first lead.</figcaption>
 </figure>
 
@@ -78,10 +78,10 @@ A rebuilt chat page, the investigator's reads, a daily review and a Health page.
 - **Chat and investigations tell alerts from event logs** (Improved, Chat). Every row and count says whether it came from an alert, an event log or a feed with no declared role, and chat can filter by it. [Read more](../analyst/chat.md#alerts-event-logs-and-undeclared-records).
     - A count over more than one kind says **records**; it says alerts or events only when every record it counts is of that kind.
     - An answer about alerts opens those alerts in Logs. An answer about event logs offers **Copy query** instead, because in Logs a link to event logs would also show records whose feed declares no role.
-    - The Logs page has a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console.
+    - On the Logs page **Columns** adds a **Kind** column, and the event sheet is titled by the kind, with one glyph for each kind across the Console.
 
 <figure markdown="span">
-[![Workspace Chat after Investigate all logs from 198.51.100.77, at its Matching records table: Rows shown offers All kinds 12, Alerts 9 and Events 3, and the Kind column marks each row Alert or Event with its glyph, beside the time, the source, how the address matched, the source and destination addresses and the port.](../assets/releases/0.2.1/alerts-and-events-light.webp) ](../assets/releases/0.2.1/alerts-and-events-light.webp)
+[![Workspace Chat, with the navigation and the chat history folded to icons, after Investigate all logs from 198.51.100.77, at its Matching records table: Rows shown offers All kinds 12, Alerts 9 and Events 3, and the Kind column marks each row Alert or Event with its glyph, beside the time, the source, how the address matched, the addresses, port, user, host, rule, action and message.](../assets/releases/0.2.1/alerts-and-events-light.webp) ](../assets/releases/0.2.1/alerts-and-events-light.webp)
 <figcaption>Matching records told apart by kind.</figcaption>
 </figure>
 
@@ -113,8 +113,8 @@ Event logs, a Logs explorer, a page for each source and trial telemetry.
     - Event activity is left out of Active, the SLA and aging figures and the attention queue. **Metrics** gains an **Event routing** panel, and the Overview's noise flow counts **Records ingested**.
 
 <figure markdown="span">
-[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 78 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-light.webp#only-light) ](../assets/releases/0.2.1/event-activity-light.webp)
-[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 78 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-dark.webp#only-dark) ](../assets/releases/0.2.1/event-activity-dark.webp)
+[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 83 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-light.webp#only-light) ](../assets/releases/0.2.1/event-activity-light.webp)
+[![Case Manager on the Event activity scope with three event clusters and the web server's cluster open: Not sent to the AI, No SLA: event activity, and 83 events in its detection window. Its case facts are open with Why this case is waiting: no signal fired at the time, the six signals with today's settings, and event investigations can start until today's AI spend reaches $6.00 (60% of $10.00).](../assets/releases/0.2.1/event-activity-dark.webp#only-dark) ](../assets/releases/0.2.1/event-activity-dark.webp)
 <figcaption>An Event activity case and why it waits.</figcaption>
 </figure>
 
