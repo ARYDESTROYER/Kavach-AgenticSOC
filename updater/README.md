@@ -32,11 +32,12 @@ v0.1.1 bootstrap failed closed before application mutation because matching abse
 legacy state-schema labels were normalized asymmetrically. It is cryptographically
 valid but bootstrap-blocked and is not a supported installation source. Version
 0.2.0 is the first release of the 0.2 line (it folds in the never-tagged 0.1.13 correction
-and is signed as `ARYDESTROYER/Kavach-AgenticSOC`, the renamed repository) and
-becomes installable only after
-its own complete signed/public publication and canonical acceptance succeed. Version
-0.2.1 is the current Testing candidate and changes no updater protocol or signed-plan
-schema.
+and is signed as `ARYDESTROYER/Kavach-AgenticSOC`, the renamed repository); its tag and
+signed release were published on 2026-12-02, and it becomes installable only after
+its canonical acceptance succeeds. Version 0.2.1 is the current release and changes no
+updater protocol or signed-plan schema; only `UPDATER_VERSION` moves to 0.2.1, so the
+Console update from a bootstrapped 0.2.0 replaces the installed supervisor. It too becomes
+installable only after its own canonical acceptance succeeds.
 
 The supervisor verifies the Sigstore bundle and each image signature against the
 configured repository's Stable-tag release workflow, pulls all images before any

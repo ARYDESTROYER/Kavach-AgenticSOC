@@ -6,7 +6,7 @@
 cost-metered cases a person can review.**<br>
 The model recommends a verdict. Deterministic code makes the close or escalate decision.
 
-[![CI](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml/badge.svg?branch=Testing)](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml?query=branch%3ATesting)
+[![CI](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml?query=branch%3Amain)
 [![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-2f81f7)](docs/releases/0.2.1.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2f81f7)](LICENSE)
 [![Docs: Help Center](https://img.shields.io/badge/docs-Help%20Center-0a7ea4)](docs/index.md)
@@ -644,12 +644,15 @@ check and how to run it locally.
 | **Testing** | `Testing` | Integrated candidates for acceptance testing. May contain changes that have not passed release acceptance. |
 | **Stable** | `main`, plus an immutable annotated `vX.Y.Z` tag | Accepted releases with signed, digest-pinned images and versioned documentation. |
 
-- The current source version is **0.2.1** (documentation line 0.2), a Testing candidate.
-  The Console header always shows the running version and channel, for example
-  `v0.2.1 · Testing`.
+- The current release is **0.2.1** (documentation line 0.2), the first patch of the 0.2
+  line: Stable from the exact accepted `main` commit that carries the annotated tag `v0.2.1`.
+  `v0.2.0` was tagged and published on 2026-12-02. The Console header always shows the
+  running version and channel, for example `v0.2.1 · Stable` on a build of the tag and
+  `v0.2.1 · Testing` on any other build.
 - A tag is installable only when its signed GitHub Release, public digest-pinned images and
-  canonical runtime acceptance all exist. Until 0.2.0 passes that gate, `v0.1.1` remains
-  the last Stable tag verified as installable.
+  canonical runtime acceptance all exist. The canonical acceptance of 0.2.0 and of 0.2.1 (the
+  v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to it) is still open, so
+  `v0.1.1` remains the last Stable tag verified as installable.
 - The repository is `ARYDESTROYER/Kavach-AgenticSOC`, and releases from 0.2.0 on are signed
   under that name. Before you bootstrap supervised updates, set
   `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env`.
@@ -659,7 +662,7 @@ check and how to run it locally.
 Known limits of 0.2: one backend replica; HTTP push has no durable receipt inbox, so senders
 must retry; secrets entered in the Console are held in memory; several queue connectors
 still need transport-level validation. See [Release channels](docs/releases/channels.md),
-the [0.2.0 release notes](docs/releases/0.2.0.md), the [0.2.1 candidate](docs/releases/0.2.1.md), [Known limitations](docs/releases/known-limitations.md)
+the [0.2.1 release record](docs/releases/0.2.1.md), the [0.2.0 release notes](docs/releases/0.2.0.md), [Known limitations](docs/releases/known-limitations.md)
 and [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap

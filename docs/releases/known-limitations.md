@@ -57,8 +57,9 @@ a fork is kept.
 
 The updater protocol, release plan, signature verification, rollback state machine,
 and reference Compose contracts have offline coverage. That does not prove the exact
-published `v0.2.0` images and signed assets work through a real PostgreSQL Compose
-upgrade, interruption, cancellation, automatic rollback, and post-success rollback.
+published `v0.2.1` images and signed assets work through a real PostgreSQL Compose
+upgrade, interruption, cancellation, automatic rollback, and post-success rollback, nor that
+a supervisor installed by 0.2.0 replaces itself correctly on the Console update to 0.2.1.
 
 **Required control:** after the exact accepted `main` commit passes remote CI, publish
 the immutable tag artifacts, then run the documented isolated signed-update acceptance
@@ -165,10 +166,10 @@ new case. Add tests for retries of one incident, distinct rules on the same enti
 NAT/shared IPs, distant/reopened activity, legacy migration, and cross-source
 related-but-not-merged cases.
 
-## Version 0.2.1 (Testing candidate)
+## Version 0.2.1
 
-These entries describe what 0.2.1 changes, listed in the `[Unreleased]` section of the
-changelog until the release is cut.
+These entries describe what 0.2.1 changes, listed in the `[0.2.1]` section of the
+changelog.
 
 ### Rolling back to 0.2.0 after the runbook limits grew
 
@@ -1303,9 +1304,10 @@ activation but did not publish the host supervisor or signed upgrade plan. Versi
 0.2.0 carries the version-1 supervisor protocol and canonical base-Compose contract
 without broadening its supported topology. It still cannot retroactively install a
 privileged host component. A supported canonical v0.1.1 installation requires one manual
-`scripts/bootstrap-updater.sh` step from the clean, exact annotated `v0.2.0` tag whose
+`scripts/bootstrap-updater.sh` step from the clean, exact annotated `v0.2.1` tag whose
 commit remains contained in `origin/main`; that step delegates the full
-v0.1.1 to v0.2.0 transition to the signed plan. That tag is not an installation source
+v0.1.1 to v0.2.1 transition to the signed plan. A deployment bootstrapped on 0.2.0 needs no
+second bootstrap and updates from the Console. That tag is not an installation source
 until the complete signed publication and canonical runtime acceptance evidence exists.
 Testing/source-built 0.1.3 and the
 non-installable v0.1.4/v0.1.5 attempts, plus the published-but-bootstrap-blocked

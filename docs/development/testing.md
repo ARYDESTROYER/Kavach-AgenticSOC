@@ -24,9 +24,9 @@ blocks under `npm run test:strict`. Counts rise as coverage is added; the comman
 and zero-failure result are the contract, not a frozen target.
 
 The remote uses `Testing` for integration and `main` for accepted Stable
-source. Version 0.2.1 is a candidate on `Testing` and is Stable only when the
-resulting verified `main` commit has the immutable `v0.2.1` tag and matching
-artifacts. Branch protection, required checks,
+source. Version 0.2.1 is the current release, promoted from `Testing`, and is Stable
+only when the resulting verified `main` commit has the immutable `v0.2.1` tag and
+matching artifacts. Branch protection, required checks,
 Pages source selection, and `github-pages` environment policy are repository settings;
 verify them independently before treating a merge or deployment as accepted.
 
@@ -197,19 +197,22 @@ dump remains available for an explicit break-glass recovery rehearsal, but is ne
 consumed automatically. Any plan with a migration strategy other than `none` must fail
 preflight.
 
-Verify the one-time pre-supervisor/source-built to v0.2.0 bootstrap separately from
+Verify the one-time pre-supervisor/source-built to v0.2.1 bootstrap separately from
 later Console updates:
 it must refuse a dirty checkout, a lightweight/mismatched tag, a tag whose commit is
 not contained in `origin/main`, missing durable secrets, an unsupported running
 topology, an active job, and unreadable/invalid existing supervisor state. Prove it
 reuses a protocol-compatible idle supervisor only when its reported updater version
-also exactly matches 0.2.0, and replaces an inspectable idle older supervisor while
+also exactly matches 0.2.1, and replaces an inspectable idle older supervisor while
 preserving/restoring the active digest override. Repeat the replacement test
 without an active override and prove bootstrap captures the exact immutable prior
 updater image ID, restores it after an injected replacement failure, and removes the
 temporary recovery override only after confirmed success. Its happy path installs only
-the initial supervisor transport before delegating the full v0.2.0 transition to the
-signed state machine. Afterward, prove
+the initial supervisor transport before delegating the full v0.2.1 transition to the
+signed state machine. Separately, on a deployment bootstrapped on 0.2.0, prove the
+Console's **Update v0.2.1** reaches 0.2.1 through the same signed state machine,
+including the installed supervisor's self-replacement (its updater version moves from
+0.2.0 to 0.2.1), and that **Roll back** afterwards returns the images to 0.2.0. Afterward, prove
 `scripts/agentic-soc-compose.sh` layers the active digest override and document raw
 Compose lifecycle commands as unsupported. Verify a known dirty Runbook or Settings
 draft blocks confirmation, cancel restores focus, and the browser never receives a

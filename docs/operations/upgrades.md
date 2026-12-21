@@ -12,16 +12,18 @@ feature branches → Testing → main (Stable)
 ```
 
 `Testing` is the integration and acceptance branch. `main` is the supported Stable
-branch. The current source candidate is represented as `0.2.1` in packages/images
-and becomes Stable only if the immutable `v0.2.1` tag and its complete signed/public
-artifact set pass every publication and canonical runtime acceptance gate; its
-documentation line is `0.2`.
+branch. The current release is represented as `0.2.1` in packages/images and is
+Stable only from the exact accepted `main` commit with the immutable `v0.2.1` tag; it is
+installable once its complete signed/public artifact set passes every publication and
+canonical runtime acceptance gate. Its documentation line is `0.2`.
 
 !!! note "Canonical topology and administrative controls"
 
-    The remote uses `Testing` for integration and `main` for accepted Stable source. Version 0.2.0 is Stable only when the exact verified `main`
-    commit has the immutable `v0.2.0` tag, matching signed/public artifacts, and
-    completed canonical runtime acceptance.
+    The remote uses `Testing` for integration and `main` for accepted Stable source. Version 0.2.1 is Stable only when the exact verified `main`
+    commit has the immutable `v0.2.1` tag, matching signed/public artifacts, and
+    completed canonical runtime acceptance. The `v0.2.0` tag and its signed release were
+    published on 2026-12-02; its canonical runtime acceptance is still open, so the last
+    Stable release verified as installable remains v0.1.1.
     Pull-request protections,
     required checks, and release-environment policy are repository settings rather
     than source-code guarantees. Administrators must verify them independently;
@@ -87,7 +89,7 @@ Before promoting `Testing` to `main`:
 - ensure every package, image, OpenAPI document, and documentation page uses the same
   release identity.
 
-Promote through a reviewed pull request. Tag the accepted `main` commit `v0.2.0` and
+Promote through a reviewed pull request. Tag the accepted `main` commit `v0.2.1` and
 publish artifacts identified by digest. Do not move a release tag.
 
 ### Version and promotion checklist
@@ -113,13 +115,13 @@ publish artifacts identified by digest. Do not move a release tag.
    publish by digest, and let the docs workflow move `stable`/`latest`.
 
 `TLSOC_VERSION` and `TLSOC_RELEASE_CHANNEL` answer different questions. Promoting
-`0.2.0` from Testing to Stable changes provenance, not its SemVer.
+`0.2.1` from Testing to Stable changes provenance, not its SemVer.
 
 ## Supported one-click upgrades
 
-Agentic SOC 0.2.0 includes the updater foundation for the reference deployment and
-becomes installable only after the candidate completes the immutable Stable
-publication and canonical runtime acceptance gates.
+Agentic SOC 0.2 includes the updater foundation for the reference deployment (since
+0.2.0; 0.2.1 moves only the updater's own version), and a release becomes installable only
+after it completes the immutable Stable publication and canonical runtime acceptance gates.
 After one explicit bootstrap, a built-in `super_admin` can authorize a compatible
 Stable release from the Console and the updater performs the host-side work. The
 ordinary backend and browser never receive Docker access, registry credentials,
@@ -166,7 +168,7 @@ that file is a manual upgrade even when every image and signature is otherwise v
 
 An installation made before the updater exists cannot grant itself host update
 authority. The supported transition from the final pre-supervisor Stable release,
-v0.1.1, to v0.2.0 therefore requires one host-authorized bootstrap. On the host:
+v0.1.1, to v0.2.1 therefore requires one host-authorized bootstrap. On the host:
 
 1. keep the existing reference PostgreSQL Compose deployment running;
 2. configure durable `.env` values for `TLSOC_PG_PASSWORD`,
@@ -178,7 +180,7 @@ v0.1.1, to v0.2.0 therefore requires one host-authorized bootstrap. On the host:
    and the new name in the wrong letter case, prints the line to add, and never
    edits `.env`;
 3. after the complete publication and acceptance evidence verifies, check out the
-   clean, exact annotated `v0.2.0` tag whose commit is contained in
+   clean, exact annotated `v0.2.1` tag whose commit is contained in
    `origin/main`; and
 4. run `./scripts/bootstrap-updater.sh` from that checkout.
 
@@ -200,7 +202,7 @@ it is deleted only after bootstrap observes that exact job terminal. An unreadab
 invalid supervisor or any active job fails closed for operator recovery; bootstrap
 never force-replaces work in progress.
 It builds only the initial supervisor transport from the verified checkout, then
-asks that supervisor to fetch, verify, preflight, and apply the signed v0.2.0 plan.
+asks that supervisor to fetch, verify, preflight, and apply the signed v0.2.1 plan.
 The full transition therefore uses the same digest-pinned pull, quiesce, verified
 backup, identity/health checks, durable receipt, and automatic rollback state machine
 as later Console-initiated updates. It is not an unverified local rebuild of the
@@ -213,11 +215,11 @@ application pair.
     through `v0.1.8` records and the failed-publication `v0.1.9` through `v0.1.11` records cannot be
     relabelled Stable. If an earlier attempt left
     an inspectable idle older supervisor while the application
-    remained on v0.1.1, the v0.2.0 bootstrap preserves durable state and replaces
+    remained on v0.1.1, the v0.2.1 bootstrap preserves durable state and replaces
     that version-mismatched supervisor before signed-plan verification. Reconcile
-    other states only through the documented 0.2.0 path appropriate to their actual
+    other states only through the documented 0.2.1 path appropriate to their actual
     installed release. Bootstrap also requires a strictly newer target, so an
-    already-running 0.2.0 deployment cannot bootstrap itself from the 0.2.0 plan.
+    already-running 0.2.1 deployment cannot bootstrap itself from the 0.2.1 plan.
 
 ### The repository was renamed
 
@@ -240,7 +242,9 @@ signature check, which compares it exactly, letter case included.
   repository, a fork included, is kept.
 
 Once a supported 0.2.0 deployment has the supervisor, later compatible Stable
-releases can be applied from the Console. A missing supervisor or a safely inspectable,
+releases can be applied from the Console: a bootstrapped 0.2.0 reaches 0.2.1 through
+**Update v0.2.1**, which also replaces its installed supervisor (the updater's version
+moves from 0.2.0 to 0.2.1), with no second bootstrap. A missing supervisor or a safely inspectable,
 idle older protocol or version is remediated by the host-authorized bootstrap; active, unreadable,
 or invalid supervisor state remains an explicit manual blocker. The product never
 labels any of those states one-click ready before reconciliation succeeds.
@@ -491,7 +495,7 @@ that correctly reports **Manual upgrade required**:
 
 ## Changes that need attention when upgrading to this build
 
-This build (the `0.2.1` source candidate, which also carries every change of 0.2.0 and of
+This build (version `0.2.1`, which also carries every change of 0.2.0 and of
 the never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table
 and no migration step you run by hand. On PostgreSQL its first start widens one column in
 place (see [The audit id column](#the-audit-id-column)). It changes

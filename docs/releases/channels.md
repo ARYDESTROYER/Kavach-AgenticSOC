@@ -67,14 +67,17 @@ healthy backend build before the new document activates.
 
 ## Version 0.2
 
-The current release line is documentation version **0.2**. The current source version
-is product version **0.2.1**, a Testing candidate for the first 0.2 patch. The work built
-on `Testing` after 0.1.12 was a new capability set, so under the rules in "Semantic
-versioning before 1.0" below it shipped as the MINOR release 0.2.0 with its own
-documentation line. The never-tagged 0.1.13 candidate is folded into 0.2.0. Version 0.2.0 is Stable only when its exact accepted `main` commit
-is immutably tagged `v0.2.0` and its complete signed and public artifact set, updater
-runtime and canonical deployment acceptance verify. Until then, the last verified
-installable Stable release is v0.1.1.
+The current release line is documentation version **0.2**. The current release is
+product version **0.2.1**, the first 0.2 patch: it is Stable from the exact accepted `main`
+commit that carries the annotated tag `v0.2.1`. The work built on `Testing` after
+0.1.12 was a new capability set, so under the rules in "Semantic versioning before 1.0"
+below it shipped as the MINOR release 0.2.0 with its own documentation line. The
+never-tagged 0.1.13 candidate is folded into 0.2.0. The `v0.2.0` tag and its signed release
+were published on 2026-12-02. A release is installable only when its complete signed and
+public artifact set, updater runtime and canonical deployment acceptance verify; for 0.2.1
+that acceptance is the v0.1.1 bootstrap, the Console update from a bootstrapped 0.2.0 and
+the rollback to 0.2.0. Until the canonical acceptance of 0.2.0 and 0.2.1 passes, the last
+verified installable Stable release is v0.1.1.
 
 | Surface | Canonical value |
 | --- | --- |
@@ -319,7 +322,7 @@ is not a Console acceptance receipt.
 
 ## Build and badge provenance
 
-SemVer and channel are independent. The 0.2.1 Testing candidate and its accepted
+SemVer and channel are independent. A Testing build of 0.2.1 and its accepted
 Stable build can both report version `0.2.1`; the channel says where that build sits in
 the acceptance lifecycle. Stamp the mutable provenance fields explicitly; keep or
 override the Dockerfile's canonical source URL as appropriate:

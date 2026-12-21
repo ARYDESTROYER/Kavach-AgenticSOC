@@ -12,9 +12,9 @@ real source with persistent application state.
 !!! info "Choose the matching channel"
 
     `Testing` contains integrated candidates. Under the release contract, `main`
-    holds only accepted Stable source and immutable `v0.2.0` identifies the first 0.2
-    release.
-    The remote has both canonical branches. Use `v0.2.0` only when its signed GitHub
+    holds only accepted Stable source and immutable `v0.2.1` identifies the first 0.2
+    patch release, after `v0.2.0`.
+    The remote has both canonical branches. Use `v0.2.1` only when its signed GitHub
     Release and public digest-pinned images verify and canonical PostgreSQL Compose
     runtime acceptance completes, and use `Testing` only for an unreleased preview.
     Repository administrators must verify branch protections and required checks
@@ -53,15 +53,15 @@ real source with persistent application state.
     cd Kavach-AgenticSOC
     ```
 
-=== "Stable 0.2.0 (after acceptance)"
+=== "Stable 0.2.1 (after acceptance)"
 
     ```bash
     git clone https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git
     cd Kavach-AgenticSOC
-    git checkout v0.2.0
+    git checkout v0.2.1
     ```
 
-    The `v0.2.0` tag is absent before publication and immutable afterward; do not
+    The `v0.2.1` tag is absent before publication and immutable afterward; do not
     create, move, or replace it locally. Users pulling `main` receive the current
     accepted Stable source, while candidate work remains isolated on `Testing`. A branch
     name alone is not acceptance evidence, so repository administrators must verify
