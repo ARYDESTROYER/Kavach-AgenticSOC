@@ -44,6 +44,7 @@ import {
   type PromptbookRun,
   type PromptbookStatus,
 } from './promptbook-store';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 /** The longest value one placeholder takes. */
 export const PARAM_VALUE_CHARS = 400;
@@ -164,6 +165,7 @@ export function PromptParamsCard({ plan, canRun, blockedReason = null, onSubmit,
                     aria-invalid={invalid || undefined}
                     aria-describedby={invalid ? `${id}-err` : undefined}
                     onChange={(event) => setValues((prev) => ({ ...prev, [key]: event.target.value }))}
+                    className={CHAT_FIELD_TEXT}
                   />
                   {invalid ? (
                     <p id={`${id}-err`} className="text-2xs text-critical-text">

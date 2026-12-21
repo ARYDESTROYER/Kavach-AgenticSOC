@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/lib/api-runbooks', () => ({
   listRunbookLibrary: mocks.listRunbookLibrary,
+  // Round 19: the Trials panel reads its own list (never settles here unless a test says so).
+  getRunbookTrials: () => new Promise(() => undefined),
   getRunbookMetrics: mocks.getRunbookMetrics,
   importRunbook: vi.fn(),
   exportRunbookMarkdown: vi.fn(),
@@ -57,6 +59,21 @@ function renderPage() {
   );
 }
 
+/**
+ * Round 19: the library draws the lazy Trials panel; wait for its chunk before leaving the
+ * library, so the chunk never finishes loading outside the test's act scope.
+ */
+async function trialsPanelLoaded() {
+  await waitFor(() => expect(document.querySelector('[data-trials-panel]')).toBeTruthy());
+}
+
+/** The library's link to a runbook, once the page around it has settled. */
+async function libraryLink(name: string) {
+  const link = await screen.findByRole('link', { name });
+  await trialsPanelLoaded();
+  return link;
+}
+
 async function goTo(hash: string) {
   await act(async () => {
     window.location.hash = hash;
@@ -77,7 +94,7 @@ afterEach(() => {
 describe('Runbooks focus on a view switch (B77)', () => {
   it('asks the editor to land on its heading after an open from the library', async () => {
     renderPage();
-    const link = await screen.findByRole('link', { name: 'Phishing triage' });
+    const link = await libraryLink('Phishing triage');
     link.focus();
     fireEvent.click(link);
     expect(await screen.findByTestId('editor-stub')).toHaveAttribute('data-land', 'true');
@@ -91,7 +108,7 @@ describe('Runbooks focus on a view switch (B77)', () => {
 
   it('lands on the row of the runbook just left when going back to the library', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('link', { name: 'Phishing triage' }));
+    fireEvent.click(await libraryLink('Phishing triage'));
     await screen.findByTestId('editor-stub');
     // Back (or "All runbooks"): the editor and the control used go away.
     await goTo('#/runbooks');
@@ -114,7 +131,7 @@ describe('Runbooks focus on a view switch (B77)', () => {
     })) as unknown as typeof window.matchMedia;
     try {
       renderPage();
-      const link = await screen.findByRole('link', { name: 'Phishing triage' });
+      const link = await libraryLink('Phishing triage');
       expect(link).not.toHaveAttribute('data-runbook-link');
       fireEvent.click(link);
       await screen.findByTestId('editor-stub');
@@ -149,7 +166,7 @@ describe('Runbooks focus on a view switch (B77)', () => {
 
   it('leaves focus alone when it is still on a control', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('link', { name: 'Phishing triage' }));
+    fireEvent.click(await libraryLink('Phishing triage'));
     await screen.findByTestId('editor-stub');
     const outside = document.createElement('button');
     document.body.appendChild(outside);

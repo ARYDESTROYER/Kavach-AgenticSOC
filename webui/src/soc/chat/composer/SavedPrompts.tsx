@@ -42,6 +42,8 @@ import {
   promptbookProblem,
   promptbookSteps,
 } from './prompt-library';
+import { cn } from '@/lib/cn';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export type SavedPromptsState = 'idle' | 'loading' | 'ready' | 'error';
 
@@ -354,6 +356,7 @@ export function SavePromptDialog({ open, onOpenChange, initialText, initial = nu
                 maxLength={SAVED_PROMPT_LIMITS.title_chars}
                 onChange={(event) => setTitle(event.target.value)}
                 placeholder="Taken from the first line when empty"
+                className={CHAT_FIELD_TEXT}
               />
             </div>
             <div className="grid gap-1.5">
@@ -382,7 +385,7 @@ export function SavePromptDialog({ open, onOpenChange, initialText, initial = nu
               onChange={(event) => setText(event.target.value)}
               aria-describedby={bookProblem ? `${textHelpId} ${problemId}` : textHelpId}
               aria-invalid={bookProblem ? true : undefined}
-              className="min-h-28"
+              className={cn('min-h-28', CHAT_FIELD_TEXT)}
             />
             <div className="flex items-start justify-between gap-3 text-2xs text-muted-foreground">
               <p id={textHelpId} className="min-w-0">

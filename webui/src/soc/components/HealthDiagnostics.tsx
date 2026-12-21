@@ -45,6 +45,7 @@ import { Panel } from '@/design-system/panel';
 
 import { Badge } from '@/ui/badge';
 
+import { DelayedLoadingState } from './DelayedLoadingState';
 import { RuleLink, RuleSheetHost } from './RuleLink';
 import {
   autoCloseStatusView,
@@ -334,7 +335,7 @@ export function healthWindowCaption(hours: number): string {
  * surface (or an older proxy) simply yields no panel rather than throwing.
  */
 export function HealthDiagnostics({ windowHours = 24, refreshKey = 0, className }: HealthDiagnosticsProps) {
-  const { health, autoClose, reload } = useHealthDiagnosticsData(windowHours);
+  const { health, autoClose, busy, reads, reload } = useHealthDiagnosticsData(windowHours);
 
   // The page's refresh: read again when the key moves, never on the first render (the
   // hook already reads on mount and on a window change).
@@ -349,9 +350,23 @@ export function HealthDiagnostics({ windowHours = 24, refreshKey = 0, className 
   // fall back to the identical block embedded in the roll-up.
   const ac = autoClose ?? health?.auto_close ?? null;
 
-  // Nothing readable → render nothing at all. A blank panel would itself be a
-  // misleading "all clear".
-  if (!health && !ac) return null;
+  // While the first reads are out, the panel keeps its settled place (Round 19 UIX: the
+  // page below never jumps when the signals land), with a loader that stays invisible for
+  // a fast read. Once settled, nothing readable renders nothing at all: a blank panel
+  // would itself be a misleading "all clear".
+  if (!health && !ac) {
+    if (!(reads && busy)) return null;
+    return (
+      <Panel
+        title="Agent health"
+        caption={healthWindowCaption(windowHours)}
+        data-testid="health-diagnostics-loading"
+        className={className}
+      >
+        <DelayedLoadingState label="Loading agent health" layout="inline" className="min-h-80" />
+      </Panel>
+    );
+  }
 
   const status = autoCloseStatusView(ac?.status);
   const corpus = health?.precedent_corpus ?? null;

@@ -1,7 +1,8 @@
 """The 12 built-in runbooks (Round 14 SPEC §4.10.14, §4.10.9, WP-A3).
 
 Every bundled runbook must parse, validate as a built-in, carry its release version,
-render the investigator guidance within the 3,000-character budget with nothing cut
+render the investigator guidance within 3,000 characters (the floor of the investigator
+guidance limit, so it guides at every setting) with nothing cut
 (F14: three bundled procedures used to be truncated), survive the Markdown round trip,
 and say what §4.10.14 says it says. Built-in matching precedence is pinned too, so a
 change to one file's rules or priority is visible in review.

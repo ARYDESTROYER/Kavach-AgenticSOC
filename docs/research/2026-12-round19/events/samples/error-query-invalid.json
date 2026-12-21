@@ -1,0 +1,20 @@
+{
+  "status": 400,
+  "body": {
+    "detail": {
+      "code": "logs_query_invalid",
+      "message": "The query has a problem. See the marked part.",
+      "issues": [
+        {
+          "code": "missing_value",
+          "message": "Add a value after the colon, or * to find events that have this field.",
+          "start": 0,
+          "end": 10,
+          "severity": "error",
+          "source_ids": [],
+          "suggestions": []
+        }
+      ]
+    }
+  }
+}

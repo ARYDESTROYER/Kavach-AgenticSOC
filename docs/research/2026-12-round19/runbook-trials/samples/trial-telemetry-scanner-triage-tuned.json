@@ -1,0 +1,1568 @@
+{
+  "runbook_id": "scanner-triage-tuned",
+  "trial_id": "trial-f9a956432b7d",
+  "version": 1,
+  "generated_at": "2026-12-13T03:19:13.293825+00:00",
+  "cost_withheld": false,
+  "paired": 31,
+  "blinded": 1,
+  "funnel": [
+    {
+      "key": "matched",
+      "count": 49,
+      "of": null,
+      "reasons": {}
+    },
+    {
+      "key": "sampled",
+      "count": 36,
+      "of": 49,
+      "reasons": {
+        "above_rate": 12,
+        "cap_trial": 1
+      }
+    },
+    {
+      "key": "identical",
+      "count": 4,
+      "of": 36,
+      "reasons": {}
+    },
+    {
+      "key": "recorded",
+      "count": 32,
+      "of": 36,
+      "reasons": {}
+    },
+    {
+      "key": "not_recorded",
+      "count": 0,
+      "of": 36,
+      "reasons": {}
+    },
+    {
+      "key": "left_out",
+      "count": 1,
+      "of": 32,
+      "reasons": {
+        "timeout": 1
+      }
+    },
+    {
+      "key": "running",
+      "count": 0,
+      "of": 32,
+      "reasons": {}
+    },
+    {
+      "key": "not_consulted",
+      "count": 0,
+      "of": 32,
+      "reasons": {}
+    },
+    {
+      "key": "paired",
+      "count": 31,
+      "of": 32,
+      "reasons": {}
+    },
+    {
+      "key": "disagreed",
+      "count": 3,
+      "of": 31,
+      "reasons": {}
+    },
+    {
+      "key": "classified",
+      "count": 1,
+      "of": 3,
+      "reasons": {
+        "waiting": 1,
+        "unlabelled": 1
+      }
+    }
+  ],
+  "normal_outcomes": {
+    "arm": "normal",
+    "classified": 27,
+    "false_positive": 27,
+    "threat": 0,
+    "closed_false_positive": 27,
+    "not_closed_false_positive": 0,
+    "closed_threat": 0,
+    "not_closed_threat": 0,
+    "right_calls": {
+      "count": 27,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "agreed": {
+      "count": 27,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "missed_threat_rate": {
+      "count": 0,
+      "of": 0,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "extra_work_rate": {
+      "count": 0,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    }
+  },
+  "trial_outcomes": {
+    "arm": "trial",
+    "classified": 27,
+    "false_positive": 27,
+    "threat": 0,
+    "closed_false_positive": 26,
+    "not_closed_false_positive": 1,
+    "closed_threat": 0,
+    "not_closed_threat": 0,
+    "right_calls": {
+      "count": 26,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "agreed": {
+      "count": 26,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "missed_threat_rate": {
+      "count": 0,
+      "of": 0,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    },
+    "extra_work_rate": {
+      "count": 1,
+      "of": 27,
+      "minimum": 30,
+      "rate": null,
+      "interval": null
+    }
+  },
+  "paired_difference": {
+    "classified": 1,
+    "b": 1,
+    "c": 0,
+    "difference": -1
+  },
+  "verdict_decision": {
+    "same_verdict_same_decision": 28,
+    "same_verdict_different_decision": 0,
+    "different_verdict_same_decision": 0,
+    "different_verdict_different_decision": 2
+  },
+  "verdict_decision_hidden": 1,
+  "action_matrix": [
+    {
+      "normal": "close",
+      "trial": "close",
+      "count": 28
+    },
+    {
+      "normal": "close",
+      "trial": "escalate",
+      "count": 1
+    },
+    {
+      "normal": "close",
+      "trial": "person",
+      "count": 1
+    },
+    {
+      "normal": "escalate",
+      "trial": "close",
+      "count": 0
+    },
+    {
+      "normal": "escalate",
+      "trial": "escalate",
+      "count": 0
+    },
+    {
+      "normal": "escalate",
+      "trial": "person",
+      "count": 0
+    },
+    {
+      "normal": "person",
+      "trial": "close",
+      "count": 0
+    },
+    {
+      "normal": "person",
+      "trial": "escalate",
+      "count": 0
+    },
+    {
+      "normal": "person",
+      "trial": "person",
+      "count": 0
+    }
+  ],
+  "verdict_matrix": [
+    {
+      "normal": "FALSE_POSITIVE",
+      "trial": "FALSE_POSITIVE",
+      "count": 28
+    },
+    {
+      "normal": "FALSE_POSITIVE",
+      "trial": "TRUE_POSITIVE",
+      "count": 1
+    },
+    {
+      "normal": "FALSE_POSITIVE",
+      "trial": "NEEDS_HUMAN",
+      "count": 1
+    },
+    {
+      "normal": "FALSE_POSITIVE",
+      "trial": "none",
+      "count": 0
+    },
+    {
+      "normal": "TRUE_POSITIVE",
+      "trial": "FALSE_POSITIVE",
+      "count": 0
+    },
+    {
+      "normal": "TRUE_POSITIVE",
+      "trial": "TRUE_POSITIVE",
+      "count": 0
+    },
+    {
+      "normal": "TRUE_POSITIVE",
+      "trial": "NEEDS_HUMAN",
+      "count": 0
+    },
+    {
+      "normal": "TRUE_POSITIVE",
+      "trial": "none",
+      "count": 0
+    },
+    {
+      "normal": "NEEDS_HUMAN",
+      "trial": "FALSE_POSITIVE",
+      "count": 0
+    },
+    {
+      "normal": "NEEDS_HUMAN",
+      "trial": "TRUE_POSITIVE",
+      "count": 0
+    },
+    {
+      "normal": "NEEDS_HUMAN",
+      "trial": "NEEDS_HUMAN",
+      "count": 0
+    },
+    {
+      "normal": "NEEDS_HUMAN",
+      "trial": "none",
+      "count": 0
+    },
+    {
+      "normal": "none",
+      "trial": "FALSE_POSITIVE",
+      "count": 0
+    },
+    {
+      "normal": "none",
+      "trial": "TRUE_POSITIVE",
+      "count": 0
+    },
+    {
+      "normal": "none",
+      "trial": "NEEDS_HUMAN",
+      "count": 0
+    },
+    {
+      "normal": "none",
+      "trial": "none",
+      "count": 0
+    }
+  ],
+  "matrix_n": 30,
+  "matrix_hidden": 1,
+  "distributions": [
+    {
+      "metric": "seconds",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 66.5,
+      "p90_normal": 90.2,
+      "p50_trial": 56.5,
+      "p90_trial": 76.67,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 30.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 30.0,
+          "high": 60.0,
+          "normal": 12,
+          "trial": 17
+        },
+        {
+          "low": 60.0,
+          "high": 120.0,
+          "normal": 18,
+          "trial": 13
+        },
+        {
+          "low": 120.0,
+          "high": 300.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 300.0,
+          "high": null,
+          "normal": 0,
+          "trial": 0
+        }
+      ]
+    },
+    {
+      "metric": "cost_usd",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 0.0,
+      "p90_normal": 0.016987,
+      "p50_trial": 0.0,
+      "p90_trial": 0.0,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 0.01,
+          "normal": 26,
+          "trial": 30
+        },
+        {
+          "low": 0.01,
+          "high": 0.05,
+          "normal": 4,
+          "trial": 0
+        },
+        {
+          "low": 0.05,
+          "high": 0.1,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 0.1,
+          "high": 0.5,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 0.5,
+          "high": null,
+          "normal": 0,
+          "trial": 0
+        }
+      ]
+    },
+    {
+      "metric": "confidence",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 0.94,
+      "p90_normal": 0.98,
+      "p50_trial": 0.955,
+      "p90_trial": 0.99,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 0.5,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 0.5,
+          "high": 0.6,
+          "normal": 0,
+          "trial": 1
+        },
+        {
+          "low": 0.6,
+          "high": 0.7,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 0.7,
+          "high": 0.8,
+          "normal": 0,
+          "trial": 1
+        },
+        {
+          "low": 0.8,
+          "high": 0.9,
+          "normal": 8,
+          "trial": 3
+        },
+        {
+          "low": 0.9,
+          "high": 1.0,
+          "normal": 22,
+          "trial": 25
+        }
+      ]
+    },
+    {
+      "metric": "risk_score",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 16.11,
+      "p90_normal": 21.929,
+      "p50_trial": 16.11,
+      "p90_trial": 22.014,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 20.0,
+          "normal": 25,
+          "trial": 24
+        },
+        {
+          "low": 20.0,
+          "high": 40.0,
+          "normal": 5,
+          "trial": 5
+        },
+        {
+          "low": 40.0,
+          "high": 60.0,
+          "normal": 0,
+          "trial": 1
+        },
+        {
+          "low": 60.0,
+          "high": 80.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 80.0,
+          "high": 100.0,
+          "normal": 0,
+          "trial": 0
+        }
+      ]
+    },
+    {
+      "metric": "calls",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 4.0,
+      "p90_normal": 4.0,
+      "p50_trial": 4.0,
+      "p90_trial": 4.0,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 2.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 2.0,
+          "high": 4.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 4.0,
+          "high": 8.0,
+          "normal": 30,
+          "trial": 30
+        },
+        {
+          "low": 8.0,
+          "high": 16.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 16.0,
+          "high": null,
+          "normal": 0,
+          "trial": 0
+        }
+      ]
+    },
+    {
+      "metric": "tokens",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 8650.0,
+      "p90_normal": 9590.5,
+      "p50_trial": 7800.0,
+      "p90_trial": 7800.0,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 2000.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 2000.0,
+          "high": 5000.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 5000.0,
+          "high": 10000.0,
+          "normal": 30,
+          "trial": 30
+        },
+        {
+          "low": 10000.0,
+          "high": 20000.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 20000.0,
+          "high": null,
+          "normal": 0,
+          "trial": 0
+        }
+      ]
+    },
+    {
+      "metric": "tool_steps",
+      "n_normal": 30,
+      "n_trial": 30,
+      "missing_normal": 0,
+      "missing_trial": 0,
+      "p50_normal": 3.0,
+      "p90_normal": 3.0,
+      "p50_trial": 4.0,
+      "p90_trial": 4.0,
+      "bins": [
+        {
+          "low": 0.0,
+          "high": 1.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 1.0,
+          "high": 3.0,
+          "normal": 0,
+          "trial": 10
+        },
+        {
+          "low": 3.0,
+          "high": 6.0,
+          "normal": 30,
+          "trial": 20
+        },
+        {
+          "low": 6.0,
+          "high": 10.0,
+          "normal": 0,
+          "trial": 0
+        },
+        {
+          "low": 10.0,
+          "high": null,
+          "normal": 0,
+          "trial": 0
+        }
+      ]
+    }
+  ],
+  "calibration": [
+    {
+      "low": 0.0,
+      "high": 0.5,
+      "normal_classified": 0,
+      "trial_classified": 0,
+      "normal_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      },
+      "trial_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      }
+    },
+    {
+      "low": 0.5,
+      "high": 0.6,
+      "normal_classified": 0,
+      "trial_classified": 0,
+      "normal_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      },
+      "trial_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      }
+    },
+    {
+      "low": 0.6,
+      "high": 0.7,
+      "normal_classified": 0,
+      "trial_classified": 0,
+      "normal_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      },
+      "trial_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      }
+    },
+    {
+      "low": 0.7,
+      "high": 0.8,
+      "normal_classified": 0,
+      "trial_classified": 1,
+      "normal_right": {
+        "count": 0,
+        "of": 0,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      },
+      "trial_right": {
+        "count": 0,
+        "of": 1,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      }
+    },
+    {
+      "low": 0.8,
+      "high": 0.9,
+      "normal_classified": 8,
+      "trial_classified": 3,
+      "normal_right": {
+        "count": 8,
+        "of": 8,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      },
+      "trial_right": {
+        "count": 3,
+        "of": 3,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      }
+    },
+    {
+      "low": 0.9,
+      "high": 1.0,
+      "normal_classified": 19,
+      "trial_classified": 23,
+      "normal_right": {
+        "count": 19,
+        "of": 19,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      },
+      "trial_right": {
+        "count": 23,
+        "of": 23,
+        "minimum": 30,
+        "rate": null,
+        "interval": null
+      }
+    }
+  ],
+  "risk_differs": 1,
+  "tools": [
+    {
+      "tool": "es_query",
+      "normal_cases": {
+        "count": 30,
+        "of": 30,
+        "minimum": 30,
+        "rate": 1.0,
+        "interval": [
+          0.8865,
+          1.0
+        ]
+      },
+      "trial_cases": {
+        "count": 30,
+        "of": 30,
+        "minimum": 30,
+        "rate": 1.0,
+        "interval": [
+          0.8865,
+          1.0
+        ]
+      },
+      "normal_calls": 60,
+      "trial_calls": 70
+    },
+    {
+      "tool": "enrich",
+      "normal_cases": {
+        "count": 30,
+        "of": 30,
+        "minimum": 30,
+        "rate": 1.0,
+        "interval": [
+          0.8865,
+          1.0
+        ]
+      },
+      "trial_cases": {
+        "count": 20,
+        "of": 30,
+        "minimum": 30,
+        "rate": 0.6667,
+        "interval": [
+          0.4878,
+          0.8077
+        ]
+      },
+      "normal_calls": 30,
+      "trial_calls": 20
+    },
+    {
+      "tool": "rag_retrieve",
+      "normal_cases": {
+        "count": 0,
+        "of": 30,
+        "minimum": 30,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.1135
+        ]
+      },
+      "trial_cases": {
+        "count": 0,
+        "of": 30,
+        "minimum": 30,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.1135
+        ]
+      },
+      "normal_calls": 0,
+      "trial_calls": 0
+    },
+    {
+      "tool": "other",
+      "normal_cases": {
+        "count": 0,
+        "of": 30,
+        "minimum": 30,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.1135
+        ]
+      },
+      "trial_cases": {
+        "count": 0,
+        "of": 30,
+        "minimum": 30,
+        "rate": 0.0,
+        "interval": [
+          0.0,
+          0.1135
+        ]
+      },
+      "normal_calls": 0,
+      "trial_calls": 0
+    }
+  ],
+  "step_use": [
+    {
+      "step_id": "hosts-ports",
+      "title": "How many hosts and ports were touched?",
+      "lookup_tool": "log_stats",
+      "investigator_tool": "es_query",
+      "used": {
+        "count": 30,
+        "of": 30,
+        "minimum": 30,
+        "rate": 1.0,
+        "interval": [
+          0.8865,
+          1.0
+        ]
+      }
+    },
+    {
+      "step_id": "previous-scans",
+      "title": "Has this source scanned us before?",
+      "lookup_tool": "related_cases",
+      "investigator_tool": null,
+      "used": null
+    }
+  ],
+  "lookups": [
+    {
+      "step_id": "hosts-ports",
+      "title": "How many hosts and ports were touched?",
+      "ok": 1,
+      "empty": 0,
+      "partial": 0,
+      "error": 0,
+      "not_applicable": 0
+    },
+    {
+      "step_id": "previous-scans",
+      "title": "Has this source scanned us before?",
+      "ok": 0,
+      "empty": 1,
+      "partial": 0,
+      "error": 0,
+      "not_applicable": 0
+    }
+  ],
+  "breakdowns": {
+    "rule": [
+      {
+        "key": "demo_noisy_scanner",
+        "label": "demo_noisy_scanner",
+        "paired": 25,
+        "blinded": 0,
+        "shown": 25,
+        "discordant": 1,
+        "trial_right": 0,
+        "normal_right": 1,
+        "unlabelled": 0,
+        "normal_close": 25,
+        "trial_close": 24
+      },
+      {
+        "key": "LP-ES-RISK-0099",
+        "label": "LP-ES-RISK-0099",
+        "paired": 3,
+        "blinded": 1,
+        "shown": 2,
+        "discordant": 0,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 0,
+        "normal_close": 2,
+        "trial_close": 2
+      },
+      {
+        "key": "LP QRadar: low-confidence scanner offense",
+        "label": "LP QRadar: low-confidence scanner offense",
+        "paired": 2,
+        "blinded": 0,
+        "shown": 2,
+        "discordant": 0,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 0,
+        "normal_close": 2,
+        "trial_close": 2
+      },
+      {
+        "key": "100190",
+        "label": "100190",
+        "paired": 1,
+        "blinded": 0,
+        "shown": 1,
+        "discordant": 1,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 1,
+        "normal_close": 1,
+        "trial_close": 0
+      }
+    ],
+    "severity": [
+      {
+        "key": "low",
+        "label": "low",
+        "paired": 25,
+        "blinded": 0,
+        "shown": 25,
+        "discordant": 1,
+        "trial_right": 0,
+        "normal_right": 1,
+        "unlabelled": 0,
+        "normal_close": 25,
+        "trial_close": 24
+      },
+      {
+        "key": "high",
+        "label": "high",
+        "paired": 6,
+        "blinded": 1,
+        "shown": 5,
+        "discordant": 1,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 1,
+        "normal_close": 5,
+        "trial_close": 4
+      }
+    ],
+    "source": [
+      {
+        "key": "demo-splunk",
+        "label": "Splunk Enterprise Security (HEC)",
+        "paired": 9,
+        "blinded": 1,
+        "shown": 8,
+        "discordant": 0,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 0,
+        "normal_close": 8,
+        "trial_close": 8
+      },
+      {
+        "key": "demo-entra-id",
+        "label": "Microsoft Entra ID / Active Directory",
+        "paired": 6,
+        "blinded": 0,
+        "shown": 6,
+        "discordant": 1,
+        "trial_right": 0,
+        "normal_right": 1,
+        "unlabelled": 0,
+        "normal_close": 6,
+        "trial_close": 5
+      },
+      {
+        "key": "demo-qradar",
+        "label": "IBM QRadar SIEM",
+        "paired": 6,
+        "blinded": 0,
+        "shown": 6,
+        "discordant": 0,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 0,
+        "normal_close": 6,
+        "trial_close": 6
+      },
+      {
+        "key": "demo-wazuh",
+        "label": "Wazuh Manager (endpoint telemetry)",
+        "paired": 6,
+        "blinded": 0,
+        "shown": 6,
+        "discordant": 1,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 1,
+        "normal_close": 6,
+        "trial_close": 5
+      },
+      {
+        "key": "demo-syslog",
+        "label": "Network & Linux (RFC 5424 Syslog)",
+        "paired": 4,
+        "blinded": 0,
+        "shown": 4,
+        "discordant": 0,
+        "trial_right": 0,
+        "normal_right": 0,
+        "unlabelled": 0,
+        "normal_close": 4,
+        "trial_close": 4
+      }
+    ],
+    "entity_kind": [
+      {
+        "key": "ip",
+        "label": "ip",
+        "paired": 31,
+        "blinded": 1,
+        "shown": 30,
+        "discordant": 2,
+        "trial_right": 0,
+        "normal_right": 1,
+        "unlabelled": 1,
+        "normal_close": 30,
+        "trial_close": 28
+      }
+    ],
+    "tier": [
+      {
+        "key": "3",
+        "label": "3",
+        "paired": 31,
+        "blinded": 1,
+        "shown": 30,
+        "discordant": 2,
+        "trial_right": 0,
+        "normal_right": 1,
+        "unlabelled": 1,
+        "normal_close": 30,
+        "trial_close": 28
+      }
+    ],
+    "incumbent": [
+      {
+        "key": "other_runbook",
+        "label": "other_runbook",
+        "paired": 31,
+        "blinded": 1,
+        "shown": 30,
+        "discordant": 2,
+        "trial_right": 0,
+        "normal_right": 1,
+        "unlabelled": 1,
+        "normal_close": 30,
+        "trial_close": 28
+      }
+    ]
+  },
+  "rules_total": 4,
+  "rules_truncated": false,
+  "days": [
+    {
+      "day": "2026-11-25",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 2,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-11-26",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 1,
+      "reading": "not_enough_evidence",
+      "reading_paired": 4,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-11-27",
+      "in_ring": true,
+      "population": 4,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {
+        "above_rate": 2
+      },
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 1,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 6,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-11-28",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 1,
+      "identical": 1,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 1,
+      "paired": 1,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 7,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-11-29",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 9,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-11-30",
+      "in_ring": true,
+      "population": 4,
+      "sampled": 2,
+      "shadows": 0,
+      "identical": 2,
+      "skipped": {
+        "above_rate": 2
+      },
+      "cap_reached": false,
+      "recorded": 0,
+      "paired": 0,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 9,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-12-01",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 11,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-12-02",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 13,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-12-03",
+      "in_ring": true,
+      "population": 5,
+      "sampled": 2,
+      "shadows": 1,
+      "identical": 1,
+      "skipped": {
+        "above_rate": 2,
+        "cap_trial": 1
+      },
+      "cap_reached": true,
+      "recorded": 1,
+      "paired": 1,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 14,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-12-04",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 1,
+      "excluded": 1,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 15,
+      "b": 0,
+      "c": 0
+    },
+    {
+      "day": "2026-12-05",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 1,
+      "reading": "not_enough_evidence",
+      "reading_paired": 17,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-06",
+      "in_ring": true,
+      "population": 4,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {
+        "above_rate": 2
+      },
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 19,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-07",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 21,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-08",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 23,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-09",
+      "in_ring": true,
+      "population": 4,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {
+        "above_rate": 2
+      },
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 25,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-10",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 27,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-11",
+      "in_ring": true,
+      "population": 2,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 29,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-12",
+      "in_ring": true,
+      "population": 4,
+      "sampled": 2,
+      "shadows": 2,
+      "identical": 0,
+      "skipped": {
+        "above_rate": 2
+      },
+      "cap_reached": false,
+      "recorded": 2,
+      "paired": 2,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 31,
+      "b": 1,
+      "c": 0
+    },
+    {
+      "day": "2026-12-13",
+      "in_ring": true,
+      "population": 0,
+      "sampled": 0,
+      "shadows": 0,
+      "identical": 0,
+      "skipped": {},
+      "cap_reached": false,
+      "recorded": 0,
+      "paired": 0,
+      "excluded": 0,
+      "blinded": 0,
+      "discordant": 0,
+      "reading": "not_enough_evidence",
+      "reading_paired": 31,
+      "b": 1,
+      "c": 0
+    }
+  ],
+  "days_truncated": false,
+  "day_zone": "UTC",
+  "spend": {
+    "spend_usd": 0.0,
+    "per_paired_usd": 0.0,
+    "projected_to_target_usd": 0.0,
+    "by_model": [
+      {
+        "name": "demo-model",
+        "calls": 127,
+        "tokens": 247200,
+        "cost_usd": 0.0
+      }
+    ],
+    "by_role": [
+      {
+        "name": "investigator",
+        "calls": 95,
+        "tokens": 208800,
+        "cost_usd": 0.0
+      },
+      {
+        "name": "router",
+        "calls": 32,
+        "tokens": 38400,
+        "cost_usd": 0.0
+      }
+    ]
+  },
+  "limits": {
+    "trials_spent_today_usd": 0.0,
+    "daily_spend_usd": 1.0,
+    "budget_headroom": 0.8,
+    "max_cases_per_day": 60,
+    "max_shadow_runs_per_day": 100,
+    "cap_days": 1,
+    "skips": {
+      "spend_cap": 0,
+      "headroom": 0,
+      "cap_trial": 1,
+      "cap_global": 0,
+      "queue_full": 0
+    }
+  },
+  "reviews": {
+    "requested": 1,
+    "pending": 0,
+    "completed": 0,
+    "expired": 1,
+    "classifications": {
+      "false_positive": 0,
+      "true_positive": 0,
+      "benign": 0,
+      "unsure": 0
+    },
+    "trial_right": 0,
+    "normal_right": 0
+  },
+  "people_resolve": {
+    "metric": "resolve_seconds",
+    "n_normal": 0,
+    "n_trial": 0,
+    "missing_normal": 0,
+    "missing_trial": 0,
+    "p50_normal": null,
+    "p90_normal": null,
+    "p50_trial": null,
+    "p90_trial": null,
+    "bins": [
+      {
+        "low": 0.0,
+        "high": 900.0,
+        "normal": 0,
+        "trial": 0
+      },
+      {
+        "low": 900.0,
+        "high": 3600.0,
+        "normal": 0,
+        "trial": 0
+      },
+      {
+        "low": 3600.0,
+        "high": 14400.0,
+        "normal": 0,
+        "trial": 0
+      },
+      {
+        "low": 14400.0,
+        "high": 86400.0,
+        "normal": 0,
+        "trial": 0
+      },
+      {
+        "low": 86400.0,
+        "high": null,
+        "normal": 0,
+        "trial": 0
+      }
+    ]
+  },
+  "test": {
+    "b": 1,
+    "c": 0,
+    "p_exact": 1.0,
+    "chi2_corrected": 0.0,
+    "alpha": 0.01,
+    "interim": true,
+    "significant": false
+  }
+}

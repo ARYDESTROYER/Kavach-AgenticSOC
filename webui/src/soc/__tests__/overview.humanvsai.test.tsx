@@ -274,7 +274,7 @@ describe('Overview — Human vs AI card', () => {
     // read as part of it — while the clause that says which population it is moved to the
     // help popover, asserted against the exported constant (see the note on the share
     // denominator above for why the popover itself is not driven open here).
-    expect(alerts).toHaveTextContent('125 alerts ingested');
+    expect(alerts).toHaveTextContent('125 records ingested');
     expect(alerts).not.toHaveTextContent(/ingest-hour tally/i);
     expect(HUMAN_VS_AI_HELP).toMatch(/ingest-hour tally, not this case cohort/i);
   });
@@ -451,7 +451,7 @@ describe('Overview — Human vs AI card', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );
@@ -502,28 +502,28 @@ describe('Overview — Human vs AI card', () => {
     // The close-attribution chart is hand-built SVG (stacked columns), so its x labels are
     // read from its own tick nodes. The chart dates them itself by the chart kit's one
     // time-axis rule, in UTC from each bucket's start, whatever this page's own bucket
-    // labels say: the first tick and each tick that starts a new day name the day ("Jul 1
-    // 05:00", or "Jul 2" alone at midnight); a later tick on the same day reads its time.
+    // labels say: the first tick and each tick that starts a new day name the day ("1 Jul
+    // 05:00", or "2 Jul" alone at midnight); a later tick on the same day reads its time.
     const ticks = () =>
       Array.from(container.querySelectorAll('[data-testid="human-vs-ai-x-tick"]')).map(
         (n) => n.textContent ?? '',
       );
     // A 24h window: the first tick is dated too (it used to read a bare "05:00").
-    expect(ticks()).toEqual(['Jul 1 05:00', '06:00', '07:00']);
+    expect(ticks()).toEqual(['1 Jul 05:00', '06:00', '07:00']);
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );
     // A 7-day window in the kit's one day format: a midnight reads its day alone, never
     // "07-02 00:00", so two calendar days are distinguishable on the axis.
-    await waitFor(() => expect(ticks()).toEqual(['Jul 1', '06:00', 'Jul 2']));
+    await waitFor(() => expect(ticks()).toEqual(['1 Jul', '06:00', '2 Jul']));
   });
 
   it('hands each column its OWN bucket’s payload, and marks only the still-filling bucket', async () => {
-    // generated_at 07:30 → the 07:00–08:00 bucket ends after it: that one is in progress.
+    // generated_at 07:30 → the 07:00 to 08:00 bucket ends after it: that one is in progress.
     trendsMock.mockResolvedValue({ ...TRENDS, generated_at: '2026-07-01T07:30:00Z' });
     render(<Overview onNavigate={vi.fn()} />);
     const card = await screen.findByTestId('human-vs-ai');
@@ -536,7 +536,7 @@ describe('Overview — Human vs AI card', () => {
     const tip = () => screen.getByTestId('human-vs-ai-tooltip');
     const read = (id: string) => within(tip()).getByTestId(`human-vs-ai-tooltip-${id}`).textContent;
     // The newest bucket (BUCKETS[2]): its end is t + bucket_minutes, stated in UTC.
-    expect(read('range')).toBe('Jul 1, 07:00–08:00 UTC');
+    expect(read('range')).toBe('1 Jul, 07:00 to 08:00 UTC');
     expect(read('progress')).toBe('In progress');
     expect(read('closed-value')).toBe('4');
     expect([read('system-value'), read('human-value'), read('ai-value')]).toEqual(['1', '1', '2']);
@@ -547,7 +547,7 @@ describe('Overview — Human vs AI card', () => {
     expect(read('alerts-value')).toBe('55');
 
     fireEvent.keyDown(fig, { key: 'Home' });
-    expect(read('range')).toBe('Jul 1, 05:00–06:00 UTC');
+    expect(read('range')).toBe('1 Jul, 05:00 to 06:00 UTC');
     expect(within(tip()).queryByTestId('human-vs-ai-tooltip-progress')).toBeNull();
     expect([read('closed-value'), read('arrived-value'), read('fp-value'), read('alerts-value')]).toEqual([
       '4',

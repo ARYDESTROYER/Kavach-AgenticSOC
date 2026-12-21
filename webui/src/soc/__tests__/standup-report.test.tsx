@@ -60,7 +60,7 @@ vi.mock('@/soc/auth', () => ({
 
 import * as reportApi from '../pages/Standup.report.api';
 
-import Standup, { GeneratedStamp, rangeWords, shiftName, workloadName } from '../pages/Standup';
+import Standup, { GeneratedStamp, dailyReviewLine, rangeWords, shiftName, workloadName } from '../pages/Standup';
 import type { StandupReport } from '../pages/Standup.report.api';
 
 const REPORT: StandupReport = {
@@ -222,7 +222,7 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     await waitFor(() => expect(fetchReportMock).toHaveBeenCalledWith(168));
     expect(standupMock).toHaveBeenCalledWith(168);
     await userEvent.click(await screen.findByRole('button', { name: 'Last 7d, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     // The handoff offers two ranges only.
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
       expect.stringContaining('Last 24 hours'),
@@ -255,6 +255,44 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     expect(onNavigate).toHaveBeenCalledWith('case_manager', { caseId: 'case-aaa' });
   });
 
+  it('names the daily event review in the attention section and opens its report (HUNT SPEC 4.9.2)', async () => {
+    fetchReportMock.mockResolvedValue({
+      ...REPORT,
+      daily_review: { reviewed_date: '2026-12-15', zone: 'UTC', state: 'succeeded', leads: 10, new_leads: 6, data_problems: 1, run_id: 'hunt-5f6fae835d6f' },
+    });
+    const onNavigate = vi.fn();
+    render(<Standup onNavigate={onNavigate} />);
+    const line = await screen.findByTestId('standup-daily-review');
+    // The reviewed date is a day in the review's zone, named as the report title names it (CX-12).
+    expect(line).toHaveTextContent('Daily event review of 15 Dec 2026 (UTC): 10 leads (6 new), 1 data problem.');
+    fireEvent.click(within(line).getByText('Open the report'));
+    expect(onNavigate).toHaveBeenCalledWith('hunts', { run: 'hunt-5f6fae835d6f' });
+  });
+
+  it("ends the daily event review line with the review's zone, as the report title does (CX-12)", () => {
+    const review = { reviewed_date: '2026-12-15', zone: 'Asia/Kolkata', leads: 1, new_leads: 1, data_problems: 0, run_id: 'hunt-5f6fae835d6f' };
+    expect(dailyReviewLine(review)).toBe('Daily event review of 15 Dec 2026 (Asia/Kolkata): 1 lead (1 new), 0 data problems.');
+    // A stored line without a zone reads the date alone (the review's zone is then not known).
+    expect(dailyReviewLine({ ...review, zone: undefined })).toBe('Daily event review of 15 Dec 2026: 1 lead (1 new), 0 data problems.');
+  });
+
+  it('shows no daily event review line when the report carries none', async () => {
+    render(<Standup onNavigate={vi.fn()} />);
+    await screen.findByRole('list', { name: 'Attention queue' });
+    expect(screen.queryByTestId('standup-daily-review')).toBeNull();
+  });
+
+  it('reads each queued case status and severity in the one row grammar (Round 19)', async () => {
+    render(<Standup onNavigate={vi.fn()} />);
+    const queue = await screen.findByRole('list', { name: 'Attention queue' });
+    const rows = within(queue).getAllByRole('listitem');
+    // UIX SPEC 5.4: CaseStatus (glyph and word) and SeverityWord, no tinted chips.
+    expect(rows[0].querySelector('[data-case-status="needs_human"]')).not.toBeNull();
+    expect(rows[1].querySelector('[data-case-status="escalated"]')).toHaveTextContent('Escalated');
+    expect(rows[0].querySelector('[data-severity="critical"]')).toHaveTextContent('Critical');
+    expect(rows[1].querySelector('[data-severity="high"]')).toHaveTextContent('High');
+  });
+
   it('shows the first eight queued cases and the rest behind Show all', async () => {
     const attention = Array.from({ length: 11 }, (_, i) => queueRow(i + 1));
     fetchReportMock.mockResolvedValue({ ...REPORT, attention_queue: attention });
@@ -265,9 +303,39 @@ describe('Standup shift handoff (Round 3 / F11)', () => {
     const toggle = screen.getByRole('button', { name: 'Show all 11' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     expect(toggle).toHaveAttribute('aria-controls', queue.id);
+    // The trailing chevron turns over while the list is open (UIX SPEC 5.4).
+    const chevron = toggle.querySelector('[data-testid="show-all-chevron"]');
+    expect(chevron).not.toBeNull();
+    expect(chevron).toHaveClass('motion-safe:transition-transform');
+    expect(chevron).not.toHaveClass('rotate-180');
     await userEvent.click(toggle);
     expect(within(queue).getAllByRole('listitem')).toHaveLength(11);
-    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveAttribute('aria-expanded', 'true');
+    const fewer = screen.getByRole('button', { name: 'Show fewer' });
+    expect(fewer).toHaveAttribute('aria-expanded', 'true');
+    expect(fewer.querySelector('[data-testid="show-all-chevron"]')).toHaveClass('rotate-180');
+  });
+
+  it('sets the shift strip density by the viewport: compact on a phone', async () => {
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({
+        matches: query === '(max-width: 767.98px)',
+        media: query,
+        onchange: null,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      })),
+    );
+    try {
+      render(<Standup onNavigate={vi.fn()} />);
+      const strip = await screen.findByTestId('standup-strip');
+      expect(strip.closest('[data-kpi-strip]') ?? strip).toHaveAttribute('data-kpi-strip', 'compact');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders the shift counts as one strip with the correct sign + value', async () => {
@@ -461,7 +529,7 @@ describe('Standup review fixes (Round 14 W8a)', () => {
     render(<Standup onNavigate={vi.fn()} />);
     await waitFor(() => expect(pending.has(24)).toBe(true));
     await userEvent.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     await userEvent.click(within(group).getByRole('button', { name: /^Last 7 days/ }));
     await waitFor(() => expect(pending.has(168)).toBe(true));
 
@@ -483,7 +551,7 @@ describe('Standup review fixes (Round 14 W8a)', () => {
     expect(within(strip).getByTestId('kpi-delta-open')).toHaveTextContent('was 8');
     fetchReportMock.mockRejectedValue(new Error('Network error'));
     await userEvent.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
-    const group = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const group = await screen.findByRole('group', { name: 'Quick ranges' });
     await userEvent.click(within(group).getByRole('button', { name: /^Last 7 days/ }));
     await waitFor(() => expect(fetchReportMock).toHaveBeenLastCalledWith(168));
 

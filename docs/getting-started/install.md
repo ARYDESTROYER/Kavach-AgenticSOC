@@ -58,15 +58,15 @@ when infrastructure and external model calls are not part of your evaluation.
 ## 1. Check out version 0.2
 
 After its complete signed publication and canonical runtime acceptance succeed, use
-the immutable `v0.2.0` Stable tag. Use `Testing` only for an explicitly unreleased
+the immutable `v0.2.1` Stable tag. Use `Testing` only for an explicitly unreleased
 evaluation.
 
-=== "Stable 0.2.0 (after acceptance)"
+=== "Stable 0.2.1 (after acceptance)"
 
     ```bash
     git clone https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git
     cd Kavach-AgenticSOC
-    git checkout v0.2.0
+    git checkout v0.2.1
     ```
 
 === "Testing (unreleased preview)"
@@ -87,7 +87,7 @@ default branch, so check out `main` or the release tag explicitly (see
 and required checks must still be verified independently. Do not create or move a
 release tag locally.
 
-Use `v0.2.0` only when its canonical GitHub Release, plan signature, public image
+Use `v0.2.1` only when its canonical GitHub Release, plan signature, public image
 digests, and canonical PostgreSQL Compose runtime acceptance all verify. Otherwise use a
 previously verified Stable release, or Testing only for an explicitly unreleased
 evaluation.
@@ -114,10 +114,18 @@ evaluation.
       canonical v0.1.1 bootstrap failed closed before application mutation because
       matching absent legacy state-schema labels were normalized asymmetrically.
 
-??? note "What the 0.2.0 build carries"
+??? note "What the 0.2.1 build carries"
 
-    Version 0.2.0 retains the writable updater trust cache and least-privilege
-    verification assets, and moves only architecture-neutral Console builder work to
+    Version 0.2.1 changes no state schema, updater protocol, signed-plan schema, process
+    privilege or frozen-base bytes, and keeps the `ARYDESTROYER/Kavach-AgenticSOC` update
+    repository. Its updater moves to version 0.2.1, so a deployment bootstrapped on 0.2.0
+    updates from the Console's **Update v0.2.1**, which also replaces the installed
+    supervisor; a deployment still on v0.1.1 bootstraps once from the exact `v0.2.1` tag.
+    It adds three key-value namespaces (`runbook_trials`, `source_tests` and `hunts`) and no
+    SQL migration, index or table. See [Agentic SOC 0.2.1](../releases/0.2.1.md).
+
+    It keeps what 0.2.0 brought: the writable updater trust cache and least-privilege
+    verification assets, and only architecture-neutral Console builder work on
     BuildKit's native platform. The final nginx runtime remains target-platform-specific.
     It also restores the runner-owned verification fixture to private mode only after
     verifier exit, and folds in the never-tagged 0.1.13 legacy bootstrap correction. It
@@ -214,9 +222,10 @@ access** (the Posture row's **Manage** opens it), or with `PUT /api/rbac`. See
 [Turn on role-based access](../administration/users-rbac.md#turn-on-role-based-access).
 
 If you put a TLS proxy in front of the Console, let it accept request bodies of at least
-3 MiB (in nginx, `client_max_body_size 3m;`): a case screenshot is uploaded as one
-request of up to 3 MiB, and the default nginx limit of 1 MiB refuses it with HTTP 413.
-The bundled Console proxy already allows it on that path.
+5 MiB (in nginx, `client_max_body_size 5m;`): a runbook draft save or import is one
+request of up to 5 MiB and a case screenshot one of up to 3 MiB, and the default nginx
+limit of 1 MiB refuses them with HTTP 413. The bundled Console proxy already allows them
+on those paths.
 
 !!! warning "Secrets entered later in the UI"
 
@@ -263,23 +272,23 @@ curl --fail http://localhost:8080/api/health/build-info
 
 ??? example "Sample responses"
 
-    These responses come from a local source-run demo backend (`./scripts/run-demo.sh`,
-    queried directly on port `8088`), which keeps its state in memory. Each is
-    pretty-printed with `python3 -m json.tool`:
+    These responses come from a 0.2.1 backend that keeps its state in memory, shown at the
+    documented address (`127.0.0.1:8088`). Each is pretty-printed with `python3 -m json.tool`;
+    `commit_sha` and `build_time` differ for every build:
 
     ```text
     $ curl -s http://127.0.0.1:8088/api/health/live | python3 -m json.tool
     {
         "status": "ok",
         "service": "tlsoc-agentic-triage",
-        "version": "0.2.0"
+        "version": "0.2.1"
     }
 
     $ curl -s http://127.0.0.1:8088/api/health/ready | python3 -m json.tool
     {
         "status": "ready",
         "ready": true,
-        "version": "0.2.0",
+        "version": "0.2.1",
         "store_type": "InMemoryESClient",
         "checks": {
             "state_store": true
@@ -289,10 +298,10 @@ curl --fail http://localhost:8080/api/health/build-info
     $ curl -s http://127.0.0.1:8088/api/health/build-info | python3 -m json.tool
     {
         "service": "tlsoc-agentic-triage",
-        "version": "0.2.0",
+        "version": "0.2.1",
         "release_channel": "testing",
-        "commit_sha": "f82e5906f3d969ef23d01ffec1c3c67ca008baa1",
-        "build_time": "2026-11-25T07:28:10+00:00",
+        "commit_sha": "8b1a2d2c8a891ca5e701785c57d966a88460f5de",
+        "build_time": "2026-12-16T11:04:29+00:00",
         "state_backend": "elasticsearch",
         "ocsf_version": "1.4.0",
         "provenance_complete": true,

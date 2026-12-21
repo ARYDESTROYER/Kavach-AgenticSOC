@@ -65,6 +65,15 @@ describe('AutoCloseReviewBody', () => {
     expect(screen.getByText('2h')).toBeInTheDocument();
   });
 
+  it('says how many reviews runbook trials asked for, kept out of these figures (Round 17)', () => {
+    const { rerender } = render(<AutoCloseReviewBody data={metrics()} />);
+    expect(screen.queryByTestId('review-trial-requested')).toBeNull();
+    rerender(<AutoCloseReviewBody data={metrics({ trial_requested: { count: 1, reviewed: 0 } })} />);
+    expect(screen.getByTestId('review-trial-requested')).toHaveTextContent('1 review requested by a runbook trial is not counted here.');
+    rerender(<AutoCloseReviewBody data={metrics({ trial_requested: { count: 4, reviewed: 2 } })} />);
+    expect(screen.getByTestId('review-trial-requested')).toHaveTextContent('4 reviews requested by runbook trials are not counted here.');
+  });
+
   it('shows the rate and its interval from thirty reviews', () => {
     render(
       <AutoCloseReviewBody
@@ -102,7 +111,10 @@ describe('AutoCloseReviewBody', () => {
 
   it('says when the review is off and when counts are lower bounds', () => {
     render(<AutoCloseReviewBody data={metrics({ enabled: false, ledger_complete: false, eligible: { count: 3, complete: false } })} />);
-    expect(screen.getByTestId('review-module-off')).toHaveTextContent('Auto-close review is off.');
+    // The same sentence as the Case Manager's Review lane, naming the section by its title.
+    expect(screen.getByTestId('review-module-off')).toHaveTextContent(
+      'Auto-close review is off. Turn it on in Settings → Correlation, risk, auto-close → Auto-close review.',
+    );
     expect(screen.getByTestId('review-eligible')).toHaveTextContent('at least');
   });
 });
@@ -113,6 +125,12 @@ describe('AutoCloseReviewModule', () => {
     render(<AutoCloseReviewModule hours={720} />);
     await waitFor(() => expect(screen.getByText('Not enough reviews yet')).toBeInTheDocument());
     expect(metricsMock).toHaveBeenCalledWith('now-30d', expect.anything());
+  });
+
+  it('holds about its settled height while the first read is out (Round 19 UIX, no jump below)', () => {
+    metricsMock.mockReturnValueOnce(new Promise(() => {}));
+    render(<AutoCloseReviewModule hours={24} />);
+    expect(screen.getByRole('status', { name: 'Loading the auto-close review' })).toHaveClass('min-h-96');
   });
 
   it('maps hours to tokens and words durations', () => {

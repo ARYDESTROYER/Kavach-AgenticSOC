@@ -33,6 +33,7 @@ names the id, so the id an operator quotes finds the traceback logged after it.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Awaitable, Callable, MutableMapping
 
 from starlette.requests import Request
@@ -48,6 +49,7 @@ from ..audit.context import (
     trusted_proxies,
     unbind_request_id,
 )
+from ..engine import runtime_health
 
 Scope = MutableMapping[str, Any]
 Message = MutableMapping[str, Any]
@@ -56,6 +58,22 @@ Send = Callable[[Message], Awaitable[None]]
 ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 _HEADER_KEY = REQUEST_ID_HEADER.lower().encode("latin-1")
+_CONTENT_TYPE = b"content-type"
+#: Round 20 (HEALTH-D29): paths the Health page's request counters never count (the live
+#: updates stream and the health routes, which the page itself polls).
+_UNCOUNTED_PATHS = ("/api/events",)
+_UNCOUNTED_PREFIX = "/api/health"
+#: Counted, but kept out of the latency histogram: the chat answer stream and any
+#: streamed response.
+_UNTIMED_PATHS = ("/api/chat/stream",)
+_STREAM_TYPES = (b"text/event-stream", b"application/x-ndjson")
+
+
+def _health_counting(path: str) -> bool:
+    """Whether the Health page counts a request to ``path`` (HEALTH SPEC 4.10 item 8)."""
+    if path in _UNCOUNTED_PATHS:
+        return False
+    return not (path == _UNCOUNTED_PREFIX or path.startswith(_UNCOUNTED_PREFIX + "/"))
 
 logger = logging.getLogger("tlsoc.middleware.request_id")
 
@@ -91,6 +109,11 @@ class RequestIdMiddleware:
         proxies = self._trusted if self._trusted is not None else trusted_proxies()
         proxies.refresh_in_background()
         header_value = request_id.encode("latin-1")
+        path = str(scope.get("path") or "")
+        counted = _health_counting(path)
+        # Only the status class and the duration are kept: no path, method, user or id.
+        seen = {"status": None, "timed": path not in _UNTIMED_PATHS}
+        started = time.monotonic()
 
         async def send_with_id(message: Message) -> None:
             if message.get("type") == "http.response.start":
@@ -100,6 +123,10 @@ class RequestIdMiddleware:
                 ]
                 headers.append((_HEADER_KEY, header_value))
                 message["headers"] = headers
+                seen["status"] = message.get("status")
+                for key, value in headers:
+                    if key.lower() == _CONTENT_TYPE and any(t in value.lower() for t in _STREAM_TYPES):
+                        seen["timed"] = False
             await send(message)
 
         token = bind_request_id(request_id)
@@ -107,6 +134,12 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send_with_id)
         finally:
             unbind_request_id(token)
+            if counted:
+                # An error raised before a response started is a server error (its 500
+                # is sent outside this middleware).
+                status = seen["status"] if seen["status"] is not None else 500
+                runtime_health.note_request(status=int(status), seconds=time.monotonic() - started,
+                                            latency=bool(seen["timed"]))
 
 
 async def internal_error_response(request: Request, exc: Exception) -> Response:

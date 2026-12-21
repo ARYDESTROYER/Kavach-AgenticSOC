@@ -77,7 +77,7 @@ _BASE_VERBS: dict[str, str] = {
     "published": "publish", "recorded": "record", "rejected": "reject", "renamed": "rename",
     "requested": "request", "reset": "reset", "restored": "restore", "retired": "retire",
     "revoked": "revoke", "reviewed": "review", "saved": "save", "selected": "select",
-    "started": "start", "submitted": "submit", "switched": "switch", "updated": "update",
+    "started": "start", "stopped": "stop", "submitted": "submit", "switched": "switch", "updated": "update",
 }
 
 

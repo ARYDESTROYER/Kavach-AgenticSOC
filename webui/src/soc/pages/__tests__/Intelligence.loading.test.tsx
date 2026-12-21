@@ -98,7 +98,7 @@ describe('Intelligence blocking loads', () => {
 });
 
 describe('Intelligence leaves after the first load (Round 14, IN2 to IN5, F19)', () => {
-  it('puts the Knowledge Refresh on the documents panel and the counts on a compact strip', async () => {
+  it('puts the Knowledge Refresh on the documents panel and the counts on a strip', async () => {
     mocks.ragStats.mockResolvedValue({
       total_chunks: 120,
       document_count: 2,
@@ -122,7 +122,8 @@ describe('Intelligence leaves after the first load (Round 14, IN2 to IN5, F19)',
     const documents = await screen.findByRole('region', { name: 'Indexed documents' });
     expect(within(documents).getByRole('button', { name: 'Refresh knowledge' })).toBeInTheDocument();
     const strip = screen.getByRole('group', { name: 'Corpus summary' });
-    expect(strip).toHaveAttribute('data-kpi-strip', 'compact');
+    // Round 19 (UIX 5.0): the shared strip density, comfortable from 768px.
+    expect(strip).toHaveAttribute('data-kpi-strip', 'comfortable');
     // The embedding model is a plain line, never a numeral tile.
     expect(within(strip).queryByText('mock-embed')).toBeNull();
     expect(screen.getByTestId('knowledge-embedding-model')).toHaveTextContent('Embedding model mock-embed');
@@ -152,7 +153,7 @@ describe('Intelligence leaves after the first load (Round 14, IN2 to IN5, F19)',
     expect(within(saved).getByRole('button', { name: 'Refresh memory' })).toBeInTheDocument();
     expect(within(saved).getByRole('button', { name: 'About memory' })).toBeInTheDocument();
     expect(screen.queryByText('What is memory?')).toBeNull();
-    expect(screen.getByRole('group', { name: 'Memory summary' })).toHaveAttribute('data-kpi-strip', 'compact');
+    expect(screen.getByRole('group', { name: 'Memory summary' })).toHaveAttribute('data-kpi-strip', 'comfortable');
     // Group titles are sentence case, not tracked capitals.
     const group = within(saved).getByRole('heading', { level: 3, name: 'Network' });
     expect(group.className).not.toMatch(/uppercase|tracking-/);

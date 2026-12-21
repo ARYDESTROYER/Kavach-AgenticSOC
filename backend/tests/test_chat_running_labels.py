@@ -85,7 +85,10 @@ async def test_step_start_is_present_progressive_and_step_end_keeps_the_past(mon
     events, resp, _ = await run(make_engine(gateway), "top source IPs?", prefs, make_ctx(prefs))
     starts = [e.step.label for e in events if isinstance(e, StepStartEvent) and e.step.kind == "tool"]
     ends = [e.step.label for e in events if isinstance(e, StepEndEvent) and e.step.kind == "tool"]
-    assert starts == ["Counting log events"]
+    # Round 20 (CHATUI review X6): a log count may span alerts and event logs, so the real tool
+    # counts records while it runs and when it ends (this fake keeps its own past-tense label).
+    assert starts == ["Counting log records"]
+    assert real.label == "Counted log records"
     assert ends == ["Counted log events"]
     # What is stored (the response's steps) keeps the past tense.
     assert [s.label for s in resp.steps if s.kind == "tool"] == ["Counted log events"]

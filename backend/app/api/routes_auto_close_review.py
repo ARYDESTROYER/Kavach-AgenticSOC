@@ -230,6 +230,17 @@ class ReviewEligible(BaseModel):
     complete: bool
 
 
+class ReviewTrialRequested(BaseModel):
+    """Round 17: the reviews runbook trials asked for in the window (a trial disagreed
+    with an automatic close). They wait in the same queue and look the same to the
+    reviewer, and are never counted in the figures above ("not counted here"). Only the
+    window's count and how many were reviewed: no pending count, so the badge a
+    reviewer sees never tells a trial's pick from a random one (critique 7)."""
+
+    count: int = 0
+    reviewed: int = 0
+
+
 class AutoCloseReviewMetrics(BaseModel):
     """The Agent effectiveness "Auto-close review" module (D6.12) over the cases sampled
     in ``window``. Never a composite score."""
@@ -255,6 +266,7 @@ class AutoCloseReviewMetrics(BaseModel):
     ledger_complete: bool
     statement: str
     generated_at: str
+    trial_requested: ReviewTrialRequested = Field(default_factory=ReviewTrialRequested)
 
 
 # --------------------------------------------------------------------------- #

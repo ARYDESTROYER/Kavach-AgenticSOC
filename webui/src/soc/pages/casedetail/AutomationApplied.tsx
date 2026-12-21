@@ -1,7 +1,7 @@
 /**
  * AutomationApplied: the SAFE actions threshold automation applied to a case (F10), in the
- * Brief's Decision lane behind "Automation applied (N)" (Round 16, SPEC D8; the
- * Investigation tab's Decision before it). Renders nothing when none ran.
+ * Summary's Decision record under "Automation applied" (Round 17; the Brief's Decision lane
+ * in Round 16, the Investigation tab's Decision before it). Renders nothing when none ran.
  *
  * Round 16 ([cmux] R8): an approval request reads as one sentence, "Approval requested:
  * acknowledge (automation)", with the proposal named once and "Open in Approvals" for a
@@ -107,7 +107,7 @@ export interface AutomationAppliedProps {
   className?: string;
   /** Open the Approvals queue (offered only to a viewer who can read it). */
   onOpenApprovals?: () => void;
-  /** Show the panel's own heading (off inside the Brief's "Automation applied (N)"). */
+  /** Show the panel's own heading (off under the Decision record's "Automation applied"). */
   heading?: boolean;
 }
 

@@ -346,7 +346,7 @@ describe('Overview — Round 12 data inventory (every datum survives the redesig
     expect(within(funnel).getByRole('radio', { name: 'Detailed' })).toBeInTheDocument();
     expect(within(funnel).getByRole('button', { name: 'Open full-screen noise reduction flow' })).toHaveTextContent('Full screen');
     expect(within(funnel).getByRole('button', { name: 'Hide noise funnel' })).toBeInTheDocument();
-    for (const stage of ['Alerts ingested', 'After clustering', 'Cases opened', 'Auto-cleared by AI', 'Escalated', 'Closed by human', 'Not analyst-closed']) {
+    for (const stage of ['Records ingested', 'After clustering', 'Cases opened', 'Auto-cleared by AI', 'Escalated', 'Closed by human', 'Not analyst-closed']) {
       expect(within(funnel).getAllByText(stage).length, stage).toBeGreaterThan(0);
     }
     // Additive headline: 1 − 40 / 1000.
@@ -383,7 +383,7 @@ describe('Overview — Round 12 data inventory (every datum survives the redesig
     }
     expect(within(card).getByTestId('human-vs-ai-chart')).toBeInTheDocument();
     expect(card).toHaveTextContent(/times in UTC/);
-    expect(within(card).getByTestId('human-vs-ai-alerts')).toHaveTextContent('30 alerts ingested');
+    expect(within(card).getByTestId('human-vs-ai-alerts')).toHaveTextContent('30 records ingested');
     // Additive: the repeat is named. AI agent IS the Auto-closed tile's count.
     expect(within(card).getByTestId('human-vs-ai-cross-reference')).toHaveTextContent(
       'AI agent is the same count as Auto-closed above.',
@@ -489,13 +489,14 @@ describe('Overview — Round 12 data inventory (every datum survives the redesig
     expect(within(timing).queryByTitle(/^Mean time/)).toBeNull();
     expect(within(timing).getByText('p50 · 3 samples · p90 30m')).toBeInTheDocument();
     expect(within(timing).getByText('p50 · 2 samples · p90 2h')).toBeInTheDocument();
-    expect(within(timing).getByRole('button', { name: 'Detail →' })).toBeInTheDocument();
+    // Round 18 (UI/UX item 17): the panel-link grammar, its arrow an icon, not in the name.
+    expect(within(timing).getByRole('button', { name: 'Detail' })).toHaveAttribute('data-panel-link');
 
     // Latest cases: rows with title, id, age, status and — terminal — the outcome.
     const queue = within(band).getByRole('region', { name: 'Latest cases' });
     expect(within(queue).getByTestId('window-caption')).toHaveTextContent(/^Newest of the last 24 hours$/);
     expect(within(queue).queryByText('Real-time triage queue')).toBeNull();
-    expect(within(queue).getByRole('button', { name: 'View all' })).toBeInTheDocument();
+    expect(within(queue).getByRole('button', { name: 'View all' })).toHaveAttribute('data-panel-link');
     const rows = within(queue).getAllByRole('button', { name: /^Open case / });
     expect(rows).toHaveLength(3);
     const fpRow = within(queue).getByRole('button', { name: /Open case Benign admin login \(CASE-1003\)/ });
@@ -946,7 +947,7 @@ describe('Overview — Round 12 review: one population per instrument, honest bo
 
   it('a quiet refresh shows a changed flow stage total without counting up', async () => {
     await mount();
-    // The stage rail's first count is "Alerts ingested" (the rail the Detailed view and a
+    // The stage rail's first count is "Records ingested" (the rail the Detailed view and a
     // phone's Simple view show). A LIVE tick with steady ingest used to roll it every 5s.
     const ingested = within(screen.getByTestId('noise-stage-rail')).getAllByTestId('count-up')[0];
     expect(ingested).toHaveTextContent('1000');
@@ -1437,7 +1438,7 @@ describe('Overview, Round 14: no band headers, one freshness stamp (SPEC §4.3)'
     noiseMock.mockRejectedValue(new Error('noise counters unavailable'));
     await userEvent.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await userEvent.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', {
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', {
         name: /Last 7 days/i,
       }),
     );

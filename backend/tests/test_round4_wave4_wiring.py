@@ -132,7 +132,8 @@ async def test_all_toggles_off_boot_is_byte_identical():
     try:
         # The schedulers were started under start_poller...
         assert state._scheduler_running is True
-        assert len(state._scheduler_tasks) == 3
+        # Three Round 4 loops plus the Round 20 daily event review's loop (HUNT SPEC 5.1).
+        assert len(state._scheduler_tasks) == 4
         assert all(not t.done() for t in state._scheduler_tasks)
         # Autopilot overhaul: the smart engines default ON, but setup is incomplete
         # (fresh tenant) so every scheduler tick is gated OFF and NO-OPs; batch stays off.
@@ -197,13 +198,13 @@ async def test_schedulers_start_and_stop_cleanly_when_enabled():
     try:
         assert state._scheduler_running is True
         tasks = list(state._scheduler_tasks)
-        assert len(tasks) == 3
+        assert len(tasks) == 4  # with the Round 20 daily event review's loop
         # Give the loops a moment to run at least one guarded tick (no crash).
         await asyncio.sleep(0)
         assert all(not t.done() for t in tasks)
     finally:
         await state.shutdown()
-    # All three were cancelled + drained.
+    # All four were cancelled + drained.
     assert state._scheduler_running is False
     assert all(t.cancelled() or t.done() for t in tasks)
 
@@ -216,7 +217,7 @@ async def test_run_schedulers_is_idempotent():
         first = list(state._scheduler_tasks)
         await state._run_schedulers()  # second call is a no-op (already running)
         assert state._scheduler_tasks == first
-        assert len(state._scheduler_tasks) == 3
+        assert len(state._scheduler_tasks) == 4  # with the Round 20 review loop
     finally:
         await state.shutdown()
 

@@ -18,6 +18,8 @@ vi.mock('@/lib/api-runbooks', () => ({
   getRunbookMetrics: mocks.getRunbookMetrics,
   exportRunbookMarkdown: mocks.exportRunbookMarkdown,
   importRunbook: vi.fn(),
+  // Round 19: the Trials panel reads its own list (never settles here).
+  getRunbookTrials: () => new Promise(() => undefined),
 }));
 vi.mock('@/lib/download-blob', () => ({ downloadBlob: mocks.downloadBlob }));
 vi.mock('@/soc/components/Can', async (importOriginal) => {
@@ -65,6 +67,14 @@ describe('Export all as Markdown', () => {
       </TooltipProvider>,
     );
     await screen.findByText('phishing-triage');
+    // The Trials panel (Round 19) is a lazy chunk the page suspends on. Its first import can
+    // take longer than the library read, so it used to finish loading later in the test, on
+    // the plain await of the archive read below, outside act: React printed "A suspended
+    // resource finished loading inside a test, but the event was not wrapped in act(...)" and
+    // the strict gate failed on the stderr. Wait for it here, inside the library's async
+    // wait, so the page is settled before the export runs. A loaded machine (the whole suite
+    // in parallel) can take longer than waitFor's default second to import the chunk.
+    await waitFor(() => expect(document.querySelector('[data-trials-panel]')).not.toBeNull(), { timeout: 5000 });
     fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Export all as Markdown' }));
     await waitFor(() => expect(mocks.downloadBlob).toHaveBeenCalledTimes(1));

@@ -1,0 +1,72 @@
+{
+  "_note": "GET /api/rag/documents on the seeded Demo (Round 19 UIX part 1), trimmed to three resolved-case documents and three others; the full response held 70 documents, 56 of them resolved cases, all labelled. Other documents carry neither case_label nor case_closed_at.",
+  "documents": [
+    {
+      "document_id": "resolved_case:demo-tune-00000539-0000",
+      "title": "resolved_case:demo-tune-00000539-0000",
+      "source": "resolved_case",
+      "chunk_count": 1,
+      "embedding_model": "text-embedding-3-small",
+      "dim": 256,
+      "added_at": "",
+      "tags": [],
+      "case_label": "CASE-000048",
+      "case_closed_at": "2026-12-13T03:45:54.502000Z"
+    },
+    {
+      "document_id": "resolved_case:demo-00000539-0001",
+      "title": "resolved_case:demo-00000539-0001",
+      "source": "resolved_case",
+      "chunk_count": 1,
+      "embedding_model": "text-embedding-3-small",
+      "dim": 256,
+      "added_at": "",
+      "tags": [],
+      "case_label": "CASE-000042",
+      "case_closed_at": "2026-12-13T03:46:54.502000Z"
+    },
+    {
+      "document_id": "resolved_case:demo-00000539-0000",
+      "title": "resolved_case:demo-00000539-0000",
+      "source": "resolved_case",
+      "chunk_count": 1,
+      "embedding_model": "text-embedding-3-small",
+      "dim": 256,
+      "added_at": "",
+      "tags": [],
+      "case_label": "CASE-000041",
+      "case_closed_at": "2026-12-13T01:29:35.900000Z"
+    },
+    {
+      "document_id": "runbook-library:brute-force-password-spray:v1-fa65675812c3",
+      "title": "Brute force and password spray",
+      "source": "runbook",
+      "chunk_count": 4,
+      "embedding_model": "text-embedding-3-small",
+      "dim": 256,
+      "added_at": "",
+      "tags": []
+    },
+    {
+      "document_id": "runbook-library:cloud-identity-keys:v1-f7966ac9a094",
+      "title": "Cloud identity and access key compromise",
+      "source": "runbook",
+      "chunk_count": 5,
+      "embedding_model": "text-embedding-3-small",
+      "dim": 256,
+      "added_at": "",
+      "tags": []
+    },
+    {
+      "document_id": "runbook-library:compromised-account:v1-8450588d44ce",
+      "title": "Compromised account or suspicious sign-in",
+      "source": "runbook",
+      "chunk_count": 4,
+      "embedding_model": "text-embedding-3-small",
+      "dim": 256,
+      "added_at": "",
+      "tags": []
+    }
+  ],
+  "count": 70
+}

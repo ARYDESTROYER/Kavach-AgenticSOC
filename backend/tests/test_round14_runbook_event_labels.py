@@ -56,6 +56,14 @@ AUDIT_FIRST = {
     "step.updated", "step.decision_recorded", "step.action_recorded",
     "step.approved", "step.rejected", "step.evidence_collected",
     "step.ai_drafted", "step.ai_draft_confirmed",
+    # Round 17 runbook trials: a publisher's start and stop (the trial routes).
+    "runbook.trial_started", "runbook.trial_stopped",
+}
+#: Round 19: audit-first writes whose failure row names its own action (the
+#: ``failure`` argument of ``audited_write``): Move back to trial and its compensation.
+AUDIT_FIRST_EXPLICIT = {
+    "runbook.returned_to_trial": "runbook.return_to_trial_failed",
+    "runbook.return_to_trial_reverted": "runbook.return_to_trial_revert_failed",
 }
 #: Rows appended on their own: a consequence of a write that already has its row
 #: (``record_strict``, a failure is only logged), an export (a read), a best-effort
@@ -64,6 +72,12 @@ APPENDED_ONLY = {
     "run.attach_skipped", "run.started", "run.completed", "step.approval_requested",
     "case.closed_with_open_steps", "runbook.exported", "runbook.reindexed",
     "runbook.migration_skipped", "runbook.selected",
+    # Round 17: a trial's separate investigation records its own outcome (one summary
+    # row and one row per tool step); neither is audited first.
+    "runbook.trial_shadow_run", "runbook.trial_shadow_step",
+    # Round 20: one durable row before each read a trial's investigation sends; the
+    # read is what it records, so there is no write to fail after it.
+    "runbook.trial_shadow_read",
 }
 CATEGORY_OF_RESOURCE = {"runbook": "config", "run": "case_work", "step": "case_work", "case": "case_work"}
 
@@ -98,8 +112,16 @@ def test_every_runbook_action_a_writer_records_has_an_exact_entry() -> None:
 def test_every_writer_action_is_declared_audit_first_or_appended_only() -> None:
     """A new runbook action must say whether it can have a failure row."""
     assert AUDIT_FIRST.isdisjoint(APPENDED_ONLY)
-    undeclared = sorted(_writer_actions() - AUDIT_FIRST - APPENDED_ONLY)
+    explicit = set(AUDIT_FIRST_EXPLICIT) | set(AUDIT_FIRST_EXPLICIT.values())
+    undeclared = sorted(_writer_actions() - AUDIT_FIRST - APPENDED_ONLY - explicit)
     assert undeclared == []
+
+
+@pytest.mark.parametrize(("action", "failure"), sorted(AUDIT_FIRST_EXPLICIT.items()))
+def test_an_explicit_failure_row_reads_in_its_action_category(action: str, failure: str) -> None:
+    success, failed = _entry(action), _entry(failure)
+    assert failed.category == success.category == CATEGORY_OF_RESOURCE[action.partition(".")[0]]
+    assert failed.label != success.label
 
 
 @pytest.mark.parametrize("action", sorted(AUDIT_FIRST))

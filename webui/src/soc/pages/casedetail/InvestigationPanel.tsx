@@ -3,21 +3,26 @@
  * §4.4 WP03; the Investigation tab before it). The AI lane, and only it.
  *
  * One muted line first: the model is advisory and the code decides (the Decision is the
- * Brief's lane). Then, in flat sections divided by hairlines:
+ * Summary's module). Then, in flat sections divided by hairlines:
  *
  *   1. AI ASSESSMENT: the model's reading only (G17: it never falls back to the code's
- *      `decision_rationale`), the findings it recorded (`FindingsList`, whose "Cites N
+ *      `decision_rationale`), the action it recommended ("Recommended action" while the
+ *      case is open, "Recommended at triage" once it ended; Round 17), the findings it recorded (`FindingsList`, whose "Cites N
  *      events" opens the Evidence tab narrowed to those events) and the query to
  *      reproduce them, with the full assessment evidence (<WhyPanel>) one disclosure away.
- *   2. INPUTS: the knowledge and procedures the investigator consulted.
- *   3. TRACE: the ReAct <TraceTimeline>, with its step and tool counts (once, beside
+ *   2. WHAT THE INVESTIGATOR READ (Round 20, LOGS SPEC 6.1): each source read of the
+ *      run, from `GET /api/cases/{id}/investigation-reads` (`reads/InvestigationReads`),
+ *      read again only when a run ends.
+ *   3. INPUTS: the knowledge and procedures the investigator consulted.
+ *   4. TRACE: the ReAct <TraceTimeline>, with its step and tool counts (once, beside
  *      the heading; the card repeats a count only while a filter narrows it), an actor
  *      filter and "Jump to decision"; collapsed, and open while an AI run is under way.
  *      A person opening the Evidence tab is not a step of it (`investigationSpans`).
- *   4. PREVIOUS GRADINGS, when any.
+ *   5. PREVIOUS GRADINGS, when any.
  *
- * Moved out (Round 16): the Decision and the automation applied (the Brief's Decision
- * lane), and Threat context (the Evidence tab). Nothing on this tab is the code's or the
+ * Moved out (Round 16): the Decision and the automation applied (the Summary's Decision
+ * module and its Decision record since Round 17; the Situation band's decision line since
+ * Round 18), and Threat context (the Evidence tab). Nothing on this tab is the code's or the
  * source's, so no `code` provenance tag renders here. The verdict, confidence and risk are
  * the header's.
  *
@@ -40,6 +45,8 @@ import { WhyPanel } from './WhyPanel';
 import { InvestigationInputs } from './InvestigationInputs';
 import { GradingHistory } from './grading';
 import { FindingsList } from './records/FindingsList';
+import { InvestigationReads } from './reads/InvestigationReads';
+import { useInvestigationReads, type LoadReads } from './reads/useInvestigationReads';
 import {
   TRACE_FILTERS,
   TraceTimeline,
@@ -51,6 +58,7 @@ import {
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { ProvenanceTag } from '@/soc/components/ProvenanceTag';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
+import { isTerminalStatus } from '@/soc/components/outcome';
 import { aiAssessed, aiAssessmentText } from './caseFacts';
 import { CASE_MANAGER_PANEL_PADDING, PanelSection } from './shared';
 
@@ -101,14 +109,23 @@ const DisclosureTrigger: React.FC<{
 export { aiAssessmentText };
 
 /** The tab's first line: the model is advisory, and the code decides. */
-export const AI_ADVISORY_LINE = 'Advisory. The case route is decided by code; see the Decision on the Brief.';
+export const AI_ADVISORY_LINE = 'Advisory. The case route is decided by code; see the Decision on the Summary.';
+
+/**
+ * The label of the action the AI recommended: "Recommended action" while the case is open
+ * (the Summary's words), "Recommended at triage" once it ended, so a past suggestion never
+ * reads as a current one.
+ */
+export function recommendationLabel(c: Case): string {
+  return isTerminalStatus(c.status) ? 'Recommended at triage' : 'Recommended action';
+}
 
 /**
  * The AI investigation tab (see the module note): the AI assessment, the inputs, the
  * trace and earlier gradings. Every datum of the earlier layout is kept or has one home
  * elsewhere: the reasoning, the findings, the reproduce query, the full assessment
  * evidence, every trace step and the grading history here; the decision line and record,
- * the policy inputs and the automation on the Brief; threat context on Evidence.
+ * the policy inputs and the automation on the Summary; threat context on Evidence.
  */
 export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
   c,
@@ -124,7 +141,10 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
   onTraceRequestHandled,
   aiRunning = false,
   onShowEvents,
+  loadReads,
+  canManageSettings = false,
 }) => {
+  const reads = useInvestigationReads(c.case_id, { running: aiRunning, load: loadReads });
   const [traceOpen, setTraceOpen] = React.useState(false);
   const [evidenceOpen, setEvidenceOpen] = React.useState(false);
   const [actor, setActor] = React.useState<TraceActor>('all');
@@ -132,6 +152,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
   const traceSectionRef = React.useRef<HTMLElement | null>(null);
 
   const assessment = aiAssessmentText(c, rationale);
+  const recommended = (c.recommended_action || '').trim();
   const rationaleCut = rationaleCutText(rationale);
   const findings = (c.evidence || []).filter((e) => e && (e.summary || e.query));
   const reproduce = (c.reproduce_query || '').trim();
@@ -214,13 +235,21 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
             </p>
           )}
 
+          {aiAssessed(c) && recommended ? (
+            <div className="space-y-0.5" data-testid="ai-recommendation">
+              <p className="text-xs font-medium text-muted-foreground">{recommendationLabel(c)}</p>
+              {/* UNTRUSTED model text: plain text. */}
+              <p className="text-sm leading-relaxed text-foreground/90">{recommended}</p>
+            </div>
+          ) : null}
+
           {rationaleCut ? (
             <p className="text-xs text-muted-foreground" data-testid="rationale-cut">
               {rationaleCut}
             </p>
           ) : null}
 
-          <FindingsList findings={findings} onShowEvents={onShowEvents} />
+          <FindingsList findings={findings} onShowEvents={onShowEvents} reads={reads.latest} caseSourceId={c.source_id} />
 
           {reproduce ? (
             <div className="space-y-1.5">
@@ -251,7 +280,16 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
         </div>
       </PanelSection>
 
-      {/* 2. The inputs the latest run selected and actually consulted. */}
+      {/* 2. What the investigator read: each source read of the run (Round 20). */}
+      <InvestigationReads
+        caseId={c.case_id}
+        reads={reads}
+        running={aiRunning}
+        canManageSettings={canManageSettings}
+        investigated={Boolean(c.verdict)}
+      />
+
+      {/* 3. The inputs the latest run selected and actually consulted. */}
       <InvestigationInputs
         rationale={rationale}
         loading={rationaleLoading}
@@ -261,7 +299,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
         showSelectionStatus
       />
 
-      {/* 3. TRACE: collapsed by default and open while an AI run is under way. */}
+      {/* 4. TRACE: collapsed by default and open while an AI run is under way. */}
       <section
         ref={traceSectionRef}
         aria-labelledby="case-manager-trace-title"
@@ -336,7 +374,7 @@ export const InvestigationPanel: React.FC<InvestigationPanelProps> = ({
         </Collapsible>
       </section>
 
-      {/* 4. Earlier gradings of the AI on this case. */}
+      {/* 5. Earlier gradings of the AI on this case. */}
       {c.feedback && c.feedback.length ? (
         <PanelSection title="Previous gradings" testId="investigation-gradings">
           <GradingHistory feedback={c.feedback} className="max-w-3xl" />
@@ -378,7 +416,11 @@ export interface InvestigationPanelProps {
    */
   aiRunning?: boolean;
   /** A finding's "Cites N events": open the Evidence tab narrowed to those events. */
-  onShowEvents?: (eventIds: string[]) => void;
+  onShowEvents?: (eventIds: string[], elsewhere?: number) => void;
+  /** Injectable for tests: the reads route (default `getInvestigationReads`). */
+  loadReads?: LoadReads;
+  /** The viewer holds `settings:manage` (the reads module's "Read all sources" link). */
+  canManageSettings?: boolean;
 }
 
 /**

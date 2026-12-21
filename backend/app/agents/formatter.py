@@ -19,6 +19,10 @@ from ..constants import ActionType, Role
 from ..llm.gateway import BudgetBlocked, GatewayError, LLMGateway
 from ..models import VerdictResult
 from ..utils import extract_json, truncate
+
+#: Round 20 (LOGS-D4): the evidence references grounding fills after the formatter, left out
+#: of the draft the formatter reshapes.
+_FORMATTER_EXCLUDE = {"evidence": {"__all__": {"event_refs", "queries", "read_refs"}}}
 from .common import coerce_verdict
 from .prompts import FORMATTER_SYSTEM
 
@@ -45,7 +49,10 @@ class Formatter:
         model_cfg = model_cfg or prefs.formatter_model
         payload = {
             "reasoning": truncate(reasoning, 4000),
-            "draft_verdict": draft.model_dump(mode="json"),
+            # Round 20 (LOGS-D4): the formatter's input stays as before 0.2.1. The evidence's
+            # references are filled from the reads after the formatter (grounding), never by
+            # a model, so the draft it reshapes leaves them out.
+            "draft_verdict": draft.model_dump(mode="json", exclude=_FORMATTER_EXCLUDE),
         }
         messages = [
             {"role": "system", "content": FORMATTER_SYSTEM},

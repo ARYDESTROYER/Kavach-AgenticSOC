@@ -24,6 +24,7 @@ import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainWilson } from '@/lib/explain/stats';
+import { settingsPathText } from '@/soc/pages/settings/settings-sections-meta';
 import type { Explanation } from '@/lib/explain/types';
 
 /**
@@ -103,7 +104,7 @@ export function AutoCloseReviewBody({ data }: { data: AutoCloseReviewMetrics }) 
     <div className="space-y-4">
       {!data.enabled ? (
         <p className="text-sm text-muted-foreground" data-testid="review-module-off">
-          Auto-close review is off. Turn it on in Settings, Detection, Auto-close review.
+          Auto-close review is off. Turn it on in {settingsPathText('detection', 'Auto-close review')}.
         </p>
       ) : null}
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
@@ -137,6 +138,14 @@ export function AutoCloseReviewBody({ data }: { data: AutoCloseReviewMetrics }) 
         <p className="text-sm text-muted-foreground" data-testid="review-statement">
           {data.statement}
         </p>
+        {data.trial_requested?.count ? (
+          <p className="text-sm text-muted-foreground" data-testid="review-trial-requested">
+            {/* Round 17: reviews a runbook trial asked for are kept out of the random sample's figures. */}
+            {data.trial_requested.count === 1
+              ? '1 review requested by a runbook trial is not counted here.'
+              : `${fmtNumber(data.trial_requested.count)} reviews requested by runbook trials are not counted here.`}
+          </p>
+        ) : null}
       </div>
       <div className="space-y-1" data-testid="review-missed-threats">
         <div className="flex items-center gap-2 text-sm font-medium text-foreground">
@@ -233,7 +242,9 @@ export default function AutoCloseReviewModule({ hours, refreshKey = 0 }: { hours
   return (
     <Panel title="Auto-close review" caption={state.data?.window.label ?? 'the selected range'} data-testid="auto-close-review-module">
       {state.loading && !state.data ? (
-        <LoadingState label="Loading the auto-close review" layout="inline" />
+        // The first load holds about the settled body's height (Round 19 UIX), so the
+        // evidence below does not jump when the figures land.
+        <LoadingState label="Loading the auto-close review" layout="inline" className="min-h-96" />
       ) : state.error && !state.data ? (
         <LoadError
           error={state.error}

@@ -360,14 +360,21 @@ async def test_a_run_without_a_readable_start_or_cap_never_waits(
 def test_a_short_time_cap_never_turns_a_paced_demo_run_into_a_timeout(
     demo: TestClient, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A 3 s time cap in Settings: the paced Reinvestigate still ends with the case's
-    own benign false positive, not "Investigation exceeded the 3s time cap"."""
+    """The shortest time cap Settings allows: the paced Reinvestigate still ends with the
+    case's own benign false positive, not "Investigation exceeded the time cap".
+
+    Round 20 (LOGS-D14, SPEC 5.13): the Demo investigates in ``v2``, whose time cap is
+    ``investigator_logs.timeout_seconds`` (at least 30 s); the pauses use a share of that
+    cap, here made small so the test stays short."""
     state = _state(demo)
     prefs = state.execution_prefs
-    capped = prefs.model_copy(update={"caps": prefs.caps.model_copy(update={"timeout_seconds": 3})})
+    logs = prefs.investigator_logs.model_copy(update={"timeout_seconds": 30})
+    capped = prefs.model_copy(update={"caps": prefs.caps.model_copy(update={"timeout_seconds": 3}),
+                                      "investigator_logs": logs})
     demo.portal.call(lambda: state.update_execution_prefs(capped))
-    assert state.execution_prefs.caps.timeout_seconds == 3
+    assert state.execution_prefs.investigation_caps().timeout_seconds == 30
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 2.0)
+    monkeypatch.setattr(providers, "DEMO_PACE_CAP_SHARE", 0.05)
     case = _case_by_number(demo, "CASE-000045")
     started = time.monotonic()
     response = demo.post(f"/api/cases/{case.case_id}/reinvestigate", json={})

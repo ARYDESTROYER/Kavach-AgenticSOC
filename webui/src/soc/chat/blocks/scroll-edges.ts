@@ -36,6 +36,27 @@ export const TABLE_SCROLL_FADE = [
 ].join(' ');
 
 /**
+ * A table whose last column is pinned (a log table's Raw event, review X2): the end of the
+ * box is never masked, so the pinned icons stay whole; the pinned column draws the end
+ * fade itself, just before its own edge, and a hairline on that edge, while more columns
+ * pass under it. The start side fades as above.
+ */
+export const TABLE_SCROLL_FADE_STICKY_END = [
+  '[&_[data-x-scroll]]:overscroll-x-contain',
+  '[&_[data-x-scroll=start]]:[mask-image:linear-gradient(to_left,black_calc(100%-1.5rem),transparent)]',
+  '[&_[data-x-scroll=both]]:[mask-image:linear-gradient(to_left,black_calc(100%-1.5rem),transparent)]',
+].join(' ');
+
+/** The pinned end column's hairline and the fade before it, shown while more lies under it. */
+export const STICKY_END_EDGE = [
+  'before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-6 before:bg-gradient-to-l before:from-card before:to-transparent before:opacity-0',
+  'after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:w-px after:bg-border after:opacity-0',
+  '[[data-x-scroll=end]_&]:before:opacity-100 [[data-x-scroll=both]_&]:before:opacity-100',
+  '[[data-x-scroll=end]_&]:after:opacity-100 [[data-x-scroll=both]_&]:after:opacity-100',
+  'forced-colors:before:hidden',
+].join(' ');
+
+/**
  * Keep `data-x-scroll` on the table's scroll box (the `<table>`'s parent under `root`)
  * in step with its scroll position and size. A change of `watch` (the block) finds the
  * box again: a render with no visible column has no table.

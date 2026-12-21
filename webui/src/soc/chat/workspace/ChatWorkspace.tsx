@@ -24,15 +24,34 @@
  *
  * The hooks (`useChatConversations`, `useChatEngine`, `useChatContext`) live in the
  * page; this component renders them and owns presentation state only.
+ *
+ * Round 20 (CHATUI D2, D7, D8, D14, D16, D23, SPEC 5.1): the conversation section is a
+ * SIZE container (its height is known from the first frame, `cqh` works) whose children
+ * are always, in DOM order: the toolbar, the region above the dock, the dock, the region
+ * below the dock. The dock (budget alert, offline line, thread catch-up, composer) never
+ * changes its DOM place or its parent in any layout, so the focused textarea is never
+ * blurred; a layout only changes what the two regions hold and which one grows:
+ *
+ *   pending       the list loads: the regions and the dock laid out but hidden (≤ 1,000ms)
+ *   hero          above: the spacer and the head; below: the trust line and the tiles
+ *   docked        above: the transcript lane (its header, then the start stack); below: the trust line
+ *   conversation  above: the transcript lane; below: empty
+ *
+ * `useStartLayout` decides; `useDockGlide` turns the hero's dock moving to the foot (and
+ * back) into a 350ms glide; the start stack's state is one controller (`useStartStack`)
+ * for both its places. A restored conversation is revealed once, in place, under the
+ * restoring loader (at most 1,000ms); the blocks chunk is preloaded at idle when it will
+ * be needed. The section sets the column's variables (`laneVars`), and hosts the one step
+ * inspector (`InspectorHost`).
  */
 import * as React from 'react';
 import { toast } from 'sonner';
 import { RotateCcw } from 'lucide-react';
 
 import type { ChatConversation, ChatConversationSummary, ChatStarter, StarterSurface } from '@/lib/types';
+import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/ui/sheet';
-import { LoadingState } from '@/design-system/loading';
 import { useAuth } from '@/soc/auth';
 import { useAnnouncer } from '@/soc/components/announcer';
 import { useOptionalPrefs } from '@/soc/prefs';
@@ -41,15 +60,24 @@ import { BudgetAlert } from '../composer/BudgetAlert';
 import { Composer, type ComposerHandle } from '../composer/Composer';
 import { pickPromptFromLibrary } from '../composer/library-events';
 import { EmptyState } from '../empty/EmptyState';
-import { LANE_COL, LANE_GRID, laneVars, laneWidthChoiceMatters } from '../message/lane';
+import { CHAT_COL, LANE_GRID, laneVars, laneWidthChoiceMatters } from '../message/lane';
+import { loadAnswerBlocks } from '../message/Message';
 import { NoticeCallout } from '../message/NoticeCallout';
-import { Transcript } from '../message/Transcript';
+import { RestoringLoader, Transcript } from '../message/Transcript';
+import { OfflineLine } from '../composer/OfflineLine';
+import { useOnline } from '../composer/useOnline';
+import { useStartStack } from '../starters/useStartStack';
+import { InspectorHost, inspectorBeside, inspectorInsetPx } from './InspectorHost';
+import { ScopeLine } from './ScopeLine';
+import { StartBody, StartHead, TrustLine, heroRevealClass } from './StartLayout';
+import { FIRST_EXCHANGE_FADE, useDockGlide } from './useDockGlide';
+import { useStartLayout, writeStartHint } from './useStartLayout';
 import { announcedLookupBound, useTurnAnnouncer } from '../message/useTurnAnnouncer';
 import { ShortcutSheet } from '../shortcuts/ShortcutSheet';
 import { ThreadCatchUp } from '../starters/ThreadCatchUp';
 import { useChatStarters, useStarterViewed } from '../starters/useChatStarters';
 import { CHAT_KEYSHORTCUTS, useChatShortcuts } from '../shortcuts/useChatShortcuts';
-import type { ChatConversationsController } from '../useChatConversations';
+import { isPendingThreadRow, type ChatConversationsController } from '../useChatConversations';
 import type { ChatContextController } from '../useChatContext';
 import { type ChatEngine, type ChatUserItem } from '../useChatEngine';
 import { EARLIER_LOAD_ERROR, EARLIER_MISSING_ERROR, useEarlierMessages } from '../useEarlierMessages';
@@ -71,6 +99,57 @@ import {
   computeGeometry,
   useChatGeometry,
 } from './useChatGeometry';
+
+/** How long an arrival's lane waits empty for its question before the docked start shows. */
+export const INTENT_WAIT_MS = 4000;
+
+/**
+ * What sits under the composer (A41, review C6): the hero's region, the docked start's
+ * trust line, or nothing (a conversation, 20px of padding). An arrival with a send intent
+ * (an Ask AI question, Ask about this, Ask again) keeps the conversation's foot for its
+ * whole epoch: while it waits, when its question lands (M1 (d): the composer never moves
+ * before input) and when it fails and the docked start appears (A41: the dock does not
+ * move). The docked start after a failed intent therefore draws no trust line; the trust
+ * line's 8 + 16px and the start's 16px of padding are 20px more than the conversation's.
+ */
+export function dockFoot({
+  hero,
+  startShown,
+  afterIntent,
+}: {
+  hero: boolean;
+  startShown: boolean;
+  /** This epoch opened with a send intent (pending, landed or failed). */
+  afterIntent: boolean;
+}): 'hero' | 'start' | 'conversation' {
+  if (hero) return 'hero';
+  return startShown && !afterIntent ? 'start' : 'conversation';
+}
+
+/** The reveal gate's ceiling (D8 (d)). */
+export const REVEAL_CEILING_MS = 1000;
+
+/**
+ * The hero's spacer (5.2): `clamp(1rem, 40cqh − 16.75rem, 12rem)` puts the composer's
+ * centre at 40% of the section; below a 45rem conversation the head is 24px taller.
+ * Literal, so Tailwind's compiler sees it.
+ */
+export const HERO_SPACER =
+  'h-[clamp(1rem,calc(40cqh_-_18.25rem),12rem)] @[45rem]:h-[clamp(1rem,calc(40cqh_-_16.75rem),12rem)]';
+
+/** Run `task` when the browser is idle (else after 200ms); returns a cancel. */
+export function scheduleIdle(task: () => void): () => void {
+  const idle = window as Window & {
+    requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+    cancelIdleCallback?: (handle: number) => void;
+  };
+  if (typeof idle.requestIdleCallback === 'function') {
+    const handle = idle.requestIdleCallback(task, { timeout: 2000 });
+    return () => idle.cancelIdleCallback?.(handle);
+  }
+  const timer = window.setTimeout(task, 200);
+  return () => window.clearTimeout(timer);
+}
 
 /** Copy for a requested thread that no longer exists (SPEC §10.7). */
 export const REQUESTED_UNAVAILABLE =
@@ -190,6 +269,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const geometryRef = React.useRef(geometry);
   geometryRef.current = geometry;
   const { noteReport } = conv;
+  /** The "Added to report" toast on screen, if any (dismissed when the panel opens). */
+  const addedToastRef = React.useRef<string | number | null>(null);
   const onAdded = React.useCallback(
     (count: number, reportId: string) => {
       // The row learns its report now (the first add created it), so the rail's "Open
@@ -207,10 +288,16 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
         setPanelOpen(true);
         return;
       }
-      toast('Added to report', { action: { label: 'Open', onClick: () => setPanelOpen(true) } });
+      addedToastRef.current = toast('Added to report', { action: { label: 'Open', onClick: () => setPanelOpen(true) } });
     },
     [activeId, announce, noteReport],
   );
+  // Review X14: once the panel is open its toast's Open has nothing left to do; it goes.
+  React.useEffect(() => {
+    if (!panelOpen || addedToastRef.current == null) return;
+    toast.dismiss(addedToastRef.current);
+    addedToastRef.current = null;
+  }, [panelOpen]);
   const report = useConversationReport({
     conversationId: activeId,
     reportId: summary?.report_id ?? null,
@@ -338,10 +425,10 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
 
   /* -------------------------------------------------------------- derived -- */
 
-  const disabledReason = conv.restoring
-    ? 'Restoring this conversation…'
-    : conv.threadError
-      ? 'Restore this conversation before sending'
+  const disabledReason = conv.threadError
+    ? 'Restore this conversation before sending'
+    : conv.restoring
+      ? 'Restoring this conversation…'
       : null;
 
   // A highlight belongs to one conversation: it applies only once that conversation is
@@ -419,9 +506,12 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const highlightReady =
     highlightRestored && !(!highlightShown && (earlierLoading || seekFailed || (seekOlder && !seekStarted)));
 
+  // While the conversation list loads the toolbar reads "Chat" (D8 (a), D11).
   const title = caseScoped
     ? `Case ${caseId}`
-    : summary?.title || conv.conversation?.title || (activeId ? 'Conversation' : 'New chat');
+    : conv.activeId === undefined
+      ? 'Chat'
+      : summary?.title || conv.conversation?.title || (activeId ? 'Conversation' : 'New chat');
 
   const header = (
     <>
@@ -450,9 +540,150 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   // retry of the same thread keeps its answers in place). A transcript that belongs to
   // another thread never shows under this one's title.
   const restoringOther = conv.restoring && (!engine.items.length || engine.conversationId !== activeId);
-  const replace = restoringOther ? (
-    <LoadingState label="Restoring conversation" description="Loading the saved answers and their evidence." layout="panel" />
-  ) : conv.threadError ? (
+
+  /* ------------------------------------------------ the start layout (5.1) -- */
+
+  const listResolved = caseScoped || conv.activeId !== undefined;
+  // A send intent (an Ask AI chip, "Ask about this", Ask again) is consumed by the page as
+  // its question is fetched, so it is latched for this start screen: the lane stays empty
+  // with the dock at the foot until the question lands, and if it never does (a failed
+  // intent's toast) the docked start fills the lane after a short wait, never the hero.
+  const intentNow = !caseScoped && !!(conv.topic || conv.entity || conv.resend);
+  const epoch = conv.transcriptEpoch;
+  const [intent, setIntent] = React.useState<{ key: number; expired: boolean } | null>(null);
+  React.useLayoutEffect(() => {
+    if (intentNow) setIntent((prev) => (prev && prev.key === epoch && !prev.expired ? prev : { key: epoch, expired: false }));
+  }, [epoch, intentNow]);
+  React.useEffect(() => {
+    if (!intent || intent.expired) return undefined;
+    const timer = window.setTimeout(() => setIntent((prev) => (prev ? { ...prev, expired: true } : prev)), INTENT_WAIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [intent]);
+  const intentHere = !!intent && intent.key === epoch;
+  const hasTurns = engine.items.length > 0;
+  // A selected thread whose transcript is not yet the engine's (its detail has arrived, the
+  // engine takes it a commit later) is still restoring: no start layout may show between
+  // the two, or the dock would glide up to a hero and back (measured in M1 (b)).
+  const hydrating = !caseScoped && !!activeId && engine.conversationId !== activeId && !hasTurns;
+  // The composer has focus or holds a draft: a width change does not re-decide then.
+  const [dockFocused, setDockFocused] = React.useState(false);
+  const composerEngaged = dockFocused || engine.draft.trim().length > 0;
+  const { layout, hintedHistory } = useStartLayout({
+    caseScoped,
+    listResolved,
+    hasTurns,
+    restoring: restoringOther || !!conv.threadError || (!caseScoped && conv.restoring && !hasTurns) || hydrating,
+    sendPending: intentNow || (intentHere && !intent?.expired),
+    hasHeader,
+    width: geometry.conversationWidth,
+    height: geometry.frameHeight,
+    composerEngaged,
+    startKey: conv.transcriptEpoch,
+    heroAllowed: !intentHere,
+  });
+  const pending = layout === 'pending';
+  const hero = layout === 'hero';
+  const startShown = !caseScoped && (hero || layout === 'docked') && !hasTurns;
+  const foot = dockFoot({ hero, startShown, afterIntent: !caseScoped && (intentNow || intentHere) });
+
+  // The layout hint (4.2): written whenever the list resolves; read only at the ceiling.
+  const historyKnown = !caseScoped && conv.activeId !== undefined && !conv.listLoading && !conv.listError;
+  const hasHistory = conv.conversations.length > 0;
+  React.useEffect(() => {
+    if (historyKnown) writeStartHint(hasHistory ? 'history' : 'empty');
+  }, [hasHistory, historyKnown]);
+
+  // The start stack's one controller (5.1 item 6): the hero and the docked start draw it.
+  const stack = useStartStack({
+    context: ctx,
+    // The cards: null while the viewer has suggestions off (no request).
+    starters: caseScoped || !suggestOn ? null : { ...homeStarters, loading: homeStarters.loading || !suggestKnown },
+    principal,
+    disabled: busy || !!disabledReason,
+    onActivate: (starter) => activateStarter(starter, 'home'),
+    onShownKeysChange,
+    active: startShown,
+    hero,
+  });
+
+  // The dock glides between the hero and the foot (D7).
+  const dockRef = React.useRef<HTMLDivElement>(null);
+  useDockGlide(dockRef, layout);
+  // Focus inside the dock (the composer and its controls) holds the start layout.
+  React.useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return undefined;
+    const onIn = () => setDockFocused(true);
+    const onOut = (event: FocusEvent) => {
+      if (!dock.contains(event.relatedTarget as Node | null)) setDockFocused(false);
+    };
+    dock.addEventListener('focusin', onIn);
+    dock.addEventListener('focusout', onOut);
+    return () => {
+      dock.removeEventListener('focusin', onIn);
+      dock.removeEventListener('focusout', onOut);
+    };
+  }, []);
+  // The first exchange fades in after a glide from the hero (D7, D17).
+  const [fromHero, setFromHero] = React.useState(false);
+  const previousLayout = React.useRef(layout);
+  React.useLayoutEffect(() => {
+    if (previousLayout.current === layout) return;
+    setFromHero(previousLayout.current === 'hero' && layout === 'conversation');
+    previousLayout.current = layout;
+  }, [layout]);
+
+  /* ---------------------------------------------- the restore reveal (D8 d) -- */
+
+  // A restored conversation stays under the restoring loader until it is scrolled to its
+  // end and its blocks chunk has settled, at most 1,000ms, so it appears once, in place.
+  const [revealing, setRevealing] = React.useState(false);
+  /** The thread being read from history (its reveal is pending once it is applied). */
+  const awaitingReveal = React.useRef<string | null>(null);
+  if (!caseScoped && restoringOther && activeId) awaitingReveal.current = activeId;
+  React.useLayoutEffect(() => {
+    const waitingFor = awaitingReveal.current;
+    if (!waitingFor) return undefined;
+    if (activeId !== waitingFor || conv.threadError) {
+      // Another thread, a New chat or a failure (shown at once): nothing to reveal.
+      awaitingReveal.current = null;
+      return undefined;
+    }
+    if (!threadOpen) return undefined;
+    awaitingReveal.current = null;
+    setRevealing(true);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      setRevealing(false);
+    };
+    const timer = window.setTimeout(finish, REVEAL_CEILING_MS);
+    // The blocks chunk settles (or fails, BlockBoundary shows that) within the ceiling.
+    void loadAnswerBlocks().then(
+      () => window.requestAnimationFrame?.(finish) ?? finish(),
+      finish,
+    );
+    return () => {
+      window.clearTimeout(timer);
+      finish();
+    };
+  }, [activeId, conv.threadError, threadOpen]);
+
+  // Preload the blocks chunk at idle when it will be needed: the list holds a
+  // conversation, or a thread is restoring (a new chat on a phone fetches nothing, D8 f).
+  const preloadWanted = !caseScoped && (conv.conversations.length > 0 || conv.restoring);
+  React.useEffect(() => {
+    if (!preloadWanted) return undefined;
+    return scheduleIdle(() => void loadAnswerBlocks().catch(() => undefined));
+  }, [preloadWanted]);
+
+  // A start layout never shows a loader: at the ceiling with an empty hint a new chat
+  // works without the list (4.6).
+  const startLayout = layout === 'hero' || layout === 'docked';
+  // A failed read shows at once (D8 (d)): the hook still counts the thread as restoring
+  // after a failure (no conversation is held for it), so the failure is checked first.
+  const replace = startLayout ? null : conv.threadError ? (
     <div className="space-y-3 pt-4">
       <NoticeCallout kind="provider" tone="critical" title="Could not restore this conversation" message={conv.threadError} />
       <div className="flex flex-wrap gap-2">
@@ -465,6 +696,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
         </Button>
       </div>
     </div>
+  ) : restoringOther || (hintedHistory && !hasTurns) ? (
+    <RestoringLoader />
   ) : null;
 
   const empty = (
@@ -476,14 +709,34 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
       error={context.error}
       onRetry={context.refresh}
       onStarter={(starter) => activateStarter(starter, caseScoped ? 'case' : 'home')}
-      // The start stack's cards: null while the viewer has suggestions off (no request).
       // A case-scoped chat reads its own case chips (the empty state's chips do).
-      starters={caseScoped ? undefined : suggestOn ? { ...homeStarters, loading: homeStarters.loading || !suggestKnown } : null}
+      starters={caseScoped ? undefined : null}
       principal={principal}
       onShownKeysChange={onShownKeysChange}
       caseId={caseId}
+      // The docked start draws the Workspace's own controller (5.1 item 6).
+      stack={caseScoped ? null : stack}
     />
   );
+
+  // The transcript's hairline under the toolbar: only while it is scrolled (D11).
+  const [laneScrolled, setLaneScrolled] = React.useState(false);
+  React.useEffect(() => {
+    const section = conversationRef.current;
+    if (!section) return undefined;
+    const onScroll = (event: Event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement) || !target.matches('[data-chat-scroll-lane]')) return;
+      setLaneScrolled(target.scrollTop > 0);
+    };
+    section.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    return () => section.removeEventListener('scroll', onScroll, { capture: true });
+  }, []);
+  React.useEffect(() => {
+    if (layout !== 'conversation') setLaneScrolled(false);
+  }, [layout]);
+
+  const online = useOnline();
 
   const rail = caseScoped ? null : geometry.rail;
   const railProps = {
@@ -535,6 +788,15 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
   const railZone = rail === 'docked' ? RAIL_WIDTH + 1 : rail === 'strip' ? STRIP_WIDTH + 1 : 0;
   const panelMax = Math.min(PANEL_MAX, (geometry.frameWidth || 1600) - railZone - C_MIN - SPLIT_HANDLE_PX);
   const showPanel = panelOpen && !caseScoped;
+  // A non-modal inspector lies over the frame's end: the conversation gives way to it (X1).
+  const [inspectorShown, setInspectorShown] = React.useState(false);
+  const besideInspector = inspectorBeside(geometry.frameWidth, rail);
+  const inspectorInset = inspectorInsetPx(
+    inspectorShown,
+    besideInspector,
+    showPanel && panelMode === 'split' ? geometry.panelWidth + SPLIT_HANDLE_PX : 0,
+  );
+  const conversationWidth = Math.max(0, geometry.conversationWidth - inspectorInset);
 
   return (
     <div
@@ -549,11 +811,11 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
 
       {rail === 'docked' ? (
         // Not a landmark of its own: the rail's <nav> ("Chat history") is the landmark.
-        <div ref={railZoneRef} className="flex w-[264px] shrink-0 flex-col border-r border-border bg-surface/40" data-testid="chat-history-rail">
+        <div ref={railZoneRef} className="flex w-[264px] shrink-0 flex-col border-r border-border bg-surface" data-testid="chat-history-rail">
           <HistoryRail {...railProps} onCollapse={() => setRailCollapsed(true)} />
         </div>
       ) : rail === 'strip' ? (
-        <div ref={railZoneRef} className="w-12 shrink-0 border-r border-border bg-surface/40">
+        <div ref={railZoneRef} className="w-12 shrink-0 border-r border-border bg-surface">
           <HistoryStrip
             busy={busy}
             onNewChat={newChat}
@@ -594,102 +856,179 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
         </Sheet>
       ) : null}
 
-      <section
-        ref={conversationRef}
-        className="@container flex min-w-0 flex-1 flex-col"
-        aria-label="Conversation"
-        style={laneVars(laneWidth.width) as React.CSSProperties}
+      <InspectorHost
+        beside={besideInspector}
+        busy={busy}
+        conversationKey={caseScoped ? `case:${caseId}` : conv.transcriptEpoch}
+        onShownChange={setInspectorShown}
       >
-        <ThreadToolbar
-          title={title}
-          summary={caseScoped ? null : summary}
-          caseScoped={caseScoped}
-          railInSheet={rail === 'sheet'}
-          onOpenHistory={() => setHistoryOpen(true)}
-          onNewChat={newChat}
-          wide={geometry.conversationWidth >= TOOLBAR_TOTAL_MIN}
-          narrow={geometry.conversationWidth < TOOLBAR_COMPACT_MAX}
-          report={caseScoped ? null : { count: report.count, open: panelOpen, onToggle: () => setPanelOpen((open) => !open) }}
-          busy={busy}
-          onRename={(next) => summary && void conv.rename(summary, next)}
-          onTogglePin={() => summary && void conv.setPinned(summary, !summary.pinned)}
-          onExport={(format) => activeId && void exportThread(activeId, format)}
-          onDelete={() => summary && void conv.remove(summary)}
-          shortcuts={{ newChat: CHAT_KEYSHORTCUTS.newChat, history: CHAT_KEYSHORTCUTS.toggleHistory }}
-          // The widths only where one would change the lane (PW4-9: at 390 px they all gave
-          // the same lane).
-          laneWidth={laneWidthChoiceMatters(geometry.conversationWidth) ? { value: laneWidth.width, onChange: laneWidth.setWidth } : null}
-        />
-
-        <Transcript
-          engine={engine}
-          label={caseScoped ? `Case ${caseId} messages` : 'Messages'}
-          header={hasHeader ? header : null}
-          earlier={
-            caseScoped
-              ? null
-              : {
-                  remaining: earlier.remaining,
-                  loading: earlier.loading,
-                  error: earlier.error,
-                  errorKind: earlier.errorKind,
-                  // Gone (404): re-read the conversation instead of repeating the read.
-                  onReopen: conv.retryThread,
-                  loadedAny: earlier.loadedAny,
-                  onLoad: earlier.load,
-                }
+        <section
+          ref={conversationRef}
+          // A SIZE container (5.1): the hero's arithmetic reads its height (`cqh`), and the
+          // inline-size queries inside it (`@[40rem]:`, `@[30rem]/meta`) keep resolving.
+          className="flex min-w-0 flex-1 flex-col [container-type:size]"
+          aria-label="Conversation"
+          style={
+            {
+              ...laneVars(laneWidth.width, conversationWidth),
+              ...(inspectorInset > 0 ? { marginInlineEnd: inspectorInset } : null),
+            } as React.CSSProperties
           }
-          replace={replace}
-          empty={empty}
-          highlight={highlight}
-          highlightReady={highlightReady}
-          onHighlightDone={conv.clearHighlight}
-          onFocusComposer={focusComposer}
-          reportFor={caseScoped ? undefined : report.bindingFor}
-          onSavePrompt={caseScoped ? undefined : onSavePrompt}
-        />
+          data-chat-conversation=""
+          data-layout={layout}
+          data-inspector-inset={inspectorInset > 0 ? inspectorInset : undefined}
+        >
+          <ThreadToolbar
+            title={title}
+            summary={caseScoped ? null : summary}
+            caseScoped={caseScoped}
+            railInSheet={rail === 'sheet'}
+            onOpenHistory={() => setHistoryOpen(true)}
+            onNewChat={newChat}
+            wide={conversationWidth >= TOOLBAR_TOTAL_MIN}
+            narrow={conversationWidth < TOOLBAR_COMPACT_MAX}
+            report={caseScoped ? null : { count: report.count, open: panelOpen, onToggle: () => setPanelOpen((open) => !open) }}
+            busy={busy}
+            onRename={(next) => summary && void conv.rename(summary, next)}
+            onTogglePin={() => summary && void conv.setPinned(summary, !summary.pinned)}
+            onExport={(format) => activeId && void exportThread(activeId, format)}
+            onDelete={() => summary && void conv.remove(summary)}
+            shortcuts={{ newChat: CHAT_KEYSHORTCUTS.newChat, history: CHAT_KEYSHORTCUTS.toggleHistory }}
+            // The widths only where one would change the page (D3: a lane of 56rem).
+            laneWidth={laneWidthChoiceMatters(conversationWidth) ? { value: laneWidth.width, onChange: laneWidth.setWidth } : null}
+            scrolled={laneScrolled}
+            // On a phone, what a question searches, under the title (D35).
+            scopeLine={caseScoped ? null : <ScopeLine />}
+            // The menu's slot is held from the first turn (or an arrival's intent) until the
+            // thread is saved, so Report does not move when the menu appears (X9).
+            pendingThread={
+              !caseScoped && !(summary && !isPendingThreadRow(summary)) && (hasTurns || intentNow || (intentHere && !intent?.expired))
+            }
+          />
 
-        {/* The transcript reserves a scrollbar gutter on both edges; the composer area
-            reserves the same one (an overflow box with no overflow), and both take their
-            side gutters from the lane grid's tracks, so the composer spans exactly the
-            lane above (the prose's left edge to the bubble's right edge) at every width.
-            Its menus and popovers are portalled, so nothing here is clipped. */}
-        <div className="shrink-0 overflow-hidden pb-4 pt-1 [scrollbar-gutter:stable_both-edges]">
-          <div className={LANE_GRID}>
-            <div className={`${LANE_COL} space-y-2`}>
-              <BudgetAlert context={ctx} />
-              {caseScoped ? null : (
-                <ThreadCatchUp
-                  conversationId={threadOpen ? activeId : null}
-                  principal={principal}
-                  enabled={suggest}
-                  lastAnswerAt={lastAnswerAt}
-                  draftEmpty={!engine.draft.trim()}
-                  busy={busy}
-                  disabled={!!disabledReason}
-                  onSend={(starter) => activateStarter(starter, 'thread')}
-                  // Hide removes the line: focus lands in the composer right below it.
-                  onHidden={focusComposer}
-                />
-              )}
-              <Composer
-                ref={composerRef}
+          {/* The region above the dock. */}
+          {hero ? (
+            <div className={cn('shrink-0', heroRevealClass(stack))} data-chat-start-host="" data-region="above">
+              <div className={LANE_GRID}>
+                <div className={CHAT_COL}>
+                  {/* The spacer puts the composer's centre at 40% of the section (5.2). */}
+                  <div aria-hidden="true" className={HERO_SPACER} data-testid="chat-hero-spacer" />
+                  <StartHead stack={stack} variant="hero" />
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className={cn('flex min-h-0 flex-1 flex-col', pending && 'invisible')} data-region="above">
+              <Transcript
                 engine={engine}
-                context={ctx}
-                variant={caseScoped ? 'case' : 'workspace'}
-                disabledReason={disabledReason}
-                onOpenShortcuts={() => setShortcutsOpen(true)}
-                onComposerFocus={context.revalidate}
-                contextError={context.error}
-                onRetryContext={context.refresh}
-                canChooseModel={canChooseModel}
-                defaultModel={context.defaultModel}
-                conversationTotals={summary ? { tokens: summary.total_tokens ?? null, cost: summary.total_cost ?? null } : null}
+                label={caseScoped ? `Case ${caseId} messages` : 'Messages'}
+                header={hasHeader ? header : null}
+                earlier={
+                  caseScoped
+                    ? null
+                    : {
+                        remaining: earlier.remaining,
+                        loading: earlier.loading,
+                        error: earlier.error,
+                        errorKind: earlier.errorKind,
+                        // Gone (404): re-read the conversation instead of repeating the read.
+                        onReopen: conv.retryThread,
+                        loadedAny: earlier.loadedAny,
+                        onLoad: earlier.load,
+                      }
+                }
+                replace={replace}
+                // A pending send intent lands in an empty lane, never the start (5.1).
+                empty={layout === 'conversation' ? null : empty}
+                highlight={highlight}
+                highlightReady={highlightReady}
+                onHighlightDone={conv.clearHighlight}
+                onFocusComposer={focusComposer}
+                reportFor={caseScoped ? undefined : report.bindingFor}
+                onSavePrompt={caseScoped ? undefined : onSavePrompt}
+                revealing={revealing}
+                className={cn(fromHero && FIRST_EXCHANGE_FADE)}
               />
             </div>
+          )}
+
+          {/* The dock: ONE node in one DOM place in every layout (5.1). It reserves the
+              transcript's scrollbar gutter on both edges (an overflow box with no
+              overflow) and takes its side gutters from the lane grid's tracks, so the
+              composer spans exactly the column above. Its menus and popovers are
+              portalled, so nothing here is clipped. The glide transforms THIS box. */}
+          <div
+            ref={dockRef}
+            className={cn(
+              'shrink-0 overflow-hidden [scrollbar-gutter:stable_both-edges]',
+              foot === 'hero' ? 'pb-0 pt-6' : foot === 'conversation' ? 'pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-1' : 'pb-0 pt-1',
+              pending && 'invisible',
+            )}
+            data-chat-dock=""
+          >
+            <div className={LANE_GRID}>
+              <div className={cn(CHAT_COL, 'space-y-2')}>
+                <BudgetAlert context={ctx} />
+                {online ? null : <OfflineLine />}
+                {caseScoped ? null : (
+                  <ThreadCatchUp
+                    conversationId={threadOpen ? activeId : null}
+                    principal={principal}
+                    enabled={suggest}
+                    lastAnswerAt={lastAnswerAt}
+                    draftEmpty={!engine.draft.trim()}
+                    busy={busy}
+                    disabled={!!disabledReason}
+                    onSend={(starter) => activateStarter(starter, 'thread')}
+                    // Hide removes the line: focus lands in the composer right below it.
+                    onHidden={focusComposer}
+                  />
+                )}
+                <Composer
+                  ref={composerRef}
+                  engine={engine}
+                  context={ctx}
+                  variant={caseScoped ? 'case' : 'workspace'}
+                  disabledReason={disabledReason}
+                  onOpenShortcuts={() => setShortcutsOpen(true)}
+                  onComposerFocus={context.revalidate}
+                  contextError={context.error}
+                  onRetryContext={context.refresh}
+                  canChooseModel={canChooseModel}
+                  defaultModel={context.defaultModel}
+                  conversationTotals={summary ? { tokens: summary.total_tokens ?? null, cost: summary.total_cost ?? null } : null}
+                />
+              </div>
+            </div>
           </div>
-        </div>
-      </section>
+
+          {/* The region below the dock. */}
+          {hero ? (
+            <div className={cn('min-h-0 flex-1 overflow-y-auto overflow-x-hidden [scrollbar-gutter:stable_both-edges]', heroRevealClass(stack))} data-region="below">
+              <div className={LANE_GRID}>
+                <div className={cn(CHAT_COL, 'pb-5')}>
+                  <TrustLine />
+                  <StartBody stack={stack} variant="hero" />
+                </div>
+              </div>
+            </div>
+          ) : foot === 'start' ? (
+            <div
+              className={cn('shrink-0 overflow-hidden pb-[max(1rem,env(safe-area-inset-bottom))] [scrollbar-gutter:stable_both-edges]', pending && 'invisible')}
+              data-region="below"
+            >
+              <div className={LANE_GRID}>
+                <div className={CHAT_COL}>
+                  <TrustLine />
+                </div>
+              </div>
+            </div>
+          ) : (
+            // A conversation, or a docked start after a send intent (C6): nothing under the dock.
+            <div aria-hidden="true" data-region="below" data-foot={startShown ? 'after-intent' : undefined} />
+          )}
+        </section>
+      </InspectorHost>
 
       {showPanel && panelMode === 'split' ? (
         <ReportSplit

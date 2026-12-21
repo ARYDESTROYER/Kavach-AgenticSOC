@@ -62,6 +62,7 @@ import {
 // The right-edge fade measurement, in its own module so a table that is not a
 // `DataTable` (the Logs sheet) shares it without importing this one.
 import { useOverflowRight } from '@/soc/hooks/useOverflowRight';
+import { useTableDensity } from '@/soc/appearance';
 import { useAnnouncer } from './announcer';
 import { EmptyState } from './EmptyState';
 import { semanticColor } from './palette';
@@ -521,6 +522,13 @@ export function TruncatedText({ children, fullText, rich = false, className, onP
   );
 }
 
+/** A label read inside a sentence: its first word lower-cased unless it is an acronym. */
+export function inSentence(label: string): string {
+  const first = label.split(/\s+/, 1)[0] ?? '';
+  if (first.length > 1 && first === first.toUpperCase()) return label;
+  return label.charAt(0).toLowerCase() + label.slice(1);
+}
+
 /**
  * Resolve the DISPLAYED columns from the full column set + the user's column state:
  * hidden ids dropped, then ordered by `order` (any column missing from `order`
@@ -627,8 +635,12 @@ export function DataTable<T>({
   const fixedLayout = displayColumns.some((c) => c.width != null);
 
   // Roomy horizontal padding (below 16px columns visually merge), operational vertical
-  // rhythm in compact density, the pre-Round-14 rows in normal density.
-  const cellPad = density === 'compact' ? 'px-4 py-2' : 'px-4 py-3';
+  // rhythm in compact density, the pre-Round-14 rows in normal density. Round 19 (UIF,
+  // D24): the viewer's Appearance choice "Compact" steps every table one rung tighter.
+  const viewerDensity = useTableDensity();
+  const tight = viewerDensity === 'compact';
+  const cellPad =
+    density === 'compact' ? (tight ? 'px-4 py-1' : 'px-4 py-2') : tight ? 'px-4 py-2' : 'px-4 py-3';
 
   // A fixed-layout table never squeezes a flexible column below its minimum. The browser
   // gives the fixed columns their widths and splits what is left EQUALLY among the
@@ -720,7 +732,9 @@ export function DataTable<T>({
     (pagerHasWork || (selectable && (selected?.length ?? 0) > 0));
   const initialLoading = loading && rows.length === 0;
   const refreshing = loading && rows.length > 0;
-  const loadingLabel = ariaLabel ? `Loading ${ariaLabel}` : 'Loading table';
+  // Sentence case inside the sentence (Round 19 UIX (m)): "Loading cases", never "Loading
+  // Cases"; a leading acronym keeps its capitals ("Loading RBAC roles").
+  const loadingLabel = ariaLabel ? `Loading ${inSentence(ariaLabel)}` : 'Loading table';
   // "Nothing to list at all": an emptied later page (rows closed by bulk work, a stale
   // page in the link) still has records, so it keeps its header, the `empty` row and
   // the pager to go back.
@@ -777,14 +791,14 @@ export function DataTable<T>({
 
   if (showEmptyState) {
     return (
-      <div className={container} data-surface={surface} data-table-empty="">
+      <div className={container} data-surface={surface} data-density={viewerDensity} data-table-empty="">
         {emptyState}
       </div>
     );
   }
 
   return (
-    <div className={container} aria-busy={loading} data-surface={surface}>
+    <div className={container} aria-busy={loading} data-surface={surface} data-density={viewerDensity}>
       <LoadingBar
         active={refreshing}
         size="sm"
@@ -805,7 +819,22 @@ export function DataTable<T>({
                 {selectable && (
                   <TableHead
                     density={density}
-                    className={cn(selectWidth, 'px-4', edgeStart(true), stickyFirstColumn && cn(STICKY_HEAD, 'left-0'))}
+                    className={cn(
+                      selectWidth,
+                      'px-4',
+                      edgeStart(true),
+                      stickyFirstColumn && cn(STICKY_HEAD, 'left-0'),
+                      !(initialLoading || selectableRowIds.length === 0) && 'cursor-pointer',
+                    )}
+                    // The whole leading cell is the checkbox's target (WCAG 2.5.8, Round 18
+                    // UI/UX item 25): the 16px box alone was a 16x16 target. The box keeps
+                    // its look; keyboard users still reach the checkbox itself.
+                    data-select-cell=""
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('[role="checkbox"]')) return;
+                      if (initialLoading || selectableRowIds.length === 0) return;
+                      toggleAll();
+                    }}
                   >
                     <Checkbox
                       checked={
@@ -989,9 +1018,17 @@ export function DataTable<T>({
                             cellPad,
                             edgeStart(true),
                             stickyFirstColumn && cn(STICKY_CELL, 'left-0'),
+                            rowSelectable && 'cursor-pointer',
                           )}
                           style={stickyAccent}
-                          onClick={(e) => e.stopPropagation()}
+                          // The whole leading cell is the row checkbox's target (WCAG 2.5.8,
+                          // Round 18 UI/UX item 25), never the row's own click.
+                          data-select-cell=""
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if ((e.target as HTMLElement).closest('[role="checkbox"]')) return;
+                            if (rowSelectable) toggleRow(id, row, rowIndex);
+                          }}
                         >
                           <span className="inline-flex" title={selectionDisabledReason}>
                             <Checkbox

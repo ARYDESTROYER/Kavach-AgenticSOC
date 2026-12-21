@@ -750,7 +750,8 @@ def test_a_question_about_failed_logins_leads_with_the_log_figures() -> None:
         return out
 
     _rounds, _header, body = drive("Show failed logins by source IP in the last 24 hours", obs)
-    assert body.startswith("Log events matching the text filter `fail`:")
+    # Round 20 (CHATUI review X6): a count whose kinds are not all events reads records.
+    assert body.startswith("Log records matching the text filter `fail`:")
     _rounds, _header, body = drive("Any brute force on our VPN?", obs)
     assert body.startswith("**1 brute-force case**")
 

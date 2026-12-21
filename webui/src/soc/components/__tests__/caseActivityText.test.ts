@@ -506,7 +506,7 @@ describe('activityActorLabel', () => {
   });
 });
 
-describe('decisionRecordSentence (XFCM: the Brief decision line)', () => {
+describe('decisionRecordSentence (XFCM: the Summary decision line)', () => {
   it('says who settled the case and how, from the enum tokens only', () => {
     expect(
       decisionRecordSentence(
@@ -585,10 +585,27 @@ describe('decisionWords (FXA1: the Decision lane and the History share one mappi
       decisionWords(
         'verdict=TRUE_POSITIVE status=escalated decision_by=system risk=7.41 cost=0.02 confidence=0.9 auto_close_gate=class_disabled',
       ),
-    ).toEqual({ route: 'Escalated by the system.', why: 'Auto-close is off for this verdict.' });
+    ).toEqual({ route: 'Sent to an analyst by the case policy.', why: 'Auto-close is off for this verdict.' });
     expect(
       decisionWords('verdict=TRUE_POSITIVE status=escalated decision_by=system risk=7.41 cost=hidden confidence=0.9'),
-    ).toEqual({ route: 'Escalated by the system.', why: '' });
+    ).toEqual({ route: 'Sent to an analyst by the case policy.', why: '' });
+  });
+
+  it('never says the AI closed a case: an automatic close is the case policy\'s (Round 17, #3)', () => {
+    expect(
+      decisionWords('verdict=FALSE_POSITIVE status=closed decision_by=agent risk=8.2 cost=0.01 confidence=0.95 auto_close_gate=cleared'),
+    ).toEqual({ route: 'Closed automatically by the case policy.', why: 'It met the auto-close bar.' });
+    expect(
+      decisionWords('verdict=FALSE_POSITIVE status=resolved decision_by=agent risk=8.2 cost=0.01 confidence=0.95'),
+    ).toEqual({ route: 'Resolved automatically by the case policy.', why: '' });
+    // The record and the rationale of one automatic close read the same.
+    expect(
+      decisionWords('verdict=FALSE_POSITIVE status=closed decision_by=agent risk=8.2 cost=0.01 confidence=0.95')?.route,
+    ).toBe(decisionWords('FALSE_POSITIVE auto-closed: confidence 0.95 >= 0.85 and risk 8.2 <= 30.0; objection window 60m.')?.route);
+    for (const by of ['agent', 'system']) {
+      const words = decisionWords(`verdict=FALSE_POSITIVE status=closed decision_by=${by} risk=8.2 cost=0.01 confidence=0.95`);
+      expect(`${words?.route} ${words?.why}`).not.toMatch(/\bAI\b|agent/i);
+    }
   });
 
   it('words a routing to a person one way, from the record or the rationale (FXF)', () => {

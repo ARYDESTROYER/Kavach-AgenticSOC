@@ -13,13 +13,14 @@
  * they govern fan-out only and NEVER feed the deterministic `decide()` (#3).
  */
 import * as React from 'react';
-import { BellRing, Check, Clock, Loader2, RotateCcw, Save } from 'lucide-react';
+import { BellRing, Check, Clock, Loader2, Minus, RotateCcw, Save } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/cn';
 import {
   inboxApi,
   CATEGORY_META,
+  DEFAULT_OFF_CATEGORIES,
   DIGEST_OPTIONS,
   NOTIFICATION_CATEGORIES,
   NOTIFICATION_CHANNELS,
@@ -77,11 +78,14 @@ function normalize(p: Prefs | null): Prefs {
   };
 }
 
-/** Read one category's pref (absent → enabled, no extra channels). */
+/**
+ * Read one category's pref (absent: enabled, no extra channels; a default-off category such
+ * as the daily event review reads off until the person turns it on).
+ */
 function catPref(prefs: Prefs, cat: string): CategoryPref {
   const c = prefs.categories[cat];
   return {
-    enabled: c?.enabled ?? true,
+    enabled: c?.enabled ?? !Object.prototype.hasOwnProperty.call(DEFAULT_OFF_CATEGORIES, cat),
     channels: Array.isArray(c?.channels) ? c!.channels! : [],
   };
 }
@@ -290,18 +294,39 @@ export function NotificationPrefs({ className, onSaved }: NotificationPrefsProps
                         {categoryBlurb(cat) ? (
                           <p className="text-xs text-muted-foreground">{categoryBlurb(cat)}</p>
                         ) : null}
+                        {DEFAULT_OFF_CATEGORIES[cat] ? (
+                          <p className="text-xs text-muted-foreground" data-testid={`notif-note-${cat}`}>
+                            {`Off by default. ${DEFAULT_OFF_CATEGORIES[cat]}`}
+                          </p>
+                        ) : null}
                       </div>
                     </div>
                   </td>
-                  {/* In-app: always on, never editable. */}
+                  {/* In-app: always on, never editable; a category that is off by default
+                      reaches the inbox only while it is on (Round 20, HUNT SPEC 4.9.2). */}
                   <td className="px-3 py-3 text-center align-middle">
-                    <span
-                      className="inline-flex size-6 items-center justify-center rounded-full bg-success/10 text-success"
-                      title="The in-app inbox always records this category"
-                      aria-label="In-app always on"
-                    >
-                      <Check className="size-3.5" aria-hidden />
-                    </span>
+                    {!enabled && DEFAULT_OFF_CATEGORIES[cat] ? (
+                      <span
+                        className="inline-flex size-6 items-center justify-center rounded-full text-muted-foreground"
+                        title="Off: the inbox does not record this category for you"
+                        // A named image: an aria-label on a plain span is not announced (axe
+                        // aria-prohibited-attr).
+                        role="img"
+                        aria-label="In-app off"
+                        data-testid={`notif-inapp-off-${cat}`}
+                      >
+                        <Minus className="size-3.5" aria-hidden />
+                      </span>
+                    ) : (
+                      <span
+                        className="inline-flex size-6 items-center justify-center rounded-full bg-success/10 text-success"
+                        title="The in-app inbox always records this category"
+                        role="img"
+                        aria-label="In-app always on"
+                      >
+                        <Check className="size-3.5" aria-hidden />
+                      </span>
+                    )}
                   </td>
                   {NOTIFICATION_CHANNELS.map((ch) => (
                     <td key={ch.id} className="px-3 py-3 text-center align-middle">

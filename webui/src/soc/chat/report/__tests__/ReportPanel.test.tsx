@@ -678,6 +678,25 @@ describe('ReportPanel — reports saved from this chat (Round 13, SPEC-chat T3, 
     expect(title).not.toHaveClass('truncate');
   });
 
+  it('draws the panel grammar: a 48px header on the toolbar line, tinted item cards, quiet labels (6.11, review C7/X14)', async () => {
+    show();
+    await screen.findByRole('button', { name: /Brute force on vpn-gw-2, rename report/ });
+    expect(screen.getByTestId('report-panel')).toHaveClass('bg-surface');
+    const header = screen.getByTestId('report-panel-header');
+    // The title row is 48px, as the thread toolbar beside it.
+    expect(header.firstElementChild).toHaveClass('h-12', 'items-center');
+    expect(screen.getByRole('heading', { level: 2 })).toHaveClass('text-base', 'font-semibold');
+    for (const name of ['Summary', 'Items']) {
+      expect(screen.getByRole('heading', { level: 3, name })).toHaveClass('text-xs', 'font-medium', 'text-muted-foreground');
+    }
+    const item = document.querySelector('[data-report-item]') as HTMLElement;
+    expect(item).toHaveClass('surface-panel', 'rounded-xl', 'px-3', 'py-3');
+    expect(item.className).not.toMatch(/(^|\s)border(\s|$)/);
+    const note = screen.getAllByRole('textbox', { name: /^Note for item/ })[0];
+    expect(note).toHaveClass('resize-none');
+    expect(note.className).not.toContain('resize-y');
+  });
+
   it('counts in words and filters the list purely', () => {
     expect(reportCountLabel(1, 60)).toBe('1 of 60 items');
     expect(reportCountLabel(60, 60)).toBe('60 of 60 items');

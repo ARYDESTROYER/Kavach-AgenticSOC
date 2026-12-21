@@ -33,6 +33,7 @@ import { Button } from '@/ui/button';
 import { CHAT_FEEDBACK_COMMENT_CHARS } from '../chat-api';
 import { saveAnswerFeedback, type AnswerFeedback } from './feedback';
 import { REVEAL_SCROLL_MARGIN, revealAndFocus } from './reveal';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export const FEEDBACK_REASON_LABEL: Record<ChatFeedbackReason, string> = {
   wrong: 'Wrong',
@@ -286,7 +287,8 @@ export function FeedbackPanel({ state, id }: { state: AnswerFeedbackState; id: s
           rows={2}
           onChange={(event) => setComment(event.target.value)}
           className={cn(
-            'mt-1 block w-full resize-y rounded-md border border-border bg-background px-2.5 py-1.5 text-sm text-foreground placeholder:text-muted-foreground',
+            'mt-1 block w-full resize-y rounded-md border border-border bg-background px-2.5 py-1.5 text-foreground placeholder:text-muted-foreground',
+            CHAT_FIELD_TEXT,
             focusRing,
           )}
           placeholder="What should the answer have said?"

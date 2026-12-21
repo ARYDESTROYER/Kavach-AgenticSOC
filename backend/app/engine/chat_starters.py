@@ -127,7 +127,7 @@ DEMO_BASELINE_AGE = timedelta(hours=8)
 #: Signal families in the §3.5 table order (the ``FAMILY_ORDER`` tie-break).
 FAMILY_ORDER: tuple[str, ...] = (
     "needs_human", "sla", "my_cases", "new_cases", "shift", "silent_source", "volume_change",
-    "campaign", "noisy_rule", "approvals", "budget", "continue", "platform", "hunt", "weekly",
+    "campaign", "noisy_rule", "approvals", "budget", "continue", "platform", "daily_review", "hunt", "weekly",
     "saved_prompt", "demo",
 )
 #: Evergreen families (always eligible when their tools are allowed) and onboarding.
@@ -143,7 +143,7 @@ ONBOARDING_ORDER: tuple[str, ...] = ("connect_source", "learn_app", "explain_met
 BASE: Mapping[str, int] = {
     "needs_human": 100, "sla": 95, "my_cases": 90, "new_cases": 85, "shift": 80,
     "silent_source": 75, "volume_change": 70, "campaign": 65, "noisy_rule": 60,
-    "approvals": 55, "budget": 50, "continue": 45, "platform": 40, "hunt": 35,
+    "approvals": 55, "budget": 50, "continue": 45, "platform": 40, "daily_review": 38, "hunt": 35,
     "weekly": 30, "saved_prompt": 25, "demo": 20,
 }
 
@@ -189,6 +189,8 @@ FAMILY_NEEDS: Mapping[str, FamilyNeeds] = {
     "continue": FamilyNeeds("personal"),
     "saved_prompt": FamilyNeeds("personal"),
     "hunt": FamilyNeeds("case", ("mitre_lookup", "log_stats", "search_cases"), (("sources", "read"),)),
+    # Round 20 (HUNT-D14): its own family, so ``hunts:read`` never hides the ATT&CK hunt card.
+    "daily_review": FamilyNeeds("platform", ("hunt_reports",), (("hunts", "read"),)),
     "approvals": FamilyNeeds("platform", ("automation_status",), kinds={"automation_status": "approvals"}),
     "platform": FamilyNeeds("platform", ("soc_metrics",), (("metrics", "view"),),
                             kinds={"soc_metrics": "auto_close_health"}),
@@ -741,7 +743,16 @@ POPULATION_FIELDS: tuple[str, ...] = (
     "case_id", "case_number", "cluster_signature", "source_surface", "entity", "status",
     "verdict", "assignee", "risk_score", "created_at", "updated_at", "detected_at",
     "priority_level", "severity_band", "trigger_reason", "source_id", "status_history",
+    # Round 19 (EVR 4.11): what ``events_routing.is_event_activity`` reads, so the families that
+    # count attention work (the SLA card, "my cases past target") leave open Event activity out
+    # exactly as their answer's ``shift_report`` does.
+    "origin_role", "awaiting_reason", "decision_by",
 )
+#: An open case with an ``event`` origin that left Event activity starts its SLA clocks when it
+#: left (``metrics._CaseTimings.sla_start``, from its history, which the population read projects
+#: out). At most this many such cases are read whole, in one batch; over it, or when that read
+#: fails, the population is not ``complete``, so no family states a count over it.
+EVENT_ORIGIN_HISTORY_READ_LIMIT = 200
 #: A campaign is checked for growth only up to this many member cases (one batch read).
 CAMPAIGN_MEMBER_READ_LIMIT = 200
 #: Conversations the ``continue`` family looks at (the history rail's first page).
@@ -895,7 +906,38 @@ async def read_open_population(store: Any, *, limit: int | None = None) -> _Popu
     limit = OPEN_POPULATION_LIMIT if limit is None else int(limit)
     population, _ordered = await _read_newest(store, limit=limit, statuses=OPEN_CASE_STATUSES,
                                               fields=POPULATION_FIELDS)
+    await _read_left_event_activity(store, population)
     return population
+
+
+async def _read_left_event_activity(store: Any, population: _Population) -> None:
+    """Replace each open case that left Event activity with its whole document (its history
+    holds when it left, which starts its SLA clocks; see :data:`EVENT_ORIGIN_HISTORY_READ_LIMIT`).
+    A case still in Event activity, or without an ``event`` origin, is never read again."""
+    from .events_routing import is_event_activity
+
+    left = [i for i, case in enumerate(population.cases)
+            if getattr(case, "origin_role", None) == "event" and not is_event_activity(case)]
+    if not left:
+        return
+    if len(left) > EVENT_ORIGIN_HISTORY_READ_LIMIT:
+        population.complete = False
+        return
+    ids = [str(population.cases[i].case_id) for i in left]
+    try:
+        batch = getattr(store, "get_many", None)
+        found: dict[str, Any] = dict(await batch(ids)) if callable(batch) else {
+            cid: await store.get(cid) for cid in ids}
+    except Exception:  # noqa: BLE001 -- the counts are then not stated, never wrong
+        logger.debug("event-origin history read failed", exc_info=True)
+        population.complete = False
+        return
+    for i in left:
+        whole = found.get(str(population.cases[i].case_id))
+        if whole is None:
+            population.complete = False
+            continue
+        population.cases[i] = whole
 
 
 #: Families whose reading is too costly for every build (a 5,000-case page, a 7-day
@@ -2237,6 +2279,57 @@ async def _family_hunt(b: _Build) -> _Built:
     return _Built(StarterCandidate("hunt", starter, urgency=multiplier, urgency_level=level))
 
 
+#: A scheduled daily event review finished within this long is "this morning's" (HUNT SPEC 4.10.4).
+DAILY_REVIEW_MAX_AGE = timedelta(hours=36)
+#: The longest the card waits for the review's store (the Demo computes its reports in the background).
+DAILY_REVIEW_WAIT_S = 0.5
+
+
+async def _daily_review_summary(b: _Build) -> Mapping[str, Any] | None:
+    """The newest scheduled review that finished within 36 hours with at least one lead (the
+    Demo's seeded reports while Demo Mode is on), read from the ``index`` document only."""
+    provider = getattr(b.ctx, "hunts", None)
+    if provider is None:
+        return None
+    try:
+        try:
+            # Never waits for the Demo's computation of its reports (``wait=False``); a
+            # fresh Demo computes them in the background (DEMO-6).
+            pending = provider(wait=False)
+        except TypeError:
+            pending = provider()
+        store = await asyncio.wait_for(pending, DAILY_REVIEW_WAIT_S)
+        if store is None:
+            return None
+        index = await store.read("index")
+    except Exception:  # noqa: BLE001 - no reading, no card
+        return None
+    for row in index.get("rows") or []:
+        if not isinstance(row, Mapping) or row.get("kind") not in ("scheduled", "demo"):
+            continue
+        if row.get("state") not in ("succeeded", "partial"):
+            continue
+        finished = _ts(row.get("finished_at"))
+        if row.get("kind") == "scheduled" and (finished is None or b.now - finished > DAILY_REVIEW_MAX_AGE):
+            return None
+        return row if int(row.get("leads") or 0) >= 1 else None
+    return None
+
+
+async def _family_daily_review(b: _Build) -> _Built:
+    row = await _daily_review_summary(b)
+    if row is None:
+        return _Built()
+    reviewed = str(row.get("reviewed_date") or "")
+    leads, new = int(row.get("leads") or 0), int(row.get("new_leads") or 0)
+    # Review of the Round 20 integration (DOC-5): one lead reads "1 lead" (its ``_one`` template).
+    starter = (b.card("daily_review_one", {"k": new}, reason_slots={"date": reviewed}) if leads == 1
+               else b.card("daily_review", {"n": leads, "k": new}, reason_slots={"date": reviewed}))
+    if starter is None:
+        return _Built()
+    return _Built(StarterCandidate("daily_review", starter))
+
+
 async def _family_approvals(b: _Build) -> _Built:
     from .views import proposal_public
 
@@ -2331,6 +2424,7 @@ FAMILIES: Mapping[str, Callable[[_Build], Awaitable[_Built]]] = {
     "budget": _family_budget,
     "continue": _family_continue,
     "platform": _family_platform,
+    "daily_review": _family_daily_review,
     "hunt": _family_hunt,
     "weekly": _family_weekly,
     "saved_prompt": _family_saved_prompt,

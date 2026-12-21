@@ -40,6 +40,16 @@ The Entra stream uses Microsoft Graph `auditLogs/signIns` and Identity
 Protection-shaped vocabulary. All five pass through the real parser, OCSF
 normalization, correlation, investigation, and deterministic decision pipeline.
 
+A sixth source, **Elasticsearch (ECS logs)**, listed under **Sources** with the others, holds a week
+of synthetic ECS events from the same storylines and is read through the same
+Elasticsearch connector a real deployment uses. It is read only, never polled into cases:
+chat's entity questions ("Investigate all logs from 198.51.100.77"), **Logs** and **View
+event** read it, so their answers show the real Query DSL. The
+[daily event review](../analyst/daily-event-review.md) on **Triage → Workspace → Hunts** shows
+seven read-only morning reports computed from it as Demo Mode turns on, one for each of the
+seven days before the Demo started (none of them run later than the Demo start), and chat's
+hunts read it too.
+
 Demo-generated cases, events, usage, retrieval data, and polling cursors are kept in
 an isolated demo store. Demo spend is simulated: the mock model is never billed, and
 each Demo call is priced at a fixed simulated rate so the cost figures add up. A
@@ -60,26 +70,30 @@ case's own events, never from a precedent, a memory or a runbook that names anot
 one.
 
 Known limitation: in Demo Mode, a change to the auto-close policy in **Settings** changes
-the sentence in a case's Decision lane, but the Demo keeps deciding with its own policy, so
-the two disagree until you undo the change.
+the gate meter and its caption on a case's Summary (the decision row keeps what was
+recorded), but the Demo keeps deciding with its own policy, so the two disagree until you
+undo the change.
 
 ## Suggested tour
 
 1. Open **Overview** and inspect source coverage, the Human-vs-AI close
    attribution, and the Noise-Reduction flow.
-2. Open **Case Manager**, compare the Brief, Evidence, AI investigation, Response,
+2. Open **Case Manager**, compare the Summary, Evidence, AI investigation, Response,
    Activity and Chat tabs, then try queue selection. The legacy **Cases**
    table remains available for comparison.
 3. Open **Workspace Chat**: the start screen says what changed in the demo data since
    your last visit and suggests questions about it, such as your shift brief or a case
    that needs a person. Pick one and watch each lookup run; add a chart to a report and
    generate its summary. Demo answers and summaries are deterministic and cost nothing.
-4. Open **Sources** and inspect the five simulated source types and recent activity.
-5. Open **Detection & Rules**, Campaigns, Baseline, and Tuning to see the advisory
+4. Open **Sources** and inspect the six sources (the five simulated source types and the
+   read-only Elasticsearch source) and their recent activity.
+5. Open **Hunts** (under Workspace) and read a morning report: its leads, the query each
+   method sent, and the random review. Lead grades and actions are read-only in the Demo.
+6. Open **Detection & Rules**, Campaigns, Baseline, and Tuning to see the advisory
    automation loop.
-6. Open **Cost**. Every Demo figure there is simulated spend, and nothing is billed.
+7. Open **Cost**. Every Demo figure there is simulated spend, and nothing is billed.
    A case's investigation cost matches its rows in the cost ledger.
-7. Open **Audit** and trace the demo actions.
+8. Open **Audit** and trace the demo actions.
 
 Use **Generate incident** in the Demo settings for an on-demand, cooldown-aware
 five-source storyline. A successful request emits exactly eight native records:

@@ -61,7 +61,7 @@ vi.mock('@/soc/auth', () => ({
   useAuth: () => ({ username: 'tester', hasPermission: hasPermissionMock, authEnabled: false }),
 }));
 
-vi.mock('@/soc/hooks/useMediaQuery', () => ({ useMediaQuery: mediaQueryMock }));
+vi.mock('@/soc/hooks/useMediaQuery', () => ({ useMediaQuery: mediaQueryMock, useIsMobile: () => false }));
 
 vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() },

@@ -356,6 +356,37 @@ describe('Cases: summary strip', () => {
     expect(within(tile('cases-summary-needs-human')).getByText('1')).toBeInTheDocument();
   });
 
+  it('leaves Event activity out of Active (tile, facet and tooltip), as Case Manager does', async () => {
+    // Round 19 (EVR X19): an open event cluster no signal sent to an investigation is not
+    // open work. It stays in the list, outside the Active and Needs human figures.
+    const EVENT = {
+      case_id: 'c-evt', case_number: 'T-6', title: 'EventCluster', status: 'new', risk_score: 15,
+      origin_role: 'event', awaiting_reason: 'no_signal', updated_at: '2026-06-29T05:00:00Z', tags: [], comments: [],
+    };
+    listCasesMock.mockReset().mockResolvedValue({ cases: [...CASES, EVENT], total: CASES.length + 1 });
+    renderCases();
+    await waitFor(() => expect(screen.getByText('EventCluster')).toBeInTheDocument());
+    expect(within(tile('cases-summary-open')).getByText('3')).toBeInTheDocument();
+    expect(within(tile('cases-summary-terminal')).getByText('2')).toBeInTheDocument();
+    expect(tile('cases-summary-open')).toHaveAttribute('title', 'Among 6 cases; Event activity is not counted');
+    fireEvent.click(toggle('cases-summary-open'));
+    await waitFor(() => expect(screen.queryByText('EventCluster')).toBeNull());
+    expect(screen.getByText('CritCase')).toBeInTheDocument();
+  });
+
+  it('reads the open server counts compact and without Event activity', async () => {
+    listCasesMock.mockImplementation(async (query: Record<string, unknown> = {}) =>
+      query.limit === 1 ? { cases: [], total: 1 } : { cases: CASES, total: 320 },
+    );
+    renderCases();
+    await waitFor(() => expect(within(tile('cases-summary-terminal')).getByText('1')).toBeInTheDocument());
+    const countReads = listCasesMock.mock.calls.map(([q]) => q as Record<string, unknown>).filter((q) => q.limit === 1);
+    expect(countReads).toHaveLength(5);
+    for (const q of countReads) expect(q.compact).toBe('true');
+    // Every open count leaves Event activity out; the terminal count has none to leave out.
+    for (const q of countReads) expect(q.activity).toBe(q.status_group === 'terminal' ? undefined : 'exclude');
+  });
+
   it('a complete list keeps exact loaded counts and asks the server nothing more', async () => {
     renderCases();
     await waitFor(() => expect(screen.getByText('CritCase')).toBeInTheDocument());

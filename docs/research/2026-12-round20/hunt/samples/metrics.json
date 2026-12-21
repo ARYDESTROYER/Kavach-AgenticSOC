@@ -1,0 +1,227 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/metrics"
+  },
+  "status": 200,
+  "seconds": 0.0,
+  "body": {
+    "window_days": 90,
+    "runs": 7,
+    "missed_days": 0,
+    "outcomes": {
+      "1": {
+        "validated": 4,
+        "invalidated": 3
+      },
+      "2": {
+        "validated": 7
+      },
+      "3": {
+        "invalidated": 5,
+        "validated": 2
+      },
+      "4": {
+        "validated": 7
+      },
+      "5": {
+        "invalidated": 5,
+        "validated": 2
+      },
+      "6": {
+        "invalidated": 6,
+        "validated": 1
+      }
+    },
+    "data_problems": 0,
+    "suppressions_active": 0,
+    "reads_per_run": {
+      "median": 11.0,
+      "p95": 11.0
+    },
+    "cost_per_run": {
+      "median": 0.0,
+      "p95": 0.0
+    },
+    "seconds_per_run": {
+      "median": 1.21,
+      "p95": 1.49
+    },
+    "techniques_covered": [
+      "T1110.003",
+      "T1110.001",
+      "T1078",
+      "T1110",
+      "T1190",
+      "T1505.003",
+      "T1595.002",
+      "T1595"
+    ],
+    "precision": {
+      "method": "all",
+      "runs": 7,
+      "leads": 66,
+      "new_leads": 59,
+      "graded_sample": 30,
+      "useful": 4,
+      "benign": 26,
+      "not_enough_information": 0,
+      "precision": 0.1333,
+      "precision_interval": [
+        0.0531,
+        0.2968
+      ],
+      "promoted": 0,
+      "investigated": 0
+    },
+    "by_method": [
+      {
+        "method": "first_seen",
+        "runs": 7,
+        "leads": 27,
+        "new_leads": 27,
+        "graded_sample": 9,
+        "useful": 0,
+        "benign": 9,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "hunt-auth-fail-then-success",
+        "runs": 3,
+        "leads": 0,
+        "new_leads": 0,
+        "graded_sample": 0,
+        "useful": 0,
+        "benign": 0,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "hunt-auth-spray",
+        "runs": 3,
+        "leads": 1,
+        "new_leads": 1,
+        "graded_sample": 1,
+        "useful": 1,
+        "benign": 0,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "hunt-multi-technique-source",
+        "runs": 2,
+        "leads": 0,
+        "new_leads": 0,
+        "graded_sample": 0,
+        "useful": 0,
+        "benign": 0,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "hunt-new-signin-source",
+        "runs": 3,
+        "leads": 4,
+        "new_leads": 4,
+        "graded_sample": 2,
+        "useful": 0,
+        "benign": 2,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "hunt-web-exploit-then-upload",
+        "runs": 2,
+        "leads": 0,
+        "new_leads": 0,
+        "graded_sample": 0,
+        "useful": 0,
+        "benign": 0,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "hunt-web-tier-scan",
+        "runs": 1,
+        "leads": 0,
+        "new_leads": 0,
+        "graded_sample": 0,
+        "useful": 0,
+        "benign": 0,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "indicators",
+        "runs": 7,
+        "leads": 4,
+        "new_leads": 2,
+        "graded_sample": 2,
+        "useful": 1,
+        "benign": 1,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "random",
+        "runs": 7,
+        "leads": 31,
+        "new_leads": 26,
+        "graded_sample": 16,
+        "useful": 3,
+        "benign": 13,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      },
+      {
+        "method": "rare",
+        "runs": 7,
+        "leads": 4,
+        "new_leads": 4,
+        "graded_sample": 3,
+        "useful": 0,
+        "benign": 3,
+        "not_enough_information": 0,
+        "precision": null,
+        "precision_interval": null,
+        "promoted": 0,
+        "investigated": 0
+      }
+    ],
+    "graded_by_choice": {
+      "useful": 0,
+      "benign": 0,
+      "not_enough_information": 0
+    },
+    "demo": true,
+    "cost_withheld": false
+  }
+}

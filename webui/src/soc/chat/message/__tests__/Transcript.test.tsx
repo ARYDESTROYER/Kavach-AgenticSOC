@@ -21,7 +21,7 @@ import userEvent from '@testing-library/user-event';
 import { AnnouncerProvider } from '@/soc/components/announcer';
 import { TooltipProvider } from '@/ui/tooltip';
 import type { ChatEngine, ChatTranscriptItem } from '../../useChatEngine';
-import { BLOCK_PROSE_CAP, CONTENT_COL, LANE_COL, LANE_GRID, READING_COL, WIDE_COL } from '../lane';
+import { BLOCK_PLACEMENT, CHAT_COL, CONTENT_COL, LANE_GRID, READING_COL, WIDE_COL } from '../lane';
 import {
   ANCHOR_PEEK_PX,
   FOLLOW_THRESHOLD_PX,
@@ -181,6 +181,21 @@ describe('Transcript', () => {
     expect(exchanges).toHaveLength(4);
     expect(exchanges[0].className).toContain('[content-visibility:auto]');
     expect(exchanges[3].className).not.toContain('[content-visibility:auto]');
+    // The latest two mark themselves, so their block cards lay out at once (Round 20 M1):
+    // a card's first frame at its intrinsic size would move what follows it.
+    expect(exchanges.map((el) => el.hasAttribute('data-exchange-recent'))).toEqual([false, false, true, true]);
+  });
+
+  it('lays out a requested older message, the turn before it and every later turn at once', () => {
+    const items: ChatTranscriptItem[] = [];
+    for (let i = 0; i < 6; i += 1) items.push(userItem(`q${i}`), assistantItem({ restored: true, messageId: `m${i}` }));
+    const { container } = renderTranscript({ engine: engineWith(items), highlight: { messageId: 'm2', nonce: 1 } });
+    const exchanges = Array.from(container.querySelectorAll('[data-exchange]'));
+    // Deferred turns would render at their real height only as the scroll passed them,
+    // moving the requested message under the reader (Round 20 M1 (c)).
+    expect(exchanges.map((el) => el.hasAttribute('data-exchange-recent'))).toEqual([false, true, true, true, true, true]);
+    expect(exchanges[0].className).toContain('[content-visibility:auto]');
+    expect(exchanges[1].className).not.toContain('[content-visibility:auto]');
     // Layout containment turns a subgrid into a plain grid (CSS Grid 2), so every
     // exchange repeats the lane tracks instead of subgridding them.
     const tracks = 'grid-cols-[minmax(var(--chat-gutter,0px),1fr)_minmax(0,var(--chat-lane-max,100%))_minmax(var(--chat-gutter,0px),1fr)]';
@@ -200,15 +215,18 @@ describe('Transcript', () => {
     // The bottom padding of a transcript with turns is the Jump to latest pill zone (T18).
     expect(grid.className).toBe(`${LANE_GRID} gap-y-6 py-6 ${JUMP_ZONE_PADDING}`);
     expect(grid.className).not.toMatch(/\bpx-/);
-    // The user turn spans the lane, so its right-aligned bubble ends on the lane's right edge.
+    // Round 20 (D2): the user turn is a row of the one column, so its right-aligned bubble
+    // ends on the column's end edge.
     const userTurn = screen.getByText('Show failed logins').parentElement as HTMLElement;
-    expect(userTurn.className).toContain(LANE_COL);
+    expect(userTurn.className).toContain(CHAT_COL);
     expect(userTurn).toHaveClass('justify-end');
-    // Prose keeps its 42rem reading measure on the lane's LEFT edge (Round 13 §5.1), and
-    // so do the follow-ups: one row in the reading column after the meta row.
-    expect(READING_COL).toContain('max-w-[42rem]');
-    expect(READING_COL).toContain('justify-self-start');
-    expect(CONTENT_COL).toBe(READING_COL);
+    // The column is `--chat-col` wide on `--chat-align` (the Workspace: 48rem, centred; with
+    // no host, 42rem on the start edge), and so are the follow-ups.
+    expect(READING_COL).toBe(CHAT_COL);
+    expect(CHAT_COL).toContain('max-w-[var(--chat-col,42rem)]');
+    expect(CHAT_COL).toContain('[justify-self:var(--chat-align,start)]');
+    // The Case Manager embed's column keeps its string byte for byte (D20).
+    expect(CONTENT_COL).toBe('col-start-2 col-end-3 min-w-0 w-full max-w-[42rem] justify-self-start');
     const followUps = screen.getByRole('group', { name: 'Suggested follow-ups' });
     const row = screen.getByTestId('answer-suggestions');
     expect(row).toContainElement(followUps);
@@ -412,12 +430,16 @@ describe('Transcript', () => {
     renderTranscript({ engine: engineWith([userItem('q'), assistantItem({ response: response({ blocks } as never) })]) });
     const root = await screen.findByTestId('answer-blocks', {}, { timeout: 15000 });
     const column = root.parentElement as HTMLElement;
-    // The block column spans the lane, hangs framed cards, and caps the bare prose blocks.
-    expect(column.className).toBe(WIDE_COL);
-    for (const cls of BLOCK_PROSE_CAP.split(' ')) expect(column).toHaveClass(cls);
-    // A model-written paragraph keeps the 38rem prose measure; a note the reading column's.
-    expect(BLOCK_PROSE_CAP).toContain('[&>*>*[data-block-type=markdown]]:max-w-[38rem]');
-    expect(BLOCK_PROSE_CAP).toContain('[&>*>*[data-block-type=callout]]:max-w-[42rem]');
+    // Round 20 (D2, D3, D6): the block column spans the data lane and places each block:
+    // the column's width on its start edge, no hang; a model-written paragraph at the prose
+    // measure; a wide block by `--chat-wide-max`.
+    // Round 20 D6: the block column is the `blocks` size container the panel padding reads,
+    // 24px under the prose (the 8px ladder).
+    expect(column.className).toBe(`${WIDE_COL} @container/blocks mt-6`);
+    for (const cls of BLOCK_PLACEMENT.split(' ')) expect(column).toHaveClass(cls);
+    expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=compact][data-block-type=markdown]]:max-w-[var(--chat-prose,38rem)]');
+    expect(BLOCK_PLACEMENT).toContain('[&>*>*[data-block-width=compact]]:max-w-[var(--chat-col,42rem)]');
+    expect(BLOCK_PLACEMENT).not.toMatch(/-mx-\[/);
     // The variant's selector (`column > * > [data-block-type=…]`) reaches exactly the
     // prose blocks, and the framed table is not capped.
     const capped = Array.from(column.querySelectorAll(':scope > * > [data-block-type=markdown], :scope > * > [data-block-type=callout]'));

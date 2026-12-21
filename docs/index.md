@@ -7,15 +7,15 @@ description: Version-matched guidance for using, administering, deploying, integ
 
 <p class="tlsoc-page-lede">Use the product, administer the platform, and operate the release that is actually installed.</p>
 
-This is the **product documentation**—also called the **Help Center**—for Agentic SOC.
+This is the **product documentation**, also called the **Help Center**, for Agentic SOC.
 The first section is the user and analyst guide; administration, deployment,
 reference, and release material live in the same searchable portal.
 
 !!! info "Matched to this app"
 
-    **Documentation 0.2** describes **Agentic SOC 0.2.0**. The application bundles this
+    **Documentation 0.2** describes **Agentic SOC 0.2.1**. The application bundles this
     Help Center from the same accepted source and serves it on the application
-    origin under `/docs/0.2/`. Use it as the authority for the behavior and controls
+    origin under `/docs/0.2/`. Use it as the authority for the behaviour and controls
     available in the running build. The channel badge identifies whether that build
     is a Testing candidate or a supported Stable release.
 
@@ -58,7 +58,7 @@ The Help Center is one portal with five stable entry points:
 ## What Agentic SOC does
 
 Agentic SOC is a vendor-neutral, self-hosted security operations console. It pulls or
-receives security records from supported sources, normalizes each record to
+receives security records from supported sources, normalises each record to
 **OCSF 1.4.0**, correlates related activity, computes deterministic risk, and
 creates human-reviewable cases.
 
@@ -146,14 +146,16 @@ does not replace the version-matched Help Center bundled with the application.
 
 Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the
 accepted source tree promotes through a protected pull request to **`main` /
-Stable**. The current source version uses SemVer `0.2.0`; compatible documentation
-uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,
+Stable**. The current release uses SemVer `0.2.1`, the first patch of the 0.2 line; compatible
+documentation uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,
 and the project is licensed under Apache-2.0.
 
 The repository uses `main` for accepted source and retains `Testing` for
-integration. Version 0.2.0 is Stable only when the exact accepted `main` commit has
-the immutable `v0.2.0` tag and matching signed/public artifacts and every canonical
-runtime acceptance gate passes. Repository
+integration. Version 0.2.1 is Stable only when the exact accepted `main` commit has
+the immutable `v0.2.1` tag and matching signed/public artifacts and every canonical
+runtime acceptance gate passes: the v0.1.1 bootstrap, the Console update from 0.2.0 and
+the rollback to 0.2.0. Until then the last Stable release verified as installable is
+v0.1.1. Repository
 protections and the native Pages deployment remain
 administrator-controlled and must be verified independently before treating a
 branch, workflow run, or public URL as accepted. The immutable `v0.1.4` and
@@ -167,9 +169,10 @@ or canonical assets were published. Version 0.1.12 completed the entire public,
 signed publication, but canonical v0.1.1 bootstrap failed closed before application
 mutation because matching absent legacy state-schema labels were normalized
 asymmetrically. It is bootstrap-blocked and not an installation source. The 0.1.13
-candidate was never tagged; its correction is folded into 0.2.0, which remains a
-candidate until its full signed-publication and canonical acceptance evidence exists.
-Read [Agentic SOC 0.2.0](releases/0.2.0.md),
+candidate was never tagged; its correction is folded into 0.2.0. The `v0.2.0` tag and its
+signed release were published on 2026-12-02; its canonical runtime acceptance is still
+open.
+Read [Agentic SOC 0.2.1](releases/0.2.1.md), [Agentic SOC 0.2.0](releases/0.2.0.md),
 [the unpublished 0.1.13 candidate](releases/0.1.13.md),
 [the 0.1.12 bootstrap-blocked publication record](releases/0.1.12.md),
 [the 0.1.11 failed-publication record](releases/0.1.11.md),

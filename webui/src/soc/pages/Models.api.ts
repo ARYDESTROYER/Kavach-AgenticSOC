@@ -18,38 +18,15 @@
  * fenced CodeBlock — never HTML, never a prompt input.
  */
 import { api } from '@/lib/api';
-import { humanizeToken } from '@/lib/format';
+import type { EventsShareStatus } from '@/lib/types';
 
 export type PricingSource = 'exact' | 'heuristic' | 'zero' | 'default';
 
 /**
- * Canonical display labels for known provider ids — the backend returns lowercase
- * codes (`openai`, `openai_compatible`), which `humanizeToken` alone renders as
- * "Openai" / "Openai compatible". Use this for a consistent, correctly-cased label on
- * EVERY provider surface (the catalog filter, the providers grid, the catalog table).
+ * The display label of a provider id lives in `@/lib/provider-labels` (Round 20 review CX-10),
+ * shared with Health; re-exported here for the Models page and the model catalogue.
  */
-const PROVIDER_LABELS: Record<string, string> = {
-  openai: 'OpenAI',
-  anthropic: 'Anthropic',
-  azure: 'Azure OpenAI',
-  azure_openai: 'Azure OpenAI',
-  bedrock: 'AWS Bedrock',
-  aws_bedrock: 'AWS Bedrock',
-  vertex: 'Google Vertex',
-  vertex_ai: 'Google Vertex',
-  google: 'Google',
-  openai_compatible: 'OpenAI-compatible',
-  ollama: 'Ollama',
-  cohere: 'Cohere',
-  mistral: 'Mistral',
-  mock: 'Mock',
-};
-
-/** A consistent, correctly-cased display label for a provider id (fallback: humanized). */
-export function providerLabel(id?: string | null): string {
-  if (!id) return humanizeToken(id);
-  return PROVIDER_LABELS[id.toLowerCase()] ?? humanizeToken(id);
-}
+export { providerLabel } from '@/lib/provider-labels';
 
 /** One row of GET /api/llm/models. */
 export interface ModelCatalogRow {
@@ -189,6 +166,11 @@ export interface BudgetConfig {
   monthly_usd: number | null;
   soft_warn_pct: number;
   on_exceed: 'warn' | 'block';
+  /**
+   * Round 19 (EVR): investigations of event clusters stop at this share of a ceiling
+   * (0 to 1, default 0.6; 1 turns it off). A body without it keeps the stored share.
+   */
+  events_share?: number;
 }
 
 /** One window's status in GET /api/budget/status. */
@@ -212,6 +194,8 @@ export interface BudgetStatus {
   excluded_surfaces?: string[];
   /** Today's spend on those surfaces; `null` for a caller without `cost:view`. */
   excluded_today?: number | null;
+  /** Round 19 (EVR): the events share now (absent on a server before 0.2.1). */
+  events_share?: EventsShareStatus | null;
 }
 
 /** Body for POST /api/llm/models/custom (register a self-hosted / LiteLLM model). */

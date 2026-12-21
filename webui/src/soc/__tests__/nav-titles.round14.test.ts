@@ -34,6 +34,7 @@ const TITLE_SOURCES: Partial<Record<PageId, string[]>> = {
   logs: ['pages/UnifiedLogs.tsx'],
   investigate: ['pages/Workspace.tsx', 'pages/Investigate.tsx'],
   reports: ['pages/Reports.tsx'],
+  hunts: ['hunts/text.ts', 'hunts/HuntsPage.tsx'],
   approvals: ['pages/Approvals.tsx'],
   knowledge: ['pages/Intelligence.tsx', 'pages/Knowledge.tsx'],
   runbooks: ['pages/Intelligence.tsx', 'pages/Runbooks.tsx'],

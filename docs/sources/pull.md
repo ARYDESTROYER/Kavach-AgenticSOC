@@ -1,6 +1,6 @@
 ---
 title: Pull sources
-description: Configure read-only Elasticsearch, OpenSearch, and Wazuh sources in Agentic SOC 0.2.
+description: Configure, test and validate a read-only Elasticsearch source in Agentic SOC 0.2.
 ---
 
 # Pull sources
@@ -14,8 +14,8 @@ cursor and also uses a primary pull source for ad-hoc read-only investigation qu
 | Connector | Typical scope | Notes |
 | --- | --- | --- |
 | Elasticsearch | One or more log or alert index patterns | First-class PIT plus `search_after` path |
-| OpenSearch | OpenSearch-compatible patterns | Can fall back to bounded offset paging when PIT is unavailable |
-| Wazuh | `wazuh-alerts-*` or a narrower pattern | Connect to the indexer, not the Wazuh dashboard |
+| OpenSearch | OpenSearch-compatible patterns | Not readable yet: the bundled driver reads Elasticsearch only, so the source reads **Error** and its test stops at Identity |
+| Wazuh | `wazuh-alerts-*` or a narrower pattern | Not readable yet, as for OpenSearch. Connect to the indexer, not the Wazuh dashboard |
 
 Use the [support matrix](support-matrix.md) for exact current limits.
 
@@ -23,24 +23,84 @@ Use the [support matrix](support-matrix.md) for exact current limits.
 
 The source credential should have only read and index-metadata access on the exact
 patterns Agentic SOC needs. Never supply an Elastic superuser, `kibana_system`, an
-OpenSearch administrator, or a Wazuh administrator.
+OpenSearch administrator, or a Wazuh administrator. **How to create a read-only key**,
+under the key field, shows the request that creates one named `agentic-soc-read` with
+`read` and `view_index_metadata` on the patterns you entered.
+
+Agentic SOC checks the key's identity and privileges and refuses to save a key with more
+access than it allows: an `elastic` or `kibana_system` credential, a superuser, or a key
+that can write, delete or manage the log indices (`422 source_key_too_powerful`, with
+what was found and what to do). A source already saved with such a key shows a banner on
+the Sources page until the key is replaced.
+
+A key belongs to its own address. A source with its own URL uses only the key saved for
+that URL; it never borrows the deployment's key. When this deployment already has an
+Elasticsearch read key, **Where is the data?** offers **This deployment's Elasticsearch
+connection**, which uses that address and key and needs no URL or key of its own.
+
+A saved key never follows its source to a new address. Changing the URL (its scheme, host
+or port) of a source with a saved key needs the key for the new address in the same save;
+without it the save is refused (`422 source_key_required`, "Enter the API key (read-only)
+for this address. A saved key is never sent to a new address.") and nothing changes.
+Choosing **This deployment's Elasticsearch connection** clears the saved key instead. A
+settings write cannot carry a key, so it cannot move a source that has one.
+
+Saving a source never changes this deployment's own connection: a primary source with its
+own URL reads through a client of its own.
 
 When the Agentic SOC state backend is Elasticsearch, its application-state management
 credential is separate from the source read credential. Do not combine them.
 
 ## Configure the source
 
-1. In **Sources**, choose Elasticsearch, OpenSearch, or Wazuh.
-2. Enter the cluster/indexer URL and CA verification settings.
-3. Add the narrowest initial pattern or feed.
-4. Set source-level field paths when the records are not ECS-shaped.
-5. Store the read-only credential through the source secret control.
-6. Select **Test connection**.
+1. In **Sources**, select **Add source** and choose Elasticsearch.
+2. **Connect**: enter the cluster URL, the read-only key and, for a private CA, the CA
+   certificate (paste the PEM text or give a path mounted into the backend container).
+   Or choose **This deployment's Elasticsearch connection**.
+3. **Test**: the test runs by itself (see below). Continue when it passes or has only
+   warnings. Any other failure offers **Test again** and **Save without a passing
+   test**, which saves the source turned off.
+4. **Choose data**: the tested pattern becomes the first feed. Choose its role; the
+   suggested role is selected. **Check pattern** counts what a pattern matches.
+5. **Map fields**: set the time, source IP, user, host, rule, rule name, severity and
+   message fields. Each choice shows how often the test saw the field set and a sample
+   value.
+6. **Review and save**: the source and its key are saved in one audited request. The
+   source page opens and runs a test of the saved source.
 
-The draft connection test uses the supplied configuration and secrets only for that
-request. It performs a cheap scoped read as the pass/fail gate. Optional cluster
-monitoring information may be reported, but cluster-wide monitor permission is not
-required for a valid read-only connection.
+## Test connection
+
+The test runs in five groups, one request each, and shows each check's result as it
+arrives:
+
+| Group | Checks | What they read |
+| --- | --- | --- |
+| Connection | URL, Reach and TLS | The address, DNS, the TCP connection and the certificate. No credential is sent |
+| Identity and privileges | Identity, Privileges, Cluster and version | Who the key is and what it may do. Cluster `monitor` is optional: without it, Cluster and version reads **Not permitted** |
+| Indices and fields | Field capabilities, Time field, Index resolution, Entity coverage, Mapping coverage | The indices each feed pattern matches, the time field's type, and how often each mapped field is set |
+| Data and samples | Freshness, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets | The newest event, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets |
+| Poll preview | Poll preview, Point in time and window, Latency | What the next poll would read, the point-in-time view, and how long the test's requests took |
+
+Every check reads one of **Pass**, **Warning**, **Fail**, **Not permitted**, **Not run**
+or **Info**. Open a check to see what it found, **What to do**, any fix the Console can
+apply to the form, the requests it sent (bodies shown, keys never) and **Re-run this
+check**. **Sample events** opens a viewer with each sample as fields, raw JSON or the
+normalised record, and the samples a scope filter excluded. Values from the source are
+shown as plain text.
+
+A failure that makes later checks meaningless stops the test with what to fix: the
+connection, the key, a key with too much access, no index matching, or a server this
+backend cannot read yet. Later checks then read **Not run** and say why.
+
+**Options** sets the window (24 hours by default), the sample size, whether the scope
+filters apply and which feed to test; changing one re-runs only the checks it affects. At
+most five feeds are tested at once. **Copy report** copies the result as Markdown.
+
+The report of a saved source tested without unsaved changes is stored: the source's
+**Last test** column and its **Test** tab show it, marked **changed since** when the
+configuration has changed. A draft test (in the Add flow or **Test changes** on
+**Configuration**) uses the supplied settings and secrets for that request only and is
+never stored. Every test request writes one `source.tested` audit row.
 
 ## Polling and cursors
 
@@ -55,12 +115,19 @@ boundaries are deduplicated with stable source-scoped identities.
 
 ## Validate
 
-After saving:
+After saving, the source page's **Overview** shows:
 
-- confirm the source reports a successful poll;
-- browse recent rows and verify the selected pattern;
-- confirm the timestamp, rule, severity, entity, and source ID;
-- wait for a second tick and verify the cursor advances; and
+- the status word and its reason (Active, Idle, Silent, Error or Disabled);
+- events in the last 24 hours against the usual band, the newest event and the feed lag;
+- the polls in the last 24 hours and the last one's result; and
+- the cases the source opened and the last test.
+
+Then:
+
+- open **Events** and verify the rows match the selected pattern;
+- confirm the timestamp, rule, severity, entity, and source ID on a row;
+- wait for a second poll and verify the cursor advances (**History** lists the polls);
+  and
 - confirm repeated polling attaches new evidence rather than creating a duplicate
   open case for the same active signature.
 

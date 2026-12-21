@@ -5,8 +5,8 @@
  *
  * AppShell lazy-imports this and mounts it around the routed content only AFTER the first
  * navigation (so the initial landing page never remounts / double-fetches — it keeps its
- * cheap CSS `animate-fade-in`). From the first navigation onward, `PageTransition`'s
- * `AnimatePresence mode="wait"` cross-fades page → page.
+ * cheap CSS `animate-fade-in`). From the first navigation onward, `PageTransition`
+ * fades the incoming page in (enter only since Round 19: no exit wait).
  *
  * The lazy pages (CaseDetail, Cases) mount their OWN `MotionProvider` (part of their lazy
  * chunk) so their in-page motion works immediately even on a deep-link/landing — this

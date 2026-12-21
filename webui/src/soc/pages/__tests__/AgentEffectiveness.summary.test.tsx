@@ -452,8 +452,8 @@ describe('AgentEffectivenessSummary', () => {
     ).toBeInTheDocument();
     expect(screen.getAllByText('28-day baseline')).toHaveLength(3);
     // Day ranges read "to" (Round 14 copy: no dash punctuation in prose).
-    const windows = screen.getByText(/Current Jul 21 to 27, 2026/);
-    expect(windows).toHaveTextContent(/baseline Jun 23 to Jul 20, 2026/);
+    const windows = screen.getByText(/Current 21 to 27 Jul 2026/);
+    expect(windows).toHaveTextContent(/baseline 23 Jun to 20 Jul 2026/);
     expect(windows.textContent).not.toMatch(/[\u2013\u2014]/);
     expect(screen.getByText('Daily trajectory')).toBeInTheDocument();
     expect(screen.getByText('Analyst-reported agreement')).toBeInTheDocument();

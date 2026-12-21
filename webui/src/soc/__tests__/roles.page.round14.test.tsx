@@ -100,7 +100,8 @@ describe('Roles page (Round 14 grammar)', () => {
     expect(screen.getByRole('heading', { name: 'Roles & permissions', level: 1 })).toBeInTheDocument();
     expect(screen.queryByText('Administration')).toBeNull();
     expect(screen.getByRole('button', { name: 'New custom role' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Refresh' })).toHaveAttribute('data-refresh-display', 'label');
+    // Round 19 (UIX 5.12): one primary beside an icon refresh.
+    expect(screen.getByRole('button', { name: 'Refresh roles' })).toHaveAttribute('data-refresh-display', 'icon');
     // The caller's access is one plain line, not an info callout.
     expect(screen.getByTestId('roles-capability')).toHaveTextContent(
       'with 1 custom role, holding 2 resource grants. You can create, edit and delete custom roles.',

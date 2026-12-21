@@ -272,6 +272,103 @@
       "owned_keys": []
     },
     {
+      "id": "page:hunts",
+      "kind": "page",
+      "label": "Hunts",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts"
+      ],
+      "page": "hunts",
+      "opts": {},
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "hunts",
+        "threat hunting",
+        "morning review",
+        "hunt report",
+        "review report"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "page:hunts.leads",
+      "kind": "page",
+      "label": "Hunts: Leads",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts",
+        "Leads"
+      ],
+      "page": "hunts",
+      "opts": {
+        "tab": "leads"
+      },
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "leads",
+        "hunt leads",
+        "grade a lead",
+        "promote a lead",
+        "mark benign"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "page:hunts.schedule",
+      "kind": "page",
+      "label": "Hunts: Schedule",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts",
+        "Schedule"
+      ],
+      "page": "hunts",
+      "opts": {
+        "tab": "schedule"
+      },
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "06:00",
+        "turn on the review",
+        "random sample",
+        "first seen",
+        "rare values",
+        "watchlist",
+        "expected reads",
+        "hunt library"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "page:hunts.metrics",
+      "kind": "page",
+      "label": "Hunts: Metrics",
+      "crumb": [
+        "Triage",
+        "Workspace",
+        "Hunts",
+        "Metrics"
+      ],
+      "page": "hunts",
+      "opts": {
+        "tab": "metrics"
+      },
+      "requires": "hunts:read",
+      "blurb": "",
+      "keywords": [
+        "lead precision",
+        "hunt metrics"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "page:approvals",
       "kind": "page",
       "label": "Approvals",
@@ -616,7 +713,8 @@
         "activity",
         "who did what",
         "audit events",
-        "audit record"
+        "audit record",
+        "audit event history"
       ],
       "owned_keys": []
     },
@@ -775,7 +873,7 @@
         "section": "customization"
       },
       "requires": null,
-      "blurb": "Your theme, saved views, and the organization terminology.",
+      "blurb": "Your theme, table density, time zone, saved views, and the organization terminology.",
       "keywords": [
         "theme",
         "dark mode",
@@ -794,7 +892,15 @@
         "frosted glass",
         "blur",
         "what's new",
-        "release notes"
+        "release notes",
+        "table density",
+        "density",
+        "compact",
+        "row height",
+        "time zone",
+        "timezone",
+        "utc",
+        "local time"
       ],
       "owned_keys": []
     },
@@ -956,11 +1062,11 @@
     {
       "id": "settings:detection",
       "kind": "settings",
-      "label": "Detection",
+      "label": "Correlation, risk, auto-close",
       "crumb": [
         "Settings",
         "General",
-        "Detection"
+        "Correlation, risk, auto-close"
       ],
       "page": "settings",
       "opts": {
@@ -969,6 +1075,7 @@
       "requires": null,
       "blurb": "Correlation, risk weights, asset criticality, escalation, auto-close and cross-source links.",
       "keywords": [
+        "detection",
         "correlation",
         "risk",
         "weights",
@@ -982,7 +1089,9 @@
         "asset",
         "cidr",
         "crown jewel",
-        "auto-close review"
+        "auto-close review",
+        "close policy",
+        "decision policy"
       ],
       "owned_keys": [
         "default_correlation",
@@ -1122,7 +1231,9 @@
         "tag",
         "notify",
         "proposal",
-        "enable"
+        "enable",
+        "daily event review",
+        "hunting"
       ],
       "owned_keys": [
         "threshold_automation"
@@ -1448,6 +1559,37 @@
       "owned_keys": []
     },
     {
+      "id": "settings:health",
+      "kind": "settings",
+      "label": "Health",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Health"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "health"
+      },
+      "requires": "settings:read",
+      "blurb": "Whether this deployment is healthy and the figures behind it.",
+      "keywords": [
+        "health",
+        "status",
+        "uptime",
+        "memory",
+        "cpu",
+        "processor",
+        "diagnostics",
+        "metrics",
+        "performance",
+        "event loop",
+        "requests",
+        "errors"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:appearance",
       "kind": "settings",
       "label": "Branding",
@@ -1518,7 +1660,7 @@
         "section": "advanced"
       },
       "requires": "settings:manage",
-      "blurb": "Per-case caps, the kill switch, background scans, the auto-forward allowlist and the settings lock.",
+      "blurb": "Per-case caps, the kill switch, background scans, event routing, investigator log access, the auto-forward allowlist and the settings lock.",
       "keywords": [
         "advanced",
         "caps",
@@ -1528,12 +1670,16 @@
         "read-only",
         "lock",
         "budget",
-        "allowlist"
+        "allowlist",
+        "event routing",
+        "investigator log access"
       ],
       "owned_keys": [
         "caps",
         "auto_forward_allowlist",
         "background_scan_enabled",
+        "events_routing",
+        "investigator_logs",
         "rag",
         "read_only_settings_mode"
       ]
@@ -1791,7 +1937,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Correlation"
       ],
       "page": "settings",
@@ -1816,7 +1962,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Risk weights"
       ],
       "page": "settings",
@@ -1841,7 +1987,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Asset criticality"
       ],
       "page": "settings",
@@ -1868,7 +2014,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Escalation"
       ],
       "page": "settings",
@@ -1892,7 +2038,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Auto-close policy"
       ],
       "page": "settings",
@@ -1918,7 +2064,7 @@
       "crumb": [
         "Settings",
         "General",
-        "Detection",
+        "Correlation, risk, auto-close",
         "Cross-source correlation"
       ],
       "page": "settings",
@@ -2014,6 +2160,37 @@
         "mute",
         "benign",
         "noise"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:automation.automation-daily-event-review",
+      "kind": "settings_card",
+      "label": "Daily event review",
+      "crumb": [
+        "Settings",
+        "General",
+        "Automation",
+        "Daily event review"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "automation",
+        "anchor": "automation-daily-event-review"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "hunt",
+        "hunts",
+        "threat hunting",
+        "06:00",
+        "morning review",
+        "leads",
+        "random sample",
+        "first seen",
+        "rare",
+        "schedule"
       ],
       "owned_keys": []
     },
@@ -2148,6 +2325,35 @@
       "owned_keys": []
     },
     {
+      "id": "settings:runbooks.runbooks-trials",
+      "kind": "settings_card",
+      "label": "Trials",
+      "crumb": [
+        "Settings",
+        "Integrations",
+        "Runbooks",
+        "Trials"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "runbooks",
+        "anchor": "runbooks-trials"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "trial",
+        "runbook trial",
+        "in trial",
+        "start trial",
+        "separate investigation",
+        "trial spend",
+        "sample rate",
+        "require a trial"
+      ],
+      "owned_keys": []
+    },
+    {
       "id": "settings:security.security-team-activity",
       "kind": "settings_card",
       "label": "Team activity page",
@@ -2247,6 +2453,62 @@
         "scans",
         "automated scans",
         "comprehensive ingestion"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:advanced.advanced-event-routing",
+      "kind": "settings_card",
+      "label": "Event routing",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Advanced",
+        "Event routing"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "advanced",
+        "anchor": "advanced-event-routing"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "events",
+        "event routing",
+        "signal",
+        "volume",
+        "routing score",
+        "event activity",
+        "role"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:advanced.advanced-investigator-logs",
+      "kind": "settings_card",
+      "label": "Investigator log access",
+      "crumb": [
+        "Settings",
+        "Organization",
+        "Advanced",
+        "Investigator log access"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "advanced",
+        "anchor": "advanced-investigator-logs"
+      },
+      "requires": "settings:manage",
+      "blurb": "",
+      "keywords": [
+        "investigator",
+        "log access",
+        "read limit",
+        "case window",
+        "opening read",
+        "read all sources",
+        "compare"
       ],
       "owned_keys": []
     },
@@ -2684,8 +2946,8 @@
     {
       "id": "settings:detection",
       "kind": "settings",
-      "label": "Detection",
-      "question": "What does Settings › General › Detection control, and who can change it?",
+      "label": "Correlation, risk, auto-close",
+      "question": "What does Settings › General › Correlation, risk, auto-close control, and who can change it?",
       "docs": [],
       "console": "settings:detection"
     },
@@ -2800,6 +3062,17 @@
       "question": "What does Settings › Security & access › Secret keys control, and who can change it?",
       "docs": [],
       "console": "settings:keys"
+    },
+    {
+      "id": "settings:health",
+      "kind": "settings",
+      "label": "Health",
+      "question": "What does Settings › Organization › Health show, and what does each check mean?",
+      "docs": [
+        "operations/health-backup/#what-each-check-means",
+        "operations/health-backup/#the-health-page"
+      ],
+      "console": "settings:health"
     },
     {
       "id": "settings:appearance",

@@ -2397,3 +2397,69 @@ reason or explanation, which quote log-derived values (#9). `search_knowledge` `
 reads the library's Published catalog; `list_playbooks`, `playbooks` and `runbooks` are accepted
 aliases that return the same rows with an alias sentence. Case Manager chat reads the same section
 for the open case, so it follows the same next-step rule as the Runbook tab.
+
+### Round 18 amendments (A74+)
+
+**A74: Entity log queries (amends §5.3 `search_logs`/`log_stats`, the §4.3 sample-row rule and
+§5.2 audit; Round 18 LOGQ SPEC §5 to §7).** `search_logs` and `log_stats` take `entity`,
+`entity_kind` and `entity_role`, matched on every role field of the kind (ECS source,
+destination, client, server, host and `related.*` fields, the source's mapped field and its
+overlay), natively on the Elasticsearch family and in Python elsewhere; `ip`, `user` and `host`
+keep meaning one mapped field. Two lookups join the catalogue in scope `logs` under
+`sources:read`: `investigate_entity` (the whole entity profile in one call: total, first and last
+seen, matched as, counterparts, a role timeline, the newest events and related cases) and
+`log_fields` (a source's fields and types, optionally with the events holding each). An entity
+call reads the last 7 days unless asked and widens once to 30 days when nothing matched, saying
+so. For an entity call the at most 5 sample rows of at most 9 identity keys carry `matched_as`
+and `counterpart` instead of `source` and `rule_name`; the table (with Matched as, Dest IP,
+Port, Outcome and Message columns and `event_refs`), the Query DSL and the raw event stay
+analyst-only. New fixed group fields (`dest_ip`, `src_ip_any`, `dest_port`, `domain`, `dns`,
+`url_path`, `process`, `parent_process`, `hash`, `outcome`, `category`, `country`,
+`user_agent`, `matched_as`) read "not available in this source" when the source lacks them.
+`chat_agent.max_log_reads_per_turn` (default 40) bounds the source reads of one question; a call
+past it is a `skipped` notice. Every source read writes its own `ES_QUERY` row with `source_id`,
+`query_text` and the window read (`read_window`, `read_from`, `read_to`), on every path, up to 400
+per call: a question makes at most `max_log_reads_per_turn` reads (400 at most), so none goes
+unaudited, and a call outside a question that reads more names the rest in its last row's
+`more_source_ids`. Log values stay `source` provenance, so the
+taint ledger never lets a value seen only in logs leave the deployment.
+
+### Round 20 amendments (A75+)
+
+**A75: The chat page rebuilt (Round 20 CHATUI SPEC; amends §10.3, §10.9, A64 to A68 and the
+Round 13 SPEC-chat §5.1, T7, T10, T20; the design review is CHATUI SPEC 6.0).** One centred
+column (`--chat-col` = 48rem) holds every element of a conversation with one edge for boxes and
+outside text: the process line, the prose (its own 40rem measure at 16/28), every block, the
+notices, the clarify card, the action row, the follow-ups and the composer start on its start
+edge, and the question bubble, the composer and every block that does not break out end on its
+end edge. A wide block breaks out only where the lane is at least the column plus 8rem, then up
+to the viewer's Width preference (Comfortable 48rem, Wide 72rem, Full width the lane, still the
+default); the preference no longer moves text. Every assistant turn opens with its **process
+line** (`ProcessLine`), led by the 24 px assistant mark, the same node from the first stream
+event to the settled answer: it carries the live state, the lookups and the running totals while
+the turn runs ("Working", "Waiting for another answer to finish", "Connection lost. Checking
+whether the answer was saved", "Stopping after the current step"), and once settled it names what
+the assistant did from the tool steps that ended well plus "N lookups · time" (or "Answered in
+…"), an outcome word first for a stopped, failed or partial turn; it replaces the meta row's lead
+and the run log's fold into it. The run log is a timeline under the mark with parameter data
+tokens, open while the turn runs, collapsed when prose starts, the analyst's toggle winning for
+the rest of the turn, and progress drawn only where a step reports it. A first paragraph of at
+most 280 characters is the answer's **lead** (18/28; latched to the body size once a streaming
+first paragraph passes 280 characters; none in a Brief or a note). The meta row becomes the
+**action row** (`ActionRow`): Sources, the cost and "simulated" on its start edge, In report,
+Copy, the rating pair and ⋯ on its end edge; below a 30rem row the two groups swap ends in one
+DOM order, so a phone keeps the evidence and the cost in sight and nothing moves into ⋯. The
+follow-ups and the widening suggestions are **one list** of rows of at least 44 px under the
+visible label "Follow-ups" (the group keeps the name "Suggested follow-ups"), the widening rows
+appended after them with "Widen the search:". A new chat is a **hero** (the mark, the greeting,
+the catch-up line, the composer in the middle of the page with the trust line "Answers can be
+wrong. Check the evidence." under it, the 2 x 2 tiles each led by its family eyebrow, the
+category pills) where the conversation is at least 560 px wide and tall enough, else the
+**docked** start above the composer; on the first Send the dock glides to the foot. On a phone
+the toolbar carries a **scope line** under the title, one button opening the composer's scope
+editor. The step inspector is **one host** for the conversation (`InspectorHost`), beside the
+conversation when 640 px stay uncovered (the side sheet's additive `beside` prop), modal
+otherwise. An **offline line** above the composer informs and never blocks Send. Every chat text
+field takes `CHAT_FIELD_TEXT` (16 px below the small breakpoint, so a phone never zooms). Notices
+take the Callout look by class and keep `role="note"`. Block changes are BLOCKS amendment 41.
+

@@ -16,7 +16,7 @@ import type { Case, SlaPolicy } from '@/lib/types';
 import { TooltipProvider } from '@/ui/tooltip';
 import { caseOutcome } from '@/soc/components/outcome';
 
-import { CaseHeaderMeta, META_OUTCOME, META_RUN_ROOM, META_SHRINK } from '../CaseHeaderMeta';
+import { CaseHeaderMeta, META_OUTCOME, META_RUN_ROOM, META_SHRINK, outcomePhoneWord } from '../CaseHeaderMeta';
 
 const LONG_OWNER = 'maximilian.alexander-worthington@soc.example.org';
 
@@ -286,14 +286,43 @@ describe('the outcome of an ended case gives way cleanly (XFUI2)', () => {
     expect(classesOf(item)).toEqual(expect.arrayContaining(['h-5', 'flex-wrap', 'content-start', 'overflow-hidden']));
     // No row gap: the second line starts where the clip ends.
     expect(classesOf(item).some((c) => c === 'gap-1' || c.startsWith('gap-y-'))).toBe(false);
-    const flexChildren = Array.from(item!.children).filter((el) => !classesOf(el).includes('sr-only'));
+    // From a 30rem pane the line's items are the badge (in the box that is read, not seen,
+    // on a phone) and the tag; the phone's short word and the tag's word are not on it.
+    const flexChildren = Array.from(item!.children).filter((el) => {
+      const classes = classesOf(el);
+      if (classes.includes('@[30rem]/case:hidden')) return false;
+      return !classes.includes('sr-only') || classes.includes('@[30rem]/case:not-sr-only');
+    });
     const tag = item!.querySelector('[data-provenance="analyst"]');
     // The badge and the tag are the line's two items, the badge first.
     expect(flexChildren).toHaveLength(2);
-    expect(flexChildren[0]).toHaveAttribute('data-testid', 'case-outcome');
+    expect(within(flexChildren[0] as HTMLElement).getByTestId('case-outcome')).toBeInTheDocument();
     expect(flexChildren[1]).toBe(tag);
     // The tag never shrinks, so it wraps whole; the badge keeps the line and truncates.
     expect(classesOf(tag)).toContain('shrink-0');
+  });
+
+  it('shows a short word on a phone, never a cut one, and keeps the whole badge for assistive technology (Round 18)', () => {
+    const cases: Array<[Partial<Case>, string]> = [
+      [CLASSIFIED, 'TP'],
+      [AUTO_CLOSED, 'Auto-closed'],
+      [POLICY, 'Benign'],
+      [UNRECORDED, 'Not recorded'],
+    ];
+    for (const [record, word] of cases) {
+      const { unmount } = renderMeta(record);
+      const item = document.querySelector('[data-meta-item="outcome"]')!;
+      const short = item.querySelector('[data-testid="case-outcome-short"]');
+      expect(short).toHaveTextContent(word);
+      expect(short).toHaveAttribute('aria-hidden');
+      expect(classesOf(short)).toEqual(expect.arrayContaining(['shrink-0', '@[30rem]/case:hidden']));
+      // The whole badge is read on a phone (visually hidden), and seen from a 30rem pane.
+      const reader = item.querySelector('[data-testid="case-outcome"]')!.parentElement!;
+      expect(classesOf(reader)).toEqual(expect.arrayContaining(['sr-only', '@[30rem]/case:not-sr-only']));
+      unmount();
+    }
+    expect(outcomePhoneWord({ source: 'analyst', disposition: 'false_positive', shortLabel: 'False positive' } as never)).toBe('FP');
+    expect(outcomePhoneWord({ source: 'analyst', disposition: 'benign', shortLabel: 'Benign' } as never)).toBe('Benign');
   });
 
   it('keeps the XFCM priority: the outcome keeps the status floor and shrinks last', () => {

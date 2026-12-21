@@ -1,21 +1,43 @@
 /**
  * Advanced settings section (Round-5 Sett-A decomposition; Round 14 grouped panels).
  *
- * Power-user controls: per-case caps, the kill switch, background scans, the
- * auto-forward allowlist, suppression rules in retrieval, and the Console settings
- * lock.
+ * Power-user controls: per-case caps (with the two log read caps, Round 20), the kill
+ * switch, background scans, event routing (Round 19), investigator log access (Round 20),
+ * the auto-forward allowlist, suppression rules in retrieval, and the Console settings lock.
  *
  * Operator-entered rule values render as PLAIN TEXT (#9).
  */
 import { Callout } from '@/design-system';
 import { TagInput } from '@/soc/components/TagInput';
 
-import { NumPref, SettingRow, SettingsGroup, SettingsSection, type NavigateFn, type SecProps } from './primitives';
+import { EventRoutingGroup } from './event-routing';
+import { InvestigatorLogsGroup } from './investigator-logs';
+import {
+  NumPref,
+  SettingRow,
+  SettingsGroup,
+  SettingsSection,
+  useSaveErrorFor,
+  type NavigateFn,
+  type SecProps,
+} from './primitives';
+
+/** The server's refusal of a per-case cap, under its field (Round 20). */
+function CapsSaveError({ path }: { path: string }) {
+  const message = useSaveErrorFor(path);
+  if (!message) return null;
+  return (
+    <p role="alert" className="mt-1 text-xs text-critical-text">
+      {message}
+    </p>
+  );
+}
 
 export function AdvancedSection({
   prefs,
   persistedPrefs,
   update,
+  onNavigate,
 }: SecProps & {
   /**
    * The last saved settings. The kill-switch warning states what the server does now, so
@@ -48,9 +70,11 @@ export function AdvancedSection({
         {/*
           `min={1}` mirrors the backend floor (`CapsConfig`, `ge=1`): 0 and negatives are
           not a stricter limit, they are a broken configuration that fails the run silently
-          and for $0. There is deliberately NO `max`: an upper bound here would encode one
-          vendor's hosted-API envelope as product policy and would fight the config of any
-          deployer already above it.
+          and for $0. The three model caps have deliberately NO `max`: an upper bound would
+          encode one vendor's hosted-API envelope as product policy and would fight the
+          config of any deployer already above it. The two log read caps (Round 20,
+          LOGS-D18) have a maximum because they protect your SIEM; the backend answers 422
+          outside 1 to 100 and 10 to 6,000.
         */}
         <SettingRow variant="field" controlWidth="9rem">
           <NumPref label="Tool calls per case" value={caps.max_tool_calls} min={1} step={1} onChange={(v) => setCaps({ max_tool_calls: v })} />
@@ -61,7 +85,34 @@ export function AdvancedSection({
         <SettingRow variant="field" controlWidth="9rem">
           <NumPref label="Timeout" unit="s" value={caps.timeout_seconds} min={1} step={1} onChange={(v) => setCaps({ timeout_seconds: v })} />
         </SettingRow>
+        <SettingRow variant="field" controlWidth="9rem">
+          <NumPref
+            label="Log reads per investigation"
+            help="Source reads one investigation may make when it reads all sources. One lookup on one source counts once."
+            value={caps.max_log_reads_per_investigation ?? 12}
+            min={1}
+            max={100}
+            step={1}
+            onChange={(v) => setCaps({ max_log_reads_per_investigation: Math.round(v) })}
+          />
+          <CapsSaveError path="caps.max_log_reads_per_investigation" />
+        </SettingRow>
+        <SettingRow variant="field" controlWidth="9rem">
+          <NumPref
+            label="Log reads per minute per source"
+            help="Shared by chat, investigations, the daily event review and trial investigations, in that order of priority. Counted in each backend process."
+            value={caps.max_log_reads_per_minute_per_source ?? 120}
+            min={10}
+            max={6000}
+            step={10}
+            onChange={(v) => setCaps({ max_log_reads_per_minute_per_source: Math.round(v) })}
+          />
+          <CapsSaveError path="caps.max_log_reads_per_minute_per_source" />
+        </SettingRow>
       </SettingsGroup>
+
+      {/* Round 20 (LOGS SPEC 6.4): how the automatic investigator reads your logs. */}
+      <InvestigatorLogsGroup prefs={prefs} update={update} />
 
       <SettingsGroup id="advanced-killswitch" title="Kill switch" caption="An emergency stop for automated investigation.">
         <SettingRow
@@ -82,6 +133,9 @@ export function AdvancedSection({
           onCheckedChange={(v) => update({ background_scan_enabled: v })}
         />
       </SettingsGroup>
+
+      {/* Round 19 (EVR, SPEC 5.4): how event clusters reach a paid investigation. */}
+      <EventRoutingGroup prefs={prefs} persistedPrefs={persistedPrefs} update={update} onNavigate={onNavigate} />
 
       <SettingsGroup
         id="advanced-allowlist"

@@ -3,7 +3,9 @@
  *
  * Round 14 (SPEC §4.9, ask 8): the Overview's grammar. The page header is the title, a help
  * tip, the time range and one refresh beside the title, and the freshness stamp on the
- * right. Below it, three underline tabs, each a stack of modules on the tinted panel, one
+ * right. Round 18 (UI/UX item 7): on the Operational tab, where every figure but LLM spend
+ * covers all time, the range is not in the header (a page control that does not control the
+ * page); it sits on the LLM spend module, the one module it sets. Below it, three underline tabs, each a stack of modules on the tinted panel, one
  * panel gutter apart:
  *
  *   - Operational : one KPI strip, then verdict and disposition mix, persona and runbook
@@ -21,8 +23,9 @@
  * Every module names its window after its title. The Operational counts come from
  * `GET /api/metrics`, whose case figures cover EVERY case (exact store-wide counts; the
  * rest over the newest cases the server analysed, said so when truncated), so they read
- * "all time"; only its LLM spend follows the selected range. Performance and Posture read
- * the server's windowed posture rollup.
+ * "all time"; only its LLM spend follows the selected range, picked on that module.
+ * Performance and Posture read the server's windowed posture rollup, with the range in the
+ * header.
  *
  * SECURITY (#9): every backend-derived label or value (verdict labels, case numbers,
  * technique ids, runbook titles and ids, model ids) renders as plain text, never markup.
@@ -52,7 +55,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 import { Badge } from '@/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { useRowPad } from '@/soc/hooks/useRowPad';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { ChartCard, ChartEmpty } from '@/soc/components/ChartCard';
@@ -78,7 +84,7 @@ import {
   type PostureResponse,
   type SlaBreachRow,
 } from './Metrics.posture.api';
-import { deltaView, ratioPct } from './posture.format';
+import { EVENT_ACTIVITY_CLOCK_HELP, deltaView, ratioPct } from './posture.format';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainChange } from '@/lib/explain/builders';
 import { plain } from '@/lib/explain/rounding';
@@ -93,6 +99,7 @@ import {
   slaAttainmentInitial,
 } from '@/soc/components/metrics-explain/builders';
 import { MetricExplain } from '@/soc/components/metrics-explain/MetricExplain';
+import { EventRoutingPanelLazy } from '@/soc/components/EventRoutingPanel.lazy';
 import { TimingExplain } from '@/soc/components/metrics-explain/TimingExplain';
 import {
   AnalyticsWindowPicker,
@@ -120,8 +127,8 @@ const PAGE_TITLE = 'Metrics';
 /** The header help tip (the page explains itself there, never in a line, C8). */
 const PAGE_HELP =
   'Case volume, verdicts, routing, response times, SLA and ATT&CK coverage. Operational ' +
-  'counts cover every case; the time range sets the window for LLM spend and for the ' +
-  'Performance and Posture tabs.';
+  'counts cover every case, and the range on its LLM spend module sets that module only; ' +
+  'the time range in the header sets the window for the Performance and Posture tabs.';
 
 export type MetricsTab = 'operational' | 'performance' | 'posture';
 
@@ -132,6 +139,19 @@ const TERMINAL_STATUSES = new Set(['closed', 'resolved']);
 
 /** The panel grid of a tab: one gutter between modules, rows stretch to one height. */
 const MODULE_GRID = cn('grid grid-cols-1 items-stretch md:grid-cols-2 xl:grid-cols-3', PANEL_GAP);
+
+/** The Operational strip's tiles, in order (label, test id): drawn loading on a first load. */
+const OPERATIONAL_TILES: ReadonlyArray<readonly [string, string]> = [
+  ['Total cases', 'total'],
+  ['Needs human', 'needs_human'],
+  ['Resolved or closed', 'closed'],
+  ['MTTR', 'mttr'],
+  ['Agreement rate', 'agreement'],
+  ['Average risk', 'risk'],
+];
+
+/** The Operational module grid's first row, framed while it loads. */
+const OPERATIONAL_FRAMES = ['Verdict mix', 'Disposition mix', 'Persona usage'] as const;
 
 /**
  * One tab's panel, one gutter under the tab list. It carries no display utility: Radix
@@ -266,6 +286,22 @@ export function statusSplit(data: Metrics): { terminal: number; active: number }
     else active += count;
   }
   return { terminal, active };
+}
+
+/**
+ * The active half of the split in words. Round 19 (the integration review CON-12): open Event
+ * activity is not active work, as the Case Manager's Active scope and the Standup read it, so
+ * the server's count of it now (`event_activity_open`) leaves the active figure and is named
+ * beside it. Without that count (an older server) the line reads as before.
+ */
+export function activeSplitText(data: Metrics, split: { active: number }, partial: boolean): string {
+  const reported = data.event_activity_open;
+  const activity =
+    typeof reported === 'number' && Number.isFinite(reported) && reported > 0 ? Math.min(reported, split.active) : 0;
+  const tail = `all time${partial ? ', partial count' : ''}`;
+  return activity
+    ? `${fmtNumber(split.active - activity)} active and ${fmtNumber(activity)} in Event activity, ${tail}`
+    : `${fmtNumber(split.active)} active, ${tail}`;
 }
 
 /** Friendly names of the knowledge corpus sources (the rest are humanised as they come). */
@@ -437,7 +473,8 @@ function MetricsView({ onNavigate, tab: tabProp, onTabChange }: MetricsProps) {
       help={PAGE_HELP}
       controls={
         <>
-          <AnalyticsWindowPicker hours={hours} onChange={setHours} />
+          {/* Operational counts cover every case: the range lives on its LLM spend module. */}
+          {tab === 'operational' ? null : <AnalyticsWindowPicker hours={hours} onChange={setHours} />}
           <RefreshButton
             display="icon"
             label="Refresh metrics"
@@ -491,6 +528,8 @@ function MetricsView({ onNavigate, tab: tabProp, onTabChange }: MetricsProps) {
               loading={loading && !data}
               failed={Boolean(error) && !data}
               hours={shownHours}
+              pickedHours={hours}
+              onHoursChange={setHours}
               onNavigate={onNavigate}
             />
           </div>
@@ -531,7 +570,11 @@ interface OperationalTabProps {
   loading: boolean;
   /** The metrics read failed and there is no earlier snapshot (the error shows above). */
   failed: boolean;
+  /** The range the figures on screen were read for (the LLM spend caption). */
   hours: number;
+  /** The range picked on the LLM spend module, and its setter (the page's shared range). */
+  pickedHours: number;
+  onHoursChange: (hours: number) => void;
   onNavigate?: Navigate;
 }
 
@@ -551,15 +594,48 @@ export function operationalMttr(data: Metrics): {
   if (block && typeof block === 'object') {
     return {
       value: block.available && typeof block.p50 === 'number' ? fmtDuration(block.p50) : DASH,
-      help: 'Median (p50) time from case creation, or detection when recorded, to the first time the case was resolved or closed, over the cases that are resolved or closed now.',
+      help: `Median (p50) time from case creation, or detection when recorded, to the first time the case was resolved or closed, over the cases that are resolved or closed now. ${MTTR_EVENT_ACTIVITY_HELP}`,
       block,
       byDecider: extra.mttr_by_decider,
     };
   }
   return {
     value: data.resolved_count > 0 ? fmtDuration(data.mttr_minutes) : DASH,
-    help: 'Mean time from case creation to the first time the case was resolved or closed.',
+    help: `Mean time from case creation to the first time the case was resolved or closed. ${MTTR_EVENT_ACTIVITY_HELP}`,
   };
+}
+
+/**
+ * How the response clocks treat Event activity (Round 19, the integration review BE-SEAM-8): a
+ * case that left it is timed from when it left, as its SLA is, and a close made while a case
+ * was Event activity is not timed.
+ */
+export const MTTR_EVENT_ACTIVITY_HELP = EVENT_ACTIVITY_CLOCK_HELP;
+
+/** The Performance tab's timing strip help (each ends with where the clock starts, Round 19). */
+export const PERFORMANCE_TIMING_HELP = {
+  mtta: `Median time from case creation to the first analyst acknowledgement. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+  mttr: `Median time from case creation to the first resolved or closed state. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+  dwell: `Median time from case creation to the first response by a person. Automatic closes are not counted. It is time to first response, not time to detect. ${EVENT_ACTIVITY_CLOCK_HELP}`,
+} as const;
+
+/**
+ * The MTTR tile's context (Round 19, the integration review): how many closes the figure timed.
+ * `resolved_count` leaves closes made while a case was Event activity out, so over the whole
+ * store it can be below the Resolved or closed tile beside it; it then says how many of those
+ * were timed. Over the newest cases only (a truncated read) the two populations differ, so it
+ * reads as before.
+ */
+export function mttrContext(
+  data: Pick<Metrics, 'resolved_count'>,
+  split: { terminal: number } | null,
+  population: string,
+): string {
+  const timed = data.resolved_count;
+  if (population === 'all time' && split && split.terminal > timed) {
+    return `${fmtNumber(timed)} of ${fmtNumber(split.terminal)} resolved or closed timed, all time`;
+  }
+  return `${fmtNumber(timed)} resolved or closed, ${population}`;
 }
 
 /**
@@ -648,7 +724,18 @@ function chipSlot(explanation: Explanation | null): ((chip: React.ReactNode) => 
   return (chip) => <ExplainTrigger explanation={explanation}>{chip}</ExplainTrigger>;
 }
 
-function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hours, onNavigate }: OperationalTabProps) {
+function OperationalTab({
+  data,
+  rag,
+  memory,
+  openByVerdict,
+  loading,
+  failed,
+  hours,
+  pickedHours,
+  onHoursChange,
+  onNavigate,
+}: OperationalTabProps) {
   // GET /api/metrics leaves its `cost` part empty without `cost:view` (Round 14 roles-11),
   // so the LLM spend card says why instead of showing dashes, and links to Cost only for a
   // role that may open it. The knowledge strip's halves follow `rag:read` and `memory:read`.
@@ -661,7 +748,25 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
   const runbookTitles = useRunbookTitles(data?.runbook_usage);
 
   if (loading) {
-    return <LoadingState label="Loading operational metrics" layout="page" shape="page" />;
+    // The first load (Round 19 UIX 5.5): no page ring. The strip is already there with a
+    // loading numeral in each tile, and the module grid's frames carry their own delayed
+    // loaders, so nothing moves when the figures land.
+    return (
+      <>
+        <KpiStrip label="Operational summary" data-testid="analytics-kpi-strip">
+          {OPERATIONAL_TILES.map(([label, testId]) => (
+            <KpiTile key={testId} label={label} value={<LoadingNumeral />} sub="Loading" testId={testId} />
+          ))}
+        </KpiStrip>
+        <div className={MODULE_GRID} data-testid="analytics-loading-frames">
+          {OPERATIONAL_FRAMES.map((title) => (
+            <Panel key={title}>
+              <DelayedLoadingState label={`Loading ${title.toLowerCase()}`} layout="panel" />
+            </Panel>
+          ))}
+        </div>
+      </>
+    );
   }
   // A load failure already renders the error above; an empty state would contradict it.
   if (failed || !data) return null;
@@ -722,7 +827,7 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
           value={split ? fmtNumber(split.terminal) : DASH}
           context={
             split
-              ? `${fmtNumber(split.active)} active, all time${statusPartial ? ', partial count' : ''}`
+              ? activeSplitText(data, split, statusPartial)
               : 'status split not reported'
           }
           testId="closed"
@@ -730,7 +835,7 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
         <KpiTile
           label="MTTR"
           value={mttr.value}
-          context={`${fmtNumber(data.resolved_count)} resolved or closed, ${population}`}
+          context={mttrContext(data, split, population)}
           help={mttr.help}
           testId="mttr"
           explain={
@@ -742,7 +847,7 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
                     block={mttr.block}
                     windowHours={0}
                     window={population === 'all time' ? 'all time' : `the ${population}`}
-                    windowSource="Every case analysed, whatever the time range above"
+                    windowSource="Every case analysed, whatever the time range"
                     byDecider={mttr.byDecider}
                   >
                     {numeral}
@@ -830,9 +935,13 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
           caption={windowCaption(hours)}
           action={
             canViewCost ? (
-              <RouteTextLink page="cost" onNavigate={onNavigate} className="text-sm">
-                Open Cost
-              </RouteTextLink>
+              <>
+                {/* The one module the range sets on this tab (UI/UX item 7). */}
+                <AnalyticsWindowPicker hours={pickedHours} onChange={onHoursChange} />
+                <RouteTextLink page="cost" onNavigate={onNavigate} variant="panel">
+                  Open Cost
+                </RouteTextLink>
+              </>
             ) : undefined
           }
         >
@@ -870,6 +979,7 @@ function OperationalTab({ data, rag, memory, openByVerdict, loading, failed, hou
         </ChartCard>
       </div>
 
+      <EventRoutingPanelLazy hours={hours} />
       {knowledge}
     </>
   );
@@ -894,6 +1004,28 @@ function verdictSegments(data: Metrics): DonutSegment[] {
     }));
 }
 
+/**
+ * The disposition donut's colour per outcome (Round 18, UI/UX item 8). The verdict palette
+ * gives False positive and Benign the same blue-grey (`info`) and Duplicate and Undetermined
+ * the muted grey, so four of six slices were two near-identical greys and the donut could not
+ * be read without its legend. True positive, Suspicious and False positive keep their
+ * semantic red, orange and blue-grey, so a label wears the same colour here as in the
+ * Verdict mix donut beside it; the three outcomes that shared a colour with one of them take
+ * distinct steps of the colour-blind-safe chart ramp. Undetermined takes the dark yellow, not
+ * the ramp's grey "Other" step: beside False positive's blue-grey that grey read as the same
+ * slice. `gate-cvd.mjs` (`CATEGORICAL_SETS`) proves the six stay apart under normal vision and
+ * the three dichromacies, in both themes; the legend still names every slice with its count
+ * and share.
+ */
+export const DISPOSITION_DONUT_TOKEN: Readonly<Record<string, string>> = Object.freeze({
+  true_positive: 'critical',
+  suspicious: 'high',
+  false_positive: 'info',
+  benign: 'chart-5',
+  duplicate: 'chart-4',
+  undetermined: 'chart-7',
+});
+
 /** Disposition mix as donut segments, largest first. */
 function dispositionSegments(data: Metrics): DonutSegment[] {
   const bd = data.by_disposition;
@@ -901,11 +1033,14 @@ function dispositionSegments(data: Metrics): DonutSegment[] {
   return Object.entries(bd)
     .filter(([, v]) => typeof v === 'number' && v > 0)
     .sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => ({
-      label: humanizeToken(k),
-      value: v,
-      color: k === 'undetermined' || k === 'duplicate' ? token('muted-foreground') : semanticColor(k),
-    }));
+    .map(([k, v]) => {
+      const name = DISPOSITION_DONUT_TOKEN[k.trim().toLowerCase()];
+      return {
+        label: humanizeToken(k),
+        value: v,
+        color: name ? token(name) : semanticColor(k),
+      };
+    });
 }
 
 /** A donut with its legend: each row a colour mark, the label, the count and its share. */
@@ -1311,8 +1446,10 @@ function PerformanceTab({
   loading: boolean;
   hours: number;
 }) {
+  // The viewer's table density on the lifecycle table's body cells (Round 19 UIX 5.5).
+  const rowPad = useRowPad();
   if (loading) {
-    return <LoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
+    return <DelayedLoadingState label="Loading performance metrics" layout="panel" shape="panel" />;
   }
   if (!posture) {
     return (
@@ -1336,20 +1473,20 @@ function PerformanceTab({
       label: 'MTTA (p50)',
       block: lifecycle.mtta_minutes,
       cmp: 'mtta_p50',
-      help: 'Median time from case creation to the first analyst acknowledgement.',
+      help: PERFORMANCE_TIMING_HELP.mtta,
     },
     {
       key: 'mttr',
       label: 'MTTR (p50)',
       block: lifecycle.mttr_minutes,
       cmp: 'mttr_p50',
-      help: 'Median time from case creation to the first resolved or closed state.',
+      help: PERFORMANCE_TIMING_HELP.mttr,
     },
     {
       key: 'dwell',
       label: 'Dwell (p50)',
       block: lifecycle.dwell_minutes,
-      help: 'Median time from case creation to the first response by a person. Automatic closes are not counted. It is time to first response, not time to detect.',
+      help: PERFORMANCE_TIMING_HELP.dwell,
     },
   ];
 
@@ -1414,17 +1551,17 @@ function PerformanceTab({
                 ] as Array<[string, StatBlockShape]>
               ).map(([label, block]) => (
                 <TableRow key={label}>
-                  <TableCell density="compact" className="pl-4 font-medium text-foreground xl:pl-5 3xl:pl-6">
+                  <TableCell density="compact" className={cn('pl-4 font-medium text-foreground xl:pl-5 3xl:pl-6', rowPad)}>
                     {label}
                     {!block.available && block.reason ? (
                       <span className="block text-xs font-normal text-muted-foreground">{block.reason}</span>
                     ) : null}
                   </TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.p50) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.p90) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.mean) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="text-right">{block.available ? blockDuration(block.max) : DASH}</TableCell>
-                  <TableCell density="compact" numeric className="pr-4 text-right xl:pr-5 3xl:pr-6">{fmtNumber(block.count)}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.p50) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.p90) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.mean) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('text-right', rowPad)}>{block.available ? blockDuration(block.max) : DASH}</TableCell>
+                  <TableCell density="compact" numeric className={cn('pr-4 text-right xl:pr-5 3xl:pr-6', rowPad)}>{fmtNumber(block.count)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -1790,7 +1927,7 @@ function PostureTab({
   onNavigate?: Navigate;
 }) {
   if (loading) {
-    return <LoadingState label="Loading posture" layout="panel" shape="panel" />;
+    return <DelayedLoadingState label="Loading posture" layout="panel" shape="panel" />;
   }
   const caption = windowCaption(hours);
   const aging = posture?.aging;

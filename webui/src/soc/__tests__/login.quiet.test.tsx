@@ -1,12 +1,14 @@
 /**
- * The quiet sign-in page (Round 16 WP04, [login] R2 to R11 and R15).
+ * The sign-in page's behaviour (Round 16 WP04, [login] R2 to R11 and R15), on the
+ * identity canvas Round 17 restored.
  *
- *  - Nothing moves or re-renders after the first paint: no timers, no ambient motion.
+ *  - Where motion is not allowed (reduced motion, or a phone) nothing moves or re-renders
+ *    after the first paint: the tiles hold still and no timer runs.
  *  - Continue is always there; an empty submit names the field and keeps the step.
  *  - Single sign-on buttons carry their name as visible text and stack full width.
  *  - A field error renders inline, under its field, announced and linked to it.
  *  - "Welcome back" greets only an account this device remembers.
- *  - The six code cells submit on their own, once.
+ *  - The six-digit code entry (one field) submits on its own, once.
  *  - A refused recovery code, forced change or setup returns focus to its field (the
  *    field was disabled while the request ran, so the page had taken the focus).
  *  - GET /api/branding is sent once on a cold load, and again after a sign-out or
@@ -102,8 +104,12 @@ async function toMfaStep() {
   const pw = await toPasswordStep();
   fireEvent.change(pw, { target: { value: 'pw' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-  await screen.findByRole('group', { name: 'Authentication code' });
-  return screen.getAllByLabelText(/Authentication code digit/) as HTMLInputElement[];
+  return (await screen.findByLabelText('Authentication code')) as HTMLInputElement;
+}
+
+/** Type a code one digit at a time, as a keyboard does. */
+function typeCode(field: HTMLInputElement, code: string) {
+  for (let i = 1; i <= code.length; i += 1) fireEvent.change(field, { target: { value: code.slice(0, i) } });
 }
 
 beforeEach(() => {
@@ -125,10 +131,11 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('Login: nothing moves after the first paint (R2)', () => {
+describe('Login: nothing moves where motion is not allowed (R2)', () => {
   it('schedules no timer and renders nothing more over 60 seconds', async () => {
-    // A fake clock from before the first render, so any timer the page arms (the
-    // retired ambient tiles re-armed theirs forever) is one this test controls.
+    // A fake clock from before the first render, so any timer the page arms (the ambient
+    // tiles re-arm theirs while motion is allowed) is one this test controls. jsdom's
+    // media queries match nothing, which is a phone or reduced motion: the tiles hold.
     vi.useFakeTimers({ shouldAdvanceTime: true });
     let commits = 0;
     const { container } = renderLogin(vi.fn(), () => {
@@ -145,8 +152,13 @@ describe('Login: nothing moves after the first paint (R2)', () => {
     });
     expect(commits).toBe(settled);
     expect(vi.getTimerCount()).toBe(0);
-    // No ambient layer of any kind.
-    expect(container.querySelector('[data-login-ambient-grid], [data-login-ambient-tile]')).toBeNull();
+    // The backdrop is there, still: every tile hidden and none moving.
+    const tiles = container.querySelectorAll<HTMLElement>('[data-login-ambient-tile]');
+    expect(tiles).toHaveLength(4);
+    for (const tile of tiles) {
+      expect(tile.dataset.loginAmbientVisible).toBe('false');
+      expect(tile.dataset.loginAmbientMoving).toBe('false');
+    }
   });
 });
 
@@ -223,21 +235,30 @@ describe('Login: single sign-on buttons (R6)', () => {
       'Sign in with Microsoft',
       'Sign in with Contoso Okta',
     ]);
-    // At least 44px: a long provider name wraps onto a taller button (FXC).
-    for (const button of buttons) expect(button).toHaveClass('w-full', 'min-h-11');
+    // At least 48px: a long provider name wraps onto a taller button (FXC).
+    for (const button of buttons) expect(button).toHaveClass('w-full', 'min-h-12');
     // The divider reads "or" and sits above the providers.
     expect(screen.getByText('or')).toBeInTheDocument();
   });
 });
 
-describe('Login: the code cells submit on their own, once (R10)', () => {
-  it('draws six visible cells with the Console field edge', async () => {
+describe('Login: the code entry submits on its own, once (R10)', () => {
+  it('is one labelled field drawn as two groups of three boxes', async () => {
     renderLogin();
-    const cells = await toMfaStep();
-    expect(cells).toHaveLength(6);
-    // Raw inputs get no border from the preflight; on the dark canvas the field fill
-    // equals the canvas, so without an edge only the focused cell would show.
-    for (const cell of cells) expect(cell).toHaveClass('border', 'border-input', 'h-12');
+    const field = await toMfaStep();
+    expect(screen.getByRole('heading', { level: 1, name: 'Enter your code' })).toBeInTheDocument();
+    expect(field).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(field).toHaveAttribute('inputmode', 'numeric');
+    expect(field).toHaveAttribute('pattern', '[0-9]*');
+    expect(field).toHaveAttribute('maxlength', '6');
+    // The step's instructions describe the field.
+    expect(field.getAttribute('aria-describedby')).toContain('login-mode-description');
+    const entry = field.closest('[data-otp-code-input]') as HTMLElement;
+    expect(entry.querySelectorAll('[data-otp-box]')).toHaveLength(6);
+    expect(entry.querySelectorAll('[data-otp-separator]')).toHaveLength(1);
+    // The boxes are decoration: one field is all a screen reader meets.
+    expect(entry.querySelector('[data-otp-boxes]')).toHaveAttribute('aria-hidden');
+    expect(entry.querySelectorAll('input')).toHaveLength(1);
   });
 
   it('verifies exactly once when the sixth digit is typed', async () => {
@@ -245,8 +266,8 @@ describe('Login: the code cells submit on their own, once (R10)', () => {
     verifyMock.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const onAuthenticated = vi.fn();
     renderLogin(onAuthenticated);
-    const cells = await toMfaStep();
-    '123456'.split('').forEach((digit, i) => fireEvent.change(cells[i], { target: { value: digit } }));
+    const field = await toMfaStep();
+    typeCode(field, '123456');
     await waitFor(() => expect(verifyMock).toHaveBeenCalledTimes(1));
     expect(verifyMock).toHaveBeenCalledWith('pend-1', '123456');
     // The fallback button is busy, and pressing it again sends nothing.
@@ -256,26 +277,31 @@ describe('Login: the code cells submit on their own, once (R10)', () => {
     await waitFor(() => expect(onAuthenticated).toHaveBeenCalledTimes(1));
   });
 
-  it('verifies exactly once for a pasted code', async () => {
+  it('verifies exactly once for a pasted code, spaces and all', async () => {
     verifyMock.mockReturnValue(new Promise(() => undefined));
     renderLogin();
-    const cells = await toMfaStep();
-    fireEvent.paste(cells[0], { clipboardData: { getData: () => '654321' } });
+    const field = await toMfaStep();
+    fireEvent.paste(field, { clipboardData: { getData: () => '654 321' } });
     await waitFor(() => expect(verifyMock).toHaveBeenCalledTimes(1));
     expect(verifyMock).toHaveBeenCalledWith('pend-1', '654321');
   });
 
-  it('clears the cells and focuses the first one after a wrong code', async () => {
+  it('clears the code and keeps the focus in the field after a wrong code', async () => {
     verifyMock.mockRejectedValue(new MockApiError(401, 'invalid code'));
     renderLogin();
-    const cells = await toMfaStep();
-    '111111'.split('').forEach((digit, i) => fireEvent.change(cells[i], { target: { value: digit } }));
-    expect(await screen.findByText('That code is not correct. Try again.')).toBeInTheDocument();
+    const field = await toMfaStep();
+    act(() => field.focus());
+    typeCode(field, '111111');
+    const message = await screen.findByText('That code is not correct. Try again.');
+    expect(message.closest('[role="alert"]')).toHaveAttribute('id', 'login-error');
     expect(screen.queryByText('invalid code')).toBeNull();
-    const fresh = screen.getAllByLabelText(/Authentication code digit/) as HTMLInputElement[];
-    expect(fresh.map((c) => c.value).join('')).toBe('');
-    await waitFor(() => expect(fresh[0]).toHaveFocus());
+    expect(field).toHaveValue('');
+    expect(field).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => expect(field).toHaveFocus());
     expect(verifyMock).toHaveBeenCalledTimes(1);
+    // A typed digit clears the error.
+    fireEvent.change(field, { target: { value: '2' } });
+    expect(screen.queryByText('That code is not correct. Try again.')).toBeNull();
   });
 
   it('goes back to the password step once the code step is spent (five wrong codes), as an expired enrollment does (WP16)', async () => {
@@ -283,15 +309,14 @@ describe('Login: the code cells submit on their own, once (R10)', () => {
       .mockRejectedValueOnce(new MockApiError(401, 'invalid code'))
       .mockRejectedValueOnce(new MockApiError(401, 'invalid or expired pending session'));
     renderLogin();
-    const cells = await toMfaStep();
+    const field = await toMfaStep();
     // A wrong code keeps the code step, with its error.
-    '111111'.split('').forEach((digit, i) => fireEvent.change(cells[i], { target: { value: digit } }));
+    typeCode(field, '111111');
     expect(await screen.findByText('That code is not correct. Try again.')).toBeInTheDocument();
     // The spent pending token cannot take any code: the password step, with the reason.
-    const fresh = screen.getAllByLabelText(/Authentication code digit/) as HTMLInputElement[];
-    '222222'.split('').forEach((digit, i) => fireEvent.change(fresh[i], { target: { value: digit } }));
+    typeCode(field, '222222');
     const password = (await screen.findByLabelText('Password')) as HTMLInputElement;
-    expect(screen.queryByRole('group', { name: 'Authentication code' })).toBeNull();
+    expect(screen.queryByLabelText('Authentication code')).toBeNull();
     expect(screen.queryByText('invalid or expired pending session')).toBeNull();
     expect(screen.getByText(MFA_PENDING_SPENT_TEXT)).toBeInTheDocument();
     expect(password.value).toBe('');
@@ -300,7 +325,59 @@ describe('Login: the code cells submit on their own, once (R10)', () => {
     verifyMock.mockReset().mockReturnValue(new Promise(() => undefined));
     fireEvent.change(password, { target: { value: 'pw' } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('group', { name: 'Authentication code' })).toBeInTheDocument();
+    expect(await screen.findByLabelText('Authentication code')).toBeInTheDocument();
+  });
+});
+
+describe('Login: the code step offers a recovery code and Change account (Round 17)', () => {
+  it('names the account and never offers to resend a code', async () => {
+    renderLogin();
+    await toMfaStep();
+    const identity = document.querySelector('[data-login-code-identity]') as HTMLElement;
+    expect(identity).toHaveTextContent('Signing in as alice');
+    expect(identity).toHaveClass('border-t');
+    expect(screen.getByText(/Open your authenticator app and enter the 6-digit code for Acme SOC\./)).toBeInTheDocument();
+    expect(document.body.textContent ?? '').not.toMatch(/resend|send (it|a code) again/i);
+  });
+
+  it('switches to a recovery code and back', async () => {
+    renderLogin();
+    await toMfaStep();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code instead' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Enter a recovery code' })).toBeInTheDocument();
+    const recovery = screen.getByLabelText('Recovery code');
+    expect(recovery).toHaveAttribute('autocomplete', 'one-time-code');
+    expect(recovery).toHaveAttribute('placeholder', 'XXXX-XXXX');
+    expect(screen.queryByLabelText('Authentication code')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use an authenticator code instead' }));
+    expect(await screen.findByLabelText('Authentication code')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Enter your code' })).toBeInTheDocument();
+  });
+
+  it('Change account drops the pending sign-in and returns to the username step', async () => {
+    verifyMock.mockResolvedValue({ user: {} });
+    renderLogin();
+    const field = await toMfaStep();
+    fireEvent.change(field, { target: { value: '12' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Change account' }));
+    const username = (await screen.findByLabelText('Username')) as HTMLInputElement;
+    expect(username).toHaveValue('alice');
+    await waitFor(() => expect(username).toHaveFocus());
+    expect(screen.queryByLabelText('Authentication code')).toBeNull();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in to Acme SOC' })).toBeInTheDocument();
+    // The pending token went with the step: a new sign-in asks the server again, and the
+    // code step that follows starts empty.
+    loginMock.mockClear();
+    fireEvent.change(username, { target: { value: 'bob' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const pw = await screen.findByLabelText('Password');
+    fireEvent.change(pw, { target: { value: 'pw2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    const fresh = (await screen.findByLabelText('Authentication code')) as HTMLInputElement;
+    expect(loginMock).toHaveBeenCalledWith('bob', 'pw2');
+    expect(fresh).toHaveValue('');
+    expect(verifyMock).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-login-code-identity]')).toHaveTextContent('Signing in as bob');
   });
 });
 
@@ -310,7 +387,7 @@ describe('Login: a refused code or password keeps the keyboard in place', () => 
     verifyMock.mockReturnValue(new Promise((_resolve, fail) => (reject = fail)));
     renderLogin();
     await toMfaStep();
-    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code instead' }));
     const field = (await screen.findByLabelText('Recovery code')) as HTMLInputElement;
     fireEvent.change(field, { target: { value: 'AAAA-BBBB' } });
     field.focus();
@@ -418,8 +495,7 @@ describe('Login: a failure shows a fixed sentence, never the server text', () =>
       new MockApiError(429, 'Too many wrong codes. Wait a few minutes, then try again.'),
     );
     renderLogin();
-    const cells = await toMfaStep();
-    '111111'.split('').forEach((digit, i) => fireEvent.change(cells[i], { target: { value: digit } }));
+    typeCode(await toMfaStep(), '111111');
     expect(await screen.findByText(TOO_MANY)).toBeInTheDocument();
     expect(document.body.textContent ?? '').not.toMatch(/in a minute/);
   });
@@ -433,8 +509,7 @@ describe('Login: a failure shows a fixed sentence, never the server text', () =>
   it('names an unreachable server when the code check cannot reach it', async () => {
     verifyMock.mockRejectedValue(new MockApiError(504, PROXY_PAGE));
     renderLogin();
-    const cells = await toMfaStep();
-    '111111'.split('').forEach((digit, i) => fireEvent.change(cells[i], { target: { value: digit } }));
+    typeCode(await toMfaStep(), '111111');
     expect(await screen.findByText(NETWORK)).toBeInTheDocument();
     expectNoRawText();
   });

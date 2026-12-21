@@ -9,6 +9,7 @@ disconnect or process restart never turns the browser into the source of truth.
 from __future__ import annotations
 
 import asyncio
+import copy
 import hashlib
 import logging
 import math
@@ -48,12 +49,42 @@ _ARTIFACT_ID = re.compile(r"^[0-9a-f]{32}$")
 #: handling, so an export that loses its authority while queued (Demo Mode turned on,
 #: a grant removed, the fresh sign-in expired) still closes its request with an
 #: outcome row (Round 14 SPEC §4.5.6).
-_HANDLER_FIRST_CHECKPOINT_KINDS = frozenset({JobKind.AUDIT_EXPORT})
+_HANDLER_FIRST_CHECKPOINT_KINDS = frozenset({JobKind.AUDIT_EXPORT, JobKind.HUNT_RUN})
 #: The item failure of a reinvestigation whose run failed (Round 16 B14): fixed text,
 #: so the job detail never repeats an exception's text.
 _REINVESTIGATE_FAILED = (
     "The automated investigation failed; the case was routed to a person for review."
 )
+
+
+#: Round 19 (EVR, C14): the item failure of a bulk reinvestigation of Event activity while the
+#: events share is reached (a fixed sentence, never an exception text).
+_EVENT_ACTIVITY_SHARE_REACHED = (
+    "The day's AI spend reached the share of the budget for event clusters, so this one was not "
+    "investigated."
+)
+
+
+async def _refuse_event_activity_over_share(state: Any, case: Any) -> None:
+    """Fail a bulk reinvestigation item when the case is Event activity and the events share is
+    reached (before its audit row and rebuild). Fail open: no routing context, no refusal. The active
+    stack's pipeline and settings are read (Demo: the Demo routing context over the Demo settings, so
+    the tenant's real spend never refuses a Demo case)."""
+    from .events_routing import is_event_activity
+
+    if not is_event_activity(case):
+        return
+    pipeline = getattr(state, "pipeline", None) or getattr(state, "real_pipeline", None)
+    ctx = getattr(pipeline, "routing_signals", None)
+    if ctx is None:
+        return
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
+    try:
+        share = await ctx.share_tracker(prefs).state()
+    except Exception:  # noqa: BLE001 - fail open
+        return
+    if share.reached:
+        raise RuntimeError(_EVENT_ACTIVITY_SHARE_REACHED)
 
 
 class JobCancelled(RuntimeError):
@@ -165,6 +196,10 @@ def job_url(job: Job) -> str:
     if kind == JobKind.REPLAY_EXPERIMENT:
         # No dedicated Console surface; the unified Jobs page owns it.
         return "#/batchjobs"
+    if kind == JobKind.HUNT_RUN:
+        # Round 20 (HUNT SPEC 4.9.2): the run's report on the Hunts page.
+        run_id = str(job.params.get("run_id") or "")
+        return f"#/hunts?run={quote(run_id, safe='')}" if run_id else "#/hunts"
     if kind == JobKind.AUDIT_EXPORT:
         # The audit log in the view the file holds (SPEC §4.5.8).
         scope = str(job.params.get("scope") or "")
@@ -209,6 +244,11 @@ def _summary(job: Job) -> str:
     result_counts = job.result.counts if job.result is not None else {}
     if job.kind == JobKind.AUDIT_EXPORT:
         return _audit_export_summary(job)
+    if job.kind == JobKind.HUNT_RUN:
+        leads = int(result_counts.get("leads", 0) or 0)
+        if job.status in TERMINAL_STATUSES:
+            return f"Daily event review of {job.params.get('reviewed_date')}: {leads} {'lead' if leads == 1 else 'leads'}"
+        return f"Daily event review of {job.params.get('reviewed_date')} running"
     succeeded = int(
         result_counts.get(
             "succeeded",
@@ -431,6 +471,7 @@ class JobRunner:
                 JobKind.STORAGE_LIFECYCLE_APPLY: self._storage_apply,
                 JobKind.REPLAY_EXPERIMENT: self._replay_experiment,
                 JobKind.AUDIT_EXPORT: self._audit_log_export,
+                JobKind.HUNT_RUN: self._hunt_run,
             }[job.kind]
             await handler(job, token)
         except JobCancelled:
@@ -707,6 +748,14 @@ class JobRunner:
             result=JobResult(kind=result_kind, counts=counts),
         )
 
+    async def _hunt_run(self, job: Job, token: str) -> None:
+        """Round 20 (HUNT SPEC 5.2, HUNT-D43): one run of the daily event review. The
+        handler keeps the item journal (one item per method and ``finalize``) and finishes
+        the job itself with the report's state, so the Jobs page and the Hunts page agree."""
+        from .hunt_run import run_job
+
+        await run_job(self, job, token)
+
     async def _case_reinvestigate(self, job: Job, token: str) -> None:
         """Reinvestigate each case (forced). An item fails when the case cannot be
         rebuilt, or when its investigation failed and the case was routed to a
@@ -735,6 +784,9 @@ class JobRunner:
                 job.params.get("model"),
                 ("router", "investigator", "formatter"),
             )
+            # Round 19 (EVR, C14): a bulk run over Event activity respects the events share, so
+            # clearing a big scope in one click cannot spend the alerts' part of the budget.
+            await _refuse_event_activity_over_share(self.state, case)
             await self.state.control_audit.record(
                 action_type=ActionType.DECISION,
                 surface=case.source_surface.value,
@@ -1762,8 +1814,10 @@ class JobRunner:
                 raise
         elif scope == ResetScope.SOURCES:
             # Source reset keeps environment-provided entries but drops live additions.
+            # A deep copy, so a key set later under an environment-provided id never
+            # writes into the boot snapshot the next reset restores (SEC-3).
             boot = self.state._boot_runtime_secrets.get("connector_secrets", {})
-            self.state.secrets.connector_secrets = dict(boot)
+            self.state.secrets.connector_secrets = copy.deepcopy(boot)
         try:
             result = await reset_service(
                 self.state,
@@ -2151,6 +2205,19 @@ class JobRunner:
                 else "no-auth"
             ),
         )
+        if should_emit and job.kind == JobKind.HUNT_RUN:
+            # Round 20 (HUNT SPEC 4.9.2): a daily event review sends its own notice (the
+            # ``hunt_report`` category), so no generic "Background job" row is upserted for
+            # it; the ``jobs`` frame is still published and the projection marked synced.
+            from ..realtime import get_event_bus
+
+            get_event_bus().publish(
+                "jobs", "job", projection.model_dump(mode="json"),
+                audience=[job.actor] if job.actor else None, retain=False,
+            )
+            await self.store.set_inbox_synced(job.job_id, True)
+            self._last_emit[job.job_id] = (now, pct)
+            return
         if should_emit:
             await self.store.set_inbox_synced(job.job_id, False)
             try:

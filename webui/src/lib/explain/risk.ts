@@ -12,6 +12,7 @@
  * Pure: builds plain data, never markup. Every case-derived string is a text value (#9).
  */
 import type { Case, RiskBreakdown, RiskInputs, RiskWeightsSnapshot } from '@/lib/types';
+import { caseMemberCount } from '@/lib/case-members';
 import type { StageRiskCalculation, TriageChips } from '@/soc/pages/CaseDetail.api';
 
 import { displayBand, displayScore, fixed, plain, trimmed } from './rounding';
@@ -194,9 +195,12 @@ function storedSum(
   };
 }
 
-function memberCount(caseRecord: Pick<Case, 'member_event_keys' | 'member_event_ids'> | null | undefined): number | null {
-  const keys = caseRecord?.member_event_keys?.length || caseRecord?.member_event_ids?.length || 0;
-  return keys > 0 ? keys : null;
+function memberCount(
+  caseRecord: Pick<Case, 'member_count' | 'member_event_keys' | 'member_event_ids'> | null | undefined,
+): number | null {
+  // Round 19 (EVR): every member attached, past the newest 1,000 references a case keeps.
+  const total = caseMemberCount(caseRecord);
+  return total > 0 ? total : null;
 }
 
 function plural(n: number, word: string): string {

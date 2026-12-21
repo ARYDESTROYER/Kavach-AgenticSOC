@@ -1,0 +1,42 @@
+[hunt]
+id = "hunt-auth-spray"
+version = 1
+name = "Password spraying from one source"
+peak_type = "hypothesis"
+mitre = ["T1110.003", "T1110.001"]
+description = "One source tries a few passwords against several accounts."
+false_positives = ["A single user mistyping after a password reset (one account only)."]
+references = ["https://attack.mitre.org/techniques/T1110/003/"]
+record_kind = "event"
+reads_per_source = 2
+
+[hunt.hypothesis]
+actor = "External attacker"
+behavior = "Failed sign-ins from one source across several accounts"
+location = "Internet-facing sign-in: VPN, portal, remote desktop"
+evidence = "Authentication events with source.ip, user.name and event.outcome"
+
+[hunt.data]
+fields = ["source.ip", "user.name", "event.outcome", "event.category"]
+
+[[hunt.queries]]
+id = "spray"
+role = "finding"
+primitive = "distinct"
+by = ["source.ip"]
+target = "user.name"
+where = "event.category:authentication AND event.outcome:failure"
+min_distinct = 3
+min_count = 10
+
+[[hunt.queries]]
+id = "then_success"
+role = "context"
+primitive = "sequence"
+by = ["source.ip"]
+first = "event.category:authentication AND event.outcome:failure"
+then = "event.category:authentication AND event.outcome:success"
+within = "30m"
+
+[hunt.outcome]
+validated_when = ["spray"]

@@ -187,8 +187,8 @@ def _reference(doc_id: str, *, title: str = "Beaconing host", signal: str | None
 
 
 def _too_many_steps(doc_id: str) -> str:
-    """A procedure with 41 sections: 42 steps, over the 40-step limit."""
-    body = "\n\n".join(f"## Part {i}\nLook at {i}." for i in range(1, 42))
+    """A procedure with 401 sections: 402 steps, over the 400-step limit (Round 17)."""
+    body = "\n\n".join(f"## Part {i}\nLook at {i}." for i in range(1, 402))
     return f"---\nid: {doc_id}\nname: Long procedure\ndescription: Too many parts.\n---\n{body}\n"
 
 
@@ -663,14 +663,14 @@ def test_focus_lines_are_shortened_until_the_rendering_fits_the_budget() -> None
     assert any("Focus lines were shortened" in n for n in conversion.notes)
 
 
-def test_more_than_forty_steps_is_stored_as_a_draft_with_the_problem() -> None:
+def test_more_steps_than_the_limit_is_stored_as_a_draft_with_the_problem() -> None:
     source = SourceDocument(PLAYBOOKS_NS, "too-long", _too_many_steps("too-long"), 2)
     doc = convert_source(source, IdPlan(runbook_id="too-long"), now=NOW)
     assert doc.state == "draft" and doc.issues
     version = doc.runbook.versions[0]
     assert version.state == "draft" and version.published_at is None
     assert any(n.startswith("Problem to fix: ") for n in version.import_notes)
-    assert len(version.definition.steps) == 42  # nothing dropped
+    assert len(version.definition.steps) == 402  # nothing dropped
 
 
 # --------------------------------------------------------------------------- #

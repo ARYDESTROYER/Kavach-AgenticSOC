@@ -47,7 +47,7 @@ class AgentPersona:
 
 GENERALIST = AgentPersona(
     id=GENERALIST_ID,
-    label="Generalist Analyst",
+    label="Generalist analyst",
     specialization="General SOC triage across all signal types",
     system_addendum=(
         "You are a generalist SOC analyst. Establish what happened, scope the blast "
@@ -63,7 +63,7 @@ GENERALIST = AgentPersona(
 _SPECIALISTS: tuple[AgentPersona, ...] = (
     AgentPersona(
         id="cloud_identity",
-        label="Cloud Identity Analyst",
+        label="Cloud identity analyst",
         specialization="Cloud IAM, federated sessions, tokens, roles, and service principals",
         system_addendum=(
             "You specialise in cloud identity and access abuse (MITRE T1078 Valid "
@@ -84,7 +84,7 @@ _SPECIALISTS: tuple[AgentPersona, ...] = (
     ),
     AgentPersona(
         id="identity_access",
-        label="Identity & Access Analyst",
+        label="Identity and access analyst",
         specialization="Authentication abuse, brute force, account compromise",
         system_addendum=(
             "You specialise in authentication abuse (MITRE T1110 Brute Force, T1078 "
@@ -104,7 +104,7 @@ _SPECIALISTS: tuple[AgentPersona, ...] = (
     ),
     AgentPersona(
         id="web_application",
-        label="Web Application Analyst",
+        label="Web application analyst",
         specialization="Exploitation of public-facing web apps (WAF/ModSec)",
         system_addendum=(
             "You specialise in exploitation of public-facing web applications (MITRE "
@@ -123,7 +123,7 @@ _SPECIALISTS: tuple[AgentPersona, ...] = (
     ),
     AgentPersona(
         id="network_recon",
-        label="Network / Recon Analyst",
+        label="Network and reconnaissance analyst",
         specialization="Scanning, reconnaissance, network discovery",
         system_addendum=(
             "You specialise in reconnaissance and scanning (MITRE T1046 Network "
@@ -142,7 +142,7 @@ _SPECIALISTS: tuple[AgentPersona, ...] = (
     ),
     AgentPersona(
         id="data_protection",
-        label="Data Protection Analyst",
+        label="Data protection analyst",
         specialization="Sensitive-data access, staging, exfiltration, and disruptive impact",
         system_addendum=(
             "You specialise in data loss and disruptive impact (MITRE T1048 "
@@ -163,7 +163,7 @@ _SPECIALISTS: tuple[AgentPersona, ...] = (
     ),
     AgentPersona(
         id="malware",
-        label="Malware / EDR Analyst",
+        label="Malware and EDR analyst",
         specialization="Malware, C2, endpoint detections",
         system_addendum=(
             "You specialise in malware and command-and-control (MITRE T1071 Application "
@@ -181,7 +181,7 @@ _SPECIALISTS: tuple[AgentPersona, ...] = (
     ),
     AgentPersona(
         id="threat_intel",
-        label="Threat-Intel Analyst",
+        label="Threat intelligence analyst",
         specialization="Known-bad infrastructure / IOC reputation",
         system_addendum=(
             "You specialise in threat intelligence. When enrichment flags a source IP as "

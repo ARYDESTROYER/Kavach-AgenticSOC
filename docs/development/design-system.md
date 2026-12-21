@@ -75,6 +75,48 @@ content. Like the material's subpath, it is a separate entry: import it from
 never reaches the entry bundle. The numbers come from the pure builders in
 `webui/src/lib/explain/`, pinned against the server by `explain.contract.json`.
 
+Round 19 (UIF) adds shared primitives every later page reuses; all are lazy (nothing new
+reaches first paint) and each has a catalog entry:
+
+- `@/lib/time`, the one time module (React free, locale free): `formatEventTime`
+  ("2026-12-12 21:26:31 UTC"), `formatClock` (under a header from `timeHeader`),
+  `formatDay`, `formatDayTime`, `formatRelative`, `formatRange`, zone labels and names,
+  `otherZoneText` for a tooltip, and zone-aware calendar helpers. React code reads the
+  viewer's zone through `useViewerZone()` or bound formatters through `useTimeFormat()`
+  (`soc/appearance.ts`), and `TimeText` (catalog id `data.time-text`) prints one instant
+  (the full instant as screen reader text, the shared tooltip with `detail`, never a native
+  `title`). `formatTimestamp`, which `@/lib/format` re-exports under its old name, prints a
+  stored time in the viewer's zone read from `<html data-viewer-zone>` (the prefs provider
+  stamps it, so the entry never loads the module); import everything else from
+  `@/lib/time`. The console grammar guard's `direct-date-format` rule keeps dates out of
+  `toLocaleDateString`, `toLocaleTimeString`, `Intl.DateTimeFormat` and a date's
+  `toLocaleString` in `soc/` and `lib/format.ts`.
+- `soc/appearance.ts`: the Appearance keys (`table_density`, `time_zone` in
+  `UserPrefs.misc`), the pure readers (an unknown value reads as the default) and the
+  hooks `useTableDensity()` and `useViewerZone()`.
+- `SideSheet` and `SideSheetContent` (`@/ui/side-sheet`, catalog id
+  `overlay.side-sheet`): the two sheet kinds, `inspector` (non-modal from 1280px, modal
+  below, width `record`) and `task` (always modal). Both hand focus back to the element
+  that opened them (or, beside the list, the row last focused) when they close. `ui/sheet` stays the first-paint
+  primitive and gains the named widths `record` (560px) and `wide` (736px). Since Round 20
+  an inspector's host may set its modality from its own geometry with the additive
+  `beside` prop (true: non-modal at any width; false: modal; omitted: the 1280px rule), as
+  the chat's step inspector does; a task sheet ignores it.
+- `CaseStatus` (`soc/components/badges`, catalog id `feedback.case-status`): a case's
+  status as glyph and sentence-case words, no chip and no colour. `StatusBadge` is kept
+  only while pages migrate.
+- `DemoNotice` (`soc/components/DemoNotice`, catalog id `feedback.demo-notice`): the one
+  Demo mode line.
+- In existing primitives: `Badge size="sm"`, a neutral disabled primary `Button`, a solid
+  `BarList` fill (`BAR_FILL`), one numeral size per `KpiStrip` (a step store the strip
+  owns), `TimeRangePicker` with one chrome and the opt-in `calendar` and `custom`
+  sections, and `DataTable` reading the viewer's table density.
+
+`PanelLink` (catalog id `navigation.panel-link`, Round 18) is the one link grammar in a
+panel's title row: primary text, underlined on hover, a decorative arrow icon and a 24px
+target. It is also a separate entry, `@/design-system/panel-link`, used only from lazy
+route chunks; `PANEL_LINK_CLASS` gives an `<a>` the same look.
+
 The catalog also documents stable page-anatomy components in their owning modules:
 `PageHeader` (the title, a help tip, the `controls` slot beside the title, `actions` on
 the right, and `back`, a link to the list a page was opened from), `KpiStrip` (the one
@@ -116,8 +158,18 @@ Routine operator surfaces are border-first and quiet:
 - `ControlBar` and `FilterBar` are the page-level action/filter bands. On a panel the
   `FilterBar` draws no rules (`variant="plain"`, the default); the hairline band is only
   for a page not yet on panels.
+- Side sheets come in two kinds (Round 19): an `inspector` reads a record beside the list
+  (non-modal from 1280px, no scrim, an outside click never closes it) and a `task` edits or
+  confirms (modal, the scrim). Use `SideSheet` from `@/ui/side-sheet` for a new sheet;
+  pick a named width (`record`, `wide`, `default`, `lg`), never an arbitrary `max-w-[...]`.
+- A disabled primary button is neutral (no fill, muted text, the hairline edge, so it never
+  reads as an enabled secondary); a dense badge is
+  `Badge size="sm"`, never hand padding (`px-1.5 py-0 text-2xs`); a bar in a `BarList` is
+  a solid fill on the muted track, never a gradient.
 - `DataTable` owns a single bounded hairline (or none on `Panel padding="none"` with
-  `surface="panel"`) and a compact shared `EmptyState`.
+  `surface="panel"`) and a compact shared `EmptyState`. It reads the viewer's Appearance
+  density (Compact steps every row one rung tighter) and names it in `data-density`; an
+  event table built on it inherits that.
   Do not wrap the table in decorative elevation. A pointer-clickable row is never
   itself exposed as a button when it can contain checkboxes, links, or menus; provide
   the shared named trailing action, or disable it only when a visible cell already
@@ -221,7 +273,12 @@ Round 14 added the entries for the page grammar: `surface.panel`,
 and the pre-Round-14 `SettingsCard` has its own `settings.card` entry. Every other
 existing id keeps its meaning.
 
-Version **0.2.0 does not ship a design-system MCP server, endpoint, registry
+Round 19 (UIF) added `data.time-text`, `overlay.side-sheet`, `feedback.case-status` and
+`feedback.demo-notice`, and extended `control.time-range-picker` (one chrome, the
+`calendar` and `custom` sections, `zone`), `data.table` (the viewer's table density) and
+`metric.kpi-strip` (one numeral size per strip).
+
+Version **0.2.1 does not ship a design-system MCP server, endpoint, registry
 service, or remote package**. The serializable catalog is the deliberately small
 input contract for that future work. A future transport must version its schema
 independently and preserve existing token, component, accessibility, and asset ids.

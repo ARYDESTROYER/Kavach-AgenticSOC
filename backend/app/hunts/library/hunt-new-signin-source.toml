@@ -1,0 +1,32 @@
+[hunt]
+id = "hunt-new-signin-source"
+version = 1
+name = "A successful sign-in from a new network"
+peak_type = "baseline"
+mitre = ["T1078"]
+description = "An account signs in successfully from an address range it has not used in the last 14 days."
+false_positives = ["Travel, a new home connection or a changed mobile network."]
+references = ["https://attack.mitre.org/techniques/T1078/"]
+record_kind = "event"
+reads_per_source = 1
+
+[hunt.hypothesis]
+actor = "An attacker using stolen credentials"
+behavior = "A successful sign-in from a network the account has not used in the last 14 days"
+location = "Every sign-in surface"
+evidence = "Successful authentication events with user.name and source.ip"
+
+[hunt.data]
+fields = ["user.name", "source.ip", "event.category", "event.outcome"]
+
+[[hunt.queries]]
+id = "new_pairs"
+role = "finding"
+primitive = "first_seen"
+pair = ["user.name", "source.ip"]
+pair_range = "network"
+where = "event.category:authentication AND event.outcome:success"
+history_days = 14
+
+[hunt.outcome]
+validated_when = ["new_pairs"]

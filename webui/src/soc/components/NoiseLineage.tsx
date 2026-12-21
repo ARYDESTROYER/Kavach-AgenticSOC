@@ -35,8 +35,8 @@ export interface NoiseLineageProps {
 
 function secondsLabel(seconds: number): string {
   if (seconds <= 0) return 'Window not persisted';
-  if (seconds % 60 === 0) return `${seconds / 60} min window`;
-  return `${seconds} sec window`;
+  if (seconds % 60 === 0) return `${fmtNumber(seconds / 60)} min window`;
+  return `${fmtNumber(seconds)} sec window`;
 }
 
 function FlowNode({
@@ -71,7 +71,7 @@ function FlowNode({
           <Icon className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-2xs font-semibold uppercase tracking-widest text-muted-foreground">
+          <span className="block text-xs font-medium text-muted-foreground">
             {eyebrow}
           </span>
           <span className="mt-1 block truncate text-sm font-semibold text-foreground" title={title}>
@@ -138,6 +138,13 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
   const refs = (clustering.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(clustering.input_count || 0));
   const observed = Math.max(0, Number(correlation.observed_count || 0));
+  // The case counts every member and keeps only its newest references (Round 19 leftover
+  // L14): the row then says how many it lists rather than calling them all persisted, none
+  // at all for an older case without member identities. An older server that does not say
+  // (no `input_listed`) keeps the old title.
+  const listed = typeof clustering.input_listed === 'number' ? Math.max(0, clustering.input_listed) : null;
+  const counted = inputCount || observed;
+  const partlyListed = listed !== null && listed < counted ? listed : null;
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(clustering.source_breakdown || {}).filter(
     ([, count]) => Number(count) > 0,
@@ -162,8 +169,8 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
         <div className="grid min-w-[1180px] grid-cols-[minmax(245px,1.05fr)_40px_minmax(285px,1.2fr)_40px_minmax(230px,1fr)_40px_minmax(230px,0.95fr)] items-center gap-2">
           <FlowNode
             icon={Bell}
-            eyebrow="Redacted alert inputs"
-            title={`${inputCount || observed} persisted signal${(inputCount || observed) === 1 ? '' : 's'}`}
+            eyebrow="Redacted record inputs"
+            title={`${fmtNumber(counted)} ${partlyListed !== null ? '' : 'persisted '}signal${counted === 1 ? '' : 's'}`}
             summary={
               sources.length
                 ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}`
@@ -177,8 +184,15 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
                     {ref}
                   </Badge>
                 ))}
-                {inputCount > 3 ? <Badge variant="outline">+{inputCount - 3}</Badge> : null}
+                {inputCount > Math.min(3, refs.length) ? <Badge variant="outline">+{fmtNumber(inputCount - Math.min(3, refs.length))}</Badge> : null}
               </div>
+            ) : null}
+            {partlyListed !== null ? (
+              <p className="mt-2 text-xs text-muted-foreground" data-testid="noise-lineage-partly-listed">
+                {partlyListed === 0
+                  ? `The case lists none of its ${fmtNumber(counted)}; every one is counted.`
+                  : `The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(counted)}; every one is counted.`}
+              </p>
             ) : null}
           </FlowNode>
 
@@ -196,7 +210,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
               {correlation.window_seconds ? (
                 <Badge variant="outline">{secondsLabel(correlation.window_seconds)}</Badge>
               ) : null}
-              {threshold ? <Badge variant="outline">threshold {threshold}</Badge> : null}
+              {threshold ? <Badge variant="outline">threshold {fmtNumber(threshold)}</Badge> : null}
             </div>
           </FlowNode>
 
@@ -253,7 +267,7 @@ function LineageRow({ row }: { row: NoiseLineageRow }) {
             </div>
             <dl className="space-y-1">
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Mode</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.mode || 'Unavailable')}</dd></div>
-              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{observed || inputCount} / {threshold || '—'}</dd></div>
+              <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{fmtNumber(observed || inputCount)} / {threshold ? fmtNumber(threshold) : '—'}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Window</dt><dd className="font-mono text-foreground">{secondsLabel(Number(correlation.window_seconds || 0))}</dd></div>
               <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Group by</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.group_by || 'Unavailable')}</dd></div>
               {correlation.matched_rule ? <div className="pt-1"><dt className="text-muted-foreground">Matched rule</dt><dd className="mt-1 break-words font-mono text-foreground">{correlation.matched_rule}</dd></div> : null}
@@ -276,7 +290,7 @@ export function NoiseLineageView({ data, loading, error, onRetry }: NoiseLineage
             Inspectable case lineages
           </h3>
           <p className="mt-1 max-w-4xl text-xs leading-relaxed text-muted-foreground">
-            Newest selected-window paths from persisted redacted alerts through the deterministic cluster and opened case to its current or terminal outcome.
+            Newest selected-window paths from persisted redacted records through the deterministic cluster and opened case to its current or terminal outcome.
           </p>
         </div>
         {meta ? (
@@ -289,7 +303,7 @@ export function NoiseLineageView({ data, loading, error, onRetry }: NoiseLineage
       {loading ? (
         <LoadingState
           label="Loading case lineages"
-          description="Tracing persisted alert inputs through clustering and case outcomes."
+          description="Tracing persisted record inputs through clustering and case outcomes."
           layout="panel"
           shape="rows"
           shapeRows={3}
@@ -307,7 +321,7 @@ export function NoiseLineageView({ data, loading, error, onRetry }: NoiseLineage
           compact
           icon={GitMerge}
           title="No case-forming lineages in this window"
-          description="Ingested alerts remain represented by the aggregate counters above."
+          description="Ingested records remain represented by the aggregate counters above."
         />
       ) : null}
       {!loading && !error && rows.length ? (

@@ -63,16 +63,22 @@ export const HOUSE_SPRING: Transition = SPRING_UI;
 /** A short tween for EXITS (and only exits): a leaving surface gets out of the way. */
 const EXIT_TWEEN: Transition = { duration: s(MOTION.fast), ease: EASE_STANDARD };
 
+/** The route enter's fade: a 120ms tween on the standard curve (MOTION.fast). */
+export const PAGE_FADE: Transition = { duration: s(MOTION.fast), ease: EASE_STANDARD };
+
 /**
- * Route/page transition: content rises 8px + fades in; lifts 8px + fades on exit.
- * Paired with `<AnimatePresence mode="wait">` so the outgoing page finishes before the
- * incoming one enters (the classic route-swap sequence CSS `animate-fade-in` can't do —
- * it is enter-only, no exit).
+ * Route/page transition, ENTER ONLY (Round 19 UIX SPEC 5.15): the incoming page fades in
+ * over 120ms and rises 4px on the UI spring. There is no exit: the outgoing page unmounts
+ * at once, so the next page header shows without waiting for a leaving tween (the
+ * Round 10 `AnimatePresence mode="wait"` exit held every route change for 120ms).
+ * Reduced motion (`MotionConfig reducedMotion="user"`) keeps the fade only, and the
+ * page starts from `still` (no offset at all) so not even its first frame is moved:
+ * motion.dev applies the initial variant as an inline style before it skips the rise.
  */
 export const pageVariants: Variants = {
-  hidden: { opacity: 0, y: 8 },
-  show: { opacity: 1, y: 0, transition: SPRING_UI },
-  exit: { opacity: 0, y: -8, transition: EXIT_TWEEN },
+  hidden: { opacity: 0, y: 4 },
+  still: { opacity: 0 },
+  show: { opacity: 1, y: 0, transition: { ...SPRING_UI, opacity: PAGE_FADE } },
 };
 
 /** CaseDetail tab body: a smaller (6px), faster fade+rise on each tab switch. */

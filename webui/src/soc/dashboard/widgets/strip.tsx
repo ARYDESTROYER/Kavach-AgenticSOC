@@ -298,7 +298,7 @@ export function stripTileProps(
 
 /**
  * The cell's help popover: its definition, then, when the figure is missing, partial or
- * approximate, the source's reason in full ("Not measured. The alert counters have not
+ * approximate, the source's reason in full ("Not measured. The record counters have not
  * measured this window yet.").
  */
 export function stripCellHelp(view: StripCellView): string {
@@ -458,7 +458,7 @@ export function stripCellExplanation(view: StripCellView, read: DashboardReader,
         display: result.text,
         value: result.value,
         summary: `${result.text} events per minute, ${window}: the alerts the counters tallied over the whole hours they measured.`,
-        formula: 'alerts ingested in the measured hours / the minutes from the first measured hour to now',
+        formula: 'records ingested in the measured hours / the minutes from the first measured hour to now',
         window,
         windowSource,
         caveats: [

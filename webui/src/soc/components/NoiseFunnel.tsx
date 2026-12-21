@@ -26,7 +26,7 @@
  * Refresh feedback is one-shot, data-keyed, and absent under reduced motion.
  */
 import * as React from 'react';
-import { Eye, EyeOff, Maximize2 } from 'lucide-react';
+import { ArrowRight, Eye, EyeOff, Maximize2 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { fmtNumber } from '@/lib/format';
@@ -55,6 +55,9 @@ import { alertReduction, type AlertReduction } from './alert-reduction';
 import { PARTIAL_COVERAGE_NOTE } from './coverage-notes';
 import { KPI_TOPICS } from './ask-topics';
 import { NoiseLineageView } from './NoiseLineage';
+import { NoiseEventLane } from './NoiseEventLane';
+import { alertReductionBasisText } from '@/lib/explain/events';
+import { currentViewerZone, formatDay } from '@/lib/time';
 import { SegmentedControl } from './SegmentedControl';
 import { ExplainTrigger } from '@/design-system/explain';
 import { explainNeverReachedPerson } from './metrics-explain/builders';
@@ -124,7 +127,7 @@ const STAGE_LABEL: Record<string, string> = {
 
 /** Operator-requested dashboard copy. The rail is text-only; no phase pictograms. */
 const DASHBOARD_STAGE_LABEL: Record<string, string> = {
-  ingested: 'Alerts ingested',
+  ingested: 'Records ingested',
   clustered: 'After clustering',
   candidate: 'Awaiting review',
   awaiting: 'Awaiting review',
@@ -359,7 +362,7 @@ export function parentStageKey(key: string): string | null {
 /** How each denominator is NAMED to the reader, so a printed share can never be read
  *  against the wrong base. Units are deliberately explicit (alerts vs clusters vs cases). */
 const SHARE_DENOMINATOR_NOUN: Record<string, string> = {
-  ingested: 'alerts ingested',
+  ingested: 'records ingested',
   clustered: 'clusters',
   cases: 'cases opened',
   escalated: 'escalated cases',
@@ -384,7 +387,7 @@ const CASE_TALLY_UNDER_COUNTERS: ReadonlySet<string> = new Set(['candidate', 'aw
 
 /** What a share of a payload needs to know beyond the two totals. */
 export interface StageShareOptions {
-  /** `counters.incomplete`: the alert counters cover only part of the window. */
+  /** `counters.incomplete`: the record counters cover only part of the window. */
   countersIncomplete?: boolean;
 }
 
@@ -1456,7 +1459,7 @@ function StageBreakdown({ row }: { row: FunnelRow }) {
 }
 
 /**
- * The flow's headline number: ALERT REDUCTION, `1 − cases opened ÷ alerts ingested`
+ * The flow's headline number: ALERT REDUCTION, `1 − cases opened ÷ records ingested`
  * (the Google SecOps "Alert Reduction" formula). Round 12, additive.
  *
  * It is a ratio of two different payload halves — durable ingest counters and the case
@@ -2092,8 +2095,8 @@ export function NoiseFunnel({
     const unit =
       row.key === 'ingested'
         ? row.total === 1
-          ? 'alert'
-          : 'alerts'
+          ? 'record'
+          : 'records'
         : row.key === 'clustered'
           ? row.total === 1
             ? 'cluster'
@@ -2254,7 +2257,7 @@ export function NoiseFunnel({
   const coverageNote = !data.counters?.available
     ? 'Durable ingest counters are still warming up, so this view starts at cases opened.'
     : data.counters?.incomplete
-      ? 'Durable alert counters cover only part of the selected window.'
+      ? 'Durable record counters cover only part of the selected window.'
       : data.cases_meta?.truncated
         ? `Case stages are partial: ${fmtNumber(data.cases_meta.fetched)} of ${fmtNumber(data.cases_meta.store_total)} matching cases were tallied.`
         : 'Every value is an aggregate for the selected time range.';
@@ -2290,7 +2293,7 @@ export function NoiseFunnel({
               <span>Not measured: partial coverage.</span>
             ) : (
               <>
-                {fmtNumber(ingestedTotal ?? derived.topTotal)} alerts ingested
+                {fmtNumber(ingestedTotal ?? derived.topTotal)} records ingested
                 <span className="mx-1.5 text-muted-foreground/70" aria-hidden>
                   →
                 </span>
@@ -2505,12 +2508,18 @@ export function NoiseFunnel({
           <span className="text-xs">Not measured: {alertReductionFigure.reason}.</span>
         ) : (
           <span className="text-xs tabular-nums">
-            {fmtNumber(rowByKey.get('ingested')?.total ?? 0)} alerts became{' '}
-            {fmtNumber(rowByKey.get('cases')?.total ?? 0)} cases
+            {/* Round 19 (EVR, C12): the figure's own basis (alert-feed records when event
+                feeds sent records in the window, else every record). */}
+            {fmtNumber(alertReductionFigure.records ?? rowByKey.get('ingested')?.total ?? 0)}{' '}
+            {alertReductionFigure.basis === 'alert_feeds' ? 'alert-feed records' : 'records'} became{' '}
+            {fmtNumber(alertReductionFigure.cases ?? rowByKey.get('cases')?.total ?? 0)} cases
             {/* The arithmetic with the real counts (Round 16 WP12, research R11). */}
             <span data-testid="noise-alert-reduction-math">
               {' · '}
-              {alertReductionMath(rowByKey.get('ingested')?.total, rowByKey.get('cases')?.total)}
+              {alertReductionMath(
+                alertReductionFigure.records ?? rowByKey.get('ingested')?.total,
+                alertReductionFigure.cases ?? rowByKey.get('cases')?.total,
+              )}
             </span>
           </span>
         )}
@@ -2518,11 +2527,15 @@ export function NoiseFunnel({
           alwaysPopover
           label="How alert reduction is calculated"
           text={
-            'Alert reduction is 1 − cases opened ÷ alerts ingested, over the same selected ' +
-            'window. It is shown only when the alert counters cover the whole window and ' +
+            'Alert reduction is 1 − cases opened ÷ records ingested, over the same selected ' +
+            'window. It is shown only when the record counters cover the whole window and ' +
             'every case in it was counted; otherwise it reads as a dash with the reason. ' +
             'The Detailed view’s Reduced by figure is a different measure: the share of ' +
-            'ingested alerts that did not end in a Needs a human case.'
+            'ingested records that did not end in a Needs a human case. ' +
+            alertReductionBasisText(
+              alertReductionFigure.basis,
+              data.alert_reduction?.from ? formatDay(data.alert_reduction.from, { zone: currentViewerZone() }) : null,
+            )
           }
           className="self-center"
         />
@@ -2750,8 +2763,8 @@ export function NoiseFunnel({
                   const unit =
                     node.key === 'ingested'
                       ? node.row.total === 1
-                        ? 'alert'
-                        : 'alerts'
+                        ? 'record'
+                        : 'records'
                       : node.row.total === 1
                         ? 'cluster'
                         : 'clusters';
@@ -3050,11 +3063,11 @@ export function NoiseFunnel({
               label="How to read these counts and percentages"
               text={
                 "Labels are the exact counts and units. Each percentage is that stage's " +
-                'share of the stage it came from: clusters of alerts ingested, cases of ' +
+                'share of the stage it came from: clusters of records ingested, cases of ' +
                 'clusters, the case split of cases opened, and human closure of escalated ' +
                 'cases. The first stage is the baseline, so it shows an em dash. Ribbon ' +
                 'thickness is a square-root scale, so a thin ribbon is thicker than its ' +
-                'share: 4% of alerts ingested draws at about 20% of the full height.'
+                'share: 4% of records ingested draws at about 20% of the full height.'
               }
               className="align-middle"
             />
@@ -3104,12 +3117,13 @@ export function NoiseFunnel({
               </span>
               <span
                 className={cn(
-                  'font-medium',
+                  'inline-flex items-center gap-1 font-medium',
                   validOpenCases.count > 0 ? 'text-primary' : 'text-success-text',
                 )}
               >
                 {validOpenCases.count > 0 ? 'Review' : 'Clear'}
-                {validOpenCases.count > 0 ? <span aria-hidden> →</span> : null}
+                {/* The panel-link arrow (Round 18, UI/UX item 17), not a typed one. */}
+                {validOpenCases.count > 0 ? <ArrowRight className="size-3.5 shrink-0" aria-hidden /> : null}
               </span>
             </button>
           ) : null}
@@ -3162,8 +3176,8 @@ export function NoiseFunnel({
               const unit =
                 node.key === 'ingested'
                   ? node.row.total === 1
-                    ? 'alert'
-                    : 'alerts'
+                    ? 'record'
+                    : 'records'
                   : node.row.total === 1
                     ? 'cluster'
                     : 'clusters';
@@ -3233,8 +3247,8 @@ export function NoiseFunnel({
       >
         <p id={topologyDescriptionId} className="sr-only">
           {view === 'detailed'
-            ? 'Alerts move through clustering into opened cases. Auto-cleared and Escalated partition opened cases. Closed by human is a subset of Escalated. The graph is directional context; the labelled counts and percentages are authoritative.'
-            : 'Alerts move through clustering into opened cases. Where the flow graph fits it is drawn as filled, tapered ribbons whose thickness uses a compressed display scale; at narrower widths the same stages are listed in the aligned stage rail instead. Alerts, clusters, and cases are different units, and labels are the exact values. On whichever surface is rendered, every stage label also states its share of the stage it came from, and each spoken share names that denominator; the first stage is the baseline and shows an em dash. Auto-cleared, optional analyst-policy closes, and Escalated partition opened cases. Closed by human is a subset of Escalated. Not analyst-closed is the remaining conserved complement, while Open cases is a separate current lifecycle count.'}
+            ? 'Records move through clustering into opened cases. Auto-cleared and Escalated partition opened cases. Closed by human is a subset of Escalated. The graph is directional context; the labelled counts and percentages are authoritative.'
+            : 'Records move through clustering into opened cases. Where the flow graph fits it is drawn as filled, tapered ribbons whose thickness uses a compressed display scale; at narrower widths the same stages are listed in the aligned stage rail instead. Records, clusters, and cases are different units, and labels are the exact values. On whichever surface is rendered, every stage label also states its share of the stage it came from, and each spoken share names that denominator; the first stage is the baseline and shows an em dash. Auto-cleared, optional analyst-policy closes, and Escalated partition opened cases. Closed by human is a subset of Escalated. Not analyst-closed is the remaining conserved complement, while Open cases is a separate current lifecycle count.'}
         </p>
         <Header
           hidden={hidden}
@@ -3249,6 +3263,8 @@ export function NoiseFunnel({
         />
 
         {hidden ? null : view === 'detailed' ? legacyDetailedView : simpleFlowView}
+        {/* Round 19 (EVR, SPEC 5.6): records from event feeds, and the Event activity lane. */}
+        {hidden ? null : <NoiseEventLane data={data} />}
         {/* The detailed view has no scale row, so its cross-reference closes the view. */}
         {crossReference && !hidden && view === 'detailed' ? (
           <p className="mt-2 text-xs text-muted-foreground" data-testid="noise-cross-reference">
@@ -3288,7 +3304,7 @@ export function NoiseFunnel({
               <div className="mt-5 border-t border-border pt-4 text-xs leading-relaxed text-muted-foreground">
                 <p>{coverageNote}</p>
                 <p className="mt-1">
-                  Aggregate counters represent all ingested alerts. Raw identifiers and payloads are intentionally excluded.
+                  Aggregate counters represent all ingested records. Raw identifiers and payloads are intentionally excluded.
                 </p>
               </div>
               <NoiseLineageView

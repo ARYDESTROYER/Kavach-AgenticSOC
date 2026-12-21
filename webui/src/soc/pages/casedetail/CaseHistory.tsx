@@ -27,6 +27,7 @@ import * as React from 'react';
 import type { Case } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { formatTimestamp, humanizeAge, humanizeToken } from '@/lib/format';
+import { currentViewerZone, formatClock, formatDay, toMs } from '@/lib/time';
 
 import { Button } from '@/ui/button';
 
@@ -34,6 +35,31 @@ import { decisionWords } from '@/soc/components/caseActivityText';
 import { dispositionWords } from '@/soc/components/outcome';
 
 import { actionTakenWords } from './shared';
+
+/**
+ * An `attach` entry in words. Round 19 (EVR, C16): ingest keeps one entry per UTC hour
+ * (`first_ts` to `ts`, `attaches` times), so "312 new events attached (12 times, 14:02 to
+ * 14:58)"; beyond 168 hours the oldest fold into one rolled-up entry, "4,210 new events
+ * attached before 6 Dec 2026". An entry from before 0.2.1 reads as it always did. Times
+ * are the viewer's zone (the row's own time names the zone).
+ */
+export function attachTitle(entry: Record<string, unknown>): string {
+  const added = Number(entry.added_events);
+  const count = Number.isFinite(added) && added > 0 ? Math.round(added) : 0;
+  const words = count ? `${count.toLocaleString('en-US')} new event${count === 1 ? '' : 's'} attached` : 'New events attached';
+  const zone = currentViewerZone();
+  const last = typeof entry.ts === 'string' ? entry.ts : null;
+  if (entry.rollup === true) {
+    return last && toMs(last) !== null ? `${words} before ${formatDay(last, { zone })}` : words;
+  }
+  const times = Number(entry.attaches);
+  const first = typeof entry.first_ts === 'string' ? entry.first_ts : null;
+  if (Number.isFinite(times) && times > 1 && first && last && toMs(first) !== null && toMs(last) !== null) {
+    const span = `${formatClock(first, { zone, seconds: false })} to ${formatClock(last, { zone, seconds: false })}`;
+    return `${words} (${Math.round(times).toLocaleString('en-US')} times, ${span})`;
+  }
+  return words;
+}
 
 /** Who made a history entry: a person, the AI agent, or the system's own code. */
 export type HistoryActor = 'person' | 'agent' | 'system';
@@ -108,7 +134,7 @@ function decisionItem(entry: Record<string, unknown>, key: string): CaseHistoryI
     details: [],
     actionsTaken: [],
     note: '',
-    // The reason `decide()` recorded, in the Decision lane's words (one mapping); any
+    // The reason `decide()` recorded, in the Summary decision line's words (one mapping); any
     // other text stays in the record (View all fields), never shown here as it is.
     reason: decisionWords(text(entry.rationale))?.why ?? '',
   };
@@ -172,16 +198,12 @@ export function caseHistoryItems(c: Pick<Case, 'history'> | Case): CaseHistoryIt
     } else if (event === 'decision') {
       out.push(decisionItem(entry, key));
     } else if (event === 'attach') {
-      const added = Number(entry.added_events);
-      const count = Number.isFinite(added) && added > 0 ? Math.round(added) : 0;
       out.push({
         key,
         ts,
         who: 'Ingest',
         actor: 'system',
-        title: count
-          ? `${count.toLocaleString('en-US')} new event${count === 1 ? '' : 's'} attached`
-          : 'New events attached',
+        title: attachTitle(entry),
         details: [],
         actionsTaken: [],
         note: '',

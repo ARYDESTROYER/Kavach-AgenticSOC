@@ -25,21 +25,37 @@ describe('TimeRangePicker presets', () => {
     const onChange = vi.fn();
     render(<TimeRangePicker value={ANALYTICS[0]} onChange={onChange} presets={ANALYTICS} />);
     fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours, time range' }));
-    const group = screen.getByRole('group', { name: 'Relative time ranges' });
+    const group = screen.getByRole('group', { name: 'Quick ranges' });
+    // Plain words: a page prints the codes only when it opts in (Round 19 INT, UIX 2).
     expect(within(group).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Last 24 hours',
+      'Last 7 days',
+      'Last 30 days',
+    ]);
+    fireEvent.click(within(group).getByRole('button', { name: /Last 30 days/ }));
+    expect(onChange).toHaveBeenCalledWith({ from: 'now-30d', to: 'now', label: 'Last 30 days' });
+  });
+
+  it('prints each range code beside its words in a one-column menu only when the page opts in', () => {
+    const { unmount } = render(<TimeRangePicker value={ANALYTICS[0]} onChange={vi.fn()} presets={ANALYTICS} showCodes />);
+    fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours, time range' }));
+    expect(within(screen.getByRole('group', { name: 'Quick ranges' })).getAllByRole('button').map((b) => b.textContent)).toEqual([
       'Last 24 hoursnow-24h',
       'Last 7 daysnow-7d',
       'Last 30 daysnow-30d',
     ]);
-    fireEvent.click(within(group).getByRole('button', { name: /Last 30 days/ }));
-    expect(onChange).toHaveBeenCalledWith({ from: 'now-30d', to: 'now', label: 'Last 30 days' });
+    unmount();
+    // A two-column menu (calendar ranges) lists plain words, opted in or not.
+    render(<TimeRangePicker value={ANALYTICS[0]} onChange={vi.fn()} presets={ANALYTICS} calendar showCodes />);
+    fireEvent.click(screen.getByRole('button', { name: 'Last 24 hours, time range' }));
+    expect(screen.getByRole('dialog', { name: 'Time range' }).textContent).not.toMatch(/now[-/]/);
   });
 
   it('accepts a range that is not in the shared list', () => {
     const onChange = vi.fn();
     render(<TimeRangePicker value={FOUR_HOURS} onChange={onChange} presets={[PRESETS[1], FOUR_HOURS, PRESETS[2]]} />);
     fireEvent.click(screen.getByRole('button', { name: 'Last 4 hours, time range' }));
-    const current = within(screen.getByRole('group', { name: 'Relative time ranges' })).getByRole('button', {
+    const current = within(screen.getByRole('group', { name: 'Quick ranges' })).getByRole('button', {
       name: /Last 4 hours/,
     });
     expect(current).toHaveAttribute('aria-current', 'true');
@@ -164,7 +180,7 @@ describe('TimeRangePicker trigger fits its container (closing QA qa2-02)', () =>
     expect(trigger.querySelector('[data-range-label="full"]')).toHaveClass('hidden', 'sm:block');
     // The menu keeps the full wording.
     fireEvent.click(trigger);
-    expect(within(screen.getByRole('group', { name: 'Relative time ranges' })).getByRole('button', { name: new RegExp(LINKED.label) })).toBeInTheDocument();
+    expect(within(screen.getByRole('group', { name: 'Quick ranges' })).getByRole('button', { name: new RegExp(LINKED.label) })).toBeInTheDocument();
   });
 
   it('is named from the label it shows, the whole range its description only below sm (WCAG 2.5.3 Label in Name)', () => {

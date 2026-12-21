@@ -78,6 +78,7 @@ import {
   type SettingsSectionDef,
 } from '@/soc/pages/settings/settings-sections';
 import { errMsg, SettingsSectionContext } from '@/soc/pages/settings/primitives';
+import { HealthSettingsSection } from '@/soc/pages/settings/health';
 import { useNavigate, useNavigationBlocker, settingsSectionHash } from '@/soc/router';
 import { useAuth } from '@/soc/auth';
 import { GRANTS_UNKNOWN_TITLE, GrantsUnknownNotice, usePageGrants } from './PageAccess';
@@ -475,10 +476,12 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
     void load();
   }, [load]);
 
-  const update = React.useCallback(
-    (patch: Partial<Preferences>) => setPrefs((p) => (p ? { ...p, ...patch } : p)),
-    [],
-  );
+  // Round 20 (LOGS SPEC 6.4): the last refused save's message, shown at the field it names.
+  const [saveError, setSaveError] = React.useState<string | null>(null);
+  const update = React.useCallback((patch: Partial<Preferences>) => {
+    setSaveError(null);
+    setPrefs((p) => (p ? { ...p, ...patch } : p));
+  }, []);
 
   const save = React.useCallback(async () => {
     if (!prefs) return;
@@ -501,6 +504,7 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
       return;
     }
     setSaving(true);
+    setSaveError(null);
     let preferencesSaved = false;
     if (preferenceCount) {
       try {
@@ -513,7 +517,9 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
         setReadOnly(Boolean((res.prefs as Record<string, unknown>).read_only_settings_mode));
         preferencesSaved = true;
       } catch (e) {
-        toast.error(errMsg(e, 'Could not save settings.'));
+        const message = errMsg(e, 'Could not save settings.');
+        setSaveError(message);
+        toast.error(message);
         setSaving(false);
         return;
       }
@@ -639,6 +645,13 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
   }
 
   if (!prefs) {
+    // Round 20 (HEALTH-D16): Health needs no preferences, and it is the page that can say
+    // why they failed (a store that refuses reads still answers the health read). On the
+    // Health section the failure shows above Health, without the rail; on any other
+    // section a reader of Settings gets one line pointing there. This branch runs after
+    // every hook of the component, so the hook order never changes.
+    const canReadHealth = hasPermission('settings', 'read');
+    const healthDef = SECTION_BY_ID.health;
     return (
       <PageContainer variant="wide">
         <PageHeader title="Settings" help={SETTINGS_HELP} />
@@ -648,6 +661,35 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
           title="Could not load settings"
           onRetry={() => void load()}
         />
+        {canReadHealth && section === 'health' && healthDef ? (
+          <div className="mt-8" data-testid="settings-health-without-prefs">
+            <SettingsSectionContext.Provider
+              value={{
+                title: healthDef.title,
+                help: healthDef.help ?? healthDef.blurb,
+                askTopic: settingsTopic(healthDef.id),
+                width: 'full',
+              }}
+            >
+              <HealthSettingsSection />
+            </SettingsSectionContext.Provider>
+          </div>
+        ) : canReadHealth ? (
+          <p className="mt-3 text-sm text-muted-foreground" data-testid="settings-open-health">
+            Health may show why.{' '}
+            <a
+              href="#/settings?s=health"
+              onClick={(event) => {
+                if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                event.preventDefault();
+                setSection('health');
+              }}
+              className="font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Open Health
+            </a>
+          </p>
+        ) : null}
       </PageContainer>
     );
   }
@@ -743,6 +785,7 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
           askTopic: settingsTopic(def.id),
           modified: activeSectionDirty,
           width: fullWidth ? 'full' : 'form',
+          saveError,
         }}
       >
         {content}

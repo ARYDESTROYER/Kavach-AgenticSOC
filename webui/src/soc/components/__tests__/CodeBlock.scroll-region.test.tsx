@@ -3,8 +3,10 @@
  *
  * B78: a capped `<pre>` that scrolls held nothing focusable, so a Safari keyboard user could
  * not scroll a long Raw record (axe scrollable-region-focusable). It becomes a focusable
- * region named by its caption, and only while it overflows, so the many short blocks gain no
- * extra tab stop.
+ * group named by its caption, and only while it overflows, so the many short blocks gain no
+ * extra tab stop. Since the review of the Round 20 integration (CX-7) it is a group, not a
+ * region: two scrolling blocks under one caption made two landmarks of one name (axe
+ * landmark-unique), which the chat's hunt promptbooks do on every run.
  * B80: the caption truncated, and an inline-flex caption (the "Untrusted source data" trust
  * marker) was cut mid-word with no ellipsis. It now wraps.
  */
@@ -44,15 +46,15 @@ afterEach(() => {
 });
 
 describe('CodeBlock scroll region (B78)', () => {
-  it('is a focusable region named by its caption while it overflows', async () => {
+  it('is a focusable group named by its caption while it overflows', async () => {
     overflowing = true;
     const { container } = render(<CodeBlock value={'{\n  "a": 1\n}'} caption="Raw record" maxHeightClassName="max-h-72" />);
-    const region = screen.getByRole('region', { name: 'Raw record' });
+    const region = screen.getByRole('group', { name: 'Raw record' });
     expect(region.tagName).toBe('PRE');
     expect(region).toHaveAttribute('tabindex', '0');
     // jsdom lays nothing out, so axe finds scrollable-region-focusable inapplicable here: the
     // attributes above are the check, and the browser axe sweep runs the rule itself. This
-    // run holds the region role on a <pre> to aria-allowed-role.
+    // run holds the group role on a <pre> to aria-allowed-role.
     const results = await act(() => axe(container, { runOnly: { type: 'rule', values: ['scrollable-region-focusable', 'aria-allowed-role'] } }));
     expect(results).toHaveNoViolations();
   });
@@ -60,7 +62,7 @@ describe('CodeBlock scroll region (B78)', () => {
   it('takes the name "Code" when it has no caption', () => {
     overflowing = true;
     render(<CodeBlock value="x" copyable={false} />);
-    expect(screen.getByRole('region', { name: 'Code' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('group', { name: 'Code' })).toHaveAttribute('tabindex', '0');
   });
 
   it('a block that fits adds no tab stop and no region', () => {
@@ -70,6 +72,21 @@ describe('CodeBlock scroll region (B78)', () => {
     expect(pre).not.toHaveAttribute('tabindex');
     expect(pre).not.toHaveAttribute('role');
     expect(screen.queryByRole('region')).toBeNull();
+    expect(screen.queryByRole('group')).toBeNull();
+  });
+
+  it('two scrolling blocks under one caption are never two landmarks of one name (CX-7)', async () => {
+    overflowing = true;
+    const { container } = render(
+      <main>
+        <CodeBlock value={'FROM logs-*\n| WHERE a'} caption="ES|QL · Elasticsearch (ECS logs)" maxHeightClassName="max-h-72" />
+        <CodeBlock value={'FROM logs-*\n| WHERE b'} caption="ES|QL · Elasticsearch (ECS logs)" maxHeightClassName="max-h-72" />
+      </main>,
+    );
+    expect(screen.queryAllByRole('region')).toHaveLength(0);
+    expect(screen.getAllByRole('group', { name: 'ES|QL · Elasticsearch (ECS logs)' })).toHaveLength(2);
+    const results = await act(() => axe(container, { runOnly: { type: 'rule', values: ['landmark-unique', 'aria-allowed-role'] } }));
+    expect(results).toHaveNoViolations();
   });
 });
 

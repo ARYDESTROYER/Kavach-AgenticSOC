@@ -1,0 +1,270 @@
+{
+  "actor": "",
+  "checks": [
+    {
+      "duration_ms": 0,
+      "group": "connection",
+      "id": "C1",
+      "metrics": {
+        "endpoint": null,
+        "inherited": false
+      },
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode reads an in-memory copy, so there is no address to check.",
+      "title": "URL"
+    },
+    {
+      "duration_ms": 0,
+      "group": "connection",
+      "id": "C2",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode reads an in-memory copy, so there is no network to reach.",
+      "title": "Reach and TLS"
+    },
+    {
+      "duration_ms": 12,
+      "group": "identity",
+      "id": "C3",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "An API key named 'agentic-soc-read', created by 'agentic-soc-reader'.",
+      "title": "Identity"
+    },
+    {
+      "duration_ms": 6,
+      "group": "identity",
+      "id": "C4",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "Read only: the key can read every feed pattern and cannot write, delete or manage anything.",
+      "title": "Privileges"
+    },
+    {
+      "duration_ms": 5,
+      "group": "identity",
+      "id": "C5",
+      "metrics": {},
+      "remediation": null,
+      "status": "not_permitted",
+      "summary": "The version is not visible to a read-only key. That is expected.",
+      "title": "Cluster and version"
+    },
+    {
+      "duration_ms": 14,
+      "group": "indices",
+      "id": "C11",
+      "metrics": {
+        "conflicts_more": 0,
+        "mapped_conflicts": 0,
+        "total": 43
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "43 fields: 31 keyword, 0 text, 6 ip, 5 number, 1 date, 0 other. No conflicts on mapped fields.",
+      "title": "Field capabilities"
+    },
+    {
+      "duration_ms": 10,
+      "group": "indices",
+      "id": "C7",
+      "metrics": {
+        "indices_total": 8,
+        "indices_with": 8
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "'@timestamp' is a date in all 8 matched indices.",
+      "title": "Time field"
+    },
+    {
+      "duration_ms": 9,
+      "group": "indices",
+      "id": "C6",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "'logs-demo-ecs-*' matches 8 open indices; 21 events in the last 24 hours.",
+      "title": "Index resolution"
+    },
+    {
+      "duration_ms": 6,
+      "group": "indices",
+      "id": "C12",
+      "metrics": {
+        "window_total": 21
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "Chat can search IP, user and host values in this source.",
+      "title": "Entity coverage"
+    },
+    {
+      "duration_ms": 9,
+      "group": "indices",
+      "id": "C13",
+      "metrics": {},
+      "remediation": "Events without it are not searched by address.",
+      "status": "warn",
+      "summary": "'source.ip' is set on 71% of events in 'logs-demo-ecs-*'.",
+      "title": "Mapping coverage"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C8",
+      "metrics": {},
+      "remediation": "Check that the shipper is running and writing to 'logs-demo-ecs-*'.",
+      "status": "warn",
+      "summary": "The newest event in 'logs-demo-ecs-*' is 1 hour old.",
+      "title": "Freshness"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C9",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "Lag cannot be measured: this data has no event.ingested field.",
+      "title": "Ingestion lag"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C10",
+      "metrics": {
+        "drain_per_hour_offset": 1200000,
+        "drain_per_hour_pit": 3840000,
+        "interval_s": 30,
+        "per_minute": 0.01,
+        "periods_with_data": 6,
+        "quiet_hours": 12,
+        "total_24h": 21,
+        "total_7d": 200,
+        "usual_24h": 29.5
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "About 1 event per hour in the last 24 hours (21 in all; the busiest hour held 5).",
+      "title": "Volume"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C14",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "'logs-demo-ecs-*' is 5% event.kind: alert. Without feeds every cluster is triaged; split the source into an Alerts feed and an Events feed to treat events differently.",
+      "title": "Alerts versus events"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C15",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "No scope filters are set; every event is read.",
+      "title": "Scope filters"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C18",
+      "metrics": {
+        "feeds": 1
+      },
+      "remediation": null,
+      "status": "warn",
+      "summary": "2 of 5 samples have no user. They correlate by host.",
+      "title": "Sample events"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C22",
+      "metrics": {
+        "at_least": false,
+        "hosts_24h": 11,
+        "hosts_7d": 24,
+        "new_count": 1,
+        "quiet_count": 13
+      },
+      "remediation": "Check the shipper or agent on those hosts.",
+      "status": "warn",
+      "summary": "13 hosts that reported in the last 7 days have sent nothing for 24 hours.",
+      "title": "Reporting hosts"
+    },
+    {
+      "duration_ms": 27,
+      "group": "data",
+      "id": "C23",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "'logs-demo-ecs-*' holds 5 datasets in the last 24 hours.",
+      "title": "Datasets"
+    },
+    {
+      "duration_ms": 6,
+      "group": "preview",
+      "id": "C16",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode never polls this source into cases.",
+      "title": "Poll preview"
+    },
+    {
+      "duration_ms": 11,
+      "group": "preview",
+      "id": "C17",
+      "metrics": {
+        "error_kind": null,
+        "max_result_window": 10000,
+        "pit": true
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "Point in time works, so busy feeds drain consistently.",
+      "title": "Point in time and window"
+    },
+    {
+      "duration_ms": 0,
+      "group": "preview",
+      "id": "C21",
+      "metrics": {
+        "partial_run": false
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "Every call answered within 2 seconds (slowest: field capabilities, 13 ms).",
+      "title": "Latency"
+    }
+  ],
+  "complete": true,
+  "config_hash": "384fc86de1a6aed8",
+  "counts": {
+    "fail": 0,
+    "info": 6,
+    "not_permitted": 1,
+    "pass": 10,
+    "skipped": 0,
+    "warn": 4
+  },
+  "endpoint": null,
+  "finished_at": "2026-12-13T03:22:16.610669+00:00",
+  "last_rerun": null,
+  "overall": "warnings",
+  "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "schema_version": 1,
+  "source_id": "demo-elastic",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:22:16.423051+00:00"
+}

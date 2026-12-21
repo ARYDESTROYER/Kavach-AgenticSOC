@@ -89,7 +89,8 @@ async def test_test_connection_read_only_mode_when_ping_unavailable():
     assert r.mode == "read_only"
     assert r.cluster_monitor is False
     assert r.sample_count is not None
-    assert "Read-only access verified" in r.message
+    # Round 19 (SRC S6): the sentence states the count; never "ingesting successfully".
+    assert "Read access verified" in r.message
 
 
 # --------------------------------------------------------------------------- #
@@ -97,7 +98,10 @@ async def test_test_connection_read_only_mode_when_ping_unavailable():
 # --------------------------------------------------------------------------- #
 @asyncio
 async def test_test_connection_full_mode_when_ping_works():
-    es = InMemoryESClient()  # plain fake pings True
+    es = InMemoryESClient()
+    # Round 19 (SRC S7): cluster monitor is read from the READ-ONLY client's info call,
+    # never from ping (which used the management key).
+    es.log_cluster_monitor = True
     _seed(es)
     conn = ElasticConnector(es)
     r = await conn.test_connection(_prefs())
@@ -161,8 +165,13 @@ def test_log_row_projection_shape_and_raw():
     hit = {"_id": "abc", "_index": INDEX, "_source": src}
     ev = RawEvent.from_hit(hit, prefs)
     row = _log_row(ev)
-    assert set(row.keys()) == {"id", "ts", "source_ip", "user", "host", "rule",
-                               "severity", "message", "_raw"}
+    # Round 19 (EVT SPEC 4.3, re-pinned): every row also carries its feed's role and id.
+    # Round 20 (LOGS SPEC 4.3, re-pinned): and its record kind.
+    # Review of the Round 20 integration (NP-2, re-pinned): and the event's rule name, which chat
+    # names where the rule is the event's own module; ``rule`` keeps the identity.
+    assert set(row.keys()) == {"id", "ts", "source_ip", "user", "host", "rule", "rule_name",
+                               "severity", "message", "role", "feed_id", "record_kind", "_raw"}
+    assert row["role"] == "events" and row["feed_id"] == "" and row["record_kind"] == "undeclared"
     # _raw is the full source doc (log data), source_ip reflects the mapped field.
     assert row["_raw"] == src
     assert row["source_ip"] == "198.51.100.7"

@@ -1277,6 +1277,15 @@ _SPLAT_PRODUCERS: dict[tuple[str, str], str] = {
     ("engine/demo_generator.py", "seed_demo_runbook_runs"): "demo_runbook_audit_rows",
     # Round 15 (SPEC D3.12): the Demo seed writes the rows of the seeded human case work.
     ("engine/demo_generator.py", "seed_demo_team_activity"): "demo_team_activity_audit_rows",
+    # Round 17: a runbook trial's separate investigation runs the pipeline, whose
+    # ``RunStampedAudit`` stamps every row before it reaches this isolated logger (the
+    # forwarded rows land on the discarded stack only).
+    ("engine/runbook_trial_shadow.py", "ShadowAuditLogger.record"): "RunStampedAudit._stamp",
+    ("engine/runbook_trial_shadow.py", "ShadowAuditLogger.record_strict"): "RunStampedAudit._stamp",
+    # Round 20 (REV-08, INT-R7): lead triage's own logger stamps every row it forwards with
+    # the outcome and the actor's kind the way ``RunStampedAudit._stamp`` does, beside the
+    # hunt surface, run id and lead id (its ``record_strict`` forwards the same stamp).
+    ("engine/hunt_triage.py", "TriageAudit.record"): "TriageAudit._stamp",
 }
 
 
@@ -1429,11 +1438,22 @@ def test_the_splat_producers_supply_an_outcome() -> None:
         stamped = RunStampedAudit._stamp({"action_type": action_type, "actor": "router"})  # noqa: SLF001
         assert stamped["outcome"] in AUDIT_OUTCOMES and stamped["actor_type"] in AUDIT_ACTOR_TYPES
 
+    # Round 20 (INT-R7): lead triage's logger stamps as the pipeline's does.
+    from app.engine.hunt_triage import TriageAudit
+
+    triage = TriageAudit(object(), run_id="hunt-0123456789ab", lead_id="hunt-0123456789ab.0123456789abcdef")
+    for action_type in ActionType:
+        for actor in ("investigator", "formatter", "router"):
+            stamped = triage._stamp({"action_type": action_type, "actor": actor})  # noqa: SLF001
+            pipeline = RunStampedAudit._stamp({"action_type": action_type, "actor": actor})  # noqa: SLF001
+            assert stamped["outcome"] == pipeline["outcome"] and stamped["actor_type"] == pipeline["actor_type"]
+            assert stamped["outcome"] in AUDIT_OUTCOMES and stamped["actor_type"] in AUDIT_ACTOR_TYPES
+
 
 def test_the_stamped_writers_only_run_with_the_pipelines_logger(app_state: AppState) -> None:
     """The exemption of the pipeline's own writers holds only while the router, the
     investigator and the formatter are built by the pipeline, with its stamped
-    logger, and nowhere else."""
+    logger, or by lead triage with its own stamping logger, and nowhere else."""
     builders: list[str] = []
     for path in sorted(_APP.rglob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
@@ -1441,10 +1461,22 @@ def test_the_stamped_writers_only_run_with_the_pipelines_logger(app_state: AppSt
                 builders.append(f"{path.relative_to(_APP).as_posix()}:{_name(node.func)}")
     assert sorted(set(builders)) == [
         "agents/pipeline.py:Formatter", "agents/pipeline.py:Investigator", "agents/pipeline.py:Router",
+        # Round 20 (REV-08, INT-R7): lead triage builds an investigator and its formatter
+        # with ``TriageAudit``, which stamps every row's outcome and actor kind the way
+        # ``RunStampedAudit`` does (pinned in ``test_the_splat_producers_supply_an_outcome``
+        # and at runtime in ``tests/test_hunt_triage.py``). Nothing else may join this list.
+        "engine/hunt_triage.py:Formatter", "engine/hunt_triage.py:Investigator",
     ]
     pipeline = app_state.pipeline
     assert isinstance(pipeline._audit, RunStampedAudit)  # noqa: SLF001
     assert pipeline._router._audit is pipeline._audit  # noqa: SLF001
+    # Lead triage hands both the same ``audit``, and that name is a ``TriageAudit``.
+    triage = ast.parse((_APP / "engine/hunt_triage.py").read_text(encoding="utf-8"))
+    built = [n for n in ast.walk(triage) if isinstance(n, ast.Call) and _name(n.func) in {"Investigator", "Formatter"}]
+    assert built and all(any(isinstance(a, ast.Name) and a.id == "audit" for a in call.args) for call in built)
+    assigned = [n for n in ast.walk(triage) if isinstance(n, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "audit" for t in n.targets)]
+    assert assigned and all(isinstance(a.value, ast.Call) and _name(a.value.func) == "TriageAudit" for a in assigned)
 
 
 def test_the_guard_catches_a_writer_that_names_no_outcome(tmp_path: Path) -> None:

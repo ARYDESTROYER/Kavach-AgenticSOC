@@ -1,0 +1,237 @@
+{
+  "checks": [
+    {
+      "calls": [
+        {
+          "body": {
+            "query": {
+              "bool": {
+                "filter": [
+                  {
+                    "range": {
+                      "@timestamp": {
+                        "format": "epoch_millis",
+                        "gte": 1797128536593
+                      }
+                    }
+                  }
+                ],
+                "must_not": []
+              }
+            },
+            "size": 0,
+            "timeout": "3s",
+            "track_total_hits": 10001
+          },
+          "duration_ms": 6,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_search",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 6,
+      "evidence": {
+        "feeds": [
+          {
+            "at_least": false,
+            "body": {
+              "query": {
+                "bool": {
+                  "filter": [
+                    {
+                      "range": {
+                        "@timestamp": {
+                          "format": "epoch_millis",
+                          "gte": 1797128536593
+                        }
+                      }
+                    }
+                  ],
+                  "must_not": []
+                }
+              },
+              "size": 500,
+              "sort": [
+                {
+                  "@timestamp": {
+                    "order": "asc"
+                  }
+                }
+              ],
+              "track_total_hits": false
+            },
+            "cold_start": true,
+            "count": 0,
+            "cursor_key": "demo-elastic:primary",
+            "cursor_millis": null,
+            "feed_id": "",
+            "from_millis": 1797128536593
+          }
+        ]
+      },
+      "fixes": [],
+      "group": "preview",
+      "id": "C16",
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode never polls this source into cases.",
+      "title": "Poll preview"
+    },
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 4,
+          "method": "POST",
+          "path": "/logs-demo-ecs-*/_pit?keep_alive=30s",
+          "status": 200,
+          "timed_out": false
+        },
+        {
+          "body": null,
+          "duration_ms": 5,
+          "method": "DELETE",
+          "path": "/_pit",
+          "status": 200,
+          "timed_out": false
+        },
+        {
+          "body": null,
+          "duration_ms": 2,
+          "method": "GET",
+          "path": "/logs-demo-ecs-*/_settings/index.max_result_window?include_defaults=true",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 11,
+      "evidence": {
+        "error_kind": null,
+        "max_result_window": 10000,
+        "pit": true
+      },
+      "fixes": [],
+      "group": "preview",
+      "id": "C17",
+      "remediation": null,
+      "status": "pass",
+      "summary": "Point in time works, so busy feeds drain consistently.",
+      "title": "Point in time and window"
+    },
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {
+        "calls": [
+          {
+            "label": "identity",
+            "ms": 12,
+            "timed_out": false
+          },
+          {
+            "label": "privileges",
+            "ms": 6,
+            "timed_out": false
+          },
+          {
+            "label": "cluster info",
+            "ms": 5,
+            "timed_out": false
+          },
+          {
+            "label": "field capabilities",
+            "ms": 13,
+            "timed_out": false
+          },
+          {
+            "label": "field capabilities",
+            "ms": 10,
+            "timed_out": false
+          },
+          {
+            "label": "index resolution",
+            "ms": 3,
+            "timed_out": false
+          },
+          {
+            "label": "search on 'logs-demo-ecs-*'",
+            "ms": 6,
+            "timed_out": false
+          },
+          {
+            "label": "search on 'logs-demo-ecs-*'",
+            "ms": 5,
+            "timed_out": false
+          },
+          {
+            "label": "field capabilities",
+            "ms": 10,
+            "timed_out": false
+          },
+          {
+            "label": "search on 'logs-demo-ecs-*'",
+            "ms": 9,
+            "timed_out": false
+          },
+          {
+            "label": "search on 'logs-demo-ecs-*'",
+            "ms": 6,
+            "timed_out": false
+          },
+          {
+            "label": "search on 'logs-demo-ecs-*'",
+            "ms": 6,
+            "timed_out": false
+          },
+          {
+            "label": "point in time",
+            "ms": 4,
+            "timed_out": false
+          },
+          {
+            "label": "point in time",
+            "ms": 5,
+            "timed_out": false
+          },
+          {
+            "label": "settings",
+            "ms": 2,
+            "timed_out": false
+          }
+        ],
+        "partial_run": false,
+        "slowest": {
+          "label": "field capabilities",
+          "ms": 13
+        }
+      },
+      "fixes": [],
+      "group": "preview",
+      "id": "C21",
+      "remediation": null,
+      "status": "pass",
+      "summary": "Every call answered within 2 seconds (slowest: field capabilities, 13 ms).",
+      "title": "Latency"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 18,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:22:16.610669+00:00",
+  "group": "preview",
+  "run_id": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+  "source_id": "demo-elastic",
+  "source_name": "Elasticsearch (ECS logs)",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:22:16.593384+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": true,
+  "suggestions": null
+}

@@ -27,7 +27,7 @@ import { cn } from '@/lib/cn';
 import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeToken } from '@/lib/format';
 import { Badge } from '@/ui/badge';
 import type { Explanation } from '@/lib/explain/types';
-import { RiskBadge, StatusBadge } from '@/soc/components/badges';
+import { CaseStatus, RiskBadge } from '@/soc/components/badges';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { slaAttainmentInitial } from '@/soc/components/metrics-explain/builders';
 import { MetricExplain } from '@/soc/components/metrics-explain/MetricExplain';
@@ -244,7 +244,7 @@ export function AttentionQueueWidget(props: WidgetProps) {
             secondary={
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 {slaOnly ? null : <CaseNumberLink caseId={row.case_id} label={caseLabel(row)} />}
-                {row.status ? <StatusBadge status={row.status} icon={false} className="px-1.5 py-0 text-2xs" /> : null}
+                {row.status ? <CaseStatus status={row.status} size="sm" /> : null}
                 {sla ? <SlaWord state={sla.state}>{sla.text}</SlaWord> : null}
                 <span aria-hidden>·</span>
                 <span>{fmtDuration(row.age_minutes)}</span>
@@ -276,7 +276,7 @@ export function AttentionQueueWidget(props: WidgetProps) {
                       {row.status ? (
                         <>
                           <span aria-hidden>·</span>
-                          <StatusBadge status={row.status} icon={false} className="px-1.5 py-0 text-2xs" />
+                          <CaseStatus status={row.status} size="sm" />
                         </>
                       ) : null}
                     </span>

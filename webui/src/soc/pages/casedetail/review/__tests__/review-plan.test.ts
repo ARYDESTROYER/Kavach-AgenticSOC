@@ -102,7 +102,7 @@ describe('reviewActionLayout: the D8.2 review rows', () => {
 
   it('the band copy is the SPEC sentence, shared with the card', () => {
     expect(REVIEW_BAND_TEXT).toBe(
-      'Picked at random for auto-close review. Classify it yourself, then compare with the AI.',
+      'Picked for auto-close review. Classify it yourself, then compare with the AI.',
     );
     expect(CARD_BAND_TEXT).toBe(REVIEW_BAND_TEXT);
   });

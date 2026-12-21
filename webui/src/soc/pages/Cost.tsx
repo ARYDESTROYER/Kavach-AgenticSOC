@@ -20,6 +20,8 @@
  * text (`tokenLabel`, acronyms kept) rendered plain. No untrusted string is injected as markup.
  */
 import * as React from 'react';
+import { formatClock, formatDay, startOfDay, type ViewerZone } from '@/lib/time';
+import { useViewerZone } from '@/soc/appearance';
 import { CircleDollarSign } from 'lucide-react';
 
 import type { Navigate } from '@/soc/router';
@@ -425,6 +427,7 @@ export function spendTimeline(
   points: ReadonlyArray<{ ts: number; cost: number }> | undefined | null,
   windowHours: number,
   nowMs: number,
+  zone: ViewerZone = 'local',
 ): SpendTimeline | null {
   if (!Array.isArray(points)) return null;
   const hours = Math.max(1, Math.round(Number.isFinite(windowHours) ? windowHours : 24));
@@ -441,18 +444,21 @@ export function spendTimeline(
 
   const unit: SpendTimeline['unit'] = hours <= HOURLY_CHART_MAX_HOURS ? 'hour' : 'day';
   const buckets: SpendTimeline['buckets'] = [];
+  // Labels in the viewer's zone through `@/lib/time` (Round 19 UIX 5.5): "12 Dec, 14:00"
+  // per hour, "12 Dec" per day; a day is a calendar day in that zone.
   if (unit === 'hour') {
-    const label = new Intl.DateTimeFormat(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
-    hourly.forEach((y, i) => buckets.push({ x: label.format(new Date(start + i * HOUR_MS)), y }));
-  } else {
-    const label = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
-    let key = '';
     hourly.forEach((y, i) => {
-      const day = new Date(start + i * HOUR_MS);
-      const dayKey = day.toDateString();
+      const at = start + i * HOUR_MS;
+      buckets.push({ x: `${formatDay(at, { zone, year: 'auto', now: nowMs })}, ${formatClock(at, { zone, seconds: false })}`, y });
+    });
+  } else {
+    let key = Number.NaN;
+    hourly.forEach((y, i) => {
+      const at = start + i * HOUR_MS;
+      const dayKey = startOfDay(at, zone);
       if (dayKey !== key) {
         key = dayKey;
-        buckets.push({ x: label.format(day), y: 0 });
+        buckets.push({ x: formatDay(at, { zone, year: 'auto', now: nowMs }), y: 0 });
       }
       buckets[buckets.length - 1].y += y;
     });
@@ -738,10 +744,12 @@ function CostPage(_props: CostProps = {}) {
   const discountedCoverage = data?.discounted_tier_coverage;
   const tierAttribution = data?.processing_tier_attribution;
 
-  // Spend over time on the range's own hourly grid (empty hours are zero).
+  // Spend over time on the range's own hourly grid (empty hours are zero), labelled in the
+  // viewer's zone.
+  const viewerZone = useViewerZone();
   const timeline = React.useMemo(
-    () => (snapshot ? spendTimeline(snapshot.data.cost_over_time, snapshot.hours, snapshot.at) : null),
-    [snapshot],
+    () => (snapshot ? spendTimeline(snapshot.data.cost_over_time, snapshot.hours, snapshot.at, viewerZone) : null),
+    [snapshot, viewerZone],
   );
   const spendDelta = React.useMemo(() => (timeline ? trendDelta(timeline.hourly) : undefined), [timeline]);
   const spend = React.useMemo(() => spendStats(timeline), [timeline]);
@@ -837,6 +845,7 @@ function CostPage(_props: CostProps = {}) {
   const kpiExplain = costKpiExplanations({ totalCost, totalTokens, callCount, currency, caption });
   const deltaLabel =
     typeof spendDelta === 'number' && spendDelta !== 0 ? `${spendDelta > 0 ? '+' : ''}${spendDelta}%` : undefined;
+  const totalDeltaShown = typeof spendDelta === 'number' && spendDelta !== 0 && Boolean(deltaLabel);
   const totalsExplain = costTotalExplanations({
     data: data ?? null,
     currency,
@@ -947,11 +956,13 @@ function CostPage(_props: CostProps = {}) {
       <KpiTile
         label="Total cost"
         value={fmtMoney(totalCost, currency)}
-        context={`${caption}${demoActive ? ', simulated' : ''}`}
+        // One line under the numeral (Round 19 UIX 5.5, sweep 4): the range's caption only
+        // when no change is shown, so the tile reads like its neighbours.
+        context={totalDeltaShown ? undefined : `${caption}${demoActive ? ', simulated' : ''}`}
         // Spend is lower-is-better: the arrow tracks the true change (up = rose) and the
         // colour reads red on a rise and green on a fall. Never pre-negate the value.
         delta={
-          typeof spendDelta === 'number' && spendDelta !== 0 && deltaLabel
+          totalDeltaShown
             ? {
                 value: spendDelta,
                 label: deltaLabel,
@@ -1184,6 +1195,7 @@ function CostPage(_props: CostProps = {}) {
                   data={timeline.buckets}
                   height={200}
                   colorToken="primary"
+                  seriesName="Spend"
                   format={(n) => fmtMoney(n, currency)}
                   ariaLabel={`Spend ${timeline.unit === 'hour' ? 'per hour' : 'per day'} over the ${caption}`}
                 />

@@ -66,6 +66,10 @@ def _total_of(resp: dict[str, Any], fallback: int) -> tuple[int, str]:
 
 
 class AuditLogger(AuditRepository):
+    #: Round 20 (HEALTH-D12): set only on the real writer (``AppState``), so the Demo's,
+    #: the trial shadow's and the replay's writers are never counted.
+    health_counter: Any = None
+
     def __init__(self, es: BaseESClient) -> None:
         self._es = es
 
@@ -85,6 +89,18 @@ class AuditLogger(AuditRepository):
         concurrent/retried privileged decisions converge on one immutable evidence
         document.
         """
+        counter = self.health_counter
+        if counter is None:
+            await self._append_strict(doc)
+            return
+        try:
+            await self._append_strict(doc)
+        except Exception:
+            counter.note(ok=False)
+            raise
+        counter.note(ok=True)
+
+    async def _append_strict(self, doc: AuditDoc) -> None:
         payload = stamp_new_record(doc).model_dump(mode="json")
         if doc.event_id:
             await append_keyed_ledger_row(
@@ -157,11 +173,13 @@ class AuditLogger(AuditRepository):
             return
         await self.write(doc)
 
-    async def records_for_case(self, case_id: str, limit: int = 500) -> list[dict[str, Any]]:
+    async def records_for_case(self, case_id: str, limit: int = 500, *, strict: bool = False) -> list[dict[str, Any]]:
         """Read the newest bounded audit rows, returned OLDEST first (C3-3 trace).
 
         Read-only on the management-scoped audit index. Never raises — returns an
-        empty list on any error so the trace endpoint NEVER 404s/500s."""
+        empty list on any error so the trace endpoint NEVER 404s/500s. Round 20 (LOGS
+        SPEC 4.7 route 1): with ``strict`` a failed read raises, so a caller can say
+        "unavailable" rather than "nothing read"."""
         try:
             cap = max(1, min(int(limit or 500), 500))
             resp = await self._es.search(
@@ -180,6 +198,8 @@ class AuditLogger(AuditRepository):
             return newest_first
         except Exception as exc:  # noqa: BLE001
             logger.warning("Audit read for case %s failed: %s", case_id, exc)
+            if strict:
+                raise
             return []
 
     async def records_for_actor(self, actor: str, limit: int = 50) -> list[dict[str, Any]]:

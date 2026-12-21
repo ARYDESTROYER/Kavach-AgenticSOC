@@ -7,7 +7,7 @@
  *   2. Render the URI as a scannable QR (<QRCode>, dependency-free) AND always show
  *      the secret + URI as copyable text for manual entry.
  *   3. Show + let the operator copy/download the recovery codes.
- *   4. Enter a 6-digit code → POST /api/auth/mfa/confirm → enabled.
+ *   4. Enter the code (6 digits by default) → POST /api/auth/mfa/confirm → enabled.
  *
  * Turn-off flow: enter a current TOTP (or a recovery code) → POST /api/auth/mfa/disable.
  *
@@ -46,9 +46,15 @@
  * + recovery codes are sensitive — they are shown only transiently and never persisted
  * client-side beyond the component's state.
  *
- * a11y — WCAG 2.2 §3.3.8 Accessible Authentication (Round-5 W0-E): the confirm/disable
+ * a11y: WCAG 2.2 §3.3.8 Accessible Authentication (Round-5 W0-E): the confirm/disable
  * code inputs carry `autoComplete="one-time-code"` and never block paste, so a
  * password manager can autofill / the operator can paste a TOTP or recovery code.
+ *
+ * CODE ENTRY (Round 17): the confirm step uses the shared code entry
+ * (`OtpCodeInput`, one field drawn as two joined groups of boxes, three and three for the
+ * default six digits) with as many boxes as the enrollment's URI asks for. A complete code is checked on its own (in the
+ * sign-in mode only once the recovery codes are marked saved); the turn-off field stays
+ * a plain text field because it also takes a recovery code.
  */
 import * as React from 'react';
 import {
@@ -74,7 +80,8 @@ import { Card, CardContent } from '@/ui/card';
 import { Badge } from '@/ui/badge';
 import { Separator } from '@/ui/separator';
 import { cn } from '@/lib/cn';
-import { FieldError, LOGIN_ERROR_ID, LoginTextInput } from '@/soc/components/auth/loginParts';
+import { LOGIN_ERROR_ID } from '@/soc/components/auth/loginParts';
+import { OtpCodeInput, OTP_LENGTH } from '@/soc/components/auth/OtpCodeInput';
 
 /**
  * Stand-in for the QR encoder when its chunk cannot be fetched. It reports the failure
@@ -205,6 +212,12 @@ function mfaFailText(err: unknown, step: 'setup' | 'confirm' | 'disable', pendin
 /** A busy submit looks unavailable but keeps focus (see the module comment). */
 const BUSY_INERT = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
+/** The digit count an otpauth URI asks for (`digits=`, 6 to 8), else six. */
+function codeDigits(uri: string | undefined): number {
+  const n = Number(/[?&]digits=(\d+)/.exec(uri ?? '')?.[1]);
+  return n >= 6 && n <= 8 ? n : OTP_LENGTH;
+}
+
 export function MfaSetupCard({
   enabled,
   onChanged,
@@ -240,9 +253,8 @@ export function MfaSetupCard({
   // pulls focus back to it).
   const focusOnMount = React.useCallback((el: HTMLElement | null) => el?.focus(), []);
   const [disableCode, setDisableCode] = React.useState('');
-  // The sign-in page's 44px field (16px text on phones, so no focus zoom) in the login
-  // mode; the dense Settings field otherwise.
-  const CodeInput = pendingToken ? LoginTextInput : Input;
+  // How many digits the authenticator shows: the enrollment URI says (6 to 8).
+  const codeLength = codeDigits(enroll?.otpauth_uri);
 
   /**
    * Is this error the pending token being rejected (vs a retryable wrong code)?
@@ -325,23 +337,24 @@ export function MfaSetupCard({
     setDisabling(false);
   };
 
-  const confirm = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  // `code` is passed in: a complete code is checked from the entry's own callback, before
+  // the state holding it has re-rendered.
+  const confirm = async (code: string) => {
     if (busy || !enroll) return;
     setBusy(true);
     setError(null);
     try {
       if (pendingToken) {
         // Login-phase confirm: the server persists the factor AND mints the full
-        // session — the response is the /auth/mfa/verify payload. Success here IS
+        // session: the response is the /auth/mfa/verify payload. Success here IS
         // a completed login; hand it to the parent unchanged.
-        const res = await api.auth.mfa.enrollConfirm(pendingToken, confirmCode.trim());
+        const res = await api.auth.mfa.enrollConfirm(pendingToken, code.trim());
         setEnroll(null);
         setConfirmCode('');
         onComplete?.(res);
         return;
       }
-      await api.auth.mfa.confirm(confirmCode.trim());
+      await api.auth.mfa.confirm(code.trim());
       setEnroll(null);
       setConfirmCode('');
       onChanged?.();
@@ -384,10 +397,10 @@ export function MfaSetupCard({
     downloadBlob('agentic-soc-recovery-codes.txt', blob);
   };
 
-  // On the sign-in page a refused code shows under the code field, as every sign-in
-  // field error does: the card's top alert sat above the QR code, off screen on a phone,
-  // and pushed the field being retyped down.
-  const fieldError = pendingToken && enroll ? error : null;
+  // A refused code shows under the code entry, as every sign-in field error does: the
+  // card's top alert sat above the QR code, off screen on a phone, and pushed the field
+  // being retyped down. Since Round 17 the Settings card does the same.
+  const fieldError = enroll ? error : null;
   // The sign-in page's 16px rhythm between sections; the Settings card keeps 20px.
   const rhythm = pendingToken ? 'space-y-4' : 'space-y-5';
 
@@ -425,11 +438,18 @@ export function MfaSetupCard({
               <Input
                 ref={disableInputRef}
                 id="mfa-disable-code"
-                inputMode="numeric"
+                // Text, not numeric: the field also takes a recovery code, whose letters a
+                // phone's number pad cannot type.
+                inputMode="text"
                 autoComplete="one-time-code"
-                placeholder="123456 or a recovery code"
+                spellCheck={false}
+                placeholder="123456 or XXXX-XXXX"
                 value={disableCode}
-                onChange={(ev) => setDisableCode(ev.target.value)}
+                onChange={(ev) => {
+                  setDisableCode(ev.target.value);
+                  // Typing again answers the refusal, as on the sign-in page.
+                  setError(null);
+                }}
                 // Read-only, not disabled, while the request runs: a disabled field
                 // would push focus to <body> (see the module comment).
                 readOnly={busy}
@@ -595,37 +615,50 @@ export function MfaSetupCard({
               ) : null}
             </div>
 
-            <form onSubmit={confirm} className="space-y-2" noValidate>
-              <Label htmlFor="mfa-confirm-code">3. Enter the 6-digit code to finish</Label>
-              {/* On the sign-in page the field and the button use its 44px, full-width grammar,
-                  with a refused code 8px under the field and the button 16px below. */}
-              <div className={pendingToken ? 'space-y-2' : 'flex gap-2'}>
-                {/* No autoFocus in any mode: focus starts at step 1 (or stays on the
-                    login-phase mode heading), and yanking it to this last field would skip
-                    the QR code, secret and one-time recovery codes. Read-only, not
-                    disabled, while the request runs, so focus is never dropped. */}
-                <CodeInput
-                  ref={confirmInputRef}
-                  id="mfa-confirm-code"
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  placeholder="123456"
-                  className={pendingToken ? undefined : 'max-w-[160px]'}
-                  value={confirmCode}
-                  onChange={(ev) => setConfirmCode(ev.target.value)}
-                  readOnly={busy}
-                  aria-busy={busy || undefined}
-                  aria-invalid={fieldError ? true : undefined}
-                  aria-describedby={fieldError ? LOGIN_ERROR_ID : undefined}
-                />
-                <FieldError message={fieldError} />
+            <form
+              onSubmit={(ev) => {
+                ev.preventDefault();
+                void confirm(confirmCode);
+              }}
+              className="space-y-2"
+              noValidate
+            >
+              {/* The code entry (one field, two joined groups of boxes). On the
+                  sign-in page a refused code shows under it as the page's field error, and
+                  the button sits 16px below. No autoFocus in any mode: focus starts at step
+                  1 (or stays on the login-phase mode heading), and yanking it to this last
+                  field would skip the QR code, secret and one-time recovery codes. Read
+                  only, not disabled, while the request runs, so focus is never dropped. */}
+              <OtpCodeInput
+                ref={confirmInputRef}
+                id="mfa-confirm-code"
+                label={`3. Enter the ${codeLength}-digit code to finish`}
+                length={codeLength}
+                className={pendingToken ? undefined : 'max-w-sm'}
+                value={confirmCode}
+                onChange={(code) => {
+                  setConfirmCode(code);
+                  // A typed digit answers the refusal, as on the sign-in page. The entry
+                  // clears itself when a refusal arrives; that empty value keeps the sentence.
+                  if (code) setError(null);
+                }}
+                // A complete code is checked on its own; in the sign-in mode only once the
+                // recovery codes are marked saved (until then the button stays disabled).
+                onComplete={(code) => {
+                  if (!pendingToken || savedAck) void confirm(code);
+                }}
+                error={fieldError}
+                errorId={LOGIN_ERROR_ID}
+                busy={busy}
+              />
+              <div className={pendingToken ? undefined : 'flex gap-2 pt-1'}>
                 <Button
                   type="submit"
                   size={pendingToken ? 'default' : 'sm'}
                   // Busy, not disabled: it keeps focus while the code is checked.
-                  disabled={!busy && (confirmCode.trim().length < 6 || (!!pendingToken && !savedAck))}
+                  disabled={!busy && (confirmCode.trim().length < codeLength || (!!pendingToken && !savedAck))}
                   aria-disabled={busy || undefined}
-                  className={cn(BUSY_INERT, pendingToken && '!mt-4 h-11 w-full')}
+                  className={cn(BUSY_INERT, pendingToken && '!mt-4 h-12 w-full')}
                 >
                   {busy ? <Loader2 className="animate-spin" aria-hidden /> : <Check aria-hidden />}
                   {/* In the login-phase mandated mode a successful confirm IS the login. */}

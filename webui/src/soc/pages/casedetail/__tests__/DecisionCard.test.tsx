@@ -1,10 +1,12 @@
 /**
- * DecisionCard — the pinned deterministic-decision authority card (Round-7 #9a).
+ * DecisionCard: the deterministic decision record (Round-7 #9a; the Summary's Decision
+ * record sheet since Round 17).
  *
- * Verifies the card reads the EXACT AutoClosePolicy clause off the terminal `decision`
- * TraceSpan in the timeline prop, surfaces the verdict/status/confidence + "Decided by",
- * flags an AI auto-close, shows the objection window, and degrades cleanly when no
- * timeline (and thus no clause) is available — falling back to the case fields.
+ * Verifies the record reads the EXACT AutoClosePolicy clause off the terminal `decision`
+ * TraceSpan in the timeline prop, lists the verdict, confidence and risk inputs flat on the
+ * sheet background, labels what the decision did as "At decision time", shows the reopen
+ * window of an automatic close in the case policy's words (never "by AI"), and degrades
+ * cleanly when no timeline (and thus no clause) is available, falling back to the case.
  */
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -81,7 +83,7 @@ describe('DecisionCard — policy clause from the timeline fixture', () => {
 
     // The clause block is present and shows the exact thresholds decide() compared.
     expect(screen.getByText('Policy clause evaluated')).toBeInTheDocument();
-    expect(screen.getByText('eligible')).toBeInTheDocument(); // auto_closable: true
+    expect(screen.getByTestId('decision-auto-close-state')).toHaveTextContent('On for this verdict'); // auto_closable: true
     expect(screen.getByText('0.8')).toBeInTheDocument(); // min_confidence
     expect(screen.getByText('40')).toBeInTheDocument(); // max_risk_score
     // verdict_class humanized appears in the clause (and the verdict badge).
@@ -90,20 +92,21 @@ describe('DecisionCard — policy clause from the timeline fixture', () => {
 
   it('surfaces the decide() inputs (verdict / confidence / risk / result) + who decided', () => {
     render(<DecisionCard c={CASE} rationale={RATIONALE} timeline={TIMELINE} />);
-    expect(screen.getByText('Deterministic decision')).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Deterministic decision' })).toBeInTheDocument();
     // Confidence fact = round(0.92*100) = 92%.
     expect(screen.getAllByText('92%').length).toBeGreaterThanOrEqual(1);
     // Risk fact = 12/100 (from the span payload).
     expect(screen.getByText('12/100')).toBeInTheDocument();
-    // decision_by 'agent' → the pipeline, not a human.
-    expect(screen.getByText(/Decided by Automated/)).toBeInTheDocument();
+    // Who settled the case is the Decision module's tag, never a badge here (Round 17).
+    expect(screen.queryByText(/Decided by/)).toBeNull();
   });
 
   it('flags an AI auto-close + the deterministic rationale (#3 authority)', () => {
     render(<DecisionCard c={CASE} rationale={RATIONALE} timeline={TIMELINE} />);
-    // status closed + decision_by agent ⇒ AutoClosedBadge shows, with the reopen window.
-    expect(screen.getByText(/Auto-closed by AI/)).toBeInTheDocument();
-    expect(screen.getByText(/reopen before/)).toBeInTheDocument();
+    // status closed + decision_by agent: a close the case policy made, with the reopen
+    // window; never "by AI" (#3, Round 17).
+    expect(screen.getByTestId('decision-objection')).toHaveTextContent(/^Closed automatically; a person can reopen it until /);
+    expect(screen.queryByText(/Auto-closed by AI/)).toBeNull();
     // The deterministic rationale string is rendered as plain prose.
     expect(
       screen.getByText(/FP auto-close bar met; scheduled behind a 30-minute objection window\./),
@@ -125,8 +128,10 @@ describe('DecisionCard — policy clause from the timeline fixture', () => {
       ],
     };
     render(<DecisionCard c={{ ...CASE, verdict: 'needs_human', status: 'escalated' } as Case} rationale={null} timeline={escalated} />);
-    expect(screen.getByText('Escalate')).toBeInTheDocument();
-    expect(screen.getByText('off')).toBeInTheDocument(); // auto_closable false
+    // What the decision did, labelled as at decision time, never a live status chip.
+    expect(screen.getByTestId('decision-at-time')).toHaveTextContent(/^Sent to an analyst and escalated$/);
+    expect(screen.getByText('At decision time')).toBeInTheDocument();
+    expect(screen.getByTestId('decision-auto-close-state')).toHaveTextContent('Off for this verdict'); // auto_closable false
     // A needs-human verdict never closes automatically: fixed by code, not by policy.
     expect(screen.getByTestId('decision-conditions')).toHaveTextContent('fixed by code, not by policy');
   });
@@ -135,16 +140,33 @@ describe('DecisionCard — policy clause from the timeline fixture', () => {
     render(<DecisionCard c={CASE} rationale={RATIONALE} timeline={null} />);
     // No decision span ⇒ no clause block.
     expect(screen.queryByText('Policy clause evaluated')).toBeNull();
-    // But the card still renders the verdict/status derived from the case.
-    expect(screen.getByText('Deterministic decision')).toBeInTheDocument();
+    // But the record still renders the verdict derived from the case.
+    expect(screen.getByRole('region', { name: 'Deterministic decision' })).toBeInTheDocument();
     expect(screen.getAllByText('False positive').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('has no axe violations', async () => {
-    const { container } = render(
-      <DecisionCard c={CASE} rationale={RATIONALE} timeline={TIMELINE} />,
-    );
-    expect(await axe(container)).toHaveNoViolations();
+  it('is a flat list on the sheet background: no tinted card, accent bar, chips or cut values (Round 17 review)', () => {
+    const { container } = render(<DecisionCard c={CASE} rationale={RATIONALE} timeline={TIMELINE} />);
+    const root = screen.getByTestId('decision-card');
+    expect(root.className).not.toMatch(/\bbg-|border-2|rounded-xl/);
+    expect(container.querySelector('[class*="bg-low"],[class*="border-low"]')).toBeNull();
+    // No badges, and no value is truncated: each wraps.
+    expect(container.querySelector('.truncate')).toBeNull();
+    for (const dd of container.querySelectorAll('dd')) expect(dd).toHaveClass('break-words');
+    // The decision-off word is plain text, never the 3.98:1 `text-high` it was.
+    expect(container.querySelector('.text-high, .text-success, .text-medium')).toBeNull();
+    expect(root).toHaveTextContent('operator-configured auto-close policy');
+    expect(root).not.toHaveTextContent('operator- configured');
+  });
+
+  it('has no axe violations, in the light and the dark theme', async () => {
+    for (const theme of ['light', 'dark']) {
+      document.documentElement.setAttribute('data-theme', theme);
+      const { container, unmount } = render(<DecisionCard c={CASE} rationale={RATIONALE} timeline={TIMELINE} />);
+      expect(await axe(container)).toHaveNoViolations();
+      unmount();
+    }
+    document.documentElement.removeAttribute('data-theme');
   });
 });
 
@@ -186,10 +208,11 @@ describe('DecisionCard: the recorded decision, never a read-time re-run (D1)', (
 
   it("an analyst's close reads as the analyst's, with no objection window invented by a re-run", () => {
     render(<DecisionCard c={ANALYST_CLOSED} rationale={null} timeline={READ_TIME} />);
-    expect(screen.getByText(/Decided by Analyst/)).toBeInTheDocument();
-    expect(screen.queryByText(/Decided by Automated/)).toBeNull();
+    // A read-time re-run never supplies what the decision did, nor a reopen window.
+    expect(screen.queryByTestId('decision-at-time')).toBeNull();
+    expect(screen.queryByText(/Closed automatically/)).toBeNull();
     expect(screen.queryByText(/Auto-closed by AI/)).toBeNull();
-    expect(screen.queryByText(/Objection window open until/)).toBeNull();
+    expect(screen.queryByTestId('decision-objection')).toBeNull();
     // The re-run's rationale never stands in for the recorded one.
     expect(screen.queryByText(/Auto-closed as false positive/)).toBeNull();
     // The thresholds are labelled as today's policy, not as the recorded gate.

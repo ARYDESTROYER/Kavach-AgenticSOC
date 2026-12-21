@@ -176,12 +176,12 @@ describe('ThreadToolbar', () => {
     expect(wide).toHaveAttribute('aria-checked', 'true');
     const full = screen.getByRole('menuitemradio', { name: /^Full width/ });
     expect(full).toHaveAttribute('aria-checked', 'false');
-    // Described in words, never pixels.
-    expect(screen.getByRole('menuitemradio', { name: /^Comfortable/ })).toHaveAccessibleName(/Narrower, easier to read$/);
-    expect(wide).toHaveAccessibleName(/Wider, centred$/);
+    // Described in words about data, never pixels (Round 20 D3).
+    expect(screen.getByRole('menuitemradio', { name: /^Comfortable/ })).toHaveAccessibleName(/Charts and tables stay in the column$/);
+    expect(wide).toHaveAccessibleName(/Charts and tables wider, centred$/);
     expect(screen.getByRole('menu')).not.toHaveTextContent(/px/);
     // The default is named, so a viewer who chose another width can find their way back.
-    expect(full).toHaveAccessibleName(/^Full width ?, Fills the space \(default\)$/);
+    expect(full).toHaveAccessibleName(/^Full width ?, Charts and tables fill the space \(default\)$/);
     act(() => full.focus());
     await user.keyboard('{Enter}');
     expect(onChange).toHaveBeenCalledWith('full');
@@ -411,5 +411,25 @@ describe('ThreadToolbar', () => {
   it('has no detectable accessibility violations', async () => {
     const { container } = renderToolbar({ railInSheet: true });
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('the toolbar does not jump when a conversation first saves (review X9)', () => {
+  it('holds the ⋯ place while the first answer is coming, then the menu takes it', () => {
+    const { unmount } = renderToolbar({ summary: null, title: 'New chat', pendingThread: true });
+    expect(screen.getByTestId('thread-menu-slot')).toHaveClass('size-8', 'shrink-0');
+    expect(screen.queryByRole('button', { name: 'Conversation actions' })).toBeNull();
+    unmount();
+    renderToolbar({ pendingThread: false });
+    expect(screen.queryByTestId('thread-menu-slot')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Conversation actions' })).toHaveClass('size-8');
+  });
+
+  it('keeps the title in one box: a block button in a centred row', () => {
+    renderToolbar();
+    const text = screen.getByTestId('thread-title-text');
+    const button = text.closest('button') as HTMLElement;
+    expect(button).toHaveClass('block', 'max-w-full');
+    expect(button.closest('h2')?.parentElement).toHaveClass('items-center');
   });
 });

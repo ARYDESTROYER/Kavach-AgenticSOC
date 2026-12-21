@@ -69,6 +69,7 @@ MIGRATION_STAMP_KEYS: frozenset[tuple[str, ...]] = frozenset(
         ("rbac", "rbac_grants_version"),
         ("runbooks", "runbooks_config_version"),
         ("chat_agent", "chat_limits_version"),
+        ("investigator_logs", "mode_version"),
     }
 )
 

@@ -12,6 +12,7 @@
  */
 import * as React from 'react';
 
+import { tacticRank } from '@/lib/attack-tactics';
 import { fmtNumber } from '@/lib/format';
 import { MitreHeatmap, type MitreTacticColumn } from '@/soc/components/charts-soc';
 import type { MitreCoverageResponse } from '@/soc/pages/Metrics.posture.api';
@@ -31,34 +32,10 @@ import {
 } from './common';
 
 /**
- * The Enterprise ATT&CK tactics in kill-chain order (the matrix's own column order),
- * with "Defense Evasion" where older corpora still name it, before its split into
- * Stealth and Defense Impairment. A tactic not listed sorts after these, by name.
+ * The Enterprise ATT&CK tactics in kill-chain order live in `@/lib/attack-tactics` (Round 18:
+ * the case Summary's Attack chain reads them too); re-exported here for the widget's callers.
  */
-export const ATTACK_TACTIC_ORDER: readonly string[] = [
-  'Reconnaissance',
-  'Resource Development',
-  'Initial Access',
-  'Execution',
-  'Persistence',
-  'Privilege Escalation',
-  'Defense Evasion',
-  'Stealth',
-  'Defense Impairment',
-  'Credential Access',
-  'Discovery',
-  'Lateral Movement',
-  'Collection',
-  'Command and Control',
-  'Exfiltration',
-  'Impact',
-];
-
-const TACTIC_RANK = new Map(ATTACK_TACTIC_ORDER.map((t, i) => [t.toLowerCase(), i]));
-
-function tacticRank(tactic: string): number {
-  return TACTIC_RANK.get(tactic.trim().toLowerCase()) ?? ATTACK_TACTIC_ORDER.length;
-}
+export { ATTACK_TACTIC_ORDER } from '@/lib/attack-tactics';
 
 /**
  * Each tactic with at least one technique, in kill-chain order (stable across windows

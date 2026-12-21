@@ -47,7 +47,7 @@ import {
 import { ARIA_DISABLED_LOOK } from './ui';
 
 /** The longest note a person may leave when starting a runbook. */
-export const ATTACH_NOTE_MAX_CHARS = 500;
+export const ATTACH_NOTE_MAX_CHARS = 5_000;
 
 const GROUPS: ReadonlyArray<{ key: RunbookCandidate['group']; label: string }> = [
   { key: 'best', label: 'Best match' },

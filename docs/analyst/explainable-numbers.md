@@ -43,8 +43,17 @@ comparison figure works its calculation when the server sends its counts.
 [Dashboard figures](#dashboard-figures) below lists what each one prints.
 
 On the **Noise Reduction** flow, the Detailed view's **Reduced by** figure is
-`1 - cases that needed a human / alerts ingested`, and its explanation names both counts.
-It is not shown while the counters cover only part of the window.
+`1 - cases that needed a human / records ingested`, and its explanation names both counts.
+It is not shown while the counters cover only part of the window. The Simple view's **Alert
+reduction** says which records it counts: those of every feed except feeds declared as
+Events when event feeds sent records in the window, else every record.
+
+Events routing figures explain themselves too: the Case Manager's **Event activity** count
+(what it counts and that it is left out of Active and the SLA), "The case keeps its newest
+1,000 of 100,000 events." on a busy case, "No SLA: event activity", the routing signals in
+**Why is this waiting?**, the Budget card's events share sentence, the noise flow's Event
+activity lane and the Metrics **Event routing** panel (each names its counter, and that a
+re-evaluation is never counted twice).
 
 ## Read the hover line
 
@@ -145,8 +154,9 @@ Then:
 `risk = (sum of weight x factor) / (sum of the weights)`
 
 When every weight is 0, the sum is divided by 1 and the score is 0. Change the weights
-under **Settings → General → Detection → Risk weights** and the asset entries under
-**Settings → General → Detection → Asset criticality**.
+under **Settings → General → Correlation, risk, auto-close → Risk weights** and the
+asset entries under
+**Settings → General → Correlation, risk, auto-close → Asset criticality**.
 
 ### Worked example
 
@@ -238,7 +248,9 @@ The SLA phrase in the case header explains its clock: the priority and its targe
 the clock started, the first human response, the time elapsed and the state.
 
 - The response clock starts when the case was detected, or when it was created if no
-  detection time is recorded. It stops at the first human response: an
+  detection time is recorded; for a case that waited in
+  [Event activity](case-manager.md#event-activity), when it left it, and the panel says
+  so. It stops at the first human response: an
   acknowledgement, or a person moving the case to Investigating, Escalated, On hold,
   Resolved or Closed. A move made by the system, the AI agent or an analyst policy is
   not a response. If the case is closed before anyone responds, the response clock

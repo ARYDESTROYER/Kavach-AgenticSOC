@@ -42,11 +42,14 @@ import {
 import {
   KPI_HOVER_WASH_ALPHA,
   PANEL_HOVER_SEPARATION,
+  PANEL_ICON_AXES,
+  SUMMARY_FILL_AXES,
   PANEL_MUTED_SEPARATION,
   PANEL_MUTED_TEXT_AXES,
   PANEL_SEPARATION,
   PANEL_STEP_SEPARATION,
   PANEL_TEXT_AXES,
+  SHEET_TEXT_AXES,
   TEXT_WASH_AXES,
   checkContrast,
 } from '../../../../scripts/gate-contrast.mjs';
@@ -311,9 +314,19 @@ describe('the contrast gate measures the panel', () => {
     expect(of('panel-text')).toHaveLength((PANEL_TEXT_AXES.length * 2 + PANEL_MUTED_TEXT_AXES.length + 1) * 2);
     // Every semantic text step on its wash over the resting panel AND the hovered row.
     expect(of('panel-text-wash')).toHaveLength(TEXT_WASH_AXES.length * 2 * 2);
-    expect(of('panel-nontext')).toHaveLength(2 * 2);
-    expect(of('separation')).toHaveLength(7 * 2);
-    for (const r of [...of('panel-text'), ...of('panel-text-wash'), ...of('panel-nontext'), ...of('separation')]) {
+    // The structural line twice, (Round 17) each provenance icon tag on the panel and on
+    // its hovered row, and (Round 18) the case Summary's track outline and the fills its
+    // graphics use as their only cue, on the panel.
+    expect(of('panel-nontext')).toHaveLength((2 + PANEL_ICON_AXES.length * 2 + 1 + SUMMARY_FILL_AXES.length) * 2);
+    for (const theme of ['light', 'dark']) {
+      expect(pick(theme, 'panel-border-strong (Summary track outline) on panel')?.pass, theme).toBe(true);
+      for (const axis of SUMMARY_FILL_AXES) expect(pick(theme, `${axis} fill (Summary graphic) on panel`)?.pass, `${theme} ${axis}`).toBe(true);
+    }
+    expect(of('separation')).toHaveLength(8 * 2);
+    // Round 17 review: the case side sheets' flat text on the sheet surface.
+    expect(of('sheet-text')).toHaveLength(SHEET_TEXT_AXES.length * 2);
+    expect(SHEET_TEXT_AXES).toEqual(expect.arrayContaining(['--foreground', '--muted-foreground', '--warning-text']));
+    for (const r of [...of('panel-text'), ...of('panel-text-wash'), ...of('panel-nontext'), ...of('separation'), ...of('sheet-text')]) {
       expect(r.pass, `${r.theme} ${r.name} ${r.ratio}`).toBe(true);
     }
     for (const theme of ['light', 'dark']) {
@@ -343,6 +356,14 @@ describe('the contrast gate measures the panel', () => {
     expect(pick('light', 'panel vs canvas')?.ratio).toBe(1.09);
     expect(pick('dark', 'panel vs canvas')?.ratio).toBe(1.12);
     expect(pick('light', 'panel vs canvas')?.bar).toBe(PANEL_SEPARATION);
+    // Round 17: the case Summary's panels on the case pane (`--background`), and the
+    // provenance icon tags on them, worst on a hovered row (3:1, WCAG 1.4.11).
+    expect(pick('light', 'panel vs background (case pane)')?.ratio).toBe(1.12);
+    expect(pick('dark', 'panel vs background (case pane)')?.ratio).toBe(1.12);
+    expect(pick('light', 'panel-info-text icon on panel')?.ratio).toBe(5.93);
+    expect(pick('light', 'primary icon on panel-hover')?.ratio).toBe(4.6);
+    expect(pick('light', 'muted-foreground icon on panel-hover')?.ratio).toBe(4.7);
+    expect(pick('dark', 'panel-info-text icon on panel-hover')?.ratio).toBe(5.77);
     // Hover inside a panel stays as visible as on the canvas.
     expect(pick('light', 'panel-hover vs panel')?.ratio).toBe(1.14);
     expect(pick('dark', 'panel-hover vs panel')?.ratio).toBe(1.15);
@@ -816,8 +837,24 @@ describe('the Overview renders on grouped panels', () => {
       expect(link).toHaveClass('text-primary');
       expect(link.className).not.toMatch(/hover:text-primary\/\d/);
     }
-    // The ghost button's own hover would turn it to body text: it stays the link colour.
-    expect(detail).toHaveClass('hover:text-primary');
+  });
+
+  // Round 18 (UI/UX item 17): the panel header links were a ghost button with a tinted
+  // hover fill and a typed arrow ("Detail →") beside a plain text button ("View all"). Both
+  // are now one PanelLink: primary ink, underline on hover, no fill, an arrow icon kept out
+  // of the name, and a 24px target.
+  it('draws every panel header link in one grammar', async () => {
+    await mount();
+    const links = [screen.getByRole('button', { name: 'Detail' }), screen.getByRole('button', { name: 'View all' })];
+    for (const link of links) {
+      expect(link).toHaveAttribute('data-panel-link');
+      expect(link).toHaveClass('text-primary', 'hover:underline', 'min-h-6', 'font-medium', 'text-sm');
+      expect(link.className).not.toMatch(/(^|\s)hover:bg-/);
+      const arrow = link.querySelector('svg');
+      expect(arrow).not.toBeNull();
+      expect(arrow).toHaveAttribute('aria-hidden', 'true');
+      expect(link.textContent).not.toContain('→');
+    }
   });
 
   it('keeps a forced-colours backplate under the KPI label: the fluid numerals get an inset', () => {

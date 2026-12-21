@@ -18,6 +18,7 @@ import { focusRing } from '@/lib/ui-recipes';
 import type { ChatClarify } from '@/lib/types';
 import { Button } from '@/ui/button';
 import { REVEAL_SCROLL_MARGIN, revealAndFocus } from './reveal';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export const CLARIFY_CUSTOM_LABEL = 'Something else…';
 export const NEEDS_INPUT_LABEL = 'Needs input';
@@ -74,7 +75,7 @@ export function ClarifyCard({ clarify, active, disabled = false, onPick, classNa
       role="group"
       aria-labelledby={`${id}-q`}
       aria-describedby={`${id}-state`}
-      className={cn('space-y-2 rounded-md border border-l-2 border-border border-l-warning bg-surface/50 px-3 py-2.5', className)}
+      className={cn('surface-panel space-y-2.5 rounded-xl px-4 py-3', className)}
       data-testid="clarify-card"
     >
       <p id={`${id}-state`} className="inline-flex items-center gap-1.5 text-2xs font-medium text-warning-text">
@@ -138,7 +139,8 @@ export function ClarifyCard({ clarify, active, disabled = false, onPick, classNa
             }}
             placeholder="Type your answer"
             className={cn(
-              'h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-sm text-foreground placeholder:text-muted-foreground',
+              'h-7 min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 text-foreground placeholder:text-muted-foreground',
+              CHAT_FIELD_TEXT,
               focusRing,
             )}
           />

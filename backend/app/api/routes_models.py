@@ -1000,18 +1000,29 @@ async def put_budget(
     SPEC §3.6): a ``settings.updated`` row naming every changed field is appended first,
     and a failed append answers ``503 audit_unavailable`` with nothing saved. The budget
     is real tenant state, so the row always goes to the real audit log (SPEC §3.5)."""
+    # Round 19 (EVR, 4.2): a body without ``events_share`` keeps the stored share (an older Console
+    # never resets it); an out-of-range one is FastAPI's 422 (``BudgetConfig`` bounds it).
+    share_sent = "events_share" in body.model_fields_set
+    share = body.events_share if share_sent else state.prefs.budget.events_share
+
+    def _transform(current):
+        kept = body if share_sent else body.model_copy(
+            update={"events_share": current.budget.events_share})
+        return current.model_copy(update={"budget": kept})
+
     await audited_settings_write(
         state,
-        transform=lambda current: current.model_copy(update={"budget": body}),
+        transform=_transform,
         actor=current_username(request) or "", context=audit_context(request),
         summary=(
             f"budget_update: budget enabled={body.enabled} daily=${body.daily_usd} "
-            f"monthly=${body.monthly_usd} on_exceed={body.on_exceed}"
+            f"monthly=${body.monthly_usd} on_exceed={body.on_exceed} events_share={share}"
         )[:500],
         action_type=ActionType.USER_MGMT, surface="models",
         target=AuditTarget(type="setting", id="budget", label="AI budget"),
     )
-    return {"ok": True, "budget": body.model_dump(mode="json")}
+    saved = state.prefs.budget
+    return {"ok": True, "budget": saved.model_dump(mode="json")}
 
 
 #: The spend figures of ``GET /api/budget/status`` that ``cost:view`` governs, per window.
@@ -1034,6 +1045,11 @@ async def budget_status(
     # the usage breakdown, the Executive board, chat's spent_today and remaining).
     gate = _budget_gate(state)
     status = await gate.status()
+    # Round 19 (EVR, 4.12): when the events share stopped event investigations today (the newest
+    # ``routing.events_share_reached`` row of the UTC day; one bounded audit read, cached 60 s).
+    share_block = status.get("events_share")
+    if isinstance(share_block, dict):
+        share_block["reached_at"] = await _events_share_reached_at(state) if share_block.get("reached") else None
     if not await has_permission(request, "cost", "view"):
         for window in ("daily", "monthly"):
             figures = status.get(window)
@@ -1043,7 +1059,64 @@ async def budget_status(
                         figures[key] = None
         if "excluded_today" in status:
             status["excluded_today"] = None
+        if isinstance(share_block, dict):
+            for key in ("limit_usd", "monthly_limit_usd", "spent_usd"):
+                if key in share_block:
+                    share_block[key] = None
     return status
+
+
+#: Round 19 (EVR, 4.12): the cached newest ``routing.events_share_reached`` time per UTC day.
+_SHARE_REACHED_CACHE: dict[str, Any] = {"day": None, "at": None, "read": 0.0}
+_SHARE_REACHED_TTL = 60.0
+
+
+async def _events_share_reached_at(state: AppState) -> str | None:
+    """When the events share was last reached today (ISO), or None.
+
+    The routing context's in-memory time comes first: it names the newest reach of the day, also after
+    the share was released and reached again. Without one (a restart), the newest
+    ``routing.events_share_reached`` audit row of the UTC day, looked up by its action (one row, never
+    a window of decision rows other runs can push it out of), cached 60 seconds; a failed read reads
+    None."""
+    import time as _time
+    from datetime import datetime, timezone
+
+    from ..audit.query import Eq, TsRange, all_of
+    from ..utils import now_utc
+
+    ctx = getattr(getattr(state, "real_pipeline", None), "routing_signals", None)
+    reached_today = getattr(ctx, "reached_at_today", None)
+    if callable(reached_today):
+        try:
+            at_now = reached_today()
+        except Exception:  # noqa: BLE001 - advisory
+            at_now = None
+        if at_now:
+            return at_now
+    day = now_utc().strftime("%Y-%m-%d")
+    cached = _SHARE_REACHED_CACHE
+    if cached["day"] == day and _time.monotonic() - float(cached["read"] or 0.0) < _SHARE_REACHED_TTL:
+        return cached["at"]
+    at: str | None = None
+    try:
+        audit = getattr(state, "_real_audit", None) or getattr(state, "audit", None)
+        if audit is not None:
+            start = datetime.strptime(day, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            page = await audit.search_page(
+                all_of(Eq("action", "routing.events_share_reached"), TsRange(gte=start)),
+                order="desc", limit=1, count=False,
+            )
+            for hit in page.hits:
+                doc = hit.doc if isinstance(hit.doc, dict) else {}
+                ts = doc.get("ts")
+                ts = ts.isoformat() if hasattr(ts, "isoformat") else (str(ts) if ts else None)
+                if ts and ts[:10] == day and (at is None or ts > at):
+                    at = ts
+    except Exception:  # noqa: BLE001 - the time is advisory
+        at = None
+    cached.update({"day": day, "at": at, "read": _time.monotonic()})
+    return at
 
 
 # --------------------------------------------------------------------------- #

@@ -17,6 +17,7 @@ flag that has been squashed into a boolean.
 
 from __future__ import annotations
 
+import functools
 import inspect
 from contextlib import asynccontextmanager
 from typing import Any
@@ -60,6 +61,7 @@ def _case(
     created_at: str = "2026-02-01T00:00:00Z",
     updated_at: str | None = None,
     risk_score: float = 1.0,
+    member_count: int = 0,
 ) -> Case:
     return Case(
         case_id=case_id,
@@ -70,6 +72,7 @@ def _case(
         verdict=Verdict.FALSE_POSITIVE,
         confidence=0.5,
         risk_score=risk_score,
+        member_count=member_count,
         status=status,
         created_at=created_at,
         updated_at=updated_at or created_at,
@@ -116,10 +119,15 @@ def api_client(secrets: Secrets, mock_provider: MockProvider):
         real_list = state.cases.list
         real_window = state.cases.list_window
 
+        # The recorders present the wrapped store's own signature (``functools.wraps``), as the
+        # route reads it to decide what the store can push down (Round 19: the
+        # ``member_count`` sort and the ``activity`` filter).
+        @functools.wraps(real_list)
         async def _list(**kwargs: Any):
             calls.list.append(dict(kwargs))
             return await real_list(**kwargs)
 
+        @functools.wraps(real_window)
         async def _window(**kwargs: Any):
             calls.list_window.append(dict(kwargs))
             return await real_window(**kwargs)
@@ -520,6 +528,8 @@ async def test_b12_every_allowlisted_field_is_sortable_on_both_bundled_backends(
             created_at=f"2026-02-{i + 1:02d}T00:00:00Z",
             updated_at=f"2026-03-{i + 1:02d}T00:00:00Z",
             risk_score=float(i) * 3.5,
+            # Round 19: ``member_count`` is allowlisted, so the corpus gives it an order too.
+            member_count=i + 1,
         )
         for i in range(5)
     ]

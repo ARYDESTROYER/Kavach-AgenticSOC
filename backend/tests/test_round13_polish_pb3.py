@@ -180,14 +180,14 @@ def test_named_cases_reads_case_tokens_out_of_markdown() -> None:
 # --------------------------------------------------------------------------- #
 # 3. "Oldest assigned" is the assignment time, or the reason says "opened".
 # --------------------------------------------------------------------------- #
-
-
-
 def _assigned(case: Any, at: datetime, who: str = "alice", event: str = "assigned") -> Any:
     case.history.append({"ts": at.isoformat(), "event": event, "assignee": who, "analyst": "lead"})
     return case
 
 
+# The three tests below read what the "my cases" card SAYS. The suite raises the starter
+# build's wall-clock bounds (conftest ``_steady_starter_budgets``): once a loop pause late
+# in a full run skipped the family and left ``card`` None.
 async def test_my_cases_reason_without_an_assignment_record_says_opened(app_state, as_alice) -> None:
     """The re-shoot's defect: "Oldest assigned 8 min ago" seconds after the assignment
     (the case's age). With no assignment record the reason names what it measures."""

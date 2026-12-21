@@ -29,6 +29,7 @@ import {
   type HistoryRailProps,
 } from '../HistoryRail';
 import { pendingThreadRow } from '../../useChatConversations';
+import { formatUtc } from '../../blocks/format';
 
 expect.extend(toHaveNoViolations);
 
@@ -323,6 +324,19 @@ describe('HistoryRail', () => {
     });
   });
 
+  it('tells hits of one title apart by their time (review X11)', () => {
+    const hits: ChatConversationSearchHit[] = [
+      { ...ROWS[0], id: 'b1', title: 'Shift brief', match: { message_id: null, snippet: 'Shift brief' } },
+      { ...ROWS[2], id: 'b2', title: 'Shift brief', match: { message_id: null, snippet: 'Shift brief' } },
+    ];
+    renderRail({ search: { query: 'shift', setQuery: vi.fn(), results: hits, searching: false, error: null, openHit: vi.fn() } });
+    const times = screen.getAllByTestId('hit-time');
+    expect(times.map((t) => t.textContent)).toEqual([shortAge(ROWS[0].updated_at), shortAge(ROWS[2].updated_at)]);
+    expect(times[0]).toHaveClass('text-2xs', 'tabular-nums');
+    const names = screen.getAllByRole('button', { name: /^Shift brief/ }).map((b) => b.getAttribute('aria-label'));
+    expect(new Set(names).size).toBe(2);
+  });
+
   it('searches server-side and opens a hit with its snippet', () => {
     const hit: ChatConversationSearchHit = { ...ROWS[1], match: { message_id: 'm-7', snippet: 'brute force from 10.0.0.5' } };
     const setQuery = vi.fn();
@@ -363,8 +377,9 @@ describe('HistoryRail', () => {
     expect(within(snippet).getByText('SQL injection')).toHaveAttribute('data-match');
     // Shown twice is the price of every snippet showing; spoken twice it is noise: the
     // hit's name says it once.
-    expect(screen.queryByRole('button', { name: `${title}: ${title}` })).toBeNull();
-    expect(screen.getByRole('button', { name: title })).toBeInTheDocument();
+    const when = ` (${formatUtc(ROWS[1].updated_at)})`;
+    expect(screen.queryByRole('button', { name: `${title}: ${title}${when}` })).toBeNull();
+    expect(screen.getByRole('button', { name: `${title}${when}` })).toBeInTheDocument();
     // The helper stays for callers that want to avoid a repeat.
     expect(distinctSnippet('Posture check', 'Posture check')).toBe('');
     expect(distinctSnippet('Posture check', '…failed logins from 10.0.0.5…')).toBe('…failed logins from 10.0.0.5…');
@@ -403,7 +418,7 @@ describe('HistoryRail', () => {
     expect(shown).toHaveTextContent(plain);
     expect(shown.textContent).not.toContain('**');
     expect(within(shown).getByText('65 cases')).toHaveAttribute('data-match');
-    const button = screen.getByRole('button', { name: `Case volume: ${plain}` });
+    const button = screen.getByRole('button', { name: `Case volume: ${plain} (${formatUtc(ROWS[1].updated_at)})` });
     expect(button.getAttribute('aria-label')).not.toMatch(/\*\*|\]\(|`/);
   });
 

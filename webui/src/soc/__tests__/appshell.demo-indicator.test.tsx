@@ -246,3 +246,49 @@ describe('AppShell demo indicator (R12)', () => {
     expect(pill).toHaveAccessibleName(/^Platform health: /);
   });
 });
+
+/**
+ * Round 19 INT (SRC 13): the header keeps its geometry while the first demo read is
+ * pending. The last answer this browser saw is a layout hint: with it "on", the bar holds
+ * the Demo chip's place (an invisible, aria-hidden copy) and draws no health pill, as the
+ * answer will; with it "off" (or absent) the bar draws the pill and reserves nothing. The
+ * answer replaces the hint and is remembered for the next load. Nothing that gates an
+ * action reads the hint.
+ */
+describe('AppShell header geometry while the demo read is pending (Round 19 INT)', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    setMobileViewport(false);
+    permissionState.canManage = true;
+  });
+
+  it('reserves the chip and draws no health pill when the last answer was on', async () => {
+    window.localStorage.setItem('soc.demo.active-hint', '1');
+    let answer: (value: typeof ACTIVE) => void = () => undefined;
+    demoStatusMock.mockReset().mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    renderShell();
+    await screen.findByTestId('release-badge');
+    await waitFor(() => expect(demoStatusMock).toHaveBeenCalled());
+    const reserve = screen.getByTestId('demo-indicator-reserve');
+    expect(reserve).toHaveAttribute('aria-hidden');
+    expect(reserve).toHaveClass('invisible');
+    expect(screen.queryByTestId('demo-indicator')).toBeNull();
+    expect(screen.queryByTestId('top-bar-health')).toBeNull();
+
+    answer(ACTIVE);
+    expect(await screen.findByTestId('demo-indicator')).toBeInTheDocument();
+    expect(screen.queryByTestId('demo-indicator-reserve')).toBeNull();
+    expect(screen.queryByTestId('top-bar-health')).toBeNull();
+    expect(window.localStorage.getItem('soc.demo.active-hint')).toBe('1');
+  });
+
+  it('reserves nothing without the hint, and remembers an off answer', async () => {
+    demoStatusMock.mockReset().mockResolvedValue(OFF);
+    renderShell();
+    await screen.findByTestId('release-badge');
+    expect(screen.queryByTestId('demo-indicator-reserve')).toBeNull();
+    expect(screen.getByTestId('top-bar-health')).toBeInTheDocument();
+    await waitFor(() => expect(window.localStorage.getItem('soc.demo.active-hint')).toBe('0'));
+    expect(screen.getByTestId('top-bar-health')).toBeInTheDocument();
+  });
+});

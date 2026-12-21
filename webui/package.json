@@ -1,7 +1,7 @@
 {
   "name": "tlsoc-console",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "Agentic SOC, the standalone operator interface for agentic security operations.",
   "license": "Apache-2.0",

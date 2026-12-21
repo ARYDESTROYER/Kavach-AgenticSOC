@@ -84,7 +84,8 @@ beforeEach(() => {
   // jsdom has no layout: the stack's measured width and the lane's height are scripted.
   const original = HTMLElement.prototype.getBoundingClientRect;
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.dataset.testid === 'chat-start') return DOMRect.fromRect({ width: stackWidth, height: 300 });
+    // Round 20: the stack's width is its BODY's (useStartStack measures the body view).
+    if (this.dataset.testid === 'chat-start' || this.dataset.testid === 'chat-start-body') return DOMRect.fromRect({ width: stackWidth, height: 300 });
     return original.call(this);
   });
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockImplementation(function (this: HTMLElement) {
@@ -97,6 +98,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+  delete (document.documentElement as unknown as { clientWidth?: number }).clientWidth;
   vi.unstubAllGlobals();
   resetPromptbookForTests();
 });
@@ -121,12 +123,16 @@ type Box = { x: number; y: number; width: number; height: number };
  */
 function scriptLayout({ lane, main, viewportWidth, phone = false }: { lane?: Box; main?: Box; viewportWidth: number; phone?: boolean }) {
   vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
-    if (this.dataset.testid === 'chat-start') return DOMRect.fromRect({ width: stackWidth, height: 300 });
+    // Round 20: the stack's width is its BODY's (useStartStack measures the body view).
+    if (this.dataset.testid === 'chat-start' || this.dataset.testid === 'chat-start-body') return DOMRect.fromRect({ width: stackWidth, height: 300 });
     if (lane && this.dataset.chatScrollLane) return DOMRect.fromRect(lane);
     if (main && this.id === 'socMain') return DOMRect.fromRect(main);
     return DOMRect.fromRect();
   });
-  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(viewportWidth);
+  // An own getter, removed after each test: a spied instance accessor that floating-ui's
+  // tooltip positioning reads after a test ends would recurse once restored (Round 20:
+  // a fixed tile carries a tooltip with its whole question).
+  Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, get: () => viewportWidth });
   vi.spyOn(window, 'matchMedia').mockImplementation(
     (query: string) =>
       ({
@@ -165,12 +171,12 @@ const mainCards = () =>
     .filter((b) => b.hasAttribute('data-starter'));
 
 describe('StartScreen', () => {
-  it('greets, shows the capability line, four cards in four columns and the pills', async () => {
+  it('greets, shows the capability line, four cards in two columns (no four-column row, Round 20 3.3) and the pills', async () => {
     const { container } = renderStart();
     const section = screen.getByRole('region', { name: greetingLine(null) });
     expect(within(section).getByRole('heading', { level: 3 })).toHaveTextContent(/^Good (morning|afternoon|evening)$/);
     expect(screen.getByText(CAPABILITY_LINE)).toBeInTheDocument();
-    expect(section).toHaveAttribute('data-columns', '4');
+    expect(section).toHaveAttribute('data-columns', '2');
     expect(mainCards()).toHaveLength(4);
     // The question is the card's name; the reason line is its description.
     expect(mainCards()[0]).toHaveAccessibleName(NEEDS_HUMAN.prompt);
@@ -179,12 +185,16 @@ describe('StartScreen', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('follows the measured lane width: 3 cards in one column below 560 px, 4 in two columns to 1,039 px', () => {
+  it('follows the measured lane width: 3 cards in one column below 560 px, 4 in two columns from 560 px (Round 20 D22, 3.3)', () => {
     expect(startGrid(0)).toEqual({ columns: 1, count: 3 });
     expect(startGrid(559)).toEqual({ columns: 1, count: 3 });
     expect(startGrid(560)).toEqual({ columns: 2, count: 4 });
     expect(startGrid(1039)).toEqual({ columns: 2, count: 4 });
-    expect(startGrid(1040)).toEqual({ columns: 4, count: 4 });
+    // The four-column row is gone: the column is 48rem, four cards read as two by two.
+    expect(startGrid(1040)).toEqual({ columns: 2, count: 4 });
+    expect(startGrid(2000)).toEqual({ columns: 2, count: 4 });
+    // The hero is always two by two (D7).
+    expect(startGrid(300, true)).toEqual({ columns: 2, count: 4 });
 
     stackWidth = 358;
     const narrow = renderStart();
@@ -222,7 +232,7 @@ describe('StartScreen', () => {
     }
   });
 
-  it('keeps the last card 12 px above the first pill at every width, the narrow row\'s ring room included', () => {
+  it('keeps the last card 16 px above the first pill in the docked start at every width, the narrow row\'s ring room included (Round 20 6.4)', () => {
     // Closing re-shoot: StartScreen's `mt-3` was merged onto the narrow row and replaced
     // the top half of its `-my-1`, so the row's 4 px of ring padding was no longer pulled
     // back: 16 px from the last card to a pill on a phone, 12 at desktop. The caller's
@@ -243,7 +253,8 @@ describe('StartScreen', () => {
     const marginBottom = (el: Element) => side(el, ['mb', 'my', 'm']);
     const paddingTop = (el: Element) => side(el, ['pt', 'py', 'p']);
     const cardToPill = () => {
-      const stack = screen.getByTestId('chat-start');
+      // Round 20: the pills sit in the stack's body view, after the card grid.
+      const stack = screen.getByTestId('chat-start-body');
       const row = screen.getByTestId('category-pills');
       // The row and every box between it and the stack, outermost first; their top
       // margins adjoin (none of the outer boxes has top padding or a border).
@@ -264,20 +275,21 @@ describe('StartScreen', () => {
     // The ring room is intact: its padding and both pulled-back margins.
     expect(row.className.split(' ')).toEqual(expect.arrayContaining(['-mx-1', '-my-1', 'py-1']));
     expect(row.className).not.toMatch(/(^|\s)mt-/);
-    expect(cardToPill()).toBe(12);
+    expect(cardToPill()).toBe(16);
     narrow.unmount();
 
-    stackWidth = 1200; // four columns: the row wraps, no ring room needed
+    stackWidth = 1200; // two columns: the row wraps, no ring room needed
     renderStart();
     expect(screen.getByTestId('category-pills').className).toContain('flex-wrap');
-    expect(cardToPill()).toBe(12);
+    expect(cardToPill()).toBe(16);
   });
 
-  it('never truncates or clamps a question, a reason or a pill', () => {
+  it('never truncates or clamps a question, a reason or a pill in one column (a phone, Round 20 6.4)', () => {
     const long: ChatStarter = {
       ...NEEDS_HUMAN,
       prompt: 'Why did detection rule web-sqli-uri-generic-2024 create 1,284 of the 2,019 cases in the last 24 hours?',
     };
+    stackWidth = 358;
     renderStart({ starters: controller(makeInfo({ starters: [long, ...HOME_STARTERS.slice(1)] })) });
     const section = screen.getByTestId('chat-start');
     for (const el of Array.from(section.querySelectorAll('*'))) {
@@ -286,6 +298,22 @@ describe('StartScreen', () => {
     // The whole question is on screen; its long rule id may break between characters
     // (`break-all`, with its ends kept together), so the text spans an inner element.
     expect(screen.getByText((_, el) => !!el?.id.endsWith('-q') && el.textContent === long.prompt)).toBeInTheDocument();
+  });
+
+  it('clamps the question to two lines from two columns, visually only: the whole question names the tile (Round 20 D37, 6.4)', () => {
+    const long: ChatStarter = {
+      ...NEEDS_HUMAN,
+      prompt: 'Why did detection rule web-sqli-uri-generic-2024 create 1,284 of the 2,019 cases in the last 24 hours?',
+    };
+    stackWidth = 800;
+    renderStart({ starters: controller(makeInfo({ starters: [long, ...HOME_STARTERS.slice(1)] })) });
+    const question = screen.getByText((_, el) => !!el?.id.endsWith('-q') && el.textContent === long.prompt);
+    expect(question).toHaveClass('line-clamp-2');
+    expect(mainCards()[0]).toHaveAccessibleName(long.prompt);
+    // The pills are never cut.
+    for (const pill of Array.from(screen.getByTestId('category-pills').querySelectorAll('*'))) {
+      expect(pill.getAttribute('class') ?? '').not.toMatch(/\btruncate\b|line-clamp|text-ellipsis|text-clip/);
+    }
   });
 
   it('hands a chosen card to the host exactly as served', async () => {
@@ -535,32 +563,36 @@ describe('StartScreen', () => {
     expect(visibleCatchUp(makeInfo(), new Set([NEW_CASES.key as string]))).toBeNull();
   });
 
-  it('shares the tallest card\'s height across rows only from two columns', () => {
-    expect(startGridClass(1)).not.toContain('auto-rows-fr');
-    expect(startGridClass(2)).toContain('auto-rows-fr');
-    expect(startGridClass(4)).toContain('auto-rows-fr');
-    const rows = (width: number) => {
+  it('gives every tile one fixed height (104 px) from two columns, and one column its own heights (Round 20 D7, 6.4)', () => {
+    expect(startGridClass(1)).toContain('grid-cols-1');
+    expect(startGridClass(2)).toContain('grid-cols-2');
+    const tiles = (width: number) => {
       stackWidth = width;
       const view = renderStart();
-      const className = screen.getByRole('list', { name: 'Suggested questions' }).className;
+      const out = mainCards().map((b) => ({ tile: b.dataset.tile, fixed: b.classList.contains('h-[6.5rem]') }));
       view.unmount();
-      return className;
+      return out;
     };
     // One column: each card keeps its own height (no empty fill on a phone).
-    expect(rows(0)).not.toContain('auto-rows-fr');
-    expect(rows(400)).not.toContain('auto-rows-fr');
-    expect(rows(600)).toContain('auto-rows-fr');
-    expect(rows(1100)).toContain('auto-rows-fr');
+    expect(tiles(0).every((t) => t.tile === 'natural' && !t.fixed)).toBe(true);
+    expect(tiles(400).every((t) => t.tile === 'natural' && !t.fixed)).toBe(true);
+    expect(tiles(600).every((t) => t.tile === 'fixed' && t.fixed)).toBe(true);
+    expect(tiles(1100).every((t) => t.tile === 'fixed' && t.fixed)).toBe(true);
     stackWidth = 400;
     fakeTimeouts();
     const loading = renderStart({ starters: controller(null, { loading: true }) });
     passSkeletonWait();
-    expect(screen.getByTestId('starter-skeletons').className).not.toContain('auto-rows-fr');
+    for (const card of Array.from(screen.getByTestId('starter-skeletons').children)) expect(card).not.toHaveClass('h-[6.5rem]');
     loading.unmount();
+    // From two columns the skeletons share the tiles' fixed height: the grid's box is
+    // reserved exactly from the first frame (D8 (c)).
     stackWidth = 1100;
     renderStart({ starters: controller(null, { loading: true }) });
+    expect(screen.getByTestId('starter-grid-reserve')).toHaveClass('invisible');
     passSkeletonWait();
-    expect(screen.getByTestId('starter-skeletons').className).toContain('auto-rows-fr');
+    const skeletons = screen.getByTestId('starter-skeletons');
+    expect(skeletons).toHaveAttribute('data-skeleton-height', 'fixed');
+    for (const card of Array.from(skeletons.children)) expect(card).toHaveClass('h-[6.5rem]');
   });
 
   it('declares Delete, Backspace and the undo keys on a hideable card, and no keys on a paused one', () => {
@@ -640,7 +672,8 @@ describe('StartScreen', () => {
     stackWidth = 400; // one column, three cards
     const cardHeight = (id: string | undefined) => (id === 'continue' ? 80 : 104);
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-      if (this.dataset.testid === 'chat-start') return DOMRect.fromRect({ width: stackWidth, height: 300 });
+      // Round 20: the stack's width is its BODY's (useStartStack measures the body view).
+    if (this.dataset.testid === 'chat-start' || this.dataset.testid === 'chat-start-body') return DOMRect.fromRect({ width: stackWidth, height: 300 });
       if (this.tagName === 'UL' && this.getAttribute('aria-label') === 'Suggested questions') {
         const heights = Array.from(this.querySelectorAll<HTMLElement>('[data-starter]')).map((b) => cardHeight(b.dataset.starter));
         return DOMRect.fromRect({ width: stackWidth, height: heights.reduce((sum, h) => sum + h, 0) + 8 * (heights.length - 1) });
@@ -655,6 +688,8 @@ describe('StartScreen', () => {
     // so the cards stay 16 px under the catch-up line (PW4-5) and 12 px above the pills
     // (closing pass), and the greeting holds still (third re-shoot review).
     const stack = () => screen.getByTestId('chat-start');
+    // Round 20: the spare is the last box of the stack's body view.
+    const body = () => screen.getByTestId('chat-start-body');
     const floor = () => screen.getByTestId('starter-grid-floor');
     const spacer = () => screen.queryByTestId('starter-spare');
     expect(stack().style.paddingTop).toBe('');
@@ -667,7 +702,7 @@ describe('StartScreen', () => {
     await user.keyboard('{Delete}');
     expect(mainCards().map((b) => b.dataset.starter)).toEqual(['needs_human', 'continue', 'silent_source']);
     expect(spacer()?.style.height).toBe('24px');
-    expect(stack().lastElementChild).toBe(spacer());
+    expect(body().lastElementChild).toBe(spacer());
     expect(stack().style.paddingTop).toBe('');
     expect(floor().style.minHeight).toBe('');
     expect(grid().style.minHeight).toBe('');
@@ -816,9 +851,11 @@ describe('StartScreen', () => {
     // Two lines at least; more where the card is narrow (the tour's grids: 1440 two
     // columns, 1920 four columns, 390 one column).
     expect(skeletonQuestionLines(0, 1)).toBe(2);
+    // From two columns every tile is one fixed height (Round 20 6.4): two lines.
     expect(skeletonQuestionLines(869.2, 2)).toBe(2);
-    expect(skeletonQuestionLines(1325.2, 4)).toBe(3);
-    expect(skeletonQuestionLines(338, 1)).toBe(3);
+    expect(skeletonQuestionLines(560, 2, 3)).toBe(2);
+    // Round 20: the tile's question spans the tile less its 16 px padding each side (the
+    // family icon moved to the eyebrow above it).
     // One column at common phone widths (Round 13 polish): the first card holds a long
     // question, the others a typical one (two lines down to 360). Measured live on Demo,
     // a 78-character question (545 px on one line) takes three lines at 390 (a 338 px
@@ -826,38 +863,30 @@ describe('StartScreen', () => {
     // three) keeps its height; a load of shorter cards keeps the skeleton's height too
     // (the hand-over test below).
     const column = (width: number) => [0, 1, 2].map((slot) => skeletonQuestionLines(width, 1, slot));
-    expect(column(338)).toEqual([3, 2, 2]);
-    expect(column(362)).toEqual([2, 2, 2]);
-    expect(column(323)).toEqual([3, 2, 2]);
-    expect(column(308)).toEqual([3, 2, 2]);
-    expect(column(268)).toEqual([3, 3, 3]);
-    // Rows take their tallest card: the slot does not change a row's estimate.
-    expect(skeletonQuestionLines(560, 2, 3)).toBe(skeletonQuestionLines(560, 2, 0));
-    expect(skeletonQuestionLines(560, 2)).toBe(3);
-    expect(skeletonQuestionLines(1040, 4)).toBe(3);
-    expect(skeletonQuestionLines(60, 1)).toBe(2);
-    stackWidth = 1325;
+    expect(column(338)).toEqual([2, 2, 2]);
+    expect(column(268)).toEqual([3, 2, 2]);
+    expect(column(200)).toEqual([4, 3, 3]);
+    expect(skeletonQuestionLines(20, 1)).toBe(2);
+    stackWidth = 268;
     fakeTimeouts();
     renderStart({ starters: controller(null, { loading: true }) });
     passSkeletonWait();
     const grid = screen.getByTestId('starter-skeletons');
     expect(grid).toHaveAttribute('data-skeleton-height', 'estimated');
     for (const card of Array.from(grid.children) as HTMLElement[]) {
-      // Three question line boxes at text-base and the reason line at text-xs, inside the
-      // card's own padding: the skeleton is as tall as a loaded card of that shape.
+      // The eyebrow at text-xs, the question's line boxes at text-base and the reason line
+      // at text-xs, inside the card's own padding: as tall as a loaded card of that shape.
       expect(card.className).toContain('py-3');
       const lines = Array.from(card.children) as HTMLElement[];
-      expect(lines.map((line) => line.className)).toEqual([
-        'block h-[1lh] text-base',
-        'block h-[1lh] text-base',
-        'block h-[1lh] text-base',
-        'mt-1 block h-[1lh] text-xs',
-      ]);
+      expect(lines[0].className).toBe('block h-[1lh] text-xs');
+      expect(lines[1].className).toContain('mt-1');
+      expect(lines.slice(1, -1).every((line) => line.className.includes('block h-[1lh] text-base'))).toBe(true);
+      expect(lines[lines.length - 1].className).toBe('mt-1 block h-[1lh] text-xs');
       expect(card.style.height).toBe('');
     }
   });
 
-  it('hands a skeleton\'s height to a spacer under the pills, so the greeting holds still, the cards keep their own height, 16 px under the catch-up line and 12 px above the pills', () => {
+  it('hands a skeleton\'s height to a spacer under the pills, so the greeting holds still, the cards keep their own height, 20 px under the catch-up line and 16 px above the pills (Round 20 6.4)', () => {
     // Round 13 polish (re-shoot PW2-5): the skeleton is sized before the questions are
     // known; when the cards land shorter, the grid's box keeps the skeleton's height and
     // the bottom-anchored stack holds still. Cards taller than it grow the grid as before.
@@ -873,7 +902,8 @@ describe('StartScreen', () => {
     stackWidth = 338; // one column, three cards
     let cardsTotal = 268;
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
-      if (this.dataset.testid === 'chat-start') return DOMRect.fromRect({ width: stackWidth, height: 300 });
+      // Round 20: the stack's width is its BODY's (useStartStack measures the body view).
+    if (this.dataset.testid === 'chat-start' || this.dataset.testid === 'chat-start-body') return DOMRect.fromRect({ width: stackWidth, height: 300 });
       if (this.dataset.testid === 'starter-skeletons') return DOMRect.fromRect({ width: stackWidth, height: 288 });
       if (this.tagName === 'UL' && this.getAttribute('aria-label') === 'Suggested questions') {
         return DOMRect.fromRect({ width: stackWidth, height: cardsTotal });
@@ -896,6 +926,7 @@ describe('StartScreen', () => {
     const grid = () => screen.getByRole('list', { name: 'Suggested questions' });
     const floor = () => screen.getByTestId('starter-grid-floor');
     const stack = () => screen.getByTestId('chat-start');
+    const body = () => screen.getByTestId('chat-start-body');
     // 288 px of skeleton, 268 px of cards: the 20 px go under the pills, the stack's end.
     const spacer = () => screen.queryByTestId('starter-spare');
     expect(spacer()?.style.height).toBe('20px');
@@ -906,11 +937,11 @@ describe('StartScreen', () => {
     expect(pill).not.toBeNull();
     expect(floor().compareDocumentPosition(pill!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pill!.compareDocumentPosition(spacer()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(stack().lastElementChild).toBe(spacer());
+    expect(body().lastElementChild).toBe(spacer());
     expect(floor().style.minHeight).toBe('');
     expect(floor()).toHaveClass(...START_GRID_FLOOR_CLASS.split(' '));
-    // The box only sets the 16 px gap under the catch-up line: no flex, no spare inside it.
-    expect(floor().className.split(' ')).toEqual(['mt-4']);
+    // The box only sets the 20 px gap under the catch-up line: no flex, no spare inside it.
+    expect(floor().className.split(' ')).toEqual(['mt-5']);
     expect(grid().style.minHeight).toBe('');
     expect(grid().parentElement).toBe(floor());
     view.unmount();
@@ -961,7 +992,8 @@ describe('StartScreen', () => {
     stackWidth = 400;
     // The loaded cards are measured into the starters' module cache.
     vi.mocked(HTMLElement.prototype.getBoundingClientRect).mockImplementation(function (this: HTMLElement) {
-      if (this.dataset.testid === 'chat-start') return DOMRect.fromRect({ width: stackWidth, height: 300 });
+      // Round 20: the stack's width is its BODY's (useStartStack measures the body view).
+    if (this.dataset.testid === 'chat-start' || this.dataset.testid === 'chat-start-body') return DOMRect.fromRect({ width: stackWidth, height: 300 });
       if (this.dataset.testid === 'starter-card') return DOMRect.fromRect({ width: 400, height: 104 });
       return DOMRect.fromRect();
     });
@@ -988,7 +1020,8 @@ describe('StartScreen', () => {
     stackWidth = 800;
     renderStart({ principal: 'alice', starters: controller(null, { loading: true }) });
     passSkeletonWait();
-    expect(screen.getByTestId('starter-skeletons')).toHaveAttribute('data-skeleton-height', 'estimated');
+    // From two columns the tiles are one fixed height: no measurement sizes them (Round 20 6.4).
+    expect(screen.getByTestId('starter-skeletons')).toHaveAttribute('data-skeleton-height', 'fixed');
     // Signing out (or another viewer) drops the measurements with the starters.
     clearChatStartersCache();
     expect(starterCardHeights('alice', '1:400')).toBeNull();

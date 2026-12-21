@@ -1,0 +1,358 @@
+{
+  "status": 200,
+  "body": {
+    "fields": [
+      {
+        "path": "@timestamp",
+        "family": "date",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-elastic"
+        ]
+      },
+      {
+        "path": "_demo.action",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.message",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.mitre_technique_id",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.outcome",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.rule_id",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.rule_name",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.severity",
+        "family": "number",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo.story_id",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo_native.payload",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-wazuh",
+          "demo-syslog",
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_demo_native.wire_format",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-wazuh",
+          "demo-syslog",
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "_raw",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-qradar",
+          "demo-syslog"
+        ]
+      },
+      {
+        "path": "action",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-syslog"
+        ]
+      },
+      {
+        "path": "agent.id",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-wazuh"
+        ]
+      },
+      {
+        "path": "agent.ip",
+        "family": "ip",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-wazuh"
+        ]
+      },
+      {
+        "path": "agent.name",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-wazuh"
+        ]
+      },
+      {
+        "path": "app",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-syslog"
+        ]
+      },
+      {
+        "path": "appDisplayName",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "appliedConditionalAccessPolicies.displayName",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "appliedConditionalAccessPolicies.enforcedGrantControls",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "appliedConditionalAccessPolicies.result",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "appname",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-syslog"
+        ]
+      },
+      {
+        "path": "authenticationRequirement",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-entra-id"
+        ]
+      },
+      {
+        "path": "cat",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-qradar"
+        ]
+      },
+      {
+        "path": "category",
+        "family": "keyword",
+        "searchable": true,
+        "aggregatable": true,
+        "conflict": false,
+        "sources": [
+          "demo-qradar"
+        ]
+      }
+    ],
+    "virtual": [
+      {
+        "name": "@source",
+        "hint": "A source, by id or name"
+      },
+      {
+        "name": "@role",
+        "hint": "events or alerts"
+      },
+      {
+        "name": "@feed",
+        "hint": "A feed id"
+      },
+      {
+        "name": "@level",
+        "hint": "info, low, medium, high or critical; also @level>=high"
+      },
+      {
+        "name": "@rule",
+        "hint": "A rule, exactly as named"
+      },
+      {
+        "name": "@ip",
+        "hint": "An address or a network, in any role"
+      },
+      {
+        "name": "@ip.source",
+        "hint": "An address or a network, as the source"
+      },
+      {
+        "name": "@ip.destination",
+        "hint": "An address or a network, as the destination"
+      },
+      {
+        "name": "@user",
+        "hint": "A user, in any role"
+      },
+      {
+        "name": "@user.source",
+        "hint": "A user, as the one acting"
+      },
+      {
+        "name": "@user.destination",
+        "hint": "A user, as the target"
+      },
+      {
+        "name": "@host",
+        "hint": "A host name, in any role"
+      },
+      {
+        "name": "@domain",
+        "hint": "A domain, in any role"
+      },
+      {
+        "name": "@domain.source",
+        "hint": "A domain, as the source"
+      },
+      {
+        "name": "@domain.destination",
+        "hint": "A domain, as the destination"
+      },
+      {
+        "name": "@hash",
+        "hint": "A file hash (MD5, SHA-1 or SHA-256)"
+      },
+      {
+        "name": "@url",
+        "hint": "A full URL"
+      }
+    ],
+    "truncated": false,
+    "common": [
+      "source.ip",
+      "destination.ip",
+      "destination.port",
+      "user.name",
+      "host.name",
+      "event.action",
+      "event.outcome",
+      "event.module",
+      "event.category",
+      "process.name",
+      "url.domain",
+      "dns.question.name",
+      "rule.name",
+      "message"
+    ]
+  },
+  "_trimmed": {
+    "fields": "25 of 189 kept"
+  }
+}

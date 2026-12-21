@@ -1,0 +1,262 @@
+{
+  "status": 200,
+  "body": {
+    "interval": "3h",
+    "interval_ms": 10800000,
+    "calendar": false,
+    "series": [
+      {
+        "key": "source",
+        "label": "Source"
+      }
+    ],
+    "buckets": [
+      {
+        "start_ms": 1795921200000,
+        "counts": {
+          "source": 0
+        }
+      },
+      {
+        "start_ms": 1795932000000,
+        "counts": {
+          "source": 0
+        }
+      },
+      {
+        "start_ms": 1795942800000,
+        "counts": {
+          "source": 0
+        }
+      },
+      {
+        "start_ms": 1795953600000,
+        "counts": {
+          "source": 0
+        }
+      },
+      {
+        "start_ms": 1795964400000,
+        "counts": {
+          "source": 0
+        }
+      },
+      {
+        "start_ms": 1795975200000,
+        "counts": {
+          "source": 0
+        }
+      }
+    ],
+    "total": {
+      "count": 183,
+      "relation": "eq"
+    },
+    "first_ms": 1796868600411,
+    "last_ms": 1796869920000,
+    "sources": [
+      {
+        "source_id": "demo-elastic",
+        "source_name": "Elasticsearch (ECS logs)",
+        "ok": true,
+        "error": null,
+        "mode": "native",
+        "has_feeds": true,
+        "skipped": false,
+        "skipped_reason": null,
+        "left_out_after": null,
+        "returned": 0,
+        "total": {
+          "count": 183,
+          "relation": "eq"
+        },
+        "scale_max": 100.0,
+        "took_ms": 157,
+        "warnings": [],
+        "kql": "(source.ip : \"192.0.2.150\" or destination.ip : \"192.0.2.150\" or client.ip : \"192.0.2.150\" or server.ip : \"192.0.2.150\" or host.ip : \"192.0.2.150\" or related.ip : \"192.0.2.150\")",
+        "dsl": null
+      },
+      {
+        "source_id": "demo-splunk",
+        "source_name": "Splunk Enterprise Security (HEC)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 12,
+        "warnings": [
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-qradar",
+        "source_name": "IBM QRadar SIEM",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 12,
+        "warnings": [
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-wazuh",
+        "source_name": "Wazuh Manager (endpoint telemetry)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 12,
+        "warnings": [
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-syslog",
+        "source_name": "Network & Linux (RFC 5424 Syslog)",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 12,
+        "warnings": [
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      },
+      {
+        "source_id": "demo-entra-id",
+        "source_name": "Microsoft Entra ID / Active Directory",
+        "ok": true,
+        "error": null,
+        "mode": "ring",
+        "has_feeds": false,
+        "skipped": true,
+        "skipped_reason": "The query cannot match anything here.",
+        "left_out_after": null,
+        "returned": 0,
+        "total": null,
+        "scale_max": 100.0,
+        "took_ms": 12,
+        "warnings": [
+          {
+            "code": "python_match",
+            "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+            "start": 0,
+            "end": 0,
+            "severity": "warning",
+            "source_ids": [
+              "demo-splunk",
+              "demo-qradar",
+              "demo-wazuh",
+              "demo-syslog",
+              "demo-entra-id"
+            ],
+            "suggestions": []
+          }
+        ],
+        "kql": null,
+        "dsl": null
+      }
+    ],
+    "window": {
+      "from_ms": 1795921440110,
+      "to_ms": 1797131040110,
+      "from_iso": "2026-11-29T03:04:00.110Z",
+      "to_iso": "2026-12-13T03:04:00.110Z",
+      "now_ms": 1797131040110
+    },
+    "partial": false
+  },
+  "_trimmed": {
+    "buckets": "6 of 113 kept"
+  }
+}

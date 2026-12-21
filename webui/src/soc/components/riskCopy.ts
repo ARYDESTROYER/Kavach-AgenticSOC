@@ -74,15 +74,16 @@ export const RISK_HELP_TEXT = riskHelpText(DEFAULT_RISK_WEIGHTS);
 
 /**
  * Help copy for the Command-Center **Active Risk Index** instrument (#1). Explains the
- * exact math (mean deterministic risk over currently OPEN cases only, NOT scoped to
- * the selected time range) + the 4-band 0-100 ladder cuts (74/48/22, the palette.ts
+ * exact math (mean deterministic risk over currently OPEN cases only, open Event activity
+ * left out as the server leaves it out, NOT scoped to the selected time range) + the 4-band 0-100 ladder cuts (74/48/22, the palette.ts
  * `scoreBand` ladder the gauge uses), then folds in the full per-factor risk help for the
  * given weights (the defaults when none are given). Plain text (#9).
  */
 export function activeRiskHelpText(weights?: Partial<RiskWeightSet> | null): string {
   return (
     'Active Risk Index: the average deterministic risk score (0-100) across every ' +
-    'currently OPEN case (excludes resolved/closed; not scoped to the time range). ' +
+    'currently OPEN case (excludes resolved/closed cases and open Event activity, as ' +
+    "Case Manager's Active scope does; not scoped to the time range). " +
     'Critical ≥74 · High ≥48 · Medium ≥22 · Low <22. ' +
     riskHelpText(weights)
   );

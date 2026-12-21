@@ -75,20 +75,9 @@ from ..constants import RUNBOOK_MIGRATION_ACTOR, ActionType
 from ..models import (
     MAX_OPERATOR_RUNBOOKS,
     PHASE_IDS,
-    RUNBOOK_APPLIES_MAX_MITRE,
-    RUNBOOK_APPLIES_MAX_RULE_CHARS,
-    RUNBOOK_APPLIES_MAX_RULES,
     RUNBOOK_ENTITY_TYPES,
-    RUNBOOK_MAX_RETRIEVAL_QUERIES,
-    RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS,
-    RUNBOOK_MAX_SUMMARY_CHARS,
-    RUNBOOK_MAX_TITLE_CHARS,
-    RUNBOOK_MAX_USE_WHEN_CHARS,
     RUNBOOK_OPERATOR_ID_PATTERN,
     RUNBOOK_RESERVED_IDS,
-    RUNBOOK_STEP_MAX_GUIDANCE_CHARS,
-    RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS,
-    RUNBOOK_STEP_MAX_TITLE_CHARS,
     AppliesWhen,
     AuditTarget,
     DecisionOption,
@@ -119,6 +108,7 @@ from .runbook_model import (
     fit_id,
     normalise_definition,
     parse_frontmatter,
+    prompt_budget_issue,
     prompt_chars,
     unique_slug,
     validate_runbook,
@@ -141,6 +131,25 @@ MAX_DIRECTORY_FILE_BYTES = 256 * 1024
 #: down to :data:`FOCUS_FLOOR_CHARS`, until the investigator rendering fits (§4.10.17).
 FOCUS_STEP_CHARS = 20
 FOCUS_FLOOR_CHARS = 80
+#: The shapes the one-shot conversion writes (§4.10.17): how long a title, summary,
+#: use when, focus, escalate or benign line, set of instructions and step title it
+#: makes, and how many rules, techniques and retrieval queries it keeps. They are the
+#: runbook limits the conversion was written for (Round 14). Round 17 raised the
+#: limits a runbook may hold tenfold, and the conversion keeps these shapes: a
+#: deployment that migrates later gets the runbooks one that migrated earlier got,
+#: legacy text past a shape is still kept in full in the instructions, and migrated
+#: guidance stays within the investigator's budget.
+CONVERT_TITLE_CHARS = 120
+CONVERT_SUMMARY_CHARS = 280
+CONVERT_USE_WHEN_CHARS = 500
+CONVERT_STEP_TITLE_CHARS = 160
+CONVERT_INSTRUCTIONS_CHARS = 2_000
+CONVERT_GUIDANCE_CHARS = 300
+CONVERT_MAX_RULES = 50
+CONVERT_RULE_CHARS = 256
+CONVERT_MAX_MITRE = 50
+CONVERT_MAX_RETRIEVAL_QUERIES = 5
+CONVERT_RETRIEVAL_QUERY_CHARS = 200
 #: How many issues a Draft's audit row lists in full.
 _AUDIT_ISSUES = 20
 
@@ -367,29 +376,29 @@ class _Builder:
         full_title = _flatten(title) or TITLE_FOLLOW
         body_parts: list[str] = []
         short_title = full_title
-        if len(full_title) > RUNBOOK_STEP_MAX_TITLE_CHARS:
-            short_title, _ = _cut_words(full_title, RUNBOOK_STEP_MAX_TITLE_CHARS)
+        if len(full_title) > CONVERT_STEP_TITLE_CHARS:
+            short_title, _ = _cut_words(full_title, CONVERT_STEP_TITLE_CHARS)
             body_parts.append(full_title)
             self.note(f"The title of the step '{short_title}' was shortened; the full title "
                       "is the first line of its instructions.")
         if instructions.strip():
             body_parts.append(_block(instructions))
         flat_focus = _flatten(focus) if focus else ""
-        if len(flat_focus) > RUNBOOK_STEP_MAX_GUIDANCE_CHARS:
-            flat_focus, _ = cut_text(flat_focus, RUNBOOK_STEP_MAX_GUIDANCE_CHARS)
+        if len(flat_focus) > CONVERT_GUIDANCE_CHARS:
+            flat_focus, _ = cut_text(flat_focus, CONVERT_GUIDANCE_CHARS)
         guidance: dict[str, str | None] = {"escalate_if": None, "benign_if": None}
         for name, value, header in (("escalate_if", escalate_if, ESCALATE_FULL),
                                     ("benign_if", benign_if, BENIGN_FULL)):
             flat = _flatten(value) if value else ""
             if not flat:
                 continue
-            if len(flat) > RUNBOOK_STEP_MAX_GUIDANCE_CHARS:
-                kept, _ = cut_text(flat, RUNBOOK_STEP_MAX_GUIDANCE_CHARS)
+            if len(flat) > CONVERT_GUIDANCE_CHARS:
+                kept, _ = cut_text(flat, CONVERT_GUIDANCE_CHARS)
                 guidance[name] = kept
                 body_parts.append(f"{header}\n\n{_block(value)}")
                 label = "Escalate if" if name == "escalate_if" else "Benign if"
                 self.note(f"The '{label}' line of the step '{short_title}' was shortened to "
-                          f"{RUNBOOK_STEP_MAX_GUIDANCE_CHARS} characters; the full text is in "
+                          f"{CONVERT_GUIDANCE_CHARS} characters; the full text is in "
                           "its instructions.")
             else:
                 guidance[name] = flat
@@ -398,15 +407,15 @@ class _Builder:
             body = f"{LEADING_KEY_PREFIX}\n\n{body}"
             self.note(f"A line was added before the instructions of the step '{short_title}' "
                       "so their first line is not read as a field.")
-        parts = _split_paragraphs(body, RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS) or [""]
+        parts = _split_paragraphs(body, CONVERT_INSTRUCTIONS_CHARS) or [""]
         if len(parts) > 1:
             self.note(f"The instructions of the step '{short_title}' were split into "
-                      f"{len(parts)} steps of at most {RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS:,} "
+                      f"{len(parts)} steps of at most {CONVERT_INSTRUCTIONS_CHARS:,} "
                       "characters each.")
         for index, part in enumerate(parts, start=1):
             if len(parts) > 1:
                 suffix = f" (part {index})"
-                base, _ = _cut_words(short_title, RUNBOOK_STEP_MAX_TITLE_CHARS - len(suffix))
+                base, _ = _cut_words(short_title, CONVERT_STEP_TITLE_CHARS - len(suffix))
                 step_title = f"{base}{suffix}"
             else:
                 step_title = short_title
@@ -477,7 +486,7 @@ def _bounded_list(
 
 def _coverage(techniques: list[str], b: _Builder) -> list[str]:
     """The ATT&CK technique ids of ``techniques`` (upper-cased, in order, at most
-    :data:`RUNBOOK_APPLIES_MAX_MITRE`): a runbook's top-level ``mitre``, its coverage,
+    :data:`CONVERT_MAX_MITRE`): a runbook's top-level ``mitre``, its coverage,
     which never decides a match. A value that is not a technique id is noted."""
     kept: list[str] = []
     for value in techniques:
@@ -487,7 +496,7 @@ def _coverage(techniques: list[str], b: _Builder) -> list[str]:
             continue
         if upper not in kept:
             kept.append(upper)
-    return _bounded_list(kept, max_items=RUNBOOK_APPLIES_MAX_MITRE, max_chars=16, what="technique", b=b)
+    return _bounded_list(kept, max_items=CONVERT_MAX_MITRE, max_chars=16, what="technique", b=b)
 
 
 #: The kinds a case was grouped by before Round 14 besides ``rule`` (correlation's
@@ -582,8 +591,8 @@ def _criteria(
     raw_tags = _as_list(any_tags)
     # The conditions that named something and kept nothing.
     lost: list[str] = []
-    rules = _bounded_list(raw_rules, max_items=RUNBOOK_APPLIES_MAX_RULES,
-                          max_chars=RUNBOOK_APPLIES_MAX_RULE_CHARS, what="rule", b=b)
+    rules = _bounded_list(raw_rules, max_items=CONVERT_MAX_RULES,
+                          max_chars=CONVERT_RULE_CHARS, what="rule", b=b)
     if raw_rules and not rules:
         lost.append("rule_ids")
     entities, entities_lost = _entity_condition(raw_entities, b)
@@ -621,8 +630,8 @@ def _criteria(
                 b.note(NOTE_TAGS_LEFT_OUT)
         elif raw_techniques or raw_tags:
             soft = [*raw_techniques, *raw_tags]
-            rules = _bounded_list(soft, max_items=RUNBOOK_APPLIES_MAX_RULES,
-                                  max_chars=RUNBOOK_APPLIES_MAX_RULE_CHARS, what="rule", b=b)
+            rules = _bounded_list(soft, max_items=CONVERT_MAX_RULES,
+                                  max_chars=CONVERT_RULE_CHARS, what="rule", b=b)
             b.note(NOTE_SOFT_AS_RULES)
             # The retired matcher compared these case-insensitively; a rule condition
             # is compared exactly and cannot say otherwise, so the narrowing is noted.
@@ -650,15 +659,15 @@ def _place_text(header_summary: str, header_use_when: str, b: _Builder) -> tuple
     "Scope and background". Returns ``(summary, use_when, scope_overflow)``."""
     summary = _flatten(header_summary)
     use_when = _block(header_use_when)
-    if len(summary) > RUNBOOK_MAX_SUMMARY_CHARS:
-        summary, rest = _cut_words(summary, RUNBOOK_MAX_SUMMARY_CHARS)
+    if len(summary) > CONVERT_SUMMARY_CHARS:
+        summary, rest = _cut_words(summary, CONVERT_SUMMARY_CHARS)
         use_when = f"{rest}\n\n{use_when}".strip() if use_when else rest
-        b.note(f"The summary was shortened to {RUNBOOK_MAX_SUMMARY_CHARS} characters; the rest "
+        b.note(f"The summary was shortened to {CONVERT_SUMMARY_CHARS} characters; the rest "
                "starts the 'Use when' text.")
     scope = ""
-    if len(use_when) > RUNBOOK_MAX_USE_WHEN_CHARS:
-        use_when, scope = cut_text(use_when, RUNBOOK_MAX_USE_WHEN_CHARS)
-        b.note(f"The 'Use when' text was shortened to {RUNBOOK_MAX_USE_WHEN_CHARS} characters; "
+    if len(use_when) > CONVERT_USE_WHEN_CHARS:
+        use_when, scope = cut_text(use_when, CONVERT_USE_WHEN_CHARS)
+        b.note(f"The 'Use when' text was shortened to {CONVERT_USE_WHEN_CHARS} characters; "
                f"the rest is in the step '{TITLE_SCOPE}'.")
     return summary, use_when, scope
 
@@ -687,7 +696,7 @@ def _finish(
     )
     if prompt_chars(defn, 1) <= MAX_RUNBOOK_PROMPT_CHARS or not b.created_focus:
         return normalise_definition(defn)
-    limit = RUNBOOK_STEP_MAX_GUIDANCE_CHARS - FOCUS_STEP_CHARS
+    limit = CONVERT_GUIDANCE_CHARS - FOCUS_STEP_CHARS
     while limit >= FOCUS_FLOOR_CHARS:
         shortened = [
             s.model_copy(update={"focus": _cut_words(b.created_focus[s.id], limit)[0]})
@@ -696,8 +705,12 @@ def _finish(
         ]
         candidate = defn.model_copy(update={"steps": shortened})
         if prompt_chars(candidate, 1) <= MAX_RUNBOOK_PROMPT_CHARS:
+            # Round 17: the limit is a setting, and the migration measures against its
+            # floor, so the note names the floor and says why.
             b.note(f"Focus lines were shortened to {limit} characters so the investigator "
-                   f"guidance fits its {MAX_RUNBOOK_PROMPT_CHARS:,}-character budget.")
+                   f"guidance fits within {MAX_RUNBOOK_PROMPT_CHARS:,} characters, the floor "
+                   f"of the investigator guidance limit, and guides the investigator at "
+                   f"every setting.")
             return normalise_definition(candidate)
         limit -= FOCUS_STEP_CHARS
     floor = [
@@ -706,7 +719,8 @@ def _finish(
         for s in steps
     ]
     b.note(f"Focus lines were shortened to {FOCUS_FLOOR_CHARS} characters, and the investigator "
-           "guidance is still over its budget.")
+           f"guidance is still over {MAX_RUNBOOK_PROMPT_CHARS:,} characters, the floor of the "
+           f"investigator guidance limit.")
     return normalise_definition(defn.model_copy(update={"steps": floor}))
 
 
@@ -718,9 +732,9 @@ def _header_text(meta: dict[str, Any], *, title_keys: Iterable[str], fallback: s
             title = _flatten(value)
             break
     title = title or fallback
-    if len(title) > RUNBOOK_MAX_TITLE_CHARS:
-        short, _ = _cut_words(title, RUNBOOK_MAX_TITLE_CHARS)
-        b.note(f"The title was shortened to {RUNBOOK_MAX_TITLE_CHARS} characters; the full title "
+    if len(title) > CONVERT_TITLE_CHARS:
+        short, _ = _cut_words(title, CONVERT_TITLE_CHARS)
+        b.note(f"The title was shortened to {CONVERT_TITLE_CHARS} characters; the full title "
                "starts the 'Use when' text.")
         return short
     return title
@@ -806,8 +820,8 @@ def convert_procedure_document(
     sections = _sections(body, b)
     if not description:
         first_text = next((t for _, t in sections if t.strip()), "")
-        description = _flatten(cut_text(_flatten(first_text), RUNBOOK_MAX_SUMMARY_CHARS)[0]) or title
-    use_when = full_title if len(full_title) > RUNBOOK_MAX_TITLE_CHARS else ""
+        description = _flatten(cut_text(_flatten(first_text), CONVERT_SUMMARY_CHARS)[0]) or title
+    use_when = full_title if len(full_title) > CONVERT_TITLE_CHARS else ""
     summary, use_when, scope = _place_text(description, use_when, b)
     priority = _as_int(meta.get("priority"))
     if priority is None:
@@ -819,15 +833,15 @@ def convert_procedure_document(
     queries = []
     for query in _as_list(meta.get("rag_queries")):
         flat = _flatten(query)
-        if len(flat) > RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS:
-            flat, _ = _cut_words(flat, RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS)
-            b.note(f"A retrieval query was shortened to {RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS} characters.")
+        if len(flat) > CONVERT_RETRIEVAL_QUERY_CHARS:
+            flat, _ = _cut_words(flat, CONVERT_RETRIEVAL_QUERY_CHARS)
+            b.note(f"A retrieval query was shortened to {CONVERT_RETRIEVAL_QUERY_CHARS} characters.")
         if flat and flat not in queries:
             queries.append(flat)
-    if len(queries) > RUNBOOK_MAX_RETRIEVAL_QUERIES:
-        b.note(f"Only the first {RUNBOOK_MAX_RETRIEVAL_QUERIES} retrieval queries were kept "
+    if len(queries) > CONVERT_MAX_RETRIEVAL_QUERIES:
+        b.note(f"Only the first {CONVERT_MAX_RETRIEVAL_QUERIES} retrieval queries were kept "
                f"({len(queries)} were listed).")
-        queries = queries[:RUNBOOK_MAX_RETRIEVAL_QUERIES]
+        queries = queries[:CONVERT_MAX_RETRIEVAL_QUERIES]
     if meta.get("suggested_verdict_bias"):
         b.note("The suggested verdict bias was dropped; the verdict is the investigation's alone.")
     if meta.get("suggested_tools"):
@@ -897,7 +911,7 @@ def convert_reference_document(
     signal = sections.get("SIGNAL", "")
     fm_summary = _flatten(meta.get("summary") or "")
     use_when_parts: list[str] = []
-    if len(full_title) > RUNBOOK_MAX_TITLE_CHARS:
+    if len(full_title) > CONVERT_TITLE_CHARS:
         use_when_parts.append(full_title)
     if fm_summary:
         summary_source = fm_summary
@@ -926,7 +940,7 @@ def convert_reference_document(
             item = _flatten(_STEP_NUMBER_RE.sub("", line))
             if not item:
                 continue
-            if len(item) > RUNBOOK_STEP_MAX_TITLE_CHARS:
+            if len(item) > CONVERT_STEP_TITLE_CHARS:
                 b.add(phase="investigate", kind="check", title=item, focus=item)
             else:
                 b.add(phase="investigate", kind="check", title=item)
@@ -940,7 +954,7 @@ def convert_reference_document(
         action = sections.get("RECOMMENDED NEXT ACTION", "")
         if action:
             flat = _flatten(action)
-            if len(flat) <= RUNBOOK_STEP_MAX_TITLE_CHARS:
+            if len(flat) <= CONVERT_STEP_TITLE_CHARS:
                 b.add(phase="contain", kind="action", title=flat)
             else:
                 b.add(phase="contain", kind="action", title=TITLE_NEXT_ACTION, instructions=action)
@@ -1252,7 +1266,15 @@ def convert_source(
         conversion = convert_procedure_document(source.content, runbook_id=plan.runbook_id,
                                                 fallback_title=fallback)
     defn = conversion.definition
-    issues = tuple(validate_runbook(defn, origin="imported", version=1))
+    # Validation no longer reports the investigator's budget (Round 17: a version a
+    # person publishes may be over it). The migration publishes without a person, so it
+    # keeps its rule: a migrated runbook is Published only when the investigator is
+    # given it whole; one over the budget is a Draft with the problem to fix. It
+    # measures against the 3,000 floor (MAX_RUNBOOK_PROMPT_CHARS), never the configured
+    # runbooks.investigator_guidance_max_chars, so a migrated runbook guides the
+    # investigator at every setting and the conversion does not depend on the settings.
+    budget = prompt_budget_issue(defn, 1)
+    issues = tuple(validate_runbook(defn, origin="imported", version=1)) + ((budget,) if budget else ())
     notes = [*plan.notes, *conversion.notes]
     state: MigrationState = (
         "draft" if (issues or plan.shadowed or conversion.force_draft) else "published"

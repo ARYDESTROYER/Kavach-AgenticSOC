@@ -284,7 +284,7 @@ _FIRST_TICK_GRACE_SECONDS = 3600
 
 
 def _cases_predate_counters(cases: list[Case], coverage_start: Any) -> bool:
-    """True when a counted case was opened before the alert counters began covering.
+    """True when a counted case was opened before the record counters began covering.
 
     The counters are hourly buckets, and a poll tick records its alerts AFTER it opens
     that tick's cases (and after that tick's investigations), so the tick's cases can
@@ -329,8 +329,13 @@ def build_noise_reduction(
     prefs: Any = None,
     generated_at: str,
     now: Any = None,
+    open_event_activity: int | None = None,
 ) -> dict[str, Any]:
     """Assemble the ``GET /api/metrics/noise-reduction`` §D contract (pure).
+
+    ``open_event_activity`` (Round 19) is the open Event activity counted now over the whole
+    store (``metrics_shared.open_event_activity_count``), which the Event activity lane
+    reports as is; ``None`` (not counted) reads ``null``, never the windowed cases' part of it.
 
     ``cases`` is the store page (BEFORE window filtering); ``counters`` is the
     :meth:`NoiseCounterStore.read_window` result. ``ingested``/``clustered`` come from the
@@ -437,7 +442,8 @@ def build_noise_reduction(
         clu_by_sev = None
 
     stages = [
-        _stage("ingested", "Alerts ingested", source="counters", deterministic=True,
+        # Round 19 (EVR, 5.6): every record a source sends, alerts and events alike.
+        _stage("ingested", "Records ingested", source="counters", deterministic=True,
                total=ingested_total, by_severity=ing_by_sev),
         _stage("clustered", "After clustering", source="counters", deterministic=True,
                total=clustered_total, by_severity=clu_by_sev),
@@ -488,4 +494,82 @@ def build_noise_reduction(
             "incomplete": incomplete,
         },
         "cases_meta": truncation_marker(fetched, store_total),
+        # Round 19 (EVR, 4.8): the declared event feeds' share of the records, the alert
+        # reduction on its stated basis and the Event activity lane.
+        **_role_split_blocks(counters, window_cases, available=available,
+                             ingested_total=ingested_total if isinstance(ingested_total, int) else None,
+                             coverage_start=coverage_start if isinstance(coverage_start, str) else None,
+                             open_event_activity=open_event_activity),
     }
+
+
+def _role_split_blocks(
+    counters: dict[str, Any], window_cases: list[Case], *, available: bool,
+    ingested_total: int | None, coverage_start: str | None, open_event_activity: int | None = None,
+) -> dict[str, Any]:
+    """Round 19 (EVR, 4.8, C12): ``role_split``, ``alert_reduction`` and ``event_lane`` (pure).
+
+    ``role_split`` covers the hours written with the split only. ``alert_reduction`` is on basis
+    ``alert_feeds`` when the split is available and the window's split hours hold event-feed
+    records (records: every record minus those from feeds declared as Events; cases: the windowed
+    cases whose origin is not ``event``), else ``all_records`` (every record and case, as before).
+    ``event_lane`` is null without a split. Its ``event_activity_open`` is ``open_event_activity``,
+    the store's count now (the integration review BE-SEAM-5: an Event activity case is long-lived,
+    so the cases created in the window would under-report it), ``None`` when not counted. Never
+    raises."""
+    try:
+        split = counters.get("role_split") or {}
+        split_from = split.get("from") if isinstance(split, dict) else None
+        events_ingested = sum(int(v or 0) for v in (counters.get("events_ingested") or {}).values())
+        events_clustered = sum(int(v or 0) for v in (counters.get("events_clustered") or {}).values())
+        has_split = bool(available and split_from)
+        role_split = {
+            "available": has_split,
+            "complete": bool(has_split and split.get("complete")),
+            "from": split_from if has_split else None,
+            "events_ingested": events_ingested if has_split else None,
+            "other_ingested": (max(0, (ingested_total or 0) - events_ingested)
+                               if has_split and ingested_total is not None else None),
+            "events_clustered": events_clustered if has_split else None,
+        }
+        nh_outside_events = sum(
+            1 for c in window_cases if getattr(c, "origin_role", None) != "event" and _is_needs_human(c)
+        )
+        if has_split and events_ingested > 0 and ingested_total is not None:
+            records = max(0, ingested_total - events_ingested)
+            cases = sum(1 for c in window_cases if getattr(c, "origin_role", None) != "event")
+            alert_reduction = {
+                "basis": "alert_feeds", "records": records, "cases": cases,
+                "rate": _reduction(nh_outside_events, records) if records else None,
+                "from": split_from,
+            }
+        else:
+            nh_all = sum(1 for c in window_cases if _is_needs_human(c))
+            alert_reduction = {
+                "basis": "all_records", "records": ingested_total, "cases": len(window_cases),
+                "rate": _reduction(nh_all, ingested_total) if ingested_total else None,
+                "from": coverage_start,
+            }
+        if not has_split:
+            return {"role_split": role_split, "alert_reduction": alert_reduction, "event_lane": None}
+        from ..constants import ROUTING_SIGNALS
+
+        routing = counters.get("routing") or {}
+        by_signal = routing.get("by_signal") or {}
+        # A forward in volume mode counts under ``volume``: not a signal, so not in this figure.
+        forwarded = sum(int(v or 0) for k, v in by_signal.items() if k in ROUTING_SIGNALS)
+        held = sum(int(routing.get(k, 0) or 0) for k in ("no_signal", "deferred_share", "deferred_cap"))
+        event_lane = {
+            "records": events_ingested,
+            "clusters": events_clustered,
+            "event_activity_open": (int(open_event_activity) if isinstance(open_event_activity, int)
+                                    and not isinstance(open_event_activity, bool) else None),
+            "forwarded_on_signal": forwarded,
+            "held": held,
+        }
+        return {"role_split": role_split, "alert_reduction": alert_reduction, "event_lane": event_lane}
+    except Exception:  # noqa: BLE001 - advisory
+        return {"role_split": {"available": False, "complete": False, "from": None,
+                               "events_ingested": None, "other_ingested": None,
+                               "events_clustered": None},
+                "alert_reduction": None, "event_lane": None}

@@ -3,7 +3,7 @@ import { SOURCE_MARK_CATALOG } from './assets/source-marks';
 /**
  * JSON-safe contract for tooling that needs to discover the Console's reusable
  * visual primitives. It is source metadata only: there is deliberately no running
- * MCP server or network transport in version 0.2.0.
+ * MCP server or network transport in version 0.2.1.
  */
 export const DESIGN_SYSTEM_CATALOG = {
   schemaVersion: '1.0.0',
@@ -54,6 +54,23 @@ export const DESIGN_SYSTEM_CATALOG = {
       accessibility: ['role=progressbar', 'accessible label', 'reduced-motion safe'],
     },
     {
+      id: 'feedback.delayed-loading-state',
+      module: '@/soc/components/DelayedLoadingState',
+      exportName: 'DelayedLoadingState',
+      purpose:
+        'The shared LoadingState for a panel frame on a first load, invisible (geometry kept) for its first 200ms so a fast load never flashes a ring (Round 19)',
+      variants: ['delayMs (default 200)', 'every LoadingState layout and shape'],
+      accessibility: ['nothing drawn and nothing announced while invisible', 'then the LoadingState status and label', 'reduced-motion safe'],
+    },
+    {
+      id: 'feedback.loading-numeral',
+      module: '@/soc/components/LoadingNumeral',
+      exportName: 'LoadingNumeral',
+      purpose: "A KPI tile's numeral on a first load: a quiet bar the size of a numeral, with sub=\"Loading\" under it (Round 19)",
+      variants: ['a tile whose figure is being replaced keeps KpiTile pending instead'],
+      accessibility: ['decorative (aria-hidden): the Loading line is the words', 'no pulse under reduced motion'],
+    },
+    {
       id: 'asset.source-mark',
       module: '@/design-system/source-mark',
       exportName: 'SourceMark',
@@ -90,6 +107,32 @@ export const DESIGN_SYSTEM_CATALOG = {
       ],
     },
     {
+      id: 'navigation.panel-link',
+      module: '@/design-system/panel-link',
+      exportName: 'PanelLink',
+      purpose:
+        'The one link grammar in a panel title row ("View all", "Detail"): primary ink, underline on hover, a decorative trailing arrow icon',
+      variants: [
+        'a button that acts in place (navigates through the router, opens a sheet)',
+        'PANEL_LINK_CLASS for a link that must stay an <a>',
+        'a separate entry: imported from @/design-system/panel-link, never the barrel, and only from lazy chunks',
+      ],
+      accessibility: [
+        'named by its words; the arrow icon is aria-hidden, never a typed arrow in the name',
+        'a target of at least 24px (WCAG 2.5.8)',
+        'no hover fill and no dimmed ink: the primary is measured 4.5:1 on the panel and its hovered row',
+        'the shared focus ring',
+      ],
+    },
+    {
+      id: 'navigation.rule-link',
+      module: '@/soc/components/RuleLink',
+      exportName: 'RuleLink',
+      purpose: 'A detection rule name that opens the one rule sheet, from every list that names a rule',
+      variants: ['inline (inside a sentence, its line height)', 'target="block" (a link standing alone in a row or list: block px-0 py-1, a 24px box)'],
+      accessibility: ['named by the rule', 'a standalone link is at least a 24px target (WCAG 2.5.8)', 'the rule name is untrusted text, never markup'],
+    },
+    {
       id: 'typography.section-title',
       module: '@/design-system/panel',
       exportName: 'SectionTitle',
@@ -123,6 +166,7 @@ export const DESIGN_SYSTEM_CATALOG = {
         'rules only ever separate two tiles (never drawn into empty space)',
         'two columns below 768px; up to eight tiles share one row on a wide strip',
         'every numeral on one row, clickable or not, with or without a context line',
+        'one numeral size per strip: every tile shows the smallest size any tile needs (Round 19)',
         'a pressed tile shows a 2px border rule (kept in forced colours) and foreground text on its wash',
       ],
     },
@@ -213,6 +257,7 @@ export const DESIGN_SYSTEM_CATALOG = {
         'The operational record table: compact rows, 12px sentence-case headers, sorting, selection and paging, on a panel or in its own hairline box',
       variants: [
         'density=compact (default) and normal',
+        'the viewer Appearance density (UserPrefs.misc.table_density): Compact steps every table one rung tighter; data-density names it (Round 19)',
         'surface=bordered (default) and panel (bleeds to a Panel padding=none edge)',
         'column kind=text, number, id (identifier face), time, ip',
         'fixed layout when a column declares a width; minWidth for flexible columns (the table plans for N times the largest)',
@@ -222,6 +267,7 @@ export const DESIGN_SYSTEM_CATALOG = {
         'selectable',
         'paginated (no pager for one page)',
         'TruncatedText',
+        'the loading status reads its ariaLabel inside the sentence (inSentence: "Loading cases", a leading acronym kept, "Loading RBAC roles")',
       ],
       accessibility: [
         'named table',
@@ -231,6 +277,24 @@ export const DESIGN_SYSTEM_CATALOG = {
         'every cell of a fixed table stays on one line: text ends in an ellipsis, an atomic badge or chip is clipped at the column edge behind a trailing fade, and a focus ring inside a cell is drawn on all four sides; the full text stays in the DOM and the hover title (a rich cell names it with `text`) appears only when the cell is cut',
         'ids, times, IPs and numbers never wrap and use tabular figures; words stay proportional',
         'a right-edge fade (decorative) while more columns scroll',
+      ],
+    },
+    {
+      id: 'data.event-table',
+      module: '@/soc/components/logs/EventTable',
+      exportName: 'EventTable',
+      purpose:
+        'The one table of raw events (Logs, a source Events tab, a case Evidence) on the DataTable grammar, with fixed row heights so loading, dimming or a swap never moves a row (Round 19)',
+      variants: [
+        'columns from the Columns menu (event-columns)',
+        'day group rows, a marked active row and an open row kept in view',
+        'windowed above 400 rows: the rows in view and 20 either side, with aria-rowcount and aria-rowindex kept',
+      ],
+      accessibility: [
+        'one tab stop (a roving tab index): only the keyboard row is in the tab order, so Tab leaves the table in one press',
+        'j or Down and k or Up move, Enter or o opens, Right and Left move between the row time and its rule',
+        'each move announced ("Row 3 of 200: 21:12:35, Splunk, web_access")',
+        'every value a text node (#9)',
       ],
     },
     {
@@ -349,14 +413,91 @@ export const DESIGN_SYSTEM_CATALOG = {
       module: '@/soc/components/TimeRangePicker',
       exportName: 'TimeRangePicker',
       purpose: 'The one page-level time control, in the page header controls slot, with an optional auto-refresh cadence',
-      variants: ['presets (a page’s ranges)', 'refreshOptions (a page’s cadences)', 'size=sm, md', 'chrome=default, command'],
+      variants: [
+        'presets (a page’s ranges)',
+        'refreshOptions (a page’s cadences)',
+        'size=sm, md',
+        'one chrome (Round 19): chrome=command only picks the short label form a page header uses',
+        'calendar (Today, Yesterday, This week, Last week, This month, rounded in the viewer zone; opt-in)',
+        'custom (an absolute From and To in the zone it names, emitted as ISO bounds; opt-in)',
+        'zone (default: the viewer Appearance time zone)',
+        'showCodes (opt-in, Logs): each quick range code beside its words in a one-column menu; a two-column menu lists plain words only',
+      ],
       accessibility: [
         'trigger named from the words it shows, then ", time range" ("Last 24h, time range"; WCAG 2.5.3 Label in Name)',
         'the whole range as the trigger description and tooltip when it shows other words (the command chrome abbreviation, a shortLabel below sm)',
-        'ranges as a labelled group of buttons with aria-current',
-        'named cadence select',
+        'quick and calendar ranges as labelled groups of buttons with aria-current',
+        'the custom range is a named form: every field labelled, the error tied to the fields, Enter applies',
+        'named cadence select, led by its timer icon',
         'auto-refresh pauses on a hidden tab',
       ],
+    },
+    {
+      id: 'data.time-text',
+      module: '@/soc/components/TimeText',
+      exportName: 'TimeText',
+      purpose:
+        'One instant on screen from @/lib/time: one order, the viewer zone (Appearance, local by default), the zone always printed',
+      variants: ['kind=event ("2026-12-12 21:26:31 UTC")', 'kind=dayTime (default)', 'kind=day', 'kind=clock (under a header that names the zone)', 'kind=relative', 'detail: a tab stop with the shared tooltip (full instant and the other zone)', '@/lib/time is lazy only (never on the entry path); a page never keeps its own zone key'],
+      accessibility: ['a time element with an ISO dateTime', 'a relative or clock reading carries its full instant as screen reader text', 'never a native title: the detail is the shared tooltip on hover and keyboard focus', 'tabular figures', 'an unparseable value reads as the dash'],
+    },
+    {
+      id: 'overlay.side-sheet',
+      module: '@/ui/side-sheet',
+      exportName: 'SideSheet',
+      purpose: 'The two right-hand sheet kinds: inspector (reading a record) and task (editing or confirming)',
+      variants: [
+        'kind=inspector: non-modal from 1280px beside the list, modal below; width record (560px)',
+        'kind=task: always modal with the scrim; width default (448px) or lg (672px)',
+        'width=default, record, wide (736px), lg, full',
+      ],
+      accessibility: [
+        'a non-modal inspector is a region named by its title; a modal sheet is a named dialog',
+        'an outside click or focus never closes an inspector beside the list',
+        'Escape in a text field beside an inspector belongs to the field',
+        'lazy only: ui/sheet stays the first-paint primitive',
+      ],
+    },
+    {
+      id: 'overlay.event-sheet',
+      module: '@/soc/components/logs/EventSheet',
+      exportName: 'EventSheet',
+      purpose:
+        'The one event viewer (an inspector at record width) for Logs, a source Events tab, a case Evidence and a chat answer: facts, then the record as a Table or JSON (Round 19)',
+      variants: [
+        'eventRef (read again from the source) or initial (what the host already holds)',
+        'Previous and Next ([ and ]) when the host has a list; Surrounding events in place where it has none',
+        'keep the current record, dimmed and busy, until the next one lands',
+      ],
+      accessibility: [
+        'focus stays on Previous or Next while the next record loads; it moves to the heading only when that control goes away',
+        'its keys work on its own element and never reach a host document listener',
+        'every value a text node, never a link or markup (#9)',
+      ],
+    },
+    {
+      id: 'feedback.case-status',
+      module: '@/soc/components/badges',
+      exportName: 'CaseStatus',
+      purpose: 'A case lifecycle status everywhere: the status glyph and sentence-case words, no chip and no colour',
+      variants: ['size=sm (a cell or row)', 'size=md (a record header)'],
+      accessibility: ['the words always state the status; the glyph is decorative', 'a cut label keeps its words on hover', 'empty reads as the dash'],
+    },
+    {
+      id: 'feedback.log-level',
+      module: '@/soc/components/logs/LogLevelBadge',
+      exportName: 'LogLevelBadge',
+      purpose: "A log row's level in the one row severity grammar (SeverityWord inside), with the source's own reading in its tooltip (Round 19, D43)",
+      variants: ['level (named on the source scale)', 'severity and scaleMax (a raw reading and the source ceiling)'],
+      accessibility: ['the word carries the meaning, never the colour alone', 'the tooltip says the raw reading and the source scale'],
+    },
+    {
+      id: 'feedback.demo-notice',
+      module: '@/soc/components/DemoNotice',
+      exportName: 'DemoNotice',
+      purpose: 'The one Demo mode line: the flask glyph, "Demo mode:" and the page sentence, in one spelling',
+      variants: ['the caller decides when it shows; the top bar chip stays the only amber Demo signal'],
+      accessibility: ['a paragraph of plain text', 'the glyph is decorative'],
     },
     {
       id: 'control.refresh-button',
@@ -448,7 +589,7 @@ export const DESIGN_SYSTEM_CATALOG = {
   futureAgentInterface: {
     catalogExport: 'DESIGN_SYSTEM_CATALOG',
     transport: 'none',
-    note: 'This serialisable catalog can back a future MCP resource/tool, but version 0.2.0 ships no MCP server.',
+    note: 'This serialisable catalog can back a future MCP resource/tool, but version 0.2.1 ships no MCP server.',
   },
 } as const;
 

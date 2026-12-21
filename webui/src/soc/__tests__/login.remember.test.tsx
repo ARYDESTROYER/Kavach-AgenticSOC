@@ -466,7 +466,7 @@ describe('Login — Remember me', () => {
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(/as bob/);
   });
 
-  it('a remembered device does not carry its box to another account after the second factor’s Back', async () => {
+  it('a remembered device does not carry its box to another account after the second factor’s Change account', async () => {
     window.localStorage.setItem(REMEMBERED_USERNAME_KEY, 'alice');
     window.localStorage.setItem(REMEMBER_ACK_KEY, '1');
     loginMock.mockResolvedValueOnce({ requires_mfa: true, pending_token: 'pending' });
@@ -475,10 +475,10 @@ describe('Login — Remember me', () => {
     expect(rememberBox()).toHaveAttribute('aria-checked', 'true');
     fireEvent.change(pw, { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    await screen.findByRole('group', { name: 'Authentication code' });
+    await screen.findByLabelText('Authentication code');
     expect(loginMock).toHaveBeenLastCalledWith('alice', PASSWORD, { remember: true });
-    // alice walks away at the second factor; bob goes back and types his name.
-    fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }));
+    // alice walks away at the second factor; bob changes the account and types his name.
+    fireEvent.click(screen.getByRole('button', { name: 'Change account' }));
     loginMock.mockResolvedValueOnce({ token: 't', user: { username: 'bob' }, remembered: false });
     const bobPw = await toPasswordStep('bob');
     expect(rememberBox()).toHaveAttribute('aria-checked', 'false');
@@ -588,10 +588,10 @@ describe('Login — Remember me', () => {
     fireEvent.change(pw, { target: { value: PASSWORD } });
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
     // Nothing is remembered until the second factor succeeds.
-    await screen.findByRole('group', { name: 'Authentication code' });
+    await screen.findByLabelText('Authentication code');
     expect(window.localStorage.getItem(REMEMBERED_USERNAME_KEY)).toBeNull();
     expect(window.localStorage.getItem(REMEMBER_ACK_KEY)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use a recovery code instead' }));
     fireEvent.change(screen.getByLabelText('Recovery code'), { target: { value: 'aaaa-bbbb' } });
     fireEvent.click(screen.getByRole('button', { name: 'Verify and continue' }));
     await waitFor(() => expect(onAuthenticated).toHaveBeenCalled());

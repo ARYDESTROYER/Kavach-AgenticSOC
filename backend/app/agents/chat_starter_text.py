@@ -498,6 +498,16 @@ _TABLE: tuple[StarterTemplate, ...] = (
        "Hunt", ("mitre_lookup", "log_stats", "search_cases"), minimums={"n": 2},
        reasons={"named": "{technique_name}, the most common technique in the last 7 days",
                 "default": "The most common technique in the last 7 days"}),
+    # Round 20 (HUNT-D14, HUNT SPEC 4.10.4): the morning's daily event review.
+    _t("daily_review", "daily_review",
+       "Walk me through this morning's daily event review: {n} leads, {k} new.",
+       "Daily event review", ("hunt_reports",), minimums={"n": 2},
+       reasons="Review of {date}"),
+    # Review of the Round 20 integration (DOC-5): a morning with one lead ("1 lead", never "1 leads").
+    _t("daily_review_one", "daily_review",
+       "Walk me through this morning's daily event review: 1 lead, {k} new.",
+       "Daily event review", ("hunt_reports",),
+       reasons="Review of {date}"),
     _t("approvals", "approvals",
        "What do the {n} changes waiting for approval do, and what would each one change?",
        "Approvals", ("automation_status",), kinds={"automation_status": "approvals"},

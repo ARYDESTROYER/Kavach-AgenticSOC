@@ -33,6 +33,12 @@ export interface RefreshButtonProps
   label?: string;
   /** `label` (default): glyph and word. `icon`: the page header's icon button. */
   display?: 'label' | 'icon';
+  /**
+   * Keep the button focusable while it spins: `aria-disabled` and a swallowed press
+   * instead of `disabled`, so a keyboard press never drops focus to the page (Health,
+   * Round 20). Off by default.
+   */
+  holdFocus?: boolean;
 }
 
 export const RefreshButton = React.forwardRef<HTMLButtonElement, RefreshButtonProps>(
@@ -46,11 +52,14 @@ export const RefreshButton = React.forwardRef<HTMLButtonElement, RefreshButtonPr
       size,
       className,
       title,
+      holdFocus = false,
+      onClick,
       ...props
     },
     ref,
   ) => {
     const iconOnly = display === 'icon';
+    const held = holdFocus && refreshing;
     const button = (
       <Button
         {...props}
@@ -59,7 +68,9 @@ export const RefreshButton = React.forwardRef<HTMLButtonElement, RefreshButtonPr
         variant={variant}
         size={size ?? (iconOnly ? 'icon' : 'sm')}
         aria-busy={refreshing}
-        disabled={disabled || refreshing}
+        aria-disabled={held || undefined}
+        disabled={disabled || (refreshing && !holdFocus)}
+        onClick={held ? (event) => event.preventDefault() : onClick}
         title={title}
         data-refresh-display={display}
         className={cn(

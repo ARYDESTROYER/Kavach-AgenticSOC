@@ -8,10 +8,21 @@ aggregations (terms/cardinality/value_count/date_histogram with calendar interva
 a ``time_zone``), the ``composite`` aggregation the exact case aggregate push-down
 pages through and the query-based ``filters`` aggregation (the audit read API's
 per-run totals). Fields named ``ip`` or ``*.ip`` compare as Elasticsearch ``ip``
-fields do: by address, and a ``term`` value in CIDR form matches its network. It deliberately does NOT compute metric aggregations (``sum``/``avg``):
+fields do: by address, and a ``term`` value in CIDR form matches its network. Round 18
+adds ``min``/``max`` (first and last seen), a ``filters`` bucket's sub-aggregations and a
+``_field_caps`` answer inferred from the documents (``field_caps_logs``). It deliberately
+does NOT compute the other metric aggregations (``sum``/``avg``):
 callers detect their absence and fall back to an exact scan (``stores/usage``). It is
 NOT a general ES emulator; it is a faithful stand-in for the structures this codebase
 actually issues.
+
+Round 20 (HUNT SPEC 4.12.7, HUNT-10): an opt-in strict mode that refuses any part of a
+body it does not implement (:class:`UnsupportedFakeQuery`), an optional clock for ``now``
+bounds, a per-index ``_seq_no``, ``_index`` and ``_id`` as composite sources and terms
+fields, the ``filter``, ``top_hits`` and ``random_sampler`` aggregations, ``terms`` with
+``include`` and ``order``, ``function_score`` with ``random_score``, ``sum`` (strict mode
+only, so ``stores/usage`` keeps its fallback) and injected partial answers. The
+evaluators live in :mod:`app.es.fake_sampling`.
 """
 
 from __future__ import annotations
@@ -29,6 +40,19 @@ from typing import Any, Callable, Union
 from ..constants import AUDIT_INDEX, AUDIT_READ_PATTERN, USAGE_INDEX
 from ..utils import coerce_float, dotted_get, new_id, parse_es_timestamp
 from .base import BaseESClient
+from .fake_sampling import (
+    RowMeta,
+    UnsupportedFakeQuery,
+    has_function_score,
+    query_score,
+    resolve_body_now,
+    sampler_keeps,
+    scale_counts,
+    sort_names,
+    validate_body,
+)
+
+__all__ = ["DEFAULT_LOG_IDENTITY", "FakeHTTPError", "InMemoryESClient", "UnsupportedFakeQuery"]
 
 
 # A string is a NUMBER only when the whole string is one. ``coerce_float`` deliberately
@@ -112,10 +136,60 @@ class _HighWaterSnapshot:
 _StateSnapshot = Union[list[tuple[str, str, dict[str, Any]]], _HighWaterSnapshot]
 
 
+class FakeHTTPError(RuntimeError):
+    """An Elasticsearch-style HTTP error from the fake (Round 19): ``status_code`` and
+    ``meta.status`` carry the status, as the driver's ``ApiError`` does."""
+
+    def __init__(self, status_code: int, message: str) -> None:
+        super().__init__(f"ApiError({status_code}, '{message}')")
+        self.status_code = int(status_code)
+        self.message = message
+
+        class _Meta:
+            status = int(status_code)
+
+        self.meta = _Meta()
+
+
+#: The fake's default read-only identity: an API key owned by a reader (Round 19).
+DEFAULT_LOG_IDENTITY: dict[str, Any] = {
+    "username": "agentic-soc-reader",
+    "roles": [],
+    "authentication_type": "api_key",
+    "api_key": {"id": "fake-key", "name": "agentic-soc-read"},
+    "authentication_realm": {"name": "_es_api_key", "type": "_es_api_key"},
+}
+#: The OpenSearch form of the same identity (``authinfo``).
+DEFAULT_OPENSEARCH_IDENTITY: dict[str, Any] = {
+    "user_name": "agentic-soc-reader", "roles": ["readall"], "backend_roles": [],
+}
+_UNKNOWN_PRIVILEGE_MESSAGES = {
+    "index": "unknown index privilege [{name}]",
+    "cluster": "unknown cluster privilege [{name}]",
+}
+
+
 class InMemoryESClient(BaseESClient):
     storage_lifecycle_backend = "memory"
 
-    def __init__(self) -> None:
+    # ----- Round 19 (SRC SPEC 4.2): what the read-only source checks see. Plain
+    # attributes; the defaults keep every existing test unchanged. -----
+    #: ``"elasticsearch"`` or ``"opensearch"`` (``authenticate_logs`` then answers 404).
+    log_flavour: str = "elasticsearch"
+    #: ``info_logs`` answers only with cluster ``monitor`` (else a 403-status error).
+    log_cluster_monitor: bool = False
+    # ----- Round 20 (HUNT SPEC 4.12.7, HUNT-D5): class defaults, so a subclass that
+    # skips ``__init__`` keeps today's lenient behaviour. -----
+    #: Refuse any part of a body the fake does not implement (``UnsupportedFakeQuery``).
+    strict: bool = False
+    #: Epoch seconds, as :func:`time.time`; resolves ``now`` bounds only when set.
+    clock: Callable[[], float] | None = None
+
+    def __init__(self, strict: bool = False, clock: Callable[[], float] | None = None) -> None:
+        self.strict = bool(strict)
+        self.clock = clock
+        #: The paths strict mode refused, in order (a test asserts it stays empty).
+        self.refusals: list[str] = []
         self.docs: dict[str, dict[str, dict[str, Any]]] = {}
         self.alias_to_index: dict[str, str] = {}
         self.templates: dict[str, dict[str, Any]] = {}
@@ -137,6 +211,167 @@ class InMemoryESClient(BaseESClient):
             "ilm_mode": "RUNNING",
             "reason": "In-memory lifecycle capability for deterministic tests.",
         }
+
+    # ----- Round 19: the source checks' answers (SRC SPEC 4.2) -----
+    def _log_attr(self, name: str, default: Any) -> Any:
+        if name not in self.__dict__:
+            self.__dict__[name] = copy.deepcopy(default)
+        return self.__dict__[name]
+
+    @property
+    def log_security_identity(self) -> dict[str, Any]:
+        if "_log_security_identity" in self.__dict__:
+            return self.__dict__["_log_security_identity"]
+        # The default follows the flavour (never cached, so a flavour change applies).
+        return DEFAULT_OPENSEARCH_IDENTITY if self.log_flavour == "opensearch" else DEFAULT_LOG_IDENTITY
+
+    @log_security_identity.setter
+    def log_security_identity(self, value: dict[str, Any]) -> None:
+        self.__dict__["_log_security_identity"] = value
+
+    @property
+    def log_privileges(self) -> dict[str, Any]:
+        """``{"cluster": {names}, "index": {names}}`` the key holds on every pattern, or
+        ``"index_by_pattern": {pattern: {names}}`` for one pattern."""
+        return self._log_attr("_log_privileges", {"cluster": set(), "index": {"read", "view_index_metadata"}})
+
+    @log_privileges.setter
+    def log_privileges(self, value: dict[str, Any]) -> None:
+        self.__dict__["_log_privileges"] = value
+
+    @property
+    def log_unknown_privileges(self) -> set[str]:
+        return self._log_attr("_log_unknown_privileges", set())
+
+    @log_unknown_privileges.setter
+    def log_unknown_privileges(self, value: set[str]) -> None:
+        self.__dict__["_log_unknown_privileges"] = set(value)
+
+    @property
+    def log_date_fields(self) -> set[str]:
+        """Paths whose ISO-8601 string values ``field_caps_logs`` reports as ``date``."""
+        return self._log_attr("_log_date_fields", set())
+
+    @log_date_fields.setter
+    def log_date_fields(self, value: set[str]) -> None:
+        self.__dict__["_log_date_fields"] = set(value)
+
+    @property
+    def closed_log_indices(self) -> set[str]:
+        return self._log_attr("_closed_log_indices", set())
+
+    @closed_log_indices.setter
+    def closed_log_indices(self, value: set[str]) -> None:
+        self.__dict__["_closed_log_indices"] = set(value)
+
+    @property
+    def log_settings(self) -> dict[str, dict[str, Any]]:
+        """``{index: {setting: value}}`` (``index.max_result_window`` defaults to 10000)."""
+        return self._log_attr("_log_settings", {})
+
+    @log_settings.setter
+    def log_settings(self, value: dict[str, dict[str, Any]]) -> None:
+        self.__dict__["_log_settings"] = value
+
+    @property
+    def log_errors(self) -> dict[str, Exception]:
+        """An error to raise per read: ``info``, ``authenticate``, ``authinfo``,
+        ``has_privileges``, ``resolve``, ``settings``, ``field_caps``, ``search``, ``pit``."""
+        return self._log_attr("_log_errors", {})
+
+    @log_errors.setter
+    def log_errors(self, value: dict[str, Exception]) -> None:
+        self.__dict__["_log_errors"] = value
+
+    def _maybe_fail(self, name: str) -> None:
+        error = self.log_errors.get(name)
+        if error is not None:
+            raise error
+
+    async def info_logs(self) -> dict[str, Any] | None:
+        self._maybe_fail("info")
+        if not self.log_cluster_monitor:
+            raise FakeHTTPError(403, "action [cluster:monitor/main] is unauthorized for API key")
+        if self.log_flavour == "opensearch":
+            return {"cluster_name": "fake", "version": {"distribution": "opensearch", "number": "2.11.0"}}
+        return {"cluster_name": "fake", "version": {"number": "8.19.12"}}
+
+    async def authenticate_logs(self) -> dict[str, Any] | None:
+        self._maybe_fail("authenticate")
+        if self.log_flavour == "opensearch":
+            raise FakeHTTPError(404, "no handler found for uri [/_security/_authenticate]")
+        return copy.deepcopy(self.log_security_identity)
+
+    async def authinfo_logs(self) -> dict[str, Any] | None:
+        self._maybe_fail("authinfo")
+        if self.log_flavour != "opensearch":
+            raise FakeHTTPError(404, "no handler found for uri [/_plugins/_security/authinfo]")
+        return copy.deepcopy(self.log_security_identity)
+
+    async def has_privileges_logs(self, cluster: list[str], index: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """The real ``_has_privileges`` shape: per cluster privilege and per pattern."""
+        self._maybe_fail("has_privileges")
+        unknown = self.log_unknown_privileges
+        for name in cluster:
+            if name in unknown:
+                raise FakeHTTPError(400, _UNKNOWN_PRIVILEGE_MESSAGES["cluster"].format(name=name))
+        for entry in index:
+            for name in entry.get("privileges") or []:
+                if name in unknown:
+                    raise FakeHTTPError(400, _UNKNOWN_PRIVILEGE_MESSAGES["index"].format(name=name))
+        held = self.log_privileges
+        held_cluster = set(held.get("cluster") or set())
+        by_pattern = held.get("index_by_pattern") or {}
+        out_index: dict[str, dict[str, bool]] = {}
+        all_true = True
+        for entry in index:
+            for pattern in entry.get("names") or []:
+                names = set(by_pattern.get(pattern, held.get("index") or set()))
+                granted = {p: (p in names or "all" in names) for p in entry.get("privileges") or []}
+                out_index[pattern] = granted
+                all_true = all_true and all(granted.values())
+        out_cluster = {p: (p in held_cluster or "all" in held_cluster) for p in cluster}
+        all_true = all_true and all(out_cluster.values())
+        return {"username": self.log_security_identity.get("username", ""),
+                "has_all_requested": all_true, "cluster": out_cluster,
+                "index": out_index, "application": {}}
+
+    async def resolve_index_logs(self, pattern: str) -> dict[str, Any] | None:
+        """``_resolve/index`` over the seeded log indices (every wildcard state): open
+        and closed indices, ``hidden`` for a leading dot, a data stream for ``.ds-``."""
+        self._maybe_fail("resolve")
+        indices: list[dict[str, Any]] = []
+        streams: dict[str, list[str]] = {}
+        names = list(self.docs) + [n for n in self.closed_log_indices if n not in self.docs]
+        for part in pattern.split(","):
+            part = part.strip()
+            for name in names:
+                if not fnmatch.fnmatch(name, part) or any(i["name"] == name for i in indices):
+                    continue
+                attrs = ["closed" if name in self.closed_log_indices else "open"]
+                if name.startswith("."):
+                    attrs.append("hidden")
+                row: dict[str, Any] = {"name": name, "attributes": attrs}
+                if name.startswith(".ds-"):
+                    stream = re.sub(r"-\d{4}\.\d{2}\.\d{2}-\d+$", "", name[4:])
+                    row["data_stream"] = stream
+                    streams.setdefault(stream, []).append(name)
+                indices.append(row)
+        aliases = [{"name": alias, "indices": [target]} for alias, target in self.alias_to_index.items()
+                   if any(fnmatch.fnmatch(alias, p.strip()) for p in pattern.split(","))]
+        return {"indices": indices, "aliases": aliases,
+                "data_streams": [{"name": n, "backing_indices": b, "timestamp_field": "@timestamp"}
+                                 for n, b in streams.items()]}
+
+    async def index_settings_logs(self, pattern: str, names: list[str]) -> dict[str, Any] | None:
+        self._maybe_fail("settings")
+        out: dict[str, Any] = {}
+        for index in self._matching_indices(pattern):
+            own = self.log_settings.get(index) or {}
+            values = {n: own.get(n, 10000 if n == "index.max_result_window" else None) for n in names}
+            out[index] = {"settings": {k: v for k, v in values.items() if k in own},
+                          "defaults": {k: v for k, v in values.items() if k not in own}}
+        return out
 
     # ----- test helpers -----
     def add_log(self, index: str, source: dict[str, Any], doc_id: str | None = None) -> str:
@@ -167,9 +402,174 @@ class InMemoryESClient(BaseESClient):
         return True
 
     async def search_logs(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
-        return self._evaluate(index, body)
+        errors = self.__dict__.get("_log_errors") or {}
+        if errors.get("search") is not None:
+            raise errors["search"]
+        resp = self._evaluate(index, body, skip=self.__dict__.get("_closed_log_indices") or None)
+        return self._apply_partial(index, body, resp)
+
+    # ----- Round 20 (HUNT-10): partial answers -----
+    def inject_partial(
+        self, *, timed_out: bool = False, failed_shards: int = 0, count: int | None = None,
+        when: Callable[[str, dict[str, Any]], bool] | None = None,
+    ) -> None:
+        """Make the next log searches answer as a cluster does from part of its data:
+        ``timed_out: true`` and/or ``_shards.failed`` (``response_is_complete`` then
+        reads false). ``count`` limits it to that many searches (``None``: until
+        :meth:`clear_partial`); ``when(index, body)`` picks which searches it applies
+        to (the others answer whole and do not use up ``count``)."""
+        self.__dict__["_partial"] = {"timed_out": bool(timed_out), "failed_shards": max(0, int(failed_shards)),
+                                     "remaining": count, "when": when}
+
+    def clear_partial(self) -> None:
+        """Stop injecting partial answers."""
+        self.__dict__.pop("_partial", None)
+
+    def _apply_partial(self, index: str, body: dict[str, Any], resp: dict[str, Any]) -> dict[str, Any]:
+        spec = self.__dict__.get("_partial")
+        if not spec:
+            return resp
+        when = spec.get("when")
+        if when is not None and not when(index, body):
+            return resp
+        remaining = spec.get("remaining")
+        if remaining is not None:
+            if remaining <= 0:
+                return resp
+            spec["remaining"] = remaining - 1
+        total = max(1, int(spec["failed_shards"]) + 1)
+        failed = int(spec["failed_shards"])
+        resp["timed_out"] = bool(spec["timed_out"])
+        resp["_shards"] = {"total": total, "successful": total - failed, "skipped": 0, "failed": failed}
+        return resp
+
+    def _refuse_cidr_on_non_ip(self, pattern: str, body: dict[str, Any]) -> None:
+        """Strict mode (Round 20): a ``term`` or ``terms`` value in CIDR form on a field an
+        index pins to a type other than ``ip`` (:meth:`set_log_field_types`). Elasticsearch
+        applies a CIDR as a range only on an ``ip`` field and matches it as literal text on a
+        ``keyword`` one, which this fake's name-based address matching would hide."""
+        pinned_all: dict[str, dict[str, set[str]]] = self.__dict__.get("_log_field_types") or {}
+        if not pinned_all:
+            return
+        pinned = [pinned_all[n] for n in self._matching_indices(pattern) if n in pinned_all]
+        if not pinned:
+            return
+
+        def cidr(value: Any) -> bool:
+            value = value.get("value") if isinstance(value, dict) else value
+            return isinstance(value, str) and "/" in value and _parsed_ip_term(value.strip()) is not None
+
+        def walk(node: Any, path: str) -> None:
+            if isinstance(node, dict):
+                for key, value in node.items():
+                    if key in ("term", "terms") and isinstance(value, dict):
+                        for field_name, wanted in value.items():
+                            values = wanted if key == "terms" and isinstance(wanted, list) else [wanted]
+                            if not any(cidr(v) for v in values):
+                                continue
+                            types = set().union(*(p.get(field_name, set()) for p in pinned))
+                            if types and types != {"ip"}:
+                                raise UnsupportedFakeQuery(f"{path}.{key}.{field_name}",
+                                                           "a CIDR value on a field not mapped as ip matches only "
+                                                           "its literal text in Elasticsearch")
+                    walk(value, f"{path}.{key}" if path else str(key))
+            elif isinstance(node, list):
+                for i, item in enumerate(node):
+                    walk(item, f"{path}[{i}]")
+
+        walk(body, "")
+
+    def _seq_numbers(self, names: set[str]) -> dict[tuple[str, str], int]:
+        """Each document's ``_seq_no``: its position in its index, in insertion order."""
+        out: dict[tuple[str, str], int] = {}
+        for name in names:
+            for pos, did in enumerate(self.docs.get(name) or {}):
+                out[(name, did)] = pos
+        return out
+
+    # ----- Round 18: field capabilities of the log surface -----
+    def set_log_field_types(self, index: str, types: dict[str, Any]) -> None:
+        """Pin the mapping types of log fields for ``index`` (a test's stand-in for a
+        real mapping): ``{"source.ip": "ip", "user.name": ["text", "keyword"]}``. A
+        field listed here is reported with these types; every other field is inferred
+        from the documents (:meth:`field_caps_logs`)."""
+        pinned = self.__dict__.setdefault("_log_field_types", {})
+        pinned.setdefault(index, {}).update(
+            {path: ({t} if isinstance(t, str) else set(t)) for path, t in types.items()})
+
+    def log_identity(self) -> str:
+        token = self.__dict__.get("_identity_token")
+        if token is None:
+            token = self.__dict__["_identity_token"] = new_id()
+        return f"fake:{token}"
+
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None,
+                              include_unmapped: bool = False) -> dict[str, Any] | None:
+        """A ``_field_caps`` answer from the seeded documents: a pinned type
+        (:meth:`set_log_field_types`) wins; otherwise a value under a path ending ``.ip``
+        that parses as an address is ``ip``, a number ``long``, a boolean ``boolean``,
+        a string under a path in ``log_date_fields`` that parses as ISO-8601 ``date``
+        (Round 19), any other string ``keyword``. A field no matching document holds is
+        absent. ``self.field_caps_error`` (an exception) makes the read fail. Round 19:
+        a type held by only some indices lists them (``indices``), and
+        ``include_unmapped`` adds an ``unmapped`` type for the indices without it."""
+        error = self.__dict__.get("field_caps_error") or (self.__dict__.get("_log_errors") or {}).get("field_caps")
+        if error is not None:
+            raise error
+        self.__dict__["field_caps_calls"] = self.__dict__.get("field_caps_calls", 0) + 1
+        pinned_all: dict[str, dict[str, set[str]]] = self.__dict__.get("_log_field_types", {})
+        dates: set[str] = self.__dict__.get("_log_date_fields") or set()
+        closed: set[str] = self.__dict__.get("_closed_log_indices") or set()
+        matched = [n for n in self._matching_indices(index) if n not in closed]
+        wanted = None if not fields or fields == ["*"] else set(fields)
+        # A read for named fields walks only the branches that can hold them (the same
+        # leaves, in the same order, as :func:`_flatten` gives for those paths): the index
+        # list read (``engine.log_explore``) asks for the time field alone on every log read.
+        prefixes = _path_prefixes(wanted) if wanted is not None else frozenset()
+        types: dict[str, dict[str, set[str]]] = {}
+        for name in matched:
+            for path, kinds in (pinned_all.get(name) or {}).items():
+                for kind in kinds:
+                    types.setdefault(path, {}).setdefault(kind, set()).add(name)
+            for src in self.docs[name].values():
+                leaves = _flatten(src) if wanted is None else _flatten_wanted(src, wanted, prefixes)
+                for path, value in leaves:
+                    if path in (pinned_all.get(name) or {}):
+                        continue
+                    kind = _infer_type(path, value)
+                    if kind == "keyword" and path in dates and isinstance(value, str) \
+                            and parse_es_timestamp(value) is not None:
+                        kind = "date"
+                    types.setdefault(path, {}).setdefault(kind, set()).add(name)
+        out: dict[str, Any] = {}
+        for path, kinds in types.items():
+            if wanted is not None and path not in wanted:
+                continue
+            entry: dict[str, Any] = {}
+            holders: set[str] = set()
+            for kind in sorted(kinds):
+                held = kinds[kind]
+                holders |= held
+                cap: dict[str, Any] = {"type": kind, "searchable": True,
+                                       "aggregatable": kind not in ("text", "match_only_text")}
+                if len(kinds) > 1 or (include_unmapped and len(held) < len(matched)):
+                    cap["indices"] = sorted(held)
+                entry[kind] = cap
+            if include_unmapped and len(holders) < len(matched):
+                entry["unmapped"] = {"type": "unmapped", "searchable": False, "aggregatable": False,
+                                     "indices": sorted(set(matched) - holders)}
+            out[path] = entry
+        if include_unmapped and wanted:
+            for path in wanted:
+                if path not in out and matched:
+                    out[path] = {"unmapped": {"type": "unmapped", "searchable": False,
+                                              "aggregatable": False, "indices": sorted(matched)}}
+        return {"indices": matched, "fields": out}
 
     async def open_log_pit(self, index: str, keep_alive: str = "1m") -> str | None:
+        errors = self.__dict__.get("_log_errors") or {}
+        if errors.get("pit") is not None:
+            raise errors["pit"]
         # The in-memory store is deterministic for the duration of a synchronous
         # test search.  A token exercises the same search_after/PIT connector path;
         # no independent snapshot object is needed for the offline tests.
@@ -462,7 +862,19 @@ class InMemoryESClient(BaseESClient):
                 hits.append((name, did, src))
         return hits
 
-    def _evaluate(self, pattern: str, body: dict[str, Any]) -> dict[str, Any]:
+    def _evaluate(self, pattern: str, body: dict[str, Any], *, skip: set[str] | None = None) -> dict[str, Any]:
+        strict = bool(getattr(self, "strict", False))
+        clock = getattr(self, "clock", None)
+        if strict:
+            try:
+                validate_body(body, has_clock=clock is not None)
+                self._refuse_cidr_on_non_ip(pattern, body)
+            except UnsupportedFakeQuery as exc:
+                self.__dict__.setdefault("refusals", []).append(exc.path)
+                raise
+        if clock is not None:
+            # Round 20 (HUNT-10): ``now`` bounds read the injected clock (UTC).
+            body = resolve_body_now(body, int(float(clock()) * 1000))
         query = body.get("query", {"match_all": {}})
         pit = body.get("pit") or {}
         pit_id = pit.get("id") if isinstance(pit, dict) else None
@@ -473,22 +885,64 @@ class InMemoryESClient(BaseESClient):
             candidates = snapshot.rows(self.docs) if isinstance(snapshot, _HighWaterSnapshot) else snapshot
         else:
             candidates = self._all_hits(pattern)
+            if skip:
+                # Round 19: a search does not read closed indices (as Elasticsearch).
+                candidates = [row for row in candidates if row[0] not in skip]
+        matches = _matcher(query)
         matched = [
             (idx, did, src)
             for (idx, did, src) in candidates
-            if _matches(query, did, src, idx)
+            if matches(did, src, idx)
         ]
 
-        # Sorting
+        # Round 20 (HUNT-10): scores (only for a ``function_score``) and ``_seq_no``.
         sort = body.get("sort")
+        aggs = body.get("aggs") or body.get("aggregations")
+        scoring = has_function_score(query)
+        named = sort_names(sort)
+        needs_meta = strict or scoring or bool(named & {"_score", "_seq_no"}) or (
+            bool(aggs) and _aggs_need_meta(aggs))
+        seq_of: dict[tuple[str, str], int] = (
+            self._seq_numbers({idx for (idx, _d, _s) in matched}) if needs_meta else {})
+        score_of: dict[tuple[str, str], float] = {}
+        if scoring:
+            for idx, did, src in matched:
+                score_of[(idx, did)] = query_score(query, did, src, idx, seq_of.get((idx, did), 0), _matches)
+
+        def meta_key(row: tuple[str, str, dict[str, Any]], field: str) -> Any:
+            if field == "_score":
+                return score_of.get((row[0], row[1]), 0.0)
+            if field == "_seq_no":
+                return seq_of.get((row[0], row[1]), 0)
+            return _sort_key(row[1], row[2], field)
+
+        # Sorting
         if sort:
-            for clause in reversed(_normalise_sort(sort)):
+            missing = _sort_missing(sort)
+            clauses = _normalise_sort(sort)
+            if "_score" in named:
+                # ``"_score"`` written as a bare name sorts descending, as Elasticsearch.
+                bare = {item for item in (sort if isinstance(sort, list) else [sort]) if isinstance(item, str)}
+                clauses = [(f, "desc" if f == "_score" and f in bare else o) for (f, o) in clauses]
+            for clause in reversed(clauses):
                 field, order = clause
                 reverse = order == "desc"
+                if field in ("_score", "_seq_no"):
+                    matched.sort(key=lambda t, f=field: meta_key(t, f), reverse=reverse)
+                    continue
                 matched.sort(
                     key=lambda t, f=field: _sort_key(t[1], t[2], f),
                     reverse=reverse,
                 )
+                # An explicit ``missing`` places the documents without the field as
+                # Elasticsearch does, whatever the order (a stable second pass).
+                if missing.get(field) in ("_last", "_first"):
+                    last = missing[field] == "_last"
+                    matched.sort(key=lambda t, f=field, last=last: (
+                        (dotted_get(t[2], f) is None) == last))
+        elif scoring:
+            # No sort: by score, highest first (ties in index and insertion order).
+            matched.sort(key=lambda t: (-score_of.get((t[0], t[1]), 0.0), t[0], seq_of.get((t[0], t[1]), 0)))
 
         total = len(matched)
         relation = "eq"
@@ -498,13 +952,20 @@ class InMemoryESClient(BaseESClient):
             # lower bound.
             total, relation = track, "gte"
         normalised_sort = _normalise_sort(sort)
+        meta_sort = bool(named & {"_score", "_seq_no"})
+
+        def row_sort_values(row: tuple[str, str, dict[str, Any]]) -> list[Any]:
+            if meta_sort:
+                return [meta_key(row, f) for (f, _o) in normalised_sort]
+            return _sort_values(row[1], row[2], normalised_sort)
+
         search_after = body.get("search_after")
         if search_after is not None and normalised_sort:
             matched = [
                 row
                 for row in matched
                 if _is_after(
-                    _sort_values(row[1], row[2], normalised_sort),
+                    row_sort_values(row),
                     list(search_after),
                     normalised_sort,
                 )
@@ -517,22 +978,111 @@ class InMemoryESClient(BaseESClient):
             {
                 "_index": idx,
                 "_id": did,
-                "_score": None,
+                "_score": score_of.get((idx, did)) if scoring else None,
                 "_source": projector(src) if projector is not None and isinstance(src, dict) else src,
-                "sort": _sort_values(did, src, _normalise_sort(sort)) if sort else None,
+                "sort": row_sort_values((idx, did, src)) if sort else None,
             }
             for (idx, did, src) in window
         ]
         result: dict[str, Any] = {
             "hits": {"total": {"value": total, "relation": relation}, "hits": hits},
         }
+        if strict:
+            # A real answer states whether it is whole (``response_is_complete``).
+            result["timed_out"] = False
+            result["_shards"] = {"total": 1, "successful": 1, "skipped": 0, "failed": 0}
         if pit_id:
             # A point-in-time search answers with the (possibly refreshed) PIT id.
             result["pit_id"] = str(pit_id)
-        aggs = body.get("aggs") or body.get("aggregations")
         if aggs:
-            result["aggregations"] = _aggregate(aggs, [src for (_i, _d, src) in matched])
+            sources = [src for (_i, _d, src) in matched]
+            if needs_meta:
+                # Round 20 (HUNT-10): every row's index, id, score and sequence number.
+                metas = [RowMeta(idx, did, score_of.get((idx, did)) if scoring else None,
+                                 seq_of.get((idx, did), 0)) for (idx, did, _s) in matched]
+                result["aggregations"] = _aggregate(
+                    aggs, sources, [m.index for m in metas], metas, strict)
+            elif "_index" in repr(aggs):
+                # Round 19: only an aggregation that reads ``_index`` needs the indices
+                # (keeps the two-argument form that tests wrap).
+                result["aggregations"] = _aggregate(aggs, sources, [idx for (idx, _d, _s) in matched])
+            else:
+                result["aggregations"] = _aggregate(aggs, sources)
         return result
+
+
+def _aggs_need_meta(aggs: Any) -> bool:
+    """Whether an aggregation tree reads a document's index, id or score (``_id``,
+    ``top_hits``, ``random_sampler``, ``_seq_no``): only then does the evaluator pass
+    each row's :class:`RowMeta` (other bodies keep the two-argument form tests wrap)."""
+    text = repr(aggs)
+    return any(token in text for token in ("'_id'", "'top_hits'", "'random_sampler'", "'_seq_no'", "'_score'"))
+
+
+def _flatten(src: Any, prefix: str = "") -> list[tuple[str, Any]]:
+    """Every leaf ``(dotted path, value)`` of a document (a list's items share its
+    path; a flattened dotted key is kept as it is)."""
+    out: list[tuple[str, Any]] = []
+    if isinstance(src, dict):
+        for key, value in src.items():
+            path = f"{prefix}{key}"
+            if isinstance(value, dict):
+                out.extend(_flatten(value, path + "."))
+            elif isinstance(value, list):
+                for item in value:
+                    if isinstance(item, dict):
+                        out.extend(_flatten(item, path + "."))
+                    elif item is not None:
+                        out.append((path, item))
+            elif value is not None:
+                out.append((path, value))
+    return out
+
+
+def _path_prefixes(wanted: set[str]) -> frozenset[str]:
+    """Every ``"a."``, ``"a.b."`` that starts a path of ``wanted`` (``"a.b.c"``): the
+    branches :func:`_flatten_wanted` walks into."""
+    return frozenset(path[: i + 1] for path in wanted for i, ch in enumerate(path) if ch == ".")
+
+
+def _flatten_wanted(src: Any, wanted: set[str], prefixes: frozenset[str],
+                    prefix: str = "") -> list[tuple[str, Any]]:
+    """The leaves of :func:`_flatten` whose path is in ``wanted``, in the same order,
+    without walking a branch none of them can be under (``prefixes``, from
+    :func:`_path_prefixes`)."""
+    out: list[tuple[str, Any]] = []
+    if isinstance(src, dict):
+        for key, value in src.items():
+            path = f"{prefix}{key}"
+            if isinstance(value, dict):
+                if path + "." in prefixes:
+                    out.extend(_flatten_wanted(value, wanted, prefixes, path + "."))
+            elif isinstance(value, list):
+                inner = path + "." in prefixes
+                leaf = path in wanted
+                if not (inner or leaf):
+                    continue
+                for item in value:
+                    if isinstance(item, dict):
+                        if inner:
+                            out.extend(_flatten_wanted(item, wanted, prefixes, path + "."))
+                    elif item is not None and leaf:
+                        out.append((path, item))
+            elif value is not None and path in wanted:
+                out.append((path, value))
+    return out
+
+
+def _infer_type(path: str, value: Any) -> str:
+    if isinstance(value, bool):
+        return "boolean"
+    if isinstance(value, (int, float)):
+        return "long" if isinstance(value, int) else "double"
+    if _is_ip_field(path):
+        # The address parsed once (:func:`_parsed_ip`): a capabilities read infers the type
+        # of every document's value, and a corpus repeats the same few addresses.
+        return "ip" if _parsed_ip(str(value)) is not None else "keyword"
+    return "keyword"
 
 
 def _project_source(src: Any, spec: Any) -> Any:
@@ -652,11 +1202,31 @@ def _matches(
         return True
     if "bool" in query:
         return _matches_bool(query["bool"], doc_id, src, index)
+    if "function_score" in query:
+        # Round 20 (HUNT-10): a ``function_score`` matches what its query matches (the
+        # score is computed apart, :func:`app.es.fake_sampling.query_score`).
+        return _matches(query["function_score"].get("query") or {"match_all": {}}, doc_id, src, index)
+    if "match_none" in query:
+        return False
     if "term" in query:
-        (field, value), = query["term"].items()
+        spec = {k: v for k, v in query["term"].items() if k not in ("boost", "_name")}
+        (field, value), = spec.items()
+        if field == "_id":
+            # Round 20 (HUNT-10): ``_id`` is a terms field, as in Elasticsearch.
+            return str(value.get("value") if isinstance(value, dict) else value) == doc_id
+        insensitive = False
+        if isinstance(value, dict):
+            # The long form: ``{"value": ..., "case_insensitive": true}``.
+            insensitive = bool(value.get("case_insensitive", False))
+            value = value.get("value")
+        if insensitive:
+            return _term_match(src, field, value, index=index, insensitive=True)
         return _term_match(src, field, value, index=index)
     if "terms" in query:
-        (field, values), = query["terms"].items()
+        spec = {k: v for k, v in query["terms"].items() if k not in ("boost", "_name")}
+        (field, values), = spec.items()
+        if field == "_id":
+            return doc_id in {str(v) for v in values}
         if _is_ip_field(field):
             return any(_term_match(src, field, v, index=index) for v in values)
         actual = index if field == "_index" else dotted_get(src, field)
@@ -671,6 +1241,10 @@ def _matches(
         return dotted_get(src, query["exists"]["field"]) is not None
     if "match" in query:
         (field, value), = query["match"].items()
+        if isinstance(value, dict):
+            # Round 20 (HUNT-10): the long form ``{field: {"query": ...}}`` reads its
+            # ``query``, as ``match_phrase`` does (it compared the object's text before).
+            value = value.get("query", "")
         actual = dotted_get(src, field)
         return actual is not None and str(value).lower() in str(actual).lower()
     if "match_phrase" in query:
@@ -698,6 +1272,10 @@ def _matches(
         prefix = str(spec.get("value", "")) if isinstance(spec, dict) else str(spec)
         actual = dotted_get(src, field)
         values = actual if isinstance(actual, list) else [actual]
+        if isinstance(spec, dict) and spec.get("case_insensitive"):
+            # Round 20 (HUNT-10): the option Round 18's entity clauses send.
+            low = prefix.lower()
+            return any(isinstance(v, str) and v.lower().startswith(low) for v in values)
         return any(isinstance(v, str) and v.startswith(prefix) for v in values)
     if "multi_match" in query:
         mm = query["multi_match"]
@@ -712,6 +1290,9 @@ def _matches(
         # space/AND-separated ``field:value`` clauses (ALL must match). Enough to
         # exercise a feed-scoping filter without a real Lucene parser. A clause with
         # no ``:`` is treated as a free-text substring over the ``message`` field.
+        # Elasticsearch joins bare spaces with OR and searches a bare word in every
+        # field, so strict mode (Round 20) accepts only ``field:value`` clauses joined
+        # by an explicit ``AND`` (``fake_sampling._check_query_string``).
         qs = str(query["query_string"].get("query", "")).strip()
         if not qs:
             return True
@@ -727,6 +1308,216 @@ def _matches(
                     return False
         return True
     return False
+
+
+_Predicate = Callable[..., bool]
+
+
+def _matcher(query: Any) -> _Predicate:
+    """``query`` as a predicate ``(doc_id, src, index="") -> bool`` that answers exactly as
+    :func:`_matches` does, read once per search instead of once per document (a corpus of a
+    few thousand documents is scanned many times a run, and reading the query dominated it).
+
+    ``bool``, ``term``, ``terms``, ``range`` and ``exists`` are compiled, in the order
+    :func:`_matches` tries them; every other clause, and any clause of an unusual shape, is
+    answered by :func:`_matches` itself, so an error a malformed clause raises is still raised
+    when, and only when, a document reaches it.
+
+    The compiled clauses fold in the interpreter's own steps (:func:`_matches_bool`,
+    :func:`_term_match`, :func:`_range_match`). A test replaces one of those, or ``_matches``
+    itself, to emulate what a real cluster does (an analysed ``text`` field, an ``_index``
+    wildcard), so while any of them is not the one this module defines (:data:`_HOOKS`) the
+    whole query is interpreted and every document reaches the replacement."""
+    if _hooks_replaced():
+        return _interpreted(query)
+    return _compile_child(query)
+
+
+def _hooks_replaced() -> bool:
+    """Whether a matching step :func:`_matcher` folds in has been replaced (a test's
+    ``monkeypatch.setattr(fake, "_term_match", ...)``)."""
+    module = globals()
+    return any(module[name] is not original for name, original in _HOOKS.items())
+
+
+def _interpreted(query: Any) -> _Predicate:
+    def pred(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        return _matches(query, doc_id, src, index)
+
+    return pred
+
+
+def _always(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+    return True
+
+
+def _compile_child(query: Any) -> _Predicate:
+    try:
+        return _compile_query(query)
+    except Exception:  # noqa: BLE001 - the interpreter answers (and raises) as before
+        return _interpreted(query)
+
+
+def _compile_query(query: Any) -> _Predicate:
+    if not query or "match_all" in query:
+        return _always
+    if not isinstance(query, dict):
+        return _interpreted(query)
+    if "bool" in query:
+        return _compile_bool(query["bool"])
+    if "function_score" in query or "match_none" in query:
+        return _interpreted(query)
+    if "term" in query:
+        return _compile_term(query["term"])
+    if "terms" in query:
+        return _compile_terms(query["terms"])
+    if "range" in query:
+        (field, bounds), = query["range"].items()
+        return _compile_range(field, bounds)
+    if "ids" in query:
+        return _interpreted(query)
+    if "exists" in query:
+        exists_field = query["exists"]["field"]
+
+        def exists(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return dotted_get(src, exists_field) is not None
+
+        return exists
+    return _interpreted(query)
+
+
+def _compile_bool(b: Any) -> _Predicate:
+    """:func:`_matches_bool`, compiled."""
+    hard = [_compile_child(clause) for clause in b.get("filter", []) + b.get("must", [])]
+    negated = [_compile_child(clause) for clause in b.get("must_not", [])]
+    should_clauses = b.get("should", [])
+    min_should = 0
+    should: list[_Predicate] = []
+    if should_clauses:
+        has_hard = bool(b.get("filter") or b.get("must"))
+        min_should = int(b.get("minimum_should_match", 0 if has_hard else 1))
+        should = [_compile_child(clause) for clause in should_clauses]
+    any_should = bool(should_clauses)
+
+    def pred(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        for clause in hard:
+            if not clause(doc_id, src, index):
+                return False
+        for clause in negated:
+            if clause(doc_id, src, index):
+                return False
+        if any_should:
+            if min_should <= 0:
+                return True
+            hits = 0
+            for clause in should:
+                if clause(doc_id, src, index):
+                    hits += 1
+                    if hits >= min_should:
+                        return True
+            return False
+        return True
+
+    return pred
+
+
+def _compile_term(term: Any) -> _Predicate:
+    """The ``term`` branch of :func:`_matches` and :func:`_term_match`, compiled."""
+    spec = {k: v for k, v in term.items() if k not in ("boost", "_name")}
+    (field, value), = spec.items()
+    if field == "_id":
+        wanted_id = str(value.get("value") if isinstance(value, dict) else value)
+
+        def by_id(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return wanted_id == doc_id
+
+        return by_id
+    insensitive = False
+    if isinstance(value, dict):
+        insensitive = bool(value.get("case_insensitive", False))
+        value = value.get("value")
+    if insensitive:
+        def folded(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return _term_match(src, field, value, index=index, insensitive=True)
+
+        return folded
+    on_index = field == "_index"
+    if _is_ip_field(field):
+        def address(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            actual = index if on_index else dotted_get(src, field)
+            if actual is None:
+                return False
+            return _ip_match(actual, value)
+
+        return address
+    text = str(value)
+
+    def exact(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        actual = index if on_index else dotted_get(src, field)
+        if actual is None:
+            return False
+        if isinstance(actual, list):
+            return text in {str(a) for a in actual}
+        return str(actual) == text
+
+    return exact
+
+
+def _compile_terms(terms: Any) -> _Predicate:
+    """The ``terms`` branch of :func:`_matches`, compiled."""
+    spec = {k: v for k, v in terms.items() if k not in ("boost", "_name")}
+    (field, values), = spec.items()
+    if field == "_id":
+        ids = {str(v) for v in values}
+
+        def by_id(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return doc_id in ids
+
+        return by_id
+    if _is_ip_field(field):
+        listed = list(values)
+
+        def address(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+            return any(_term_match(src, field, v, index=index) for v in listed)
+
+        return address
+    on_index = field == "_index"
+    wanted = {str(v) for v in values}
+
+    def exact(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        actual = index if on_index else dotted_get(src, field)
+        actual_list = actual if isinstance(actual, list) else [actual]
+        return any(str(a) in wanted for a in actual_list)
+
+    return exact
+
+
+def _compile_range(field: Any, bounds: Any) -> _Predicate:
+    """:func:`_range_match`, compiled: each bound read once."""
+    checks: list[tuple[str, float]] = []
+    for op in ("gte", "gt", "lte", "lt"):
+        if op in bounds:
+            bound = _to_comparable(bounds[op])
+            if bound is None:
+                continue
+            checks.append((op, bound))
+
+    def in_range(doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        actual = _to_comparable(dotted_get(src, field))
+        if actual is None:
+            return False
+        for op, bound in checks:
+            if op == "gte" and not actual >= bound:
+                return False
+            if op == "gt" and not actual > bound:
+                return False
+            if op == "lte" and not actual <= bound:
+                return False
+            if op == "lt" and not actual < bound:
+                return False
+        return True
+
+    return in_range
 
 
 def _matches_bool(
@@ -757,13 +1548,16 @@ def _matches_bool(
 
 
 def _term_match(
-    src: dict[str, Any], field: str, value: Any, *, index: str = ""
+    src: dict[str, Any], field: str, value: Any, *, index: str = "", insensitive: bool = False,
 ) -> bool:
     actual = index if field == "_index" else dotted_get(src, field)
     if actual is None:
         return False
     if _is_ip_field(field):
         return _ip_match(actual, value)
+    if insensitive:
+        wanted = str(value).lower()
+        return any(str(a).lower() == wanted for a in (actual if isinstance(actual, list) else [actual]))
     if isinstance(actual, list):
         return str(value) in {str(a) for a in actual}
     return str(actual) == str(value)
@@ -775,20 +1569,40 @@ def _is_ip_field(field: str) -> bool:
     return field == "ip" or field.endswith(".ip")
 
 
+@functools.lru_cache(maxsize=262_144)
+def _parsed_ip(text: str) -> Any:
+    """An address parsed once (``None`` when ``text`` is not one): every ``ip`` term
+    compares each document's value, so a scan re-reads the same few addresses."""
+    try:
+        return ipaddress.ip_address(text.strip())
+    except ValueError:
+        return None
+
+
+@functools.lru_cache(maxsize=4_096)
+def _parsed_ip_term(text: str) -> tuple[Any, Any] | None:
+    """A term value as ``(network, address)`` (one of them set), ``None`` when it is
+    neither an address nor a network."""
+    try:
+        network = ipaddress.ip_network(text, strict=False) if "/" in text else None
+        address = None if network is not None else ipaddress.ip_address(text)
+    except ValueError:
+        return None
+    return network, address
+
+
 def _ip_match(actual: Any, value: Any) -> bool:
     """An ``ip`` field term: equal addresses (in any spelling), or an address inside
     a CIDR value. A value that is not an address falls back to text equality."""
     values = actual if isinstance(actual, list) else [actual]
     text = str(value).strip()
-    try:
-        network = ipaddress.ip_network(text, strict=False) if "/" in text else None
-        address = None if network is not None else ipaddress.ip_address(text)
-    except ValueError:
+    parsed = _parsed_ip_term(text)
+    if parsed is None:
         return any(str(a) == text for a in values)
+    network, address = parsed
     for item in values:
-        try:
-            candidate = ipaddress.ip_address(str(item).strip())
-        except ValueError:
+        candidate = _parsed_ip(str(item))
+        if candidate is None:
             continue
         if network is not None and candidate.version == network.version and candidate in network:
             return True
@@ -835,6 +1649,16 @@ def _range_match(src: dict[str, Any], field: str, bounds: dict[str, Any]) -> boo
     return True
 
 
+#: The interpreter's matching steps as this module defines them: :func:`_matcher` compiles a
+#: query only while each of these is the one in use (:func:`_hooks_replaced`).
+_HOOKS: dict[str, Callable[..., bool]] = {
+    "_matches": _matches,
+    "_matches_bool": _matches_bool,
+    "_term_match": _term_match,
+    "_range_match": _range_match,
+}
+
+
 # --------------------------------------------------------------------------- #
 # Sorting
 # --------------------------------------------------------------------------- #
@@ -847,6 +1671,17 @@ def _normalise_sort(sort: Any) -> list[tuple[str, str]]:
             for field, spec in item.items():
                 order = spec.get("order", "asc") if isinstance(spec, dict) else str(spec)
                 out.append((field, order))
+    return out
+
+
+def _sort_missing(sort: Any) -> dict[str, str]:
+    """``{field: "_last" | "_first"}`` for each sort clause that states ``missing``."""
+    out: dict[str, str] = {}
+    for item in sort if isinstance(sort, list) else [sort]:
+        if isinstance(item, dict):
+            for field, spec in item.items():
+                if isinstance(spec, dict) and isinstance(spec.get("missing"), str):
+                    out[field] = spec["missing"]
     return out
 
 
@@ -881,21 +1716,72 @@ def _is_after(
 # --------------------------------------------------------------------------- #
 # Aggregations
 # --------------------------------------------------------------------------- #
-def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str, Any]:
+def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]],
+               indices: list[str] | None = None, meta: list[RowMeta] | None = None,
+               strict: bool = False) -> dict[str, Any]:
+    """The aggregations of ``aggs`` over ``sources``. ``indices`` (parallel to
+    ``sources``, Round 19) names each document's index, so ``terms`` on ``_index`` and
+    ``_index`` clauses inside ``filters`` answer as Elasticsearch does.
+
+    Round 20 (HUNT-10): ``meta`` (parallel to ``sources``) carries each document's index,
+    id, score and ``_seq_no``, which ``_id`` terms and composite sources, ``top_hits`` and
+    ``random_sampler`` read; ``strict`` also computes ``sum``, fills empty histogram
+    buckets for ``min_doc_count: 0`` and states a ``terms`` answer's
+    ``sum_other_doc_count``. Without them (two or three arguments) every answer is what
+    it was before."""
+    idx_of = indices if indices is not None and len(indices) == len(sources) else [""] * len(sources)
+    ids_of = [m.id for m in meta] if meta is not None and len(meta) == len(sources) else [""] * len(sources)
+
+    def sub_call(sub: dict[str, Any], picked: list[int]) -> dict[str, Any]:
+        held = [sources[i] for i in picked]
+        if meta is not None:
+            return _aggregate(sub, held, [idx_of[i] for i in picked], [meta[i] for i in picked], strict)
+        return _aggregate(sub, held, [idx_of[i] for i in picked])
+
     out: dict[str, Any] = {}
     for name, body in aggs.items():
         if "terms" in body:
-            field = body["terms"]["field"]
-            size = int(body["terms"].get("size", 10))
+            spec = body["terms"]
+            field = spec["field"]
+            size = int(spec.get("size", 10))
+            sub = body.get("aggs") or body.get("aggregations")
+            include = spec.get("include")
+            wanted = {str(v) for v in include} if isinstance(include, list) else None
+            min_count = int(spec.get("min_doc_count", 1) or 1)
             counts: dict[str, int] = {}
-            for src in sources:
-                val = dotted_get(src, field)
-                if val is None:
+            members: dict[str, list[int]] = {}
+            for pos, src in enumerate(sources):
+                if field == "_index":
+                    val = idx_of[pos]
+                elif field == "_id" and meta is not None:
+                    val = ids_of[pos]
+                else:
+                    val = dotted_get(src, field)
+                if val is None or val == "":
                     continue
-                for v in (val if isinstance(val, list) else [val]):
-                    counts[str(v)] = counts.get(str(v), 0) + 1
-            buckets = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:size]
-            out[name] = {"buckets": [{"key": k, "doc_count": c} for k, c in buckets]}
+                for v in dict.fromkeys(str(x) for x in (val if isinstance(val, list) else [val])):
+                    if wanted is not None and v not in wanted:
+                        continue
+                    counts[v] = counts.get(v, 0) + 1
+                    members.setdefault(v, []).append(pos)
+            items = [kv for kv in counts.items() if kv[1] >= min_count]
+            order = spec.get("order")
+            if order:
+                items = _order_terms(name, items, order, sub, members, sub_call, strict)
+            else:
+                items = sorted(items, key=lambda kv: (-kv[1], kv[0]))
+            buckets = items[:size]
+            rows: list[dict[str, Any]] = []
+            for k, c in buckets:
+                row: dict[str, Any] = {"key": k, "doc_count": c}
+                if sub:
+                    # Round 19: a sub-aggregation per terms bucket (the per-index ages).
+                    row.update(sub_call(sub, members.get(k, [])))
+                rows.append(row)
+            out[name] = {"buckets": rows}
+            if strict:
+                out[name] = {"doc_count_error_upper_bound": 0,
+                             "sum_other_doc_count": sum(c for _k, c in items[size:]), "buckets": rows}
         elif "cardinality" in body:
             field = body["cardinality"]["field"]
             distinct = {
@@ -920,22 +1806,188 @@ def _aggregate(aggs: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str,
                     continue
                 bucket = keyer(ts)
                 buckets_map[bucket] = buckets_map.get(bucket, 0) + 1
+            if strict and dh.get("min_doc_count", 1) == 0 and buckets_map:
+                # Round 20 (HUNT-10): the empty buckets between the first and last one.
+                for key in _histogram_gap_keys(dh, keyer, min(buckets_map), max(buckets_map)):
+                    buckets_map.setdefault(key, 0)
             out[name] = {
                 "buckets": [
                     {"key": k, "doc_count": c} for k, c in sorted(buckets_map.items())
                 ]
             }
         elif "composite" in body:
-            out[name] = _composite(body, sources)
+            out[name] = _composite(body, sources, idx_of, meta, strict)
         elif "filters" in body:
             named = (body["filters"] or {}).get("filters") or {}
-            out[name] = {
-                "buckets": {
-                    key: {"doc_count": sum(1 for src in sources if _matches(query, "", src))}
-                    for key, query in named.items()
-                }
-            }
+            sub = body.get("aggs") or body.get("aggregations")
+            buckets: dict[str, Any] = {}
+            for key, query in named.items():
+                matches = _matcher(query)
+                picked = [pos for pos, src in enumerate(sources) if matches(ids_of[pos], src, idx_of[pos])]
+                bucket: dict[str, Any] = {"doc_count": len(picked)}
+                if sub:
+                    # Round 18: a sub-aggregation per bucket (the entity role timeline).
+                    bucket.update(sub_call(sub, picked))
+                buckets[key] = bucket
+            out[name] = {"buckets": buckets}
+        elif "filter" in body:
+            # Round 20 (HUNT-10): one query's documents, with sub-aggregations.
+            sub = body.get("aggs") or body.get("aggregations")
+            matches = _matcher(body["filter"])
+            picked = [pos for pos, src in enumerate(sources) if matches(ids_of[pos], src, idx_of[pos])]
+            bucket = {"doc_count": len(picked)}
+            if sub:
+                bucket.update(sub_call(sub, picked))
+            out[name] = bucket
+        elif "top_hits" in body:
+            out[name] = _top_hits(body["top_hits"], sources, idx_of, meta)
+        elif "random_sampler" in body:
+            spec = body["random_sampler"]
+            probability = float(spec.get("probability", 1.0))
+            seed = spec.get("seed", 0)
+            sub = body.get("aggs") or body.get("aggregations")
+            picked = [pos for pos in range(len(sources))
+                      if sampler_keeps(seed, idx_of[pos], ids_of[pos], probability)]
+            bucket = {"seed": seed, "probability": probability, "doc_count": len(picked)}
+            if sub:
+                inner = sub_call(sub, picked)
+                if 0 < probability < 1.0:
+                    inner = scale_counts(inner, 1.0 / probability, sub)
+                bucket.update(inner)
+            out[name] = bucket
+        elif "sum" in body and strict:
+            # Strict mode only: the lenient fake keeps NOT computing ``sum`` so that
+            # ``stores/usage`` takes its exact-scan fallback (Round 12 pin).
+            field = body["sum"]["field"]
+            total = 0.0
+            for src in sources:
+                for value in (dotted_get(src, field) if isinstance(dotted_get(src, field), list)
+                              else [dotted_get(src, field)]):
+                    number = _sum_number(value)
+                    if number is not None:
+                        total += number
+            out[name] = {"value": total}
+        elif "min" in body or "max" in body:
+            # Round 18: the earliest / latest value (first and last seen).
+            op = "min" if "min" in body else "max"
+            field = body[op]["field"]
+            values = [v for v in (_to_comparable(dotted_get(src, field)) for src in sources) if v is not None]
+            out[name] = {"value": (min(values) if op == "min" else max(values)) if values else None}
     return out
+
+
+def _sum_number(value: Any) -> float | None:
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value)
+    if isinstance(value, str) and _WHOLLY_NUMERIC.fullmatch(value.strip()):
+        return float(value.strip())
+    return None
+
+
+def _order_terms(
+    name: str, items: list[tuple[str, int]], order: Any, sub: dict[str, Any] | None,
+    members: dict[str, list[int]], sub_call: Callable[[dict[str, Any], list[int]], dict[str, Any]],
+    strict: bool,
+) -> list[tuple[str, int]]:
+    """``terms`` buckets in the requested ``order`` (``_count``, ``_key`` or a
+    single-value sub-aggregation such as a ``cardinality``), ties by key ascending."""
+    criteria = order if isinstance(order, list) else [order]
+    ranked = sorted(items, key=lambda kv: kv[0])
+    for criterion in reversed(criteria):
+        if not isinstance(criterion, dict) or len(criterion) != 1:
+            continue
+        (key, direction), = criterion.items()
+        desc = direction == "desc"
+        if key == "_count":
+            ranked.sort(key=lambda kv: kv[1], reverse=desc)
+            continue
+        if key == "_key":
+            ranked.sort(key=lambda kv: kv[0], reverse=desc)
+            continue
+        if not sub or key not in sub:
+            if strict:
+                raise UnsupportedFakeQuery(f"aggs.{name}.terms.order.{key}", "no such sub-aggregation")
+            continue
+        values: dict[str, Any] = {}
+        for term, _count in ranked:
+            answer = sub_call({key: sub[key]}, members.get(term, [])).get(key) or {}
+            values[term] = answer.get("value") if isinstance(answer, dict) else None
+        if desc:
+            ranked.sort(key=lambda kv: (values[kv[0]] is not None, values[kv[0]] or 0), reverse=True)
+        else:
+            ranked.sort(key=lambda kv: (values[kv[0]] is None, values[kv[0]] or 0))
+    return ranked
+
+
+def _top_hits(spec: dict[str, Any], sources: list[dict[str, Any]], idx_of: list[str],
+              meta: list[RowMeta] | None) -> dict[str, Any]:
+    """Round 20 (HUNT-10): the ``top_hits`` aggregation: ``size``, ``from``, ``sort`` by
+    ``_score`` or fields (by score when no sort is given), ``_source`` filtering."""
+    size = int(spec.get("size", 3))
+    frm = int(spec.get("from", 0) or 0)
+    sort = spec.get("sort")
+    metas = meta if meta is not None and len(meta) == len(sources) else [
+        RowMeta(idx_of[i], "", None, i) for i in range(len(sources))]
+    positions = list(range(len(sources)))
+
+    def key_of(pos: int, field: str) -> Any:
+        if field == "_score":
+            return metas[pos].score or 0.0
+        if field == "_seq_no":
+            return metas[pos].seq_no
+        return _sort_key(metas[pos].id, sources[pos], field)
+
+    by_score = not sort or "_score" in sort_names(sort)
+    if sort:
+        clauses = _normalise_sort(sort)
+        bare = {item for item in (sort if isinstance(sort, list) else [sort]) if isinstance(item, str)}
+        clauses = [(f, "desc" if f == "_score" and f in bare else o) for (f, o) in clauses]
+        for field, order in reversed(clauses):
+            positions.sort(key=lambda p, f=field: key_of(p, f), reverse=order == "desc")
+    else:
+        positions.sort(key=lambda p: (-(metas[p].score or 0.0), metas[p].index, metas[p].seq_no))
+    picked = positions[frm: frm + size] if size > 0 else []
+    projector = _source_projector(spec.get("_source"))
+    hits = []
+    for pos in picked:
+        src = sources[pos]
+        hit: dict[str, Any] = {
+            "_index": metas[pos].index or idx_of[pos],
+            "_id": metas[pos].id,
+            "_score": metas[pos].score if by_score else None,
+            "_source": projector(src) if projector is not None and isinstance(src, dict) else src,
+        }
+        if sort:
+            hit["sort"] = [key_of(pos, f) for (f, _o) in _normalise_sort(sort)]
+        hits.append(hit)
+    scores = [metas[p].score for p in positions if metas[p].score is not None]
+    return {"hits": {"total": {"value": len(sources), "relation": "eq"},
+                     "max_score": (max(scores) if scores and by_score else None), "hits": hits}}
+
+
+_GAP_STEP_MS = {"minute": 60_000, "hour": 3_600_000, "day": 23 * 3_600_000, "week": 6 * 86_400_000,
+                "month": 27 * 86_400_000, "quarter": 88 * 86_400_000, "year": 364 * 86_400_000}
+
+
+def _histogram_gap_keys(dh: dict[str, Any], keyer: Any, first: int, last: int) -> list[int]:
+    """Every bucket key from ``first`` to ``last`` (``min_doc_count: 0``): fixed widths
+    step by the interval; calendar periods step to the next period start in the zone."""
+    keys: list[int] = []
+    calendar = dh.get("calendar_interval")
+    if calendar is not None and str(calendar) in _CALENDAR_UNITS:
+        step = _GAP_STEP_MS[_CALENDAR_UNITS[str(calendar)]]
+        key = first
+        while key <= last and len(keys) < 100_000:
+            keys.append(key)
+            probe = key + step
+            while keyer(probe) <= key:
+                probe += max(1, step // 4)
+            key = keyer(probe)
+        return keys
+    width = _interval_to_ms(str(dh.get("fixed_interval", calendar or "1h")))
+    return list(range(first, last + 1, width))[:100_000]
 
 
 # Elasticsearch ``calendar_interval`` spellings → the calendar unit they bucket by.
@@ -980,12 +2032,19 @@ def _histogram_keyer(dh: dict[str, Any]) -> Any:
     return lambda ts: int(ts // interval_ms) * interval_ms
 
 
-def _composite_values(src: dict[str, Any], spec: dict[str, Any]) -> list[Any] | None:
+def _composite_values(src: dict[str, Any], spec: dict[str, Any], index: str = "",
+                      doc_id: str = "") -> list[Any] | None:
     """The value list one composite SOURCE yields for one document (``None`` = the
-    document produces no bucket for this source)."""
+    document produces no bucket for this source). Round 20: a ``terms`` source on
+    ``_index`` or ``_id`` reads the document's index or id."""
     if "terms" in spec:
         terms = spec["terms"]
-        raw = dotted_get(src, terms["field"])
+        field = terms["field"]
+        if field == "_index" and index:
+            return [index]
+        if field == "_id" and doc_id:
+            return [doc_id]
+        raw = dotted_get(src, field)
         values = raw if isinstance(raw, list) else ([] if raw is None else [raw])
         keys: list[Any] = []
         for value in values:
@@ -1015,24 +2074,29 @@ def _composite_order(value: Any) -> tuple:
     return (2, 0, str(value))
 
 
-def _composite(body: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str, Any]:
+def _composite(body: dict[str, Any], sources: list[dict[str, Any]], indices: list[str] | None = None,
+               meta: list[RowMeta] | None = None, strict: bool = False) -> dict[str, Any]:
     """A faithful-enough ``composite`` aggregation: terms + date_histogram sources,
     ``missing_bucket``, ``size``, ``after`` paging and an ``after_key`` (present whenever
     the page holds buckets, as in Elasticsearch). A multi-valued field emits one bucket
     combination per distinct value; each document counts once per combination.
-    Sub-aggregations run per bucket through the same evaluator."""
+    Sub-aggregations run per bucket through the same evaluator. Round 20 (HUNT-10):
+    ``_index`` and ``_id`` sources, and sub-aggregations that see each member's index,
+    id and score when ``meta`` is given."""
     comp = body["composite"]
     size = int(comp.get("size", 10))
+    idx_of = indices if indices is not None and len(indices) == len(sources) else [""] * len(sources)
+    ids_of = [m.id for m in meta] if meta is not None and len(meta) == len(sources) else [""] * len(sources)
     spec_sources: list[tuple[str, dict[str, Any]]] = []
     for item in comp.get("sources") or []:
         (name, spec), = item.items()
         spec_sources.append((name, spec))
-    members: dict[tuple, list[dict[str, Any]]] = {}
-    for src in sources:
+    members: dict[tuple, list[int]] = {}
+    for pos, src in enumerate(sources):
         per_source: list[list[Any]] = []
         skip = False
         for _name, spec in spec_sources:
-            values = _composite_values(src, spec)
+            values = _composite_values(src, spec, idx_of[pos], ids_of[pos])
             if values is None:
                 skip = True
                 break
@@ -1043,7 +2107,7 @@ def _composite(body: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str,
         for values in per_source:
             combos = [combo + (value,) for combo in combos for value in values]
         for combo in dict.fromkeys(combos):
-            members.setdefault(combo, []).append(src)
+            members.setdefault(combo, []).append(pos)
     ordered = sorted(members, key=lambda k: tuple(_composite_order(v) for v in k))
     after = comp.get("after")
     if isinstance(after, dict):
@@ -1053,12 +2117,18 @@ def _composite(body: dict[str, Any], sources: list[dict[str, Any]]) -> dict[str,
     sub_aggs = body.get("aggs") or body.get("aggregations")
     buckets = []
     for combo in page:
+        picked = members[combo]
         bucket: dict[str, Any] = {
             "key": {name: value for (name, _spec), value in zip(spec_sources, combo)},
-            "doc_count": len(members[combo]),
+            "doc_count": len(picked),
         }
         if sub_aggs:
-            bucket.update(_aggregate(sub_aggs, members[combo]))
+            held = [sources[i] for i in picked]
+            if meta is not None:
+                bucket.update(_aggregate(sub_aggs, held, [idx_of[i] for i in picked],
+                                         [meta[i] for i in picked], strict))
+            else:
+                bucket.update(_aggregate(sub_aggs, held))
         buckets.append(bucket)
     out: dict[str, Any] = {"buckets": buckets}
     if buckets:

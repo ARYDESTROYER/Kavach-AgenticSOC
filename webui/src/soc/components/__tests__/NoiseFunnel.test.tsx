@@ -251,7 +251,7 @@ describe('NoiseFunnel', () => {
       expect(Number(ribbon.dataset.targetHeight)).toBeGreaterThan(0);
     });
     expect(view.container.querySelectorAll('[data-flow-label]')).toHaveLength(5);
-    expect(screen.getAllByText('Alerts ingested').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Records ingested').length).toBeGreaterThan(0);
     expect(screen.getAllByText('After clustering').length).toBeGreaterThan(0);
   });
 
@@ -393,12 +393,12 @@ describe('NoiseFunnel', () => {
     );
     await user.click(screen.getByRole('radio', { name: 'Detailed' }));
     const inputs = screen.getByTestId('noise-detailed-inputs');
-    expect(inputs).toHaveTextContent(/167 alerts ingested\s*→\s*4 cases needed a human/);
+    expect(inputs).toHaveTextContent(/167 records ingested\s*→\s*4 cases needed a human/);
     expect(inputs).not.toHaveTextContent(/closed by a human/);
     const trigger = within(screen.getByTestId('noise-detailed-headline')).getByRole('button', { name: /, explain$/ });
     await user.click(trigger);
     const panel = await screen.findByRole('dialog');
-    expect(panel).toHaveTextContent('1 - 4 needed a human / 167 alerts ingested = 97.6%');
+    expect(panel).toHaveTextContent('1 - 4 needed a human / 167 records ingested = 97.6%');
     expect(panel).toHaveTextContent('100 x (1 - 4 / 167)');
     expect(panel).toHaveTextContent('Needs a human stage');
   });
@@ -436,7 +436,7 @@ describe('NoiseFunnel', () => {
     );
     expect(detailed).toHaveTextContent(/Reduced by\s*96%/i);
     // The headline's own inputs: its numerator is the Needs a human stage.
-    expect(detailed).toHaveTextContent(/1,000 alerts ingested\s*→\s*40 cases needed a human/i);
+    expect(detailed).toHaveTextContent(/1,000 records ingested\s*→\s*40 cases needed a human/i);
     const legacyBand = within(detailed).getByTestId('noise-flow-band');
     expect(legacyBand).toHaveClass('hidden', 'h-36', 'lg:block', 'lg:h-44');
     const legacySvg = legacyBand.querySelector('svg');
@@ -793,7 +793,7 @@ describe('NoiseFunnel', () => {
     const measured = screen.getByTestId('noise-alert-reduction');
     expect(measured).toHaveAttribute('data-measured', 'true');
     expect(measured).toHaveTextContent('Alert reduction96%');
-    expect(measured).toHaveTextContent('1,000 alerts became 40 cases');
+    expect(measured).toHaveTextContent('1,000 records became 40 cases');
     unmount();
 
     // Counters that cover only part of the window cannot carry the ratio: an em dash and
@@ -819,7 +819,7 @@ describe('NoiseFunnel', () => {
       />,
     );
     expect(screen.getByTestId('noise-alert-reduction')).toHaveTextContent(
-      /—Not measured: alert counters are still warming up\./,
+      /\u2014Not measured: record counters are still warming up\./,
     );
     unmount();
     render(
@@ -964,8 +964,8 @@ describe('NoiseFunnel Simple-mode stage shares', () => {
     render(<NoiseFunnel data={fixture()} animate={false} variant="flat" />);
     const label = (name: RegExp) => screen.getByRole('button', { name });
 
-    expect(label(/^Alerts ingested: 1,000 alerts, the flow baseline/i)).toBeInTheDocument();
-    expect(label(/^After clustering: 220 clusters, 22% of alerts ingested\./i)).toBeInTheDocument();
+    expect(label(/^Records ingested: 1,000 records, the flow baseline/i)).toBeInTheDocument();
+    expect(label(/^After clustering: 220 clusters, 22% of records ingested\./i)).toBeInTheDocument();
     expect(label(/^Cases opened: 40 cases, 18% of clusters\./i)).toBeInTheDocument();
     expect(label(/^Auto-cleared by AI: 25 cases, 63% of cases opened\./i)).toBeInTheDocument();
     expect(label(/^Escalated: 15 cases, 38% of cases opened\./i)).toBeInTheDocument();
@@ -1078,8 +1078,8 @@ describe('NoiseFunnel Simple-mode stage shares', () => {
     const chip = (name: RegExp) => within(rail).getByRole('button', { name });
     // Parent-relative, exactly like the graph labels — and the baseline is an em dash,
     // never the self-referential "100% of ingested" that contradicted the footnote.
-    expect(railShareText(chip(/^Ingested: 1000 alerts, the flow baseline/i))).toBe('—');
-    expect(railShareText(chip(/^Clustered: 220 clusters, 22% of alerts ingested$/i))).toBe('22%');
+    expect(railShareText(chip(/^Ingested: 1000 records, the flow baseline/i))).toBe(SHARE_DASH);
+    expect(railShareText(chip(/^Clustered: 220 clusters, 22% of records ingested$/i))).toBe('22%');
     expect(railShareText(chip(/^Cases opened: 40 cases, 18% of clusters$/i))).toBe('18%');
     expect(railShareText(chip(/^Auto-cleared: 25 cases, 63% of cases opened$/i))).toBe('63%');
     expect(railShareText(chip(/^Escalated: 15 cases, 38% of cases opened$/i))).toBe('38%');
@@ -1159,7 +1159,7 @@ describe('NoiseFunnel Simple-mode stage shares', () => {
     expect(await openShareRule()).toHaveTextContent(/Labels are the exact counts/i);
     // The rail still obeys the stated rule, baseline em dash included.
     expect(
-      railShareText(within(rail).getByRole('button', { name: /^Ingested: 1000 alerts/i })),
+      railShareText(within(rail).getByRole('button', { name: /^Ingested: 1000 records/i })),
     ).toBe('—');
   });
 

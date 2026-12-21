@@ -8,6 +8,7 @@
  */
 import {
   Activity,
+  Binoculars,
   BookOpen,
   Bookmark,
   CalendarDays,
@@ -57,6 +58,8 @@ export const STARTER_ICONS: Readonly<Record<string, LucideIcon>> = {
   continue: MessageSquareMore,
   saved_prompt: Bookmark,
   hunt: Crosshair,
+  // Round 20 (CHATUI D19): HUNT's daily event review starter family.
+  daily_review: Binoculars,
   approvals: ListChecks,
   platform: Activity,
   demo: FlaskConical,

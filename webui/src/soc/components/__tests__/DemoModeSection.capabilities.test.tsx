@@ -39,7 +39,7 @@ vi.mock('@/soc/demo', () => ({
 }));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
-import { DemoModeSection } from '../DemoModeSection';
+import { DemoModeSection, sourceActivityLine } from '../DemoModeSection';
 import { TooltipProvider } from '@/ui/tooltip';
 
 const renderDemo = () =>
@@ -79,7 +79,39 @@ describe('DemoModeSection capabilities (demo overhaul)', () => {
     expect(screen.getByText('Native source activity')).toBeInTheDocument();
     expect(screen.getByText('Splunk Enterprise')).toBeInTheDocument();
     expect(screen.getByText('HEC / HTTPS')).toBeInTheDocument();
-    expect(screen.getByText('120 events · 2 native alerts')).toBeInTheDocument();
+    // Review DEMO-14: what the simulator sent, never read as what a source holds.
+    expect(screen.getByText('120 events sent · 2 native alerts')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'What each simulated source has sent since Demo mode started. Sources and Logs count the events each source holds.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('words the Demo Elasticsearch store as what it holds, never as sent (leftover L7)', () => {
+    h.status = {
+      ...FULL,
+      source_activity: [
+        ...FULL.source_activity!,
+        {
+          source_id: 'demo-elastic', display_name: 'Elasticsearch (ECS logs)', ingest_mode: 'pull',
+          protocol: 'Elasticsearch search', healthy: true, events_total: 5141, alerts_total: 42,
+          system_detections_total: 0,
+        },
+      ],
+    };
+    renderDemo();
+    expect(screen.getByText('5,141 events held · 42 native alerts')).toBeInTheDocument();
+    expect(screen.queryByText(/5,141 events sent/)).toBeNull();
+    // The simulated push source still reads as sent since Demo mode started.
+    expect(screen.getByText('120 events sent · 2 native alerts')).toBeInTheDocument();
+    expect(screen.getByText(/A Demo store the console searches, such as Elasticsearch \(ECS logs\), shows the events it holds\./)).toBeInTheDocument();
+    expect(sourceActivityLine({ source_id: 'x', ingest_mode: 'pull', events_total: 1, alerts_total: 1, system_detections_total: 3 })).toBe(
+      '1 event held · 1 native alert',
+    );
+    expect(sourceActivityLine({ source_id: 'y', ingest_mode: 'push_http', events_total: 2, alerts_total: 0, system_detections_total: 1 })).toBe(
+      '2 events sent · 0 native alerts · 1 Agentic SOC detection',
+    );
   });
 
   it('falls back to a dash for an absent capability count', () => {
@@ -120,7 +152,7 @@ describe('DemoModeSection copy and semantics (Round 14)', () => {
       ],
     };
     renderDemo();
-    expect(screen.getByText(/12,345 events · 1,200 native alerts · 4,567 Agentic SOC detections/)).toBeInTheDocument();
+    expect(screen.getByText(/12,345 events sent · 1,200 native alerts · 4,567 Agentic SOC detections/)).toBeInTheDocument();
   });
 
   it('uses sentence-case labels, never tracked capitals', () => {

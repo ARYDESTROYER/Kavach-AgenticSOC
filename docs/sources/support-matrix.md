@@ -20,19 +20,25 @@ certified this release or that its transport durability has passed a live matrix
 
 All sources should be validated against a non-production tenant and a synthetic
 alert before wider rollout. Packaging and offline contract tests do not constitute
-live-vendor certification for Agentic SOC `0.2.0`.
+live-vendor certification for Agentic SOC `0.2.1`.
 
 ## Pull sources
 
 | Source | Mode | Image status | Current capability | Boundary |
 |---|---|---|---|---|
-| Elasticsearch | Pull | Core + full | PIT + `search_after` polling, structured search, fetch by ID, browse, draft connection test | Five-minute late overlap and bounded per-tick page/ID ledger |
-| OpenSearch | Pull | Core + full | Same connector contract with OpenSearch provenance and draft connection test | Validate exact distribution; no-PIT offset fallback is not exactly-once during concurrent refresh |
-| Wazuh indexer | Pull | Core + full | Reads `wazuh-alerts-*` with Wazuh field defaults and draft connection test | Connect to the indexer, not the dashboard; same PIT/fallback bounds apply |
+| Elasticsearch | Pull | Core + full | PIT + `search_after` polling, structured search, fetch by ID, browse, the full Test connection (connection, identity and privileges, indices and fields, data and samples, poll preview) | Five-minute late overlap and bounded per-tick page/ID ledger |
+| OpenSearch | Pull | Core + full | Saves with OpenSearch provenance; the bundled driver cannot read it yet | Reads **Error**: "this backend reads Elasticsearch only". Test connection stops at Identity |
+| Wazuh indexer | Pull | Core + full | Saves with Wazuh field defaults (`wazuh-alerts-*`); the bundled driver cannot read it yet | Same as OpenSearch: reads **Error** and its test stops at Identity. Connect to the indexer, not the dashboard |
 
 Pull sources are read-only consumers. Use a credential limited to `read` and index
 metadata on the exact log patterns; never use an Elastic superuser,
-`kibana_system`, or an OpenSearch/Wazuh administrator.
+`kibana_system`, or an OpenSearch/Wazuh administrator. Agentic SOC refuses to save a key
+with more access than that (`422 source_key_too_powerful`), and Test connection stops
+with "This key has more access than Agentic SOC allows."
+
+The OpenSearch and Wazuh indexer rows describe the bundled driver: it sends an
+Elasticsearch product check and API key header, which those servers do not answer as
+Elasticsearch does. A read path for them is on the roadmap.
 
 ## Receivers available in core and full images
 
@@ -43,6 +49,12 @@ metadata on the exact log patterns; never use an Elastic superuser,
 | Syslog | UDP/TCP/TLS listener | RFC 3164, RFC 5424, RFC 6587 TCP framing | UDP is lossy. TLS requires mounted certificate/private-key paths; optional client-CA verification enables mTLS. Selecting TLS fails closed when its material is missing. |
 | Local file/directory | File tail | Auto-detected text formats | Container path must be mounted; byte offsets are process-local in version 0.2 |
 | Redis Streams | Queue | Consumer group via the bundled Redis client | Production replay/claim behaviour and multi-replica ownership are not yet certified |
+
+Every push receiver has a **Receiver checks** test on its source page: Endpoint,
+Authentication, Signed request, Listener, Consumer and Recent deliveries, as they apply
+to the transport. A queue, broker or object-store test stops at the client library, the
+receiver's state and the deliveries it has seen; it does not send to or read from the
+broker.
 
 The push path normalises and processes inline. HTTP ingestion returns a retryable
 error, Kafka withholds its offset commit, and S3 notification mode retains the queue

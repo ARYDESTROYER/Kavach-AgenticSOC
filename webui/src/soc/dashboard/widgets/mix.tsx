@@ -263,9 +263,12 @@ export function humanVsAiTotals(posture: PostureResponse | null | undefined): Hu
   };
 }
 
+/** Month names for a UTC tick label, in the chart kit's day-first order ("28 Oct"). */
+const TICK_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'] as const;
+
 /**
- * A bucket's label in the chart kit's one day format, in UTC (the card says so): "Oct 28"
- * for a daily bucket; for a sub-day bucket "Oct 28 06:00", or "Oct 29" alone for the
+ * A bucket's label in the chart kit's one day format, in UTC (the card says so): "28 Oct"
+ * for a daily bucket; for a sub-day bucket "28 Oct 06:00", or "29 Oct" alone for the
  * bucket that starts at midnight, on a board of any length. It is the text a tick reads
  * when it names its day: the chart dates its ticks from each bucket's start itself (the
  * one time-axis rule, charts/x-axis.ts), and this label agrees with it. A bucket whose
@@ -274,7 +277,10 @@ export function humanVsAiTotals(posture: PostureResponse | null | undefined): Hu
 export function humanVsAiTick(startMs: number, bucketMinutes: number): string {
   const d = new Date(startMs);
   if (!Number.isFinite(d.getTime())) return '';
-  const day = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+  // The server counted these buckets in UTC, so the tick stays in UTC (Round 19 UIX 5.0),
+  // in the chart kit's own day-first "28 Oct" order (review of the Round 20 integration,
+  // CX-8) so the label agrees with the axis ticks.
+  const day = `${d.getUTCDate()} ${TICK_MONTHS[d.getUTCMonth()]}`;
   const hour = d.toISOString().slice(11, 16);
   if (bucketMinutes >= 1440) return day;
   return hour === '00:00' ? day : `${day} ${hour}`;

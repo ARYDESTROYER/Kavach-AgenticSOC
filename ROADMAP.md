@@ -11,15 +11,43 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
-**Current candidate (Version `0.2.0`, documentation line 0.2; Round 16):** the
+**Current release (Version `0.2.1`, documentation line 0.2; Rounds 17 to 20):** runbook
+trials ("In trial", then "Published"), the case Summary in place of the Brief, the restored
+sign-in page with an Enter your code step, and most runbook text fields and lists ten times
+longer (the titles, identifiers, phases, lookups and the library's size keep their limits)
+from Round 17; chat log investigations on Elasticsearch (`investigate_entity`, View event,
+per-source Query DSL and audit rows), the visual case Summary and a round of interface fixes
+from Round 18, which folds into the same untagged candidate; event logs beside alerts with
+signal routing, Event activity and an events share of the AI budget, the Logs explorer with
+one query language, a page and Test connection for each source with every saved key bound to
+its address, runbook trial telemetry, Move back to trial and a Performance view, and a
+standardisation sweep from Round 19, which folds in too; and from Round 20, investigations that
+can read every log source (opt-in, `investigator_logs.mode`), an audit row before every agent
+log read and one read limit per source, alerts, event logs and undeclared records told apart
+everywhere chat and the investigator look, threat hunting in chat and the daily event review
+at 06:00 (off by default) with the Hunts page, the rebuilt chat page and a Health page in
+Settings. See the `[0.2.1]` section of `CHANGELOG.md` and `Journal.md`. It is the first patch
+of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21):** Round 20 merged into
+`Testing` as `6a2bd975` (PR #159) with every CI lane green; the frozen release preparation
+(REL SPEC section 5.5) dates the `[0.2.1]` heading, the What's new notes and the Round 20 update
+2026-12-21, the **intended tag date**, finalises `docs/releases/0.2.1.md` and flips the
+release-status statements. Still to come: its pull request into `Testing`, the browser matrix
+on a Stable-stamped build, the tree-replacement promotion to `main`, the `main` push run, the
+maintainer's annotated `v0.2.1` tag (M4) and the release and Documentation workflows; the tag
+and its runs are recorded after they happen. Canonical acceptance (M5: the v0.1.1 bootstrap,
+the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is open for 0.2.0 and
+0.2.1, so v0.1.1 remains the last Stable release verified as installable.
+
+**Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
 `ARYDESTROYER/Kavach-AgenticSOC` identity with the Apache-2.0 license. 0.2.0 is a Stable
 release only when the exact accepted `main` commit has the immutable `v0.2.0` tag, its
 signed plan, public images and GitHub Release verify, and a canonical v0.1.1 bootstrap on
 PostgreSQL Compose (with `AGENTIC_SOC_UPDATE_REPOSITORY` set first) passes; the maintainer
-actions it depends on are SPEC §4.11 M1 to M7. Round 16 makes the AI agent's work visible,
-segregates the Case Manager into six tabs and an inspector, quiets the sign-in page,
-explains every number, reaches every stored case record, adds What's new and the
+actions it depends on are SPEC §4.11 M1 to M7. The `v0.2.0` tag and its signed release were
+published on 2026-12-02; the canonical v0.1.1 bootstrap (M5) is still with the maintainer.
+Round 16 makes the AI agent's work visible, segregates the Case Manager into six tabs and an
+inspector, quiets the sign-in page, explains every number, reaches every stored case record, adds What's new and the
 Communication group, and fixes the 81 bug-hunt ids (75 fixes and 6 merged duplicates); see
 `docs/research/2026-11-round16/SPEC.md` (§7 for the ranked backlog below, §8 "As built").
 
@@ -576,9 +604,11 @@ free agentic SOC, and §8.3 for the known limitations):**
   OpenSearch Security Analytics, Graylog, Wazuh push, Suricata EVE, Zeek, osquery), the Wazuh
   Integrator push script, an inverted severity ladder, and a "free SOC stack in an afternoon"
   guide (high, M).
-- ☐ **4. Restart-safe per-source secrets**: document and forward `CONNECTOR_SECRETS` with a
-  missing-secret banner, then opt-in sealed KV persistence after a security review (high, S then
-  M).
+- ☐ **4. Restart-safe per-source secrets**: forward `CONNECTOR_SECRETS` from the bundled
+  Compose file with a missing-secret banner, bind each environment key to an address as saved keys are (Round 19
+  binds them to a source id only), move the other connector secret fields an API client sends
+  in a config into the secret tier, then opt-in sealed KV persistence after a security review
+  (high, S then M).
 - ☐ **5. No-loss push**: answer HTTP push before investigating, then a durable push receipt with
   a dead-letter ring (high, M then L).
 - ☐ **6. Teach the agent from a close**: pending, scoped, expiring memory with origin case and
@@ -630,6 +660,245 @@ free agentic SOC, and §8.3 for the known limitations):**
   autonomous response by default; browser recording of analysts; vendor-style headline accuracy
   figures; per-alert pricing logic.
 
+**L. Threat hunting, investigator log access and the daily event review** (Round 18 backlog,
+re-sequenced in Round 19; see `docs/research/2026-12-round18/hunting/PLAN.md` and
+`docs/research/2026-12-round19/hunting/PLAN.md`, whose Part G lists the tests of each item; sizes S
+up to a day, M two to four days, L five to eight). About 65 person-days to the end of stage 4 for
+two engineers; investigator log access comes first, as the operator asked. The January item
+"Scheduled hunts as background jobs inside the budget" is replaced by REV-01 to REV-05.
+
+Stage 1, foundations (about 8 person-days):
+
+- ☑ **HUNT-04. One shared field filter grammar** (S, after the Round 18 log querying; built in
+  Round 19 by EVT as `connectors/filter_grammar.py`): `where` on a fixed ECS allowlist checked
+  against field capabilities, values bound and never concatenated, compiled on Elastic, OpenSearch
+  and Wazuh. Chat and investigator adoption moves to HUNT-05.
+- ☑ **HUNT-01. Use-case catalog** (S; built in Round 20 by HUNT, `backend/app/hunts/catalog.py` and
+  `usecases/`: 9 of the 18 use cases tested, 9 still drafts): a TOML schema, a validator and all 18
+  use cases as drafts; the validator rejects bad ATT&CK ids and fields; an offline test.
+- ☑ **HUNT-02. Evaluation corpus builder** (M, after HUNT-01; built in Round 20 by HUNT,
+  `engine/hunt_eval/corpus.py` with the canaries and 124 investigator scenarios): a baseline,
+  injected storylines, decoys, a ground-truth manifest and data-gap variants; the same seed gives
+  the same hash, at most 60,000 documents, loaded behind the real Elastic connector, Demo output
+  unchanged. Round 19 adds canaries for the daily review and at least 100 case scenarios for
+  investigator log access (other source, other role, older than 24 hours, aged out, rule-grouped,
+  injection rows).
+- ☑ **HUNT-10. Fake Elasticsearch sampling support** (M; built in Round 20 by HUNT,
+  `es/fake_sampling.py`; strict mode is opt-in, `InMemoryESClient(strict=True)`, not opt-out):
+  `_index` and `_id` composite and terms sources, `random_score` with seed and `_seq_no`,
+  `top_hits` sub-aggregations, `random_sampler`, `sum`, an injectable clock, timed-out and
+  shard-failure injection, in one helper module; any unimplemented aggregation or query key raises
+  (opt-out for old tests).
+- ☑ **PUSH-01. Event logs by push** (S; built in Round 20 by HUNT,
+  `docs/sources/event-logs-by-push.md` and the readiness sentences): the "forward event logs to
+  Elasticsearch and add it as a pull source" guide (OpenSearch once it can be read), readiness
+  wording for the 500-event ring, known limitation (D20).
+
+Stage 2, investigator log access v2 (about 17 person-days, first for the second engineer):
+
+- ☑ **INV-03. Shared per-source read limiter** (M; built in Round 20 by LOGS,
+  `engine/source_read_limiter.py`, per process): chat, then investigations, then the daily
+  review; chat keeps 30% of the refill when it waits, the review at most 20% and never while an
+  investigation waits; per-class counters. Acceptance: under a saturating investigator load chat
+  keeps at least 30% of a source's reads.
+- ☑ **INV-01. Adapter** (L, after INV-03; built in Round 20 by LOGS, `agents/investigator_logs.py`,
+  `v1` stays the default): the chat log tools and `surrounding_events` for the investigator through
+  `build_pipeline_tool_context` on every stack, the code opening read after the router (entity,
+  host and user; rule clusters by `log_stats`), the case window and the 24 h, 7 d, 30 d ladder with
+  reasons, `caps.max_log_reads_per_investigation` (12) and v2's own tool-call, token and time caps,
+  the `before_send` audit hook, `es_query` narrowed to ids, `enrich` on an allowlist, related cases
+  without verdicts, the anchored multi-source resolver for trials and replay, behind
+  `investigator_logs.mode = "v1"` by default. Acceptance: reads never exceed the cap, every read
+  has its `ES_QUERY` row before it is sent, and with `mode = "v1"` prompts, tools and audit rows
+  are byte-identical to today.
+- ☑ **INV-02. Grounded queries and cross-source evidence** (M, after INV-01; built in Round 20 by
+  LOGS, with `GET /api/cases/{case_id}/investigation-reads`): grounded ids are the members plus
+  what the reads returned, ungrounded citations dropped and counted, `event_refs` and `queries` on
+  evidence items with the cases mapping extension, `reproduce_query` from the reads' renderings,
+  the read list on the AI investigation tab, View event per ref on its own source; grammar strings
+  after HUNT-05. Acceptance: no kept citation outside the grounded set over the corpus, and every
+  ref resolves or reads `aged_out` or `source_unavailable`.
+- ☑ **INV-05. The live comparison (mode trial)** (M, after INV-01; built in Round 20 by LOGS,
+  `engine/investigator_mode_trial.py` and `/api/investigator-logs/comparison`): v2 as the separate
+  investigation on sampled v1 cases on the Round 17 trial machinery, compared with people's
+  classifications, blinded until closed. Acceptance: no live case written; the reading needs 100
+  classified cases before it says anything but "Not enough evidence yet".
+- ◐ **INV-04. Evaluation and the default** (M, after HUNT-02, HUNT-08, INV-02 and INV-05;
+  partly built in Round 20 by LOGS: the offline corpus lane, `engine/investigator_eval.py`, and the
+  measured token default; the replay arms are cut (LOGS-D32), the live benchmark is a stage 5
+  item, and the default stays `v1` (LOGS-D2), so the migration marker
+  `investigator_logs.mode_version` stays 0): the corpus lane on the `benchmark` surface, the
+  replay arms with token and time caps net of the noise floor, the non-inferiority release rule
+  with minimum sizes, the measured token and time defaults, and `investigator_logs_version` if v2
+  becomes the default. Acceptance: below a minimum the result
+  reads "Not enough evidence yet", never a pass.
+
+Stage 3, primitives and the hunt library (about 17 person-days):
+
+- ☑ **HUNT-03. The hunt protocol in the chat system prompt** (M; built in Round 20 by HUNT,
+  with the six promptbooks in the prompt library): ABLE, a data check, four
+  outcomes, pivots, richer Hunt report sections, six hunt promptbooks and starters, Demo
+  answers at $0; pinned transcripts updated in the same change.
+- ☑ **HUNT-05. `hunt_analyze`** (M, after HUNT-02, HUNT-04 and HUNT-10; built in Round 20 by
+  HUNT, `engine/hunt_primitives.py`, with `sample`): `distinct`, `sequence`,
+  `first_seen` and `rare` on `composite`; finds the expected entities of the December use
+  cases and ignores their decoys; "at least" when capped; one audit row per call with the
+  native query. Round 19 adds `sample`, the bounded history read (the window's values only) and the
+  grammar adopted by chat and the investigator under `FieldPolicy.MODEL`.
+- ☑ **HUNT-06. Hunt library v1** (M, after HUNT-05; built in Round 20 by HUNT,
+  `backend/app/hunts/library/`): the format, a validator, six built-in
+  hunts, `hunt_library` and `run_hunt`, ES|QL text rendered for copy; readiness per source;
+  no third-party hunt text vendored.
+- ☑ **HUNT-07. The hunt outcome in the answer header** (S, after HUNT-06; built in Round 20 by
+  HUNT, `agents/chat_hunt.py`): state, findings as
+  artifact refs and data gaps, validated by the engine; unknown refs dropped; four states.
+- ☑ **HUNT-08. A CI tool gate and a scripted planner over the corpus** (M, after HUNT-02, HUNT-06
+  and HUNT-07; built in Round 20 by HUNT, the Hunt evaluation gate lane): passes on the December
+  use cases and HUC-18; a failure blocks merge.
+- ☑ **HUNT-09. Help Center** (M, after HUNT-06 to HUNT-08; built in Round 20 by HUNT, the
+  What's new entry by REL): threat hunting in chat, a
+  generated use-case page (`--check`), the hunt library, the evaluation harness, the chat docs,
+  the knowledge corpus and a What's new entry with screenshots.
+
+Stage 4, the daily event review at $0 (about 23 person-days, off by default, D22):
+
+- ☑ **REV-01. Schedule** (M, after INV-03; built in Round 20 by HUNT,
+  `engine/hunt_schedule.py`): `hunting` settings (no identity), the `hunts` KV
+  `schedule` document with owner, generation, state and the day ring, the wall-clock loop in
+  `SlaPolicy.timezone`, the strict-CAS day claim, the states table with repair on start, catch-up
+  and missed rules, the enable route with fresh sign-in and the role floor, `409 hunting_moved`,
+  `hunts:read`, `hunts:run`, `hunts:manage`, the health rows. Acceptance: one run per local day with
+  two replicas racing, across both daylight-saving changes.
+- ☑ **REV-02. The run** (M, after REV-01, HUNT-05 and HUNT-06; built in Round 20 by HUNT,
+  `engine/hunt_run.py`): the `hunt_run` job kind with one
+  item per slot, the read plan with per-slot reservations, indicators, first-seen, rare and two
+  library hunts, read, time and breaker caps, `ES_QUERY` rows before each read, reports of
+  references and aggregates in `hunts`, notifications, Demo reports over the Demo events corpus.
+  Acceptance: a run never passes `max_reads_per_run`, and a worst-case report stays under 256 KiB.
+- ☑ **REV-03. Random event review and the telemetry check** (M, after REV-02; built in Round 20
+  by HUNT, `engine/hunt_review.py`): strata, power
+  allocation per run, the seeded draw, code scoring, lead identity across runs, fill-rate findings.
+  Acceptance: canary recall at least the provisional targets over 50 seeds on the corpus.
+- ☑ **REV-04. Hunts page and enable flow** (L, after REV-02; built in Round 20 by HUNT,
+  `webui/src/soc/hunts/**`): Reports, Leads, Schedule, Metrics,
+  Explain, Run now, one-click enable after a passing source test, every state with its copy,
+  keyboard bulk grading, the phone layout, Inbox and channel digest, Standup line, Help Center,
+  What's new. Acceptance: the list in plan B.11 (axe 0 in both themes, smoothness budgets, entry
+  chunk within budget).
+- ☑ **REV-05. Leads** (M, after REV-04; built in Round 20 by HUNT, `engine/hunt_leads.py`): grades,
+  the seeded review sample, precision with a Wilson interval from 30, Promote to a case held for a
+  person, Investigate without waiting, Mark benign with expiry. Acceptance: a promoted case is
+  never forwarded, drained or closed by a later cluster for its signature.
+
+Stage 5, the agent in the review (after stage 4, INV-04 and HUNT-08):
+
+- ☑ **REV-08. Lead triage by the investigator** (M; built in Round 20 by HUNT,
+  `engine/hunt_triage.py`, off by default): the top 3 leads each get one v2
+  investigation in lead mode that writes a note and grounded refs to the report; never a case,
+  never `decide()`; on the `hunt` surface inside the run's caps; off by default. Acceptance: the
+  injection rows have no effect on any lead.
+- ☐ **REV-06. Narrative and lead ranking** (M): one call on the `hunt` surface inside the budget,
+  per-run and daily caps, 80% daily and monthly headroom, HUC-18-style injection tests; off by
+  default. Acceptance: output can only choose one of three labels for a lead group.
+- ☐ **REV-07. Intel-triggered sweeps and several schedules** (M).
+- ☐ The `beacon`, `stack` and `outlier` primitives with HUC-05, 06, 12, 13 and 17 (M), then as
+  review slots (M).
+- ☐ The live benchmark job and the first baseline run (L).
+- ☐ A hunt answer block with Open investigation and Draft detection rule (M).
+- ☐ ES|QL execution with a real Elasticsearch 8.19 CI lane (L); also proves `top_hits` under
+  `composite` with a random score.
+- ☐ Saved hunts and bookmarks on the `hunts` namespace (M, was L: REV-01 to REV-05 build the
+  store, the page and the permissions).
+- ☐ Sigma hunting import (M).
+- ☐ A lab run with Atomic Red Team or Caldera for five to eight techniques per quarter (M).
+- ☐ Test the 9 draft hunt use cases (HUC catalogue) and mark them tested (M).
+- ☐ Read OpenSearch and Wazuh sources for hunting after a probe on each (M; the review and the
+  hunt tools read Elasticsearch and push sources only today).
+- ☐ Investigator log access v2 as the default, once the live comparison reads **Reading all
+  sources ahead** on a real deployment and the live benchmark passes (S, after INV-04).
+- ☐ A read limit shared across replicas (M; today it is per process, ROADMAP K item 21).
+- ☐ Self-host the Help Center's diagram renderer (S; three pages load Mermaid from a public
+  script host).
+
+Stage 6, entity activity (D14 follow-up; the one home for EVR's entity activity and candidate
+expiry requests):
+
+- ☐ **ACT-01. Measure event activity on a pilot** (S, after EVR): the gate in the plan's Part D,
+  or an expiry decision for untouched event activity.
+- ☐ **ACT-02. Activity digest instead of event-born candidate cases** (L, only if ACT-01 passes
+  and the `AGENTS.md` change is approved): the `entity_activity` namespace, opt-in per deployment.
+
+Round 18 follow-ups:
+
+- ☐ **A real Elasticsearch 8.19 CI lane** for the entity clauses (today golden bodies and the
+  in-memory client prove them; a digest-pinned image could not be pulled from the build
+  sandbox) (M).
+- ☐ **Row-level scope on related-case lists**: the triage `related` read, chat's related
+  cases, `GET /api/cases` and a case's `related_case_ids`, scoped together when row-level
+  data scope is finished (M).
+- ☐ **Wrapped Help Center breadcrumbs from before Round 18** in
+  `docs/administration/authentication.md`, `docs/administration/customization.md`,
+  `docs/automation/auto-close-review.md` and `docs/automation/tuning-baselines.md`, which lose
+  their Console link in the knowledge corpus, and **a warning in
+  `scripts/build_app_knowledge.py`** for a bold breadcrumb that never matches (S).
+- ☐ **The palette Recent row for a case** opens the Cases list, not the case (`pushRecent`
+  stores the page without the case id) (S).
+- ☐ Smaller UI items from the sweep: the palette's stale case hits during its debounce,
+  forced-colours outlines on every menu row, the panel-link arrow on the Analytics router
+  links, Undetermined and Needs human in dark (S each).
+- ☐ Demo cases investigated live cite their events, like the seeded ones (S).
+- ☐ The deferred Summary event digest on the case (`event_digest`, an additive mapping) so a
+  case whose events aged out still draws its window and scope (M).
+
+Round 19 follow-ups (from the packages' reports and known limitations; see
+`docs/releases/known-limitations.md`, Version 0.2.1):
+
+- ☐ **Runbook trials** (TRIAL): a holdback that keeps measuring a published version on a share
+  of cases (M); step adherence phase 2, the step itself rather than the tool kind a Lookup step
+  names (M, needs an investigator output change and its own evaluation); a per-arm reasoning
+  summary on each record (M); a gateway-stamped `run_id` on `UsageDoc` to replace the live
+  arm's ledger join by surface, roles and time window (M); typed deep links for runbook views
+  and trial sections (S).
+- ☐ **Sources** (SRC): a read path for OpenSearch and the Wazuh indexer (basic auth, the
+  product check, the media type) (M); Test connection C19 (a correlation and routing preview
+  over the samples, on EVR's `simulate_routing`) and C20 (an estimate of investigations and
+  their cost) (M); queue, broker and object-store round-trip tests (M); source-health
+  notifications for Silent, Error and key findings (S); AI spend per source (M); a probe run
+  of `scripts/probe_source_test.py` against a real 8.19 cluster and OpenSearch (maintainer
+  action).
+- ☐ **Events routing** (EVR): an estimate in the events share so runs in progress cannot
+  overshoot it (S); batched baseline writes (S); per-feed routing overrides (M); a compact row
+  projection for the case list (S); chat's status-group breakdown, the **Top detection
+  rules** table's **Open now** and the rule sheet's **Still open** leaving open Event activity
+  out, as the other open figures do (S); the module decision carried on the case (rule
+  provenance), so a feed's own rule field is seen (S). The Overview **Open cases** number
+  without Event activity is done (the integration review), and so are chat's `case_stats`
+  open figures, chat's open case search (its rows and figures) and the dashboards' open case
+  breakdown charts (its leftovers).
+  Entity activity records and candidate expiry are ACT-01 and ACT-02 above.
+- ☐ **Logs explorer** (EVT): a point in time for late-indexed events (M); a windowed phone
+  list (S); `rule_kind` on case event rows read from the log store (S). Rows with less markup
+  are not needed: the 2,000-row scroll check passed on an idle machine (frame p95 16.8 ms,
+  2026-12-14).
+- ☐ **Interface** (UIX): Review and Inbox counts on the navigation rail (S); the window
+  grammar on the `window_hours` endpoints, so Overview, Metrics, Cost, Agent effectiveness,
+  Standup and dashboards take calendar ranges (M); an IANA zone option in `@/lib/time` (S);
+  page-aware document titles (S); the Analytics configuration forms (Baseline, Campaigns,
+  Auto-tuning policy) moved into Settings (M); a projecting case read for the Knowledge labels
+  (S); the real mention notification naming the case by its number (S); the Runbooks library
+  holding its place on a first load (CLS 0.095 to 0.106 against the every-page 0.1; the Chat
+  start screen holds its place since Round 20 rebuilt the chat page) (S). Re-measuring the
+  smoothness budgets on an idle machine is done (2026-12-14,
+  `docs/research/2026-12-round19/ui/MEASURE.md`): the Sources route reads 84 to 90 ms and every
+  Demo-column budget holds within run-to-run spread; at 2,000 cases the Cases and Standup cold
+  loads read 382 to 498 ms against 400, partly the harness's interception (the compact row
+  projection above is the product's share). The Round 20 closing measurement (2026-12-17,
+  `docs/research/2026-12-round20/rel/AS-BUILT.md`) reads the same pages over on a slower
+  machine, and Case Manager's 2,000-case cold load over its every-page 600 ms, where the
+  Round 19 build reads about the same; at 2,000 cases the Cases route is ready about 24 ms
+  later than on the Round 19 build (196 to 226 ms against 200), a second reason for the compact
+  row projection.
+
 Each item ends with: `pytest -q` green (keep the count current), full docs+app
 `npm run build` + `npm run test:strict` clean, **#3 `decide()` byte-identical**, additive + zero new runtime deps
 where possible, and docs + Journal updated. Commit or publish only after intentional,
@@ -641,6 +910,53 @@ explicit authorization.
 - ☑ AGENTS.md (with CLAUDE.md forwarder), Journal.md, docs/ENVIRONMENT.md, this ROADMAP.
 
 ## Progress (this cycle, newest first)
+- ◐ **Round 20: investigator log access, alerts and event logs told apart, threat hunting
+  and the daily event review, the chat page rebuilt and a Health page** (branch
+  `claude/round20`, folding into the untagged 0.2.1 candidate). Investigations can read every
+  log source (opt-in, `investigator_logs.mode` stays `v1`) with an opening read, a case
+  window, a read cap and grounded citations, a read list on the AI investigation tab and a
+  live comparison with your analysts' classifications (INV-01, 02, 03, 05; INV-04 in part);
+  every agent log read is audited before it is sent and shares one read limit per source; every
+  row chat and the investigator see carries its record kind. Chat hunts with four code-built
+  tools, six library hunts and a checked hunt outcome; 18 use cases (9 tested) and an
+  evaluation corpus with a CI lane; the daily event review at 06:00, off by default, with
+  leads, Promote, lead triage (off) and the Hunts page (HUNT-01 to 03, 05 to 10, PUSH-01,
+  REV-01 to 05, REV-08). The chat page is rebuilt; Settings gains a Health page of 45 checks;
+  the rollback lane boots v0.2.0 against this release's data. An integration review of the
+  merged tree confirmed 42 of 48 findings, all fixed. `decide()`, `engine/risk.py`,
+  `engine/signatures.py` and `engine/case_manager.py` untouched; one KV namespace (`hunts`);
+  no new index, table or dependency. See `docs/research/2026-12-round20/`.
+- ◐ **Round 19: event logs beside alerts, the Logs explorer, source pages and Test
+  connection, runbook trial telemetry and a standardisation sweep** (branch
+  `claude/round19`, folding into the untagged 0.2.1 candidate). A cluster from a feed
+  declared as Events goes to an investigation only on a signal, the rest wait as Event
+  activity in Case Manager, and event investigations stop at `budget.events_share` (60%) of
+  the AI budget so alerts keep the rest.
+  The Logs explorer searches every source with one query language (HUNT-04) through one
+  event table and one event sheet. Each source has a page and a Test connection of 21
+  checks (receiver checks for push sources), and one resolver sends each saved key only to
+  its own address. An integration review of the merged tree found 42 problems, all fixed in
+  five groups with five more items (47): the key-address rule on every path, Event activity
+  out of the open figures and the lifecycle clocks, module values never allowlisted as rules,
+  Logs search on push sources, the source Events tab on the one event table, Demo data and
+  time zones. Runbook trials gain an always-present control, Move back to trial, telemetry
+  in six sections, a Trials panel and a Performance view. The UI foundations and the sweep
+  bring `@/lib/time`, table density and time zone, one range picker, `CaseStatus`,
+  `SeverityWord` and measured smoothness. `decide()`, `engine/risk.py` and
+  `engine/signatures.py` untouched; one KV namespace (`source_tests`); no new index, table
+  or dependency. See `docs/research/2026-12-round19/`.
+- ◐ **Round 18: chat log querying on Elasticsearch, a visual case Summary and interface
+  fixes** (branch `claude/round18`, folding into the untagged 0.2.1 candidate). Entity
+  questions from chat (`investigate_entity`, `log_fields`, the entity filter and new group
+  fields on `search_logs` and `log_stats`) over every role field, typed from `_field_caps` on
+  the read-only key; per-source KQL and Query DSL blocks with Open in Logs; one `ES_QUERY`
+  audit row per source read; View event and `GET /api/logs/event`; the per-question read cap
+  `chat_agent.max_log_reads_per_turn`; a Demo Elasticsearch source and an operator probe. The
+  Summary as an incident overview (Situation band, AI summary with key findings, Response,
+  Attack chain, Activity on two lanes, Scope, Related cases from the triage read's
+  `related`). Eleven interface fixes from a heuristic sweep. The threat hunting plan is
+  backlog L. `decide()`, `engine/risk.py` and `engine/signatures.py` untouched; no new KV
+  namespace, index, table or dependency. See `docs/research/2026-12-round18/`.
 - ◐ **Round 16: visible AI work, a segregated Case Manager, a quiet sign-in, explainable
   numbers, reachable records, What's new and release 0.2.0** (branch `claude/round16`, PR to
   `Testing`). The AI run registry, `GET /api/investigations/active` and the header chip, queue

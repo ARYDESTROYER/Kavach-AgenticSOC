@@ -47,6 +47,11 @@ export interface HistorySheetProps {
   onRestore: (version: number) => Promise<void>;
   /** The control that opened the sheet; focus returns to it when the sheet closes. */
   returnFocusRef?: React.RefObject<HTMLElement | null>;
+  /**
+   * Round 17: the runbook's trials, newest first, one line each ("Trial of v5 · 3 Nov to 1
+   * Dec · 112 paired cases · Published by you"); none hides the section.
+   */
+  trials?: string[];
 }
 
 /**
@@ -77,6 +82,64 @@ function useVersionDocs(runbookId: string, revision: number) {
   return { get, load, error };
 }
 
+/** The same-text sentence (D5) and what to do about it, under the live version's Restore. */
+export const SAME_AS_LIVE_RESTORE_NOTE =
+  "This version's text is the live version's, so both investigations would get the same guidance. Edit the draft before starting its trial.";
+
+/** A withdrawn reason, clamped to three lines with "Show all" (plain text, #9). */
+function WithdrawnReason({ text }: { text: string }) {
+  const [all, setAll] = React.useState(false);
+  const id = React.useId();
+  const long = text.length > 240 || text.split('\n').length > 3;
+  return (
+    <span className="block">
+      <span id={id} className={all ? 'whitespace-pre-line [overflow-wrap:anywhere]' : 'line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]'}>
+        {text}
+      </span>
+      {long ? (
+        <Button type="button" variant="ghost" size="sm" className="h-7 px-2" aria-expanded={all} aria-controls={id} onClick={() => setAll((v) => !v)}>
+          {all ? 'Show less' : 'Show all'}
+        </Button>
+      ) : null}
+    </span>
+  );
+}
+
+/**
+ * Round 19 (SPEC §5.5): what Move back to trial did to a version: withdrawn (with the reason),
+ * made live again while another was in trial, or a copy of another version's text.
+ */
+function VersionEvents({ v, username, versions }: { v: RunbookVersionListItem; username: string | null; versions: RunbookVersionListItem[] }) {
+  const lines: React.ReactNode[] = [];
+  if (v.withdrawn_at) {
+    lines.push(
+      <li key="withdrawn" data-version-withdrawn="">
+        <span className="font-medium text-foreground">
+          {`Moved back to trial ${formatDay(v.withdrawn_at)} by ${who(v.withdrawn_by, username)}${v.withdrawn_reason ? ':' : ''}`}
+        </span>
+        {v.withdrawn_reason ? <WithdrawnReason text={v.withdrawn_reason} /> : null}
+      </li>,
+    );
+  }
+  if (v.reinstated_at) {
+    const copy = versions.find((other) => other.copied_from != null && other.version > v.version);
+    lines.push(
+      <li key="reinstated" data-version-reinstated="">
+        {`Live again ${formatDay(v.reinstated_at)}, by ${who(v.reinstated_by, username)}${copy ? `, while v${copy.version.toLocaleString()} was in trial` : ''}`}
+      </li>,
+    );
+  }
+  if (v.copied_from != null) {
+    lines.push(
+      <li key="copied" data-version-copied="">
+        {`Copy of v${v.copied_from.toLocaleString()}'s text`}
+      </li>,
+    );
+  }
+  if (!lines.length) return null;
+  return <ul className="basis-full space-y-1 text-sm text-muted-foreground">{lines}</ul>;
+}
+
 export function HistorySheet({
   open,
   onOpenChange,
@@ -86,9 +149,15 @@ export function HistorySheet({
   restoreBlocked = null,
   onRestore,
   returnFocusRef,
+  trials = [],
 }: HistorySheetProps) {
   const versions = [...detail.versions].sort((a, b) => b.version - a.version);
   const newest = versions[0]?.version ?? null;
+  // Round 17: the version in review that is in a running trial reads In trial, not
+  // "Waiting for review" (the library still stores it as in review).
+  const runningTrial = detail.trial && detail.trial.phase !== 'ended' ? detail.trial : null;
+  const trialOf = (v: { version: number; state: string }) =>
+    !!runningTrial && v.state === 'in_review' && runningTrial.version === v.version;
   const live = detail.summary.live_version;
   const [from, setFrom] = React.useState<number | null>(null);
   const [to, setTo] = React.useState<number | null>(null);
@@ -192,15 +261,17 @@ export function HistorySheet({
               {versions.map((v) => (
                 <li key={v.version} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5" data-version={v.version}>
                   <span className="font-medium tabular-nums text-foreground">v{v.version.toLocaleString()}</span>
-                  <GovernanceBadge state={v.state} />
+                  <GovernanceBadge state={trialOf(v) ? 'trial' : v.state} />
                   <span className="min-w-0 flex-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                     {v.published_by
                       ? `Published by ${who(v.published_by, username)}${v.published_at ? ` on ${formatDay(v.published_at)}` : ''}`
                       : v.state === 'draft'
                         ? 'Not published'
-                        : v.state === 'in_review'
-                          ? 'Waiting for review'
-                          : ''}
+                        : trialOf(v)
+                          ? `In trial${runningTrial?.started_at ? ` since ${formatDay(runningTrial.started_at)}` : ''}`
+                          : v.state === 'in_review'
+                            ? 'Waiting for review'
+                            : ''}
                   </span>
                   {canRestore && v.state !== 'draft' ? (
                     <Button
@@ -215,6 +286,12 @@ export function HistorySheet({
                       <RotateCcw aria-hidden />
                       {`Restore v${v.version.toLocaleString()} as draft`}
                     </Button>
+                  ) : null}
+                  <VersionEvents v={v} username={username} versions={versions} />
+                  {canRestore && v.state === 'published' && v.version === live && !blocked ? (
+                    <p className="basis-full text-xs text-muted-foreground" data-restore-same-as-live="">
+                      {SAME_AS_LIVE_RESTORE_NOTE}
+                    </p>
                   ) : null}
                   {notesOf(v).length ? (
                     <ul
@@ -234,6 +311,19 @@ export function HistorySheet({
               ))}
             </ol>
           </section>
+
+          {trials.length ? (
+            <section aria-label="Trials" className="space-y-2" data-history-trials="">
+              <h3 className="text-sm font-semibold text-foreground">Trials</h3>
+              <ol className="divide-y divide-border/70 rounded-lg border border-border">
+                {trials.map((line) => (
+                  <li key={line} className="px-3 py-2.5 text-sm text-foreground [overflow-wrap:anywhere]">
+                    {line}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          ) : null}
 
           {versions.length > 1 ? (
             <section aria-label="Compare versions" className="space-y-3">

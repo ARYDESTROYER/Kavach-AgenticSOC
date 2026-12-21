@@ -1,0 +1,9 @@
+{
+  "status": 400,
+  "body": {
+    "detail": {
+      "code": "logs_split_unavailable",
+      "message": "Matched as needs exactly one entity condition, such as @ip:10.0.0.1."
+    }
+  }
+}

@@ -21,6 +21,10 @@
  * development re-creates it instead of leaving the geometry frozen at its first width
  * (diagnosis/layout.md (g)).
  *
+ * Round 20 (CHATUI D8, 5.2): the same before-paint read also takes the frame's HEIGHT
+ * (the conversation section spans it), so the start layout decides hero or docked from
+ * the first frame without a re-layout.
+ *
  * Round 13 (SPEC-chat T33): when opening the report panel collapses a docked rail to
  * the strip, that is announced ("History collapsed to make room for the report"), and
  * closing the panel restores the docked rail (the analyst's own collapse choice is
@@ -133,6 +137,8 @@ function writeStorage(key: string, value: string | null): void {
 export interface UseChatGeometry extends ChatGeometry {
   frameRef: React.RefCallback<HTMLElement>;
   frameWidth: number;
+  /** The measured frame height (the conversation section's height); 0 = not measured. */
+  frameHeight: number;
   railCollapsed: boolean;
   setRailCollapsed: (collapsed: boolean) => void;
   panelWidth: number;
@@ -145,7 +151,9 @@ export interface UseChatGeometry extends ChatGeometry {
  * choice and the panel width are per-viewer presentation preferences (localStorage).
  */
 export function useChatGeometry(panelOpen: boolean): UseChatGeometry {
-  const [frameWidth, setFrameWidth] = React.useState(0);
+  const [frame, setFrame] = React.useState({ width: 0, height: 0 });
+  const frameWidth = frame.width;
+  const frameHeight = frame.height;
   const [railCollapsed, setRailCollapsedState] = React.useState(() => readStorage(RAIL_COLLAPSED_KEY) === '1');
   const [panelWidth, setPanelWidthState] = React.useState(() => {
     const stored = readStorage(PANEL_WIDTH_KEY);
@@ -159,15 +167,17 @@ export function useChatGeometry(panelOpen: boolean): UseChatGeometry {
   // Keyed on the node, so every mount — including StrictMode's second one — observes.
   React.useLayoutEffect(() => {
     if (!node) return undefined;
-    const measure = (width?: number) => {
-      const next = Math.round(width ?? node.getBoundingClientRect().width);
-      setFrameWidth((current) => (current === next ? current : next));
+    const measure = (size?: { width: number; height: number }) => {
+      const rect = size ?? node.getBoundingClientRect();
+      const width = Number.isFinite(rect.width) ? Math.round(rect.width) : 0;
+      const height = Number.isFinite(rect.height) ? Math.round(rect.height) : 0;
+      setFrame((current) => (current.width === width && current.height === height ? current : { width, height }));
     };
     measure();
     if (typeof ResizeObserver !== 'function') return undefined;
     const observer = new ResizeObserver((entries) => {
       const entry = entries[entries.length - 1];
-      measure(entry?.contentRect?.width);
+      measure(entry?.contentRect ? { width: entry.contentRect.width, height: entry.contentRect.height } : undefined);
     });
     observer.observe(node);
     return () => observer.disconnect();
@@ -195,5 +205,5 @@ export function useChatGeometry(panelOpen: boolean): UseChatGeometry {
     yieldedRef.current = yielded;
   }, [announce, yielded]);
 
-  return { ...geometry, frameRef, frameWidth, railCollapsed, setRailCollapsed, panelWidth, setPanelWidth };
+  return { ...geometry, frameRef, frameWidth, frameHeight, railCollapsed, setRailCollapsed, panelWidth, setPanelWidth };
 }

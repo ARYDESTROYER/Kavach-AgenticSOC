@@ -4,7 +4,9 @@
  * library filtered to its library categories (`openPromptLibrary({categories})`); All
  * prompts opens it unfiltered. A pill whose categories hold no prompt this viewer may
  * run is hidden; while the tool catalogue is unavailable every pill shows (the library
- * gates its own prompts). Ghost pills, 28 px tall; one row that wraps on a wide lane and
+ * gates its own prompts). Outlined category pills (Round 20 D29: 28px, fully rounded,
+ * an inset hairline ring, the 14px icon muted), centred under the hero's tiles
+ * (`align="center"`) and start-aligned in the docked start; one row that wraps on a wide lane and
  * scrolls sideways under a right-edge fade below 560 px. There, a pill that takes focus
  * is scrolled clear of the fade with its whole focus ring (scroll margins of the ring's
  * 4 px on the left and the 24 px fade plus the ring on the right), so the focused pill
@@ -61,10 +63,17 @@ export interface CategoryPillsProps {
   context: ChatContextInfo | null;
   /** The lane is under 560 px: one sideways-scrolling row instead of wrapping. */
   narrow?: boolean;
+  /** The hero centres the wrapping row on the axis (Round 20 6.4). */
+  align?: 'start' | 'center';
   className?: string;
 }
 
-export function CategoryPills({ context, narrow = false, className }: CategoryPillsProps) {
+/** The outlined category pill (Round 20 D29, the third of the page's three token styles). */
+export const CATEGORY_PILL =
+  'inline-flex h-7 min-w-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-xs font-medium text-muted-foreground ring-1 ring-inset ring-border transition-colors duration-ui ' +
+  'hover:bg-hover hover:text-foreground contrast-more:ring-border-strong forced-colors:ring-[CanvasText]';
+
+export function CategoryPills({ context, narrow = false, align = 'start', className }: CategoryPillsProps) {
   const pills = visiblePills(context);
   return (
     <div className={className}>
@@ -78,7 +87,7 @@ export function CategoryPills({ context, narrow = false, className }: CategoryPi
             ? // The 4 px padding (pulled back by the negative margins) keeps a pill's focus
               // ring inside the scroll box's clip without moving the pills off the lane edge.
               '-mx-1 -my-1 flex-nowrap overflow-x-auto overscroll-x-contain py-1 pl-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-1.5rem),transparent)] [scrollbar-width:none]'
-            : 'flex-wrap',
+            : cn('flex-wrap', align === 'center' && 'justify-center'),
         )}
       >
         {pills.map((pill) => {
@@ -99,12 +108,7 @@ export function CategoryPills({ context, narrow = false, className }: CategoryPi
                     }
                   : undefined
               }
-              className={cn(
-                'inline-flex h-7 min-w-6 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 text-xs text-muted-foreground transition-colors',
-                'hover:bg-hover hover:text-foreground',
-                narrow && 'scroll-ml-1 scroll-mr-7',
-                focusRing,
-              )}
+              className={cn(CATEGORY_PILL, narrow && 'scroll-ml-1 scroll-mr-7', focusRing)}
             >
               <Icon className="size-3.5" aria-hidden="true" />
               {pill.label}

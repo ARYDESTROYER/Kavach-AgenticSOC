@@ -285,7 +285,15 @@ describe('ChatAgentSection', () => {
     renderSection(CHAT_AGENT_DEFAULTS);
     expect(screen.getByRole('heading', { name: 'Chat assistant' })).toBeInTheDocument();
     const headings = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
-    expect(headings).toEqual(['Question limits', 'Spending', 'Answers', 'Suggestions', 'Timeouts and capacity', 'Indicator lookups']);
+    expect(headings).toEqual([
+      'Question limits',
+      'Spending',
+      'Answers',
+      'Suggestions',
+      'Timeouts and capacity',
+      'Log reads',
+      'Indicator lookups',
+    ]);
     const group = screen.getByRole('radiogroup', { name: 'Limits per question' });
     expect(within(group).getByRole('radio', { name: 'Unlimited' })).toBeChecked();
     expect(screen.getByTestId('chat-limits-help')).toHaveTextContent(LIMITS_MODE_HELP.unlimited);
@@ -723,5 +731,16 @@ describe('ChatAgentSection', () => {
     unmount();
     const second = renderSection(CHAT_AGENT_DEFAULTS);
     expect(await axe(second.container)).toHaveNoViolations();
+  });
+});
+
+describe('Log reads (Round 18, LOGQ SPEC §5)', () => {
+  it('edits the per-question source read cap within the backend range, in both modes', () => {
+    const { lastPatch } = renderSection({ ...CHAT_AGENT_DEFAULTS, max_log_reads_per_turn: 25 });
+    expect((screen.getByLabelText('Source reads per question') as HTMLInputElement).value).toBe('25');
+    expect(CHAT_AGENT_BOUNDS.max_log_reads_per_turn).toEqual([1, 400]);
+    expect(CHAT_AGENT_DEFAULTS.max_log_reads_per_turn).toBe(40);
+    commitNumber('Source reads per question', '120');
+    expect(lastPatch().max_log_reads_per_turn).toBe(120);
   });
 });

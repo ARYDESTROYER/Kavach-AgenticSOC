@@ -18,7 +18,8 @@ import type {
   AuditScope,
 } from '@/lib/types-audit';
 import { caseLabel } from '@/lib/format';
-import { parseDateMath } from '@/soc/components/TimeRangePicker';
+import { formatClock, formatDay, type ViewerZone } from '@/lib/time';
+import { CALENDAR_PRESETS, labelForRange, parseDateMath } from '@/soc/components/TimeRangePicker';
 
 /* ----------------------------------------------------------------- constants -- */
 
@@ -33,7 +34,12 @@ export const EXPORT_ROW_CAP = 100_000;
 /** Exports this small are waited for on the page and downloaded automatically. */
 export const SMALL_EXPORT_ROWS = 5_000;
 /** The per-viewer time zone toggle (D10), remembered in this browser only. */
-export const TIMEZONE_STORAGE_KEY = 'soc.audit.timezone';
+/**
+ * Where Audit kept its own time zone until Round 19 (UIX SPEC 5.7, CR-35). Audit now
+ * follows the Appearance time zone; the page reads this key once to offer an earlier
+ * UTC choice back, then deletes it.
+ */
+export const LEGACY_TIMEZONE_STORAGE_KEY = 'soc.audit.timezone';
 
 export const SCOPES: readonly AuditScope[] = ['people', 'agent', 'all'];
 
@@ -52,7 +58,30 @@ export const AUDIT_RANGES: ReadonlyArray<{ from: string; to: string; label: stri
   { from: 'now-90d', to: 'now', label: 'Last 90 days' },
 ];
 
-export type AuditTimeZone = 'utc' | 'local';
+/** Audit's time zone is the viewer's Appearance zone (Round 19). */
+export type AuditTimeZone = ViewerZone;
+
+/** Whether a range bound rounds to a calendar unit (`now/d`, `now-1w/w`). */
+export const isRoundedBound = (bound: string | null | undefined): boolean => Boolean(bound && bound.includes('/'));
+
+/**
+ * The view's bounds as the server should read them (Round 19 UIX SPEC 5.7): the Audit
+ * route rounds date math in UTC, so a calendar bound (`now-1d/d`) is resolved here in the
+ * viewer's zone and sent as an ISO instant; any other bound is sent as written. The view
+ * and the URL keep the token, so the trigger still reads "Yesterday" and Back works.
+ */
+export function serverBounds(
+  view: Pick<AuditView, 'from' | 'to'>,
+  nowMs: number,
+  zone: ViewerZone,
+): Pick<AuditView, 'from' | 'to'> {
+  const resolve = (bound: string) => {
+    if (!isRoundedBound(bound)) return bound;
+    const ms = parseDateMath(bound, nowMs, zone);
+    return ms === null ? bound : new Date(ms).toISOString();
+  };
+  return { from: resolve(view.from), to: view.to ? resolve(view.to) : null };
+}
 
 /* ------------------------------------------------------------------ the view -- */
 
@@ -355,10 +384,9 @@ export function formatRowTime(iso: string, zone: AuditTimeZone, nowMs: number = 
   return `${p.day} ${MONTHS[p.month]}${year} ${pad(p.hour)}:${pad(p.minute)}:${pad(p.second)}`;
 }
 
-/** "18 Oct 15:10" (minutes), for ranges. */
+/** "18 Oct 15:10" (minutes; the year when it is not this one), for ranges. */
 export function formatMinute(ms: number, zone: AuditTimeZone): string {
-  const p = partsOf(ms, zone);
-  return `${p.day} ${MONTHS[p.month]} ${p.year !== partsOf(Date.now(), zone).year ? `${p.year} ` : ''}${pad(p.hour)}:${pad(p.minute)}`;
+  return `${formatDay(ms, { zone, year: 'auto' })} ${formatClock(ms, { zone, seconds: false })}`;
 }
 
 /** "15:09" in local time, for the inspector's second clock. */
@@ -396,10 +424,14 @@ export interface AbsoluteRange {
  * then hold although the dialog never counted them. `nowMs` is this device's clock: when
  * it runs a second or more ahead of the server's, that row can still fall inside `to`.
  */
-export function absoluteRange(view: Pick<AuditView, 'from' | 'to'>, nowMs: number): AbsoluteRange | null {
-  const toMs = view.to ? parseDateMath(view.to, nowMs) : nowMs;
+export function absoluteRange(
+  view: Pick<AuditView, 'from' | 'to'>,
+  nowMs: number,
+  zone: ViewerZone = 'local',
+): AbsoluteRange | null {
+  const toMs = view.to ? parseDateMath(view.to, nowMs, zone) : nowMs;
   if (toMs === null) return null;
-  const fromMs = parseDateMath(view.from, nowMs);
+  const fromMs = parseDateMath(view.from, nowMs, zone);
   if (fromMs === null) return null;
   const from = Math.floor(fromMs / 1000) * 1000;
   const to = Math.floor(toMs / 1000) * 1000 - (view.to ? 0 : 1000);
@@ -407,24 +439,36 @@ export function absoluteRange(view: Pick<AuditView, 'from' | 'to'>, nowMs: numbe
   return { fromMs: from, toMs: to, from: isoSecond(from), to: isoSecond(to) };
 }
 
-/** The plain words for a view's range: "last 7 days", or "18 Oct 15:10 to 25 Oct 15:10 UTC". */
-export function rangePhrase(view: Pick<AuditView, 'from' | 'to'>, nowMs: number = Date.now()): string {
-  if (!view.to) {
-    const preset = AUDIT_RANGES.find((r) => r.from === view.from);
-    if (preset) return preset.label.toLowerCase();
-  }
-  const range = absoluteRange(view, nowMs);
-  if (!range) return 'the chosen range';
-  return `${formatMinute(range.fromMs, 'utc')} to ${formatMinute(range.toMs, 'utc')} UTC`;
+/** The preset (quick or calendar range) a view names, if any. */
+function presetOf(view: Pick<AuditView, 'from' | 'to'>) {
+  const to = view.to ?? 'now';
+  return [...AUDIT_RANGES, ...CALENDAR_PRESETS].find((r) => r.from === view.from && r.to === to) ?? null;
+}
+
+/**
+ * The plain words for a view's range: "last 7 days", "yesterday", or an absolute window
+ * in the viewer's zone ("11 Dec 2026, 09:00 to 17:00 UTC+1").
+ */
+export function rangePhrase(
+  view: Pick<AuditView, 'from' | 'to'>,
+  nowMs: number = Date.now(),
+  zone: ViewerZone = 'local',
+): string {
+  const preset = presetOf(view);
+  if (preset) return preset.label.charAt(0).toLowerCase() + preset.label.slice(1);
+  if (!absoluteRange(view, nowMs, zone)) return 'the chosen range';
+  return labelForRange(view.from, view.to ?? 'now', AUDIT_RANGES, zone);
 }
 
 /** The trigger label of the header's time range control. */
-export function rangeLabel(view: Pick<AuditView, 'from' | 'to'>, nowMs: number = Date.now()): string {
-  if (!view.to) {
-    const preset = AUDIT_RANGES.find((r) => r.from === view.from);
-    if (preset) return preset.label;
-  }
-  const phrase = rangePhrase(view, nowMs);
+export function rangeLabel(
+  view: Pick<AuditView, 'from' | 'to'>,
+  nowMs: number = Date.now(),
+  zone: ViewerZone = 'local',
+): string {
+  const preset = presetOf(view);
+  if (preset) return preset.label;
+  const phrase = rangePhrase(view, nowMs, zone);
   return phrase.charAt(0).toUpperCase() + phrase.slice(1);
 }
 

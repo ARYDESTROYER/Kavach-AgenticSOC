@@ -1,0 +1,9 @@
+{
+  "status": 400,
+  "body": {
+    "detail": {
+      "code": "logs_window_too_wide",
+      "message": "Logs reads at most 90 days at a time. Narrow the time range."
+    }
+  }
+}

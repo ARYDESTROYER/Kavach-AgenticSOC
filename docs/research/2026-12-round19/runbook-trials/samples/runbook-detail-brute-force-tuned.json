@@ -1,0 +1,456 @@
+{
+  "summary": {
+    "id": "brute-force-tuned",
+    "title": "Brute force with lockout checks",
+    "summary": "Many failed sign-ins against one or more accounts, from one or many sources. The question that matters is whether any attempt succeeded.",
+    "origin": "operator",
+    "state": "published",
+    "live_version": 2,
+    "draft_version": null,
+    "in_review_version": null,
+    "retired": false,
+    "replaces": null,
+    "replaced_by": null,
+    "derived_from": {
+      "id": "brute-force-password-spray",
+      "version": 1
+    },
+    "owner": "SOC detection engineering",
+    "phases": [
+      "triage",
+      "investigate",
+      "contain",
+      "close"
+    ],
+    "step_count": 12,
+    "applies_to": {
+      "rule_ids": [
+        "mail_auth",
+        "waf_auth",
+        "web_auth"
+      ],
+      "mitre": [],
+      "more": 5
+    },
+    "runs_30d": 0,
+    "review_due_at": null,
+    "last_reviewed_at": "2026-12-01T03:19:05.217000Z",
+    "last_reviewed_by": "asha.iyer",
+    "updated_at": "2026-12-01T03:19:05.217000Z",
+    "updated_by": "asha.iyer",
+    "migrated_from": null,
+    "prompt_chars": 1895,
+    "over_guidance_budget": false,
+    "trial": null
+  },
+  "live": {
+    "version": 2,
+    "state": "published",
+    "definition": {
+      "id": "brute-force-tuned",
+      "title": "Brute force with lockout checks",
+      "summary": "Many failed sign-ins against one or more accounts, from one or many sources. The question that matters is whether any attempt succeeded.",
+      "use_when": "A detection reports repeated failed authentication against our accounts or services.",
+      "prerequisites": "Authentication logs from the targeted systems with the outcome of each attempt.",
+      "applies_when": {
+        "rule_ids": [
+          "mail_auth",
+          "waf_auth",
+          "web_auth",
+          "roundcube_login",
+          "postfix",
+          "sshd",
+          "linux_auth",
+          "winlogon"
+        ],
+        "mitre": [],
+        "entity_types": [
+          "ip",
+          "user",
+          "host"
+        ],
+        "severity_at_least": null,
+        "sources": [],
+        "verdicts": [],
+        "statuses": [],
+        "any_tags": [],
+        "min_event_count": null,
+        "always": false
+      },
+      "priority": 50,
+      "mitre": [
+        "T1110"
+      ],
+      "phases": [
+        "triage",
+        "investigate",
+        "contain",
+        "close"
+      ],
+      "steps": [
+        {
+          "id": "source-scope",
+          "phase": "triage",
+          "kind": "check",
+          "title": "Is the source internal or external?",
+          "instructions": "",
+          "focus": "the source IP, its network zone and the asset inventory.",
+          "escalate_if": "an internal host that is not an approved scanner, or an external address with a hostile reputation.",
+          "benign_if": "an approved vulnerability scanner or a known test.",
+          "required": true,
+          "evidence": "note",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "lockout-state",
+          "phase": "triage",
+          "kind": "check",
+          "title": "Check the lockout state",
+          "instructions": "Check whether the targeted accounts are locked out, and since when.",
+          "focus": null,
+          "escalate_if": null,
+          "benign_if": "No account was locked out and no attempt succeeded.",
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "accounts-tried",
+          "phase": "triage",
+          "kind": "lookup",
+          "title": "How many accounts were tried?",
+          "instructions": "",
+          "focus": "many accounts from one source is a spray; one account is targeted guessing.",
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": {
+            "tool": "log_stats",
+            "filter": {
+              "ip": "{{entity.ip}}"
+            },
+            "group_by": [
+              "user"
+            ],
+            "indicator": null,
+            "window": "case_first_seen-1h..case_last_seen+1h",
+            "limit": 20,
+            "run": "on_attach"
+          },
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "source-reputation",
+          "phase": "triage",
+          "kind": "lookup",
+          "title": "Reputation of the source IP",
+          "instructions": "",
+          "focus": "known hostile, anonymising or unexpected geography for this account.",
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": {
+            "tool": "enrich",
+            "filter": {},
+            "group_by": [],
+            "indicator": "{{entity.ip}}",
+            "window": "case_first_seen-1h..case_last_seen+1h",
+            "limit": 20,
+            "run": "on_attach"
+          },
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "success-after-failures",
+          "phase": "investigate",
+          "kind": "lookup",
+          "title": "Did any attempt succeed after the failures?",
+          "instructions": "If the source changed address, repeat the check for each targeted account.\n\nThe outcome comes from the ECS field `event.outcome`. A source that names it differently shows the attempts without their outcome, so check the outcome in the logs before you conclude that nothing succeeded.",
+          "focus": "a success for the same source or account during or right after the failures is the decisive signal.",
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": {
+            "tool": "log_stats",
+            "filter": {
+              "ip": "{{entity.ip}}"
+            },
+            "group_by": [
+              "event.outcome",
+              "user"
+            ],
+            "indicator": null,
+            "window": "case_first_seen-1h..case_last_seen+1h",
+            "limit": 20,
+            "run": "on_attach"
+          },
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "privileged-accounts",
+          "phase": "investigate",
+          "kind": "check",
+          "title": "Are the targeted accounts privileged or service accounts?",
+          "instructions": "",
+          "focus": null,
+          "escalate_if": "an administrator, service or shared account was targeted, or any attempt succeeded.",
+          "benign_if": "a few failures followed by a normal sign-in from the user's usual device and place.",
+          "required": true,
+          "evidence": "note",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "related-cases",
+          "phase": "investigate",
+          "kind": "lookup",
+          "title": "Other cases from this source in 30 days",
+          "instructions": "",
+          "focus": "repeat activity from the same source, and the accounts it went after before.",
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": {
+            "tool": "related_cases",
+            "filter": {
+              "entity": "{{entity.ip}}"
+            },
+            "group_by": [],
+            "indicator": null,
+            "window": "case_last_seen-30d..case_last_seen",
+            "limit": 10,
+            "run": "on_attach"
+          },
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "decide",
+          "phase": "investigate",
+          "kind": "decision",
+          "title": "Is this a confirmed compromise?",
+          "instructions": "Recording a decision does not change the verdict or close the case.",
+          "focus": null,
+          "escalate_if": "any attempt succeeded and the session then did something unusual, or a hostile source is still active.",
+          "benign_if": "no attempt succeeded and the failures match a user error or an approved test.",
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [
+            {
+              "id": "confirmed",
+              "label": "Confirmed compromise",
+              "marks_not_applicable": []
+            },
+            {
+              "id": "suspicious",
+              "label": "Suspicious, not confirmed",
+              "marks_not_applicable": []
+            },
+            {
+              "id": "benign",
+              "label": "Benign",
+              "marks_not_applicable": [
+                "block-source",
+                "reset-accounts"
+              ]
+            }
+          ],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "block-source",
+          "phase": "contain",
+          "kind": "action",
+          "title": "Block the source at the edge",
+          "instructions": "Block the source at the firewall or WAF. Record where you blocked it and the change reference.",
+          "focus": null,
+          "escalate_if": null,
+          "benign_if": null,
+          "required": false,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": "RA3101",
+          "d3fend": null
+        },
+        {
+          "id": "reset-accounts",
+          "phase": "contain",
+          "kind": "action",
+          "title": "Reset or lock the affected accounts",
+          "instructions": "Reset the password and end the sessions of every account that signed in from the source; lock any that you cannot reset now.",
+          "focus": null,
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": null,
+          "d3fend": "D3-AL"
+        },
+        {
+          "id": "tell-owners",
+          "phase": "close",
+          "kind": "record",
+          "title": "Tell the account owners",
+          "instructions": "Tell each account owner what happened and what changed for them.",
+          "focus": null,
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": null,
+          "d3fend": null
+        },
+        {
+          "id": "record-outcome",
+          "phase": "close",
+          "kind": "record",
+          "title": "Record the outcome and what you would change",
+          "instructions": "Write what happened and whether lockout, MFA or detection thresholds should change.",
+          "focus": null,
+          "escalate_if": null,
+          "benign_if": null,
+          "required": true,
+          "evidence": "none",
+          "owner_role": null,
+          "approval_role": null,
+          "target_minutes": null,
+          "lookup": null,
+          "options": [],
+          "react": null,
+          "d3fend": null
+        }
+      ],
+      "retrieval_queries": [
+        "brute force lockout policy runbook",
+        "MITRE T1110 password spray",
+        "credential stuffing detection thresholds"
+      ],
+      "owner": "SOC detection engineering",
+      "review_every_days": 180,
+      "references": [
+        "https://attack.mitre.org/techniques/T1110/",
+        "https://csrc.nist.gov/pubs/sp/800/61/r3/final"
+      ]
+    },
+    "source": "---\nid: brute-force-tuned\ntitle: Brute force with lockout checks\nsummary: Many failed sign-ins against one or more accounts, from one or many sources. The question that matters is whether any attempt succeeded.\nuse_when: A detection reports repeated failed authentication against our accounts or services.\nprerequisites: Authentication logs from the targeted systems with the outcome of each attempt.\nversion: 2\npriority: 50\nowner: SOC detection engineering\nreview_every_days: 180\nmitre: [T1110]\napplies_when:\n  rule_ids: [mail_auth, waf_auth, web_auth, roundcube_login, postfix, sshd, linux_auth, winlogon]\n  entity_types: [ip, user, host]\nretrieval_queries:\n  - brute force lockout policy runbook\n  - MITRE T1110 password spray\n  - credential stuffing detection thresholds\nreferences:\n  - https://attack.mitre.org/techniques/T1110/\n  - https://csrc.nist.gov/pubs/sp/800/61/r3/final\n---\n\n## Triage\n\n### Is the source internal or external? {#source-scope kind=check evidence=note}\nFocus: the source IP, its network zone and the asset inventory.\nEscalate if: an internal host that is not an approved scanner, or an external address with a hostile reputation.\nBenign if: an approved vulnerability scanner or a known test.\n\n### Check the lockout state {#lockout-state kind=check}\nBenign if: No account was locked out and no attempt succeeded.\n\nCheck whether the targeted accounts are locked out, and since when.\n\n### How many accounts were tried? {#accounts-tried kind=lookup}\nFocus: many accounts from one source is a spray; one account is targeted guessing.\n\n```lookup\ntool: log_stats\nfilter:\n  ip: \"{{entity.ip}}\"\ngroup_by: [user]\nwindow: case_first_seen-1h..case_last_seen+1h\nlimit: 20\nrun: on_attach\n```\n\n### Reputation of the source IP {#source-reputation kind=lookup}\nFocus: known hostile, anonymising or unexpected geography for this account.\n\n```lookup\ntool: enrich\nindicator: \"{{entity.ip}}\"\nwindow: case_first_seen-1h..case_last_seen+1h\nlimit: 20\nrun: on_attach\n```\n\n## Investigate\n\n### Did any attempt succeed after the failures? {#success-after-failures kind=lookup}\nFocus: a success for the same source or account during or right after the failures is the decisive signal.\n\n```lookup\ntool: log_stats\nfilter:\n  ip: \"{{entity.ip}}\"\ngroup_by: [event.outcome, user]\nwindow: case_first_seen-1h..case_last_seen+1h\nlimit: 20\nrun: on_attach\n```\n\nIf the source changed address, repeat the check for each targeted account.\n\nThe outcome comes from the ECS field `event.outcome`. A source that names it differently shows the attempts without their outcome, so check the outcome in the logs before you conclude that nothing succeeded.\n\n### Are the targeted accounts privileged or service accounts? {#privileged-accounts kind=check evidence=note}\nEscalate if: an administrator, service or shared account was targeted, or any attempt succeeded.\nBenign if: a few failures followed by a normal sign-in from the user's usual device and place.\n\n### Other cases from this source in 30 days {#related-cases kind=lookup}\nFocus: repeat activity from the same source, and the accounts it went after before.\n\n```lookup\ntool: related_cases\nfilter:\n  entity: \"{{entity.ip}}\"\nwindow: case_last_seen-30d..case_last_seen\nlimit: 10\nrun: on_attach\n```\n\n### Is this a confirmed compromise? {#decide kind=decision}\nEscalate if: any attempt succeeded and the session then did something unusual, or a hostile source is still active.\nBenign if: no attempt succeeded and the failures match a user error or an approved test.\nOptions:\n- confirmed: Confirmed compromise\n- suspicious: Suspicious, not confirmed\n- benign: Benign | skips: block-source, reset-accounts\n\nRecording a decision does not change the verdict or close the case.\n\n## Contain\n\n### Block the source at the edge {#block-source kind=action optional react=RA3101}\n\nBlock the source at the firewall or WAF. Record where you blocked it and the change reference.\n\n### Reset or lock the affected accounts {#reset-accounts kind=action d3fend=D3-AL}\n\nReset the password and end the sessions of every account that signed in from the source; lock any that you cannot reset now.\n\n## Close and learn\n\n### Tell the account owners {#tell-owners kind=record}\n\nTell each account owner what happened and what changed for them.\n\n### Record the outcome and what you would change {#record-outcome kind=record}\n\nWrite what happened and whether lockout, MFA or detection thresholds should change.\n",
+    "content_hash": "d0eefdab5115cc8f031c3e129e0a9f035f142ce3a125ea99b853a9f1850d02e6",
+    "author": "asha.iyer",
+    "created_at": "2026-12-01T03:19:05.217000Z",
+    "submitted_by": null,
+    "submitted_at": null,
+    "published_by": "asha.iyer",
+    "published_at": "2026-12-01T03:19:05.217000Z",
+    "superseded_at": null,
+    "retired_by": null,
+    "retired_at": null,
+    "withdrawn_by": null,
+    "withdrawn_at": null,
+    "withdrawn_reason": null,
+    "reinstated_by": null,
+    "reinstated_at": null,
+    "copied_from": null,
+    "review_notes": [],
+    "import_notes": [],
+    "prompt_chars": 1895
+  },
+  "draft": null,
+  "in_review": null,
+  "retired": null,
+  "versions": [
+    {
+      "version": 2,
+      "state": "published",
+      "published_by": "asha.iyer",
+      "published_at": "2026-12-01T03:19:05.217000Z",
+      "review_notes": [],
+      "withdrawn_by": null,
+      "withdrawn_at": null,
+      "withdrawn_reason": null,
+      "reinstated_by": null,
+      "reinstated_at": null,
+      "copied_from": null
+    },
+    {
+      "version": 1,
+      "state": "superseded",
+      "published_by": "meera.pillai",
+      "published_at": "2026-11-03T03:19:05.217000Z",
+      "review_notes": [],
+      "withdrawn_by": null,
+      "withdrawn_at": null,
+      "withdrawn_reason": null,
+      "reinstated_by": null,
+      "reinstated_at": null,
+      "copied_from": null
+    }
+  ],
+  "open_runs_by_version": {},
+  "revision": 1,
+  "prompt_budget": 6000,
+  "trial": null,
+  "trial_eligibility": null,
+  "return_to_trial": {
+    "eligible": true,
+    "reason": null,
+    "message": ""
+  }
+}

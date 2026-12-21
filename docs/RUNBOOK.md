@@ -22,7 +22,7 @@ below are therefore **backend-conditional** — the section flags which.
 ```bash
 # Direct (the agnostic stack publishes :8088; or exec into the container)
 curl -s localhost:8088/api/health ; echo
-#   -> {"status":"ok","version":"0.2.0","es_connected":...,"store_type":"...","setup_complete":true}
+#   -> {"status":"ok","version":"0.2.1","es_connected":...,"store_type":"...","setup_complete":true}
 
 # THROUGH the web UI's nginx (proves the SPA → backend path end-to-end)
 curl -fsS http://localhost:8080/api/health ; echo

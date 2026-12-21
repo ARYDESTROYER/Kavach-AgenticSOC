@@ -45,11 +45,14 @@ from pydantic import BaseModel, Field
 from ..audit.events import derive_actor_type
 from ..config import AutoClosePolicy
 from ..constants import ActionType, CaseStatus, DecisionBy, Role, Verdict
+from ..engine import mitre as mitre_module
 from ..engine.case_manager import decide
 from ..engine.case_rationale import LEGACY_SELECTOR_ACTOR, is_selection_row
+from ..engine.read_audit import ORPHAN_LABEL, fold_for_display, is_pre_send_row
 from ..engine.priority import advisory_bands, band_of_case, derive_triage
 from ..engine.runbook_model import builtin_runbook, resolve_legacy_runbook_id
-from ..engine.sla_reading import case_sla_reading
+from ..engine.case_members import case_member_count
+from ..engine.sla_reading import case_sla_reading, sla_not_tracked
 from ..models import (
     TRACE_DETAIL_TEXT_CHARS,
     TRACE_DETAIL_TOOL_INPUT_BYTES,
@@ -179,28 +182,183 @@ async def case_triage(
     per-case SLA reading, ``engine/sla_reading.py``, or ``null``) and, for a
     ``settings:read`` holder only, ``asset_cidr`` (the internal network range of
     today's configuration that holds the entity, labelled so). Everything reads the
-    active execution preferences, so Demo Mode reads its sandbox."""
+    active execution preferences, so Demo Mode reads its sandbox.
+
+    Round 17 (the case Summary) adds ``mitre`` and ``mitre_total``: the MITRE ATT&CK
+    techniques the case names, resolved against the bundled curated corpus exactly as
+    the threat context's MITRE section resolves them (``engine/mitre.map_many``: unknown
+    ids dropped, a sub-technique the corpus lacks read as its parent, de-duplicated in
+    first-seen order), at most eight ``{id, name, tactics}`` entries, and how many the
+    threat context lists in all. Both follow the threat-context switches, so the Summary
+    never names a technique that the Evidence tab's Threat context leaves out. Bundled
+    corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
+    the not-found shell.
+
+    Round 18 (the visual case Summary) adds ``related``: at most five other cases from the
+    case store (``_related_cases``), the cases correlation linked to this one first, then
+    cases with the same entity, each ``{case_id, case_number, title, verdict, status,
+    created_at, relationship}``. ``relationship`` is a list of our own tokens
+    (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
+    enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
+    and when the store cannot answer.
+
+    Round 19 (the integration review BE-SEAM-1, DEMO-2) adds ``rule_kind``: ``module`` when
+    the case's rule values were read from the default rule field (``event.module``) of an
+    Elasticsearch-family source, so they name the module that logged the events (the Logs
+    explorer's ``rule_kind: module``), else ``rule``. It is decided from the source's
+    configuration only (``routes_event_activity._rule_is_module``, the check the Event
+    activity allowlist refuses on): no log read, never stored; ``null`` on the not-found
+    shell. The Console labels such values Module and does not offer the allowlist action."""
+    from .routes_event_activity import _rule_is_module
+
     prefs = state.execution_prefs
     case = await state.cases.get(case_id)
     if case is None:
         return {
             "case_id": case_id, "found": False, "chips": _empty_chips(),
-            "auto_close_policy": None, "sla": None,
+            "auto_close_policy": None, "sla": None, "mitre": [], "mitre_total": 0,
+            "related": [], "rule_kind": None,
         }
     chips = derive_triage(case, prefs)
+    techniques = _mitre_techniques(case, prefs)
     out: dict[str, Any] = {
         "case_id": case_id,
         "found": True,
         "chips": chips,
         "auto_close_policy": _auto_close_entry(case.verdict, prefs.auto_close),
         "sla": case_sla_reading(case, prefs),
+        "mitre": techniques[:TRIAGE_MITRE_MAX],
+        "mitre_total": len(techniques),
+        "related": await _related_cases(state.cases, case),
+        "rule_kind": "module" if _rule_is_module(state, case) else "rule",
     }
+    # Round 19 (EVR, C11): an additive key when the case has no SLA by design.
+    not_tracked = sla_not_tracked(case)
+    if not_tracked is not None:
+        out["sla_not_tracked"] = not_tracked
     # The matched range is configuration, shown only to a person who may read the
     # settings (SPEC Appendix C, C5); everyone else, and a call without a request,
     # gets no ``asset_cidr`` key at all.
     if request is not None and await has_permission(request, "settings", "read"):
         out["asset_cidr"] = _asset_cidr(case, prefs)
     return out
+
+
+#: At most this many techniques ride on the triage read (the Summary shows four).
+TRIAGE_MITRE_MAX = 8
+
+#: At most this many related cases ride on the triage read (the Summary's Related module).
+TRIAGE_RELATED_MAX = 5
+#: How many same-entity cases one triage read looks at, newest first, to find them.
+TRIAGE_RELATED_SCAN = 50
+
+
+def _related_row(other: Any, relationship: list[str]) -> dict[str, Any]:
+    """One related case as the Summary draws it: identity, the AI verdict and the status
+    as stored tokens, and how it relates (our own tokens). The title is case data and the
+    Console renders it as a text node (#9)."""
+    verdict = getattr(other, "verdict", None)
+    status = getattr(other, "status", None)
+    return {
+        "case_id": str(other.case_id),
+        "case_number": str(getattr(other, "case_number", "") or ""),
+        "title": str(getattr(other, "title", "") or ""),
+        "verdict": verdict.value if verdict is not None else None,
+        "status": status.value if status is not None else None,
+        "created_at": str(getattr(other, "created_at", "") or "") or None,
+        "relationship": relationship,
+    }
+
+
+def _same_entity(case: Any, other: Any) -> bool:
+    entity, theirs = getattr(case, "entity", None), getattr(other, "entity", None)
+    if entity is None or theirs is None or not str(entity.value or ""):
+        return False
+    return theirs.type == entity.type and str(theirs.value) == str(entity.value)
+
+
+def _shares_rule(case: Any, other: Any) -> bool:
+    mine = {str(r) for r in (getattr(case, "rule_ids", None) or []) if r}
+    return bool(mine & {str(r) for r in (getattr(other, "rule_ids", None) or []) if r})
+
+
+async def _related_cases(cases: Any, case: Any) -> list[dict[str, Any]]:
+    """The Summary's related cases, from the case store only (Round 18): the cases
+    correlation linked to this one (``related_case_ids``, read by id), then other cases
+    with the same entity type and value, newest first; never the case itself, never one
+    twice, at most :data:`TRIAGE_RELATED_MAX`. Each names how it relates: ``correlated``,
+    ``same_entity`` and ``same_rule`` (it shares a detection rule). No enrichment, no
+    RAG, no log read, no model call: the threat context's recall stays on Evidence.
+    Never raises: a store that cannot answer reads as no related cases."""
+    out: list[dict[str, Any]] = []
+    seen: set[str] = {str(case.case_id)}
+    try:
+        linked = [
+            rid for rid in dict.fromkeys(getattr(case, "related_case_ids", None) or [])
+            if isinstance(rid, str) and rid and rid not in seen
+        ][:TRIAGE_RELATED_MAX]
+        if linked:
+            get_many = getattr(cases, "get_many", None)
+            if callable(get_many):
+                found = dict(await get_many(linked) or {})
+            else:
+                found = {rid: await cases.get(rid) for rid in linked}
+            for rid in linked:
+                other = found.get(rid)
+                if other is None:
+                    continue
+                seen.add(rid)
+                relationship = ["correlated"]
+                if _same_entity(case, other):
+                    relationship.append("same_entity")
+                if _shares_rule(case, other):
+                    relationship.append("same_rule")
+                out.append(_related_row(other, relationship))
+        value = str(getattr(getattr(case, "entity", None), "value", "") or "")
+        if value and len(out) < TRIAGE_RELATED_MAX:
+            rows, _total = await cases.list(
+                entity_value=value, limit=TRIAGE_RELATED_SCAN, sort_field="created_at", sort_order="desc",
+            )
+            for other in rows:
+                if len(out) >= TRIAGE_RELATED_MAX:
+                    break
+                if str(other.case_id) in seen or not _same_entity(case, other):
+                    continue
+                seen.add(str(other.case_id))
+                relationship = ["same_entity"]
+                if _shares_rule(case, other):
+                    relationship.append("same_rule")
+                out.append(_related_row(other, relationship))
+    except Exception:  # noqa: BLE001 - the Summary's related cases are advisory, never fatal
+        return out[:TRIAGE_RELATED_MAX]
+    return out[:TRIAGE_RELATED_MAX]
+
+
+def _mitre_techniques(case: Any, prefs: Any) -> list[dict[str, Any]]:
+    """The case's MITRE techniques as the threat context's MITRE section lists them
+    (``engine/mitre.map_many``), as ``{id, name, tactics}`` entries in the corpus's own
+    words. Empty when the threat context or its MITRE lookup is switched off. The ids
+    come from the model's verdict (untrusted): only an id the bundled corpus knows
+    survives, and its name and tactics are the corpus's (trusted). Never raises: a corpus
+    or configuration problem reads as no techniques."""
+    try:
+        config = getattr(prefs, "threat_context", None)
+        if config is not None and (not config.enabled or not config.mitre_enabled):
+            return []
+        out: list[dict[str, Any]] = []
+        for meta in mitre_module.map_many(list(case.mitre or [])):
+            tid = str(meta.get("id") or "")
+            if not tid:
+                continue
+            tactics = meta.get("tactics")
+            out.append({
+                "id": tid,
+                "name": str(meta.get("name") or ""),
+                "tactics": [str(t) for t in tactics] if isinstance(tactics, list) else [],
+            })
+        return out
+    except Exception:  # noqa: BLE001 - the Summary's MITRE list is advisory, never fatal
+        return []
 
 
 def _auto_close_entry(verdict: Any, policy: Any) -> dict[str, Any]:
@@ -321,6 +479,8 @@ async def case_timeline(
     rows = await state.audit.records_for_case(case_id)
     rows_total, rows_relation = await _audit_row_total(state, case_id)
     truncated = _trace_truncated(len(rows), rows_total)
+    # Round 20 (LOGS-D25): every pre-send row with an outcome folds into that outcome's span.
+    rows = fold_for_display(rows)
     include_prompts = getattr(state.prefs.trace, "include_prompts", True)
 
     # Per-role cost/token attribution from the usage ledger (aggregate → per-span).
@@ -1275,9 +1435,15 @@ def _runbook_steps(case: Any, selection_row: Any) -> list[StageStep]:
 def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[TimelineStage]:
     """Project a case + its audit rows into the six ordered narrative stages. Pure /
     read-time / mutates nothing (#3); untrusted source/log text is fenced in steps (#9)."""
-    n = len(case.member_event_keys or case.member_event_ids) or len(case.evidence)
+    # Round 19 (EVR, C15): every member attached, not only the retained references.
+    n = case_member_count(case) or len(case.evidence)
     plural = "s" if n != 1 else ""
     src = case.source_name or "the configured source"
+    # Round 19 (EVR): a case built from records of feeds declared as Events says events; one
+    # from both kinds says records. An alert-born or legacy case keeps "alerts".
+    origin = getattr(case, "origin_role", None)
+    noun = {"event": "event", "mixed": "record"}.get(origin, "alert")
+    received = {"event": "Events received", "mixed": "Records received"}.get(origin, "Alert received")
 
     # The severity chip on the "Alert received" stage. ``Case.severity_band`` /
     # ``severity_source`` are READ-TIME presentation fields no production write path
@@ -1295,9 +1461,9 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
         input_steps.append(StageStep(kind="note", label="evidence",
                                      body=str(case.evidence[0].summary), trusted=False))
     input_stage = TimelineStage(
-        id="input", kind="input", label="Alert received", status="done", deterministic=False,
+        id="input", kind="input", label=received, status="done", deterministic=False,
         ts=case.created_at or None,
-        headline=(f"{n} alert{plural} from {src}" if n else f"Alert from {src}"),
+        headline=(f"{n} {noun}{plural} from {src}" if n else f"{noun.capitalize()} from {src}"),
         state=StageState(severity_band=sev_band, severity_source=sev_source),
         steps=input_steps,
     )
@@ -1310,7 +1476,7 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
     correlate_stage = TimelineStage(
         id="correlate", kind="correlate", label="Correlate", status="done", deterministic=True,
         ts=case.created_at or None,
-        headline=(f"{n} alerts clustered into one case" if n > 1 else "Single-alert case (no cluster)"),
+        headline=(f"{n} {noun}s clustered into one case" if n > 1 else f"Single-{noun} case (no cluster)"),
         steps=corr_steps,
     )
 
@@ -1393,7 +1559,8 @@ def _build_stages(case_id: str, case: Any, rows: Any, state: Any) -> list[Timeli
     for r in tool_rows:
         at = str(_get(r, "action_type", "") or "")
         tool = _get(r, "tool_name") or ("es_query" if at == ActionType.ES_QUERY.value else "tool")
-        inv_steps.append(StageStep(kind="tool", label=str(tool),
+        # Round 20 (LOGS-D25): a read sent with no outcome recorded says so in its label.
+        inv_steps.append(StageStep(kind="tool", label=ORPHAN_LABEL if is_pre_send_row(r) else str(tool),
                                    body=str(_get(r, "query_text", "") or ""), trusted=False,
                                    ts=str(_get(r, "ts", "")) or None))
     inv_steps.extend(StageStep(kind="knowledge", label=(k["source"] or "knowledge"),
@@ -1474,14 +1641,16 @@ async def case_stages(
                                       total=len(skeleton)).model_dump(mode="json")
     rows = await state.audit.records_for_case(case_id)
     rows_total, rows_relation = await _audit_row_total(state, case_id)
-    stages = _build_stages(case_id, case, rows, state)
+    returned = len(rows)
+    # Round 20 (LOGS-D25): the Investigate stage lists each read once (pre-send rows folded).
+    stages = _build_stages(case_id, case, fold_for_display(rows), state)
     out = TimelineStagesResponse(case_id=case_id, stages=stages,
                                  total=len(stages)).model_dump(mode="json")
     # Round 16 ([dv] R14): whether the stages read only the newest audit records.
     out.update({
-        "returned": len(rows),
+        "returned": returned,
         "rows_total": rows_total,
         "rows_total_relation": rows_relation,
-        "truncated": _trace_truncated(len(rows), rows_total),
+        "truncated": _trace_truncated(returned, rows_total),
     })
     return out

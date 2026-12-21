@@ -80,6 +80,9 @@ REFUSED_SINGLE_LABEL = "single-label or special-use host names are never sent to
 REFUSED_INTERNAL = "internal domains are never sent to third parties"
 REFUSED_EMAIL = "e-mail addresses are not sent to third parties on this deployment"
 REFUSED_TAINT = "indicator not from user or evidence"
+#: Round 18: the per-turn log source read bound when the preferences carry none (the
+#: ``chat_agent.max_log_reads_per_turn`` default).
+DEFAULT_MAX_LOG_READS = 40
 
 
 @dataclass(frozen=True)
@@ -312,7 +315,12 @@ class TaintLedger:
         conversation_lookups: int = 0,
         max_per_turn: int = 3,
         max_per_conversation: int = 10,
+        max_log_reads: int | None = None,
     ) -> None:
+        #: Round 18: log source reads held this turn, and the per-turn bound
+        #: (``chat_agent.max_log_reads_per_turn``; ``None`` = no bound).
+        self.max_log_reads = None if max_log_reads is None else max(1, int(max_log_reads))
+        self.log_reads = 0
         self._user_tokens: set[str] = set()
         self._user_chars = 0
         self._evidence: set[str] = set()
@@ -343,6 +351,7 @@ class TaintLedger:
             conversation_lookups=conversation_lookups,
             max_per_turn=int(getattr(cfg, "max_indicator_lookups", 3)),
             max_per_conversation=int(getattr(cfg, "max_indicator_lookups_per_conversation", 10)),
+            max_log_reads=int(getattr(cfg, "max_log_reads_per_turn", DEFAULT_MAX_LOG_READS)),
         )
 
     # -- sources of trust --------------------------------------------------- #
@@ -453,6 +462,25 @@ class TaintLedger:
     @property
     def lookups_this_turn(self) -> int:
         return self.lookups
+
+    # -- Round 18 (LOGQ SPEC §5): log source reads per turn ----------------- #
+    def claim_log_reads(self, count: int) -> bool:
+        """Hold ``count`` log source reads (one tool call's read of one source for one
+        window) for a call about to run; False, holding nothing, when they do not fit
+        what is left of ``chat_agent.max_log_reads_per_turn``. All or nothing, and sync,
+        so parallel calls in one batch cannot overspend. ``max_log_reads`` ``None``
+        (a ledger built without the setting) is no limit."""
+        count = max(0, int(count))
+        if self.max_log_reads is not None and self.log_reads + count > self.max_log_reads:
+            return False
+        self.log_reads += count
+        return True
+
+    @property
+    def log_reads_remaining(self) -> int | None:
+        if self.max_log_reads is None:
+            return None
+        return max(0, self.max_log_reads - self.log_reads)
 
 
 def lookup_left_deployment(status: Any, rows: Any) -> bool:

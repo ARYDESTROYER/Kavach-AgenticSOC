@@ -273,7 +273,7 @@ def search_docs(query: str, k: int = 4, *, knowledge: AppKnowledge | None = None
 
 
 def search_targets(
-    query: str, k: int = 2, *, floor: float = 9.0, relative: float = 0.75,
+    query: str, k: int = 2, *, floor: float = 9.0, relative: float = 0.78,
     knowledge: AppKnowledge | None = None,
 ) -> list[ConsoleTarget]:
     """Console destinations whose labels, keywords or owned settings keys match: none
@@ -488,8 +488,7 @@ def _lead_hit(
     because the index does not stem "export"; only Exporting says where the Export menu
     is. The heading test keeps a neighbour from taking the lead merely for naming a
     page: "Where is MFA?" stays on the MFA section, not on the Remember me section
-    beside it, and "How do reports work?" does not move from "Work a case" to "Find the
-    work that matters"."""
+    beside it."""
     top, top_score = hits[0]
     destinations = _section_destinations(top, knowledge)
     if destinations:

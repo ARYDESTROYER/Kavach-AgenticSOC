@@ -86,22 +86,6 @@ export const Text = React.forwardRef<HTMLElement, TextProps>(
 );
 Text.displayName = 'Text';
 
-/* ── Eyebrow ───────────────────────────────────────────────────────────────
- * The 12px UPPERCASE overline (§2.4): section kicker above a heading. Muted +
- * wide tracking + 600. Decorative-only by default (use a real Heading for the
- * accessible label); pass an id/role if it must be referenced.
- */
-export interface EyebrowProps extends React.HTMLAttributes<HTMLParagraphElement> {}
-
-export const Eyebrow = React.forwardRef<HTMLParagraphElement, EyebrowProps>(({ className, ...rest }, ref) => (
-  <p
-    ref={ref}
-    className={cn('text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground', className)}
-    {...rest}
-  />
-));
-Eyebrow.displayName = 'Eyebrow';
-
 /* ── Label ─────────────────────────────────────────────────────────────────
  * A plain form/field label (weight 500). NOT the Radix `<Label>` in ui/label —
  * that one is for control association (htmlFor). Use this for standalone

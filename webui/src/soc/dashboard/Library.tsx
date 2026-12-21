@@ -27,7 +27,8 @@ import * as React from 'react';
 import { Lock, Plus } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { formatTimestamp } from '@/lib/format';
+import { formatTimestamp } from '@/lib/time';
+import { useTimeFormat } from '@/soc/appearance';
 import type { DashboardLayout } from '@/lib/types';
 import type { BuiltinBoardId } from '@/lib/types-dashboards';
 import { SectionTitle } from '@/design-system/panel';
@@ -346,6 +347,8 @@ export function DashboardsLibrary({
   atLimit = false,
 }: DashboardsLibraryProps) {
   const [showHidden, setShowHidden] = React.useState(false);
+  // A board's edit time in the viewer's zone, for its card's hover (Round 19 UIX 5.14).
+  const t = useTimeFormat();
   // After an Unhide the button is gone: the board's card link takes the focus.
   const cardLinks = React.useRef(new Map<string, HTMLAnchorElement>());
   const [focusCard, setFocusCard] = React.useState<string | null>(null);
@@ -486,7 +489,7 @@ export function DashboardsLibrary({
                     outline={outlineFromWidgets(widgets)}
                     badge={<YoursBadge />}
                     meta={edited}
-                    metaTitle={stamp ? formatTimestamp(stamp) : undefined}
+                    metaTitle={stamp ? t.dayTime(stamp) : undefined}
                     purpose={roleDefault ? `${count} · your role default` : count}
                     note={unavailableNote(unavailableWidgetCount(widgets, { can, objectScoped }))}
                   />

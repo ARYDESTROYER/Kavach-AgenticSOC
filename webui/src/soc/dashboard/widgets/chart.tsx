@@ -1,7 +1,7 @@
 /**
  * Board charts (Round 14, SPEC §4.4.3, §4.4.4): every chart on a board is the Console's
  * own chart kit (the chat answer charts), so a board reads the same as an answer: the
- * one day label format ("Oct 1"), 2 to 4 lines named at their ends with no duplicate
+ * one day label format ("1 Oct"), 2 to 4 lines named at their ends with no duplicate
  * legend, keyboard reading of every point, a data table for assistive technology, and
  * the newest bucket marked "in progress".
  *
@@ -15,8 +15,8 @@
  *
  * A breakdown's buckets (hours, days, weeks in the operator zone) become a time axis of
  * the kit (`breakdownAxis`), so a board's breakdown charts read with the same dated ticks
- * as its trends charts: "Oct 27 21:00", "23:00", "Oct 28"; a day "Oct 21"; a week the
- * day it starts ("Oct 5"), with the ISO week kept in the tooltip and the data table.
+ * as its trends charts: "27 Oct 21:00", "23:00", "28 Oct"; a day "21 Oct"; a week the
+ * day it starts ("5 Oct"), with the ISO week kept in the tooltip and the data table.
  *
  * Helpers here are pure: they turn a server payload into a validated chart block (the
  * same parser answers go through, so a malformed block is refused, never drawn).
@@ -119,21 +119,22 @@ const HOUR_RE = /^(\d{1,2}) ([A-Z][a-z]{2}) (\d{2}):(\d{2})$/;
 const WEEK_RE = /^W(\d{1,2}) (\d{4})$/;
 
 /**
- * A breakdown bucket label in the chart kit's day format: a day ("21 Oct 2026") reads
- * "Oct 21", an hour ("27 Oct 21:00") reads "Oct 27 21:00", a week ("W41 2026") reads the
- * day it starts ("Oct 5"), never the ISO week code. Anything else is shown as it came.
+ * A breakdown bucket label in the chart kit's day-first format (review of the Round 20
+ * integration, CX-8): a day ("21 Oct 2026") reads "21 Oct", an hour ("27 Oct 21:00") reads
+ * "27 Oct 21:00", a week ("W41 2026") reads the day it starts ("5 Oct"), never the ISO week
+ * code. Anything else is shown as it came.
  */
 export function bucketDisplayLabel(label: string): string {
   const day = DAY_RE.exec(label);
-  if (day && MONTHS.has(day[2])) return `${day[2]} ${Number(day[1])}`;
+  if (day && MONTHS.has(day[2])) return `${Number(day[1])} ${day[2]}`;
   const hour = HOUR_RE.exec(label);
-  if (hour && MONTHS.has(hour[2])) return `${hour[2]} ${Number(hour[1])} ${hour[3]}:${hour[4]}`;
+  if (hour && MONTHS.has(hour[2])) return `${Number(hour[1])} ${hour[2]} ${hour[3]}:${hour[4]}`;
   return weekStartDay(label) ?? label;
 }
 
 /**
  * The full name of a breakdown bucket for a tooltip and the data table: a week says which
- * week it is as well ("Week of Oct 5 (W41 2026)", the kit's own `weekFullLabel`, so a board
+ * week it is as well ("Week of 5 Oct (W41 2026)", the kit's own `weekFullLabel`, so a board
  * and a chat answer name a week alike); a day or an hour reads as its tick.
  */
 export function bucketFullLabel(label: string): string {

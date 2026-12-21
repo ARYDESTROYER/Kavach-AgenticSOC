@@ -23,16 +23,35 @@ the [support matrix](support-matrix.md) for connector-specific limits.
 
 ## Configure a receiver
 
-1. Create one source per independently owned topic, subscription, stream, bucket
-   prefix, or file path.
+1. In **Sources**, select **Add source** and choose the connector. Create one source per
+   independently owned topic, subscription, stream, bucket prefix, or file path.
 2. Set a stable consumer-group, subscription, shard, prefix, or path identity.
-3. Store credentials through the source secret tier or deployment environment.
+3. Enter credentials on **Configure**, where they are saved with the source in one
+   request, or set them in the deployment environment.
 4. Match the parser hint to JSON, NDJSON, CEF, LEEF, GELF, syslog, key/value, or
    gzip-compressed text where supported.
 5. Set provider visibility, lease, or acknowledgement timeouts longer than the
    expected processing interval.
-6. Send a synthetic record and inspect source health, normalized fields, and the
-   resulting candidate/case.
+6. Save, then use **Check delivery** (below) and send a synthetic record. Inspect the
+   source's **Overview**, its **Events** and the resulting candidate or case.
+
+## Check delivery
+
+The **Receiver checks** for a queue, broker, object store or file are:
+
+- **Consumer**: whether the client package is installed in this backend image (the
+  lean `core` image omits most), and whether the consumer started and has run without
+  failing since. A consumer that keeps failing reads **Fail** with the error, its
+  credentials redacted. For a file receiver: whether the path is readable and how many
+  files match.
+- **Recent deliveries**: events received in the last 24 hours and the newest one, or
+  "Listening, nothing received yet."
+
+These checks stop at the client library, the receiver's state and the deliveries it has
+seen: the test does not connect to the broker, read a topic, measure consumer lag or
+peek at messages. **Preview parse** on the last step of the Add flow and on the
+source's **Test** tab shows how a pasted payload would be parsed and normalised, and
+suggests field mappings, without ingesting anything.
 
 ## Acknowledgment principle
 

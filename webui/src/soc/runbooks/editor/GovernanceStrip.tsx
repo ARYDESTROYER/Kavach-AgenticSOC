@@ -11,6 +11,11 @@
  * shows its own line: read only, updated with releases. A person is named the same way
  * everywhere: "you" for the signed-in person, else their name.
  *
+ * Round 17: a fifth stage, In trial, between In review and Published ("In trial · v5 since
+ * 3 Nov · 41 paired cases · Not enough evidence yet"), when a version in review is in a
+ * trial. The reading and the paired count come with the trial chip to a viewer who may read
+ * cases; without that permission the stage names the version only.
+ *
  * Every stored value (names, owner, review notes) is rendered as plain text (#9).
  */
 import * as React from 'react';
@@ -22,6 +27,7 @@ import type { RunbookDetail, RunbookReviewNote } from '@/lib/types-runbooks';
 import { Button } from '@/ui/button';
 
 import { formatDay, reviewDueState, reviewDueWords } from '../shared/dates';
+import { PEOPLE_ONLY_GUIDANCE_TEXT } from '../shared/labels';
 
 export interface GovernanceStripProps {
   detail: RunbookDetail | null;
@@ -37,16 +43,33 @@ export interface GovernanceStripProps {
    */
   canDuplicate?: boolean;
   now?: number;
+  /** Round 19: the In trial stage becomes a button that opens the Trial view. */
+  onOpenTrial?: () => void;
 }
 
-type Stage = 'draft' | 'in_review' | 'published' | 'retired';
+type Stage = 'draft' | 'in_review' | 'trial' | 'published' | 'retired';
 
 const STAGE_LABEL: Readonly<Record<Stage, string>> = {
   draft: 'Draft',
   in_review: 'In review',
+  trial: 'In trial',
   published: 'Published',
   retired: 'Retired',
 };
+
+/** The reading's words in the strip (the Trial view shows the same ones). */
+const READING_WORDS: Readonly<Record<string, string>> = {
+  trial_ahead: 'Trial ahead',
+  no_clear_difference: 'No clear difference',
+  trial_behind: 'Trial behind',
+  not_enough_evidence: 'Not enough evidence yet',
+};
+
+/** The running trial of a detail, or null (an ended trial is history). */
+function runningTrial(detail: RunbookDetail | null) {
+  const trial = detail?.trial ?? null;
+  return trial && trial.phase !== 'ended' ? trial : null;
+}
 
 /** A person as the editor names them: "you" for the signed-in person, else their name. */
 export function who(name: string | null | undefined, username: string | null): string {
@@ -62,7 +85,7 @@ export function currentStage(detail: RunbookDetail | null, isNew: boolean): Stag
   if (isNew || !detail) return 'draft';
   if (detail.summary.retired) return 'retired';
   if (detail.draft) return 'draft';
-  if (detail.in_review) return 'in_review';
+  if (detail.in_review) return runningTrial(detail) ? 'trial' : 'in_review';
   return 'published';
 }
 
@@ -119,7 +142,15 @@ function stageNote(stage: Stage, detail: RunbookDetail | null, isNew: boolean, d
     if (detail?.draft) return `v${detail.draft.version.toLocaleString()} by ${who(detail.draft.author, username)}`;
     return dirty ? 'unsaved changes' : null;
   }
-  if (stage === 'in_review') return detail?.in_review ? 'needs a second person' : null;
+  if (stage === 'in_review') return detail?.in_review && !runningTrial(detail) ? 'needs a second person' : null;
+  if (stage === 'trial') {
+    const trial = runningTrial(detail);
+    if (!trial) return null;
+    const parts = [`v${trial.version.toLocaleString()}${trial.started_at ? ` since ${formatDay(trial.started_at)}` : ''}`];
+    if (trial.paired != null) parts.push(`${trial.paired.toLocaleString()} paired ${trial.paired === 1 ? 'case' : 'cases'}`);
+    if (trial.reading) parts.push(READING_WORDS[trial.reading] ?? trial.reading);
+    return parts.join(' · ');
+  }
   if (stage === 'published') {
     return detail?.live && !detail.summary.retired ? `v${detail.live.version.toLocaleString()} is live` : null;
   }
@@ -135,7 +166,30 @@ function Fact({ label, children }: { label: string; children: React.ReactNode })
   );
 }
 
-export function GovernanceStrip({ detail, username, isNew, dirty, canDuplicate = false, now }: GovernanceStripProps) {
+/**
+ * Round 19 (SPEC §5.5): with no live version, the version most recently moved back to trial, so
+ * the Live version fact never reads "none yet" once a version was withdrawn. That is the version
+ * the newest working copy is a copy of when it was withdrawn, else the newest withdrawal by time
+ * (never the highest number: an older version can be moved back after a newer one was).
+ */
+export function withdrawnLine(detail: RunbookDetail | null): string | null {
+  const versions = detail?.versions ?? [];
+  const all = versions.filter((v) => !!v.withdrawn_at);
+  if (!all.length) return null;
+  const working = versions
+    .filter((v) => v.copied_from != null && (v.state === 'in_review' || v.state === 'draft'))
+    .sort((a, b) => b.version - a.version)[0];
+  const at = (iso: string | null | undefined) => {
+    const ms = iso ? Date.parse(iso) : Number.NaN;
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+  const withdrawn =
+    (working ? all.find((v) => v.version === working.copied_from) : undefined) ??
+    [...all].sort((a, b) => at(b.withdrawn_at) - at(a.withdrawn_at) || b.version - a.version)[0];
+  return `none, v${withdrawn.version.toLocaleString()} moved back to trial on ${formatDay(withdrawn.withdrawn_at)}`;
+}
+
+export function GovernanceStrip({ detail, username, isNew, dirty, canDuplicate = false, now, onOpenTrial }: GovernanceStripProps) {
   const builtin = detail?.summary.origin === 'builtin';
   const live = detail?.live ?? null;
   const summary = detail?.summary ?? null;
@@ -180,7 +234,7 @@ export function GovernanceStrip({ detail, username, isNew, dirty, canDuplicate =
     );
   }
 
-  const stages: Stage[] = ['draft', 'in_review', 'published', 'retired'];
+  const stages: Stage[] = ['draft', 'in_review', 'trial', 'published', 'retired'];
   const current = currentStage(detail, isNew);
   return (
     <Panel as="section" aria-label="Governance" className="space-y-3" data-governance-strip="operator">
@@ -190,27 +244,54 @@ export function GovernanceStrip({ detail, username, isNew, dirty, canDuplicate =
           const isCurrent = stage === current;
           return (
             <li key={stage} className="flex items-center gap-1.5" data-stage={stage}>
-              <span
-                aria-current={isCurrent ? 'step' : undefined}
-                className={cn(
+              {(() => {
+                const chipClass = cn(
                   'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs',
                   isCurrent
-                    ? 'border-primary bg-primary/10 font-semibold text-foreground'
+                    ? stage === 'trial'
+                      ? 'border-info bg-info/10 font-semibold text-foreground'
+                      : 'border-primary bg-primary/10 font-semibold text-foreground'
                     : stage === 'published' && note
                       ? 'border-success/30 text-success-text'
                       : note
                         ? 'border-border text-foreground'
                         : 'border-border text-muted-foreground',
-                )}
-              >
-                {STAGE_LABEL[stage]}
-                {note ? (
+                );
+                const body = (
                   <>
-                    <span aria-hidden>·</span>
-                    <span className="font-normal">{note}</span>
+                    <span className="whitespace-nowrap">{STAGE_LABEL[stage]}</span>
+                    {note ? (
+                      <>
+                        <span aria-hidden>·</span>
+                        <span className="font-normal">{note}</span>
+                      </>
+                    ) : null}
                   </>
-                ) : null}
-              </span>
+                );
+                // Round 19: the running trial's stage opens the Trial view.
+                if (stage === 'trial' && isCurrent && onOpenTrial) {
+                  return (
+                    <button
+                      type="button"
+                      aria-current="step"
+                      onClick={onOpenTrial}
+                      className={cn(
+                        chipClass,
+                        'hover:bg-info/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      )}
+                      data-open-trial=""
+                    >
+                      {body}
+                      <span className="sr-only">, open the Trial view</span>
+                    </button>
+                  );
+                }
+                return (
+                  <span aria-current={isCurrent ? 'step' : undefined} className={chipClass}>
+                    {body}
+                  </span>
+                );
+              })()}
               {index < stages.length - 1 ? <ChevronRight className="size-3 text-muted-foreground" aria-hidden /> : null}
             </li>
           );
@@ -231,8 +312,18 @@ export function GovernanceStrip({ detail, username, isNew, dirty, canDuplicate =
               {live.published_at ? ` on ${formatDay(live.published_at)}` : ''}
             </Fact>
           ) : (
-            <Fact label="Live version">none yet</Fact>
+            <Fact label="Live version">{withdrawnLine(detail) ?? 'none yet'}</Fact>
           )}
+          {live && !retired && summary.over_guidance_budget ? (
+            <Fact label="Guidance">
+              <span data-guidance-flag="">
+                {PEOPLE_ONLY_GUIDANCE_TEXT}
+                {detail?.prompt_budget
+                  ? ` (${live.prompt_chars.toLocaleString()} of ${detail.prompt_budget.toLocaleString()} characters)`
+                  : ''}
+              </span>
+            </Fact>
+          ) : null}
           {live && openOnLive > 0 ? (
             <Fact label="Open cases">
               {detail?.draft || detail?.in_review

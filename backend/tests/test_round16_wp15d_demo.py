@@ -19,6 +19,7 @@ from app.config import Secrets
 from app.constants import CaseStatus, DecisionBy, EntityType
 from app.engine import demo_generator as gen
 from app.engine.analyst_outcomes import CLASSIFIED_DISPOSITION_KEY, analyst_confirmed_outcome
+from app.engine.events_routing import is_event_activity
 from app.engine.priority import band_of_case, derive_triage, severity_band_from_events
 from app.engine.risk import compute_risk
 from app.es.fake import InMemoryESClient
@@ -224,7 +225,13 @@ def test_b62_every_seeded_risk_reproduces_from_its_inputs(demo: TestClient) -> N
         inputs = b.inputs
         assert inputs is not None, case.case_id
         assert inputs.event_count == count and inputs.rule_type_count == len(rules), case.case_id
-        if case.entity.type != EntityType.IP:
+        if is_event_activity(case):
+            # Round 19 (EVR, SPEC 6): an Event activity case is a candidate, scored as the
+            # pipeline's candidate path scores one, with no reputation lookup. Review of the
+            # Round 20 integration (BS-2): seeded history cases opened from event logs carry the
+            # ``event`` origin too, so the test asks the Event activity read, not the origin.
+            assert inputs.reputation_source == "not_looked_up", case.case_id
+        elif case.entity.type != EntityType.IP:
             assert inputs.reputation_source == "not_ip_entity", case.case_id
         # The recorded inputs give the same breakdown again.
         first = 1_000_000
@@ -235,6 +242,12 @@ def test_b62_every_seeded_risk_reproduces_from_its_inputs(demo: TestClient) -> N
         )
         again = compute_risk(cluster, scoring, inputs.reputation_input)
         assert again.model_dump(exclude={"inputs"}) == b.model_dump(exclude={"inputs"}), case.case_id
+        if is_event_activity(case):
+            # Round 19 (EVR, SPEC 6): no signal sent an Event activity case to an
+            # investigation, so nothing decided it: open, no verdict, no decision entry.
+            assert case.status == CaseStatus.OPEN and case.verdict is None, case.case_id
+            assert not [h for h in case.history if isinstance(h, dict) and h.get("event") == "decision"]
+            continue
         # The seeded decision agrees with the case: an automatic close only where
         # decide() closes, and every other case left for a person.
         decision = gen.seeded_decision(case)
@@ -253,15 +266,31 @@ def test_b62_every_seeded_risk_reproduces_from_its_inputs(demo: TestClient) -> N
 def test_every_seeded_case_reads_its_own_events_and_their_severity(demo: TestClient) -> None:
     prefs = _state(demo).execution_prefs
     for case in _seeded_cases(demo):
-        page = demo.get(f"/api/cases/{case.case_id}/events").json()
-        assert page.get("status") != "aged_out", (case.case_id, page.get("status"))
-        rows = page.get("rows") or page.get("events") or []
+        # Every page of the case's own events (the route pages at 50; a Round 19 Event activity
+        # case on the busy server holds more).
+        rows: list[dict] = []
+        cursor: str | None = None
+        while True:
+            params = {"cursor": cursor} if cursor else {}
+            page = demo.get(f"/api/cases/{case.case_id}/events", params=params).json()
+            assert page.get("status") != "aged_out", (case.case_id, page.get("status"))
+            rows += page.get("rows") or page.get("events") or []
+            cursor = page.get("next_cursor")
+            if not cursor:
+                break
         assert len(rows) == len(case.member_event_ids), (case.case_id, len(rows))
+        # Round 20 (LOGS-D20): a Demo record is an alert or an event, never undeclared.
+        assert {r.get("record_kind") for r in rows} <= {"alert", "event"}, case.case_id
         if gen.DEMO_TUNER_RULE in case.rule_ids:
             continue
-        # The trigger reason correlation records from the rows: the source's severity.
+        # The trigger reason correlation records from the rows: the source's severity. It
+        # counts the primary rule's events, which on a one-rule case is every member (a Round
+        # 19 Event activity case on a workstation holds several rules).
         reason = case.trigger_reason
-        assert reason is not None and reason.observed_count == len(case.member_event_ids), case.case_id
+        assert reason is not None, case.case_id
+        assert reason.observed_count == sum(1 for r in rows if r.get("rule") == reason.rule_value), case.case_id
+        if len(set(case.rule_ids)) == 1:
+            assert reason.observed_count == len(case.member_event_ids), case.case_id
         severity = severity_band_from_events(case, prefs)
         assert severity["source"] == "source_asserted", case.case_id
         assert band_of_case(case, prefs) == severity["band"], case.case_id

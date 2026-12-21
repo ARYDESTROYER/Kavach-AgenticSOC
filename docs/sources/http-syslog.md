@@ -10,8 +10,9 @@ to Agentic SOC. HTTP uses the Agentic SOC API listener; syslog binds a separate 
 
 ## Generic webhook
 
-Create a source with a stable ID, select a body format or automatic detection, and
-choose one authentication mode:
+In **Sources**, select **Add source** and choose **Generic Webhook**. The steps are
+Choose, Configure, Field mapping (optional), Review and save, then **Check delivery**.
+Select a body format or automatic detection, and choose one authentication mode:
 
 | Mode | Use |
 | --- | --- |
@@ -19,8 +20,8 @@ choose one authentication mode:
 | `hmac` | Sender signs the exact request body with HMAC-SHA256 |
 | `none` | Only behind a trusted authenticating proxy and restricted network |
 
-Store the token or shared secret through the source secret control after saving the
-source. Post records to:
+Enter the token or shared secret on **Configure**; it is saved with the source in one
+request and never shown again. Post records to:
 
 ```text
 POST /api/ingest/<source-id>
@@ -59,7 +60,7 @@ RFC 6587 octet-counting framing. Configure:
 
 - bind address;
 - listener port;
-- `udp` or `tcp` protocol;
+- `udp`, `tcp` or `tls` protocol;
 - TCP framing; and
 - optional format hint.
 
@@ -67,21 +68,48 @@ Use a high port such as `5514` when the container or process does not have permi
 to bind below 1024. Publish or route that port explicitly; the shared HTTP API port
 does not receive syslog datagrams.
 
-!!! danger "The `tls` selection is not encrypted in 0.2"
-
-    The current syslog TLS option does not build a certificate-backed TLS context.
-    Treat it as plain TCP. Terminate TLS in a trusted forwarder or proxy, or use an
-    authenticated queue/HTTPS path. Syslog itself has no application authentication,
-    so restrict network reachability.
+For `tls`, mount the server certificate and private key read-only into the backend
+container and give their paths (and, for client certificates, a client CA). The listener
+accepts TLS 1.2 or later, and with a client CA, **Require client certificate** turns on
+mutual TLS. Selecting `tls` never falls back to plain TCP: the listener does not start
+without its files. Syslog itself has no application authentication, so restrict network
+reachability.
 
 UDP can lose or reorder messages and cannot report a persistence failure to the
 sender. Prefer TCP or a durable queue for loss-sensitive telemetry.
 
+## Check delivery
+
+A push receiver is tested after it is saved. The last step of the Add flow, and the
+source's **Test** tab afterwards, run the **Receiver checks**:
+
+| Check | Applies to | What it says |
+| --- | --- | --- |
+| Endpoint | Webhook, HEC | The address senders post to, or that a turned-off source answers 404 |
+| Authentication | Webhook, HEC | The mode and whether its token or shared secret is saved; `none` is a warning |
+| Signed request | Webhook, HEC | A request signed with the saved credential is accepted and parses into one event. Nothing is ingested |
+| Listener | Syslog | Listening on the protocol, address and port, and a self-check from the backend. A port in use or below 1024 says what to change |
+| Recent deliveries | All | Events received in the last 24 hours and the newest one, or "Listening, nothing received yet." Refused requests for bad credentials are counted |
+
+Nothing received is never reported as a failed connection: the source reads
+**Listening** until the first event arrives.
+
+**Check delivery** also offers:
+
+- the address with **Copy** and a `curl` example for a webhook;
+- **Send a test event**, which runs the Signed request check;
+- **Listen for the next event**, which waits up to a minute for a real delivery from
+  your sender and says when it arrives; and
+- **Preview parse**: paste a payload and see the format detected, the normalised
+  record and which fields were filled. The preview never ingests, counts or audits
+  anything. **Use these mappings** copies the field mappings it suggests into the
+  source's Field mapping, and **Save mappings** saves them.
+
 ## Verify
 
 1. Send one synthetic message with a unique native ID or distinctive rule.
-2. Confirm the source's last-event time changes.
-3. Browse the source live tail and validate field mapping.
+2. Confirm **Recent deliveries** and the source's newest event time change.
+3. Open the source's **Events** tab and validate field mapping.
 4. Confirm the candidate or case retains the correct source provenance.
 5. Repeat the same HTTP delivery and verify it does not create a second event/case.
 

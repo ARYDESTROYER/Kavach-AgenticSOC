@@ -11,7 +11,7 @@
  *   - `BaselinePercentileSparkline` — a p50/p95/p99 sparkline across buckets.
  *   - `BaselineSignatureCard` — the per-signature panel (gauge + percentiles). Pass
  *      `embedded` to drop the outer card chrome + shrink for embedding in a host panel.
- *      Mounted `embedded` in the CaseDetail Overview (`casedetail/OverviewPanel.tsx`)
+ *      Mounted `embedded` on the case's Evidence tab (`casedetail/EvidencePanel.tsx`)
  *      when the case's cluster signature has baseline data, and standalone as the
  *      per-signature drill-in on the Baseline page.
  *   - `BaselineStatsOverview` — the tenant-wide overview (signature/bucket counts,
@@ -43,6 +43,7 @@ import type {
   BaselineSignature,
   BaselineStats,
 } from '@/soc/Baseline.api';
+import { useStripDensity } from '@/soc/components/strip-density';
 
 /** Clamp a 0..1 progress into a 0..100 percentage for the <Progress> bar. */
 function pctOf(progress: number): number {
@@ -121,7 +122,7 @@ export const BaselineWarmupGauge = React.forwardRef<HTMLDivElement, BaselineWarm
           aria-label={`Warm-up ${warmupLabel(n, target)} ${unit}`}
           className="h-2"
         />
-        <div className="flex items-center justify-between text-[11px] tabular-nums text-muted-foreground">
+        <div className="flex items-center justify-between text-2xs tabular-nums text-muted-foreground">
           <span>
             {warmupLabel(n, target)} {unit}
           </span>
@@ -280,7 +281,7 @@ export const BaselineSignatureCard = React.forwardRef<HTMLDivElement, BaselineSi
               text={SIGNATURE_HELP}
             />
           </div>
-          <p className="break-all font-mono text-[11px] text-muted-foreground">{data.signature}</p>
+          <p className="break-all font-mono text-2xs text-muted-foreground">{data.signature}</p>
           {body}
         </div>
       );
@@ -336,9 +337,11 @@ export const BaselineStatsOverview = React.forwardRef<HTMLDivElement, BaselineSt
     const warmBuckets = stats?.warm_buckets ?? 0;
     const warmPct = totalBuckets > 0 ? Math.round((warmBuckets / totalBuckets) * 100) : 0;
     const seasonality = humanizeToken(stats.seasonality) || DASH;
+    // The shared strip density (Round 19 UIX 5.0): compact below 768px, comfortable above.
+    const stripDensity = useStripDensity();
     return (
       <div ref={ref} className={cn('flex flex-col gap-4 xl:gap-5 3xl:gap-6', className)}>
-        <KpiStrip label="Baseline summary" density="compact" data-testid="baseline-summary">
+        <KpiStrip label="Baseline summary" density={stripDensity} data-testid="baseline-summary">
           <KpiTile
             label="Signatures"
             value={fmtNumber(stats.signature_count)}

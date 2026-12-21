@@ -55,6 +55,7 @@ import json
 from collections import OrderedDict, deque
 from typing import Any, AsyncIterator, Iterable
 
+from .engine import runtime_health
 from .utils import iso_now, new_id
 
 # --------------------------------------------------------------------------- #
@@ -105,6 +106,12 @@ CASE_REVIEW_EVENT = "case.review"  # an auto-close review was picked or recorded
 # An AI investigation run was queued, started, attached its case or finished (Round 16
 # SPEC §4.5 WP08), topics cases, cases:{id} and investigations.
 CASE_INVESTIGATION_EVENT = "case.investigation"
+# Round 20 (HUNT SPEC 4.9.1): the daily event review, topic hunts (ids, enums and counts
+# only, never a cost figure): a run started, ended a slot or finished; the schedule changed
+# state; a lead was graded, promoted or suppressed.
+HUNT_RUN_EVENT = "hunt.run"
+HUNT_SCHEDULE_EVENT = "hunt.schedule"
+HUNT_LEAD_EVENT = "hunt.lead"
 OVERFLOW_EVENT = "overflow"          # bus control frame: this subscriber dropped events
 
 SSE_EVENT_TYPES: frozenset[str] = frozenset({
@@ -118,6 +125,9 @@ SSE_EVENT_TYPES: frozenset[str] = frozenset({
     CASE_RUNBOOK_EVENT,
     CASE_REVIEW_EVENT,
     CASE_INVESTIGATION_EVENT,
+    HUNT_RUN_EVENT,
+    HUNT_SCHEDULE_EVENT,
+    HUNT_LEAD_EVENT,
     OVERFLOW_EVENT,
 })
 
@@ -136,6 +146,10 @@ RUNBOOKS_TOPIC = "runbooks"
 # S8): the shell's Case Manager count subscribes to it alone, without the ``cases``
 # stream. ``GET /api/events`` serves it only with ``cases:read`` (WP08).
 INVESTIGATIONS_TOPIC = "investigations"
+
+# The topic the daily event review's frames are published on (Round 20, HUNT SPEC 4.9.1).
+# ``GET /api/events`` serves it only with ``hunts:read``.
+HUNTS_TOPIC = "hunts"
 
 
 # --------------------------------------------------------------------------- #
@@ -249,14 +263,17 @@ class _Subscriber:
         self._event = asyncio.Event()
         self._dropped = 0
 
-    def offer(self, event: _Event) -> None:
+    def offer(self, event: _Event) -> bool:
         """Enqueue an event for this subscriber (non-blocking). When the ring is full
         the OLDEST event is dropped (``deque(maxlen=...)`` evicts the left end), and a
-        drop counter is bumped so a later frame can tell the client it missed events."""
-        if len(self._queue) == self._maxlen and self._maxlen > 0:
+        drop counter is bumped so a later frame can tell the client it missed events.
+        Returns whether a frame was dropped (Round 20, the Health page's count)."""
+        dropped = len(self._queue) == self._maxlen and self._maxlen > 0
+        if dropped:
             self._dropped += 1
         self._queue.append(event)
         self._event.set()
+        return dropped
 
     def wants(self, event: _Event) -> bool:
         return not self.topics.isdisjoint(event.topics) and event.visible_to(self.user)
@@ -308,6 +325,9 @@ class EventBus:
         # OrderedDict whose least-recently-published topic is evicted past the cap, so a
         # flood of distinct cases:{id} topics can't grow history without bound.
         self._history: OrderedDict[str, deque[_Event]] = OrderedDict()
+        # Round 20 (HEALTH SPEC 4.10 item 2): events published, frames dropped for slow
+        # subscribers and subscribers evicted at the cap, in 60 one-minute buckets.
+        self._counts = runtime_health.MinuteCounters(("published", "dropped", "evicted"))
 
     # --- configuration (re-applied from Preferences.realtime on prefs reload) ---
     def configure(self, *, heartbeat_seconds: int | None = None) -> None:
@@ -324,6 +344,20 @@ class EventBus:
     @property
     def subscriber_count(self) -> int:
         return len(self._subscribers)
+
+    def stats(self) -> dict[str, int]:
+        """The Health page's live updates figures (Round 20): this process's subscribers
+        and the last 15 minutes' published, dropped and evicted counts."""
+        totals = self._counts.totals(runtime_health.window_minutes(15))
+        return {
+            "subscribers": len(self._subscribers),
+            "max_subscribers": self._max_subscribers,
+            "history_topics": len(self._history),
+            "heartbeat_seconds": self._heartbeat_seconds,
+            "published_15m": totals["published"],
+            "dropped_15m": totals["dropped"],
+            "evicted_15m": totals["evicted"],
+        }
 
     # --- publish (fire-and-forget, non-blocking) ---
     def publish(
@@ -406,9 +440,10 @@ class EventBus:
                     self._history.move_to_end(topic)  # mark most-recently-published
                 ring.append(event)
         # Fan out (non-blocking offer to each matching subscriber, once each).
+        self._counts.note("published")
         for sub in self._subscribers.values():
-            if sub.wants(event):
-                sub.offer(event)
+            if sub.wants(event) and sub.offer(event):
+                self._counts.note("dropped")
         return event.id
 
     # --- replay support ---
@@ -508,6 +543,7 @@ class EventBus:
         while len(self._subscribers) >= self._max_subscribers and self._subscribers:
             oldest_id = next(iter(self._subscribers))
             self._unregister(oldest_id)
+            self._counts.note("evicted")
         self._subscribers[sub.id] = sub
 
     def _unregister(self, sub_id: str) -> None:
@@ -522,6 +558,7 @@ class EventBus:
         for sub_id in list(self._subscribers):
             self._unregister(sub_id)
         self._history.clear()
+        self._counts.reset()
 
 
 def publish_chat_turn(
@@ -600,6 +637,13 @@ def publish_case_changed(
             "updated_at": str(getattr(case, "updated_at", "") or ""),
             "created": bool(created),
         }
+        # Round 19 (EVR, 4.15): an enum flag only (#7, #9), so a Case Manager view that does
+        # not show Event activity never fetches rows it would not show.
+        if getattr(case, "origin_role", None) == "event":
+            from .engine.events_routing import is_event_activity
+
+            if is_event_activity(case):
+                payload["activity"] = True
         return (bus or get_event_bus()).publish(CASES_TOPIC, CASE_CHANGED_EVENT, payload)
     except Exception:  # noqa: BLE001 — realtime is advisory; a save must never fail on it
         return None

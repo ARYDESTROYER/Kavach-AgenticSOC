@@ -1,0 +1,104 @@
+{
+  "status": 200,
+  "body": {
+    "q": "user.name:alice or user.name:bob",
+    "ok": true,
+    "normalised": "user.name:alice AND or AND user.name:bob",
+    "issues": [
+      {
+        "code": "python_match",
+        "message": "Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more are searched in Agentic SOC over the events they hold, comparing values exactly.",
+        "start": 0,
+        "end": 0,
+        "severity": "warning",
+        "source_ids": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-wazuh",
+          "demo-syslog",
+          "demo-entra-id"
+        ],
+        "suggestions": []
+      },
+      {
+        "code": "field_absent",
+        "message": "\"user.name\" is not in 5 of 6 sources (Splunk Enterprise Security (HEC), IBM QRadar SIEM, Wazuh Manager (endpoint telemetry) and 2 more), so this condition matches nothing there.",
+        "start": 0,
+        "end": 9,
+        "severity": "warning",
+        "source_ids": [
+          "demo-splunk",
+          "demo-qradar",
+          "demo-wazuh",
+          "demo-syslog",
+          "demo-entra-id"
+        ],
+        "suggestions": []
+      },
+      {
+        "code": "lowercase_operator",
+        "message": "\"or\" is searched as a word. Write OR in capitals to combine conditions.",
+        "start": 16,
+        "end": 18,
+        "severity": "warning",
+        "source_ids": [],
+        "suggestions": []
+      }
+    ],
+    "tokens": [
+      {
+        "start": 0,
+        "end": 9,
+        "kind": "field"
+      },
+      {
+        "start": 10,
+        "end": 15,
+        "kind": "value"
+      },
+      {
+        "start": 16,
+        "end": 18,
+        "kind": "text"
+      },
+      {
+        "start": 19,
+        "end": 28,
+        "kind": "field"
+      },
+      {
+        "start": 29,
+        "end": 32,
+        "kind": "value"
+      }
+    ],
+    "entity": null,
+    "fields": [
+      "user.name"
+    ],
+    "top_or": true,
+    "conjuncts": [
+      {
+        "start": 0,
+        "end": 15,
+        "negated": false,
+        "field": "user.name",
+        "value": "alice"
+      },
+      {
+        "start": 16,
+        "end": 18,
+        "negated": false,
+        "field": null,
+        "value": null
+      },
+      {
+        "start": 19,
+        "end": 32,
+        "negated": false,
+        "field": "user.name",
+        "value": "bob"
+      }
+    ]
+  }
+}

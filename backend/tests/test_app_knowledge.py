@@ -265,6 +265,11 @@ GOLDEN: list[tuple[str, set[str]]] = [
     ("how do I read an audit record", {"administration/audit-log.md"}),
     ("how do I duplicate a dashboard", {"analyst/dashboards.md"}),
     ("how do I open a rule's picture", {"analyst/logs-search.md", "analyst/chat.md"}),
+    # Round 20 (HUNT part 3): the daily event review and hunting pages.
+    ("how do I turn on the daily event review", {"analyst/daily-event-review.md"}),
+    ("how do I mark a lead benign", {"analyst/daily-event-review.md"}),
+    ("what are the built-in hunts", {"intelligence/hunt-library.md"}),
+    ("what does hunt outcome inconclusive mean", {"analyst/threat-hunting.md", "intelligence/hunt-library.md"}),
 ]
 
 
@@ -1002,6 +1007,26 @@ async def test_app_help_defaults_its_topic_to_the_turns_topic():
     assert [c.doc for c in unknown.citations] == [c.doc for c in plain.citations]
 
 
+async def test_health_ask_about_this_leads_with_what_each_check_means():
+    """Round 20 HEALTH (review HX-10): "Ask about this" on Health asks what each check
+    means. Its topic pins the Health page and its check list ahead of the search, so the
+    answer quotes them whatever query the chat sends (the Demo planner shortens it to
+    "Settings › Organization › Health show"), and never an unrelated Settings section."""
+    question = topic_question("settings:health")
+    assert question == "What does Settings › Organization › Health show, and what does each check mean?"
+    for query in (question, "Settings › Organization › Health show"):
+        outcome = await AppHelpTool().run(_ctx(topic="settings:health"), query=query)
+        assert outcome.ok, query
+        docs = [c.doc or "" for c in outcome.citations]
+        assert docs[0].endswith("/operations/health-backup/#the-health-page"), docs
+        assert docs[1].endswith("/operations/health-backup/#what-each-check-means"), docs
+        assert not [d for d in docs if "/administration/customization/" in d], docs
+        assert outcome.console_links[0] == "settings:health"
+    # Without the topic, a plain question about the checks still finds the check list first.
+    (top, _score), *_ = search_docs("what does each health check mean", 3)
+    assert (top.page, top.anchor) == ("operations/health-backup.md", "what-each-check-means")
+
+
 async def test_zero_cost_answer_pins_the_turns_topic():
     from app.agents.chat import ChatEngine, TurnOutcome, _discover_app_knowledge
     from app.audit.audit_log import AuditLogger
@@ -1238,6 +1263,25 @@ def test_a_format_question_leads_with_the_exporting_section(question: str):
     assert [link.id for link in answer.console_links] == ["page:audit"]
 
 
+def test_the_destination_threshold_keeps_its_margin_on_the_audit_export_question():
+    """``search_targets``' relative threshold sits between the audit log export question's
+    second destination and the threshold. Round 20's Settings anchor "Investigator log access"
+    and the Advanced section's ``investigator_logs`` key raised the number of destinations
+    holding "log", so Data export reached 0.757 of the audit log (it was 0.737) and the
+    threshold moved from 0.75 to 0.78. This pins a margin of at least 0.01 below the threshold,
+    so a later console map change that closes the gap fails here, with the measured ratio,
+    before the destination list changes (review LOGS2-R8)."""
+    import inspect
+
+    from app.knowledge.answer import get_app_knowledge, search_targets
+
+    relative = inspect.signature(search_targets).parameters["relative"].default
+    hits = get_app_knowledge().target_index.search("How do I export the audit log?", 3, floor=9.0)
+    assert [h.key for h in hits[:2]] == ["page:audit", "settings:data_export"], hits
+    ratio = hits[1].score / hits[0].score
+    assert ratio <= relative - 0.01, (ratio, relative)
+
+
 def test_export_the_audit_log_leads_with_the_exporting_section():
     """The plainest wording matches Exporting itself first, ahead of the short Personal
     data section ("they are in every export"), which is still cited after it."""
@@ -1260,7 +1304,9 @@ def test_export_the_audit_log_leads_with_the_exporting_section():
     ("where is MFA", "authentication#mfa"),
     ("how do I configure SSO", "authentication#oidc-sso"),
     ("How do I duplicate a dashboard?", "dashboards#duplicate-a-built-in-board"),
-    ("How do reports work?", "cases#work-a-case"),
+    # The Reports section answers this directly (Round 17); before, the lead was a near
+    # tie between loosely related sections that any docs change could flip.
+    ("How do reports work?", "chat#reports"),
 ])
 def test_the_best_match_keeps_the_lead_when_no_neighbour_heading_names_more(question: str, section: str):
     answer = answer_app_question(question, grants=_role_grants("super_admin"))

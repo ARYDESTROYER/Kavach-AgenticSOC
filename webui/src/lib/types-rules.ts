@@ -65,6 +65,14 @@ export interface RuleSummaryAlerts {
   last_seen: string | null;
   series: RuleSeveritySeries | null;
   sources: RuleSummarySource[];
+  /**
+   * Round 19 (additive): what the counted records are, so the sheet words the count by them:
+   * `alerts` when they all come from alert feeds, `events` when all from event feeds, `records`
+   * when mixed or not known. Null (or absent, an older server) when the alert figures were not
+   * read (no permission, no source to read or none answered, or the section failed); otherwise
+   * the word for what was or would be counted, so a zero count still reads its feeds' kind.
+   */
+  record_kind?: 'alerts' | 'events' | 'records' | null;
 }
 
 export interface RuleTopRow {

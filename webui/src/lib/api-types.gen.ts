@@ -451,6 +451,10 @@ export interface paths {
          *     the Console hides case-derived dashboard panels instead of showing aggregates the
          *     viewer could not read row by row. With sign-in off the answer is unchanged (no
          *     viewer role, so no row scope: an absent ``object_scoped`` reads as false).
+         *
+         *     Round 17: the signed-in ``user`` also carries ``mfa_digits``, how many digits an
+         *     authenticator code has (``mfa.digits``, 6 to 8), so the fresh sign-in dialog draws
+         *     and checks a code of the length ``POST /api/auth/reauth`` verifies.
          */
         get: operations["auth_me_api_auth_me_get"];
         put?: never;
@@ -620,6 +624,13 @@ export interface paths {
          * @description Step-up (sudo): re-verify the current user's password and stamp a fresh
          *     ``last_authn_at`` on the session so a ``require_fresh_auth``-gated action is
          *     unlocked for the policy window. Audited (#2).
+         *
+         *     Round 17: when the account has two-factor sign-in turned on, a fresh sign-in needs
+         *     its second factor too, under the sign-in rules: a current authenticator code (a
+         *     replayed time step is refused) or a single-use recovery code, which is spent. A
+         *     missing code answers ``reason: code_required`` and checks nothing; a wrong one
+         *     answers ``reason: bad_code`` and counts toward the same lock as sign-in, and while
+         *     that lock holds the answer is ``429 mfa_locked`` without checking any code.
          */
         post: operations["auth_reauth_api_auth_reauth_post"];
         delete?: never;
@@ -1321,6 +1332,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/cases/{case_id}/event-activity/allowlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Allowlist Event Activity Rule
+         * @description Put the case's single rule on the auto-forward allowlist (module doc). Idempotent.
+         */
+        post: operations["allowlist_event_activity_rule_api_cases__case_id__event_activity_allowlist_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/event-activity/suppression": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft Event Activity Suppression
+         * @description Draft a pending suppression proposal from an Event activity case (module doc).
+         */
+        post: operations["draft_event_activity_suppression_api_cases__case_id__event_activity_suppression_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/cases/{case_id}/events": {
         parameters: {
             query?: never;
@@ -1516,6 +1567,30 @@ export interface paths {
          *     are checked before the rebuild.
          */
         post: operations["case_investigate_api_cases__case_id__investigate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/cases/{case_id}/investigation-reads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Investigation Reads
+         * @description What one investigation run of a case read (SPEC 4.7 route 1, LOGS-D21), built from the
+         *     case's audit rows. Queries, Logs links and event references need ``sources:read``. ``404``
+         *     for an unknown case or a run not among the rows read; ``503
+         *     investigation_reads_unavailable`` when the audit rows cannot be read. Never sent to a model;
+         *     not audited (it reads audit rows the case permission already covers).
+         */
+        get: operations["investigation_reads_api_cases__case_id__investigation_reads_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2203,6 +2278,32 @@ export interface paths {
          *     ``settings:read`` holder only, ``asset_cidr`` (the internal network range of
          *     today's configuration that holds the entity, labelled so). Everything reads the
          *     active execution preferences, so Demo Mode reads its sandbox.
+         *
+         *     Round 17 (the case Summary) adds ``mitre`` and ``mitre_total``: the MITRE ATT&CK
+         *     techniques the case names, resolved against the bundled curated corpus exactly as
+         *     the threat context's MITRE section resolves them (``engine/mitre.map_many``: unknown
+         *     ids dropped, a sub-technique the corpus lacks read as its parent, de-duplicated in
+         *     first-seen order), at most eight ``{id, name, tactics}`` entries, and how many the
+         *     threat context lists in all. Both follow the threat-context switches, so the Summary
+         *     never names a technique that the Evidence tab's Threat context leaves out. Bundled
+         *     corpus only: no enrichment, no RAG, no model call, never stored; ``[]`` and ``0`` on
+         *     the not-found shell.
+         *
+         *     Round 18 (the visual case Summary) adds ``related``: at most five other cases from the
+         *     case store (``_related_cases``), the cases correlation linked to this one first, then
+         *     cases with the same entity, each ``{case_id, case_number, title, verdict, status,
+         *     created_at, relationship}``. ``relationship`` is a list of our own tokens
+         *     (``correlated``, ``same_entity``, ``same_rule``). Case store reads only: no
+         *     enrichment, no log read, no model call, never stored; ``[]`` on the not-found shell
+         *     and when the store cannot answer.
+         *
+         *     Round 19 (the integration review BE-SEAM-1, DEMO-2) adds ``rule_kind``: ``module`` when
+         *     the case's rule values were read from the default rule field (``event.module``) of an
+         *     Elasticsearch-family source, so they name the module that logged the events (the Logs
+         *     explorer's ``rule_kind: module``), else ``rule``. It is decided from the source's
+         *     configuration only (``routes_event_activity._rule_is_module``, the check the Event
+         *     activity allowlist refuses on): no log read, never stored; ``null`` on the not-found
+         *     shell. The Console labels such values Module and does not offer the allowlist action.
          */
         get: operations["case_triage_api_cases__case_id__triage_get"];
         put?: never;
@@ -2710,6 +2811,7 @@ export interface paths {
         put?: never;
         /**
          * Test Connector
+         * @deprecated
          * @description Validate the connector instance currently shown in the source editor.
          *
          *     Draft config/secrets are request-scoped and never written to Preferences or the
@@ -3195,6 +3297,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events-routing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Events Routing
+         * @description The routing summary the Settings group, the Event activity intro and the Sources
+         *     page read. Never a 500 for the count: a store failure reads ``null``. In Demo Mode no
+         *     source is listed as undeclared: the Demo sources are fixed simulators the viewer cannot
+         *     edit, and the Demo settings hold no ``sources`` (which would otherwise read as the
+         *     implicit deployment connection the Demo does not show).
+         */
+        get: operations["get_events_routing_api_events_routing_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/feedback/stats": {
         parameters: {
             query?: never;
@@ -3293,6 +3419,397 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/health/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runtime Health Read
+         * @description Every runtime signal this backend keeps, its verdict and reasons, for this
+         *     viewer (see the module docstring). Writes nothing. A source or worker row leaves
+         *     out its optional fields that are ``null``.
+         */
+        get: operations["runtime_health_read_api_health_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/health/runtime/support": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runtime Health Support
+         * @description The Copy diagnostics summary (HEALTH-D11): ids, enums, counts, durations,
+         *     versions and timestamps only, withholding what the page withholds for this viewer.
+         *     One coalesced ``health.support_copied`` audit row per viewer per 10 minutes, written
+         *     before the answer; a failed write is counted as a dropped view row and the read
+         *     still answers.
+         */
+        get: operations["runtime_health_support_api_health_runtime_support_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Leads
+         * @description Lead rows from the lead day documents only: the last 14 reviewed dates by default and
+         *     at most 31 a request; ``more_in_reports`` counts the leads kept in their reports only.
+         */
+        get: operations["list_leads_api_hunts_leads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/grade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Grade Lead
+         * @description One grade (a later grade replaces the earlier one; both rows stay in the audit log).
+         */
+        post: operations["grade_lead_api_hunts_leads__lead_id__grade_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/investigate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Investigate Lead
+         * @description Promote (or use the open case the lead already is), then start a forced manual AI
+         *     investigation and answer at once (HUNT SPEC 5.4). The auto-close policy applies, as for any
+         *     investigation a person starts.
+         */
+        post: operations["investigate_lead_api_hunts_leads__lead_id__investigate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/leads/{lead_id}/promote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Promote Lead
+         * @description Make the lead a case (HUNT SPEC 5.4, HUNT-D17): audited before the case write; the
+         *     lead's events re-read on the read-only client; a held candidate taken by the assignee.
+         */
+        post: operations["promote_lead_api_hunts_leads__lead_id__promote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Library
+         * @description The six built-in hunts; with ``sources:read`` also each hunt's readiness per source and
+         *     its ES|QL text per Elasticsearch source (HUNT SPEC 4.4, 4.5).
+         */
+        get: operations["library_api_hunts_library_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Metrics
+         * @description 90 days from at most four month documents; precision only from 30 graded sample leads.
+         */
+        get: operations["metrics_api_hunts_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/plan/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plan Preview */
+        post: operations["plan_preview_api_hunts_plan_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Reports */
+        get: operations["list_reports_api_hunts_reports_get"];
+        put?: never;
+        post?: never;
+        /** Purge Reports */
+        delete: operations["purge_reports_api_hunts_reports_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_hunts_reports__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Report
+         * @description The report as a file built on request: its slots and leads, plus up to 1,000 re-read
+         *     rows for a caller with ``sources:read``; every CSV cell through ``defuse_formula``; no cost
+         *     column without ``cost:view``. One ``hunt.report_downloaded`` row per download.
+         */
+        get: operations["download_report_api_hunts_reports__run_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/reports/{run_id}/rows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Report Rows
+         * @description The events a lead (``?lead=<lead key>``) or the random review's candidates
+         *     (``?candidates=1``) rest on, re-read (HUNT SPEC 4.5).
+         */
+        get: operations["report_rows_api_hunts_reports__run_id__rows_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run Now */
+        post: operations["run_now_api_hunts_runs_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/runs/active": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Active Run */
+        get: operations["active_run_api_hunts_runs_active_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Schedule */
+        get: operations["get_schedule_api_hunts_schedule_get"];
+        /** Put Schedule */
+        put: operations["put_schedule_api_hunts_schedule_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disable Schedule */
+        post: operations["disable_schedule_api_hunts_schedule_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/schedule/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable Schedule */
+        post: operations["enable_schedule_api_hunts_schedule_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/suppressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Suppressions */
+        get: operations["list_suppressions_api_hunts_suppressions_get"];
+        put?: never;
+        /**
+         * Add Suppression
+         * @description Mark benign: suppress the lead's method family for its lead key (HUNT-D44); later
+         *     reports drop that method's finding of the key and count it.
+         */
+        post: operations["add_suppression_api_hunts_suppressions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hunts/suppressions/{sup_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Suppression */
+        delete: operations["remove_suppression_api_hunts_suppressions__sup_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/ingest/{source_id}": {
         parameters: {
             query?: never;
@@ -3354,6 +3871,80 @@ export interface paths {
         get: operations["investigations_active_api_investigations_active_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Comparison
+         * @description Whether the investigator log access comparison can start, and its view. ``available`` is
+         *     false in Demo Mode (``demo``), with trials turned off (``trials_off``) and once
+         *     investigations read all sources (``mode_is_v2``; the last comparison's view, if one ran,
+         *     stays readable). ``409
+         *     investigator_logs_scope_unsupported`` under row-level data scope; ``503
+         *     investigator_logs_comparison_unavailable`` when the trial store, its cases or the review
+         *     ledger cannot be read.
+         */
+        get: operations["get_comparison_api_investigator_logs_comparison_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Comparison
+         * @description Start the comparison: audit first (``investigator_logs.comparison_started``), then the
+         *     strict compare-and-set write of the trial (``subject`` ``investigator_mode``, outside the
+         *     ``max_active_trials`` count). Refusals write no row: ``409`` for Demo Mode, row-level data
+         *     scope, trials off, investigations already reading all sources and a comparison already
+         *     running; ``503`` when the trial store cannot be read; ``422`` (the field named) for a
+         *     number out of range.
+         */
+        post: operations["start_comparison_api_investigator_logs_comparison_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/investigator-logs/comparison/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Comparison
+         * @description Stop the comparison with an optional note: audit first
+         *     (``investigator_logs.comparison_stopped``, the final figures on the row when they can be
+         *     read), then the end (``stopped``). ``409 investigator_logs_comparison_not_running`` when none
+         *     runs; ``503`` when the trial store cannot be read.
+         */
+        post: operations["stop_comparison_api_investigator_logs_comparison_stop_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3645,10 +4236,174 @@ export interface paths {
          *     source could only be filtered after a bounded read, so its rows are "at least"
          *     these. A request with none of them is answered exactly as before, key for key. An
          *     invalid value is a 400.
+         *
+         *     Round 18 (LOGQ SPEC §2.2) adds ``entity`` with an optional ``entity_kind`` (``ip``,
+         *     ``user``, ``host``, ``domain``, ``hash``, ``url``; inferred for an IP, CIDR, hash or
+         *     URL) and ``entity_role`` (``any``, ``source``, ``destination``): the events where the
+         *     value appears in any role field of its kind (ECS ``source.ip``, ``destination.ip``,
+         *     ``related.ip`` and the like, the source's mapped field, its overlay), the exact
+         *     population the chat's "Open in Logs" names. Pull sources compile it with their field
+         *     capabilities; every other source matches it here. The echo then adds ``entity``,
+         *     ``entity_kind`` and ``entity_role``.
          */
         get: operations["unified_logs_api_logs_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/event": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Log Event
+         * @description One raw event for the analyst's "View event" (see the module docstring). 400 for
+         *     a malformed id or index, 404 for a source not visible in the active view.
+         */
+        get: operations["log_event_api_logs_event_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Catalog
+         * @description Field names and types only: not audited.
+         */
+        get: operations["explore_catalog_api_logs_explore_catalog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Explore Context
+         * @description The events around one event, checked as ``GET /api/logs/event`` checks its
+         *     parameters; writes ``logs.event_viewed``.
+         */
+        get: operations["explore_context_api_logs_explore_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explore Fields */
+        post: operations["explore_fields_api_logs_explore_fields_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/histogram": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explore Histogram */
+        post: operations["explore_histogram_api_logs_explore_histogram_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/parse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explore Parse
+         * @description The query parsed and checked against the sources' field capabilities (cached);
+         *     no event data is read and nothing is audited.
+         */
+        post: operations["explore_parse_api_logs_explore_parse_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Explore Search
+         * @description Rows, totals and the cursor of the next page (EVT SPEC 4.6). With ``since`` the
+         *     rows at or after it and ``newer`` (Live), with no cursor.
+         */
+        post: operations["explore_search_api_logs_explore_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/logs/explore/values": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Explore Values */
+        post: operations["explore_values_api_logs_explore_values_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3927,6 +4682,11 @@ export interface paths {
          *     says whether ``total`` holds them), and with buckets cut by ``top`` each bucket's
          *     ``other_count`` holds its share of ``other``.
          *
+         *     ``activity`` (Round 19, ``kind=cases`` only) leaves open Event activity out
+         *     (``exclude``) or keeps only it (``only``), by the predicate of the Case Manager's Event
+         *     activity scope, so an open figure can be the Active scope's (the SOC operations board's
+         *     Unassigned is a part of its Open now).
+         *
          *     ``kind=usage`` aggregates the usage ledger (``engine.case_aggregate.aggregate_usage``,
          *     metrics ``calls`` and ``cost_usd``, ranked by spend) and is gated on ``cost:view``.
          *
@@ -4108,7 +4868,8 @@ export interface paths {
          *       (``engine.priority.band_of_case``), resolved against each source's DECLARED
          *       severity ceiling — hence ``Preferences`` is threaded in. Nothing is persisted.
          *     * ``open_now`` is deliberately window-EXEMPT and carries ``window_exempt: true``
-         *       so it can never be rendered as summing with the windowed tiles.
+         *       so it can never be rendered as summing with the windowed tiles. Since Round 19 it
+         *       leaves open Event activity out, as the Case Manager's Active scope does.
          *       ``aging.queue_depth`` is the cohort-scoped "arrived in-window and still open"
          *       number and is a different figure.
          *     * ``auto_closed_cases`` + ``human_closed_cases`` + ``system_closed_cases`` sum
@@ -4243,6 +5004,26 @@ export interface paths {
         };
         /** Models */
         get: operations["models_api_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/nav/counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Nav Counts
+         * @description The navigation's counts. A read: it never writes and is not audited.
+         */
+        get: operations["nav_counts_api_nav_counts_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4919,6 +5700,13 @@ export interface paths {
         /**
          * Rag Documents
          * @description List all documents in the RAG corpus (seeds grouped as seed:<source>).
+         *
+         *     Round 19 (UIX SPEC 4.2): each resolved-case document (``source ==
+         *     "resolved_case"``, id ``resolved_case:<case_id>``) gains ``case_label`` (the case
+         *     number) and ``case_closed_at`` (ISO), read from the case store's 200 most recently
+         *     updated closed cases, only when the caller also holds ``cases:read`` and only for
+         *     the cases row-level scope lets it read; otherwise both are ``None`` and no case is
+         *     read. Other documents carry neither key.
          */
         get: operations["rag_documents_api_rag_documents_get"];
         put?: never;
@@ -5891,6 +6679,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runbook-trials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Runbook Trials
+         * @description Round 19: every running trial and the trials ended in the last 90 days, for the
+         *     library's Trials panel. A viewer without ``runbooks:manage`` or ``runbooks:publish``
+         *     sees only trials of runbooks with a public version. ``409
+         *     runbook_scope_unsupported`` under row-level data scope; ``503
+         *     runbook_trial_unavailable`` when the trial index cannot be read.
+         */
+        get: operations["get_runbook_trials_api_runbook_trials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runbooks": {
         parameters: {
             query?: never;
@@ -5902,7 +6714,10 @@ export interface paths {
          * List Runbooks
          * @description The runbook library: every built-in and operator runbook the caller may see.
          *     ``runs_30d`` is null without ``cases:read``. ``shape=v1`` answers the old shape
-         *     (Published runbooks only) with deprecation headers.
+         *     (Published runbooks only) with deprecation headers. Each Published row carries its
+         *     investigator rendering length and whether it is over the investigator guidance
+         *     limit in force (Round 17); ``over_guidance_budget`` counts the Published runbooks
+         *     over that limit, or over ``guidance_budget`` when one is given.
          */
         get: operations["list_runbooks_api_runbooks_get"];
         put?: never;
@@ -6176,6 +6991,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runbooks/{runbook_id}/performance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Runbook Performance
+         * @description Round 19 (D8): one runbook's Performance: its runs started in the window (in all
+         *     and by version), how they were attached, the phase and step medians, the cases it
+         *     guided that were created in the window and the with and without cohorts (a
+         *     comparison, not a cause). Served for built-ins and for an operator runbook with a
+         *     version that was ever published (a runbook moved back to trial keeps its record);
+         *     ``404`` otherwise. ``409 runbook_scope_unsupported`` under row-level data scope.
+         */
+        get: operations["runbook_performance_api_runbooks__runbook_id__performance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runbooks/{runbook_id}/publish": {
         parameters: {
             query?: never;
@@ -6286,6 +7126,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/runbooks/{runbook_id}/return-to-trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return To Trial
+         * @description Move the live version back to trial (Round 19, D2 to D5). Its text becomes the
+         *     next version number, in review and in trial (D28: published text is never edited in
+         *     place); ``meanwhile`` makes the previous published version live again, or leaves no
+         *     version of this runbook live. No distinct approver and no fresh sign-in (D3).
+         *
+         *     The library is written first, then the trial starts (D4). When the trial cannot
+         *     start, the trial document is read again: a trial that is current is indexed (the
+         *     start succeeded) or ended as stopped, and the library change is reverted in the same
+         *     request (audited); the answer says whether it was reverted and whether the trial
+         *     started. A refusal before the write writes no audit row.
+         */
+        post: operations["return_to_trial_api_runbooks__runbook_id__return_to_trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/runbooks/{runbook_id}/reviewed": {
         parameters: {
             query?: never;
@@ -6321,6 +7190,145 @@ export interface paths {
          * @description Send a valid draft for review.
          */
         post: operations["submit_runbook_api_runbooks__runbook_id__submit_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial
+         * @description The current or last trial of a runbook and its reading. ``409
+         *     runbook_scope_unsupported`` while row-level data scope applies to the caller;
+         *     ``503 runbook_trial_unavailable`` when the trial, its cases or the review ledger
+         *     cannot be read.
+         */
+        get: operations["get_trial_api_runbooks__runbook_id__trial_get"];
+        put?: never;
+        /**
+         * Start Trial
+         * @description Start a trial of the version in review (or of a draft, which the start sends for
+         *     review in the same write). Refused, with no audit row, in Demo Mode, on a built-in,
+         *     on a stale revision or text, on a version the investigator would not be given
+         *     (``422 runbook_trial_ineligible`` with the reason and its sentence), when the
+         *     publisher wrote the version and a second approver is required, when the runbook
+         *     already has a trial, and at ``max_active_trials``.
+         */
+        post: operations["start_trial_api_runbooks__runbook_id__trial_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial Preview
+         * @description What a trial of the working version would sample: the cases of the last 30 days
+         *     that the version would have guided on the facts as they stood before their verdict
+         *     (at least, when the read was capped), whether it can start and why not, and the
+         *     settings a start would snapshot. While row-level data scope applies to the caller
+         *     no case is counted and ``scoped`` is true.
+         *
+         *     Round 19: the estimates (days to the target and, with ``cost:view``, the cost), and
+         *     ``mode=return``: the live version as if moved back to trial (as the next version
+         *     number), with the return eligibility for ``meanwhile``, the meanwhile options, the
+         *     live version and its open runs. A read, so it works in Demo Mode.
+         */
+        get: operations["get_trial_preview_api_runbooks__runbook_id__trial_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial Records
+         * @description The sampled cases of the current trial (or of ``trial_id``), 50 a page, blinded:
+         *     both arms are hidden (``until_closed``) while the case is open or closed with its
+         *     review pending and has no classification, for every viewer (also while its case or
+         *     the review ledger cannot be read). Round 19: attribute filters (``rule``, ``day``,
+         *     ``incumbent``, ``severity``, ``source_id``, ``entity_kind``, ``tier``, ``people``,
+         *     ``excluded``) may return hidden records; answer filters (``disagreement``,
+         *     ``normal_action``, ``trial_action``, ``verdict_cell``) consider only paired records
+         *     that can be shown, and ``hidden_by_blinding`` counts the hidden ones matching the
+         *     attribute filters; ``sort`` is over immutable record fields; the cursor is a keyset
+         *     bound to the filters. ``409 runbook_scope_unsupported`` while row-level data scope
+         *     applies to the caller.
+         */
+        get: operations["get_trial_records_api_runbooks__runbook_id__trial_records_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop Trial
+         * @description Stop the running trial with a reason; the version stays In review, ready to be
+         *     published or sent back. The final figures are recorded on the audit row.
+         */
+        post: operations["stop_trial_api_runbooks__runbook_id__trial_stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/runbooks/{runbook_id}/trial/telemetry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trial Telemetry
+         * @description Round 19: every figure of one trial beyond the reading (the current trial, else
+         *     the newest ended one, or ``trial_id``): the funnel, both arms' outcomes, the paired
+         *     difference, the agreement matrices, the distributions and calibration, tool and
+         *     step use, the Lookup dry run by step, the breakdowns, the day series, the spend,
+         *     the limits, the blind reviews and people's resolve time. Hidden cases' answers count
+         *     only in the whole-trial totals (SPEC 4.7). ``409 runbook_scope_unsupported`` under
+         *     row-level data scope; ``503 runbook_trial_unavailable`` when the records, the cases
+         *     or the review ledger cannot be read.
+         */
+        get: operations["get_trial_telemetry_api_runbooks__runbook_id__trial_telemetry_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6770,6 +7778,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/parse-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Parse Preview
+         * @description A push receiver's parse of a pasted payload: never ingested, no ring, no counter,
+         *     no audit row (SPEC 4.5).
+         */
+        post: operations["parse_preview_api_sources_parse_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Source
+         * @description Run one check group of a saved source or a draft (SPEC 4.3, 4.7).
+         */
+        post: operations["test_source_api_sources_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}": {
         parameters: {
             query?: never;
@@ -6844,6 +7893,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sources/{source_id}/insights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Source Insights Route */
+        get: operations["source_insights_route_api_sources__source_id__insights_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources/{source_id}/logs": {
         parameters: {
             query?: never;
@@ -6901,6 +7967,26 @@ export interface paths {
          *     (SPEC §3.6): audited before the credentials change, naming the fields only.
          */
         post: operations["set_source_secrets_api_sources__source_id__secrets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sources/{source_id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Source Test
+         * @description The source's last stored test report (SPEC 4.7).
+         */
+        get: operations["get_source_test_api_sources__source_id__test_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7746,6 +8832,30 @@ export interface components {
             /** Title */
             title?: string | null;
         };
+        /** AiBlock */
+        AiBlock: {
+            /**
+             * Breaker Enforcing
+             * @default false
+             */
+            breaker_enforcing: boolean;
+            /**
+             * Breaker Open Keys
+             * @default 0
+             */
+            breaker_open_keys: number;
+            budget?: components["schemas"]["BudgetReading"] | null;
+            calls?: components["schemas"]["CallStats"];
+            /** Providers */
+            providers?: components["schemas"]["ProviderRow"][] | null;
+            /** Runtime Provider */
+            runtime_provider?: string | null;
+            /**
+             * Runtime Ready
+             * @default false
+             */
+            runtime_ready: boolean;
+        };
         /**
          * AnalyzeSampleRequest
          * @description A pasted sample log/alert record for field-mapping suggestion (F9).
@@ -7759,15 +8869,100 @@ export interface components {
             /** Sample */
             sample?: Record<string, never>;
         };
+        /** ApiReading */
+        ApiReading: {
+            /**
+             * Client Errors
+             * @default 0
+             */
+            client_errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /**
+             * Per Minute
+             * @default 0
+             */
+            per_minute: number;
+            /**
+             * Requests
+             * @default 0
+             */
+            requests: number;
+            /** Server Error Fraction */
+            server_error_fraction?: number | null;
+            /**
+             * Server Errors
+             * @default 0
+             */
+            server_errors: number;
+            /**
+             * Window Minutes
+             * @default 15
+             */
+            window_minutes: number;
+        };
+        /** ApplicationBlock */
+        ApplicationBlock: {
+            api: components["schemas"]["ApiReading"];
+            /** Asyncio Tasks */
+            asyncio_tasks: number;
+            /** Background Started */
+            background_started: boolean;
+            /** Build Time */
+            build_time: string;
+            /** Commit Sha */
+            commit_sha: string;
+            cpu: components["schemas"]["ProcessCpu"];
+            data_volume?: components["schemas"]["DiskReading"] | null;
+            event_loop: components["schemas"]["EventLoopReading"];
+            /** Libraries */
+            libraries?: {
+                [key: string]: string;
+            };
+            memory: components["schemas"]["ProcessMemory"];
+            /** Open Files */
+            open_files?: number | null;
+            /** Open Files Limit */
+            open_files_limit?: number | null;
+            /** Platform */
+            platform: string;
+            /** Provenance Complete */
+            provenance_complete: boolean;
+            /** Python Implementation */
+            python_implementation?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+            /**
+             * Release Channel
+             * @enum {string}
+             */
+            release_channel: "stable" | "testing";
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /** Started At */
+            started_at: string;
+            /** Threads */
+            threads: number;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+            /** Version */
+            version: string;
+        };
         /**
          * AppliesWhen
          * @description When a runbook applies to a case. Every present criterion is any-of; all
          *     present criteria must match. ``always`` marks only the Generic incident fallback
          *     (the lowest specificity). Limits (checked by ``validate_runbook``): ``rule_ids``
-         *     at most 50 values of 1 to 256 characters; ``mitre`` at most 50 ``T####`` or
-         *     ``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 20
+         *     at most 500 values of 1 to 2,560 characters; ``mitre`` at most 500 ``T####`` or
+         *     ``T####.###`` ids (a parent matches its sub-techniques); ``sources`` at most 200
          *     source ids or ``type:<SourceType>``; ``statuses`` at most 10 ``CaseStatus``
-         *     values; ``any_tags`` at most 20 tags of at most 64 characters.
+         *     values; ``any_tags`` at most 200 tags of at most 640 characters.
          */
         AppliesWhen: {
             /**
@@ -7806,6 +9001,54 @@ export interface components {
              * @default
              */
             assignee: string;
+        };
+        /**
+         * AuditBlock
+         * @description Needs ``audit:view``; counts the real writer only (HEALTH-D12).
+         */
+        AuditBlock: {
+            /**
+             * Failed 15M
+             * @default 0
+             */
+            failed_15m: number;
+            /**
+             * Failed 1H
+             * @default 0
+             */
+            failed_1h: number;
+            /**
+             * Failed Since Start
+             * @default 0
+             */
+            failed_since_start: number;
+            /** Failing Since */
+            failing_since?: string | null;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /** Last Write At */
+            last_write_at?: string | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * View Rows Dropped
+             * @default 0
+             */
+            view_rows_dropped: number;
+            /**
+             * Writes 15M
+             * @default 0
+             */
+            writes_15m: number;
+            /**
+             * Writes 1H
+             * @default 0
+             */
+            writes_1h: number;
         };
         /**
          * AuditChange
@@ -8059,7 +9302,7 @@ export interface components {
              * Type
              * @enum {string}
              */
-            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export";
+            type: "case" | "user" | "role" | "source" | "setting" | "job" | "rule" | "runbook" | "dashboard" | "export" | "logs" | "hunt";
         };
         /**
          * AutoClosePolicy
@@ -8113,6 +9356,7 @@ export interface components {
             statement: string;
             time_spent_ms: components["schemas"]["ReviewDuration"];
             time_to_review_ms: components["schemas"]["ReviewDuration"];
+            trial_requested?: components["schemas"]["ReviewTrialRequested"];
             /** Unsure */
             unsure: number;
             window: components["schemas"]["ReviewMetricsWindow"];
@@ -8144,6 +9388,15 @@ export interface components {
              * @default
              */
             avatar: string;
+        };
+        /** BackgroundBlock */
+        BackgroundBlock: {
+            chat?: components["schemas"]["ChatReading"];
+            investigations?: components["schemas"]["InvestigationsReading"] | null;
+            jobs?: components["schemas"]["JobsReading"];
+            notifications?: components["schemas"]["NotificationsReading"];
+            /** Workers */
+            workers?: components["schemas"]["WorkerRow"][] | null;
         };
         /**
          * BrandingConfig
@@ -8283,6 +9536,11 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /**
+             * Events Share
+             * @default 0.6
+             */
+            events_share: number;
             /** Monthly Usd */
             monthly_usd?: number | null;
             /**
@@ -8296,6 +9554,42 @@ export interface components {
              * @default 0.8
              */
             soft_warn_pct: number;
+        };
+        /**
+         * BudgetReading
+         * @description Needs ``models:read``.
+         */
+        BudgetReading: {
+            /**
+             * Budget Enabled
+             * @default false
+             */
+            budget_enabled: boolean;
+            /** Daily Cap Usd */
+            daily_cap_usd?: number | null;
+            /** Events Share */
+            events_share?: number | null;
+            /**
+             * Events Share Reached
+             * @default false
+             */
+            events_share_reached: boolean;
+            /** Events Share Reached At */
+            events_share_reached_at?: string | null;
+            /** Monthly Cap Usd */
+            monthly_cap_usd?: number | null;
+            /**
+             * On Exceed
+             * @default block
+             */
+            on_exceed: string;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            spend?: components["schemas"]["SpendFigures"] | null;
         };
         /** BuildInfoResponse */
         BuildInfoResponse: {
@@ -8368,7 +9662,7 @@ export interface components {
             note: string;
             /**
              * Why the case closes with required runbook steps open
-             * @description 1 to 500 characters; audited on case.closed_with_open_steps.
+             * @description 1 to 5,000 characters; audited on case.closed_with_open_steps.
              */
             open_steps_reason?: string | null;
             /** Priority */
@@ -8390,6 +9684,124 @@ export interface components {
             status?: string | null;
             /** Tags */
             tags?: string[] | null;
+        };
+        /** CacheFamily */
+        CacheFamily: {
+            /**
+             * Family
+             * @enum {string}
+             */
+            family: "enrichment" | "notifications" | "other";
+            /**
+             * Hits
+             * @default 0
+             */
+            hits: number;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+        };
+        /** CacheReading */
+        CacheReading: {
+            /**
+             * Backend
+             * @default memory
+             * @enum {string}
+             */
+            backend: "redis" | "memory";
+            /**
+             * Configured
+             * @default false
+             */
+            configured: boolean;
+            /**
+             * Connected
+             * @default false
+             */
+            connected: boolean;
+            /**
+             * Errors 15M
+             * @default 0
+             */
+            errors_15m: number;
+            /** Families */
+            families?: components["schemas"]["CacheFamily"][];
+            /** Hit Rate */
+            hit_rate?: number | null;
+            /**
+             * Hits 15M
+             * @default 0
+             */
+            hits_15m: number;
+            /**
+             * Memory Cap
+             * @default 10000
+             */
+            memory_cap: number;
+            /**
+             * Memory Entries
+             * @default 0
+             */
+            memory_entries: number;
+            /** Ping Ms */
+            ping_ms?: number | null;
+            /** Reachable */
+            reachable?: boolean | null;
+            /**
+             * Reads 15M
+             * @default 0
+             */
+            reads_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+        };
+        /** CachesBlock */
+        CachesBlock: {
+            cache?: components["schemas"]["CacheReading"];
+            enrichment?: components["schemas"]["EnrichmentReading"];
+        };
+        /** CallStats */
+        CallStats: {
+            /** By Role */
+            by_role?: components["schemas"]["RoleCalls"][];
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Capped
+             * @default 0
+             */
+            capped: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Window Minutes
+             * @default 60
+             */
+            window_minutes: number;
         };
         /** Case */
         Case: {
@@ -8476,16 +9888,30 @@ export interface components {
             impact_band?: string | null;
             /** Knowledge Used */
             knowledge_used?: Record<string, never>[];
+            /**
+             * Member Count
+             * @default 0
+             */
+            member_count: number;
             /** Member Event Ids */
             member_event_ids?: string[];
             /** Member Event Keys */
             member_event_keys?: string[];
+            /** Member Event Millis */
+            member_event_millis?: number[];
+            /**
+             * Member Floor Millis
+             * @default 0
+             */
+            member_floor_millis: number;
             /** Mitre */
             mitre?: string[];
             /** Notifications Sent */
             notifications_sent?: Record<string, never>[];
             /** Objection Window Expires At */
             objection_window_expires_at?: string | null;
+            /** Origin Role */
+            origin_role?: ("alert" | "event" | "mixed") | null;
             origin_surface?: components["schemas"]["SourceSurface"] | null;
             /**
              * Playbook Id
@@ -8526,6 +9952,7 @@ export interface components {
              * @default 0
              */
             risk_score: number;
+            routing?: components["schemas"]["CaseRouting"] | null;
             /** Rule Ids */
             rule_ids?: string[];
             /** Runbook Id */
@@ -8617,7 +10044,7 @@ export interface components {
             note: string;
             /**
              * Why the case closes with required runbook steps open
-             * @description 1 to 500 characters; audited on case.closed_with_open_steps.
+             * @description 1 to 5,000 characters; audited on case.closed_with_open_steps.
              */
             open_steps_reason?: string | null;
             /** Priority */
@@ -8747,6 +10174,11 @@ export interface components {
              * @default 50
              */
             limit: number;
+            /**
+             * Member Total
+             * @default 0
+             */
+            member_total: number;
             /** Next Cursor */
             next_cursor?: string | null;
             /** Reason */
@@ -8967,6 +10399,53 @@ export interface components {
              * @enum {string}
              */
             state: "none" | "pending" | "completed" | "expired";
+        };
+        /**
+         * CaseRouting
+         * @description Round 19 (EVR, C08): the events routing decision as recorded when it was made.
+         *
+         *     Written by the ingest gate and the candidate registration (``engine/events_routing.routing_record``),
+         *     read by the forwarding route ("At the time") and the deferred drain (``rank``). Numbers and fixed
+         *     words only, never a log value (#9); never read by ``decide()`` (#3). ``signals`` holds at most six
+         *     ``{signal, state, value, threshold}`` entries, ``value`` and ``threshold`` always floats (or null)
+         *     so a dynamic mapping is float from the first document. ``held`` names what held a cluster the gate
+         *     would have sent (``share``: the events share of the AI budget; ``cap``: the per-tick investigation
+         *     cap); None when nothing held it (or a record written before the field).
+         */
+        CaseRouting: {
+            /**
+             * Decided At Ms
+             * @default 0
+             */
+            decided_at_ms: number;
+            /** Fired */
+            fired?: string[];
+            /** Forwarded By */
+            forwarded_by?: string | null;
+            /**
+             * Gate
+             * @default
+             */
+            gate: string;
+            /** Held */
+            held?: ("share" | "cap") | null;
+            /**
+             * Mode
+             * @default
+             */
+            mode: string;
+            /**
+             * Rank
+             * @default 0
+             */
+            rank: number;
+            /**
+             * Role Declared
+             * @default true
+             */
+            role_declared: boolean;
+            /** Signals */
+            signals?: Record<string, never>[];
         };
         /**
          * CaseRunbooks
@@ -9765,6 +11244,45 @@ export interface components {
             /** Output Per Million */
             output_per_million: number;
         };
+        /** ChatReading */
+        ChatReading: {
+            /**
+             * Global Limit
+             * @default 48
+             */
+            global_limit: number;
+            /**
+             * People
+             * @default 0
+             */
+            people: number;
+            /**
+             * Per User Limit
+             * @default 12
+             */
+            per_user_limit: number;
+            /**
+             * Refused Global 15M
+             * @default 0
+             */
+            refused_global_15m: number;
+            /**
+             * Refused Person 15M
+             * @default 0
+             */
+            refused_person_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Turns Running
+             * @default 0
+             */
+            turns_running: number;
+        };
         /**
          * ChatReportSaveError
          * @description Why the report a chat answer asked for was NOT saved (SPEC D11; additive). The
@@ -9897,6 +11415,7 @@ export interface components {
             effective_source_name?: string | null;
             /** Follow Ups */
             follow_ups?: string[];
+            hunt?: components["schemas"]["HuntOutcome"] | null;
             /** Idempotency Key */
             idempotency_key?: string | null;
             /** Memory Action */
@@ -10306,6 +11825,25 @@ export interface components {
              */
             untrusted: boolean;
         };
+        /** CollectionReading */
+        CollectionReading: {
+            /**
+             * Interval Seconds
+             * @default 30
+             */
+            interval_seconds: number;
+            /** Last Pass At */
+            last_pass_at?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("kill_switch" | "setup_incomplete" | "demo" | "polling_off" | "background_off") | null;
+            /**
+             * Pull Sources
+             * @default 0
+             */
+            pull_sources: number;
+            /** Running */
+            running: boolean;
+        };
         /**
          * ColumnState
          * @description Per-table column layout the user customised: the ordered column ids, the
@@ -10714,6 +12252,11 @@ export interface components {
             /** Scenario Id */
             scenario_id?: string | null;
         };
+        /** DisableBody */
+        DisableBody: {
+            /** Expected State Revision */
+            expected_state_revision: number;
+        };
         /**
          * DiscoverLink
          * @description Payload the plugin feeds to Kibana's locators API (Section 8.1).
@@ -10742,6 +12285,15 @@ export interface components {
              */
             time_to: string;
         };
+        /** DiskReading */
+        DiskReading: {
+            /** Free Bytes */
+            free_bytes: number;
+            /** Free Fraction */
+            free_fraction: number;
+            /** Total Bytes */
+            total_bytes: number;
+        };
         /**
          * Disposition
          * @description Investigative OUTCOME (verdict-class) axis — the analyst-confirmable,
@@ -10751,6 +12303,13 @@ export interface components {
          * @enum {string}
          */
         Disposition: "true_positive" | "false_positive" | "benign" | "suspicious" | "duplicate" | "undetermined";
+        /** EnableBody */
+        EnableBody: {
+            /** Expected Plan Revision */
+            expected_plan_revision: number;
+            /** Expected State Revision */
+            expected_state_revision: number;
+        };
         /** EnrichmentConfig */
         EnrichmentConfig: {
             /**
@@ -10982,6 +12541,29 @@ export interface components {
              */
             ok: boolean;
         };
+        /** EnrichmentReading */
+        EnrichmentReading: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Keyless On
+             * @default 0
+             */
+            keyless_on: number;
+            /**
+             * Providers Need Key
+             * @default 0
+             */
+            providers_need_key: number;
+            /**
+             * Providers On
+             * @default 0
+             */
+            providers_on: number;
+        };
         /** Entity */
         Entity: {
             type: components["schemas"]["EntityType"];
@@ -11010,14 +12592,108 @@ export interface components {
             /** Prompt Chars */
             prompt_chars?: number | null;
         };
-        /** EvidenceItem */
+        /** EventLoopReading */
+        EventLoopReading: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** P99 Ms */
+            p99_ms?: number | null;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Samples
+             * @default 0
+             */
+            samples: number;
+            /**
+             * Window Seconds
+             * @default 60
+             */
+            window_seconds: number;
+            /** Worst Ms */
+            worst_ms?: number | null;
+        };
+        /**
+         * EvidenceEventRef
+         * @description One event a finding cites, on any source: ``member`` (a case member), ``sample`` (a
+         *     sample row the AI was shown, ``read_ref`` ``R2.3``) or ``read`` (a row of a cited read
+         *     ``R2`` that the AI was not shown). Filled by code (``LogAccessRun.ground``), never by the
+         *     model. Every value is source-controlled UNTRUSTED data, rendered as text (#9).
+         */
+        EvidenceEventRef: {
+            /**
+             * Cited
+             * @default member
+             * @enum {string}
+             */
+            cited: "member" | "sample" | "read";
+            /** Id */
+            id: string;
+            /**
+             * Index
+             * @default
+             */
+            index: string;
+            /** Read Ref */
+            read_ref?: string | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * EvidenceItem
+         * @description One finding. ``event_ids`` holds native event ids only (cited members and the native
+         *     ids of cited sample rows the AI saw); Round 20 (LOGS-D10) adds ``event_refs`` (at most 20),
+         *     ``queries`` (at most 4) and ``read_refs`` (at most 10), which only code fills. The
+         *     truncating validators keep the first entries and never reject, so a stored case loads.
+         */
         EvidenceItem: {
             /** Event Ids */
             event_ids?: string[];
+            /** Event Refs */
+            event_refs?: components["schemas"]["EvidenceEventRef"][];
+            /** Queries */
+            queries?: components["schemas"]["EvidenceQuery"][];
             /** Query */
             query?: string | null;
+            /** Read Refs */
+            read_refs?: string[];
             /** Summary */
             summary: string;
+        };
+        /**
+         * EvidenceQuery
+         * @description One source's rendering of a cited read (KQL, or the in-memory ring's description).
+         */
+        EvidenceQuery: {
+            /** Grammar */
+            grammar?: string | null;
+            /**
+             * Language
+             * @default kql
+             * @enum {string}
+             */
+            language: "kql" | "ring" | "other";
+            /**
+             * Query
+             * @default
+             */
+            query: string;
+            /**
+             * Source Id
+             * @default
+             */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
         };
         /** FeedbackBody */
         FeedbackBody: {
@@ -11140,10 +12816,77 @@ export interface components {
          * @enum {string}
          */
         FeedbackOutcome: "true_positive" | "false_positive" | "true_negative" | "false_negative" | "unknown";
+        /** GradeBody */
+        GradeBody: {
+            /** Grade */
+            grade: string;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HealthCheck
+         * @description One check that holds. ``title`` and ``detail`` are server sentences (times as
+         *     "09:31 UTC") for API clients and the Help Center tests; the Console builds its own
+         *     from ``id`` and ``args`` in the viewer's zone (HEALTH-D26).
+         */
+        HealthCheck: {
+            /** Args */
+            args?: {
+                [key: string]: number | string | boolean | null;
+            };
+            /** Detail */
+            detail: string;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused";
+            /** Key */
+            key: string;
+            /** Link */
+            link?: ("#/settings?s=health&a=health-application" | "#/settings?s=health&a=health-store" | "#/settings?s=health&a=health-sources" | "#/settings?s=health&a=health-ai" | "#/settings?s=health&a=health-background" | "#/settings?s=health&a=health-realtime" | "#/settings?s=health&a=health-caches" | "#/settings?s=health&a=health-audit" | "#/sources" | "#/batchjobs" | "#/audit" | "#/effectiveness" | "#/case_manager" | "#/tuning" | "#/baseline" | "#/campaigns" | "#/hunts" | "#/models" | "#/cost" | "#/settings?s=keys" | "#/settings?s=advanced" | "#/settings?s=general" | "#/settings?s=storage" | "#/settings?s=notifications") | null;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "unhealthy" | "degraded" | "note";
+            /** Since */
+            since?: string | null;
+            /** Since Basis */
+            since_basis?: ("data" | "observed") | null;
+            /** Title */
+            title: string;
+            /**
+             * Withheld
+             * @default false
+             */
+            withheld: boolean;
+        };
+        /** HealthHistory */
+        HealthHistory: {
+            /** End At */
+            end_at: string;
+            /** Series */
+            series: {
+                [key: string]: (number | null)[];
+            };
+            /** Started At */
+            started_at: string;
+            /** Step Seconds */
+            step_seconds: number;
+            /**
+             * Window
+             * @enum {string}
+             */
+            window: "hour" | "day";
         };
         /**
          * HealthResponse
@@ -11190,6 +12933,1599 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** HealthSectionState */
+        HealthSectionState: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "attention" | "failed" | "not_measured" | "hidden";
+        };
+        /** HealthSummary */
+        HealthSummary: {
+            /** Checks */
+            checks: components["schemas"]["HealthCheck"][];
+            /** Generated At */
+            generated_at: string;
+            /** Instance */
+            instance: string;
+            /** Sections */
+            sections: components["schemas"]["HealthSectionState"][];
+            /** Sentence */
+            sentence: string;
+            /** Started At */
+            started_at: string;
+            /** Unknowns */
+            unknowns: components["schemas"]["HealthUnknown"][];
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "healthy" | "degraded" | "unhealthy";
+        };
+        /**
+         * HealthSupportSummary
+         * @description ``GET /api/health/runtime/support`` (Copy diagnostics, health SPEC 5.7).
+         */
+        HealthSupportSummary: {
+            ai: components["schemas"]["SupportAi"];
+            api: components["schemas"]["SupportApi"];
+            audit?: components["schemas"]["SupportAudit"] | null;
+            background: components["schemas"]["SupportBackground"];
+            caches: components["schemas"]["SupportCaches"];
+            /** Demo Active */
+            demo_active: boolean;
+            /** Generated At */
+            generated_at: string;
+            /** Instance */
+            instance: string;
+            process: components["schemas"]["SupportProcess"];
+            product: components["schemas"]["SupportProduct"];
+            realtime: components["schemas"]["SupportRealtime"];
+            /**
+             * Redactions
+             * @default 0
+             */
+            redactions: number;
+            runtime: components["schemas"]["SupportRuntime"];
+            /**
+             * Schema
+             * @default 1
+             * @constant
+             */
+            schema: 1;
+            sources: components["schemas"]["SupportSources"];
+            store: components["schemas"]["SupportStore"];
+            verdict: components["schemas"]["SupportVerdict"];
+        };
+        /** HealthUnknown */
+        HealthUnknown: {
+            /**
+             * Blocks Checks
+             * @default false
+             */
+            blocks_checks: boolean;
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "process.memory" | "process.memory_limit" | "process.cpu" | "process.open_files" | "process.data_volume" | "event_loop" | "api.requests" | "store.probe" | "store.sizes" | "sources.read" | "sources.rows" | "sources.read_limiter" | "ai.readiness" | "ai.providers" | "ai.budget" | "background.workers" | "background.jobs" | "background.notifications" | "caches.ping" | "history";
+            /** Reason */
+            reason: string;
+            /**
+             * Section
+             * @enum {string}
+             */
+            section: "application" | "store" | "sources" | "ai" | "background" | "realtime" | "caches" | "audit";
+        };
+        /** HuntActiveRun */
+        HuntActiveRun: {
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /**
+             * Of
+             * @default 0
+             */
+            of: number;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Slot
+             * @default 0
+             */
+            slot: number;
+            /** Started At */
+            started_at: string;
+        };
+        /**
+         * HuntActiveRunView
+         * @description ``GET /api/hunts/runs/active``.
+         */
+        HuntActiveRunView: {
+            active_run?: components["schemas"]["HuntActiveRun"] | null;
+        };
+        /**
+         * HuntAiNote
+         * @description Lead triage's note (REV-08, part 3): model text, shown fenced.
+         */
+        HuntAiNote: {
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Event Refs */
+            event_refs?: components["schemas"]["HuntEventRef"][];
+            /** Not Triaged Reason */
+            not_triaged_reason?: ("read_limit" | "spend_limit" | "headroom" | "failed" | "off") | null;
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /**
+             * Status
+             * @default not_triaged
+             * @enum {string}
+             */
+            status: "written" | "not_triaged";
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Text Truncated
+             * @default false
+             */
+            text_truncated: boolean;
+            /**
+             * Ungrounded Dropped
+             * @default 0
+             */
+            ungrounded_dropped: number;
+        };
+        /**
+         * HuntCandidate
+         * @description A sampled event that scored (``total`` at least 10), lead or not.
+         */
+        HuntCandidate: {
+            /** Components */
+            components?: components["schemas"]["HuntCandidateComponent"][];
+            /** Note */
+            note?: "not_seen_in_history_read" | null;
+            ref: components["schemas"]["HuntEventRef"];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** HuntCandidateComponent */
+        HuntCandidateComponent: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "indicator" | "first_seen" | "first_seen_success" | "rarity" | "library" | "fail_then_success" | "outside_hours" | "busy";
+            /** Points */
+            points: number;
+        };
+        /**
+         * HuntCodeOutcome
+         * @description The outcome code computed for one ``run_hunt`` call of the turn.
+         */
+        HuntCodeOutcome: {
+            /** Hunt Id */
+            hunt_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /**
+         * HuntDataGap
+         * @description A source the hunt could not read for lack of data, with the fields it lacks (an
+         *     empty list: the source, or no source, holds the record kind at all).
+         */
+        HuntDataGap: {
+            /** Fields */
+            fields?: string[];
+            /** Source */
+            source: string;
+        };
+        /**
+         * HuntDayRecord
+         * @description One fire date in the schedule's day ring (HUNT SPEC 4.8.1).
+         */
+        HuntDayRecord: {
+            /**
+             * Audit Pending
+             * @default false
+             */
+            audit_pending: boolean;
+            /** Claimed At */
+            claimed_at?: string | null;
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date: string;
+            /** Job Id */
+            job_id?: string | null;
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /** Reason */
+            reason?: string | null;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id?: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "claimed" | "running" | "succeeded" | "partial" | "failed" | "missed";
+        };
+        /**
+         * HuntEntity
+         * @description A lead's entity or pair. ``field`` names the field of a ``value`` kind (a rare value).
+         */
+        HuntEntity: {
+            /** Field */
+            field?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ip" | "user" | "host" | "domain" | "hash" | "url" | "network" | "value";
+            /** Value */
+            value: string;
+            /**
+             * Value Truncated
+             * @default false
+             */
+            value_truncated: boolean;
+        };
+        /**
+         * HuntEventRef
+         * @description One event a lead or candidate rests on: re-read by index and id (a native source) or
+         *     from a push ring by id.
+         */
+        HuntEventRef: {
+            /** At */
+            at?: string | null;
+            /** Id */
+            id: string;
+            /**
+             * Index
+             * @default
+             */
+            index: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /**
+         * HuntFeedRef
+         * @description A declared event feed the review read (display only: the id is cut to 64 and the
+         *     label to 80 characters, so 8 sources of 16 feeds keep the report core in bound).
+         */
+        HuntFeedRef: {
+            /** Feed Id */
+            feed_id: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+        };
+        /**
+         * HuntHypothesis
+         * @description ABLE: actor, behaviour, location, evidence. ``behavior`` is the wire key; the
+         *     Console shows it as "Behaviour" and the header parser reads ``behaviour`` too.
+         */
+        HuntHypothesis: {
+            /**
+             * Actor
+             * @default
+             */
+            actor: string;
+            /**
+             * Behavior
+             * @default
+             */
+            behavior: string;
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
+            /**
+             * Location
+             * @default
+             */
+            location: string;
+        };
+        /**
+         * HuntInvestigateStarted
+         * @description ``POST /api/hunts/leads/{lead_id}/investigate`` (202): the case and its AI run.
+         */
+        HuntInvestigateStarted: {
+            /** Case Id */
+            case_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /** HuntLastTest */
+        HuntLastTest: {
+            /** Finished At */
+            finished_at?: string | null;
+            /** Overall */
+            overall: string;
+        };
+        /**
+         * HuntLead
+         * @description One lead: one entity (and pair) found by one or more methods (HUNT-D44).
+         */
+        HuntLead: {
+            ai_note?: components["schemas"]["HuntAiNote"] | null;
+            /** Case Id */
+            case_id?: string | null;
+            /** Case Number */
+            case_number?: string | null;
+            /**
+             * Earlier Reports
+             * @default 0
+             */
+            earlier_reports: number;
+            entity: components["schemas"]["HuntEntity"];
+            /** Event Refs */
+            event_refs?: components["schemas"]["HuntEventRef"][];
+            /**
+             * Event Total
+             * @default 0
+             */
+            event_total: number;
+            /**
+             * Event Total Basis
+             * @default exact
+             * @enum {string}
+             */
+            event_total_basis: "exact" | "at_least";
+            /** First Report Date */
+            first_report_date?: string | null;
+            /** Grade */
+            grade?: ("useful" | "benign" | "not_enough_information") | null;
+            /** Labels */
+            labels?: string[];
+            /** Lead Id */
+            lead_id: string;
+            /** Lead Key */
+            lead_key: string;
+            /** Methods */
+            methods?: string[];
+            /**
+             * New
+             * @default true
+             */
+            new: boolean;
+            pair?: components["schemas"]["HuntEntity"] | null;
+            /**
+             * Record Kind
+             * @default event
+             * @constant
+             */
+            record_kind: "event";
+            /**
+             * Refs Dropped
+             * @default 0
+             */
+            refs_dropped: number;
+            /**
+             * Review Sample
+             * @default false
+             */
+            review_sample: boolean;
+            score?: components["schemas"]["HuntLeadScore"];
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
+        };
+        /**
+         * HuntLeadRow
+         * @description A lead's compact row in its reviewed date's document (HUNT SPEC 4.8). ``case_number``
+         *     is the case's display number (the operator's case number template, so text).
+         */
+        HuntLeadRow: {
+            /** Case Id */
+            case_id?: string | null;
+            /** Case Number */
+            case_number?: string | null;
+            entity: components["schemas"]["HuntEntity"];
+            /**
+             * Event Total
+             * @default 0
+             */
+            event_total: number;
+            /** Grade */
+            grade?: ("useful" | "benign" | "not_enough_information") | null;
+            /** Graded At */
+            graded_at?: string | null;
+            /** Graded By */
+            graded_by?: string | null;
+            /** Lead Id */
+            lead_id: string;
+            /** Methods */
+            methods?: string[];
+            /**
+             * New
+             * @default true
+             */
+            new: boolean;
+            pair?: components["schemas"]["HuntEntity"] | null;
+            /** Promoted At */
+            promoted_at?: string | null;
+            /** Promoted By */
+            promoted_by?: string | null;
+            /**
+             * Review Sample
+             * @default false
+             */
+            review_sample: boolean;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Score Total
+             * @default 0
+             */
+            score_total: number;
+            /**
+             * State
+             * @default open
+             * @enum {string}
+             */
+            state: "open" | "graded" | "promoted" | "suppressed";
+            /** Suppressed Until */
+            suppressed_until?: string | null;
+        };
+        /** HuntLeadScore */
+        HuntLeadScore: {
+            /** Components */
+            components?: components["schemas"]["HuntScoreComponent"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
+         * HuntLeadsPage
+         * @description ``GET /api/hunts/leads``: rows from the lead day documents only (HUNT SPEC 4.5, 4.8);
+         *     ``more_in_reports`` counts the leads of those dates kept in their reports only.
+         */
+        HuntLeadsPage: {
+            /** Items */
+            items?: components["schemas"]["HuntLeadRow"][];
+            /**
+             * More In Reports
+             * @default 0
+             */
+            more_in_reports: number;
+            /** Next */
+            next?: string | null;
+        };
+        /** HuntMethodMetrics */
+        HuntMethodMetrics: {
+            /**
+             * Benign
+             * @default 0
+             */
+            benign: number;
+            /**
+             * Graded Sample
+             * @default 0
+             */
+            graded_sample: number;
+            /**
+             * Investigated
+             * @default 0
+             */
+            investigated: number;
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /** Method */
+            method: string;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /**
+             * Not Enough Information
+             * @default 0
+             */
+            not_enough_information: number;
+            /** Precision */
+            precision?: number | null;
+            /** Precision Interval */
+            precision_interval?: number[] | null;
+            /**
+             * Promoted
+             * @default 0
+             */
+            promoted: number;
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            /**
+             * Useful
+             * @default 0
+             */
+            useful: number;
+        };
+        /** HuntMetrics */
+        HuntMetrics: {
+            /** By Method */
+            by_method?: components["schemas"]["HuntMethodMetrics"][];
+            cost_per_run?: components["schemas"]["HuntPercentiles"] | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Graded By Choice */
+            graded_by_choice?: {
+                [key: string]: number;
+            };
+            /**
+             * Missed Days
+             * @default 0
+             */
+            missed_days: number;
+            /** Outcomes */
+            outcomes?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            precision?: components["schemas"]["HuntMethodMetrics"];
+            reads_per_run?: components["schemas"]["HuntPercentiles"];
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+            seconds_per_run?: components["schemas"]["HuntPercentiles"];
+            /**
+             * Suppressions Active
+             * @default 0
+             */
+            suppressions_active: number;
+            /** Techniques Covered */
+            techniques_covered?: string[];
+            /**
+             * Window Days
+             * @default 90
+             */
+            window_days: number;
+        };
+        /** HuntMissingFields */
+        HuntMissingFields: {
+            /** Fields */
+            fields?: string[];
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntNextFire */
+        HuntNextFire: {
+            /** At */
+            at: string;
+            /** Fire Date */
+            fire_date: string;
+            /** Local */
+            local: string;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Zone */
+            zone: string;
+        };
+        /**
+         * HuntOutcome
+         * @description A hypothesis hunt's outcome as the answer states it (HUNT-07, HUNT SPEC 4.10.3).
+         *
+         *     ``state`` is the model's reading, so the Console marks it as the assistant's. When
+         *     the turn ran ``run_hunt``, ``code_outcomes`` holds what code computed for each run
+         *     and ``matches_code`` says whether the stated state equals every one of them (``None``
+         *     when no ``run_hunt`` ran).
+         */
+        HuntOutcome: {
+            /** Code Outcomes */
+            code_outcomes?: components["schemas"]["HuntCodeOutcome"][];
+            /** Data Gaps */
+            data_gaps?: components["schemas"]["HuntDataGap"][];
+            /** Findings */
+            findings?: string[];
+            hypothesis?: components["schemas"]["HuntHypothesis"];
+            /** Matches Code */
+            matches_code?: boolean | null;
+            /** Mitre */
+            mitre?: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "validated" | "invalidated" | "inconclusive" | "failed_no_data";
+        };
+        /** HuntPercentiles */
+        HuntPercentiles: {
+            /** Median */
+            median?: number | null;
+            /** P95 */
+            p95?: number | null;
+        };
+        /**
+         * HuntPlanPreview
+         * @description ``POST /api/hunts/plan/preview``: the read plan and the readiness, nothing read.
+         */
+        HuntPlanPreview: {
+            plan_reads: components["schemas"]["HuntPlanReads"];
+            /** Readiness */
+            readiness?: components["schemas"]["HuntSourceReadiness"][];
+        };
+        /**
+         * HuntPlanReads
+         * @description What the plan reads against its cap (HUNT SPEC 4.8.2).
+         */
+        HuntPlanReads: {
+            /**
+             * Cap
+             * @default 0
+             */
+            cap: number;
+            /**
+             * Fits
+             * @default true
+             */
+            fits: boolean;
+            /**
+             * Library Remaining
+             * @default 0
+             */
+            library_remaining: number;
+            /**
+             * May Hit Time Limit
+             * @default false
+             */
+            may_hit_time_limit: boolean;
+            /**
+             * Needed
+             * @default 0
+             */
+            needed: number;
+            /** Over Cap Slot */
+            over_cap_slot?: string | null;
+            /** Per Source */
+            per_source?: {
+                [key: string]: number;
+            };
+            /** Reserved */
+            reserved?: {
+                [key: string]: number;
+            };
+            /**
+             * Worst Case Minutes
+             * @default 0
+             */
+            worst_case_minutes: number;
+        };
+        /**
+         * HuntPromoted
+         * @description ``POST /api/hunts/leads/{lead_id}/promote``: the case the lead became. ``attached``:
+         *     the events went to an open case that already held the signature; ``policy_matched``: a
+         *     declared-benign policy covers the events and the case stays open (a person opened it);
+         *     ``assignee``: the case's assignee after the promotion; ``assignee_kept``: that open case
+         *     already belonged to someone else, who keeps it (the lead joins their case).
+         */
+        HuntPromoted: {
+            /** Assignee */
+            assignee?: string | null;
+            /**
+             * Assignee Kept
+             * @default false
+             */
+            assignee_kept: boolean;
+            /**
+             * Attached
+             * @default false
+             */
+            attached: boolean;
+            /** Case Id */
+            case_id: string;
+            /** Case Number */
+            case_number?: string | null;
+            /**
+             * Policy Matched
+             * @default false
+             */
+            policy_matched: boolean;
+        };
+        /**
+         * HuntQueryText
+         * @description The first read's query of one slot on one source (every read's query is in its
+         *     ``ES_QUERY`` audit row).
+         */
+        HuntQueryText: {
+            /** First Read Id */
+            first_read_id?: string | null;
+            /** Grammar */
+            grammar?: string | null;
+            /**
+             * Language
+             * @default dsl
+             * @enum {string}
+             */
+            language: "dsl" | "kql" | "ring";
+            /** Read Ids */
+            read_ids?: string[];
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /** Slot */
+            slot: number;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+        };
+        /** HuntRandomReview */
+        HuntRandomReview: {
+            /** Allocation */
+            allocation?: {
+                [key: string]: number;
+            };
+            /**
+             * Basis
+             * @default native
+             * @enum {string}
+             */
+            basis: "native" | "ring";
+            /** Candidates */
+            candidates?: components["schemas"]["HuntCandidate"][];
+            /**
+             * N Actual
+             * @default 0
+             */
+            n_actual: number;
+            /**
+             * N Target
+             * @default 0
+             */
+            n_target: number;
+            /** Seeds */
+            seeds?: {
+                [key: string]: number;
+            };
+            /** Strata */
+            strata?: {
+                [key: string]: components["schemas"]["HuntStratum"][];
+            };
+        };
+        /** HuntReadsUsed */
+        HuntReadsUsed: {
+            /** By Slot */
+            by_slot?: {
+                [key: string]: number;
+            };
+            /** By Source */
+            by_source?: {
+                [key: string]: number;
+            };
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+        };
+        /**
+         * HuntReport
+         * @description One run's report, served as one (the core and detail documents, HUNT-D41).
+         */
+        HuntReport: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Demo
+             * @default false
+             */
+            demo: boolean;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date?: string | null;
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /** Leads */
+            leads?: components["schemas"]["HuntLead"][];
+            /**
+             * Owner
+             * @default
+             */
+            owner: string;
+            /** Partial Flags */
+            partial_flags?: string[];
+            plan?: components["schemas"]["HuntReportPlan"];
+            /** Queries */
+            queries?: components["schemas"]["HuntQueryText"][];
+            random_review?: components["schemas"]["HuntRandomReview"] | null;
+            reads?: components["schemas"]["HuntReadsUsed"];
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /**
+             * Schema
+             * @default 1
+             */
+            schema: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Slots */
+            slots?: components["schemas"]["HuntSlotResult"][];
+            /** Sources */
+            sources?: components["schemas"]["HuntSourceScope"][];
+            /** Started At */
+            started_at: string;
+            /**
+             * State
+             * @default running
+             * @enum {string}
+             */
+            state: "running" | "succeeded" | "partial" | "failed";
+            suppressed?: components["schemas"]["HuntSuppressedCounts"];
+            /** Telemetry */
+            telemetry?: components["schemas"]["HuntTelemetryFinding"][];
+            /** Trimmed */
+            trimmed?: string[];
+            window: components["schemas"]["HuntWindow"];
+            /** Zone */
+            zone: string;
+        };
+        /** HuntReportPlan */
+        HuntReportPlan: {
+            /** Per Source */
+            per_source?: {
+                [key: string]: number;
+            };
+            /**
+             * Reads Cap
+             * @default 0
+             */
+            reads_cap: number;
+            /** Reserved */
+            reserved?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * HuntReportRow
+         * @description One event a report refers to, re-read (``GET /api/hunts/reports/{run_id}/rows``).
+         *     ``row`` is the Logs explorer's compact row (untrusted data, plain text) when ``ok``.
+         */
+        HuntReportRow: {
+            ref: components["schemas"]["HuntEventRef"];
+            /** Row */
+            row?: Record<string, never> | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "aged_out" | "source_unavailable" | "not_in_ring";
+        };
+        /** HuntReportRows */
+        HuntReportRows: {
+            /** Rows */
+            rows?: components["schemas"]["HuntReportRow"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** HuntReportSummary */
+        HuntReportSummary: {
+            /**
+             * Data Problems
+             * @default 0
+             */
+            data_problems: number;
+            /** Failure Code */
+            failure_code?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Fire Date */
+            fire_date?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "scheduled" | "manual" | "demo";
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /**
+             * New Leads
+             * @default 0
+             */
+            new_leads: number;
+            /** Reviewed Date */
+            reviewed_date: string;
+            /** Run Id */
+            run_id: string;
+            /** Started At */
+            started_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "succeeded" | "partial" | "failed";
+            /** Zone */
+            zone: string;
+        };
+        /**
+         * HuntReportsPage
+         * @description ``GET /api/hunts/reports``.
+         */
+        HuntReportsPage: {
+            /** Items */
+            items?: components["schemas"]["HuntReportSummary"][];
+            /** Next */
+            next?: string | null;
+        };
+        /**
+         * HuntRunStarted
+         * @description ``POST /api/hunts/runs`` (202).
+         */
+        HuntRunStarted: {
+            /** Job Id */
+            job_id: string;
+            /** Run Id */
+            run_id: string;
+        };
+        /**
+         * HuntScheduleState
+         * @description The schedule as the Hunts page reads it (HUNT SPEC 4.4). The seed salt is never part
+         *     of it (HUNT-D42).
+         */
+        HuntScheduleState: {
+            active_run?: components["schemas"]["HuntActiveRun"] | null;
+            /** Changed At */
+            changed_at?: string | null;
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /** Days */
+            days?: components["schemas"]["HuntDayRecord"][];
+            /** Enabled At */
+            enabled_at?: string | null;
+            /**
+             * Generation
+             * @default 0
+             */
+            generation: number;
+            last_attempt?: components["schemas"]["HuntDayRecord"] | null;
+            last_success?: components["schemas"]["HuntDayRecord"] | null;
+            /**
+             * Manual Runs Today
+             * @default 0
+             */
+            manual_runs_today: number;
+            next_fire?: components["schemas"]["HuntNextFire"] | null;
+            /** Owner */
+            owner?: string | null;
+            /** Owner Display */
+            owner_display?: string | null;
+            /** Owner Generation */
+            owner_generation?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("owner_lost" | "no_sources") | null;
+            /** Paused Sentence */
+            paused_sentence?: string | null;
+            plan?: components["schemas"]["HuntingConfig"];
+            plan_reads?: components["schemas"]["HuntPlanReads"];
+            /**
+             * Plan Revision
+             * @default 0
+             */
+            plan_revision: number;
+            /** Readiness */
+            readiness?: components["schemas"]["HuntSourceReadiness"][];
+            /**
+             * State
+             * @default off
+             * @enum {string}
+             */
+            state: "off" | "on" | "paused";
+            /**
+             * State Revision
+             * @default 0
+             */
+            state_revision: number;
+            /**
+             * Triage Available
+             * @default true
+             */
+            triage_available: boolean;
+            /**
+             * Zone
+             * @default UTC
+             */
+            zone: string;
+        };
+        /** HuntScoreComponent */
+        HuntScoreComponent: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "indicator" | "first_seen" | "first_seen_success" | "rarity" | "library" | "fail_then_success" | "outside_hours" | "busy";
+            /** Points */
+            points: number;
+        };
+        /** HuntSlotResult */
+        HuntSlotResult: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "at_least" | "estimate";
+            /**
+             * Cut Reads
+             * @default 0
+             */
+            cut_reads: number;
+            /** Hunt Id */
+            hunt_id?: string | null;
+            hypothesis?: components["schemas"]["HuntHypothesis"];
+            /**
+             * Leads
+             * @default 0
+             */
+            leads: number;
+            /** Method */
+            method: string;
+            /** Missing Fields */
+            missing_fields?: components["schemas"]["HuntMissingFields"][];
+            /** Not Run Reason */
+            not_run_reason?: ("read_limit" | "time_limit" | "off" | "no_ready_source" | "breaker" | "spend_limit") | null;
+            /**
+             * Outcome
+             * @default not_run
+             * @enum {string}
+             */
+            outcome: "validated" | "invalidated" | "inconclusive" | "failed_no_data" | "not_run";
+            /**
+             * Reads
+             * @default 0
+             */
+            reads: number;
+            /**
+             * Reads Reserved
+             * @default 0
+             */
+            reads_reserved: number;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+            /** Slot */
+            slot: number;
+            /** Sources Failed */
+            sources_failed?: components["schemas"]["HuntSourceFailure"][];
+            /** Sources Read */
+            sources_read?: string[];
+        };
+        /** HuntSourceFailure */
+        HuntSourceFailure: {
+            /** Code */
+            code: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntSourceReadiness */
+        HuntSourceReadiness: {
+            /** Name */
+            name?: string | null;
+            /**
+             * Ready
+             * @default false
+             */
+            ready: boolean;
+            /** Reasons */
+            reasons?: string[];
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntSourceScope */
+        HuntSourceScope: {
+            /** Feeds */
+            feeds?: components["schemas"]["HuntFeedRef"][];
+            /** History Days Available */
+            history_days_available?: number | null;
+            last_test?: components["schemas"]["HuntLastTest"] | null;
+            /**
+             * Mode
+             * @default native
+             * @enum {string}
+             */
+            mode: "native" | "ring" | "none";
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Read
+             * @default false
+             */
+            read: boolean;
+            /** Skipped Reason */
+            skipped_reason?: ("no_event_feed" | "alerts_only" | "health_error" | "not_permitted" | "deleted" | "breaker" | "not_browsable" | "not_elasticsearch") | null;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntStratum */
+        HuntStratum: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Count Basis
+             * @default exact
+             * @enum {string}
+             */
+            count_basis: "exact" | "at_least" | "estimate";
+            /**
+             * Dataset
+             * @default
+             */
+            dataset: string;
+            /**
+             * Feed
+             * @default other
+             */
+            feed: string;
+            /** Fill */
+            fill?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Outcome
+             * @default
+             */
+            outcome: string;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+        };
+        /** HuntSuppressedCounts */
+        HuntSuppressedCounts: {
+            /** By Method */
+            by_method?: {
+                [key: string]: number;
+            };
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+        };
+        /** HuntSuppression */
+        HuntSuppression: {
+            /** Created At */
+            created_at: string;
+            /**
+             * Created By
+             * @default
+             */
+            created_by: string;
+            /** Expires At */
+            expires_at: string;
+            /** Id */
+            id: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** Lead Id */
+            lead_id?: string | null;
+            /** Lead Key */
+            lead_key: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "indicators" | "first_seen" | "rare" | "random" | "library";
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /**
+         * HuntSuppressionsPage
+         * @description ``GET /api/hunts/suppressions``: every stored suppression, the active count and the
+         *     bound (500).
+         */
+        HuntSuppressionsPage: {
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /** Items */
+            items?: components["schemas"]["HuntSuppression"][];
+            /**
+             * Limit
+             * @default 500
+             */
+            limit: number;
+        };
+        /** HuntTelemetryFinding */
+        HuntTelemetryFinding: {
+            /** Before */
+            before?: number | null;
+            /** Feed */
+            feed?: string | null;
+            /** Field */
+            field?: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "fill_drop" | "clock_skew" | "late_data" | "silent_feed";
+            /** Now */
+            now?: number | null;
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+            /**
+             * Sentence
+             * @default
+             */
+            sentence: string;
+            /** Source Id */
+            source_id: string;
+        };
+        /** HuntWindow */
+        HuntWindow: {
+            /** From */
+            from: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /** To */
+            to: string;
+        };
+        /**
+         * HuntingConfig
+         * @description The daily event review's plan (Round 20, HUNT SPEC 4.1).
+         *
+         *     The plan only: whether the review is on, its owner, the seed salt and the day records
+         *     live in the ``hunts`` schedule document (HUNT-D4), so nothing here names a person. The
+         *     review ships off (Round 19 D22, R20-D3): a person turns it on from the Hunts page.
+         *
+         *     Every stored value is REPAIRED on load (HUNT-D39), cross-field rules included: a
+         *     malformed value reads its default, a number out of range is clamped, a bad zone reads
+         *     ``""``, a bad ``local_time`` reads ``"06:00"`` and one earlier than the ingestion delay
+         *     after midnight moves to it, an empty ``days`` reads all seven, an invalid watchlist entry
+         *     is dropped, more than 8 sources or 200 entries keep the first, and lead caps whose sum
+         *     passes 40 are scaled down. Nothing here can fail a stored ``Preferences`` (which would
+         *     reset ``auto_close`` and every other setting). Only ``PUT /api/hunts/schedule`` writes
+         *     it, strictly (:func:`hunting_write_problems`). It never feeds ``decide()`` (#3).
+         */
+        HuntingConfig: {
+            /**
+             * History Days
+             * @default 14
+             */
+            history_days: number;
+            lead_caps?: components["schemas"]["HuntingLeadCaps"];
+            /**
+             * Lead Floor Points
+             * @default 25
+             */
+            lead_floor_points: number;
+            /**
+             * Lead Triage Top K
+             * @default 3
+             */
+            lead_triage_top_k: number;
+            /**
+             * Max Manual Runs Per Day
+             * @default 2
+             */
+            max_manual_runs_per_day: number;
+            /**
+             * Max Minutes Per Run
+             * @default 30
+             */
+            max_minutes_per_run: number;
+            /**
+             * Max Reads Per Run
+             * @default 60
+             */
+            max_reads_per_run: number;
+            /**
+             * Plan Revision
+             * @description Bumped by every save of the plan.
+             * @default 0
+             */
+            plan_revision: number;
+            /**
+             * Read Deadline Seconds
+             * @default 20
+             */
+            read_deadline_seconds: number;
+            /**
+             * Sample Size
+             * @default 200
+             */
+            sample_size: number;
+            schedule?: components["schemas"]["HuntingSchedule"];
+            slots?: components["schemas"]["HuntingSlots"];
+            /**
+             * Sources
+             * @description The sources the review reads (at most 8).
+             */
+            sources?: string[];
+            spend?: components["schemas"]["HuntingSpend"];
+            /**
+             * Suppression Default Days
+             * @default 30
+             */
+            suppression_default_days: number;
+            /** Watchlist */
+            watchlist?: components["schemas"]["HuntingWatchEntry"][];
+        };
+        /**
+         * HuntingLeadCaps
+         * @description The most leads each method may keep in one run.
+         */
+        HuntingLeadCaps: {
+            /**
+             * First Seen
+             * @default 4
+             */
+            first_seen: number;
+            /**
+             * Indicators
+             * @default 4
+             */
+            indicators: number;
+            /**
+             * Library
+             * @description Per library hunt.
+             * @default 2
+             */
+            library: number;
+            /**
+             * Random
+             * @default 5
+             */
+            random: number;
+            /**
+             * Rare
+             * @default 3
+             */
+            rare: number;
+        };
+        /**
+         * HuntingSchedule
+         * @description When the scheduled review fires, in its zone (HUNT SPEC 4.1).
+         */
+        HuntingSchedule: {
+            /**
+             * Catch Up Hours
+             * @description How late a fire may still run after a pause in service.
+             * @default 12
+             */
+            catch_up_hours: number;
+            /**
+             * Days
+             * @description The local weekdays of the fire date on which it fires.
+             */
+            days?: string[];
+            /**
+             * Ingestion Delay Minutes
+             * @description The window ends no later than now minus this.
+             * @default 15
+             */
+            ingestion_delay_minutes: number;
+            /**
+             * Local Time
+             * @description When the review fires, HH:MM in its zone.
+             * @default 06:00
+             */
+            local_time: string;
+            /**
+             * Timezone
+             * @description An IANA zone; empty uses the SLA policy's zone.
+             * @default
+             */
+            timezone: string;
+        };
+        /**
+         * HuntingSlots
+         * @description Which of the review's methods run (slots 1 to 7).
+         */
+        HuntingSlots: {
+            /**
+             * First Seen
+             * @default true
+             */
+            first_seen: boolean;
+            /**
+             * Indicators
+             * @default true
+             */
+            indicators: boolean;
+            /**
+             * Lead Triage
+             * @description Lead triage by the investigator (REV-08), off by default.
+             * @default false
+             */
+            lead_triage: boolean;
+            /**
+             * Library
+             * @description How many library hunts run (slots 5 and 6).
+             * @default 2
+             */
+            library: number;
+            /**
+             * Random Review
+             * @default true
+             */
+            random_review: boolean;
+            /**
+             * Rare
+             * @default true
+             */
+            rare: boolean;
+        };
+        /**
+         * HuntingSpend
+         * @description The lead triage spend (slot 7), inside the AI budget.
+         */
+        HuntingSpend: {
+            /**
+             * Budget Headroom
+             * @default 0.8
+             */
+            budget_headroom: number;
+            /**
+             * Daily Usd
+             * @default 1
+             */
+            daily_usd: number;
+            /**
+             * Per Run Usd
+             * @default 0.5
+             */
+            per_run_usd: number;
+        };
+        /**
+         * HuntingWatchEntry
+         * @description A value a person typed for the indicator sweep (slot 1).
+         */
+        HuntingWatchEntry: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "ip" | "user" | "host" | "domain" | "hash" | "url";
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Value */
+            value: string;
+        };
         /**
          * InvestigateRequest
          * @description Start an investigation. Provide either a known cluster signature/case, or an
@@ -11211,6 +14547,158 @@ export interface components {
             source_id?: string | null;
             /** @default investigate */
             source_surface: components["schemas"]["SourceSurface"];
+        };
+        /**
+         * InvestigationRead
+         * @description One source read of one investigation run (``R1``, ``R2``, ...).
+         */
+        InvestigationRead: {
+            /**
+             * Cited
+             * @default false
+             */
+            cited: boolean;
+            /** Entity */
+            entity?: {
+                [key: string]: string;
+            } | null;
+            /** Event Refs */
+            event_refs?: components["schemas"]["EvidenceEventRef"][];
+            /**
+             * Exact
+             * @default false
+             */
+            exact: boolean;
+            /** Hits */
+            hits?: number | null;
+            /** Language */
+            language?: string | null;
+            /** Logs Link */
+            logs_link?: Record<string, never> | null;
+            /** Query */
+            query?: string | null;
+            /** Read Id */
+            read_id: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /**
+             * Record Kind
+             * @default any
+             * @enum {string}
+             */
+            record_kind: "alert" | "event" | "undeclared" | "any";
+            /** Record Kinds */
+            record_kinds?: {
+                [key: string]: number;
+            } | null;
+            /** Source Id */
+            source_id?: string | null;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /**
+             * Status
+             * @default no_outcome
+             * @enum {string}
+             */
+            status: "ok" | "timeout" | "error" | "busy" | "not_searchable" | "refused" | "audit_failed" | "no_outcome";
+            /** Tool */
+            tool: string;
+            /**
+             * Ts
+             * @default
+             */
+            ts: string;
+            /** Widen */
+            widen?: ("24h" | "7d" | "30d") | null;
+            /** Widen Note */
+            widen_note?: string | null;
+            /** Widen Reason */
+            widen_reason?: ("no_activity_in_window" | "need_baseline" | "need_first_seen_history" | "other") | null;
+            /** Window From */
+            window_from?: string | null;
+            /**
+             * Window Label
+             * @default
+             */
+            window_label: string;
+            /** Window To */
+            window_to?: string | null;
+        };
+        /**
+         * InvestigationReadsView
+         * @description ``GET /api/cases/{case_id}/investigation-reads``: one run's reads (newest run by default).
+         */
+        InvestigationReadsView: {
+            /** Cap */
+            cap?: number | null;
+            /** Case Id */
+            case_id: string;
+            /**
+             * Fail Safe
+             * @default false
+             */
+            fail_safe: boolean;
+            /** Mode */
+            mode?: ("v1" | "v2") | null;
+            /** Not Read */
+            not_read?: {
+                [key: string]: string | null;
+            }[];
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Read Nothing */
+            read_nothing?: ("router" | "no_source" | "killed") | null;
+            /** Reads */
+            reads?: components["schemas"]["InvestigationRead"][];
+            /** Run Id */
+            run_id?: string | null;
+            /** Runs */
+            runs?: components["schemas"]["InvestigationRunRef"][];
+            /**
+             * Sources Visible
+             * @default false
+             */
+            sources_visible: boolean;
+            /**
+             * Ungrounded
+             * @default 0
+             */
+            ungrounded: number;
+            /**
+             * Used
+             * @default 0
+             */
+            used: number;
+            /** Window */
+            window?: {
+                [key: string]: string;
+            } | null;
+        };
+        /**
+         * InvestigationRunRef
+         * @description One investigation run of a case, for the run picker.
+         */
+        InvestigationRunRef: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "v1" | "v2";
+            /** Read Nothing */
+            read_nothing?: ("router" | "no_source" | "killed") | null;
+            /** Run Id */
+            run_id: string;
+            /** Ts */
+            ts: string;
         };
         /**
          * InvestigationSlots
@@ -11322,6 +14810,91 @@ export interface components {
             recent?: components["schemas"]["InvestigationView"][];
             slots?: components["schemas"]["InvestigationSlots"];
         };
+        /** InvestigationsReading */
+        InvestigationsReading: {
+            /**
+             * Finished Recently
+             * @default 0
+             */
+            finished_recently: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Slots Cap
+             * @default 1
+             */
+            slots_cap: number;
+            /**
+             * Slots In Use
+             * @default 0
+             */
+            slots_in_use: number;
+        };
+        /**
+         * InvestigatorLogsComparison
+         * @description ``GET /api/investigator-logs/comparison``: whether a comparison can start now
+         *     (``available``), why not, and its trial view (the runbook trial view's shape, blinding and
+         *     cost withholding included), ``None`` before any comparison ran or in Demo Mode. Once
+         *     investigations read all sources the reason is ``mode_is_v2`` and the last comparison's view
+         *     stays readable.
+         */
+        InvestigatorLogsComparison: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Reason */
+            reason?: ("demo" | "trials_off" | "mode_is_v2") | null;
+            view?: components["schemas"]["RunbookTrialView"] | null;
+        };
+        /**
+         * InvestigatorLogsComparisonStartBody
+         * @description ``POST /api/investigator-logs/comparison/start``: the comparison's three numbers (the
+         *     ``RunbookTrialSettings`` bounds); the sample rate is automatic and there is no Lookup dry
+         *     run. Unknown keys are refused.
+         */
+        InvestigatorLogsComparisonStartBody: {
+            /**
+             * Max Cases Per Day
+             * @default 20
+             */
+            max_cases_per_day: number;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * InvestigatorLogsComparisonStopBody
+         * @description ``POST /api/investigator-logs/comparison/stop``: an optional note (plain text).
+         */
+        InvestigatorLogsComparisonStopBody: {
+            /** Note */
+            note?: string | null;
+        };
         /** JobFailure */
         JobFailure: {
             /**
@@ -11340,7 +14913,22 @@ export interface components {
          * @description Registered server-owned long-operation kinds.
          * @enum {string}
          */
-        JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export";
+        JobKind: "case_reinvestigate" | "case_lifecycle" | "case_assign" | "case_tag" | "data_export_archive" | "data_export_segment" | "precedent_bootstrap" | "runbook_reindex" | "rag_import" | "rag_rebuild" | "tiered_reset" | "storage_lifecycle_apply" | "replay_experiment" | "audit_export" | "hunt_run";
+        /** JobKindCount */
+        JobKindCount: {
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /**
+             * Failed 24H
+             * @default 0
+             */
+            failed_24h: number;
+            /** Kind */
+            kind: string;
+        };
         /** JobListResponse */
         JobListResponse: {
             /** Jobs */
@@ -11444,6 +15032,54 @@ export interface components {
             /** Params */
             params: Record<string, never>;
         };
+        /** JobsReading */
+        JobsReading: {
+            /** By Kind */
+            by_kind?: components["schemas"]["JobKindCount"][];
+            /**
+             * Cancelled 24H
+             * @default 0
+             */
+            cancelled_24h: number;
+            /**
+             * Failed 24H
+             * @default 0
+             */
+            failed_24h: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /**
+             * Partial 24H
+             * @default 0
+             */
+            partial_24h: number;
+            /**
+             * Queued
+             * @default 0
+             */
+            queued: number;
+            /**
+             * Readable
+             * @default true
+             */
+            readable: boolean;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Succeeded 24H
+             * @default 0
+             */
+            succeeded_24h: number;
+        };
         /** LivenessResponse */
         LivenessResponse: {
             /** Service */
@@ -11452,6 +15088,568 @@ export interface components {
             status: string;
             /** Version */
             version: string;
+        };
+        /** LogContextResult */
+        LogContextResult: {
+            /** After */
+            after?: Record<string, never>[];
+            /**
+             * After More
+             * @default false
+             */
+            after_more: boolean;
+            /** Anchor */
+            anchor?: Record<string, never> | null;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Before */
+            before?: Record<string, never>[];
+            /**
+             * Before More
+             * @default false
+             */
+            before_more: boolean;
+            /** Reason */
+            reason?: ("not_found" | "aged_out" | "source_unavailable") | null;
+            /**
+             * Same
+             * @default source
+             * @enum {string}
+             */
+            same: "source" | "host" | "user";
+            /**
+             * Same Unavailable
+             * @default false
+             */
+            same_unavailable: boolean;
+            /** Same Value */
+            same_value?: string | null;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+        };
+        /**
+         * LogEventView
+         * @description ``GET /api/logs/event`` (Round 18, LOGQ SPEC §8): one raw log event, read again
+         *     from its source on the read-only log client (#1) for the analyst's "View event".
+         *
+         *     ``available`` is false with a ``reason`` when the event cannot be shown:
+         *     ``not_found`` (the source answered without it), ``aged_out`` (a push source's
+         *     live-tail ring no longer holds it) or ``source_unavailable`` (the source failed or
+         *     timed out). ``row`` is the ``/api/logs`` row projection (``engine/log_rows.log_row``)
+         *     without ``_raw``; since Round 20 (LOGS) it carries ``record_kind`` (``alert``, ``event`` or
+         *     ``undeclared``, from the feed's declared role). ``raw`` is the event document. Every value
+         *     is source-controlled UNTRUSTED data, rendered as text (#9), and the route never sends it to
+         *     a model (#7).
+         */
+        LogEventView: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Id */
+            id: string;
+            /** Index */
+            index?: string | null;
+            /** Raw */
+            raw?: Record<string, never>;
+            /** Reason */
+            reason?: ("not_found" | "aged_out" | "source_unavailable") | null;
+            /** Row */
+            row?: Record<string, never>;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /** Ts */
+            ts?: string | null;
+        };
+        /** LogExploreRequest */
+        LogExploreRequest: {
+            /** Columns */
+            columns?: string[];
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Since */
+            since?: string | null;
+            /**
+             * Size
+             * @default 200
+             */
+            size: number;
+            /**
+             * Sort
+             * @default desc
+             * @enum {string}
+             */
+            sort: "desc" | "asc";
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+        };
+        /** LogExploreResult */
+        LogExploreResult: {
+            /** Cursor */
+            cursor?: string | null;
+            /**
+             * First
+             * @default 0
+             */
+            first: number;
+            /**
+             * Last
+             * @default 0
+             */
+            last: number;
+            /**
+             * More
+             * @default false
+             */
+            more: boolean;
+            newer?: components["schemas"]["LogTotal"] | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /**
+             * Position Approximate
+             * @default false
+             */
+            position_approximate: boolean;
+            query: components["schemas"]["LogQueryParse"];
+            /** Rows */
+            rows?: Record<string, never>[];
+            /** Sources */
+            sources?: components["schemas"]["LogExploreSourceStatus"][];
+            total?: components["schemas"]["LogTotal"];
+            window: components["schemas"]["LogWindow"];
+        };
+        /**
+         * LogExploreSourceStatus
+         * @description One source of a Logs read: ``skipped`` (not read, the query cannot match it, a
+         *     fixed sentence in ``skipped_reason``), ``error`` (``timeout``, ``error``,
+         *     ``unavailable`` or ``refused``: the cluster does not allow patterns),
+         *     ``left_out_after`` (failed after the first page; its rows stop at that row).
+         */
+        LogExploreSourceStatus: {
+            /** Dsl */
+            dsl?: Record<string, never> | null;
+            /** Error */
+            error?: ("timeout" | "error" | "unavailable" | "refused") | null;
+            /**
+             * Has Feeds
+             * @default false
+             */
+            has_feeds: boolean;
+            /** Kql */
+            kql?: string | null;
+            /** Left Out After */
+            left_out_after?: number | null;
+            /**
+             * Mode
+             * @default native
+             * @enum {string}
+             */
+            mode: "native" | "ring";
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /**
+             * Returned
+             * @default 0
+             */
+            returned: number;
+            /**
+             * Scale Max
+             * @default 100
+             */
+            scale_max: number;
+            /**
+             * Skipped
+             * @default false
+             */
+            skipped: boolean;
+            /** Skipped Reason */
+            skipped_reason?: string | null;
+            /** Source Id */
+            source_id: string;
+            /**
+             * Source Name
+             * @default
+             */
+            source_name: string;
+            /**
+             * Took Ms
+             * @default 0
+             */
+            took_ms: number;
+            total?: components["schemas"]["LogTotal"] | null;
+            /** Warnings */
+            warnings?: components["schemas"]["LogQueryIssue"][];
+        };
+        /** LogFieldCatalog */
+        LogFieldCatalog: {
+            /** Common */
+            common?: string[];
+            /** Fields */
+            fields?: Record<string, never>[];
+            /**
+             * Truncated
+             * @default false
+             */
+            truncated: boolean;
+            /** Virtual */
+            virtual?: {
+                [key: string]: string;
+            }[];
+        };
+        /** LogFieldStat */
+        LogFieldStat: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "sample" | "partial" | "ring";
+            /** Distinct */
+            distinct?: number | null;
+            /**
+             * Family
+             * @default other
+             */
+            family: string;
+            /** Other Count */
+            other_count?: number | null;
+            /** Path */
+            path: string;
+            /**
+             * Present
+             * @default 0
+             */
+            present: number;
+            /**
+             * Present Relation
+             * @default eq
+             * @enum {string}
+             */
+            present_relation: "eq" | "gte";
+            /** Sample Size */
+            sample_size?: number | null;
+            /** Sources */
+            sources?: string[];
+            /** Top */
+            top?: Record<string, never>[];
+        };
+        /** LogFieldsRequest */
+        LogFieldsRequest: {
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /** Paths */
+            paths?: string[];
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+            /** Top */
+            top?: string[];
+        };
+        /** LogFieldsResult */
+        LogFieldsResult: {
+            /** Fields */
+            fields?: components["schemas"]["LogFieldStat"][];
+            /** Sources */
+            sources?: components["schemas"]["LogExploreSourceStatus"][];
+            total?: components["schemas"]["LogTotal"];
+            window: components["schemas"]["LogWindow"];
+        };
+        /** LogHistogramBucket */
+        LogHistogramBucket: {
+            /** Counts */
+            counts?: {
+                [key: string]: number;
+            };
+            /** Start Ms */
+            start_ms: number;
+        };
+        /** LogHistogramRequest */
+        LogHistogramRequest: {
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /**
+             * Split
+             * @default level
+             * @enum {string}
+             */
+            split: "level" | "role" | "source" | "matched_as";
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+            /**
+             * Zone
+             * @default UTC
+             */
+            zone: string;
+        };
+        /** LogHistogramResult */
+        LogHistogramResult: {
+            /** Buckets */
+            buckets?: components["schemas"]["LogHistogramBucket"][];
+            /**
+             * Calendar
+             * @default false
+             */
+            calendar: boolean;
+            /** First Ms */
+            first_ms?: number | null;
+            /** Interval */
+            interval: string;
+            /** Interval Ms */
+            interval_ms: number;
+            /** Last Ms */
+            last_ms?: number | null;
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Series */
+            series?: {
+                [key: string]: string;
+            }[];
+            /** Sources */
+            sources?: components["schemas"]["LogExploreSourceStatus"][];
+            total?: components["schemas"]["LogTotal"];
+            window: components["schemas"]["LogWindow"];
+        };
+        /** LogParseRequest */
+        LogParseRequest: {
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+        };
+        /**
+         * LogQueryConjunct
+         * @description A top-level AND term: its span (a leading NOT or ``-`` included), and the field
+         *     and value (unescaped) when it is one ``field:value`` condition.
+         */
+        LogQueryConjunct: {
+            /** End */
+            end: number;
+            /** Field */
+            field?: string | null;
+            /**
+             * Negated
+             * @default false
+             */
+            negated: boolean;
+            /** Start */
+            start: number;
+            /** Value */
+            value?: string | null;
+        };
+        /**
+         * LogQueryIssue
+         * @description One problem (``error``) or note (``warning``) of a query; ``start`` and ``end``
+         *     are UTF-16 code units of the query, ``end`` exclusive.
+         */
+        LogQueryIssue: {
+            /** Code */
+            code: string;
+            /**
+             * End
+             * @default 0
+             */
+            end: number;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @default error
+             * @enum {string}
+             */
+            severity: "error" | "warning";
+            /** Source Ids */
+            source_ids?: string[];
+            /**
+             * Start
+             * @default 0
+             */
+            start: number;
+            /** Suggestions */
+            suggestions?: string[];
+        };
+        /** LogQueryParse */
+        LogQueryParse: {
+            /** Conjuncts */
+            conjuncts?: components["schemas"]["LogQueryConjunct"][];
+            /** Entity */
+            entity?: Record<string, never> | null;
+            /** Fields */
+            fields?: string[];
+            /** Issues */
+            issues?: components["schemas"]["LogQueryIssue"][];
+            /**
+             * Normalised
+             * @default
+             */
+            normalised: string;
+            /** Ok */
+            ok: boolean;
+            /** Q */
+            q: string;
+            /** Tokens */
+            tokens?: components["schemas"]["LogQueryToken"][];
+            /**
+             * Top Or
+             * @default false
+             */
+            top_or: boolean;
+        };
+        /** LogQueryToken */
+        LogQueryToken: {
+            /** End */
+            end: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "field" | "keyword" | "operator" | "value" | "text" | "paren" | "comparator";
+            /** Start */
+            start: number;
+        };
+        /** LogTotal */
+        LogTotal: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Relation
+             * @default eq
+             * @enum {string}
+             */
+            relation: "eq" | "gte";
+        };
+        /** LogValuesRequest */
+        LogValuesRequest: {
+            /** Field */
+            field: string;
+            /**
+             * From
+             * @default now-1h
+             */
+            from: string;
+            /** Lane */
+            lane?: string | null;
+            /** Now Ms */
+            now_ms?: number | null;
+            /**
+             * Prefix
+             * @default
+             */
+            prefix: string;
+            /**
+             * Q
+             * @default
+             */
+            q: string;
+            /** Timeout S */
+            timeout_s?: number | null;
+            /**
+             * To
+             * @default now
+             */
+            to: string;
+        };
+        /** LogValuesResult */
+        LogValuesResult: {
+            /**
+             * Basis
+             * @default exact
+             * @enum {string}
+             */
+            basis: "exact" | "partial" | "ring" | "fixed";
+            /** Values */
+            values?: Record<string, never>[];
+        };
+        /** LogWindow */
+        LogWindow: {
+            /** From Iso */
+            from_iso: string;
+            /** From Ms */
+            from_ms: number;
+            /** Now Ms */
+            now_ms: number;
+            /** To Iso */
+            to_iso: string;
+            /** To Ms */
+            to_ms: number;
         };
         /** LoginBody */
         LoginBody: {
@@ -12050,6 +16248,17 @@ export interface components {
             /** Provider */
             provider?: string | null;
         };
+        /**
+         * NavCounts
+         * @description The navigation rail's counts.
+         */
+        NavCounts: {
+            /**
+             * Approvals
+             * @default 0
+             */
+            approvals: number;
+        };
         /** NotificationChannelSecretBody */
         NotificationChannelSecretBody: {
             /**
@@ -12103,6 +16312,55 @@ export interface components {
         NotificationTestBody: {
             /** Channel Id */
             channel_id: string;
+        };
+        /** NotificationTypeCounts */
+        NotificationTypeCounts: {
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "email" | "resend" | "webhook" | "slack" | "teams" | "pagerduty" | "telegram" | "other";
+        };
+        /** NotificationsReading */
+        NotificationsReading: {
+            /** By Type */
+            by_type?: components["schemas"]["NotificationTypeCounts"][];
+            /**
+             * Channels Enabled
+             * @default 0
+             */
+            channels_enabled: number;
+            /**
+             * Failed
+             * @default 0
+             */
+            failed: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Sent
+             * @default 0
+             */
+            sent: number;
+            /**
+             * Window Minutes
+             * @default 60
+             */
+            window_minutes: number;
         };
         /** NotifyCaseBody */
         NotifyCaseBody: {
@@ -12213,6 +16471,11 @@ export interface components {
              */
             type: "ping";
         };
+        /** PlanPreviewBody */
+        PlanPreviewBody: {
+            /** Plan */
+            plan?: Record<string, never>;
+        };
         /**
          * PrecedentBootstrapRequest
          * @description An explicit, honest ratification of MODEL verdicts as weak precedent.
@@ -12297,6 +16560,39 @@ export interface components {
             /** Output Per Million */
             output_per_million: number;
         };
+        /** ProcessCpu */
+        ProcessCpu: {
+            /** Capacity Fraction */
+            capacity_fraction?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Percent 1M */
+            percent_1m?: number | null;
+        };
+        /** ProcessMemory */
+        ProcessMemory: {
+            /** Cgroup Usage Bytes */
+            cgroup_usage_bytes?: number | null;
+            /** Limit Bytes */
+            limit_bytes?: number | null;
+            /**
+             * Limit Source
+             * @default none
+             * @enum {string}
+             */
+            limit_source: "cgroup_v2" | "cgroup_v1" | "none";
+            /** Peak Rss Bytes */
+            peak_rss_bytes?: number | null;
+            /** Rss Bytes */
+            rss_bytes?: number | null;
+            /** Used Fraction */
+            used_fraction?: number | null;
+        };
+        /** PromoteBody */
+        PromoteBody: {
+            /** Assignee */
+            assignee?: string | null;
+        };
         /**
          * ProposalBulkRejectRequest
          * @description Explicit ids plus one audited reason for clearing a review queue.
@@ -12309,6 +16605,29 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** ProviderRow */
+        ProviderRow: {
+            /** Channel */
+            channel: string;
+            /**
+             * Consecutive Failures
+             * @default 0
+             */
+            consecutive_failures: number;
+            /** Last Failure At */
+            last_failure_at?: string | null;
+            /**
+             * Last Failure Class
+             * @default
+             */
+            last_failure_class: string;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Provider */
+            provider: string;
+            /** State */
+            state: string;
         };
         /**
          * ProviderSecretsBody
@@ -12327,6 +16646,14 @@ export interface components {
             api_key?: string | null;
             /** Base Url */
             base_url: string;
+        };
+        /** PurgeBody */
+        PurgeBody: {
+            /**
+             * Confirm
+             * @default
+             */
+            confirm: string;
         };
         /**
          * RagDocumentsResponse
@@ -12472,6 +16799,24 @@ export interface components {
              */
             remove: boolean;
         };
+        /** ReadClassCounts */
+        ReadClassCounts: {
+            /**
+             * Granted
+             * @default 0
+             */
+            granted: number;
+            /**
+             * Refused
+             * @default 0
+             */
+            refused: number;
+            /**
+             * Waited
+             * @default 0
+             */
+            waited: number;
+        };
         /** ReadinessResponse */
         ReadinessResponse: {
             /** Checks */
@@ -12487,13 +16832,80 @@ export interface components {
             /** Version */
             version: string;
         };
+        /** RealtimeBlock */
+        RealtimeBlock: {
+            /**
+             * Dropped 15M
+             * @default 0
+             */
+            dropped_15m: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Evicted 15M
+             * @default 0
+             */
+            evicted_15m: number;
+            /**
+             * Heartbeat Seconds
+             * @default 15
+             */
+            heartbeat_seconds: number;
+            /**
+             * History Topics
+             * @default 0
+             */
+            history_topics: number;
+            /**
+             * Max Subscribers
+             * @default 1024
+             */
+            max_subscribers: number;
+            /**
+             * Published 15M
+             * @default 0
+             */
+            published_15m: number;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Subscribers
+             * @default 0
+             */
+            subscribers: number;
+        };
         /** ReauthBody */
         ReauthBody: {
+            /**
+             * Code
+             * @default
+             */
+            code: string;
             /**
              * Password
              * @default
              */
             password: string;
+        };
+        /** ReceiverParseRequest */
+        ReceiverParseRequest: {
+            /** Config */
+            config?: Record<string, never>;
+            /** Content Type */
+            content_type?: string | null;
+            /** Payload */
+            payload: string;
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Type */
+            source_type?: string | null;
         };
         /** RefreshBody */
         RefreshBody: {
@@ -13140,6 +17552,26 @@ export interface components {
             /** Sampled */
             sampled: number;
         };
+        /**
+         * ReviewTrialRequested
+         * @description Round 17: the reviews runbook trials asked for in the window (a trial disagreed
+         *     with an automatic close). They wait in the same queue and look the same to the
+         *     reviewer, and are never counted in the figures above ("not counted here"). Only the
+         *     window's count and how many were reviewed: no pending count, so the badge a
+         *     reviewer sees never tells a trial's pick from a random one (critique 7).
+         */
+        ReviewTrialRequested: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /**
+             * Reviewed
+             * @default 0
+             */
+            reviewed: number;
+        };
         /** RevokeOthersBody */
         RevokeOthersBody: {
             /**
@@ -13338,6 +17770,21 @@ export interface components {
              * @default 0
              */
             volume: number;
+        };
+        /** RoleCalls */
+        RoleCalls: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /**
+             * Errors
+             * @default 0
+             */
+            errors: number;
+            /** Role */
+            role: string;
         };
         /**
          * RolePreviewBody
@@ -13607,6 +18054,8 @@ export interface components {
             last_seen?: string | null;
             /** Reason */
             reason?: string | null;
+            /** Record Kind */
+            record_kind?: ("alerts" | "events" | "records") | null;
             series?: components["schemas"]["RuleSeveritySeries"] | null;
             /** Sources */
             sources?: components["schemas"]["RuleSummarySource"][];
@@ -13908,8 +18357,8 @@ export interface components {
          * @description A runbook's canonical definition (SPEC §4.10.2). It has no ``version`` field:
          *     a version is metadata of the stored document (``RunbookVersionDoc.version``) and
          *     of a built-in's front matter. ``phases`` is ordered, 1 to 6, each used by at least
-         *     one step; ``steps`` holds 1 to 40. ``references`` are https links only, at most
-         *     10. ``review_every_days`` defaults to 180 (E6).
+         *     one step; ``steps`` holds 1 to 400. ``references`` are https links only, at most
+         *     100. ``review_every_days`` defaults to 180 (E6).
          */
         RunbookDefinition: {
             applies_when?: components["schemas"]["AppliesWhen"];
@@ -13962,7 +18411,9 @@ export interface components {
          *     every reader of the runbook, as its published history is.
          *     ``open_runs_by_version`` maps a version to the active runs pinned to it.
          *     ``revision`` is the library document's CAS revision, sent back as
-         *     ``expected_revision``.
+         *     ``expected_revision``. ``prompt_budget`` is the investigator guidance limit in force
+         *     (Round 17), so a reader's meter never needs the settings: a version whose
+         *     ``prompt_chars`` is over it guides people only.
          */
         RunbookDetail: {
             draft?: components["schemas"]["RunbookVersionDoc"] | null;
@@ -13972,13 +18423,21 @@ export interface components {
             open_runs_by_version?: {
                 [key: string]: number;
             };
+            /**
+             * Prompt Budget
+             * @default 0
+             */
+            prompt_budget: number;
             retired?: components["schemas"]["RunbookVersionDoc"] | null;
+            return_to_trial?: components["schemas"]["RunbookTrialEligibility"] | null;
             /**
              * Revision
              * @default 0
              */
             revision: number;
             summary: components["schemas"]["RunbookSummary"];
+            trial?: components["schemas"]["RunbookTrialSummary"] | null;
+            trial_eligibility?: components["schemas"]["RunbookTrialEligibility"] | null;
             /** Versions */
             versions?: components["schemas"]["RunbookVersionListItem"][];
         };
@@ -14009,6 +18468,24 @@ export interface components {
             source?: string | null;
         };
         /**
+         * RunbookGuidanceOverBudget
+         * @description How many Published runbooks are over an investigator guidance limit (Round 17):
+         *     each guides people only. ``budget`` is the limit counted against (the setting in
+         *     force, or the ``guidance_budget`` the request asked about); ``runbook_ids`` names
+         *     them, by id.
+         */
+        RunbookGuidanceOverBudget: {
+            /** Budget */
+            budget: number;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Runbook Ids */
+            runbook_ids?: string[];
+        };
+        /**
          * RunbookIssue
          * @description One validation problem: where (``steps[3].lookup.filter``), a stable code and
          *     a plain sentence naming the fix.
@@ -14027,7 +18504,9 @@ export interface components {
         /**
          * RunbookLibrary
          * @description ``GET /api/runbooks`` (the new shape): built-ins and operator runbooks. There
-         *     is no empty library: the 12 built-ins are always listed.
+         *     is no empty library: the 12 built-ins are always listed. ``prompt_budget`` is the
+         *     investigator guidance limit in force and ``over_guidance_budget`` the Published
+         *     runbooks over a limit (Round 17).
          */
         RunbookLibrary: {
             /** Migrated Procedures */
@@ -14035,6 +18514,12 @@ export interface components {
                 [key: string]: string;
             };
             migration?: components["schemas"]["RunbookMigrationNotice"] | null;
+            over_guidance_budget?: components["schemas"]["RunbookGuidanceOverBudget"] | null;
+            /**
+             * Prompt Budget
+             * @default 0
+             */
+            prompt_budget: number;
             /** Runbooks */
             runbooks?: components["schemas"]["RunbookSummary"][];
         };
@@ -14284,6 +18769,214 @@ export interface components {
             skipped: number;
         };
         /**
+         * RunbookPerformance
+         * @description ``GET /api/runbooks/{id}/performance`` (Round 19): runs started in the window
+         *     (in all and by version), how they were attached, the phase and step medians, the
+         *     guided cases' outcomes, and the with and without cohorts (a comparison, not a
+         *     cause). ``partial`` marks lower bounds. No cost and no trial arm.
+         */
+        RunbookPerformance: {
+            /** Attached By */
+            attached_by?: {
+                [key: string]: number;
+            };
+            /** By Version */
+            by_version?: components["schemas"]["RunbookPerformanceVersionRow"][];
+            cohorts?: components["schemas"]["RunbookMetricsCohorts"];
+            /**
+             * Generated At
+             * @default
+             */
+            generated_at: string;
+            guided?: components["schemas"]["RunbookPerformanceGuided"];
+            /**
+             * Partial
+             * @default false
+             */
+            partial: boolean;
+            /** Phases */
+            phases?: components["schemas"]["RunbookPerformancePhaseRow"][];
+            /** Runbook Id */
+            runbook_id: string;
+            runs?: components["schemas"]["RunbookPerformanceVersionRow"];
+            /** Steps */
+            steps?: components["schemas"]["RunbookPerformanceStepRow"][];
+            /**
+             * Window Label
+             * @default
+             */
+            window_label: string;
+        };
+        /**
+         * RunbookPerformanceGuided
+         * @description The cases created in the window that this runbook guided, how they ended, and
+         *     how people classified them.
+         */
+        RunbookPerformanceGuided: {
+            agreed?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Auto Closed
+             * @default 0
+             */
+            auto_closed: number;
+            /**
+             * Auto Closed Threats
+             * @default 0
+             */
+            auto_closed_threats: number;
+            /**
+             * Cases
+             * @default 0
+             */
+            cases: number;
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * Escalated
+             * @default 0
+             */
+            escalated: number;
+            /**
+             * Left For Person
+             * @default 0
+             */
+            left_for_person: number;
+            /**
+             * Mttr Cases
+             * @default 0
+             */
+            mttr_cases: number;
+            /** Mttr P50 Minutes */
+            mttr_p50_minutes?: number | null;
+            /**
+             * People False Positive
+             * @default 0
+             */
+            people_false_positive: number;
+            /**
+             * People Threat
+             * @default 0
+             */
+            people_threat: number;
+            /** Verdicts */
+            verdicts?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RunbookPerformancePhaseRow
+         * @description The median time a completed run spent in one phase.
+         */
+        RunbookPerformancePhaseRow: {
+            /** Median Minutes */
+            median_minutes?: number | null;
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "triage" | "investigate" | "contain" | "eradicate" | "recover" | "close";
+            /**
+             * Runs
+             * @default 0
+             */
+            runs: number;
+        };
+        /**
+         * RunbookPerformanceStepRow
+         * @description One step: its median time over completed runs, how many completed runs timed
+         *     it, and how often it was marked not applicable.
+         */
+        RunbookPerformanceStepRow: {
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /** Median Minutes */
+            median_minutes?: number | null;
+            /**
+             * Phase
+             * @default
+             */
+            phase: string;
+            /**
+             * Position
+             * @default 0
+             */
+            position: number;
+            /**
+             * Skipped
+             * @default 0
+             */
+            skipped: number;
+            /** Step Id */
+            step_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
+         * RunbookPerformanceVersionRow
+         * @description The runs of one version (``version`` 0: every version) started in the window,
+         *     and the cases it guided that were created in the window.
+         */
+        RunbookPerformanceVersionRow: {
+            /**
+             * Abandoned
+             * @default 0
+             */
+            abandoned: number;
+            /**
+             * Active
+             * @default 0
+             */
+            active: number;
+            /**
+             * Auto Closed
+             * @default 0
+             */
+            auto_closed: number;
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /**
+             * Escalated
+             * @default 0
+             */
+            escalated: number;
+            /**
+             * Guided Cases
+             * @default 0
+             */
+            guided_cases: number;
+            /**
+             * Left For Person
+             * @default 0
+             */
+            left_for_person: number;
+            /** Median Minutes */
+            median_minutes?: number | null;
+            /** P90 Minutes */
+            p90_minutes?: number | null;
+            /**
+             * Started
+             * @default 0
+             */
+            started: number;
+            /**
+             * Version
+             * @default 0
+             */
+            version: number;
+        };
+        /**
          * RunbookProgress
          * @description Progress derived on read from a run (never stored). ``done`` counts only Done
          *     steps; Not applicable is counted on its own and never as done. The chip reads
@@ -14347,6 +19040,8 @@ export interface components {
             content_hash?: string | null;
             /** Expected Revision */
             expected_revision: number;
+            /** Trial Override Reason */
+            trial_override_reason?: string | null;
             /** Version */
             version: number;
         };
@@ -14369,6 +19064,84 @@ export interface components {
             expected_revision?: number | null;
             /** Reason */
             reason: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookReturnMeanwhileOption
+         * @description One choice of what new cases get while a version moved back to trial is
+         *     measured, with the sentence the dialog shows.
+         */
+        RunbookReturnMeanwhileOption: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /** Builtin Matches Again */
+            builtin_matches_again?: string | null;
+            /**
+             * Builtin Title
+             * @default
+             */
+            builtin_title: string;
+            /**
+             * Invalid
+             * @default false
+             */
+            invalid: boolean;
+            /**
+             * Meanwhile
+             * @enum {string}
+             */
+            meanwhile: "previous" | "none";
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /**
+             * Over Guidance Budget
+             * @default false
+             */
+            over_guidance_budget: boolean;
+            /** Published At */
+            published_at?: string | null;
+            /** Published By */
+            published_by?: string | null;
+            /**
+             * Same As Live
+             * @default false
+             */
+            same_as_live: boolean;
+            /** Version */
+            version?: number | null;
+        };
+        /**
+         * RunbookReturnToTrialBody
+         * @description ``POST /api/runbooks/{id}/return-to-trial`` (Round 19): move the live version
+         *     back to trial. Its text becomes the next version number, in review and in trial;
+         *     ``meanwhile`` says what new cases get while it is measured (the previous published
+         *     version, or no version of this runbook). Bound to the reviewed text like a
+         *     publish; a reason is required.
+         */
+        RunbookReturnToTrialBody: {
+            /** Content Hash */
+            content_hash: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /**
+             * Meanwhile
+             * @default previous
+             * @enum {string}
+             */
+            meanwhile: "previous" | "none";
+            /** Min Days */
+            min_days?: number | null;
+            /** Reason */
+            reason: string;
+            /** Target Pairs */
+            target_pairs?: number | null;
             /** Version */
             version: number;
         };
@@ -14628,10 +19401,17 @@ export interface components {
              * @enum {string}
              */
             origin: "builtin" | "operator" | "imported";
+            /**
+             * Over Guidance Budget
+             * @default false
+             */
+            over_guidance_budget: boolean;
             /** Owner */
             owner?: string | null;
             /** Phases */
             phases?: ("triage" | "investigate" | "contain" | "eradicate" | "recover" | "close")[];
+            /** Prompt Chars */
+            prompt_chars?: number | null;
             /** Replaced By */
             replaced_by?: string | null;
             /** Replaces */
@@ -14649,7 +19429,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "in_review" | "published" | "retired";
+            state: "draft" | "in_review" | "trial" | "published" | "retired";
             /**
              * Step Count
              * @default 0
@@ -14665,10 +19445,1849 @@ export interface components {
              * @default
              */
             title: string;
+            trial?: components["schemas"]["RunbookTrialSummary"] | null;
             /** Updated At */
             updated_at?: string | null;
             /** Updated By */
             updated_by?: string | null;
+        };
+        /**
+         * RunbookTrialArm
+         * @description One column of the comparison: ``normal`` (the live run) or ``trial``. Shares are
+         *     of the paired cases; agreement is with people's classification on the classified
+         *     paired cases only. ``made_no_call`` counts classified cases where the arm's verdict
+         *     was "needs a person". Costs are ``None`` without ``cost:view``.
+         */
+        RunbookTrialArm: {
+            agreed_with_people?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Arm
+             * @enum {string}
+             */
+            arm: "normal" | "trial";
+            left_for_person?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Made No Call
+             * @default 0
+             */
+            made_no_call: number;
+            /** Median Cost Usd */
+            median_cost_usd?: number | null;
+            /** Median Seconds */
+            median_seconds?: number | null;
+            /**
+             * Missed Threats
+             * @default 0
+             */
+            missed_threats: number;
+            right_calls?: components["schemas"]["RunbookTrialShare"];
+            would_close?: components["schemas"]["RunbookTrialShare"];
+            would_escalate?: components["schemas"]["RunbookTrialShare"];
+        };
+        /**
+         * RunbookTrialBin
+         * @description One histogram bin (``low`` inclusive, ``high`` exclusive; ``None``: open).
+         */
+        RunbookTrialBin: {
+            /** High */
+            high?: number | null;
+            /** Low */
+            low: number;
+            /**
+             * Normal
+             * @default 0
+             */
+            normal: number;
+            /**
+             * Trial
+             * @default 0
+             */
+            trial: number;
+        };
+        /**
+         * RunbookTrialBreakdownRow
+         * @description One breakdown row: ``paired`` and ``blinded`` count every paired case; every
+         *     answer field counts only the paired cases that can be shown (``shown``).
+         */
+        RunbookTrialBreakdownRow: {
+            /**
+             * Blinded
+             * @default 0
+             */
+            blinded: number;
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /** Key */
+            key: string;
+            /**
+             * Label
+             * @default
+             */
+            label: string;
+            /**
+             * Normal Close
+             * @default 0
+             */
+            normal_close: number;
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Shown
+             * @default 0
+             */
+            shown: number;
+            /**
+             * Trial Close
+             * @default 0
+             */
+            trial_close: number;
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+            /**
+             * Unlabelled
+             * @default 0
+             */
+            unlabelled: number;
+        };
+        /**
+         * RunbookTrialCalibrationBin
+         * @description One confidence bin: how often each arm was right on the classified cases whose
+         *     confidence falls in it.
+         */
+        RunbookTrialCalibrationBin: {
+            /** High */
+            high: number;
+            /** Low */
+            low: number;
+            /**
+             * Normal Classified
+             * @default 0
+             */
+            normal_classified: number;
+            normal_right?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Trial Classified
+             * @default 0
+             */
+            trial_classified: number;
+            trial_right?: components["schemas"]["RunbookTrialShare"];
+        };
+        /**
+         * RunbookTrialCaseRef
+         * @description A case named by a trial figure (only labelled, therefore classified, cases).
+         */
+        RunbookTrialCaseRef: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Case Number
+             * @default
+             */
+            case_number: string;
+            /**
+             * Rule
+             * @default
+             */
+            rule: string;
+        };
+        /**
+         * RunbookTrialCountersView
+         * @description Round 19: the counters as a viewer sees them: every cost is ``None`` without
+         *     ``cost:view`` (``withhold_counter_costs``).
+         */
+        RunbookTrialCountersView: {
+            /**
+             * Cap Days
+             * @default 0
+             */
+            cap_days: number;
+            /** Excluded */
+            excluded?: {
+                [key: string]: number;
+            };
+            /**
+             * Identical
+             * @default 0
+             */
+            identical: number;
+            /** Lookup Steps */
+            lookup_steps?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Models */
+            models?: {
+                [key: string]: components["schemas"]["RunbookTrialSpendCellView"];
+            };
+            /**
+             * Population
+             * @default 0
+             */
+            population: number;
+            /**
+             * Recorded
+             * @default 0
+             */
+            recorded: number;
+            /** Roles */
+            roles?: {
+                [key: string]: components["schemas"]["RunbookTrialSpendCellView"];
+            };
+            /**
+             * Sampled
+             * @default 0
+             */
+            sampled: number;
+            /** Skipped */
+            skipped?: {
+                [key: string]: number;
+            };
+            /**
+             * Spend Usd
+             * @default 0
+             */
+            spend_usd: number | null;
+        };
+        /**
+         * RunbookTrialDayPoint
+         * @description One operator day of a trial: the ring counts (``None`` once the day left the
+         *     120-day ring), the record counts, and the stored reading snapshot of that day. No
+         *     spend (it would count hidden cases' answers).
+         */
+        RunbookTrialDayPoint: {
+            /** B */
+            b?: number | null;
+            /**
+             * Blinded
+             * @default 0
+             */
+            blinded: number;
+            /** C */
+            c?: number | null;
+            /** Cap Reached */
+            cap_reached?: boolean | null;
+            /** Day */
+            day: string;
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Excluded
+             * @default 0
+             */
+            excluded: number;
+            /** Identical */
+            identical?: number | null;
+            /**
+             * In Ring
+             * @default false
+             */
+            in_ring: boolean;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /** Population */
+            population?: number | null;
+            /** Reading */
+            reading?: ("trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference") | null;
+            /** Reading Paired */
+            reading_paired?: number | null;
+            /**
+             * Recorded
+             * @default 0
+             */
+            recorded: number;
+            /** Sampled */
+            sampled?: number | null;
+            /** Shadows */
+            shadows?: number | null;
+            /** Skipped */
+            skipped?: {
+                [key: string]: number;
+            } | null;
+        };
+        /**
+         * RunbookTrialDisagreements
+         * @description Between the arms: the same verdict on ``same_verdict`` of ``paired``; a different
+         *     action on ``discordant``; of those, people classified ``classified`` (the trial made
+         *     the right call ``trial_right`` times, the normal investigation ``normal_right``
+         *     times), ``waiting`` can still get a label and ``unlabelled`` cannot (the case is
+         *     closed with no classification and no review pending). ``trial_only_missed`` lists
+         *     the cases the trial would close, the normal investigation did not, and people
+         *     confirmed as a threat. ``work_off_people``: cases the trial would close that the
+         *     normal investigation sent to a person, with how people classified them.
+         */
+        RunbookTrialDisagreements: {
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Reviews Requested
+             * @default 0
+             */
+            reviews_requested: number;
+            /**
+             * Same Verdict
+             * @default 0
+             */
+            same_verdict: number;
+            /** Trial Only Missed */
+            trial_only_missed?: components["schemas"]["RunbookTrialCaseRef"][];
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+            /**
+             * Unlabelled
+             * @default 0
+             */
+            unlabelled: number;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+            /**
+             * Work Off People
+             * @default 0
+             */
+            work_off_people: number;
+            /**
+             * Work Off People False Positive
+             * @default 0
+             */
+            work_off_people_false_positive: number;
+            /**
+             * Work Off People Threat
+             * @default 0
+             */
+            work_off_people_threat: number;
+        };
+        /**
+         * RunbookTrialDistribution
+         * @description One metric's distribution per arm over the paired cases that can be shown.
+         */
+        RunbookTrialDistribution: {
+            /** Bins */
+            bins?: components["schemas"]["RunbookTrialBin"][];
+            /**
+             * Metric
+             * @enum {string}
+             */
+            metric: "seconds" | "cost_usd" | "confidence" | "risk_score" | "calls" | "tokens" | "tool_steps" | "resolve_seconds";
+            /**
+             * Missing Normal
+             * @default 0
+             */
+            missing_normal: number;
+            /**
+             * Missing Trial
+             * @default 0
+             */
+            missing_trial: number;
+            /**
+             * N Normal
+             * @default 0
+             */
+            n_normal: number;
+            /**
+             * N Trial
+             * @default 0
+             */
+            n_trial: number;
+            /** P50 Normal */
+            p50_normal?: number | null;
+            /** P50 Trial */
+            p50_trial?: number | null;
+            /** P90 Normal */
+            p90_normal?: number | null;
+            /** P90 Trial */
+            p90_trial?: number | null;
+        };
+        /**
+         * RunbookTrialEligibility
+         * @description Whether a version can start a trial (Round 17). ``reason`` is a stable code and
+         *     ``message`` the plain sentence the Console shows before the click; a refused start
+         *     answers ``422 runbook_trial_ineligible`` with the same two.
+         */
+        RunbookTrialEligibility: {
+            /**
+             * Eligible
+             * @default false
+             */
+            eligible: boolean;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            /** Reason */
+            reason?: ("runbooks_off" | "guidance_off" | "trials_off" | "builtin" | "not_in_review" | "fallback" | "no_criteria" | "after_verdict" | "never_matches_before_verdict" | "invalid" | "over_guidance_limit" | "same_as_live" | "has_working_version" | "trial_running" | "not_published") | null;
+        };
+        /**
+         * RunbookTrialFunnelStep
+         * @description One step of the sample funnel (``of`` the step it is a part of).
+         */
+        RunbookTrialFunnelStep: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Key */
+            key: string;
+            /** Of */
+            of?: number | null;
+            /** Reasons */
+            reasons?: {
+                [key: string]: number;
+            };
+        };
+        /**
+         * RunbookTrialIncumbentRow
+         * @description The comparison broken down by the guidance the normal investigation had.
+         */
+        RunbookTrialIncumbentRow: {
+            /**
+             * Blinded
+             * @default 0
+             */
+            blinded: number;
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "none" | "earlier_version" | "other_runbook";
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+            /** Version */
+            version?: number | null;
+            /**
+             * Waiting
+             * @default 0
+             */
+            waiting: number;
+        };
+        /**
+         * RunbookTrialLimits
+         * @description The limits a trial runs inside: all trials' spend today (UTC), the caps and the
+         *     skips they caused.
+         */
+        RunbookTrialLimits: {
+            /**
+             * Budget Headroom
+             * @default 0.8
+             */
+            budget_headroom: number;
+            /**
+             * Cap Days
+             * @default 0
+             */
+            cap_days: number;
+            /** Daily Spend Usd */
+            daily_spend_usd?: number | null;
+            /**
+             * Max Cases Per Day
+             * @default 20
+             */
+            max_cases_per_day: number;
+            /**
+             * Max Shadow Runs Per Day
+             * @default 100
+             */
+            max_shadow_runs_per_day: number;
+            /** Skips */
+            skips?: {
+                [key: string]: number;
+            };
+            /** Trials Spent Today Usd */
+            trials_spent_today_usd?: number | null;
+        };
+        /**
+         * RunbookTrialListItem
+         * @description One trial of ``GET /api/runbook-trials``: a running trial or one ended in the
+         *     last 90 days, with its stored reading (never recomputed there).
+         */
+        RunbookTrialListItem: {
+            /**
+             * Days Running
+             * @default 0
+             */
+            days_running: number;
+            /** End Reason */
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Ended By */
+            ended_by?: string | null;
+            /** Live Version */
+            live_version?: number | null;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Origin
+             * @default operator
+             * @enum {string}
+             */
+            origin: "builtin" | "operator" | "imported";
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Phase
+             * @default collecting
+             * @enum {string}
+             */
+            phase: "collecting" | "complete" | "ended";
+            /** Reading */
+            reading?: ("trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference") | null;
+            /** Reading At */
+            reading_at?: string | null;
+            /** Returned From Version */
+            returned_from_version?: number | null;
+            /** Runbook Id */
+            runbook_id: string;
+            /** Spend Usd */
+            spend_usd?: number | null;
+            /**
+             * Started At
+             * @default
+             */
+            started_at: string;
+            /**
+             * Started By
+             * @default
+             */
+            started_by: string;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            /** Trial Id */
+            trial_id: string;
+            /**
+             * Trial Origin
+             * @default start
+             * @enum {string}
+             */
+            trial_origin: "start" | "returned";
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialLookupCounts
+         * @description The read-only Lookup dry run of a record: counts by status, never results (#7,
+         *     #9).
+         */
+        RunbookTrialLookupCounts: {
+            /**
+             * Empty
+             * @default 0
+             */
+            empty: number;
+            /**
+             * Error
+             * @default 0
+             */
+            error: number;
+            /**
+             * Not Applicable
+             * @default 0
+             */
+            not_applicable: number;
+            /**
+             * Ok
+             * @default 0
+             */
+            ok: number;
+            /**
+             * Partial
+             * @default 0
+             */
+            partial: number;
+        };
+        /**
+         * RunbookTrialLookupStepRow
+         * @description The Lookup dry run counts of one step.
+         */
+        RunbookTrialLookupStepRow: {
+            /**
+             * Empty
+             * @default 0
+             */
+            empty: number;
+            /**
+             * Error
+             * @default 0
+             */
+            error: number;
+            /**
+             * Not Applicable
+             * @default 0
+             */
+            not_applicable: number;
+            /**
+             * Ok
+             * @default 0
+             */
+            ok: number;
+            /**
+             * Partial
+             * @default 0
+             */
+            partial: number;
+            /** Step Id */
+            step_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
+        /**
+         * RunbookTrialLookupTotals
+         * @description The Lookup dry run over the trial: records with a dry run and counts by status.
+         */
+        RunbookTrialLookupTotals: {
+            /**
+             * Empty
+             * @default 0
+             */
+            empty: number;
+            /**
+             * Error
+             * @default 0
+             */
+            error: number;
+            /**
+             * Not Applicable
+             * @default 0
+             */
+            not_applicable: number;
+            /**
+             * Ok
+             * @default 0
+             */
+            ok: number;
+            /**
+             * Partial
+             * @default 0
+             */
+            partial: number;
+            /**
+             * Records
+             * @default 0
+             */
+            records: number;
+        };
+        /**
+         * RunbookTrialMatrixCell
+         * @description One cell of an agreement matrix (the normal arm's value by the trial's).
+         */
+        RunbookTrialMatrixCell: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Normal */
+            normal: string;
+            /** Trial */
+            trial: string;
+        };
+        /**
+         * RunbookTrialMetaView
+         * @description A trial as the trial view shows it (no record, no case).
+         */
+        RunbookTrialMetaView: {
+            /**
+             * Content Hash
+             * @default
+             */
+            content_hash: string;
+            counters?: components["schemas"]["RunbookTrialCountersView"];
+            /** End Note */
+            end_note?: string | null;
+            /** End Reason */
+            end_reason?: ("published" | "stopped" | "sent_back" | "retired" | "version_changed" | "mode_changed") | null;
+            /** Ended At */
+            ended_at?: string | null;
+            /** Ended By */
+            ended_by?: string | null;
+            /** Meanwhile */
+            meanwhile?: ("previous" | "none") | null;
+            /**
+             * Origin
+             * @default start
+             * @enum {string}
+             */
+            origin: "start" | "returned";
+            /**
+             * Phase
+             * @default collecting
+             * @enum {string}
+             */
+            phase: "collecting" | "complete" | "ended";
+            /** Published From Trial */
+            published_from_trial?: string | null;
+            /** Reading At */
+            reading_at?: string | null;
+            /** Restored Version */
+            restored_version?: number | null;
+            /** Returned From Version */
+            returned_from_version?: number | null;
+            settings?: components["schemas"]["RunbookTrialSettings"];
+            /**
+             * Started At
+             * @default
+             */
+            started_at: string;
+            /**
+             * Started By
+             * @default
+             */
+            started_by: string;
+            /**
+             * Subject
+             * @default runbook
+             * @enum {string}
+             */
+            subject: "runbook" | "investigator_mode";
+            /** Trial Id */
+            trial_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialOutcomeArm
+         * @description One arm's outcomes over the classified paired cases: false positives and
+         *     threats people confirmed, by whether the arm would close the case.
+         */
+        RunbookTrialOutcomeArm: {
+            agreed?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Arm
+             * @enum {string}
+             */
+            arm: "normal" | "trial";
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * Closed False Positive
+             * @default 0
+             */
+            closed_false_positive: number;
+            /**
+             * Closed Threat
+             * @default 0
+             */
+            closed_threat: number;
+            extra_work_rate?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * False Positive
+             * @default 0
+             */
+            false_positive: number;
+            missed_threat_rate?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Not Closed False Positive
+             * @default 0
+             */
+            not_closed_false_positive: number;
+            /**
+             * Not Closed Threat
+             * @default 0
+             */
+            not_closed_threat: number;
+            right_calls?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Threat
+             * @default 0
+             */
+            threat: number;
+        };
+        /**
+         * RunbookTrialPairedDifference
+         * @description The classified disagreements: ``b`` normal right, ``c`` trial right.
+         */
+        RunbookTrialPairedDifference: {
+            /**
+             * B
+             * @default 0
+             */
+            b: number;
+            /**
+             * C
+             * @default 0
+             */
+            c: number;
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * Difference
+             * @default 0
+             */
+            difference: number;
+        };
+        /**
+         * RunbookTrialPeople
+         * @description The People column: the paired cases the normal investigation left for a person
+         *     or escalated, how people classified them, their median time to resolve, and how
+         *     often each AI path's verdict matched people's call. A comparison, not a cause:
+         *     people saw the normal investigation's result, never the trial's.
+         */
+        RunbookTrialPeople: {
+            /**
+             * Cases
+             * @default 0
+             */
+            cases: number;
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * False Positive
+             * @default 0
+             */
+            false_positive: number;
+            /** Median Resolve Seconds */
+            median_resolve_seconds?: number | null;
+            normal_matched?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Note
+             * @default comparison, not cause
+             * @constant
+             */
+            note: "comparison, not cause";
+            /**
+             * Resolved
+             * @default 0
+             */
+            resolved: number;
+            /**
+             * Threat
+             * @default 0
+             */
+            threat: number;
+            trial_matched?: components["schemas"]["RunbookTrialShare"];
+        };
+        /**
+         * RunbookTrialPreview
+         * @description ``GET /api/runbooks/{id}/trial/preview`` (Round 17, critique 22): what a trial of
+         *     ``version`` would sample, for the Start trial dialog. ``matched`` of ``considered``
+         *     recent cases (the last ``days`` days) would have been in its population on the
+         *     facts as they stood before the verdict, about ``per_day`` a day; ``at_least`` is
+         *     true when the read was capped, so the counts are lower bounds. ``eligibility`` says
+         *     whether the version can start, and the settings and caps are what a start would
+         *     snapshot (``spend`` fields only with ``cost:view``).
+         */
+        RunbookTrialPreview: {
+            /**
+             * Active Trials
+             * @default 0
+             */
+            active_trials: number;
+            /**
+             * At Least
+             * @default false
+             */
+            at_least: boolean;
+            /**
+             * Budget Headroom
+             * @default 0.8
+             */
+            budget_headroom: number;
+            /**
+             * Considered
+             * @default 0
+             */
+            considered: number;
+            /** Daily Spend Usd */
+            daily_spend_usd?: number | null;
+            /**
+             * Days
+             * @default 30
+             */
+            days: number;
+            eligibility?: components["schemas"]["RunbookTrialEligibility"];
+            /** Estimated Cost Usd */
+            estimated_cost_usd?: number | null;
+            /** Estimated Days */
+            estimated_days?: number | null;
+            /** Estimated Paired Per Day */
+            estimated_paired_per_day?: number | null;
+            /**
+             * Headroom Daily
+             * @default false
+             */
+            headroom_daily: boolean;
+            /**
+             * Headroom Monthly
+             * @default false
+             */
+            headroom_monthly: boolean;
+            /** Live Version */
+            live_version?: number | null;
+            /**
+             * Matched
+             * @default 0
+             */
+            matched: number;
+            /**
+             * Max Active Trials
+             * @default 5
+             */
+            max_active_trials: number;
+            /**
+             * Max Shadow Runs Per Day
+             * @default 100
+             */
+            max_shadow_runs_per_day: number;
+            /** Meanwhile Options */
+            meanwhile_options?: components["schemas"]["RunbookReturnMeanwhileOption"][];
+            /** Median Case Cost Usd */
+            median_case_cost_usd?: number | null;
+            /** Open Runs On Live */
+            open_runs_on_live?: number | null;
+            /**
+             * Per Day
+             * @default 0
+             */
+            per_day: number;
+            /**
+             * Scoped
+             * @default false
+             */
+            scoped: boolean;
+            settings?: components["schemas"]["RunbookTrialSettings"];
+            /**
+             * Trials Enabled
+             * @default true
+             */
+            trials_enabled: boolean;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialProgress
+         * @description The progress toward a trial's target and the projection (pure
+         *     ``runbook_trial_stats.progress_of``).
+         */
+        RunbookTrialProgress: {
+            /**
+             * Alpha
+             * @default 0.01
+             */
+            alpha: number;
+            /**
+             * Classified
+             * @default 0
+             */
+            classified: number;
+            /**
+             * Classified Needed
+             * @default 0
+             */
+            classified_needed: number;
+            /**
+             * Days Running
+             * @default 0
+             */
+            days_running: number;
+            disagreement_rate?: components["schemas"]["RunbookTrialShare"];
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Interim
+             * @default true
+             */
+            interim: boolean;
+            /**
+             * Max Days
+             * @default 90
+             */
+            max_days: number;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Min Days Day
+             * @default
+             */
+            min_days_day: string;
+            /** Needed B For Behind */
+            needed_b_for_behind?: number | null;
+            /** Needed C For Ahead */
+            needed_c_for_ahead?: number | null;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Paired Last 7 Days
+             * @default 0
+             */
+            paired_last_7_days: number;
+            /** Per Day */
+            per_day?: number | null;
+            /** Projected Paired At End */
+            projected_paired_at_end?: number | null;
+            /** Projected Target Day */
+            projected_target_day?: string | null;
+            /**
+             * Projection
+             * @default no_recent_pairs
+             * @enum {string}
+             */
+            projection: "ended" | "sampling_stopped" | "reached" | "no_recent_pairs" | "after_max_days" | "on_track";
+            /**
+             * Remaining Pairs
+             * @default 0
+             */
+            remaining_pairs: number;
+            /**
+             * Sampling Ends Day
+             * @default
+             */
+            sampling_ends_day: string;
+            /** Sampling Stopped Reason */
+            sampling_stopped_reason?: ("record_bound" | "max_days") | null;
+            /**
+             * Smallest One Sided
+             * @default 0
+             */
+            smallest_one_sided: number;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+            /**
+             * Window Days
+             * @default 1
+             */
+            window_days: number;
+        };
+        /**
+         * RunbookTrialReadingReason
+         * @description One reason behind the reading, as a stable code with the numbers it compares
+         *     (``have`` against ``need``), so the Console words the sentence.
+         */
+        RunbookTrialReadingReason: {
+            /** Code */
+            code: string;
+            /** Have */
+            have?: number | null;
+            /** Need */
+            need?: number | null;
+        };
+        /**
+         * RunbookTrialReadingView
+         * @description The verdict line: the reading, its reasons, the progress toward the target and
+         *     the days running against the minimum.
+         */
+        RunbookTrialReadingView: {
+            /**
+             * Alpha
+             * @default 0.01
+             */
+            alpha: number;
+            /**
+             * Days Running
+             * @default 0
+             */
+            days_running: number;
+            /**
+             * Interim
+             * @default true
+             */
+            interim: boolean;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /**
+             * Reading
+             * @default not_enough_evidence
+             * @enum {string}
+             */
+            reading: "trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference";
+            /** Reasons */
+            reasons?: components["schemas"]["RunbookTrialReadingReason"][];
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * RunbookTrialRecordArmView
+         * @description One arm of a record as the records table shows it. ``hidden`` is
+         *     ``until_closed`` while a label can still arrive and none has (the case is open, or
+         *     closed with a review pending), for every viewer: the verdict, the action, the status
+         *     and the cost are then withheld (blinding).
+         */
+        RunbookTrialRecordArmView: {
+            /** Action */
+            action?: ("close" | "escalate" | "person") | null;
+            /** Calls */
+            calls?: number | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Hidden */
+            hidden?: "until_closed" | null;
+            /** Risk Score */
+            risk_score?: number | null;
+            /** Seconds */
+            seconds?: number | null;
+            /** Status */
+            status?: string | null;
+            /** Tokens */
+            tokens?: number | null;
+            /** Tool Steps */
+            tool_steps?: number | null;
+            /** Tools */
+            tools?: {
+                [key: string]: number;
+            } | null;
+            /** Verdict */
+            verdict?: string | null;
+        };
+        /**
+         * RunbookTrialRecordView
+         * @description One record, blinded (``engine.runbook_trial_stats.blind``).
+         */
+        RunbookTrialRecordView: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Case Number
+             * @default
+             */
+            case_number: string;
+            /**
+             * Day
+             * @default
+             */
+            day: string;
+            /** Entity Kind */
+            entity_kind?: string | null;
+            /**
+             * Excluded
+             * @default false
+             */
+            excluded: boolean;
+            /** Exclusion Reason */
+            exclusion_reason?: ("policy_drift" | "trial_lost_match" | "lost_on_restart" | "failed" | "timeout" | "budget" | "kill_switch" | "spend_cap" | "headroom" | "reset" | "trial_ended" | "demo_paused" | "guidance_unavailable") | null;
+            /**
+             * Incumbent Kind
+             * @default none
+             * @enum {string}
+             */
+            incumbent_kind: "none" | "earlier_version" | "other_runbook";
+            lookups?: components["schemas"]["RunbookTrialLookupCounts"] | null;
+            normal?: components["schemas"]["RunbookTrialRecordArmView"];
+            /** People */
+            people?: ("false_positive" | "true_positive") | null;
+            /** Record Id */
+            record_id: string;
+            /**
+             * Review Requested
+             * @default false
+             */
+            review_requested: boolean | null;
+            /**
+             * Rule
+             * @default
+             */
+            rule: string;
+            /**
+             * Sampled At
+             * @default
+             */
+            sampled_at: string;
+            /** Severity */
+            severity?: string | null;
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Label */
+            source_label?: string | null;
+            /** Tier */
+            tier?: number | null;
+            with_trial?: components["schemas"]["RunbookTrialRecordArmView"];
+        };
+        /**
+         * RunbookTrialRecordsPage
+         * @description ``GET /api/runbooks/{id}/trial/records``: 50 blinded records a page, newest
+         *     first, with a signed cursor.
+         */
+        RunbookTrialRecordsPage: {
+            /**
+             * Filtered Total
+             * @default 0
+             */
+            filtered_total: number;
+            /**
+             * Hidden By Blinding
+             * @default 0
+             */
+            hidden_by_blinding: number;
+            /** Next Cursor */
+            next_cursor?: string | null;
+            /** Records */
+            records?: components["schemas"]["RunbookTrialRecordView"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /**
+         * RunbookTrialReviews
+         * @description The blind reviews a trial asked for and how they stand.
+         */
+        RunbookTrialReviews: {
+            /** Classifications */
+            classifications?: {
+                [key: string]: number;
+            };
+            /**
+             * Completed
+             * @default 0
+             */
+            completed: number;
+            /**
+             * Expired
+             * @default 0
+             */
+            expired: number;
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+            /**
+             * Requested
+             * @default 0
+             */
+            requested: number;
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+        };
+        /**
+         * RunbookTrialRuleRow
+         * @description One rule identity (untrusted text) among the top 10 by paired cases.
+         */
+        RunbookTrialRuleRow: {
+            /**
+             * Blinded
+             * @default 0
+             */
+            blinded: number;
+            /**
+             * Discordant
+             * @default 0
+             */
+            discordant: number;
+            /**
+             * Normal Right
+             * @default 0
+             */
+            normal_right: number;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            /** Rule */
+            rule: string;
+            /**
+             * Trial Right
+             * @default 0
+             */
+            trial_right: number;
+        };
+        /**
+         * RunbookTrialSeparate
+         * @description What is shown apart from the test: pairs the runbook could not change (the
+         *     router's benign shortcut), pairs whose separate investigation never consulted the
+         *     runbook, records still running, and records left out by reason.
+         */
+        RunbookTrialSeparate: {
+            /** Excluded */
+            excluded?: {
+                [key: string]: number;
+            };
+            /**
+             * Identical By Construction
+             * @default 0
+             */
+            identical_by_construction: number;
+            /**
+             * Not Consulted
+             * @default 0
+             */
+            not_consulted: number;
+            /**
+             * Pending
+             * @default 0
+             */
+            pending: number;
+        };
+        /**
+         * RunbookTrialSettings
+         * @description The settings snapshotted on a trial when it starts (a later settings change
+         *     applies to new trials, except ``runbooks.trial.enabled``, which pauses every one).
+         *     ``sample_rate`` ``None`` is automatic (aimed at ``max_cases_per_day``).
+         */
+        RunbookTrialSettings: {
+            /**
+             * Disagreement Review
+             * @default true
+             */
+            disagreement_review: boolean;
+            /**
+             * Lookup Dry Run
+             * @default true
+             */
+            lookup_dry_run: boolean;
+            /**
+             * Max Cases Per Day
+             * @default 20
+             */
+            max_cases_per_day: number;
+            /**
+             * Max Days
+             * @default 90
+             */
+            max_days: number;
+            /**
+             * Min Days
+             * @default 14
+             */
+            min_days: number;
+            /** Sample Rate */
+            sample_rate?: number | null;
+            /**
+             * Target Pairs
+             * @default 100
+             */
+            target_pairs: number;
+        };
+        /**
+         * RunbookTrialShare
+         * @description ``count`` of ``of``. ``rate`` and its Wilson 95% ``interval`` (``[low, high]``)
+         *     are given only from ``minimum`` cases: no rate without its n, and none below 30.
+         */
+        RunbookTrialShare: {
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Interval */
+            interval?: number[] | null;
+            /**
+             * Minimum
+             * @default 30
+             */
+            minimum: number;
+            /**
+             * Of
+             * @default 0
+             */
+            of: number;
+            /** Rate */
+            rate?: number | null;
+        };
+        /**
+         * RunbookTrialSpend
+         * @description A trial's spend in all, per paired case, projected to the target, and by model
+         *     and role (costs ``None`` without ``cost:view``).
+         */
+        RunbookTrialSpend: {
+            /** By Model */
+            by_model?: components["schemas"]["RunbookTrialSpendRow"][];
+            /** By Role */
+            by_role?: components["schemas"]["RunbookTrialSpendRow"][];
+            /** Per Paired Usd */
+            per_paired_usd?: number | null;
+            /** Projected To Target Usd */
+            projected_to_target_usd?: number | null;
+            /** Spend Usd */
+            spend_usd?: number | null;
+        };
+        /**
+         * RunbookTrialSpendCellView
+         * @description Round 19: :class:`RunbookTrialSpendCell` as a viewer sees it (the cost ``None``
+         *     without ``cost:view``).
+         */
+        RunbookTrialSpendCellView: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /**
+             * Tokens
+             * @default 0
+             */
+            tokens: number;
+        };
+        /**
+         * RunbookTrialSpendRow
+         * @description One model or role of a trial's spend (cost ``None`` without ``cost:view``).
+         */
+        RunbookTrialSpendRow: {
+            /**
+             * Calls
+             * @default 0
+             */
+            calls: number;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Tokens
+             * @default 0
+             */
+            tokens: number;
+        };
+        /**
+         * RunbookTrialStartBody
+         * @description ``POST /api/runbooks/{id}/trial`` (Round 17): start a trial of the version in
+         *     review (or of a draft, which the start submits first), bound to the reviewed text
+         *     like a publish. ``target_pairs`` and ``min_days`` default to the settings.
+         */
+        RunbookTrialStartBody: {
+            /** Content Hash */
+            content_hash: string;
+            /** Expected Revision */
+            expected_revision: number;
+            /** Min Days */
+            min_days?: number | null;
+            /** Target Pairs */
+            target_pairs?: number | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialStepUse
+         * @description One Lookup step of the trial version: the investigator tool kind it names and
+         *     the share of cases the trial used that kind on (``None``: no tool maps).
+         */
+        RunbookTrialStepUse: {
+            /** Investigator Tool */
+            investigator_tool?: string | null;
+            /**
+             * Lookup Tool
+             * @default
+             */
+            lookup_tool: string;
+            /** Step Id */
+            step_id: string;
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+            used?: components["schemas"]["RunbookTrialShare"] | null;
+        };
+        /**
+         * RunbookTrialStopBody
+         * @description ``POST /api/runbooks/{id}/trial/stop`` (Round 17): end the trial with a reason;
+         *     the version returns to In review.
+         */
+        RunbookTrialStopBody: {
+            /** Expected Revision */
+            expected_revision?: number | null;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * RunbookTrialSummary
+         * @description The trial chip of a library row and the editor header (Round 17). A viewer
+         *     without ``cases:read`` gets ``version`` and ``phase`` only (the other fields at their
+         *     defaults); a viewer without ``runbooks:manage`` or ``runbooks:publish`` sees the
+         *     chip only on a runbook that has a live or retired version.
+         */
+        RunbookTrialSummary: {
+            /** Min Days */
+            min_days?: number | null;
+            /**
+             * Origin
+             * @default start
+             * @enum {string}
+             */
+            origin: "start" | "returned";
+            /** Paired */
+            paired?: number | null;
+            /**
+             * Phase
+             * @default collecting
+             * @enum {string}
+             */
+            phase: "collecting" | "complete" | "ended";
+            /** Reading */
+            reading?: ("trial_behind" | "not_enough_evidence" | "trial_ahead" | "no_clear_difference") | null;
+            /** Reading At */
+            reading_at?: string | null;
+            /** Started At */
+            started_at?: string | null;
+            /** Started By */
+            started_by?: string | null;
+            /**
+             * Subject
+             * @default runbook
+             * @enum {string}
+             */
+            subject: "runbook" | "investigator_mode";
+            /** Target Pairs */
+            target_pairs?: number | null;
+            /**
+             * Trial Id
+             * @default
+             */
+            trial_id: string;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookTrialTelemetry
+         * @description ``GET /api/runbooks/{id}/trial/telemetry`` (Round 19): every figure of one
+         *     trial beyond the reading, each pure over the trial, its records, people's labels
+         *     and its day documents (``engine/runbook_trial_stats.telemetry``). Hidden cases'
+         *     answers count only in the whole-trial totals; every cost is ``None`` without
+         *     ``cost:view`` (``cost_withheld``).
+         */
+        RunbookTrialTelemetry: {
+            /** Action Matrix */
+            action_matrix?: components["schemas"]["RunbookTrialMatrixCell"][];
+            /**
+             * Blinded
+             * @default 0
+             */
+            blinded: number;
+            /** Breakdowns */
+            breakdowns?: {
+                [key: string]: components["schemas"]["RunbookTrialBreakdownRow"][];
+            };
+            /** Calibration */
+            calibration?: components["schemas"]["RunbookTrialCalibrationBin"][];
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Day Zone
+             * @default UTC
+             */
+            day_zone: string;
+            /** Days */
+            days?: components["schemas"]["RunbookTrialDayPoint"][];
+            /**
+             * Days Truncated
+             * @default false
+             */
+            days_truncated: boolean;
+            /** Distributions */
+            distributions?: components["schemas"]["RunbookTrialDistribution"][];
+            /** Funnel */
+            funnel?: components["schemas"]["RunbookTrialFunnelStep"][];
+            /**
+             * Generated At
+             * @default
+             */
+            generated_at: string;
+            limits?: components["schemas"]["RunbookTrialLimits"];
+            /** Lookups */
+            lookups?: components["schemas"]["RunbookTrialLookupStepRow"][];
+            /**
+             * Matrix Hidden
+             * @default 0
+             */
+            matrix_hidden: number;
+            /**
+             * Matrix N
+             * @default 0
+             */
+            matrix_n: number;
+            normal_outcomes?: components["schemas"]["RunbookTrialOutcomeArm"] | null;
+            /**
+             * Paired
+             * @default 0
+             */
+            paired: number;
+            paired_difference?: components["schemas"]["RunbookTrialPairedDifference"];
+            people_resolve?: components["schemas"]["RunbookTrialDistribution"] | null;
+            reviews?: components["schemas"]["RunbookTrialReviews"];
+            /**
+             * Risk Differs
+             * @default 0
+             */
+            risk_differs: number;
+            /**
+             * Rules Total
+             * @default 0
+             */
+            rules_total: number;
+            /**
+             * Rules Truncated
+             * @default false
+             */
+            rules_truncated: boolean;
+            /** Runbook Id */
+            runbook_id: string;
+            spend?: components["schemas"]["RunbookTrialSpend"];
+            /** Step Use */
+            step_use?: components["schemas"]["RunbookTrialStepUse"][];
+            test?: components["schemas"]["RunbookTrialTest"] | null;
+            /** Tools */
+            tools?: components["schemas"]["RunbookTrialToolRow"][];
+            /**
+             * Trial Id
+             * @default
+             */
+            trial_id: string;
+            trial_outcomes?: components["schemas"]["RunbookTrialOutcomeArm"] | null;
+            /** Verdict Decision */
+            verdict_decision?: {
+                [key: string]: number;
+            };
+            /**
+             * Verdict Decision Hidden
+             * @default 0
+             */
+            verdict_decision_hidden: number;
+            /** Verdict Matrix */
+            verdict_matrix?: components["schemas"]["RunbookTrialMatrixCell"][];
+            /** Version */
+            version?: number | null;
+        };
+        /**
+         * RunbookTrialTest
+         * @description The paired test on the classified decision-discordant pairs: exact two-sided
+         *     McNemar on ``(b, c)`` (``b`` normal right, ``c`` trial right), the
+         *     continuity-corrected chi-square beside it, and the threshold in force (the stricter
+         *     interim one before ``target_pairs``).
+         */
+        RunbookTrialTest: {
+            /**
+             * Alpha
+             * @default 0.01
+             */
+            alpha: number;
+            /**
+             * B
+             * @default 0
+             */
+            b: number;
+            /**
+             * C
+             * @default 0
+             */
+            c: number;
+            /** Chi2 Corrected */
+            chi2_corrected?: number | null;
+            /**
+             * Interim
+             * @default true
+             */
+            interim: boolean;
+            /** P Exact */
+            p_exact?: number | null;
+            /**
+             * Significant
+             * @default false
+             */
+            significant: boolean;
+        };
+        /**
+         * RunbookTrialToolRow
+         * @description One tool kind: the share of cases each arm used it on, and its calls.
+         */
+        RunbookTrialToolRow: {
+            /** Normal Calls */
+            normal_calls?: number | null;
+            normal_cases?: components["schemas"]["RunbookTrialShare"] | null;
+            /** Tool */
+            tool: string;
+            /**
+             * Trial Calls
+             * @default 0
+             */
+            trial_calls: number;
+            trial_cases?: components["schemas"]["RunbookTrialShare"];
+        };
+        /**
+         * RunbookTrialView
+         * @description ``GET /api/runbooks/{id}/trial``: the current or last trial with its reading,
+         *     both arms, the disagreements and the test, the People column, the incumbent and
+         *     per-rule breakdowns, the Lookup dry run, what is shown apart, and the last five
+         *     trials. ``cost_withheld`` is true (and every cost ``None``) without ``cost:view``.
+         */
+        RunbookTrialView: {
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            disagreements?: components["schemas"]["RunbookTrialDisagreements"] | null;
+            /**
+             * Generated At
+             * @default
+             */
+            generated_at: string;
+            /** Incumbents */
+            incumbents?: components["schemas"]["RunbookTrialIncumbentRow"][];
+            lookups?: components["schemas"]["RunbookTrialLookupTotals"] | null;
+            normal?: components["schemas"]["RunbookTrialArm"] | null;
+            people?: components["schemas"]["RunbookTrialPeople"] | null;
+            /** Per Rule */
+            per_rule?: components["schemas"]["RunbookTrialRuleRow"][];
+            /** Previous */
+            previous?: components["schemas"]["RunbookTrialSummary"][];
+            progress?: components["schemas"]["RunbookTrialProgress"] | null;
+            reading?: components["schemas"]["RunbookTrialReadingView"] | null;
+            /** Runbook Id */
+            runbook_id: string;
+            separate?: components["schemas"]["RunbookTrialSeparate"] | null;
+            /** Spend Usd */
+            spend_usd?: number | null;
+            test?: components["schemas"]["RunbookTrialTest"] | null;
+            trial?: components["schemas"]["RunbookTrialMetaView"] | null;
+            with_trial?: components["schemas"]["RunbookTrialArm"] | null;
+        };
+        /**
+         * RunbookTrialsOverview
+         * @description ``GET /api/runbook-trials`` (Round 19): every running trial and the trials
+         *     ended in the last 90 days (at most 25), running first, newest first.
+         */
+        RunbookTrialsOverview: {
+            /**
+             * Cost Withheld
+             * @default false
+             */
+            cost_withheld: boolean;
+            /**
+             * Generated At
+             * @default
+             */
+            generated_at: string;
+            /**
+             * Max Active Trials
+             * @default 5
+             */
+            max_active_trials: number;
+            /**
+             * Running
+             * @default 0
+             */
+            running: number;
+            /** Trials */
+            trials?: components["schemas"]["RunbookTrialListItem"][];
         };
         /**
          * RunbookValidation
@@ -14704,7 +21323,8 @@ export interface components {
          * RunbookVersionDoc
          * @description One immutable version (SPEC §4.10.5, §4.10.15a). ``content_hash`` is the
          *     SHA-256 of the canonical definition; ``source`` its Markdown; ``prompt_chars`` the
-         *     investigator rendering's length (the budget is 3,000, E10).
+         *     investigator rendering's length (measured against the investigator guidance limit
+         *     in force, ``runbooks.investigator_guidance_max_chars``, Round 17).
          */
         RunbookVersionDoc: {
             /**
@@ -14717,6 +21337,8 @@ export interface components {
              * @default
              */
             content_hash: string;
+            /** Copied From */
+            copied_from?: number | null;
             /**
              * Created At
              * @default
@@ -14734,6 +21356,10 @@ export interface components {
             published_at?: string | null;
             /** Published By */
             published_by?: string | null;
+            /** Reinstated At */
+            reinstated_at?: string | null;
+            /** Reinstated By */
+            reinstated_by?: string | null;
             /** Retired At */
             retired_at?: string | null;
             /** Retired By */
@@ -14758,6 +21384,12 @@ export interface components {
             superseded_at?: string | null;
             /** Version */
             version: number;
+            /** Withdrawn At */
+            withdrawn_at?: string | null;
+            /** Withdrawn By */
+            withdrawn_by?: string | null;
+            /** Withdrawn Reason */
+            withdrawn_reason?: string | null;
         };
         /**
          * RunbookVersionListItem
@@ -14767,10 +21399,16 @@ export interface components {
          *     superseded one too, without reading each version.
          */
         RunbookVersionListItem: {
+            /** Copied From */
+            copied_from?: number | null;
             /** Published At */
             published_at?: string | null;
             /** Published By */
             published_by?: string | null;
+            /** Reinstated At */
+            reinstated_at?: string | null;
+            /** Reinstated By */
+            reinstated_by?: string | null;
             /** Review Notes */
             review_notes?: components["schemas"]["RunbookReviewNote"][];
             /**
@@ -14780,6 +21418,38 @@ export interface components {
             state: "draft" | "in_review" | "published" | "superseded" | "retired";
             /** Version */
             version: number;
+            /** Withdrawn At */
+            withdrawn_at?: string | null;
+            /** Withdrawn By */
+            withdrawn_by?: string | null;
+            /** Withdrawn Reason */
+            withdrawn_reason?: string | null;
+        };
+        /**
+         * RuntimeHealth
+         * @description ``GET /api/health/runtime`` (``settings:read``).
+         */
+        RuntimeHealth: {
+            ai: components["schemas"]["AiBlock"];
+            application: components["schemas"]["ApplicationBlock"];
+            audit?: components["schemas"]["AuditBlock"] | null;
+            background: components["schemas"]["BackgroundBlock"];
+            caches: components["schemas"]["CachesBlock"];
+            /** Demo Active */
+            demo_active: boolean;
+            history?: components["schemas"]["HealthHistory"] | null;
+            realtime: components["schemas"]["RealtimeBlock"];
+            /** Restricted */
+            restricted?: ("source_rows" | "providers" | "budget" | "spend" | "investigations" | "workers" | "audit" | "runtime_versions")[];
+            /**
+             * Schema Version
+             * @default 1
+             * @constant
+             */
+            schema_version: 1;
+            sources: components["schemas"]["SourcesBlock"];
+            store: components["schemas"]["StoreBlock"];
+            summary: components["schemas"]["HealthSummary"];
         };
         /** SSOProviderSecretBody */
         SSOProviderSecretBody: {
@@ -14882,6 +21552,13 @@ export interface components {
             /** Sort */
             sort?: string | null;
         };
+        /** SchedulePut */
+        SchedulePut: {
+            /** Expected Plan Revision */
+            expected_plan_revision: number;
+            /** Plan */
+            plan?: Record<string, never>;
+        };
         /** SchedulerHealthPublic */
         SchedulerHealthPublic: {
             /** Scheduler Runtime Running */
@@ -14921,6 +21598,25 @@ export interface components {
             processed: number;
             /** Running */
             running: boolean;
+        };
+        /** SchemaMigrationReading */
+        SchemaMigrationReading: {
+            /**
+             * Failed
+             * @default false
+             */
+            failed: boolean;
+            /**
+             * Remediation
+             * @default
+             */
+            remediation: string;
+            /**
+             * State
+             * @default not_applicable
+             * @enum {string}
+             */
+            state: "ok" | "failed" | "not_applicable";
         };
         /**
          * SearchResponse
@@ -14978,12 +21674,118 @@ export interface components {
              */
             username: string;
         };
+        /** SourceRow */
+        SourceRow: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "pull" | "push" | "unknown";
+            /** Lag Seconds */
+            lag_seconds?: number | null;
+            /** Last Event At */
+            last_event_at?: string | null;
+            /** Last Poll At */
+            last_poll_at?: string | null;
+            /** Name */
+            name: string;
+            /** Poll Error Kind */
+            poll_error_kind?: string | null;
+            /** Reads By Class */
+            reads_by_class?: {
+                [key: string]: components["schemas"]["ReadClassCounts"];
+            } | null;
+            /** Reads Granted 1H */
+            reads_granted_1h?: number | null;
+            /** Reads Refused 1H */
+            reads_refused_1h?: number | null;
+            /** Reads Waited 1H */
+            reads_waited_1h?: number | null;
+            /** Reason */
+            reason?: string | null;
+            /** Receiver Restarts */
+            receiver_restarts?: number | null;
+            /** Source Id */
+            source_id: string;
+            /** Source Type */
+            source_type: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "collecting" | "waiting" | "failing" | "silent" | "off" | "paused" | "receiving" | "not_started" | "retrying" | "stopped";
+        };
         /**
          * SourceSurface
          * @description Where a case originated (Section 7.1).
          * @enum {string}
          */
         SourceSurface: "investigate" | "automated_scan" | "chat";
+        /** SourceTestOptions */
+        SourceTestOptions: {
+            /** Feed Id */
+            feed_id?: string | null;
+            /** Patterns */
+            patterns?: string[] | null;
+            /**
+             * Sample Size
+             * @default 5
+             * @enum {integer}
+             */
+            sample_size: 5 | 20 | 50;
+            /**
+             * Sample View
+             * @default read
+             * @enum {string}
+             */
+            sample_view: "read" | "excluded";
+            /**
+             * Scope Filters
+             * @default true
+             */
+            scope_filters: boolean;
+            /**
+             * Use Deployment
+             * @default false
+             */
+            use_deployment: boolean;
+            /**
+             * Window
+             * @default 24h
+             * @enum {string}
+             */
+            window: "15m" | "1h" | "24h" | "7d";
+        };
+        /** SourceTestRequest */
+        SourceTestRequest: {
+            /** Check */
+            check?: string | null;
+            /** Config */
+            config?: Record<string, never>;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "connection" | "identity" | "indices" | "data" | "preview" | "receiver";
+            options?: components["schemas"]["SourceTestOptions"];
+            /** Run Id */
+            run_id?: string | null;
+            /** Secrets */
+            secrets?: {
+                [key: string]: string | null;
+            };
+            /** Source Id */
+            source_id?: string | null;
+            /** Source Type */
+            source_type?: string | null;
+        };
         /**
          * SourceUpsert
          * @description Add or update a configured log source (a connector instance).
@@ -15001,6 +21803,8 @@ export interface components {
              * @default true
              */
             enabled: boolean;
+            /** Expected Updated At */
+            expected_updated_at?: string | null;
             /** Id */
             id: string;
             /** Ingest Mode */
@@ -15010,10 +21814,86 @@ export interface components {
              * @default false
              */
             is_primary: boolean;
+            /** Secrets */
+            secrets?: {
+                [key: string]: string | null;
+            } | null;
             /** Severity Scale Max */
             severity_scale_max?: number | null;
             /** Source Type */
             source_type: string;
+        };
+        /** SourcesBlock */
+        SourcesBlock: {
+            collection: components["schemas"]["CollectionReading"];
+            /**
+             * Enabled
+             * @default 0
+             */
+            enabled: number;
+            /**
+             * Events 24H
+             * @default 0
+             */
+            events_24h: number;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /**
+             * Failing
+             * @default 0
+             */
+            failing: number;
+            /** Reads Refused Sources 1H */
+            reads_refused_sources_1h?: number | null;
+            /**
+             * Retrying
+             * @default 0
+             */
+            retrying: number;
+            /** Rows */
+            rows?: components["schemas"]["SourceRow"][] | null;
+            /**
+             * Rows Total
+             * @default 0
+             */
+            rows_total: number;
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * Silent
+             * @default 0
+             */
+            silent: number;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+            /** Worst Last Event Seconds */
+            worst_last_event_seconds?: number | null;
+        };
+        /**
+         * SpendFigures
+         * @description Needs ``models:read`` and ``cost:view``.
+         */
+        SpendFigures: {
+            /** Chat Today Usd */
+            chat_today_usd?: number | null;
+            /** Daily Band */
+            daily_band?: ("ok" | "warn" | "over") | null;
+            /** Daily Fraction */
+            daily_fraction?: number | null;
+            /** Month Usd */
+            month_usd?: number | null;
+            /** Today Usd */
+            today_usd?: number | null;
         };
         /**
          * StatusHistoryEntry
@@ -15107,7 +21987,7 @@ export interface components {
         /**
          * StepEvidence
          * @description One piece of evidence on a step: a stored lookup result, an https link or a
-         *     ticket reference (``url`` at most 500, ``label`` at most 120 characters).
+         *     ticket reference (``url`` at most 5,000, ``label`` at most 1,200 characters).
          *
          *     ``url`` is https only (:func:`https_url`). A stored value that is not a safe https
          *     link reads as ``None`` (the label still shows), so a row written before this rule,
@@ -15211,13 +22091,13 @@ export interface components {
         };
         /**
          * StepState
-         * @description The live state of one step in a run. ``note`` is plain text (at most 4,000);
-         *     ``reason`` (1 to 500) is required for ``not_applicable`` and ``blocked``.
+         * @description The live state of one step in a run. ``note`` is plain text (at most 40,000);
+         *     ``reason`` (1 to 5,000) is required for ``not_applicable`` and ``blocked``.
          *
          *     The dict-valued fields have fixed shapes (the TypeScript mirror types them):
          *     ``decision`` ``{option_id, label, by, at}``; ``action_record`` ``{performed_by,
          *     performed_at, where, outcome}``; ``approval`` ``{required_role, status:
-         *     pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 2,000,
+         *     pending|approved|rejected, by, at, reason}``; ``ai_draft`` ``{text <= 20,000,
          *     created_at, model, usage_id, confirmed}``. An AI draft is never part of the case
          *     until a person confirms it, and the AI never sets a status (§4.10.10).
          */
@@ -15372,6 +22252,73 @@ export interface components {
              */
             warm_days: number;
         };
+        /** StoreBlock */
+        StoreBlock: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "postgres" | "sqlite" | "elasticsearch";
+            /** Last Ok At */
+            last_ok_at?: string | null;
+            /** Last Probe At */
+            last_probe_at?: string | null;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latency P95 Ms 5M */
+            latency_p95_ms_5m?: number | null;
+            /** Persistent */
+            persistent: boolean;
+            /**
+             * Probes
+             * @default 0
+             */
+            probes: number;
+            /** Reachable */
+            reachable?: boolean | null;
+            schema_migration?: components["schemas"]["SchemaMigrationReading"];
+            /**
+             * Scope
+             * @default shared
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            sizes?: components["schemas"]["StoreSizes"] | null;
+            /**
+             * Slow Probes
+             * @default 0
+             */
+            slow_probes: number;
+            /** Store Type */
+            store_type: string;
+            /**
+             * Top Bar
+             * @enum {string}
+             */
+            top_bar: "healthy" | "degraded" | "in_memory" | "unreachable";
+        };
+        /** StoreSizes */
+        StoreSizes: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Audit Rows */
+            audit_rows?: number | null;
+            /** Cases */
+            cases?: number | null;
+            /** Database Bytes */
+            database_bytes?: number | null;
+            /** Knowledge Chunks */
+            knowledge_chunks?: number | null;
+            /** Kv Documents */
+            kv_documents?: number | null;
+            /** Read At */
+            read_at: string;
+            /** Usage Rows */
+            usage_rows?: number | null;
+        };
         /** SupervisorIdentity */
         SupervisorIdentity: {
             /**
@@ -15388,6 +22335,475 @@ export interface components {
             protocol_version?: string | null;
             /** Updater Version */
             updater_version?: string | null;
+        };
+        /** SupportAi */
+        SupportAi: {
+            /** Breaker Enforcing */
+            breaker_enforcing: boolean;
+            /** Breaker Open Keys */
+            breaker_open_keys: number;
+            budget?: components["schemas"]["SupportBudget"] | null;
+            calls: components["schemas"]["SupportCalls"];
+            /** Providers */
+            providers?: components["schemas"]["SupportProvider"][] | null;
+            /** Runtime Ready */
+            runtime_ready: boolean;
+            spend?: components["schemas"]["SupportSpend"] | null;
+        };
+        /** SupportApi */
+        SupportApi: {
+            /** Client Errors */
+            client_errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /** Per Minute */
+            per_minute: number;
+            /** Requests */
+            requests: number;
+            /** Server Error Fraction */
+            server_error_fraction?: number | null;
+            /** Server Errors */
+            server_errors: number;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportAudit */
+        SupportAudit: {
+            /** Failed 15M */
+            failed_15m: number;
+            /** Failed 1H */
+            failed_1h: number;
+            /** Failed Since Start */
+            failed_since_start: number;
+            /** View Rows Dropped */
+            view_rows_dropped: number;
+            /** Writes 15M */
+            writes_15m: number;
+            /** Writes 1H */
+            writes_1h: number;
+        };
+        /** SupportBackground */
+        SupportBackground: {
+            chat: components["schemas"]["SupportChat"];
+            investigations?: components["schemas"]["SupportInvestigations"] | null;
+            jobs: components["schemas"]["SupportJobs"];
+            notifications: components["schemas"]["SupportNotifications"];
+            /** Workers */
+            workers?: components["schemas"]["SupportWorker"][] | null;
+        };
+        /** SupportBudget */
+        SupportBudget: {
+            /** Budget Enabled */
+            budget_enabled: boolean;
+            /** Events Share Reached */
+            events_share_reached: boolean;
+            /** On Exceed */
+            on_exceed: string;
+        };
+        /** SupportCacheFamily */
+        SupportCacheFamily: {
+            /** Family */
+            family: string;
+            /** Hits */
+            hits: number;
+            /** Reads */
+            reads: number;
+        };
+        /** SupportCaches */
+        SupportCaches: {
+            /** Backend */
+            backend: string;
+            /** Configured */
+            configured: boolean;
+            /** Connected */
+            connected: boolean;
+            enrichment: components["schemas"]["SupportEnrichment"];
+            /** Families */
+            families?: components["schemas"]["SupportCacheFamily"][];
+            /** Hit Rate */
+            hit_rate?: number | null;
+            /** Reachable */
+            reachable?: boolean | null;
+        };
+        /** SupportCalls */
+        SupportCalls: {
+            /** By Role */
+            by_role?: components["schemas"]["SupportRoleCalls"][];
+            /** Calls */
+            calls: number;
+            /** Capped */
+            capped: number;
+            /** Error Rate */
+            error_rate?: number | null;
+            /** Errors */
+            errors: number;
+            /** Latency P50 Ms */
+            latency_p50_ms?: number | null;
+            /** Latency P95 Ms */
+            latency_p95_ms?: number | null;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportChat */
+        SupportChat: {
+            /** Global Limit */
+            global_limit: number;
+            /** People */
+            people: number;
+            /** Per User Limit */
+            per_user_limit: number;
+            /** Refused Global 15M */
+            refused_global_15m: number;
+            /** Refused Person 15M */
+            refused_person_15m: number;
+            /** Turns Running */
+            turns_running: number;
+        };
+        /** SupportCheck */
+        SupportCheck: {
+            /** Id */
+            id: string;
+            /** Severity */
+            severity: string;
+            /** Since */
+            since?: string | null;
+            /** Since Basis */
+            since_basis?: string | null;
+        };
+        /** SupportEnrichment */
+        SupportEnrichment: {
+            /** Enabled */
+            enabled: boolean;
+            /** Keyless On */
+            keyless_on: number;
+            /** Providers Need Key */
+            providers_need_key: number;
+            /** Providers On */
+            providers_on: number;
+        };
+        /** SupportInvestigations */
+        SupportInvestigations: {
+            /** Finished Recently */
+            finished_recently: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /** Queued */
+            queued: number;
+            /** Running */
+            running: number;
+            /** Slots Cap */
+            slots_cap: number;
+            /** Slots In Use */
+            slots_in_use: number;
+        };
+        /** SupportJobs */
+        SupportJobs: {
+            /** Cancelled 24H */
+            cancelled_24h: number;
+            /** Failed 24H */
+            failed_24h: number;
+            /** Oldest Queued Seconds */
+            oldest_queued_seconds?: number | null;
+            /** Partial 24H */
+            partial_24h: number;
+            /** Queued */
+            queued: number;
+            /** Readable */
+            readable: boolean;
+            /** Running */
+            running: number;
+            /** Succeeded 24H */
+            succeeded_24h: number;
+        };
+        /** SupportNotificationType */
+        SupportNotificationType: {
+            /** Failed */
+            failed: number;
+            /** Sent */
+            sent: number;
+            /** Type */
+            type: string;
+        };
+        /** SupportNotifications */
+        SupportNotifications: {
+            /** By Type */
+            by_type?: components["schemas"]["SupportNotificationType"][];
+            /** Channels Enabled */
+            channels_enabled: number;
+            /** Failed */
+            failed: number;
+            /** Sent */
+            sent: number;
+            /** Window Minutes */
+            window_minutes: number;
+        };
+        /** SupportProcess */
+        SupportProcess: {
+            /** Cgroup Usage Bytes */
+            cgroup_usage_bytes?: number | null;
+            /** Cores */
+            cores?: number | null;
+            /** Cpu Percent 1M */
+            cpu_percent_1m?: number | null;
+            /** Data Volume Free Fraction */
+            data_volume_free_fraction?: number | null;
+            /** Event Loop P99 Ms */
+            event_loop_p99_ms?: number | null;
+            /**
+             * Event Loop Samples
+             * @default 0
+             */
+            event_loop_samples: number;
+            /** Event Loop Worst Ms */
+            event_loop_worst_ms?: number | null;
+            /** Limit Bytes */
+            limit_bytes?: number | null;
+            /** Limit Source */
+            limit_source: string;
+            /** Peak Rss Bytes */
+            peak_rss_bytes?: number | null;
+            /** Rss Bytes */
+            rss_bytes?: number | null;
+        };
+        /** SupportProduct */
+        SupportProduct: {
+            /** Build Time */
+            build_time?: string | null;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Provenance Complete */
+            provenance_complete: boolean;
+            /** Release Channel */
+            release_channel: string;
+            /** Version */
+            version: string;
+        };
+        /** SupportProvider */
+        SupportProvider: {
+            /** Channel */
+            channel: string;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Last Failure Class */
+            last_failure_class?: string | null;
+            /** Provider */
+            provider: string;
+            /** State */
+            state: string;
+        };
+        /** SupportRealtime */
+        SupportRealtime: {
+            /** Dropped 15M */
+            dropped_15m: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Evicted 15M */
+            evicted_15m: number;
+            /** Heartbeat Seconds */
+            heartbeat_seconds: number;
+            /** History Topics */
+            history_topics: number;
+            /** Max Subscribers */
+            max_subscribers: number;
+            /** Published 15M */
+            published_15m: number;
+            /** Subscribers */
+            subscribers: number;
+        };
+        /** SupportRoleCalls */
+        SupportRoleCalls: {
+            /** Calls */
+            calls: number;
+            /** Errors */
+            errors: number;
+            /** Role */
+            role: string;
+        };
+        /** SupportRuntime */
+        SupportRuntime: {
+            /** Asyncio Tasks */
+            asyncio_tasks: number;
+            /** Background Started */
+            background_started: boolean;
+            /** Libraries */
+            libraries?: {
+                [key: string]: string;
+            };
+            /** Open Files */
+            open_files?: number | null;
+            /** Open Files Limit */
+            open_files_limit?: number | null;
+            /** Platform */
+            platform: string;
+            /** Python Implementation */
+            python_implementation?: string | null;
+            /** Python Version */
+            python_version?: string | null;
+            /** Threads */
+            threads: number;
+            /** Uptime Seconds */
+            uptime_seconds: number;
+        };
+        /** SupportSection */
+        SupportSection: {
+            /** Id */
+            id: string;
+            /** State */
+            state: string;
+        };
+        /** SupportSourceRow */
+        SupportSourceRow: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Events Per Min
+             * @default 0
+             */
+            events_per_min: number;
+            /** Kind */
+            kind: string;
+            /** Lag Seconds */
+            lag_seconds?: number | null;
+            /** N */
+            n: number;
+            /** Poll Error Kind */
+            poll_error_kind?: string | null;
+            /** Reads Granted 1H */
+            reads_granted_1h?: number | null;
+            /** Reads Refused 1H */
+            reads_refused_1h?: number | null;
+            /** Reads Waited 1H */
+            reads_waited_1h?: number | null;
+            /** Source Type */
+            source_type: string;
+            /** State */
+            state: string;
+        };
+        /** SupportSources */
+        SupportSources: {
+            /** Collection Paused Reason */
+            collection_paused_reason?: string | null;
+            /** Collection Running */
+            collection_running: boolean;
+            /** Enabled */
+            enabled: number;
+            /** Events 24H */
+            events_24h: number;
+            /** Events Per Min */
+            events_per_min: number;
+            /** Failing */
+            failing: number;
+            /** Interval Seconds */
+            interval_seconds: number;
+            /** Reads Refused Sources 1H */
+            reads_refused_sources_1h?: number | null;
+            /** Retrying */
+            retrying: number;
+            /** Rows */
+            rows?: components["schemas"]["SupportSourceRow"][] | null;
+            /** Silent */
+            silent: number;
+            /** Total */
+            total: number;
+            /** Worst Last Event Seconds */
+            worst_last_event_seconds?: number | null;
+        };
+        /** SupportSpend */
+        SupportSpend: {
+            /** Daily Band */
+            daily_band?: string | null;
+            /** Daily Fraction */
+            daily_fraction?: number | null;
+        };
+        /** SupportStore */
+        SupportStore: {
+            /** Backend */
+            backend: string;
+            /** Latency Ms */
+            latency_ms?: number | null;
+            /** Latency P95 Ms 5M */
+            latency_p95_ms_5m?: number | null;
+            /** Persistent */
+            persistent: boolean;
+            /**
+             * Probes
+             * @default 0
+             */
+            probes: number;
+            /** Reachable */
+            reachable?: boolean | null;
+            /** Schema Migration */
+            schema_migration: string;
+            sizes?: components["schemas"]["SupportStoreSizes"] | null;
+            /**
+             * Slow Probes
+             * @default 0
+             */
+            slow_probes: number;
+            /** Store Type */
+            store_type: string;
+            /** Top Bar */
+            top_bar: string;
+        };
+        /** SupportStoreSizes */
+        SupportStoreSizes: {
+            /**
+             * Approximate
+             * @default false
+             */
+            approximate: boolean;
+            /** Audit Rows */
+            audit_rows?: number | null;
+            /** Cases */
+            cases?: number | null;
+            /** Knowledge Chunks */
+            knowledge_chunks?: number | null;
+            /** Kv Documents */
+            kv_documents?: number | null;
+            /** Usage Rows */
+            usage_rows?: number | null;
+        };
+        /** SupportUnknown */
+        SupportUnknown: {
+            /** Id */
+            id: string;
+        };
+        /** SupportVerdict */
+        SupportVerdict: {
+            /** Checks */
+            checks: components["schemas"]["SupportCheck"][];
+            /** Sections */
+            sections: components["schemas"]["SupportSection"][];
+            /** Unknowns */
+            unknowns: components["schemas"]["SupportUnknown"][];
+            /** Verdict */
+            verdict: string;
+        };
+        /** SupportWorker */
+        SupportWorker: {
+            /** Cadence */
+            cadence: string;
+            /** Failing */
+            failing: boolean;
+            /** Id */
+            id: string;
+            /** Paused Reason */
+            paused_reason?: string | null;
+            /** State */
+            state: string;
+        };
+        /** SuppressionBody */
+        SuppressionBody: {
+            /** Days */
+            days?: number | null;
+            /** Lead Id */
+            lead_id: string;
+            /** Method */
+            method: string;
+            /** Reason */
+            reason?: string | null;
         };
         /**
          * TableStateBody
@@ -16668,6 +24084,44 @@ export interface components {
              * @default 1440
              */
             objection_window_minutes: number;
+        };
+        /** WorkerRow */
+        WorkerRow: {
+            /**
+             * Cadence
+             * @default other
+             * @enum {string}
+             */
+            cadence: "nightly" | "daily" | "weekly" | "hourly" | "on_ingest" | "continuous" | "manual" | "other";
+            /** Error */
+            error?: string | null;
+            /** Id */
+            id: string;
+            /** Last Attempt At */
+            last_attempt_at?: string | null;
+            /** Last Success At */
+            last_success_at?: string | null;
+            /** Local Time */
+            local_time?: string | null;
+            /** Next Run At */
+            next_run_at?: string | null;
+            /** Paused Reason */
+            paused_reason?: ("demo" | "setup" | "kill_switch" | "owner_lost" | "manual") | null;
+            /** Processed */
+            processed?: number | null;
+            /**
+             * Scope
+             * @default process
+             * @enum {string}
+             */
+            scope: "process" | "shared";
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "paused" | "off" | "failing" | "stopped" | "not_started";
+            /** Zone */
+            zone?: string | null;
         };
         /**
          * _PolicyIn
@@ -18329,6 +25783,8 @@ export interface operations {
                 rule?: string | null;
                 closed_by?: string | null;
                 review?: string | null;
+                activity?: string | null;
+                compact?: boolean | null;
             };
             header?: never;
             path?: never;
@@ -18568,6 +26024,68 @@ export interface operations {
                 "application/json": components["schemas"]["CommentBody"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    allowlist_event_activity_rule_api_cases__case_id__event_activity_allowlist_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draft_event_activity_suppression_api_cases__case_id__event_activity_suppression_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {
@@ -18891,6 +26409,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigation_reads_api_cases__case_id__investigation_reads_get: {
+        parameters: {
+            query?: {
+                /** @description An investigation run of the case; the newest when absent. */
+                run_id?: string | null;
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigationReadsView"];
                 };
             };
             /** @description Validation Error */
@@ -21368,6 +28920,26 @@ export interface operations {
             };
         };
     };
+    get_events_routing_api_events_routing_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
     feedback_stats_route_api_feedback_stats_get: {
         parameters: {
             query?: never;
@@ -21477,6 +29049,695 @@ export interface operations {
             };
         };
     };
+    runtime_health_read_api_health_runtime_get: {
+        parameters: {
+            query?: {
+                history?: "none" | "hour" | "day";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuntimeHealth"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    runtime_health_support_api_health_runtime_support_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthSupportSummary"];
+                };
+            };
+        };
+    };
+    list_leads_api_hunts_leads_get: {
+        parameters: {
+            query?: {
+                method?: string | null;
+                state?: string | null;
+                grade?: string | null;
+                new?: boolean | null;
+                from?: string | null;
+                to?: string | null;
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntLeadsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    grade_lead_api_hunts_leads__lead_id__grade_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GradeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntLeadRow"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    investigate_lead_api_hunts_leads__lead_id__investigate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PromoteBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntInvestigateStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    promote_lead_api_hunts_leads__lead_id__promote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                lead_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PromoteBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntPromoted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    library_api_hunts_library_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    metrics_api_hunts_metrics_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntMetrics"];
+                };
+            };
+        };
+    };
+    plan_preview_api_hunts_plan_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanPreviewBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntPlanPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_reports_api_hunts_reports_get: {
+        parameters: {
+            query?: {
+                kind?: string | null;
+                limit?: number;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReportsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    purge_reports_api_hunts_reports_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PurgeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_report_api_hunts_reports__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_report_api_hunts_reports__run_id__download_get: {
+        parameters: {
+            query?: {
+                format?: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    report_rows_api_hunts_reports__run_id__rows_get: {
+        parameters: {
+            query?: {
+                lead?: string | null;
+                candidates?: number | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntReportRows"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_now_api_hunts_runs_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntRunStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    active_run_api_hunts_runs_active_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntActiveRunView"];
+                };
+            };
+        };
+    };
+    get_schedule_api_hunts_schedule_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+        };
+    };
+    put_schedule_api_hunts_schedule_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SchedulePut"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_schedule_api_hunts_schedule_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisableBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_schedule_api_hunts_schedule_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EnableBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntScheduleState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suppressions_api_hunts_suppressions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntSuppressionsPage"];
+                };
+            };
+        };
+    };
+    add_suppression_api_hunts_suppressions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuppressionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HuntSuppression"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_suppression_api_hunts_suppressions__sup_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sup_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     ingest_push_api_ingest__source_id__post: {
         parameters: {
             query?: never;
@@ -21559,6 +29820,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvestigationsActive"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_comparison_api_investigator_logs_comparison_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
+                };
+            };
+        };
+    };
+    start_comparison_api_investigator_logs_comparison_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigatorLogsComparisonStartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_comparison_api_investigator_logs_comparison_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvestigatorLogsComparisonStopBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvestigatorLogsComparison"];
                 };
             };
             /** @description Validation Error */
@@ -21995,6 +30342,9 @@ export interface operations {
                 rule?: string | null;
                 severity?: string | null;
                 severity_gte?: string | null;
+                entity?: string | null;
+                entity_kind?: string | null;
+                entity_role?: string | null;
             };
             header?: never;
             path?: never;
@@ -22009,6 +30359,275 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    log_event_api_logs_event_get: {
+        parameters: {
+            query: {
+                /** @description The source that holds the event. */
+                source_id: string;
+                /** @description The event's native id. */
+                id: string;
+                /** @description The index it came from, if any. */
+                index?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogEventView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_catalog_api_logs_explore_catalog_get: {
+        parameters: {
+            query?: {
+                lane?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogFieldCatalog"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_context_api_logs_explore_context_get: {
+        parameters: {
+            query: {
+                source_id: string;
+                id: string;
+                index?: string | null;
+                before?: number;
+                after?: number;
+                same?: string;
+                lane?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogContextResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_fields_api_logs_explore_fields_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogFieldsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogFieldsResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_histogram_api_logs_explore_histogram_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogHistogramRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogHistogramResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_parse_api_logs_explore_parse_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogQueryParse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_search_api_logs_explore_search_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogExploreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogExploreResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    explore_values_api_logs_explore_values_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogValuesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogValuesResult"];
                 };
             };
             /** @description Validation Error */
@@ -22364,6 +30983,8 @@ export interface operations {
                 filter_rule?: string | null;
                 /** @description kind=cases only: open (the open stock; with window=all for open-now figures) or closed (closed or resolved cases). */
                 status_group?: "open" | "closed";
+                /** @description kind=cases only: exclude or only open Event activity, the Case Manager's Active and Event activity scopes (an open event-born case no signal sent to an investigation and nobody picked up). */
+                activity?: "exclude" | "only";
             };
             header?: never;
             path?: never;
@@ -22628,6 +31249,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    nav_counts_api_nav_counts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NavCounts"];
                 };
             };
         };
@@ -25006,17 +33647,39 @@ export interface operations {
             };
         };
     };
+    get_runbook_trials_api_runbook_trials_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialsOverview"];
+                };
+            };
+        };
+    };
     list_runbooks_api_runbooks_get: {
         parameters: {
             query?: {
                 /** @description Search the id, title, summary and rule chips. */
                 q?: string;
-                state?: ("draft" | "in_review" | "published" | "retired") | null;
+                state?: ("draft" | "in_review" | "trial" | "published" | "retired") | null;
                 origin?: ("builtin" | "operator" | "imported") | null;
                 /** @description Also list built-ins a Published copy replaces. */
                 show_replaced?: boolean;
                 /** @description v1: the old runbook shape, for one release. */
                 shape?: "v1" | null;
+                /** @description Count the Published runbooks over this investigator guidance limit instead of the one in force (the Settings preview); the rows keep the limit in force. */
+                guidance_budget?: number | null;
             };
             header?: never;
             path?: never;
@@ -25528,6 +34191,39 @@ export interface operations {
             };
         };
     };
+    runbook_performance_api_runbooks__runbook_id__performance_get: {
+        parameters: {
+            query?: {
+                window?: string;
+            };
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookPerformance"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     publish_runbook_api_runbooks__runbook_id__publish_post: {
         parameters: {
             query?: never;
@@ -25699,6 +34395,41 @@ export interface operations {
             };
         };
     };
+    return_to_trial_api_runbooks__runbook_id__return_to_trial_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunbookReturnToTrialBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_runbook_reviewed_api_runbooks__runbook_id__reviewed_post: {
         parameters: {
             query?: never;
@@ -25756,6 +34487,236 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunbookDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_api_runbooks__runbook_id__trial_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialView"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_trial_api_runbooks__runbook_id__trial_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunbookTrialStartBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_preview_api_runbooks__runbook_id__trial_preview_get: {
+        parameters: {
+            query?: {
+                mode?: "start" | "return";
+                meanwhile?: "previous" | "none";
+            };
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialPreview"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_records_api_runbooks__runbook_id__trial_records_get: {
+        parameters: {
+            query?: {
+                trial_id?: string | null;
+                cursor?: string | null;
+                /** @description Exact rule identity, at most 256 characters. */
+                rule?: string | null;
+                /** @description An operator day, YYYY-MM-DD. */
+                day?: string | null;
+                /** @description none, earlier_version or other_runbook. */
+                incumbent?: string | null;
+                /** @description A severity band, at most 16 characters. */
+                severity?: string | null;
+                /** @description A source id, at most 64 characters. */
+                source_id?: string | null;
+                /** @description An entity kind, at most 32 characters. */
+                entity_kind?: string | null;
+                /** @description The match tier, 0 to 3. */
+                tier?: string | null;
+                /** @description false_positive, true_positive, waiting or unlabelled. */
+                people?: string | null;
+                /** @description true, false, or an exclusion reason. */
+                excluded?: string | null;
+                /** @description true or false (cases that can be shown only). */
+                disagreement?: string | null;
+                /** @description close, escalate or person (cases that can be shown). */
+                normal_action?: string | null;
+                /** @description close, escalate or person (cases that can be shown). */
+                trial_action?: string | null;
+                /** @description <normal>:<trial> over FALSE_POSITIVE, TRUE_POSITIVE, NEEDS_HUMAN and none (cases that can be shown). */
+                verdict_cell?: string | null;
+                /** @description newest (default), oldest, rule or case. */
+                sort?: string | null;
+            };
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialRecordsPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_trial_api_runbooks__runbook_id__trial_stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RunbookTrialStopBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trial_telemetry_api_runbooks__runbook_id__trial_telemetry_get: {
+        parameters: {
+            query?: {
+                trial_id?: string | null;
+            };
+            header?: never;
+            path: {
+                runbook_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunbookTrialTelemetry"];
                 };
             };
             /** @description Validation Error */
@@ -26372,6 +35333,72 @@ export interface operations {
             };
         };
     };
+    parse_preview_api_sources_parse_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiverParseRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_source_api_sources_test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SourceTestRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     delete_source_api_sources__source_id__delete: {
         parameters: {
             query?: never;
@@ -26469,6 +35496,37 @@ export interface operations {
             };
         };
     };
+    source_insights_route_api_sources__source_id__insights_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     source_logs_api_sources__source_id__logs_get: {
         parameters: {
             query?: {
@@ -26521,6 +35579,37 @@ export interface operations {
                 };
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_source_test_api_sources__source_id__test_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                source_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

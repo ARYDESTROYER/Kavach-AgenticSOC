@@ -13,13 +13,13 @@ score is produced anywhere in this module.
 from __future__ import annotations
 
 import hashlib
-import math
 from dataclasses import dataclass, field
 from typing import Any
 
 from ...config import Preferences
 from ...constants import CaseStatus
 from ..case_manager import decide  # the untouched production authority (#3)
+from ..stats import mcnemar_chi2_corrected, mcnemar_exact  # moved in Round 17; re-exported
 from .fixtures import canonical_json
 
 
@@ -185,28 +185,6 @@ def policy_identity(prefs: Preferences) -> dict[str, Any]:
         "escalation_confidence": float(prefs.escalation_confidence),
         "critical_severity": float(prefs.critical_severity),
     }
-
-
-def mcnemar_exact(b: int, c: int) -> float:
-    """Two-sided EXACT binomial McNemar p over the discordant cells.
-
-    Exact rather than the uncorrected chi-square because ``b + c`` is small here by
-    construction, which is precisely where the asymptotic test is wrong.
-    """
-    n = int(b) + int(c)
-    if n == 0:
-        return 1.0
-    k = min(int(b), int(c))
-    tail = sum(math.comb(n, i) for i in range(0, k + 1)) / float(2 ** n)
-    return min(1.0, 2.0 * tail)
-
-
-def mcnemar_chi2_corrected(b: int, c: int) -> float | None:
-    """The continuity-corrected chi-square, reported only BESIDE the exact p."""
-    n = int(b) + int(c)
-    if n == 0:
-        return None
-    return round(((abs(int(b) - int(c)) - 1) ** 2) / float(n), 6)
 
 
 def _scored(cells: list[CellRecord]) -> list[CellRecord]:

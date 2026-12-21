@@ -68,7 +68,7 @@ describe('MetricTrendBody — one column per bucket', () => {
     );
     const readout = screen.getByTestId('metric-trend-readout');
     // The trailing bucket is unmeasured, so the default is the one before it.
-    expect(readout).toHaveTextContent('Oct 6, 04:00 UTC');
+    expect(readout).toHaveTextContent('6 Oct, 04:00 UTC');
     expect(readout).toHaveTextContent('50%');
 
     const svg = columns();
@@ -78,12 +78,12 @@ describe('MetricTrendBody — one column per bucket', () => {
     const move = (clientX: number) =>
       fireEvent(svg, new MouseEvent('pointermove', { clientX, bubbles: true }));
     move(30); // slot 1 of 5: unmeasured
-    expect(readout).toHaveTextContent('Oct 6, 02:00 UTC');
+    expect(readout).toHaveTextContent('6 Oct, 02:00 UTC');
     expect(within(readout).getByText('not measured')).toBeInTheDocument();
     move(5); // slot 0
     expect(readout).toHaveTextContent('100%');
     fireEvent.pointerLeave(svg);
-    expect(readout).toHaveTextContent('Oct 6, 04:00 UTC');
+    expect(readout).toHaveTextContent('6 Oct, 04:00 UTC');
   });
 
   it('draws nothing at all below two measured buckets', () => {
@@ -105,9 +105,9 @@ describe('MetricTrendBody — one column per bucket', () => {
 
 describe('bucketWhen', () => {
   it('states an instant in UTC, a date as a day, and anything else verbatim', () => {
-    expect(bucketWhen('2026-10-06T05:00:00Z')).toBe('Oct 6, 05:00 UTC');
-    expect(bucketWhen('2026-10-06T00:00:00Z')).toBe('Oct 6, 00:00 UTC');
-    expect(bucketWhen('2026-10-05')).toBe('Oct 5');
+    expect(bucketWhen('2026-10-06T05:00:00Z')).toBe('6 Oct, 05:00 UTC');
+    expect(bucketWhen('2026-10-06T00:00:00Z')).toBe('6 Oct, 00:00 UTC');
+    expect(bucketWhen('2026-10-05')).toBe('5 Oct');
     expect(bucketWhen('week 41')).toBe('week 41');
     expect(bucketWhen('')).toBe('');
   });

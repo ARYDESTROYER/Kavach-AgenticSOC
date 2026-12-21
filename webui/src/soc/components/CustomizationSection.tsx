@@ -4,8 +4,10 @@
  * Two-store model surfaced in one panel:
  *  - PERSONAL (every signed-in user): the colour-mode theme, "Reduce transparency"
  *    (Round 12: the in-app override for browsers that never report
- *    `prefers-reduced-transparency`) + a manager for the user's saved views (delete +
- *    clone an org-shared one into the personal set).
+ *    `prefers-reduced-transparency`), table density and time zone (Round 19 UIF, D24:
+ *    `UserPrefs.misc.table_density` and `.time_zone`, read through `soc/appearance.ts`) +
+ *    a manager for the user's saved views (delete + clone an org-shared one into the
+ *    personal set).
  *  - ORG (admin-only, wrapped in <Can>): the terminology label editor. Edits go through
  *    `api.terminology.put`, then the cascade is refreshed so the change applies at once.
  *  - The organization default theme is Branding's `default_theme`, the only one (Round 16
@@ -40,6 +42,14 @@ import {
   TRANSPARENCY_PREF_KEY,
   type TransparencyPreference,
 } from '@/design-system/transparency';
+import {
+  readTableDensity,
+  readViewerZone,
+  TABLE_DENSITY_PREF_KEY,
+  TIME_ZONE_PREF_KEY,
+  type TableDensity,
+} from '@/soc/appearance';
+import { applyViewerZone, formatDayTime, localZoneName, zoneLabel, type ViewerZone } from '@/lib/time';
 import { toast } from 'sonner';
 
 const THEME_OPTIONS: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
@@ -57,6 +67,18 @@ const BRANDING_HREF = settingsSectionHash('appearance');
 const TRANSPARENCY_OPTIONS: Array<{ value: TransparencyPreference; label: string }> = [
   { value: 'system', label: 'System' },
   { value: 'reduced', label: 'On' },
+];
+
+/** Table density (Round 19 UIF): Default is the operational rhythm, Compact one rung tighter. */
+const DENSITY_OPTIONS: Array<{ value: TableDensity; label: string }> = [
+  { value: 'default', label: 'Default' },
+  { value: 'compact', label: 'Compact' },
+];
+
+/** Time zone (Round 19 UIF): the device zone or UTC; the zone is always printed. */
+const ZONE_OPTIONS: Array<{ value: ViewerZone; label: string }> = [
+  { value: 'local', label: 'Local' },
+  { value: 'utc', label: 'UTC' },
 ];
 
 /**
@@ -103,6 +125,13 @@ export const CustomizationSection: React.FC = () => {
       /* best-effort: the local apply already happened */
     });
   }, []);
+
+  // Table density and time zone (Round 19 UIF): stored per user in `misc`; `patchMisc` is
+  // optimistic, so every table and time on screen follows the choice at once.
+  const density = readTableDensity(prefs.misc);
+  const zone = readViewerZone(prefs.misc);
+  const localZone = localZoneName();
+  const [nowMs] = React.useState(() => Date.now());
 
   // ORG terminology draft (admin). Hydrated from the org prefs on mount.
   const [terms, setTerms] = React.useState<Record<string, string>>({});
@@ -158,7 +187,7 @@ export const CustomizationSection: React.FC = () => {
     <div className="space-y-0" data-testid="customization-settings-surface">
       <SectionTitle
         title="Appearance"
-        sub="Choose your personal theme and manage saved views. Administrators also set the organization's terminology."
+        sub="Choose your personal theme, table density and time zone, and manage saved views. Administrators also set the organization's terminology."
       />
 
       {/* ---- Personal theme -------------------------------------------------- */}
@@ -223,6 +252,55 @@ export const CustomizationSection: React.FC = () => {
           options={TRANSPARENCY_OPTIONS}
           className="max-w-full"
         />
+      </section>
+
+      {/* ---- Table density (personal, Round 19 UIF) ------------------------- */}
+      <section className="space-y-3 border-t border-border py-5">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Table density</h3>
+          <p className="text-sm text-muted-foreground">
+            How tightly rows sit in the record tables, such as Cases, Sources, Users and
+            Runbooks. Compact fits more rows on a screen. Saved to your account.
+          </p>
+        </div>
+        <SegmentedControl
+          aria-label="Table density"
+          value={density}
+          onValueChange={(next) => void patchMisc({ [TABLE_DENSITY_PREF_KEY]: next })}
+          size="sm"
+          options={DENSITY_OPTIONS}
+          className="max-w-full"
+        />
+      </section>
+
+      {/* ---- Time zone (personal, Round 19 UIF) ----------------------------- */}
+      <section className="space-y-3 border-t border-border py-5">
+        <div>
+          <h3 className="text-sm font-semibold text-foreground">Time zone</h3>
+          <p className="text-sm text-muted-foreground" id="time-zone-help">
+            The zone record times are shown in, such as when a case changed, a session
+            started or a file was added. Local is this device&apos;s zone ({localZone},{' '}
+            {zoneLabel('local', nowMs)}); UTC is Coordinated Universal Time. The zone is printed
+            beside each of these times. Saved to your account.
+          </p>
+        </div>
+        <SegmentedControl
+          aria-label="Time zone"
+          aria-describedby="time-zone-help"
+          value={zone}
+          onValueChange={(next) => {
+            // Stamp <html> first, so the formatters outside React read the new zone in the
+            // re-render the optimistic patch causes.
+            applyViewerZone(next);
+            void patchMisc({ [TIME_ZONE_PREF_KEY]: next });
+          }}
+          size="sm"
+          options={ZONE_OPTIONS}
+          className="max-w-full"
+        />
+        <p className="text-xs text-muted-foreground tabular-nums" data-testid="time-zone-example">
+          For example, now: {formatDayTime(nowMs, { zone })}
+        </p>
       </section>
 
       {/* ---- What's new after updates (personal, Round 16 D7) ---------------- */}

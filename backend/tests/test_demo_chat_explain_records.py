@@ -403,4 +403,9 @@ def test_the_real_model_prompt_says_how_to_answer_explain_about_records() -> Non
             "search_cases (sort_field risk_score for the highest risk, limit for the top N), then get_case or "
             "explain_decision for a few. app_help is only for what a term, KPI or setting means and how to use "
             "the console.") in system
-    assert len(system) < 16_500
+    # Round 18 (LOGQ): two entity lookups and their guidance added about 1,800 characters.
+    # Round 20 (LOGS, R20-D4): the "## Alerts and event logs" section, the record_kind and origin
+    # inputs and the log bullet add about 1,100 characters.
+    # Round 20 (HUNT-03): the "## Threat hunting" section, the hunt header field and the three
+    # hunt tool signatures add about 2,250 characters.
+    assert len(system) < 22_100

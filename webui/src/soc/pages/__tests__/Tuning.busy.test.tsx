@@ -37,6 +37,7 @@ vi.mock('@/soc/auth', () => ({
 
 vi.mock('@/soc/hooks/useMediaQuery', () => ({
   useMediaQuery: () => true,
+  useIsMobile: () => false,
 }));
 
 vi.mock('sonner', () => ({

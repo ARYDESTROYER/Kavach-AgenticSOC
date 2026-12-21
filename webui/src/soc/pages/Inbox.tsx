@@ -31,12 +31,14 @@ import {
 import { toast } from 'sonner';
 
 import { useNavigateOptional, type Navigate } from '@/soc/router';
-import { humanizeAge, humanizeToken } from '@/lib/format';
+import { humanizeToken } from '@/lib/format';
+import { TimeText } from '@/soc/components/TimeText';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
 import { errorMessage } from '@/lib/errorMessage';
 import { api } from '@/lib/api';
 import { useEventStream } from '@/lib/useEventStream';
 import { cn } from '@/lib/cn';
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { LoadingState, Panel } from '@/design-system';
 import {
   inboxApi,
   CATEGORY_META,
@@ -174,6 +176,7 @@ const InboxRow: React.FC<{
   const percent = total > 0 ? Math.min(100, Math.round((done / total) * 100)) : 0;
   return (
     <li
+      data-inbox-row={item.id}
       className={cn(
         'flex items-start gap-3 px-4 py-3.5 transition-colors',
         unread ? 'bg-primary/[0.04]' : 'bg-transparent',
@@ -199,9 +202,7 @@ const InboxRow: React.FC<{
             </Badge>
           ) : null}
           {unread ? <span className="text-xs font-medium text-primary">New</span> : null}
-          <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-            {humanizeAge(item.created_at)}
-          </span>
+          <TimeText kind="relative" value={item.created_at} detail className="ml-auto shrink-0 text-xs text-muted-foreground" />
         </div>
 
         {/* UNTRUSTED title/body → PLAIN TEXT, never markup (#9) */}
@@ -318,17 +319,34 @@ const InboxRow: React.FC<{
 
 /* ------------------------------------------------------------- group block -- */
 
-/** One category of the "By category" view: a panel titled by the category. */
+/**
+ * One category of the "By category" view: a section of the one Notifications panel,
+ * headed by the category. The panel (and its title row with the view controls) stays
+ * the same element in both groupings, so changing the grouping never remounts the
+ * Group select and focus stays on it.
+ */
 const GroupBlock: React.FC<{
   label: string;
   count: number;
   unread: number;
   children: React.ReactNode;
-}> = ({ label, count, unread, children }) => (
-  <Panel title={label} count={count} caption={unread > 0 ? `${unread} unread` : undefined} padding="none">
-    <ul className="divide-y divide-border/70 border-t border-border/70">{children}</ul>
-  </Panel>
-);
+}> = ({ label, count, unread, children }) => {
+  const headingId = React.useId();
+  return (
+    <section aria-labelledby={headingId} data-inbox-group="">
+      <div className="flex items-baseline gap-2 border-t border-border/70 bg-muted/40 px-4 py-2 xl:px-5 3xl:px-6">
+        <h3 id={headingId} className="text-sm font-semibold text-foreground">
+          {label}
+        </h3>
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {count.toLocaleString()}
+          {unread > 0 ? ` · ${unread.toLocaleString()} unread` : ''}
+        </span>
+      </div>
+      <ul className="divide-y divide-border/70 border-t border-border/70">{children}</ul>
+    </section>
+  );
+};
 
 /* -------------------------------------------------------------------- page -- */
 
@@ -598,6 +616,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
 
   // The list's own view controls sit in its panel's title row (Round 14, C7); the page
   // header keeps the count, Refresh and the one page action (Preferences).
+  const groupLabelId = React.useId();
   const viewControls = (
     <div role="group" aria-label="Inbox controls" className="flex flex-wrap items-center gap-2">
       <SegmentedControl<'all' | 'unread'>
@@ -610,16 +629,21 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
           { value: 'unread', label: 'Unread' },
         ]}
       />
-      <SegmentedControl<GroupMode>
-        aria-label="Group inbox"
-        size="sm"
-        value={groupMode}
-        onValueChange={setGroupMode}
-        options={[
-          { value: 'feed', label: 'Feed' },
-          { value: 'category', label: 'By category' },
-        ]}
-      />
+      {/* Grouping is a Select labelled Group (Round 19 UIX 5.11), as on Approvals. */}
+      <span className="flex items-center gap-2">
+        <span id={groupLabelId} className="text-xs text-muted-foreground">
+          Group
+        </span>
+        <Select value={groupMode} onValueChange={(value) => setGroupMode(value as GroupMode)}>
+          <SelectTrigger aria-labelledby={groupLabelId} className="h-8 w-36">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="feed">Feed</SelectItem>
+            <SelectItem value="category">By category</SelectItem>
+          </SelectContent>
+        </Select>
+      </span>
       <Button variant="outline" size="sm" onClick={() => void markAllRead()} disabled={total === 0}>
         <CheckCheck className="size-4" aria-hidden />
         Mark all read
@@ -627,14 +651,40 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
     </div>
   );
 
+  // Mark read removes the row's Mark read button, and Dismiss the whole row: once the
+  // action lands, focus goes to the same row's first action, else the row that took its
+  // place, else the list's controls, never the page body.
+  const keepFocusAfter = React.useCallback(
+    (id: string, action: (item: InboxItem) => Promise<void>) => (item: InboxItem) => {
+      const rowIds = () =>
+        Array.from(document.querySelectorAll<HTMLElement>('[data-inbox-row]')).map((el) => el.dataset.inboxRow ?? '');
+      const at = rowIds().indexOf(id);
+      void action(item).then(() =>
+        window.requestAnimationFrame(() => {
+          const active = document.activeElement;
+          if (active && active !== document.body && active.isConnected && !(active as HTMLButtonElement).disabled) return;
+          const rowEls = Array.from(document.querySelectorAll<HTMLElement>('[data-inbox-row]'));
+          const row = rowEls.find((el) => el.dataset.inboxRow === id) ?? rowEls[Math.min(Math.max(at, 0), rowEls.length - 1)];
+          const target =
+            row?.querySelector<HTMLElement>('button:not(:disabled), a[href]') ??
+            document.querySelector<HTMLElement>('[aria-label="Inbox controls"] button:not(:disabled)');
+          target?.focus();
+        }),
+      );
+    },
+    [],
+  );
+  const onMarkRead = React.useCallback((item: InboxItem) => keepFocusAfter(item.id, markRead)(item), [keepFocusAfter, markRead]);
+  const onDismiss = React.useCallback((item: InboxItem) => keepFocusAfter(item.id, dismiss)(item), [keepFocusAfter, dismiss]);
+
   const rows = (list: InboxItem[]) =>
     list.map((item) => (
       <InboxRow
         key={item.id}
         item={item}
         busy={busyIds.has(item.id)}
-        onMarkRead={markRead}
-        onDismiss={dismiss}
+        onMarkRead={onMarkRead}
+        onDismiss={onDismiss}
         onOpenCase={openCase}
         onOpenResult={openResult}
         onCancelJob={cancelJob}
@@ -683,32 +733,29 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
           shape="rows"
           shapeRows={5}
         />
-      ) : groupMode === 'category' && items.length > 0 ? (
-        <div className={cn('flex flex-col', PANEL_GAP)}>
-          <div className="flex justify-end">{viewControls}</div>
-          {grouped.map(({ cat, items: groupItems }) => (
-            <GroupBlock
-              key={cat}
-              label={categoryLabel(cat)}
-              count={groupItems.length}
-              unread={groupItems.filter(isUnread).length}
-            >
-              {rows(groupItems)}
-            </GroupBlock>
-          ))}
-        </div>
       ) : (
         <Panel title="Notifications" padding="none" actions={viewControls} data-testid="inbox-panel">
-          {items.length === 0 && !hasMore ? (
+          {groupMode === 'category' && items.length > 0 ? (
+            grouped.map(({ cat, items: groupItems }) => (
+              <GroupBlock
+                key={cat}
+                label={categoryLabel(cat)}
+                count={groupItems.length}
+                unread={groupItems.filter(isUnread).length}
+              >
+                {rows(groupItems)}
+              </GroupBlock>
+            ))
+          ) : items.length === 0 && !hasMore ? (
             <div className="px-4 pb-4 xl:px-5 3xl:px-6">
               <EmptyState
                 compact
                 icon={InboxIcon}
-                title={unreadOnly ? 'No unread notifications' : 'Your inbox is empty'}
+                title={unreadOnly ? 'No unread notifications' : 'Nothing in your inbox'}
                 description={
                   unreadOnly
                     ? 'You are all caught up. Choose All to see read notifications.'
-                    : 'Notifications about cases, mentions, assignments and approvals will appear here.'
+                    : 'Case escalations, assignments, mentions and finished jobs appear here.'
                 }
                 action={
                   unreadOnly ? (

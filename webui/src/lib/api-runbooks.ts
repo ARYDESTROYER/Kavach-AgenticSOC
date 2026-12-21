@@ -32,6 +32,17 @@ import type {
   RunbookStepDraftResult,
   RunbookStepUpdate,
   RunbookSuggestion,
+  RunbookPerformance,
+  RunbookReturnMeanwhile,
+  RunbookReturnToTrialBody,
+  RunbookTrialPreview,
+  RunbookTrialRecordsPage,
+  RunbookTrialRecordsQuery,
+  RunbookTrialStartBody,
+  RunbookTrialStopBody,
+  RunbookTrialTelemetry,
+  RunbookTrialView,
+  RunbookTrialsOverview,
   RunbookValidation,
   RunbookVersionBody,
   RunbookVersionDoc,
@@ -312,4 +323,106 @@ export async function getRunbookProgress(
     Object.assign(merged, part);
   }
   return merged;
+}
+
+// ---- Trials (Round 17; `runbooks:read` and `cases:read` to read, `runbooks:publish` to start or stop) ---- //
+
+/** `GET /api/runbooks/{id}/trial`: the current or last trial with its reading and figures. */
+export function getRunbookTrial(runbookId: string, signal?: AbortSignal): Promise<RunbookTrialView> {
+  return request<RunbookTrialView>('GET', `runbooks/${id(runbookId)}/trial`, { signal });
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/records`: blinded records, 50 a page. Round 19: the attribute
+ * and answer filters and the sort of {@link RunbookTrialRecordsQuery}; the cursor is bound to
+ * them, so a changed filter or sort must start from the first page again.
+ */
+export function getRunbookTrialRecords(
+  runbookId: string,
+  query: RunbookTrialRecordsQuery = {},
+  signal?: AbortSignal,
+): Promise<RunbookTrialRecordsPage> {
+  const sent: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== '') sent[key] = typeof value === 'number' ? String(value) : value;
+  }
+  return request<RunbookTrialRecordsPage>('GET', `runbooks/${id(runbookId)}/trial/records`, { query: sent, signal });
+}
+
+/** Round 19: `mode=return` previews the live version as if moved back to trial. */
+export interface RunbookTrialPreviewQuery {
+  mode?: 'start' | 'return';
+  meanwhile?: RunbookReturnMeanwhile;
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/preview` (`cases:read`, and `runbooks:manage` or
+ * `runbooks:publish`): the expected sample, eligibility, settings and caps a trial of the working
+ * version would start with. Round 19: `mode=return` with `meanwhile` previews Move back to trial
+ * (the live version, its open runs and the two meanwhile options).
+ */
+export function getRunbookTrialPreview(
+  runbookId: string,
+  signalOrQuery?: AbortSignal | RunbookTrialPreviewQuery,
+  maybeSignal?: AbortSignal,
+): Promise<RunbookTrialPreview> {
+  const query = signalOrQuery && !(signalOrQuery instanceof AbortSignal) ? signalOrQuery : {};
+  const signal = signalOrQuery instanceof AbortSignal ? signalOrQuery : maybeSignal;
+  const sent = query.mode === 'return' ? { mode: 'return', meanwhile: query.meanwhile } : query.mode ? { mode: query.mode } : undefined;
+  return request<RunbookTrialPreview>('GET', `runbooks/${id(runbookId)}/trial/preview`, sent ? { query: sent, signal } : { signal });
+}
+
+/**
+ * `GET /api/runbooks/{id}/trial/telemetry` (Round 19, `runbooks:read` and `cases:read`): every
+ * figure of the Trial view's Outcomes, Breakdowns, Over time and Sample and spend sub-views.
+ * `trialId` names an earlier trial; without it the current trial, else the newest ended one.
+ */
+export function getRunbookTrialTelemetry(
+  runbookId: string,
+  trialId?: string | null,
+  signal?: AbortSignal,
+): Promise<RunbookTrialTelemetry> {
+  return request<RunbookTrialTelemetry>('GET', `runbooks/${id(runbookId)}/trial/telemetry`, {
+    query: trialId ? { trial_id: trialId } : undefined,
+    signal,
+  });
+}
+
+/**
+ * `POST /api/runbooks/{id}/return-to-trial` (Round 19, `runbooks:publish`): the live version's
+ * text becomes the next version, in trial; `meanwhile` says what new cases get. A failed start
+ * after the library write answers with `detail.reverted` and `detail.trial` (see the dialog).
+ */
+export function returnRunbookToTrial(runbookId: string, body: RunbookReturnToTrialBody): Promise<RunbookDetail> {
+  return request<RunbookDetail>('POST', `runbooks/${id(runbookId)}/return-to-trial`, { body });
+}
+
+/** `GET /api/runbook-trials` (Round 19): running trials and those ended in the last 90 days. */
+export function getRunbookTrials(signal?: AbortSignal): Promise<RunbookTrialsOverview> {
+  return request<RunbookTrialsOverview>('GET', 'runbook-trials', { signal });
+}
+
+/**
+ * `GET /api/runbooks/{id}/performance?window=` (Round 19, `runbooks:read` and `cases:read`): the
+ * runs and guided cases of a runbook with a version that was ever published.
+ */
+export function getRunbookPerformance(
+  runbookId: string,
+  window?: string,
+  signal?: AbortSignal,
+): Promise<RunbookPerformance> {
+  return request<RunbookPerformance>('GET', `runbooks/${id(runbookId)}/performance`, {
+    query: window ? { window } : undefined,
+    signal,
+  });
+}
+
+/** `POST /api/runbooks/{id}/trial` (`runbooks:publish`): start a trial of the version in review. */
+export function startRunbookTrial(runbookId: string, body: RunbookTrialStartBody): Promise<RunbookDetail> {
+  return request<RunbookDetail>('POST', `runbooks/${id(runbookId)}/trial`, { body });
+}
+
+/** `POST /api/runbooks/{id}/trial/stop` (`runbooks:publish`): end the trial; the version returns to In review. */
+export function stopRunbookTrial(runbookId: string, body: RunbookTrialStopBody): Promise<RunbookDetail> {
+  return request<RunbookDetail>('POST', `runbooks/${id(runbookId)}/trial/stop`, { body });
 }

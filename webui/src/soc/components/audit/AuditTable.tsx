@@ -17,6 +17,8 @@ import * as React from 'react';
 import { ChevronDown, ChevronRight, Workflow } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { timeHeader, zoneLabel } from '@/lib/time';
+import { useRowPad } from '@/soc/hooks/useRowPad';
 import type { AuditRecord } from '@/lib/types-audit';
 import {
   DropdownMenu,
@@ -101,6 +103,40 @@ const SELECTED_ROW =
 const SELECTED_BAR =
   "before:pointer-events-none before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-primary before:content-['']";
 
+/** How many rows a large set mounts per frame (Round 19 UIX). */
+export const AUDIT_ROW_STEP = 100;
+
+const itemKey = (item: ListItem | undefined): string =>
+  !item ? '' : item.kind === 'group' ? `g:${item.runId}` : `r:${item.record.record_id}`;
+
+/**
+ * How many of `items` to mount now (Round 19 UIX, the smoothness budgets): a set of more
+ * than {@link AUDIT_ROW_STEP} new rows (a long first page, or a new view of one) mounts its
+ * first rows in the route's own commit and the rest a step per frame, so no single task
+ * blocks the page; a small addition (a Load more page) mounts at once, so a J past the
+ * last row lands on a row that exists. A new view is told apart by its first row.
+ */
+function useStepwiseCount(items: readonly ListItem[]): number {
+  const head = itemKey(items[0]);
+  const [mounted, setMounted] = React.useState({ head, count: 0 });
+  const before = mounted.head === head ? mounted.count : 0;
+  const shown = items.length - before <= AUDIT_ROW_STEP ? items.length : Math.max(before, AUDIT_ROW_STEP);
+  React.useEffect(() => {
+    if (shown >= items.length) {
+      setMounted((m) => (m.head === head && m.count === shown ? m : { head, count: shown }));
+      return;
+    }
+    const next = { head, count: Math.min(items.length, shown + AUDIT_ROW_STEP) };
+    if (typeof window.requestAnimationFrame !== 'function') {
+      const timer = window.setTimeout(() => setMounted(next), 16);
+      return () => window.clearTimeout(timer);
+    }
+    const frame = window.requestAnimationFrame(() => setMounted(next));
+    return () => window.cancelAnimationFrame(frame);
+  }, [head, shown, items.length]);
+  return shown;
+}
+
 /** The Time column header: a menu for the time zone (D10) and the order. */
 function TimeHeader({
   zone,
@@ -108,12 +144,14 @@ function TimeHeader({
   order,
   onOrderChange,
 }: Pick<AuditTableProps, 'zone' | 'onZoneChange' | 'order' | 'onOrderChange'>) {
-  const label = zone === 'utc' ? 'Time (UTC)' : 'Time (local)';
+  // Round 19 (UIX SPEC 5.7): the zone is the viewer's Appearance zone, named in the header.
+  const label = timeHeader('Time', zone);
   return (
     <DropdownMenu modal={false}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          data-audit-time-header=""
           className="-mx-1.5 inline-flex h-7 items-center gap-1 rounded-sm px-1.5 text-xs font-medium text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={`${label}, ${order === 'desc' ? 'newest first' : 'oldest first'}. Change time zone or order`}
         >
@@ -126,8 +164,11 @@ function TimeHeader({
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Show times in</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={zone} onValueChange={(z) => onZoneChange(z === 'local' ? 'local' : 'utc')}>
           <DropdownMenuRadioItem value="utc">UTC</DropdownMenuRadioItem>
-          <DropdownMenuRadioItem value="local">Local time</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="local">{`Local time (${zoneLabel('local')})`}</DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
+        <p className="px-2 pb-1.5 text-xs text-muted-foreground" data-testid="audit-zone-scope">
+          Applies to every page.
+        </p>
         <DropdownMenuSeparator />
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Order</DropdownMenuLabel>
         <DropdownMenuRadioGroup value={order} onValueChange={(o) => onOrderChange(o === 'asc' ? 'asc' : 'desc')}>
@@ -174,6 +215,7 @@ export function AuditTable({
   className,
 }: AuditTableProps) {
   const rowEls = React.useRef(new Map<string, HTMLTableRowElement>());
+  const shownCount = useStepwiseCount(items);
   const [focusId, setFocusId] = React.useState<string | null>(null);
   const stops = React.useMemo(() => stopsOf(items), [items]);
   // Runs whose steps are listed under their group row.
@@ -188,6 +230,8 @@ export function AuditTable({
   const pendingRef = React.useRef<{ from: string; open: boolean; settled: boolean } | null>(null);
   const [settleTick, setSettleTick] = React.useState(0);
   const nowMs = Date.now();
+  // Round 19 (UIX SPEC 5.7, D24): the viewer's table density, appended last to each body cell.
+  const rowPad = useRowPad();
 
   const has = (id: string | null) => Boolean(id && stops.some((s) => s.id === id));
   const tabStop = has(focusId) ? focusId : has(selectedId) ? selectedId : stops[0]?.id ?? null;
@@ -288,16 +332,16 @@ export function AuditTable({
         <TableCell
           density="compact"
           numeric
-          className={cn('relative text-muted-foreground', phone ? 'whitespace-normal' : 'truncate', timePad, selected && SELECTED_BAR)}
+          className={cn('relative text-muted-foreground', phone ? 'whitespace-normal' : 'truncate', timePad, selected && SELECTED_BAR, rowPad)}
         >
           <time dateTime={record.ts} title={record.ts}>
             {time}
           </time>
         </TableCell>
-        <TableCell density="compact" className={outcomePad}>
+        <TableCell density="compact" className={cn(outcomePad, rowPad)}>
           <OutcomeMark record={record} className="max-w-full text-sm" />
         </TableCell>
-        <TableCell density="compact" className={cn('min-w-0', eventPad, child && (phone ? 'pl-6' : 'pl-7'))}>
+        <TableCell density="compact" className={cn('min-w-0', eventPad, child && (phone ? 'pl-6' : 'pl-7'), rowPad)}>
           {/* A phone wraps the name over two lines at word boundaries, the Demo badge on a
               line of its own; wider screens keep one line, the badge at the cell's end. */}
           <span className={cn('flex min-w-0', phone ? 'flex-col items-start gap-0.5' : 'items-center gap-2')}>
@@ -315,12 +359,12 @@ export function AuditTable({
           </span>
         </TableCell>
         {showActor ? (
-          <TableCell density="compact" className="min-w-0">
+          <TableCell density="compact" className={cn('min-w-0', rowPad)}>
             <ActorMark record={record} />
           </TableCell>
         ) : null}
         {showTarget ? (
-          <TableCell density="compact" className="min-w-0">
+          <TableCell density="compact" className={cn('min-w-0', rowPad)}>
             {target ? (
               <span
                 className={cn('block truncate', record.target?.type === 'case' || (!record.target && record.case_id) ? 'font-mono text-xs' : '')}
@@ -337,7 +381,7 @@ export function AuditTable({
           </TableCell>
         ) : null}
         {showSummary ? (
-          <TableCell density="compact" className="min-w-0 text-muted-foreground">
+          <TableCell density="compact" className={cn('min-w-0 text-muted-foreground', rowPad)}>
             <span className="block truncate" title={summary || undefined}>
               {summary}
             </span>
@@ -398,7 +442,7 @@ export function AuditTable({
           </TableRow>
         </TableHeader>
         <TableBody onKeyDown={onKeyDown}>
-          {items.map((item) => {
+          {(shownCount < items.length ? items.slice(0, shownCount) : items).map((item) => {
             if (item.kind === 'group') {
               const id = groupStopId(item.runId);
               const first = item.records[0];
@@ -460,7 +504,7 @@ export function AuditTable({
                     // A phone has one narrow Event column: the investigation takes the
                     // whole row, its title first, then its time, outcome and steps, then
                     // its actions, each on a line of its own.
-                    <TableCell density="compact" colSpan={columns} className="min-w-0 px-3">
+                    <TableCell density="compact" colSpan={columns} className={cn('min-w-0 px-3', rowPad)}>
                       <span className="flex min-w-0 flex-col gap-1">
                         <span className="flex min-w-0 items-start gap-2">
                           {chevron}
@@ -483,15 +527,15 @@ export function AuditTable({
                     </TableCell>
                   ) : (
                     <>
-                      <TableCell density="compact" numeric className={cn('truncate text-muted-foreground', timePad)}>
+                      <TableCell density="compact" numeric className={cn('truncate text-muted-foreground', timePad, rowPad)}>
                         <time dateTime={first.ts} title={first.ts}>
                           {formatRowTime(first.ts, zone, nowMs)}
                         </time>
                       </TableCell>
-                      <TableCell density="compact" className={outcomePad}>
+                      <TableCell density="compact" className={cn(outcomePad, rowPad)}>
                         <GroupOutcomeMark outcome={outcome} className="max-w-full text-sm" />
                       </TableCell>
-                      <TableCell density="compact" colSpan={columns - 2} className={cn('min-w-0', eventPad)}>
+                      <TableCell density="compact" colSpan={columns - 2} className={cn('min-w-0', eventPad, rowPad)}>
                         <span className="flex min-w-0 items-center gap-2">
                           <span className="flex min-w-0 flex-1 items-center gap-2">
                             {chevron}

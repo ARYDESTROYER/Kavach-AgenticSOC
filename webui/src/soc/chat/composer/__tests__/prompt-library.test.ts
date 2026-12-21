@@ -6,7 +6,8 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import type { ChatPrompt } from '@/lib/types';
+import { HUNT_PROMPTS } from '@/lib/hunt-prompts';
+import type { ChatPrompt, ChatToolInfo } from '@/lib/types';
 import { SAVED_PROMPT_ID_RE, SAVED_PROMPT_LIMITS, normaliseSavedPrompts } from '../../chat-api';
 import {
   CATEGORY_LABEL,
@@ -30,7 +31,21 @@ import {
   promptbookSteps,
   visibleStarters,
 } from '../prompt-library';
-import { makeContext } from './fixtures';
+import { ALL_TOOLS, makeContext } from './fixtures';
+
+/** The fixture catalogue plus the entity and hunt tools the hunt promptbooks name. */
+const HUNT_TOOLS: ChatToolInfo[] = (['investigate_entity', 'run_hunt', 'hunt_analyze'] as const).map((name) => ({
+  ...ALL_TOOLS[0],
+  name,
+  label: name,
+}));
+const withHuntTools = (deny: Record<string, string> = {}) => {
+  const base = makeContext({ tools: [...ALL_TOOLS, ...HUNT_TOOLS] });
+  return {
+    ...base,
+    tools: base.tools.map((t) => (t.name in deny ? { ...t, allowed: false, missing: [deny[t.name]] } : t)),
+  };
+};
 
 describe('placeholders', () => {
   it('finds each placeholder once, in order, across spellings and steps', () => {
@@ -117,11 +132,46 @@ describe('starter prompts', () => {
 
   it('are offered only when every tool they need is allowed (fail closed)', () => {
     expect(visibleStarters(null)).toEqual([]);
-    const all = visibleStarters(makeContext());
+    const all = visibleStarters(withHuntTools());
     expect(all.length).toBe(STARTER_PROMPTS.length);
+    // Without the hunt tools in the catalogue the hunt promptbooks are not offered.
+    expect(visibleStarters(makeContext()).some((p) => p.id.startsWith('starter:book-hunt-'))).toBe(false);
     const noIntel = visibleStarters(makeContext({}, { lookup_indicator: 'enrichment:read' }));
     expect(noIntel.some((p) => p.tools?.includes('lookup_indicator'))).toBe(false);
     expect(noIntel.some((p) => p.id === 'starter:explain-case')).toBe(true);
+  });
+});
+
+describe('the hunt promptbooks (Round 20, HUNT-D13, CHATUI D19)', () => {
+  const hunt = STARTER_PROMPTS.filter((p) => p.id.startsWith('starter:book-hunt-'));
+
+  it('maps each of the six through book(slug, hunt, ...) at the end of the starters', () => {
+    expect(hunt.map((p) => p.id)).toEqual(HUNT_PROMPTS.map((p) => `starter:${PROMPTBOOK_ID_PREFIX}${p.slug}`));
+    expect(STARTER_PROMPTS.slice(-HUNT_PROMPTS.length)).toEqual(hunt);
+    for (const [i, p] of hunt.entries()) {
+      const source = HUNT_PROMPTS[i];
+      expect(p).toMatchObject({ title: source.title, category: 'hunt', starter: true, tools: source.tools });
+      expect(isPromptbook(p)).toBe(true);
+      const plan = planPrompt(p);
+      expect(plan).toMatchObject({ book: true, steps: [...source.steps], params: [] });
+    }
+  });
+
+  it('lists every one under All and under Hunt', () => {
+    const offered = visibleStarters(withHuntTools());
+    for (const filter of ['all', 'hunt'] as const) {
+      const titles = filterPrompts(offered, filter, '').map((p) => p.title);
+      for (const p of HUNT_PROMPTS) expect(titles, `${filter}: ${p.title}`).toContain(p.title);
+    }
+    expect(filterPrompts(offered, 'triage', '').some((p) => p.id.startsWith('starter:book-hunt-'))).toBe(false);
+  });
+
+  it('fails closed on a denied hunt tool', () => {
+    const offered = visibleStarters(withHuntTools({ run_hunt: 'sources:read' }));
+    const ids = new Set(offered.map((p) => p.id));
+    for (const p of HUNT_PROMPTS) {
+      expect(ids.has(`starter:${PROMPTBOOK_ID_PREFIX}${p.slug}`), p.slug).toBe(!p.tools.includes('run_hunt'));
+    }
   });
 });
 

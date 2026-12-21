@@ -4,6 +4,7 @@
  * failure pairing and the plain words for outcomes, fields and user agents.
  */
 import { describe, expect, it } from 'vitest';
+import { formatRange } from '@/lib/time';
 
 import {
   EMPTY_LOCAL_FILTERS,
@@ -162,7 +163,12 @@ describe('times, ranges and the export file name', () => {
   it('says the range in words', () => {
     expect(rangePhrase({ from: 'now-7d', to: null }, NOW)).toBe('last 7 days');
     expect(rangeLabel({ from: 'now-90d', to: null }, NOW)).toBe('Last 90 days');
-    expect(rangePhrase({ from: '2026-10-18T15:10:00Z', to: '2026-10-25T15:10:00Z' }, NOW)).toBe('18 Oct 15:10 to 25 Oct 15:10 UTC');
+    // Round 19: an absolute window reads in the viewer's zone, through the shared range grammar.
+    expect(rangePhrase({ from: '2026-10-18T15:10:00Z', to: '2026-10-25T15:10:00Z' }, NOW, 'utc')).toBe(
+      formatRange(Date.parse('2026-10-18T15:10:00Z'), Date.parse('2026-10-25T15:10:00Z'), { zone: 'utc' }),
+    );
+    expect(rangePhrase({ from: 'now-1d/d', to: 'now/d' }, NOW)).toBe('yesterday');
+    expect(rangeLabel({ from: 'now/w', to: null }, NOW)).toBe('This week');
   });
 });
 

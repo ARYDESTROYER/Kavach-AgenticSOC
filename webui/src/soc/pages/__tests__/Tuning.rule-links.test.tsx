@@ -108,6 +108,9 @@ describe('Auto-tuning rule list: every rule name is a RuleLink', () => {
     expect(rows).toHaveLength(2);
     for (const [row, rule] of rows.map((r, i) => [r, RECS.rule_noise[i].rule_id] as const)) {
       const link = within(row).getByRole('button', { name: `Open rule ${rule}` });
+      // Leftover L11 (WCAG 2.5.3): the link shows the value, which its accessible name holds.
+      expect(link).toHaveTextContent(rule);
+      expect(link.getAttribute('aria-label')).toContain(link.textContent ?? '\u0000');
       const inspect = within(row).getByRole('button', { name: `Inspect rule ${rule}` });
       expect(inspect).not.toContainElement(link);
       expect(link).not.toContainElement(inspect);

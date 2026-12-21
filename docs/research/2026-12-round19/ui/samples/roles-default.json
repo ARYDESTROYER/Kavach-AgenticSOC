@@ -1,0 +1,465 @@
+{
+  "_note": "GET /api/roles on the seeded Demo with no operator override (Round 19 UIX part 1). backend/tests/test_round19_roles_modified.py holds this matrix equal to the response with no override; the Console's By default sentences are pinned against it.",
+  "roles": [
+    "super_admin",
+    "soc_manager",
+    "analyst_tier2",
+    "analyst_tier1",
+    "responder",
+    "auditor"
+  ],
+  "default_role": "analyst_tier1",
+  "rbac_enabled": false,
+  "matrix": {
+    "super_admin": {
+      "cases": [
+        "*"
+      ],
+      "sources": [
+        "*"
+      ],
+      "settings": [
+        "*"
+      ],
+      "users": [
+        "*"
+      ],
+      "proposals": [
+        "*"
+      ],
+      "runbooks": [
+        "*"
+      ],
+      "rag": [
+        "*"
+      ],
+      "memory": [
+        "*"
+      ],
+      "cost": [
+        "*"
+      ],
+      "audit": [
+        "*"
+      ],
+      "metrics": [
+        "*"
+      ],
+      "team": [
+        "*"
+      ],
+      "hunts": [
+        "*"
+      ],
+      "data_export": [
+        "*"
+      ],
+      "system_updates": [
+        "*"
+      ],
+      "notifications": [
+        "*"
+      ],
+      "branding": [
+        "*"
+      ],
+      "sessions": [
+        "*"
+      ],
+      "demo": [
+        "*"
+      ],
+      "terminology": [
+        "*"
+      ],
+      "automation": [
+        "*"
+      ],
+      "roles": [
+        "*"
+      ],
+      "models": [
+        "*"
+      ],
+      "enrichment": [
+        "*"
+      ],
+      "inapp": [
+        "*"
+      ],
+      "rules": [
+        "*"
+      ]
+    },
+    "soc_manager": {
+      "cases": [
+        "*"
+      ],
+      "sources": [
+        "*"
+      ],
+      "settings": [
+        "*"
+      ],
+      "users": [
+        "manage"
+      ],
+      "proposals": [
+        "*"
+      ],
+      "runbooks": [
+        "*"
+      ],
+      "rag": [
+        "*"
+      ],
+      "memory": [
+        "*"
+      ],
+      "cost": [
+        "view"
+      ],
+      "audit": [
+        "view",
+        "export"
+      ],
+      "metrics": [
+        "view"
+      ],
+      "team": [
+        "view"
+      ],
+      "hunts": [
+        "read",
+        "run",
+        "manage"
+      ],
+      "data_export": [
+        "export"
+      ],
+      "system_updates": [
+        "read"
+      ],
+      "notifications": [
+        "*"
+      ],
+      "branding": [
+        "*"
+      ],
+      "sessions": [
+        "*"
+      ],
+      "demo": [
+        "*"
+      ],
+      "terminology": [
+        "*"
+      ],
+      "automation": [
+        "*"
+      ],
+      "roles": [
+        "*"
+      ],
+      "models": [
+        "*"
+      ],
+      "enrichment": [
+        "*"
+      ],
+      "inapp": [
+        "*"
+      ],
+      "rules": [
+        "*"
+      ]
+    },
+    "analyst_tier2": {
+      "cases": [
+        "read",
+        "write",
+        "close",
+        "assign",
+        "comment",
+        "reinvestigate"
+      ],
+      "sources": [
+        "read"
+      ],
+      "settings": [
+        "read"
+      ],
+      "proposals": [
+        "read"
+      ],
+      "runbooks": [
+        "read",
+        "run"
+      ],
+      "hunts": [
+        "read",
+        "run"
+      ],
+      "rag": [
+        "read"
+      ],
+      "memory": [
+        "read"
+      ],
+      "cost": [
+        "view"
+      ],
+      "metrics": [
+        "view"
+      ],
+      "notifications": [
+        "read"
+      ],
+      "branding": [
+        "read"
+      ],
+      "sessions": [
+        "read"
+      ],
+      "demo": [
+        "read"
+      ],
+      "terminology": [
+        "read"
+      ],
+      "automation": [
+        "read"
+      ],
+      "roles": [
+        "read"
+      ],
+      "models": [
+        "read"
+      ],
+      "enrichment": [
+        "read"
+      ],
+      "inapp": [
+        "read"
+      ],
+      "rules": [
+        "read"
+      ]
+    },
+    "analyst_tier1": {
+      "cases": [
+        "read",
+        "write",
+        "comment",
+        "assign"
+      ],
+      "sources": [
+        "read"
+      ],
+      "settings": [
+        "read"
+      ],
+      "proposals": [
+        "read"
+      ],
+      "runbooks": [
+        "read",
+        "run"
+      ],
+      "hunts": [
+        "read",
+        "run"
+      ],
+      "rag": [
+        "read"
+      ],
+      "memory": [
+        "read"
+      ],
+      "cost": [
+        "view"
+      ],
+      "metrics": [
+        "view"
+      ],
+      "notifications": [
+        "read"
+      ],
+      "branding": [
+        "read"
+      ],
+      "sessions": [
+        "read"
+      ],
+      "demo": [
+        "read"
+      ],
+      "terminology": [
+        "read"
+      ],
+      "automation": [
+        "read"
+      ],
+      "roles": [
+        "read"
+      ],
+      "models": [
+        "read"
+      ],
+      "enrichment": [
+        "read"
+      ],
+      "inapp": [
+        "read"
+      ],
+      "rules": [
+        "read"
+      ]
+    },
+    "responder": {
+      "cases": [
+        "read",
+        "write",
+        "comment",
+        "assign"
+      ],
+      "sources": [
+        "read"
+      ],
+      "settings": [
+        "read"
+      ],
+      "proposals": [
+        "read",
+        "approve"
+      ],
+      "runbooks": [
+        "read",
+        "run"
+      ],
+      "hunts": [
+        "read",
+        "run"
+      ],
+      "rag": [
+        "read"
+      ],
+      "memory": [
+        "read"
+      ],
+      "cost": [
+        "view"
+      ],
+      "metrics": [
+        "view"
+      ],
+      "notifications": [
+        "read"
+      ],
+      "branding": [
+        "read"
+      ],
+      "sessions": [
+        "read"
+      ],
+      "demo": [
+        "read"
+      ],
+      "terminology": [
+        "read"
+      ],
+      "automation": [
+        "read"
+      ],
+      "roles": [
+        "read"
+      ],
+      "models": [
+        "read"
+      ],
+      "enrichment": [
+        "read"
+      ],
+      "inapp": [
+        "read"
+      ],
+      "rules": [
+        "read"
+      ]
+    },
+    "auditor": {
+      "cases": [
+        "read"
+      ],
+      "sources": [
+        "read"
+      ],
+      "settings": [
+        "read"
+      ],
+      "proposals": [
+        "read"
+      ],
+      "runbooks": [
+        "read"
+      ],
+      "hunts": [
+        "read"
+      ],
+      "rag": [
+        "read"
+      ],
+      "memory": [
+        "read"
+      ],
+      "cost": [
+        "view"
+      ],
+      "audit": [
+        "view",
+        "export"
+      ],
+      "metrics": [
+        "view"
+      ],
+      "team": [
+        "view"
+      ],
+      "notifications": [
+        "read"
+      ],
+      "branding": [
+        "read"
+      ],
+      "sessions": [
+        "read"
+      ],
+      "demo": [
+        "read"
+      ],
+      "terminology": [
+        "read"
+      ],
+      "automation": [
+        "read"
+      ],
+      "roles": [
+        "read"
+      ],
+      "models": [
+        "read"
+      ],
+      "enrichment": [
+        "read"
+      ],
+      "inapp": [
+        "read"
+      ],
+      "rules": [
+        "read"
+      ]
+    }
+  },
+  "modified_builtin_roles": [],
+  "custom_roles": []
+}

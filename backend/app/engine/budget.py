@@ -178,6 +178,8 @@ class BudgetGate:
             "monthly": _window_status(spent["monthly"], monthly_cap, warn_pct),
             "excluded_surfaces": list(exclude_surfaces),
             "excluded_today": round(spent.get("excluded_daily", 0.0), 6),
+            # Round 19 (EVR, 4.12): where the events share stands on the same spend.
+            "events_share": _events_share_block(budget, spent),
         }
 
     # ----- internals -----
@@ -259,6 +261,25 @@ class BudgetGate:
         if warnings:
             return {"action": "warn", "reason": "; ".join(warnings)}
         return {"action": "allow"}
+
+
+def _events_share_block(budget: Any, spent: dict[str, float]) -> dict[str, Any] | None:
+    """Round 19 (EVR, 4.12): ``{share, applies, reason, reached, window, limit_usd,
+    monthly_limit_usd}`` from :func:`app.engine.events_routing.events_share_state` over this read's
+    spend (the route adds ``reached_at`` and withholds the amounts without cost:view). Never raises."""
+    if budget is None:
+        return None
+    try:
+        from .events_routing import events_share_state
+
+        state = events_share_state(
+            budget=budget, day_spent=spent.get("daily"), month_spent=spent.get("monthly"),
+        )
+        out = state.to_dict()
+        out.pop("spent_usd", None)
+        return out
+    except Exception:  # noqa: BLE001 - advisory
+        return None
 
 
 def _f(value: Any) -> float | None:

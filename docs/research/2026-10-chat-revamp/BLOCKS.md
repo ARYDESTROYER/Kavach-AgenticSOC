@@ -333,6 +333,61 @@ Where the two disagree, the **v2 amendments** below win, then `SPEC.md`, then th
     the same axis. A severity series carries all five levels with zeros, Critical to Info, even
     under a `top_n`, and a "No severity" line after them only while cases have no readable
     severity (Round 14 SPEC §11.1 "Severity in case trend charts").
+40. **Log query transparency and the event view (Round 18 LOGQ SPEC §6; amends §5.3 `table`,
+    `query` and InternalRef).** A `query` block may carry `dsl` (the native request body that ran,
+    Elasticsearch Query DSL as JSON text, at most 4,000 characters; a body that does not fit is
+    left out, never cut) and `source_id` (the source that ran it); a fan-out answer has one query
+    block per source that answered, each with its own "Open in Logs" (`sourceId` set). A `table`
+    block may carry `event_refs`, aligned with `rows` like `drill` (`{source_id, id, index?}` or
+    `null`), which the analyst's "View event" opens through `GET /api/logs/event`; an invalid ref
+    is dropped, never fatal, and the model never receives it. InternalRef `opts` gain
+    `logEntity`, `logEntityKind` (`ip`, `user`, `host`, `domain`, `hash`, `url`) and
+    `logEntityRole` (`any`, `source`, `destination`), the Logs page's entity filter (named like
+    `logQuery`, because the Console's in-memory `entity` nav opt is an Ask AI subject). A chat
+    `categories` block of "matched as" roles is `overlapping` (one event can hold a value in two
+    roles), so it offers no donut and no stack. Blocks stored before Round 18 have none of these
+    and render as before.
+41. **Blocks on panels, record kinds and placeholders (Round 20 CHATUI SPEC D6, D18, D32 to
+    D34, D36, D38, 5.2; amends 28, 32 and 33).** A framed block is the Console's Panel surface
+    (`BlockFrame`, in the chat route chunk: `.surface-panel rounded-xl`, no border, no shadow,
+    no hang into the gutter), padded 20 px at its sides and foot (16 px in a block column under
+    28rem) with its side padding published as `--frame-px`, so a table bleeds to the panel's
+    edges and scrolls sideways inside it; its header is the 14/20 semibold title, the 12/16
+    caption 2 px under it and one control at rest, the ⋯ menu (Add to report beside it on hover,
+    focus within the block, or while the block is in the report). A Brief is a document panel
+    padded 24 px with a 20/26 title and 18/24 section headings. Widths (amends 32): in the
+    Workspace a `markdown` block is capped at the 40rem prose measure (`--chat-prose`, its rule
+    naming both `data-block-width=compact` and `data-block-type=markdown`, so it outranks the
+    compact cap) and a `callout`, compact like `entity`, `case_list` and `mitre`, at the 48rem
+    column (`--chat-col`), both from the column's start edge; without a host (the Case Manager
+    embed) the variables fall back to 32's 38rem and 42rem. `kpi_group` draws the Overview's
+    strip tiles on its panel (`chrome="strip"`, amends 28). A chart legend draws a severity
+    series as its `SeverityWord` and every series' total summed from the block's own data when
+    the unit is a count. Table cells: `status` as `CaseStatus`, `case` as a case link, `risk` as
+    the score and an `aria-hidden` 32 x 4 px bar in its band's colour, `entity` and `code` in
+    mono without the inline-code chip; the last text column is at least 8.5rem, clamped to two
+    lines with its whole text in `title`, before the table scrolls. A `record_kind` column's cell
+    that holds exactly one of LOGS's words ("Alert", "Event", "Undeclared") renders as that word
+    with its glyph (`BellRing`, `Activity`, `CircleDashed`), no chip and no hue; any other text
+    renders as text. When such a table's rows hold two kinds or more, the kind view ("Rows
+    shown", a radio group named "Rows shown by kind": "All kinds" and one option per kind
+    present with its count of the rows held) filters the rows in place and announces "Showing
+    {n} of {m} rows ({word})"; the caption, Copy data and every export keep every row, and the
+    choice is not stored. Below a 30rem block such a table renders as the event list (three
+    lines a record, a button opening the event sheet when the row has an `event_ref`). A
+    `categories` chart whose dimension is LOGS's record-kind dimension and whose labels are all
+    kind words renders, in its default view, as Records by kind: one `aria-hidden` bar in three
+    neutral tones and an entry per kind with its count and its share (whole per cents by largest
+    remainder); its view menu still offers the table. While the blocks chunk loads, each block's
+    placeholder is `BlockFrame` with the block's own title, the caption it will show and the
+    answer's scope line, and a body of the height the block will take
+    (`placeholder-geometry.ts`, from the block's data and width with the renderers' constants;
+    measured equal within 1 px in `measure-chat.mjs` M10 for charts, the bar list and the drawn
+    bar chart, a cut block's "Showing top" note, tables, KPI groups, case lists and Records by
+    kind at 1440 x 900; an entity card reserves its parts and is outside the claim, since its
+    facts can wrap). `schema.ts` and `answer-blocks.contract.json` are
+    unchanged: the Kind cell is an ordinary string cell, and blocks stored before Round 20
+    render on the new frame with no Kind column.
 
 ---
 
@@ -821,6 +876,8 @@ Proposed in `src/soc/chat/blocks/charts/`:
 
 - Every block wrapper gets `content-visibility: auto; contain-intrinsic-size: auto
   320px`. Off-screen charts skip layout and paint but stay in the accessibility tree.
+  Since Round 20 (amendment 41) a card inside the latest two exchanges, or inside the range
+  a deep link opened, is `content-visibility: visible`: its first frame is its real box.
 - One ResizeObserver per chart is fine at these sizes.
 - No animation, so restoring 30 charts costs one render each.
 
