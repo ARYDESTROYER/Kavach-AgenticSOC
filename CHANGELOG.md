@@ -12,6 +12,45 @@ History is reconstructed from `git log`.
 
 ## [Unreleased]
 
+No changes yet.
+
+## [0.2.1] - 2026-12-21
+
+The first patch of the 0.2 line, carrying Rounds 17 to 20 as built on `Testing` after the
+`v0.2.0` tag. It brings, from Round 20, investigations that can read every log source (opt-in,
+`investigator_logs.mode` `v2`; `v1`, the original access, stays the default) with an audit row
+written before every agent log read and one read limit per source, alerts, event logs and
+undeclared records told apart everywhere chat and the investigator look, threat hunting in chat
+and a daily event review at 06:00 (off by default) with the Hunts page, a rebuilt chat page and
+a Health page in Settings; from Round 19, event logs beside alerts sent to an investigation on a
+signal, with Event activity in Case Manager and an events share of the AI budget, a Logs
+explorer with one query language, a page and a fuller Test connection for each source with
+every saved key bound to its own address, runbook trial telemetry, Move back to trial and a
+Performance view; from Round 18, chat log querying on Elasticsearch with View event and a
+visual case Summary; and from Round 17, runbook trials, the case Summary, larger runbook fields
+and the restored sign-in page with an Enter your code step. Compatibility changes: a source key
+is sent only to the address it was saved for (`422 source_key_required`, `422
+source_secret_in_settings`, `422 deployment_key_required`); `PUT /api/settings` answers `409
+hunting_moved` for the daily event review's plan, which `PUT /api/hunts/schedule` edits;
+`POST /api/jobs` refuses the `hunt_run` kind (`422 hunt_run_not_submittable`); `POST
+/api/auth/reauth` needs the code of an account with two-factor sign-in; `POST
+/api/connectors/test` is deprecated; event clusters from a feed declared as Events go to an
+investigation on a signal unless `events_routing.mode` is `volume`; and three key-value
+namespaces are added (`runbook_trials`, `source_tests`, `hunts`) beside additive cases and
+config mapping fields on Elasticsearch, with no SQL migration and no new index or table.
+Upgrade from 0.2.0: a deployment bootstrapped on 0.2.0 updates from the Console's **Update
+v0.2.1**, and one still on v0.1.1 bootstraps once from the exact `v0.2.1` tag with
+`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env`; after it, run **Test
+now** on each source. Rollback boundary: the N to N-1 rollback lane pins `v0.2.0` with its
+forward contract and passes both scenarios on PostgreSQL 16, which proves that 0.2.0 boots on
+0.2.1's data, keeps preference keys it does not model and reads back the stored Test connection
+and daily event review documents unchanged, while its full save of a case drops the Event
+activity fields (`member_count` then reads the retained list); from 0.2.0's code, not the
+lane, such a save also loses the findings' evidence references. The image-level rehearsal on a
+Docker host is maintainer action M5. Updater protocol 1, signed-plan schema 1, state schema 1
+and the frozen Compose base are unchanged; the updater's own version moves to 0.2.1, so the
+Console update replaces the installed supervisor.
+
 ### Added
 
 - **Investigations can read your log sources** (Round 20, LOGS; off by default). **Settings →
@@ -1563,11 +1602,6 @@ History is reconstructed from `git log`.
   `member_count` (`long`) through the existing additive cases mapping extension (a property
   that exists is never changed), and `deploy/mappings/tlsoc-agent-cases.template.json`
   matches it.
-
-## [0.2.1] - 2026-12-09
-
-Testing candidate for the first 0.2 patch, not yet tagged. The frozen release preparation
-moves the `[Unreleased]` notes here and sets the tag date.
 
 ## [0.2.0] - 2026-12-02
 

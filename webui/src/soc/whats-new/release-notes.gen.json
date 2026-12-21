@@ -5,15 +5,15 @@
   "releases": [
     {
       "version": "0.2.1",
-      "status": "testing",
-      "date": null,
+      "status": "released",
+      "date": "2026-12-21",
       "title": "A rebuilt chat page, event logs, a daily review and a Health page",
       "summary": "Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.",
       "docs": "releases/0.2.1/",
       "updates": [
         {
           "id": "0.2.1.2026-12-r20",
-          "date": null,
+          "date": "2026-12-21",
           "title": "A rebuilt chat page, the investigator's reads, a daily review and a Health page",
           "highlights": [
             {
