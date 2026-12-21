@@ -58,15 +58,15 @@ when infrastructure and external model calls are not part of your evaluation.
 ## 1. Check out version 0.2
 
 After its complete signed publication and canonical runtime acceptance succeed, use
-the immutable `v0.2.0` Stable tag. Use `Testing` only for an explicitly unreleased
+the immutable `v0.2.1` Stable tag. Use `Testing` only for an explicitly unreleased
 evaluation.
 
-=== "Stable 0.2.0 (after acceptance)"
+=== "Stable 0.2.1 (after acceptance)"
 
     ```bash
     git clone https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git
     cd Kavach-AgenticSOC
-    git checkout v0.2.0
+    git checkout v0.2.1
     ```
 
 === "Testing (unreleased preview)"
@@ -87,7 +87,7 @@ default branch, so check out `main` or the release tag explicitly (see
 and required checks must still be verified independently. Do not create or move a
 release tag locally.
 
-Use `v0.2.0` only when its canonical GitHub Release, plan signature, public image
+Use `v0.2.1` only when its canonical GitHub Release, plan signature, public image
 digests, and canonical PostgreSQL Compose runtime acceptance all verify. Otherwise use a
 previously verified Stable release, or Testing only for an explicitly unreleased
 evaluation.
@@ -114,10 +114,18 @@ evaluation.
       canonical v0.1.1 bootstrap failed closed before application mutation because
       matching absent legacy state-schema labels were normalized asymmetrically.
 
-??? note "What the 0.2.0 build carries"
+??? note "What the 0.2.1 build carries"
 
-    Version 0.2.0 retains the writable updater trust cache and least-privilege
-    verification assets, and moves only architecture-neutral Console builder work to
+    Version 0.2.1 changes no state schema, updater protocol, signed-plan schema, process
+    privilege or frozen-base bytes, and keeps the `ARYDESTROYER/Kavach-AgenticSOC` update
+    repository. Its updater moves to version 0.2.1, so a deployment bootstrapped on 0.2.0
+    updates from the Console's **Update v0.2.1**, which also replaces the installed
+    supervisor; a deployment still on v0.1.1 bootstraps once from the exact `v0.2.1` tag.
+    It adds three key-value namespaces (`runbook_trials`, `source_tests` and `hunts`) and no
+    SQL migration, index or table. See [Agentic SOC 0.2.1](../releases/0.2.1.md).
+
+    It keeps what 0.2.0 brought: the writable updater trust cache and least-privilege
+    verification assets, and only architecture-neutral Console builder work on
     BuildKit's native platform. The final nginx runtime remains target-platform-specific.
     It also restores the runner-owned verification fixture to private mode only after
     verifier exit, and folds in the never-tagged 0.1.13 legacy bootstrap correction. It

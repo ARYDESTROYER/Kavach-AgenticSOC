@@ -7,8 +7,8 @@ There are **two distinct environments**. Confusing them causes most build/deploy
 pain, so they are documented separately.
 
 > **Branch topology:** the remote uses `Testing` for integration and default
-> `main` for accepted Stable source. Version 0.2.0 is Stable only when the exact
-> verified `main` commit has the immutable `v0.2.0` tag and matching signed/public
+> `main` for accepted Stable source. Version 0.2.1 is Stable only when the exact
+> verified `main` commit has the immutable `v0.2.1` tag and matching signed/public
 > artifacts. The immutable `v0.1.10` and `v0.1.11` tags are superseded,
 > non-installable failed-publication records. The immutable `v0.1.12` tag completed
 > its signed/public publication but is bootstrap-blocked by its legacy installed-

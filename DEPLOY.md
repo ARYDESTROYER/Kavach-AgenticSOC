@@ -5,22 +5,23 @@ The product is a read-only triage layer that consumes alerts from
 **any** SIEM / EDR / XDR and turns raw alert volume into audited, cost-metered,
 human-reviewable cases.
 
-The current source version is `0.2.1` (documentation line `0.2`), a Testing candidate.
+The current release is `0.2.1` (documentation line `0.2`), the first patch of the 0.2 line.
 Source builds default to `TLSOC_RELEASE_CHANNEL=testing`; set `stable` only while
 building the exact accepted `main` commit from its immutable `v0.2.1` tag. Version and channel
-are independent, so a Testing candidate cannot report itself as Stable merely
+are independent, so a Testing build cannot report itself as Stable merely
 because it already carries the final SemVer.
 
 > **Release topology:** the remote uses `Testing` for integration and default
-> `main` for accepted Stable source. Version 0.2.0 is Stable only when its exact
-> verified `main` commit has the immutable `v0.2.0` tag and matching artifacts. Branch
+> `main` for accepted Stable source. Version 0.2.1 is Stable only when its exact
+> verified `main` commit has the immutable `v0.2.1` tag and matching artifacts; `v0.2.0` was
+> tagged and published on 2026-12-02 and its canonical runtime acceptance is still open. Branch
 > protections, required checks, and release-environment policies are repository
 > administration controls; verify them independently rather than inferring
 > acceptance from a branch or tag name.
 
 > **Do not deploy or bootstrap from `v0.1.4` or `v0.1.5`.** Those immutable
 > publication attempts did not produce a canonical signed plan and public GitHub
-> Release, so neither is an installation source. Use `v0.2.0` only when the complete
+> Release, so neither is an installation source. Use `v0.2.1` only when the complete
 > publication gate, canonical signed Release,
 > anonymous digest-pull evidence, and canonical PostgreSQL Compose runtime acceptance
 > verify; otherwise use a previously verified
@@ -46,9 +47,9 @@ because it already carries the final SemVer.
 > signed/public publication gate, including anonymous reads and Stable documentation,
 > but canonical v0.1.1 bootstrap failed closed before application mutation because
 > two matching missing legacy state-schema labels were normalized asymmetrically.
-> These historical attempts are superseded by the separately gated `v0.2.0`
-> release, which folds in the never-tagged 0.1.13 correction, and are not supported
-> installation sources.
+> These historical attempts are superseded by the separately gated 0.2 releases
+> (`v0.2.0`, which folds in the never-tagged 0.1.13 correction, then `v0.2.1`), and are not
+> supported installation sources.
 
 > **Repository identity.** The repository is `ARYDESTROYER/Kavach-AgenticSOC`, and
 > releases from 0.2.0 on are signed under that name. Set
@@ -423,7 +424,7 @@ organization deliberately publishes the `core` target under a site-specific imag
 name, add only the required clients in a derived image, for example:
 
 ```dockerfile
-FROM registry.example/tlsoc-backend-core:0.2.0
+FROM registry.example/tlsoc-backend-core:0.2.1
 RUN pip install --no-cache-dir confluent-kafka boto3   # only what you need
 ```
 
@@ -562,13 +563,13 @@ independently. Back up first and follow
 ```bash
 cd <repo-root>
 git fetch --tags origin
-git checkout v0.2.0   # replace with the exact accepted release tag
+git checkout v0.2.1   # replace with the exact accepted release tag
 ./scripts/agentic-soc-compose.sh up -d --build
 ```
 
-Once its immutable publication gate completes, version 0.2.0 is the supported
-bootstrap boundary for supervised updates. The supported v0.1.1 to v0.2.0 transition must run
-from the clean, exact annotated v0.2.0 tag whose commit remains contained in
+Once its immutable publication gate completes, version 0.2.1 is the supported
+bootstrap boundary for supervised updates. The supported v0.1.1 to v0.2.1 transition must run
+from the clean, exact annotated v0.2.1 tag whose commit remains contained in
 `origin/main`, while the reference v0.1.1 PostgreSQL stack is still running, with
 `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` already in `.env`:
 
@@ -577,11 +578,13 @@ from the clean, exact annotated v0.2.0 tag whose commit remains contained in
 ```
 
 That host-authorized step installs the private Unix-socket supervisor transport, then
-has it verify, preflight, and apply the signed, digest-pinned v0.2.0 release. The
+has it verify, preflight, and apply the signed, digest-pinned v0.2.1 release. The
 bootstrap transition therefore uses the same pull-first, quiesce, PostgreSQL backup,
 identity/readiness, receipt, and automatic rollback state machine as later Console
 updates. After bootstrap, a freshly authenticated built-in super administrator can
-install a later compatible Stable release from the top-bar **Update vX.Y.Z** action.
+install a later compatible Stable release from the top-bar **Update vX.Y.Z** action: a
+deployment bootstrapped on 0.2.0 reaches 0.2.1 through **Update v0.2.1**, which also replaces
+its installed supervisor, and needs no second bootstrap.
 Bootstrap restores a preserved override only before durable job submission. Before
 the `/v1/jobs` request it transfers ownership to the supervisor, so an interrupted
 client never races the accepted job by rewriting active pins. Its mode-0600,
@@ -593,11 +596,11 @@ publication attempts, the published-but-bootstrap-blocked `v0.1.6` through
 `v0.1.8` records, the failed-publication `v0.1.9` through `v0.1.11` records, and the
 fully published but bootstrap-blocked `v0.1.12` record cannot be relabeled Stable.
 If an earlier attempt left an inspectable idle supervisor
-while the application remained on v0.1.1, the 0.2.0
+while the application remained on v0.1.1, the 0.2.1
 bootstrap replaces that version-mismatched supervisor before signature verification.
-Reconcile other states only through the documented 0.2.0 path appropriate to their
+Reconcile other states only through the documented 0.2.1 path appropriate to their
 actual installed release. Bootstrap requires a strictly newer target, so an already
-running 0.2.0 deployment cannot bootstrap itself from the same plan.
+running 0.2.1 deployment cannot bootstrap itself from the same plan.
 
 The supported one-click profile is intentionally narrow: the reference standalone,
 single-replica Docker Compose deployment with the signed canonical base-file hash,

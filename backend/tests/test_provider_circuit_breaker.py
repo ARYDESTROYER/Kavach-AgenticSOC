@@ -427,7 +427,12 @@ def test_an_operator_defined_role_keys_like_any_other() -> None:
     assert tracker.allows("openai", "completion", "router", "m")[0] is True
 
 
-def test_the_completion_and_embedding_channels_are_independent() -> None:
+def test_the_completion_and_embedding_channels_are_independent(monkeypatch) -> None:
+    # Pin the jitter at its upper bound, as test_silence_can_never_shorten_the_open_wait
+    # does. The open wait is uniform(0, 1 s) under _fast(), so a draw shorter than the gap
+    # between the third failure and the check (seen once in a full run on a busy machine)
+    # legitimately half-opened the key; this test is about channel independence.
+    monkeypatch.setattr(ph.random, "uniform", lambda lo, hi: hi)
     tracker = ph.ProviderHealth(policy=_fast())
     for _ in range(4):
         tracker.record_failure("openai", "unavailable", "m", "embedding",

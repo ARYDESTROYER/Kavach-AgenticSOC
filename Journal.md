@@ -15667,3 +15667,59 @@
 - Tests: on the merged tree, check_docs (98 pages), check_version, check_ci_contract, the release notes and hunt use case checks and the knowledge check pass; ruff fatal clean; every hunt and jobs test file, the records, docs and knowledge files, the fake Elasticsearch and rule filter files, the investigator log adapter, the golden set and the Demo mode and Demo chat files: 2,513 passed, 1 skipped, in 12 minutes. Dash check 0; `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged against the Round 19 merge.
 - Status: done; pushed to `claude/round20` for pull request #159.
 - Next: watch CI on the new head against the 85 minute guard, answer the review thread, then the maintainer's decision on merging into Testing and the 0.2.1 release (part 2b).
+
+### 2026-12-21 08:45Z, REL part 2b builder, 0.2.1 frozen release preparation
+- Context: the user approved the 0.2.1 release. This step is REL SPEC section 5.5 steps 1 to 8 (the browser matrix in step 9 is separate), on branch `claude/release-0.2.1-prep` from `6a2bd975` (Round 20's merge into `Testing`, PR #159, whose push run passed all 22 checks).
+- Did:
+  - CHANGELOG: all 123 `[Unreleased]` entries (121 with a bold lead) move verbatim under `## [0.2.1] - 2026-12-21`, headed by a summary in the style of `[0.2.0]` (Rounds 17 to 20, the compatibility changes, the upgrade from 0.2.0, and the rollback boundary limited to what the lane proves). The placeholder heading is gone and a new `[Unreleased]` reads `No changes yet.`.
+  - What's new notes: they read `released` on the intended tag date 2026-12-21, and the Round 20 update `0.2.1.2026-12-r20` takes that date. The three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14, and no id changed. The three outputs are regenerated.
+  - `docs/releases/0.2.1.md` is final (39,808 characters): the intended tag date with the slip rule, the changelog link at the tag, the evidence that exists (Testing CI run 50185777673 on `6a2bd975`, the rollback lane, the Round 20 closing gates, the spine) and the pending list, the section 5.7 tag commands, and M1 to M7.
+  - M7 is not required: the release and docs workflows, the bootstrap script and the updater code are unchanged since v0.2.0 except `UPDATER_VERSION`; only `ci.yml` changed.
+  - The section 5.4 flips went in one commit across 20 Markdown files plus AGENTS, HANDOFF and ROADMAP. 0.2.1 is the current release, the bootstrap is from v0.1.1 to `v0.2.1`, a bootstrapped 0.2.0 uses the Console's **Update v0.2.1**, and `v0.2.0` reads published with its acceptance open. Per REL-D15, v0.1.1 stays the last Stable release verified as installable. The README badge follows `main`.
+  - The knowledge corpus is regenerated (1,527 chunks).
+  - `test_round20_rel_records.py` gains acceptance 14, 15 (scan plus a reviewed allowlist of 9 historical sentences), 18 (the 121 entry leads as hashes) and 20 (the receipt, which skips until it is committed). The REL AS-BUILT gains a part 2b section.
+- Tests:
+  - `check_version.py` passes as the branch, as a PR into `main`, as `main` and as the `v0.2.1` tag. The release body is 39,886 characters.
+  - The notes, knowledge, `check_docs` (98 pages), CI contract and hunt use case checks pass.
+  - `npm run build` is clean (entry 318,017 B unstamped, budget 318,986 B) and `docs:check` passes.
+  - The records, docs, knowledge, version and What's new backend tests pass after one fix: the HANDOFF "newest" marker was restored. After the fix, 275 passed and 1 skipped in the three files involved; the skip is the receipt.
+  - The What's new and copy-spelling Vitest specs: 91 passed. Ruff's fatal set is clean, the dash check is clean and the spine is byte-identical to `92ace0fe`.
+  - The full backend and Console suites were not run.
+- Status: done for steps 1 to 8. Commits `0f6ede0b`, `0d2dc44a` and `30d5fdcd`; nothing pushed, merged or tagged.
+- Next, in order:
+  1. The full suites on the prepared head.
+  2. The browser matrix on a Stable-stamped build (step 9) and its receipt.
+  3. The PR into `Testing`, with the user's approval.
+  4. The tree-replacement promotion to `main` and the `main` push run.
+  5. The maintainer's annotated `v0.2.1` tag (M4) and the release and Documentation workflows.
+  6. The REL-D26 records change after the tag.
+
+  If the tag slips past 2026-12-21, re-date through `Testing` first. M5 stays open for 0.2.0 and 0.2.1.
+
+### 2026-12-21 10:15Z, REL part 2b browser acceptance agent, release-candidate receipt on the prepared 0.2.1 head
+- Context: REL SPEC section 5.5 step 9 and REL-D27: the release-candidate browser matrix and the Console gates on a Stable-stamped build of the frozen 0.2.1 preparation (head 30d5fdc on claude/release-0.2.1-prep). Nothing pushed, merged or tagged.
+- Did: built the Console with TLSOC_VERSION=0.2.1, TLSOC_RELEASE_CHANNEL=stable, the head's full SHA and its commit date, and started the seeded Demo (run-demo.sh) and an empty backend with the same stamps, each behind vite preview's /api proxy. Wrote docs/research/2026-12-round20/rel/acceptance/release-walk.mjs (Playwright; asserts "v0.2.1 · Stable" first and stops otherwise; 79 routes from console_map.json plus the router.tsx aliases in Light, Dark and System with both schemes at 1440 and 390; page and console errors, failed or 4xx/5xx same-origin requests, overflow, blank main area, axe; the focused What's new check; 44 keyboard, focus, first-run and Help Center checks; addresses and credentials only from environment variables) and its output receipt-30d5fdcdde4b3e70009110c885826a2a0359b64c.md (named with the full SHA, as REL-D27 and the frozen acceptance 20 test require), committed as 593efa2b (research files only).
+- Tests: 632 loads and 44 of 44 checks: 0 unexplained errors or failed requests (4 explained: the deliberate wrong password 401 and the deliberate second Reinvestigate 409), 0 overflow, 0 blank, 0 serious or critical axe; What's new: the 0.2.0.2026-12 marker sees the dialog once, new accounts stamped 0.2.1.2026-12-r20, the page reads "Released 21 Dec 2026" and "Installed here". Build 3,828 modules, entry 318,067 B (budget 318,986 B), Chat route 326,139 B (budget 330,000 B); lint 0/0; gates pass; check:types no drift (355 paths); test:strict 969 files, 11,901 passed, 1 skipped, quiet; first paint 34/34 with REQUIRE_DIST_BUILD=1; test_round20_rel_records.py with the receipt: passes (the receipt test now runs). Backend logs: no traceback or ERROR line.
+- Status: done. Product code unchanged; no defect found. Disposition per matrix row recorded: the Release update area, updater fault injection, bootstrap and self-replacement rehearsals and the Web image's nginx proxy are deferred to M5; several areas are run here in part, each naming what was left out; the receipt does not claim the whole matrix ran.
+- Next: open the "release: prepare Agentic SOC 0.2.1" pull request into Testing (step 10); after the promotion to main, repeat the matrix with this harness on a Stable-stamped build of the merged main commit (section 5.6 step 6) and keep that receipt for the records change after the tag; M5 remains open for 0.2.0 and 0.2.1, so v0.1.1 stays the last Stable release verified as installable.
+
+### 2026-12-21 12:40Z, release fixer and gate keeper, 0.2.1 frozen preparation, review fixes and final gates
+- Context: SPEC section 5.5. The branch is claude/release-0.2.1-prep from 6a2bd975, prepared head 30d5fdcd plus the browser receipt 593efa2b. I verified the reviewer's four findings and the browser result (no defects), then ran the final gates.
+- Did: I confirmed and fixed all four findings in 1b13e6a6.
+  - F1: docs/HANDOFF.md now names 0.2.1 as the release the v0.1.1 bootstrap installs, the v0.2.1 bootstrap as the repair, and an already running 0.2.1 as the deployment that cannot bootstrap. This matches DEPLOY.md. The frozen scan gains three bootstrap-target patterns.
+  - F2: the closing gate figures on docs/releases/0.2.1.md now name the commit they ran on, 4d42bd53, before the pull request's review fixes. The merged tree's full run is the Testing CI run. AS-BUILT says the same.
+  - F3: acceptance 18 now covers all 123 pre-freeze entries, the 121 bold-led ones and the 2 plain ones. AS-BUILT counts them so.
+  - F4: the README badge sentence now says that a Stable-stamped build of the accepted main commit or its tag reads Stable.
+  - Each fix has a records assertion that failed before it. The knowledge corpus was regenerated (1,527 chunks).
+  - In 550e1159 I pinned the full-jitter draw in test_the_completion_and_embedding_channels_are_independent. It failed once in the first full run; a zero draw reproduces it. This follows the existing pattern; the product is unchanged.
+- Tests: on 550e1159 the full backend suite gave 17,546 passed, 32 skipped and 0 failed (53:58). The records tests gave 31 passed.
+- Gates: check_version passes in the branch, PR into main, main and v0.2.1 contexts. The notes, knowledge, hunt use cases, docs (98 pages) and CI contract checks pass. The ruff fatal set is clean. The dash check, the spine check against 92ace0fe and the privacy grep are clean. No webui change came after the browser receipt.
+- Status: done. The preparation head is 550e1159. Nothing was pushed, tagged or merged.
+- Next: the orchestrator pushes the branch, opens the PR into Testing, promotes to main, runs the browser matrix on the Stable-stamped promoted commit, creates the v0.2.1 tag and runs exact-tag CI and the release. M5 stays open, and v0.1.1 remains the last Stable release verified as installable. Optional follow-up: pin the jitter file-wide in test_provider_circuit_breaker.py.
+
+### 2026-12-21 13:05Z, orchestrator, 0.2.1 frozen release preparation ready for its pull request
+- Context: the user approved the 0.2.1 release (prepare it, promote it to `main`, create the `v0.2.1` tag). The preparation ran as one workflow on `claude/release-0.2.1-prep` from `6a2bd975`: a builder, then an independent reviewer and the Stable-stamped browser acceptance in parallel, then a fixer that verified the findings and ran the final gates.
+- Did: reviewed the result and the branch: six commits, all with the required identity and trailers; the review's four findings (F1 HANDOFF bootstrap target, F2 the closing gate figures tied to `4d42bd53`, F3 the 123 entries, F4 the README badge sentence) confirmed and fixed with a records assertion each; one test-only jitter flake in the circuit breaker test pinned; no product code changed. Appended these four entries. Checked that the read-only API shows branch protection on `main` and `Testing` (required `CI passed`, strict, admins included, linear history); the deployment environments could not be read through the session's proxy, so that part of M3 stays with the maintainer.
+- Tests: re-ran `check_version.py` in all four contexts (branch, PR into `main`, `main` Stable, `v0.2.1` tag Stable): consistent, app 0.2.1, docs 0.2. Dash check and privacy grep of added lines: clean. Spine against `92ace0fe`: empty. The fixer's full backend run on `550e1159`: 17,546 passed, 32 skipped, 0 failed; the browser agent's Console gates on the Stable-stamped `30d5fdcd`: 11,901 passed, 1 skipped, lint 0/0, gates pass, entry 318,067 B.
+- Status: ready to push and open "release: prepare Agentic SOC 0.2.1" into `Testing`.
+- Next: the pull request's CI, the squash merge, the tree-replacement promotion to `main`, the `main` push run, the browser check on a Stable-stamped build of `main`, the annotated `v0.2.1` tag, then the exact-tag CI, the release and Documentation workflows and the REL-D26 records change. M5 stays open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.

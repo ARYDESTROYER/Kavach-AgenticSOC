@@ -1,6 +1,6 @@
 # Install Agentic SOC
 
-This guide installs **Agentic SOC 0.2.0** step by step: from a first look on a workstation,
+This guide installs **Agentic SOC 0.2.1** step by step: from a first look on a workstation,
 through the recommended Docker Compose stack and its setup wizard, to a hardened deployment.
 Every screenshot is a real capture of the Console. Numbered amber outlines mark the
 fields and buttons each step talks about, and the table under each screenshot explains them.
@@ -200,14 +200,14 @@ Then choose what to build:
 
 | You want | Run | When to use it |
 | --- | --- | --- |
-| **Stable 0.2.0** | `git checkout v0.2.0` | Only after the `v0.2.0` [GitHub Release](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases) exists with its signed plan. Git reports a detached HEAD, which is expected for a tag |
+| **Stable 0.2.1** | `git checkout v0.2.1` | Only after the `v0.2.1` [GitHub Release](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases) exists with its signed plan. Git reports a detached HEAD, which is expected for a tag |
 | **Testing** | `git checkout Testing` | The integration branch: the next candidate, for evaluation of unreleased work |
 | **Current Stable source** | `git checkout main` | The last accepted Stable tree. On 2026-12-02 it was also the repository's default branch (on 2026-11-27 the default was still `Testing`) |
 
 Keep a full clone (no `--depth 1`): a later updater bootstrap checks that the release tag is an
 annotated tag contained in `origin/main`. Never create or move a release tag locally. Tags
 `v0.1.4` to `v0.1.12` are historical publication records and are not installation sources; the
-[release notes](docs/releases/0.2.0.md) and [release channels](docs/releases/channels.md) explain
+[release notes](docs/releases/0.2.1.md) and [release channels](docs/releases/channels.md) explain
 the Stable and Testing contract.
 
 ### 5.3 Configure the environment file
@@ -249,7 +249,7 @@ Then add one provider key, for example `TLSOC_OPENAI_API_KEY=<your key>`.
 | `TLSOC_ANTHROPIC_API_KEY` | Optional | Alternative provider for Claude models. Assign models to roles in **Settings → General → Models** after launch |
 | `TLSOC_EMBEDDING_API_KEY` | Optional | Embeddings for knowledge retrieval. Falls back to the OpenAI key, then to local hashing embeddings |
 | `TLSOC_AUTH_COOKIE_SECURE` | Set `true` behind TLS | Makes the session cookie HTTPS-only. Required before **Remember me** is offered over the network |
-| `TLSOC_RELEASE_CHANNEL` | Leave `testing` | Set `stable` only when you build the exact `v0.2.0` tag. A Testing build must not report itself as Stable |
+| `TLSOC_RELEASE_CHANNEL` | Leave `testing` | Set `stable` only when you build the exact `v0.2.1` tag. A Testing build must not report itself as Stable |
 | `TLSOC_ES_URL`, `TLSOC_ES_API_KEY`, `TLSOC_ES_CA_CERT`, `TLSOC_ES_VERIFY_CERTS` | Optional | Pre-seed one Elasticsearch pull source at boot. This is the restart-safe alternative to typing the key in the wizard. In 0.2.1 this backend reads Elasticsearch only: an OpenSearch or Wazuh indexer at this address reads Error, `this backend reads Elasticsearch only` (see [COMPATIBILITY.md](COMPATIBILITY.md)). `TLSOC_ES_CA_CERT` is a file path inside the backend container, not a host path: for a private CA, mount the certificate with an [override file](#use-an-override-file-for-local-changes) (under `tlsoc-backend`, `volumes:` `- /absolute/host/path/ca.crt:/certs/ca.crt:ro`, with an absolute host path to a file the container user can read) and set `TLSOC_ES_CA_CERT=/certs/ca.crt` |
 | `TLSOC_ABUSEIPDB_API_KEY`, `TLSOC_VIRUSTOTAL_API_KEY` | Optional | Keyed enrichment. Keyless providers run without keys. The base Compose file also forwards the Round 3 keys listed in `.env.example` (for example `TLSOC_GREYNOISE_API_KEY` and `TLSOC_SHODAN_API_KEY`); only the twelve Round 11 keys need `deploy/docker-compose.enrichment-keys.yml` (see below) |
 | `TLSOC_PG_USER`, `TLSOC_PG_DB` | Optional | Database user and name, both `tlsoc` by default. Like the password, they apply only when the `tlsoc-pgdata` volume is first created: set them before the first `up` and do not change them afterwards |
@@ -1060,8 +1060,8 @@ before each upgrade, and follow the
 
 **The one-time bootstrap.** An installation made before the supervisor existed cannot grant itself
 host authority. For the supported transition from a running v0.1.1 reference PostgreSQL deployment
-to v0.2.0, an operator runs once, on the host, from a clean checkout of the exact annotated
-`v0.2.0` tag contained in `origin/main`. First set
+to v0.2.1, an operator runs once, on the host, from a clean checkout of the exact annotated
+`v0.2.1` tag contained in `origin/main`. First set
 `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env`: releases from 0.2.0 on
 are signed under that name, and the bootstrap refuses a missing line, the repository's former
 name in any letter case, or the new name in the wrong letter case. It prints the line to add and
@@ -1073,7 +1073,9 @@ never edits `.env` itself.
 
 It refuses a modified or untracked checkout, a lightweight or mismatched tag, an unsupported
 topology, missing durable secrets or an active update, and it never force-replaces work in
-progress. It cannot bootstrap a deployment that already runs 0.2.0. After a bootstrap, use
+progress. It cannot bootstrap a deployment that already runs 0.2.1. A deployment bootstrapped on
+0.2.0 needs no second bootstrap: once the release is published its release badge offers
+**Update v0.2.1**, which the built-in Super admin starts from the Console. After a bootstrap, use
 `./scripts/agentic-soc-compose.sh` for every lifecycle command: it layers the supervisor's
 digest pins, refuses `--build` while a signed release is active, and blocks changing commands
 while an update runs. The full contract is in [Upgrades and promotion](docs/operations/upgrades.md).
@@ -1135,7 +1137,7 @@ manually.
    ```bash
    cd /path/to/your-stack        # the directory that holds the stack's docker-compose.yml
    git clone https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git agentic-kibana
-   git -C agentic-kibana checkout v0.2.0   # only once the v0.2.0 GitHub Release exists (section 5.2); otherwise use Testing or stay on main
+   git -C agentic-kibana checkout v0.2.1   # only once the v0.2.1 GitHub Release exists (section 5.2); otherwise use Testing or stay on main
    ```
 
 2. **Mint two scoped API keys, once, with the superuser.** Never give Agentic SOC the `elastic`

@@ -6,7 +6,26 @@
 > source of truth for *where we are*, *how to run it*, *what's done*, and *what's next*.
 > Everything in here is verified against the repo as of the date below — not from memory.
 
-- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-17
+- **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-21
+- **0.2.1 release preparation (2026-12-21, after Round 20):** the user approved the 0.2.1 release.
+  Round 20 merged into `Testing` as `6a2bd975` (PR #159, 2026-12-17), whose push run passed
+  every CI lane and the `CI passed` aggregate. The frozen release preparation, on branch
+  `claude/release-0.2.1-prep` from that commit (REL SPEC section 5.5,
+  `docs/research/2026-12-round20/rel/SPEC.md`), moves the `[Unreleased]` notes under `##
+  [0.2.1] - 2026-12-21` and opens an empty `[Unreleased]`, marks the What's new notes released
+  on the **intended tag date 2026-12-21** (the Round 20 update `0.2.1.2026-12-r20` takes that
+  date; the three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14), finalises
+  [Agentic SOC 0.2.1](releases/0.2.1.md) with the evidence that exists and the pending list,
+  and flips every release-status statement to 0.2.1 as the current release. Next, in order:
+  the preparation's pull request into `Testing`, the browser matrix on a Stable-stamped build
+  of the prepared head, the tree-replacement promotion to `main` (REL-D13), the `main` push
+  run, the maintainer's annotated `v0.2.1` tag (M4) and the release and Documentation
+  workflows. If the tag slips past 2026-12-21, a change through `Testing` re-dates the
+  heading, the notes, the Round 20 update and the release page first (REL-D25). The tag
+  itself, the runs and the published digests are recorded after they happen (REL-D26).
+  Canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a bootstrapped
+  0.2.0 and the rollback to 0.2.0) is still open for 0.2.0 and 0.2.1, so v0.1.1 remains the
+  last Stable release verified as installable.
 - **Round 20 (newest, 2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
   19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
   built in parts, reviewed and fixed, then merged with a chat integration agent and an
@@ -260,10 +279,11 @@
   (2026-07-14/15)** fixed **47 verified findings** (0 crit / 10 high / 24 med / 13 low)
   from a 24-auditor + adversarial-verify Workflow — **one atomic commit per finding, no
   co-author**, on `Testing` (`c5516e5`→`abd0385`).
-  The current source version is **`0.2.1`** (documentation line 0.2), a Testing candidate
-  on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded. It is a Stable
+  The current release is **`0.2.1`** (documentation line 0.2), the first patch of the 0.2
+  line on top of 0.2.0, into which the never-tagged 0.1.13 candidate folded; its frozen
+  release preparation names the intended tag date 2026-12-21. It is a Stable
   release only when the exact accepted `main` commit has the immutable `v0.2.1` tag and
-  matching artifacts. `Testing` is the permanent integration and acceptance branch;
+  matching artifacts, and installable only after its canonical acceptance (M5). `Testing` is the permanent integration and acceptance branch;
   accepted changes are promoted through a pull request to the Stable `main` branch and
   re-verified there. GitHub's default branch is `main` (maintainer action M1 is done; on
   2026-11-27 it was still `Testing`). The immutable `v0.2.0` tag was created on 2026-12-02
@@ -347,17 +367,19 @@
   fails closed. The browser and
   ordinary backend never receive the Docker socket, host commands, arbitrary artifact
   coordinates, or registry credentials. The supported canonical `v0.1.1` deployment
-  requires one manual updater bootstrap to install the strictly newer signed 0.2.0
-  release after its canonical Release, signature, and public images verify. A
+  requires one manual updater bootstrap to install the strictly newer signed 0.2.1
+  release from the exact `v0.2.1` tag after its canonical Release, signature, and public
+  images verify (a deployment bootstrapped on 0.2.0 needs no second bootstrap and updates
+  from the Console's **Update v0.2.1**, which also replaces its supervisor). A
   Testing/source-built 0.1.3 deployment, either non-installable 0.1.4/0.1.5
   publication attempt, or the published-but-
   bootstrap-blocked 0.1.6/0.1.7/0.1.8/0.1.12 artifact records, or failed-publication
   0.1.9/0.1.10/0.1.11 records must instead be reconciled
   according to their actual installed state; none can be relabelled Stable. An
   earlier failed bootstrap that left an inspectable idle older supervisor on an unchanged
-  v0.1.1 application is repaired by the v0.2.0 bootstrap, which replaces the
+  v0.1.1 application is repaired by the v0.2.1 bootstrap, which replaces the
   version-mismatched supervisor before signature verification. An already-running
-  0.2.0 deployment cannot bootstrap itself from the same-version plan. Bootstrap
+  0.2.1 deployment cannot bootstrap itself from the same-version plan. Bootstrap
   safely reuses or replaces only inspectable idle supervisor state; an active/unreadable
   state fails closed. Bootstrap transfers
   lifecycle ownership before job submission and reuses a private per-release start key

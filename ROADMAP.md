@@ -11,7 +11,7 @@ Vitest clean, **#3 `decide()` byte-identical**, and
 docs + Journal updated. Commit or publish only after the user or maintainer
 intentionally authorizes that repository mutation.
 
-**Current candidate (Version `0.2.1`, documentation line 0.2; Rounds 17 to 20):** runbook
+**Current release (Version `0.2.1`, documentation line 0.2; Rounds 17 to 20):** runbook
 trials ("In trial", then "Published"), the case Summary in place of the Brief, the restored
 sign-in page with an Enter your code step, and most runbook text fields and lists ten times
 longer (the titles, identifiers, phases, lookups and the library's size keep their limits)
@@ -26,8 +26,17 @@ can read every log source (opt-in, `investigator_logs.mode`), an audit row befor
 log read and one read limit per source, alerts, event logs and undeclared records told apart
 everywhere chat and the investigator look, threat hunting in chat and the daily event review
 at 06:00 (off by default) with the Hunts page, the rebuilt chat page and a Health page in
-Settings. See the Round 17 to 20 entries in `CHANGELOG.md` `[Unreleased]` and `Journal.md`.
-It is a Testing candidate on top of 0.2.0.
+Settings. See the `[0.2.1]` section of `CHANGELOG.md` and `Journal.md`. It is the first patch
+of the 0.2 line on top of 0.2.0. ◐ **Release preparation (2026-12-21):** Round 20 merged into
+`Testing` as `6a2bd975` (PR #159) with every CI lane green; the frozen release preparation
+(REL SPEC section 5.5) dates the `[0.2.1]` heading, the What's new notes and the Round 20 update
+2026-12-21, the **intended tag date**, finalises `docs/releases/0.2.1.md` and flips the
+release-status statements. Still to come: its pull request into `Testing`, the browser matrix
+on a Stable-stamped build, the tree-replacement promotion to `main`, the `main` push run, the
+maintainer's annotated `v0.2.1` tag (M4) and the release and Documentation workflows; the tag
+and its runs are recorded after they happen. Canonical acceptance (M5: the v0.1.1 bootstrap,
+the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is open for 0.2.0 and
+0.2.1, so v0.1.1 remains the last Stable release verified as installable.
 
 **Version `0.2.0` (documentation line 0.2; Round 16):** the
 never-tagged 0.1.13 candidate folds into 0.2.0, released under the
