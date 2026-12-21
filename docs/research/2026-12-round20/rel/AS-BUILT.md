@@ -657,4 +657,8 @@ matrix on a Stable-stamped build of the prepared head, is a separate step and ha
   fixes, with the merged tree run in full by the `Testing` CI run; acceptance 18 also covers
   the two plain entries (123 in all); and the README's badge sentence says a build of the
   accepted `main` commit or its tag, stamped Stable, reads Stable. Each fix has a records
-  assertion that failed before it.
+  assertion that failed before it. The full backend run on the fixed head failed one test once,
+  `test_the_completion_and_embedding_channels_are_independent`: the breaker's open wait is
+  drawn with full jitter, uniform(0, 1 s) under the test's policy, and a short draw half-opened
+  the key before the check. The test now pins the draw at its upper bound, as
+  `test_silence_can_never_shorten_the_open_wait` already does; the product is unchanged.
