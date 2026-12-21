@@ -367,17 +367,19 @@
   fails closed. The browser and
   ordinary backend never receive the Docker socket, host commands, arbitrary artifact
   coordinates, or registry credentials. The supported canonical `v0.1.1` deployment
-  requires one manual updater bootstrap to install the strictly newer signed 0.2.0
-  release after its canonical Release, signature, and public images verify. A
+  requires one manual updater bootstrap to install the strictly newer signed 0.2.1
+  release from the exact `v0.2.1` tag after its canonical Release, signature, and public
+  images verify (a deployment bootstrapped on 0.2.0 needs no second bootstrap and updates
+  from the Console's **Update v0.2.1**, which also replaces its supervisor). A
   Testing/source-built 0.1.3 deployment, either non-installable 0.1.4/0.1.5
   publication attempt, or the published-but-
   bootstrap-blocked 0.1.6/0.1.7/0.1.8/0.1.12 artifact records, or failed-publication
   0.1.9/0.1.10/0.1.11 records must instead be reconciled
   according to their actual installed state; none can be relabelled Stable. An
   earlier failed bootstrap that left an inspectable idle older supervisor on an unchanged
-  v0.1.1 application is repaired by the v0.2.0 bootstrap, which replaces the
+  v0.1.1 application is repaired by the v0.2.1 bootstrap, which replaces the
   version-mismatched supervisor before signature verification. An already-running
-  0.2.0 deployment cannot bootstrap itself from the same-version plan. Bootstrap
+  0.2.1 deployment cannot bootstrap itself from the same-version plan. Bootstrap
   safely reuses or replaces only inspectable idle supervisor state; an active/unreadable
   state fails closed. Bootstrap transfers
   lifecycle ownership before job submission and reuses a private per-release start key

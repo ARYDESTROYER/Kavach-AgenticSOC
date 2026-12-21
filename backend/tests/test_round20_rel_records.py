@@ -249,13 +249,25 @@ PRE_FREEZE_ENTRY_LEADS = (
     "eaeac9b853d3 ebe21a223d3d ec9a987895ba f0253b05734a f2cf8b346000 f3100264644f "
     "f97f3e9d1e1d "
 ).split()
+#: The two top-level entries of that section without a bold lead, each as the first 12 hex
+#: digits of sha256 over the first 60 characters of the entry text (123 entries in all).
+PRE_FREEZE_PLAIN_ENTRY_LEADS = ("33c5c9117e8c", "e42d533cf21c")
 
-#: Section 5.4's four patterns, each matched inside one sentence.
+#: Section 5.4's four patterns, and three the release review added for the bootstrap
+#: target (a sentence it missed named 0.2.0 as the release v0.1.1 bootstraps to), each
+#: matched inside one sentence.
 STALE_STATUS_PATTERNS = {
     "checkout of v0.2.0": re.compile(r"\bcheck ?out\b.*\bv0\.2\.0\b", re.IGNORECASE),
     "0.2.0 Stable only when": re.compile(r"Version 0\.2\.0 is Stable only when"),
     "0.2.1 a Testing candidate": re.compile(r"0\.2\.1\b.*\bTesting candidate"),
     "bootstrap to v0.2.0": re.compile(r"\bbootstrap.*\bto v0\.2\.0\b", re.IGNORECASE),
+    "bootstrap installs 0.2.0": re.compile(
+        r"\bbootstrap\b.*\bv?0\.2\.0 (?:release|plan)\b", re.IGNORECASE
+    ),
+    "the 0.2.0 bootstrap": re.compile(r"\bv?0\.2\.0 bootstrap\b", re.IGNORECASE),
+    "running 0.2.0 cannot bootstrap": re.compile(
+        r"\brunning v?0\.2\.0\b.*\bcannot bootstrap\b", re.IGNORECASE
+    ),
 }
 #: The historical sentences the scan accepts, reviewed like code: (file, a phrase that
 #: names the sentence, the pattern it trips, why it stays). Each must still exist.
@@ -471,8 +483,43 @@ def test_the_021_section_keeps_every_entry_the_unreleased_section_held() -> None
     assert sum(expected.values()) == 121
     missing = expected - leads
     assert not missing, sorted(missing)
+    plain = Counter(
+        hashlib.sha256(entry[:60].encode("utf-8")).hexdigest()[:12]
+        for entry in re.findall(r"^- (?!\*\*)(.+)$", section, re.MULTILINE)
+    )
+    expected_plain = Counter(PRE_FREEZE_PLAIN_ENTRY_LEADS)
+    assert sum(expected.values()) + sum(expected_plain.values()) == 123
+    missing_plain = expected_plain - plain
+    assert not missing_plain, sorted(missing_plain)
     for round_name in ("Round 17", "Round 18", "Round 19", "Round 20"):
         assert round_name in section, round_name
+
+
+#: The commit the Round 20 closing gates ran on, before the pull request's review fixes
+#: changed code (the daily event review's finalize resume, the backend CI time).
+ROUND20_CLOSING_GATES_SHA = "4d42bd53"
+
+
+def test_the_release_page_ties_the_closing_gate_figures_to_the_commit_they_ran_on() -> None:
+    """The closing gate figures were measured before the merge's last code changes, so the
+    release page never presents them as a run of the released tree."""
+    page = RELEASE_PAGE.read_text(encoding="utf-8")
+    blocks = [b for b in re.split(r"\n(?=- )|\n\s*\n", page) if "17,510" in b]
+    assert blocks, "the release page no longer cites the closing gate figures"
+    for block in blocks:
+        flat = " ".join(block.split())
+        assert ROUND20_CLOSING_GATES_SHA in flat, flat[:200]
+        assert "before the pull request's review fixes" in flat, flat[:200]
+
+
+def test_the_readme_badge_sentence_names_the_main_commit_as_stable() -> None:
+    """A Stable-stamped build of the accepted main commit reads Stable before the tag exists
+    (section 5.6 step 6), so the badge sentence never ties Stable to the tag alone."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    sentences = [s for s in _sentences(text) if f"`v{VERSION} · Stable` on" in s]
+    assert sentences, "README no longer gives the badge example"
+    for sentence in sentences:
+        assert "`main` commit" in sentence and "stamped Stable" in sentence, sentence[:200]
 
 
 @frozen_only

@@ -647,8 +647,9 @@ check and how to run it locally.
 - The current release is **0.2.1** (documentation line 0.2), the first patch of the 0.2
   line: Stable from the exact accepted `main` commit that carries the annotated tag `v0.2.1`.
   `v0.2.0` was tagged and published on 2026-12-02. The Console header always shows the
-  running version and channel, for example `v0.2.1 · Stable` on a build of the tag and
-  `v0.2.1 · Testing` on any other build.
+  running version and channel, for example `v0.2.1 · Stable` on a build of the accepted
+  `main` commit or its `v0.2.1` tag stamped Stable, and `v0.2.1 · Testing` on any other
+  build.
 - A tag is installable only when its signed GitHub Release, public digest-pinned images and
   canonical runtime acceptance all exist. The canonical acceptance of 0.2.0 and of 0.2.1 (the
   v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to it) is still open, so
