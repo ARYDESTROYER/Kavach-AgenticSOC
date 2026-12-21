@@ -12,15 +12,24 @@
  *   (c) a clear link card routes to the Detection & rules home via `onOpenRules`
  *       (wired by the Settings page to `setSection('detection_rules')`).
  *
- * The section imports no api client anymore, so the test is fully offline.
+ * The section's one read (Round 20: the daily event review's line reads the schedule through
+ * the shared request helper) is held pending here, so the test stays offline and nothing
+ * updates after an assertion; the line itself is covered by the Hunts mirrors spec.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 
+import { request } from '@/lib/api';
 import { TooltipProvider } from '@/ui/tooltip';
 import type { AutomationRule, Preferences } from '@/lib/types';
 
 import { AutomationSection } from '../automation';
+import { scheduleSample } from '@/soc/hunts/__tests__/fixtures';
+
+vi.mock('@/lib/api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/api')>();
+  return { ...actual, request: vi.fn(() => new Promise(() => {})) };
+});
 
 function prefsWithRules(rules: AutomationRule[], enabled = false): Preferences {
   return { threshold_automation: { enabled, rules } } as unknown as Preferences;
@@ -88,5 +97,37 @@ describe('Round-6 — Automation section is de-duplicated (no embedded rule edit
     expect(screen.queryByRole('button', { name: /open detection & rules/i })).toBeNull();
     // The empty-count copy still renders.
     expect(screen.getByText(/no case-automation rules yet/i)).toBeTruthy();
+  });
+});
+
+describe('Round 20: the Daily event review row while its schedule is read (CX-9)', () => {
+  function reviewGroup() {
+    return screen.getByRole('group', { name: 'Daily event review' });
+  }
+
+  it('shows a loading state, keeps its name and Open schedule, and never says "not loaded"', async () => {
+    // The default mock holds the read pending (the Demo's first read takes about ten seconds).
+    renderSection(prefsWithRules([]));
+    const group = reviewGroup();
+    expect(group).not.toHaveTextContent(/not loaded/i);
+    expect(within(group).getByText('Daily event review', { selector: 'p' })).toBeTruthy();
+    expect(within(group).getByRole('button', { name: /open schedule/i })).toBeTruthy();
+    const status = within(group).getByRole('status', { name: 'Reading the schedule' });
+    // The delayed grammar: invisible for its first 200ms, then shown, the row's place kept.
+    await waitFor(() => expect(status).toHaveAttribute('data-loading-delayed', 'shown'));
+    expect(group).not.toHaveTextContent(/not loaded/i);
+  });
+
+  it('says the next run once the schedule is read, and "could not be read" after a failure', async () => {
+    vi.mocked(request).mockResolvedValueOnce(scheduleSample());
+    const { unmount } = renderSection(prefsWithRules([]));
+    expect(await within(reviewGroup()).findByText('Daily event review: On, next run Thursday at 06:00 (UTC)')).toBeTruthy();
+    expect(within(reviewGroup()).queryByRole('status')).toBeNull();
+    unmount();
+
+    vi.mocked(request).mockRejectedValueOnce(new Error('down'));
+    renderSection(prefsWithRules([]));
+    expect(await within(reviewGroup()).findByText('Daily event review: could not be read')).toBeTruthy();
+    expect(within(reviewGroup()).queryByRole('status')).toBeNull();
   });
 });

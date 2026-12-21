@@ -60,12 +60,16 @@ row of page tabs.
   feedback quality and the LLM spend of the selected range, then a module with the
   knowledge base and memory figures as they are now, beside the corpus by source and
   the memory by author. The case counts cover every case in the store, so their
-  captions read "all time"; only the LLM spend follows the time range.
+  captions read "all time"; only the LLM spend follows the time range, so on this tab
+  the range is on the **LLM spend** module, not in the page header. It is the same
+  range the header shows on the other tabs and on Cost.
   **Needs human** counts the open cases whose AI verdict is Needs human ("open now"),
   the same figure Standup and the dashboards show: a case an analyst has closed no
   longer waits for a person, so it is not counted.
   **Resolved or closed** and the active count beside it come from the server's own
-  split by status, never from the total minus a count. Each bar's percentage is its
+  split by status, never from the total minus a count; open
+  [Event activity](case-manager.md#event-activity) is named beside the active count ("12
+  active and 3 in Event activity"), not in it. Each bar's percentage is its
   share of the whole ("51% of 77"), and each ranked module has its own **Count** or
   **A to Z** switch. **Runbook usage** shows which Published runbook guided each case's
   investigation, with **No runbook** when none did; it shows usage only and does not
@@ -146,6 +150,12 @@ response. Missing eligible samples remain missing rather than being displayed as
 zero. The **MTTR** tile on the Operational tab is the median (p50) of the same clock,
 from case creation, or detection when recorded, to the first time the case was resolved
 or closed, over the cases that are resolved or closed now. Later edits do not change it.
+
+For a case that waited in [Event activity](case-manager.md#event-activity), MTTA, MTTR,
+dwell and the Mean time to respond trend start when the case left it (a verdict, an owner
+or a person's decision), as its SLA does, and a close made while a case was Event activity
+gives them no sample. The MTTR tile then reads "8 of 10 resolved or closed timed", and its
+explanation names that start "Left Event activity". MTTD is unchanged.
 
 ## Posture and quality
 
@@ -433,7 +443,10 @@ or calls), the detailed ledger with its cost composition, and the top cost drive
 tile and module names the range it covers, except **Today**. **Spend over time** places
 the ledger's hourly spend on the range's own time axis, hour by hour for the last 24
 hours and day by day for longer ranges, with the hours that had no spend counted as
-zero; the change on **Total cost** compares the second half of the range with the first.
+zero. It draws a straight line between buckets, marks each bucket as a point when there
+are 14 or fewer, has a spend scale on its left, and its tooltip names the series
+**Spend**. The change on **Total cost** compares the second half of the range with the
+first.
 **Per hour** and **Per day** divide the range total by the hours or days of the range
 itself, so a 7-day range reads per day over 7 days, not over the 8 calendar days it
 touches.

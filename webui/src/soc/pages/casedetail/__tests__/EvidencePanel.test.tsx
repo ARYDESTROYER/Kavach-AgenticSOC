@@ -126,6 +126,32 @@ describe('EvidencePanel: threat context and related cases', () => {
     expect(within(section).getByText('demo-splunk')).toBeInTheDocument();
   });
 
+  it('lists the triage read\'s related cases with how each relates, with no correlation link (LIVE-1)', () => {
+    // The Summary's Related cases come from the triage read (the same entity or rule); its
+    // "All related" lands here, so the section lists the same cases, never "No related".
+    listCasesMock.mockClear();
+    const onNavigate = vi.fn();
+    renderEvidence({ ...CASE, entity: { type: 'user', value: 'pnair' } } as unknown as Case, {
+      onNavigate,
+      related: [
+        { case_id: 'c7', case_number: 'CASE-7', title: 'Same user, earlier', verdict: 'TRUE_POSITIVE', status: 'closed',
+          created_at: null, relationship: ['same_entity', 'same_rule'] },
+        { case_id: 'c8', case_number: 'CASE-8', title: '', verdict: null, status: 'open', created_at: null,
+          relationship: ['same_entity'] },
+      ],
+    });
+    const section = screen.getByTestId('evidence-related');
+    expect(section).toHaveAttribute('data-section', 'related-cases');
+    fireEvent.click(within(section).getByRole('button', { name: 'Same user, earlier' }));
+    expect(onNavigate).toHaveBeenCalledWith('case_manager', { caseId: 'c7' });
+    // A case the read gave no title shows its number.
+    expect(within(section).getByRole('button', { name: 'CASE-8' })).toBeInTheDocument();
+    expect(section).toHaveTextContent('Same user · same rule');
+    expect(section).not.toHaveTextContent('No related cases.');
+    // The read resolved them all: nothing to look up.
+    expect(listCasesMock).not.toHaveBeenCalled();
+  });
+
   it('is not rendered without cross-source data', () => {
     renderEvidence();
     expect(screen.queryByTestId('evidence-related')).toBeNull();

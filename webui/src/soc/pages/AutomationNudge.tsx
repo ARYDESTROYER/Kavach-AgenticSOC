@@ -20,6 +20,7 @@
 import * as React from 'react';
 import { Sparkles, Loader2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/soc/auth';
+import { useNavigateOptional } from '@/soc/router';
 import { Alert, AlertTitle, AlertDescription } from '@/ui/alert';
 import { Button } from '@/ui/button';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
@@ -61,6 +62,22 @@ export function AutomationNudge({ onEnabled, onReview, onDismiss, profile }: Aut
   React.useEffect(() => {
     if (profile) setSelected(profile);
   }, [profile]);
+
+  // Round 19 (EVR, SPEC 5.7): one line on how event clusters reach an investigation.
+  const navigate = useNavigateOptional();
+  const [eventRouting, setEventRouting] = React.useState<'signal' | 'volume' | null>(null);
+  React.useEffect(() => {
+    let live = true;
+    import('@/lib/api-events-routing')
+      .then((m) => m.getEventsRouting())
+      .then((summary) => {
+        if (live) setEventRouting(summary.mode);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
 
   // Only show controls to a principal who can act on them (never a 403 dead-end).
   if (!canTune) return null;
@@ -121,6 +138,19 @@ export function AutomationNudge({ onEnabled, onReview, onDismiss, profile }: Aut
           />
           <p className="mt-1 text-xs text-muted-foreground">{AUTOPILOT_PROFILE_BLURBS[selected]}</p>
         </div>
+
+        {eventRouting ? (
+          <p className="mt-3 text-xs text-muted-foreground" data-testid="automation-event-routing">
+            Event routing: {eventRouting === 'volume' ? 'on the routing score' : 'on a signal'}.{' '}
+            <button
+              type="button"
+              className="rounded-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              onClick={() => navigate('settings', { section: 'advanced', anchor: 'advanced-event-routing' })}
+            >
+              Event routing settings
+            </button>
+          </p>
+        ) : null}
 
         <p className="mt-3 text-xs text-muted-foreground">
           Autopilot never turns on the cost/irreversible levers for you — batch inference

@@ -630,6 +630,17 @@ describe('Overview — KPI drill-down depth', () => {
     expect(lastQuery()).not.toHaveProperty('status_group');
   });
 
+  it('leaves Event activity out of the Open cases population (Round 19 EVR)', async () => {
+    renderOverview();
+    await screen.findByTestId('page-hero');
+    await openPanel('kpi-open-cases');
+    expect(lastQuery().activity).toBe('exclude');
+    // Only the open stock leaves it out; a cohort tile counts every arrival.
+    await switchMetric('resolved-closed');
+    await waitFor(() => expect(lastQuery().status_group).toBe('terminal'));
+    expect(lastQuery()).not.toHaveProperty('activity');
+  });
+
   it('offers the statuses seen across EVERY page read, and resets them per question', async () => {
     const pageOne = [
       { ...CASES[0], case_id: 'u-1', status: 'open', title: 'Open one' },

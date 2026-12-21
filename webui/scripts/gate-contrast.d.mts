@@ -7,7 +7,7 @@ export interface ContrastResult {
   theme: string;
   /** Human-readable axis name (e.g. 'critical-text (text)'). */
   name: string;
-  /** 'text' | 'text-wash' | 'on-fill' | 'nontext' | 'panel-text' | 'panel-text-wash' | 'panel-nontext' | 'separation' | 'sign-in-text' | 'sign-in-nontext' | 'selected-text'. */
+  /** 'text' | 'text-wash' | 'on-fill' | 'nontext' | 'panel-text' | 'panel-text-wash' | 'panel-nontext' | 'separation' | 'sign-in-text' | 'sign-in-nontext' | 'selected-text' | 'menu-highlight' | 'severity-word'. */
   kind: string;
   /** The bar this axis must clear (4.5 or 3.0; a grouped-panel separation's own floor). */
   bar: number;
@@ -34,6 +34,13 @@ export const PANEL_TEXT_AXES: string[];
 export const PANEL_MUTED_TEXT_AXES: string[];
 /** The floor for the panel against the canvas. */
 export const PANEL_SEPARATION: number;
+/** Round 17: the provenance icon tokens measured on the panel and its hovered row (3:1). */
+export const PANEL_ICON_AXES: string[];
+/** Round 19: the severity bands whose `--panel-<band>-text` word is measured on the hovered row and the selected wash. */
+export const SEVERITY_WORD_AXES: string[];
+export const SUMMARY_FILL_AXES: string[];
+/** Round 17 review: the text tokens the case's side sheets draw flat on `--card` (4.5:1). */
+export const SHEET_TEXT_AXES: string[];
 /** The floor for the panel's muted step against the panel. */
 export const PANEL_MUTED_SEPARATION: number;
 /** The floor for the in-panel hover (and the selected wash) against the panel. */
@@ -42,11 +49,17 @@ export const PANEL_HOVER_SEPARATION: number;
 export const PANEL_STEP_SEPARATION: number;
 /** The alpha of the KPI tiles' hover wash (`hover:bg-accent/30`). */
 export const KPI_HOVER_WASH_ALPHA: number;
-/** Text tokens measured on the canvas the sign-in page sits on. */
+/** The rule that holds the sign-in page's identity canvas tokens. */
+export const SIGN_IN_SCOPE: string;
+/** Text tokens measured on the sign-in page's slab and canvas. */
 export const SIGN_IN_TEXT_AXES: string[];
+/** The surfaces the sign-in text is measured on. */
+export const SIGN_IN_SURFACES: Array<{ name: string; token: string }>;
 /** The sign-in page's field edges and focus ring, with the surface each is measured on. */
 export const SIGN_IN_NON_TEXT_AXES: Array<{ name: string; fg: string; bg: string }>;
 /** The ink a selected tab or pressed tile raises its muted text to. */
 export const SELECTED_TEXT_AXES: string[];
 /** The selected fills that ink is measured on (`--accent`, `--panel-accent`). */
 export const SELECTED_FILLS: string[];
+/** Round 18: the highlighted menu row's leading rule, against the row's wash and the popover (3:1). */
+export const MENU_HIGHLIGHT_AXES: Array<{ name: string; fg: string; bg: string }>;

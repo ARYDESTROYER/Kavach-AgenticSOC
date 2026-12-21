@@ -46,6 +46,9 @@ export const TAG_FULL_PENDING = 'No room for another one. Remove one to add this
 /** The scroll margin a TagInput field carries (the gap kept when it scrolls into view). */
 export const TAG_FIELD_SCROLL_MARGIN = 'scroll-my-4';
 
+/** A chip whose value is longer than this shows the whole value on hover (Round 17). */
+export const TAG_CHIP_TITLE_FROM = 32;
+
 /**
  * Scroll a TagInput field (label, input and the line under it) into view, the least
  * distance needed. A no-op when it is already in view.
@@ -218,9 +221,18 @@ export const TagInput = React.forwardRef<HTMLInputElement, TagInputProps>(
                 {value.map((tag, i) => (
                   <li
                     key={`${tag}-${i}`}
-                    className="inline-flex items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-foreground"
+                    className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-sm bg-muted px-1.5 py-0.5 text-xs text-foreground"
+                    data-tag-chip=""
                   >
-                    <span>{tag}</span>
+                    {/* A long value (a runbook tag holds 640 characters since Round 17) is
+                        cut with an ellipsis on screen; the whole value stays in the text a
+                        screen reader reads, and shows on hover. */}
+                    <span
+                      className="min-w-0 max-w-64 truncate"
+                      title={tag.length > TAG_CHIP_TITLE_FROM ? tag : undefined}
+                    >
+                      {tag}
+                    </span>
                     <IconButton
                       label={`Remove ${tag}`}
                       size="sm"

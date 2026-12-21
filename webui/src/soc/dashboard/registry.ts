@@ -523,7 +523,7 @@ const DEFS: WidgetDef[] = [
   {
     type: 'chart.noise_funnel',
     title: 'Noise reduction',
-    description: 'Raw alerts reduced to cases and outcomes over the window.',
+    description: 'Raw records reduced to cases and outcomes over the window.',
     icon: Filter,
     category: 'chart',
     Component: NoiseFunnelWidget,

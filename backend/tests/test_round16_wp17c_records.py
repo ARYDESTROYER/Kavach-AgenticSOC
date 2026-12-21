@@ -143,7 +143,8 @@ def test_the_sign_in_alt_text_names_the_heading_the_login_page_shows():
     # A device that remembers nobody greets with "Sign in to {wordmark}"; the capture is
     # from a signed-out browser, so the alt text names that heading, not "Welcome back".
     login = _read(LOGIN_TSX)
-    assert "rememberedUser ? 'Welcome back' : `Sign in to ${wordmark}`" in login
+    # Round 17: "Welcome back" also ends after Change account (the `welcomeBack` flag).
+    assert "rememberedUser && welcomeBack ? 'Welcome back' : `Sign in to ${wordmark}`" in login
     for page in (INSTALL, FIRST_RUN_MD):
         text = _read(page)
         alts = re.findall(r"!\[([^\]]*)\]\([^)]*install-02a-sign-in-username\.webp", text)
@@ -156,7 +157,7 @@ def test_the_sign_in_alt_text_names_the_heading_the_login_page_shows():
     assert "Appears once a username is typed" not in _read(INSTALL)
 
 
-def test_the_case_manager_alt_text_describes_the_brief_lanes():
+def test_the_case_manager_alt_text_describes_the_summary():
     for page in (README, QUICKSTART_MD):
         text = _read(page)
         alts = re.findall(r'alt="([^"]*)"[^>]*>', text) if page == README else []
@@ -164,8 +165,9 @@ def test_the_case_manager_alt_text_describes_the_brief_lanes():
         case_alts = [a for a in alts if a.startswith("Case Manager")]
         assert case_alts, page.name
         for alt in case_alts:
-            assert "Brief tab" in alt, (page.name, alt)
-            assert "Decision lane, labelled Code" in alt, (page.name, alt)
+            assert "Summary tab" in alt, (page.name, alt)
+            assert "Decision, labelled Code" in alt, (page.name, alt)
+            assert "Brief tab" not in alt, (page.name, alt)
 
 
 def test_the_demo_page_states_the_decision_lane_limit():
@@ -190,12 +192,15 @@ def test_the_notes_json_is_valid_and_references_only_shipped_images():
 
 
 def test_every_refreshed_screenshot_is_a_new_capture_of_the_same_frame():
-    # Same name, same 2880 by 1800 frame (1440 by 900 at device scale 2) and the
-    # 250 KB cap, but not the 0.1.13 bytes.
+    # Same name, the frame the screenshot pipeline declares for it (1440 CSS pixels wide at
+    # device scale 2; 900 tall unless its manifest target declares a taller height so every
+    # numbered callout fits, Round 20 REL-D31) and the 250 KB cap, but not the 0.1.13 bytes.
+    manifest = json.loads(_read(DOCS.parent / "scripts" / "screenshots" / "manifest.json"))
+    heights = {Path(t["out"]).name: int(t.get("height", 900)) for t in manifest["targets"]}
     stale = []
     for name, old_sha in REPLACED_0_1_13.items():
         data = (SCREENSHOTS / name).read_bytes()
-        assert _webp_size(data) == (2880, 1800), name
+        assert _webp_size(data) == (2880, 2 * heights.get(name, 900)), name
         assert len(data) <= 250_000, (name, len(data))
         if hashlib.sha256(data).hexdigest() == old_sha:
             stale.append(name)

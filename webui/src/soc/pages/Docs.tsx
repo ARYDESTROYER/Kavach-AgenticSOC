@@ -38,6 +38,7 @@ import {
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { Panel } from '@/design-system';
+import { PANEL_LINK_CLASS } from '@/design-system/panel-link';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 
@@ -187,7 +188,7 @@ export const DOC_CATEGORIES: readonly DocsCategory[] = [
     id: 'admin',
     title: 'Administer',
     shortTitle: 'Admin',
-    description: 'Configure the organization, access, sources, automation, and model controls.',
+    description: 'Configure the organisation, access, sources, automation and model controls.',
     icon: ShieldCheck,
     articles: [
       {
@@ -249,7 +250,7 @@ export const DOC_CATEGORIES: readonly DocsCategory[] = [
       },
       {
         title: 'Configuration',
-        description: 'Map environment variables and runtime settings to deployment behavior.',
+        description: 'Map environment variables and runtime settings to deployment behaviour.',
         path: 'operations/configuration/',
         keywords: ['environment', 'env', 'secrets', 'state backend'],
       },
@@ -415,12 +416,11 @@ export default function Docs({
             <span className="text-sm text-muted-foreground" data-testid="docs-release-line">
               {docsReleaseLine(release.version, docsLine, release.channelLabel)}
             </span>
-            <Button asChild variant="outline" size="sm">
-              <a href={installedDocsUrl}>
-                Browse all guides
-                <ArrowRight aria-hidden />
-              </a>
-            </Button>
+            {/* The panel link grammar (Round 19 UIX 5.12, sweep 10): a link, not a button. */}
+            <a href={installedDocsUrl} className={PANEL_LINK_CLASS} data-panel-link="">
+              Browse all guides
+              <ArrowRight className="size-3.5 shrink-0" aria-hidden />
+            </a>
             <Button asChild variant="ghost" size="sm">
               <a
                 href={sourceDocsUrl}

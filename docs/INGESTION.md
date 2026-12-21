@@ -113,13 +113,26 @@ Every connector publishes a `ConnectorManifest` (`connectors/base.py`) declaring
 its `ingest_modes`, `query_language`, capabilities, and — crucially — the
 `auth_fields` + `config_fields` the wizard renders. The flow:
 
-1. Wizard lists available connectors (`GET /api/connectors`).
-2. Operator picks one → the wizard renders its fields (host, token, topic, index
-   pattern, entity field mappings, …).
-3. **Test connection** (`POST /api/connectors/test`) validates auth/reachability
-   and returns a sample count.
-4. Save → the source is configured; secrets go to the secret store
-   (`configured ✓` only in the UI, never echoed), non-secret config is persisted.
+1. The wizard's Data sources step, or **Add source** on the Sources page, lists the
+   available connectors (`GET /api/connectors`) in a grouped, searchable picker.
+2. The operator picks one, and the stepped Add a source flow renders its fields (host,
+   token, topic, index pattern, entity field mappings, and a feed's role as a required
+   choice).
+3. **Test connection** runs in groups, one `POST /api/sources/test` each under one
+   `run_id` (since Round 19): for a pull source the connection, the key's identity and
+   privileges, the indices and fields, the data and samples and a preview of the next
+   poll (21 checks); for a push source the receiver checks R1 to R6 and a parse preview
+   (`POST /api/sources/parse-preview`, never ingested). Each check shows its evidence and
+   what to do, and a key with more access than Agentic SOC allows stops the test. The
+   last report per source is stored without secrets (`GET /api/sources/{id}/test`). The
+   one-shot `POST /api/connectors/test` remains for scripts and is deprecated.
+4. Save: the configuration and the secrets go in one audited write (`POST /api/sources`
+   with `secrets`); secrets go to the secret store (`configured ✓` only in the UI, never
+   echoed), non-secret config is persisted, and a key is only ever sent to the address
+   it was saved for (a per-source key supplied through the environment is bound to its
+   source id). A new or changed key sent in the config goes to the secret store too, `PUT
+   /api/settings` refuses one (`422 source_secret_in_settings`), and no answer shows a
+   config field the connector marks secret. A too-powerful key is refused (`422 source_key_too_powerful`).
 
 This is how an operator "adds the SIEM they wish" with zero code change. Community
 connectors install out-of-tree via the `tlsoc.connectors` entry-point group
@@ -189,6 +202,16 @@ genuinely different pipelines:
   When Batch is off (the default), `events` feeds behave exactly as
   before Round 4 — realtime correlate, no funnel, byte-identical to a
   single-tier deployment.
+
+Since Round 19 (`engine/events_routing.py`), a cluster from a feed explicitly declared as
+`events` reaches an investigation only when a signal fires (`events_routing.mode` `signal`,
+the upgrade default: an allowlisted rule, a detection rule mapped to ATT&CK, a high or
+critical event, a cached known-bad address, a warm baseline anomaly or a busy critical asset
+with a sign beyond volume); `volume` keeps the Round 10 routing score gate. A cluster no
+signal sent stays an open candidate, shown as **Event activity** in Case Manager, and event
+investigations stop at `budget.events_share` (60% by default) of the AI budget so alerts
+keep the rest. Records whose feed declares no role (`RawEvent.role_declared` false) keep the
+Round 10 gate in both modes. See the Help Center's Automation page (Event routing).
 
 ### 9.1 Multi-source polling — `PollerManager`
 

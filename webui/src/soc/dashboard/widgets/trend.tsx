@@ -5,7 +5,7 @@
  *   - `flow` "Arrivals and closures": new cases and the cases closed by the AI agent
  *     (blue) and by a person (orange) per bucket, from `GET /api/metrics/trends`;
  *   - `alerts` "Alerts and cases over time": two labelled charts on one time axis, raw
- *     alerts ingested and cases created, from the same read;
+ *     records ingested and cases created, from the same read;
  *   - `outcomes` "Outcomes over time": one metric family only, named in the caption
  *     ("AI verdicts" or "Analyst outcome", option `family`), from the exact breakdown
  *     engine, with one line accounting for what the bars leave out.
@@ -73,7 +73,7 @@ function bucketNoun(minutes: number | null): string {
 
 /**
  * The alert series of a trends answer, read honestly: the measured total, and how many
- * buckets were never measured (`null`, drawn hatched; the alert counters started later).
+ * buckets were never measured (`null`, drawn hatched; the record counters started later).
  * A total over a series with unmeasured buckets is a lower bound, never an exact count.
  */
 export function alertSeriesFacts(trends: MetricsTrends): { total: number | null; unmeasured: number } {
@@ -107,10 +107,10 @@ function AlertsBody({ trends }: { trends: MetricsTrends }) {
   const alertsBlock = anyAlerts
     ? buildChartBlock({
         id: 'alerts-ingested',
-        title: 'Alerts ingested',
+        title: 'Records ingested',
         kind: 'bar',
         x: axis,
-        series: [{ key: 'alerts', label: 'Alerts ingested', values: alerts }],
+        series: [{ key: 'alerts', label: 'Records ingested', values: alerts }],
         lastInProgress: true,
       })
     : null;
@@ -129,10 +129,10 @@ function AlertsBody({ trends }: { trends: MetricsTrends }) {
     <div className="grid gap-2">
       <h3 className="text-xs font-medium text-muted-foreground">Alerts</h3>
       {alertsBlock ? (
-        <BoardChart block={alertsBlock} title="Alerts ingested" height={140} minAxisChars={gutter} />
+        <BoardChart block={alertsBlock} title="Records ingested" height={140} minAxisChars={gutter} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          Not measured. The alert counters have not counted this window yet.
+          Not measured. The record counters have not counted this window yet.
         </p>
       )}
       <h3 className="mt-1 text-xs font-medium text-muted-foreground">Cases</h3>
@@ -168,7 +168,7 @@ function TrendsWidget({ title, series }: { title: string; series: 'flow' | 'aler
       const noun = bucketNoun(minutes);
       return (
         `At least ${countOf(alertTotal, 'alert')} and ${casesWord} in the ${windowInfo.phrase}. ` +
-        `Hatched ${noun} were not measured: the alert counters started later.`
+        `Hatched ${noun} were not measured: the record counters started later.`
       );
     }
     return `${countOf(alertTotal, 'alert')} and ${casesWord} in the ${windowInfo.phrase}.`;

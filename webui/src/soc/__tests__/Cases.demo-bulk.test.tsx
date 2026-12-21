@@ -109,7 +109,7 @@ describe('Cases bulk bar in Demo Mode', () => {
     const row = screen.getByText('Demo case one').closest('tr') as HTMLElement;
     fireEvent.click(row.querySelector('button[role="checkbox"]') as HTMLElement);
     const note = await screen.findByTestId('cases-bulk-demo-note');
-    expect(note).toHaveTextContent('Bulk changes are off in Demo Mode.');
+    expect(note).toHaveTextContent('Bulk changes are off in Demo mode.');
     const bar = screen.getByRole('region', { name: 'Bulk actions' });
     // The note takes its own line above the controls, so it never widens their row and
     // pushes Close and Clear off screen (FXE).

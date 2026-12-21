@@ -165,6 +165,10 @@ export const PrefsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // The user's "Reduce transparency" choice (Round 12): a stored value wins over this
       // device's mirror; an absent one leaves the mirror (and the pre-paint stamp) alone.
       applyTransparencyPreference(merged.misc?.[TRANSPARENCY_PREF_KEY]);
+      // The viewer's time zone (Round 19 UIF, D24), stamped on <html> for the formatters
+      // outside React (`@/lib/time` `currentViewerZone`, behind `formatTimestamp`). Only
+      // "utc" is UTC; anything else is local. Inline, so the entry never loads the module.
+      document.documentElement.dataset.viewerZone = merged.misc?.time_zone === 'utc' ? 'utc' : 'local';
     },
     [setTheme],
   );
@@ -202,6 +206,7 @@ export const PrefsProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       // The session ended: the next person starts from the empty cascade, not-ready, so
       // nothing waiting for `ready` reads this person's copy. The colour mode stays.
       sessionMiscRef.current = {};
+      delete document.documentElement.dataset.viewerZone;
       setPrefs((p) => ({ ...EMPTY_EFFECTIVE, theme_mode: p.theme_mode }));
       setStage(0);
     };

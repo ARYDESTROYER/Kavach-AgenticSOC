@@ -53,6 +53,16 @@
  *   says so in a toast and changes nothing; a saved-prompt read that failed says that
  *   instead (the prompt may well exist). A library a pill opened and that closes with
  *   nothing chosen hands focus back to the pill.
+ *
+ * Round 20 (CHATUI D10, D23, 6.10): one card, `bg-card` with the full-strength
+ * `border-input` edge (the measured 3:1 control edge), 14px corners and the Console's
+ * resting elevation (`shadow-elev1`), the one floating object on the page; a 16px field
+ * (`text-lg`, so a phone never zooms it) over one inset control row with the filled
+ * control chips, the hint, ⋯ and a circular 32px Send (Stop is the foreground colour
+ * with a 10px square). At most 88px at rest in every layout, the hero included (86px
+ * drawn). The focus frame is {@link COMPOSER_FOCUS_FRAME}, byte for byte. While the
+ * browser says it is offline the field's description carries the offline sentence;
+ * the placeholder, Send and every send path are unchanged.
  */
 import * as React from 'react';
 import { ArrowUp, Lock, Square } from 'lucide-react';
@@ -91,6 +101,9 @@ import { TokenMeter, type ConversationTotals } from './TokenMeter';
 import { useAutoGrow } from './useAutoGrow';
 import { sourcesReadable, useComposerCatalog } from './useComposerCatalog';
 import { useElementWidth } from './useElementWidth';
+import { OFFLINE_LINE } from './OfflineLine';
+import { useOnline } from './useOnline';
+import { CHAT_FIELD_TEXT } from '../field-text';
 
 export interface ComposerHandle {
   /** Move focus into the textarea (Shift+Esc, New chat, thread switch). */
@@ -197,6 +210,8 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
   const rootRef = React.useRef<HTMLDivElement>(null);
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const width = useElementWidth(rootRef);
+  const online = useOnline();
+  const offlineId = React.useId();
   const catalog = useComposerCatalog({ loadSources: !isCase, canReadSources: sourcesReadable(context) });
   // An engine that does not persist (case chat) sends its own history, which the
   // server's context figure cannot include: the meter counts it from the engine.
@@ -598,8 +613,9 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
         <button
           type="button"
           className={cn(
-            'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border border-input bg-card text-foreground',
-            'transition-colors hover:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+            'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-background',
+            'transition-colors duration-ui hover:bg-foreground/90 aria-disabled:cursor-not-allowed aria-disabled:opacity-50',
+            'forced-colors:border forced-colors:border-[ButtonText]',
             focusRing,
           )}
           aria-label="Stop"
@@ -610,7 +626,7 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
             focusTextarea();
           }}
         >
-          <Square className="h-3 w-3 fill-current" aria-hidden="true" />
+          <Square className="size-2.5 fill-current" aria-hidden="true" />
         </button>
       </TooltipTrigger>
       <TooltipContent>{engine.canStop ? 'Stop (Esc)' : "This answer can't be stopped"}</TooltipContent>
@@ -621,8 +637,11 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
         <button
           type="button"
           className={cn(
-            'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-primary text-primary-foreground',
-            'transition-colors hover:bg-primary/90 aria-disabled:cursor-not-allowed aria-disabled:opacity-40',
+            'inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground',
+            'transition-colors duration-ui hover:bg-primary/90',
+            // A disabled Send is neutral, not a faded primary (D10).
+            'aria-disabled:cursor-not-allowed aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-disabled:hover:bg-muted',
+            'forced-colors:border forced-colors:border-[ButtonText]',
             focusRing,
           )}
           aria-label="Send"
@@ -631,7 +650,7 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
           aria-describedby={blockReason ? reasonId : undefined}
           onClick={submit}
         >
-          <ArrowUp className="h-4 w-4" aria-hidden="true" />
+          <ArrowUp className="size-4" aria-hidden="true" />
         </button>
       </TooltipTrigger>
       <TooltipContent>{blockReason ?? 'Send (Enter)'}</TooltipContent>
@@ -690,14 +709,16 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
       }}
       onBlur={() => setFocused(false)}
       placeholder={blockReason ?? (isCase ? CASE_COMPOSER_PLACEHOLDER : narrow ? COMPOSER_PLACEHOLDER_NARROW : COMPOSER_PLACEHOLDER)}
-      aria-describedby={blockReason ? `${hintId} ${reasonId}` : hintId}
+      aria-describedby={[hintId, blockReason ? reasonId : null, online ? null : offlineId].filter(Boolean).join(' ')}
       aria-autocomplete={isCase ? undefined : 'list'}
       aria-controls={menuOpen ? listId : undefined}
       aria-activedescendant={menuOpen ? activeId : undefined}
       className={cn(
-        'block w-full resize-none bg-transparent text-sm leading-6 text-foreground outline-none',
+        'block w-full resize-none bg-transparent leading-6 text-foreground outline-none',
         'placeholder:text-muted-foreground [field-sizing:content]',
-        isCase ? 'max-h-40 min-h-8 px-2 py-1' : 'max-h-60 min-h-9 px-1.5 py-1.5',
+        // The Workspace field is 16/24 at every size (D4); the compact case composer keeps
+        // its desktop size and turns 16px on a touch screen or a phone.
+        isCase ? cn(CHAT_FIELD_TEXT, 'max-h-40 min-h-8 px-2 py-1') : 'max-h-60 min-h-10 px-4 pb-1 pt-3 text-lg',
       )}
     />
   );
@@ -714,6 +735,11 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
           {blockReason}
         </span>
       ) : null}
+      {online ? null : (
+        <span id={offlineId} className="sr-only">
+          {OFFLINE_LINE}
+        </span>
+      )}
     </>
   );
 
@@ -842,13 +868,16 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
         <PopoverAnchor asChild>
           <div
             className={cn(
-              'rounded-md border border-input bg-card px-2 pb-1.5 pt-1.5 transition-colors',
+              'rounded-xl border border-input bg-card shadow-elev1 transition-colors',
+              'contrast-more:border-border-strong forced-colors:border-[CanvasText]',
               // The field's focus shows on the frame; a focused chip keeps its own ring.
               COMPOSER_FOCUS_FRAME,
             )}
+            data-testid="composer-frame"
           >
             {textarea}
-            <div className="mt-1 flex h-8 items-center gap-2">
+            {/* One inset control row: 44px with its padding, the chips and Send in 32px. */}
+            <div className="flex h-11 items-center gap-2 px-2 pb-2 pt-1">
               <div className="flex min-w-0 flex-1 items-center gap-1.5">
                 <Tooltip>
                   <AccessPopover

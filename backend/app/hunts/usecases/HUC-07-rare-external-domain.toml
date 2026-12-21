@@ -1,0 +1,47 @@
+[usecase]
+id = "HUC-07"
+title = "A rare external domain shared by unrelated activity"
+status = "draft"
+mitre = ["T1071", "T1583.001", "T1048"]
+hunt_type = "hypothesis"
+trigger = "technique"
+hunts = []
+prompts = [
+  "Which outside domains did only one or two hosts reach this week?",
+  "Hunt for rare domains that also appear in other activity.",
+]
+
+[usecase.hypothesis]
+actor = "Attacker infrastructure"
+behavior = "A domain almost no host resolves, used by more than one activity"
+location = "DNS and proxy logs"
+evidence = "DNS events with dns.question.name and host.name"
+
+[usecase.data]
+fields = ["dns.question.name", "host.name", "destination.domain"]
+
+[[usecase.queries]]
+primitive = "rare"
+field = "dns.question.name"
+max_hosts = 2
+where = "event.category:network"
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "domain", value = "updates-win-sync.example" },
+]
+decoys = [
+  { kind = "domain", value = "newsaas.vendor.example", reason = "a new service many hosts adopted on the same day" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "A domain only one workstation resolves, also seen in the beaconing. Rare values are a review slot today."
+pivots = ["Which hosts resolved it?", "Did any host send data to it?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

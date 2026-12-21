@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tlsoc-agentic-triage"
-version = "0.2.0"
+version = "0.2.1"
 description = "Agentic SOC backend (FastAPI + LangGraph)"
 license = "Apache-2.0"
 readme = "README.md"
@@ -21,6 +21,8 @@ namespaces = false
 
 [tool.setuptools.package-data]
 app = [
+    "hunts/library/*.toml",
+    "hunts/usecases/*.toml",
     "knowledge/*.json",
     "llm/model_registry.json",
     "runbooks/library/*.md",

@@ -188,7 +188,8 @@ def test_an_unreadable_library_means_no_runbook() -> None:
 
 
 def test_an_over_budget_rendering_is_named_but_never_sent_or_truncated() -> None:
-    # Publishing refuses such a version; this is the defence behind it.
+    # Since Round 17 such a version can be published for people; the investigator is
+    # never given it, neither whole nor cut.
     long_focus = "word " * 59 + "end."
     steps = [
         RunbookStep(id=f"s{i}", phase="triage", kind="check", title=f"Question {i}?", focus=long_focus)
@@ -200,12 +201,18 @@ def test_an_over_budget_rendering_is_named_but_never_sent_or_truncated() -> None
         definition=rb.definition.model_copy(update={"steps": steps}),
     )
     assert len(render_runbook_prompt(rb.definition, 1)) > MAX_RUNBOOK_PROMPT_CHARS
-    guidance = select_investigator_runbook(_cluster(), _prefs(fallback=False), [rb])
+    # The limit is a setting since Round 17 (default 6,000); here it is at its 3,000 floor.
+    floor = _prefs(fallback=False, investigator_guidance_max_chars=MAX_RUNBOOK_PROMPT_CHARS)
+    guidance = select_investigator_runbook(_cluster(), floor, [rb])
     assert guidance.status == GUIDANCE_OVER_BUDGET
     assert guidance.runbook_id == "too-long" and guidance.text is None and not guidance.selected
     assert guidance.prompt_chars > MAX_RUNBOOK_PROMPT_CHARS
     payload = guidance.selection_payload()
     assert payload is not None and payload["used"] is False
+    assert payload["prompt_budget"] == MAX_RUNBOOK_PROMPT_CHARS
+    # At the default limit the same version is given whole, never cut.
+    given = select_investigator_runbook(_cluster(), _prefs(fallback=False), [rb])
+    assert given.status == GUIDANCE_MATCHED and given.text == render_runbook_prompt(rb.definition, 1)
 
 
 def test_bundled_cloud_data_and_ransomware_runbooks_select_exactly() -> None:

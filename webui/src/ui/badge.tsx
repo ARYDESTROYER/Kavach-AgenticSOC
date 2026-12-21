@@ -3,7 +3,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/cn';
 
 const badgeVariants = cva(
-  'inline-flex items-center gap-1 rounded-sm border px-2 py-0.5 text-xs font-medium leading-tight ' +
+  'inline-flex items-center gap-1 rounded-sm border font-medium leading-tight ' +
     'ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 ' +
     'focus-visible:ring-ring focus-visible:ring-offset-2 ' +
     'whitespace-nowrap',
@@ -26,9 +26,16 @@ const badgeVariants = cva(
         medium: 'border-medium/20 bg-medium/10 text-medium-text',
         low: 'border-low/20 bg-low/10 text-low-text',
       },
+      // Round 19 (UIF, sweep finding 25): `sm` is the dense badge 32 call sites drew by hand
+      // (`px-1.5 py-0 text-2xs`): table cells, meta rows, panel titles.
+      size: {
+        default: 'px-2 py-0.5 text-xs',
+        sm: 'px-1.5 py-0 text-2xs',
+      },
     },
     defaultVariants: {
       variant: 'default',
+      size: 'default',
     },
   },
 );
@@ -38,8 +45,8 @@ export interface BadgeProps
     VariantProps<typeof badgeVariants> {}
 
 const Badge = React.forwardRef<HTMLDivElement, BadgeProps>(
-  ({ className, variant, ...props }, ref) => (
-    <div ref={ref} className={cn(badgeVariants({ variant }), className)} {...props} />
+  ({ className, variant, size, ...props }, ref) => (
+    <div ref={ref} className={cn(badgeVariants({ variant, size }), className)} {...props} />
   ),
 );
 Badge.displayName = 'Badge';

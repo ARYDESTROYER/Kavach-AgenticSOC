@@ -334,6 +334,9 @@ RUNBOOK_LIBRARY_DOC_KEY_PREFIX = "rb:"
 RUNBOOK_RUNS_NS = "runbook_runs"
 RUNBOOK_RUNS_CASE_KEY_PREFIX = "case:"
 RUNBOOK_RUNS_LEDGER_KEY_PREFIX = "ledger:"
+#: Round 17: the compact progress summary written beside each case's run document, so
+#: the queue's progress read never loads a whole (up to 10 MiB) run document.
+RUNBOOK_RUNS_PROGRESS_KEY_PREFIX = "progress:"
 
 # Audit actors written by the Round 14 runbook feature (SPEC §4.10.9, §4.10.17). The
 # selector writes the investigator's ``DECISION`` row naming the winning runbook (the
@@ -342,6 +345,38 @@ RUNBOOK_RUNS_LEDGER_KEY_PREFIX = "ledger:"
 # a system actor.
 RUNBOOK_SELECTOR_ACTOR = "runbook_selector"
 RUNBOOK_MIGRATION_ACTOR = "runbook_migration"
+
+# --------------------------------------------------------------------------- #
+# Round 17 RUNBOOK TRIALS. A trial runs a version that is in review in a separate
+# investigation beside the normal one, on the same new cases, and compares what
+# Agentic SOC would do; people then choose to publish it. One new KV namespace, no new
+# index, table or migration (#12); every document holds one opaque canonical-JSON
+# string under a fixed ``runbook_trial_``-prefixed field (the reports-store rule).
+#
+# * ``trial:<runbook_id>``: the current trial and the last 20 ended ones.
+# * ``rec:<trial_id>:<page>``: up to 250 sampled cases a page, pages 0 to 7.
+# * ``day:<slot>``: one operator day of counts (a ring of 120 slots).
+#
+# A trial never writes the live case and never feeds ``case_manager.decide()`` (#3).
+# Every model call of its separate investigations goes through the one gateway and
+# lands on the ``runbook_trial`` usage surface, inside the daily AI budget (#6).
+# --------------------------------------------------------------------------- #
+RUNBOOK_TRIALS_NS = "runbook_trials"
+RUNBOOK_TRIALS_TRIAL_KEY_PREFIX = "trial:"
+RUNBOOK_TRIALS_RECORDS_KEY_PREFIX = "rec:"
+RUNBOOK_TRIALS_DAY_KEY_PREFIX = "day:"
+#: The usage surface of every model and embedding call a trial's separate
+#: investigation makes (the Cost page shows it as "Runbook trial").
+RUNBOOK_TRIAL_LEDGER_SURFACE = "runbook_trial"
+#: The audit actor of a trial's separate investigation (an agent, never a person, so
+#: Team activity never counts it).
+RUNBOOK_TRIAL_ACTOR = "runbook_trial"
+#: Why a case is in the auto-close review queue: the random sample, or a runbook trial
+#: that disagreed with an automatic close (a blind request). Kept in the review ledger
+#: only, never shown to the reviewer.
+REVIEW_REASON_RANDOM = "random"
+REVIEW_REASON_RUNBOOK_TRIAL = "runbook_trial"
+REVIEW_REASONS: tuple[str, ...] = (REVIEW_REASON_RANDOM, REVIEW_REASON_RUNBOOK_TRIAL)
 
 # --------------------------------------------------------------------------- #
 # Round 15 KV namespaces (SPEC §3.4, D5.1, D6.4). Same zero-migration KV pattern as
@@ -357,6 +392,10 @@ RUNBOOK_MIGRATION_ACTOR = "runbook_migration"
 # --------------------------------------------------------------------------- #
 CASE_FILES_NS = "case_files"
 AUTO_CLOSE_REVIEW_NS = "auto_close_review"
+# Round 19 (SRC, sources SPEC 4.9, D11): the last test report and key check of each
+# source, one secret-free document per source (``s-<sha256(source_id)>``), at most 48
+# KiB, cleared by deleting the source, the sources reset and the factory reset.
+SOURCE_TESTS_NS = "source_tests"
 
 # Round 15 (SPEC D6.7, D6.9): the one token that marks an auto-close review. It is the
 # ``FeedbackEntry.origin`` of a review grade, the ``event`` of the case history entry
@@ -550,6 +589,12 @@ TERMINAL_CASE_STATUSES: tuple[str, ...] = (
     CaseStatus.RESOLVED.value,
     CaseStatus.CLOSED.value,
 )
+#: Round 19 (EVR, D16): a case keeps at most this many member keys, ids and times (the newest);
+#: ``Case.member_count`` counts all.
+CASE_MEMBER_KEYS_MAX = 1000
+#: Round 19 (EVR, C16): at most this many hourly ``attach`` history entries; older ones fold into one
+#: rolled-up entry.
+CASE_ATTACH_HOURS_MAX = 168
 
 
 class Disposition(str, Enum):
@@ -774,6 +819,10 @@ class NotificationCategory(str, Enum):
     APPROVAL = "approval"
     SYSTEM = "system"
     DIGEST = "digest"
+    # Round 20 (HUNT-D16): the daily event review finished or was paused. On for the
+    # review's owner and whoever started a run; off for every other reader until they
+    # turn it on (``engine/hunt_notify.py``).
+    HUNT_REPORT = "hunt_report"
 
 
 # Visual "material" / density mode for the themed UI shell (Round 3 theming). The
@@ -825,6 +874,9 @@ class JobKind(str, Enum):
     # Round 14 (SPEC §4.5.6): one CSV or JSON Lines file of the audit rows that match
     # the Audit page's filters, oldest first, at most 100,000 rows.
     AUDIT_EXPORT = "audit_export"
+    # Round 20 (HUNT-D24): one run of the daily event review. Created only by the
+    # schedule loop and ``POST /api/hunts/runs``, never through ``POST /api/jobs``.
+    HUNT_RUN = "hunt_run"
 
 
 class JobStatus(str, Enum):
@@ -879,6 +931,65 @@ class IndexRole(str, Enum):
     EVENTS = "events"
     ALERTS = "alerts"
     IGNORE = "ignore"
+
+
+#: Round 19 (EVR): ``Case.origin_role`` values. Absent (None): created before 0.2.1, or members from a
+#: feed with no declared role.
+ORIGIN_ROLES: tuple[str, ...] = ("alert", "event", "mixed")
+#: Round 19 (EVR, D13): ``events_routing.mode`` and ``events_routing.severity_signal`` values.
+EVENTS_ROUTING_MODES: tuple[str, ...] = ("signal", "volume")
+EVENTS_SEVERITY_SIGNALS: tuple[str, ...] = ("high", "critical", "off")
+#: Round 19 (EVR): signals in evaluation and display order, and the deferred-drain rank of each
+#: (higher drains first).
+ROUTING_SIGNALS: tuple[str, ...] = ("allowlist", "rule", "severity", "reputation", "anomaly", "asset")
+ROUTING_SIGNAL_RANK: dict[str, int] = {
+    "allowlist": 7, "reputation": 6, "severity_critical": 5, "anomaly": 4, "rule": 3,
+    "severity_high": 2, "asset": 1,
+}
+
+# --------------------------------------------------------------------------- #
+# Round 20 (LOGS): investigator log access v2, alerts versus event logs, the source
+# read limiter and the audit row written before each agent read is sent.
+# --------------------------------------------------------------------------- #
+#: A record's kind, from its feed's declared role (``engine/record_kind.py``): ``alert``
+#: (a feed declared as alerts), ``event`` (a feed declared as event logs, or a Demo
+#: simulator's telemetry) or ``undeclared`` (nothing declares it). Never inferred.
+RecordKindName = Literal["alert", "event", "undeclared"]
+RECORD_KINDS: tuple[str, ...] = ("alert", "event", "undeclared")
+#: The read limiter's classes, highest priority first (``engine/source_read_limiter.py``).
+READ_CLASS_CHAT = "chat"
+READ_CLASS_INVESTIGATION = "investigation"
+READ_CLASS_REVIEW = "review"
+READ_CLASSES: tuple[str, ...] = (READ_CLASS_CHAT, READ_CLASS_INVESTIGATION, READ_CLASS_REVIEW)
+#: The reserved trial id of the investigator log access comparison (a runbook id cannot
+#: start with ``@``).
+INVESTIGATOR_MODE_TRIAL_ID = "@investigator-logs"
+INVESTIGATOR_OPENING_TOOL = "opening_read"
+#: R1 to R99, optionally a sample row .1 to .5.
+INVESTIGATOR_READ_REF_PATTERN = r"^R([1-9][0-9]?)(?:\.([1-5]))?$"
+#: ``tool_input.status`` of an ``ES_QUERY`` row written before the read is sent.
+PRE_SEND_STATUS = "sent"
+#: Chat read ids: "c-" and 12 hex characters.
+CHAT_READ_ID_PATTERN = r"^c-[0-9a-f]{12}$"
+#: The v2 bounds that set the token default (LOGS-D17).
+INVESTIGATOR_OBSERVATION_CHARS = 6_000
+OPENING_READ_CHARS = 2_500
+PROMPT_DIGEST_TOKENS = 12_000
+#: A backing index of a data stream (LOGS-D26).
+DATA_STREAM_BACKING_INDEX_PATTERN = r"^\.ds-(?P<stream>.+)-\d{4}\.\d{2}\.\d{2}-\d{6}$"
+
+# --------------------------------------------------------------------------- #
+# Round 20 (HUNT): the daily event review (HUNT SPEC 4.2). ``JobKind.HUNT_RUN`` and
+# ``NotificationCategory.HUNT_REPORT`` are members of their enums above.
+# --------------------------------------------------------------------------- #
+#: The KV namespace of the review's schedule, reports, leads, metrics and suppressions
+#: (``stores/hunts.py``).
+HUNTS_NS = "hunts"
+#: The ledger surface of the review's model calls (REV-08 lead triage): never ``chat``, so
+#: the AI budget always counts it.
+HUNT_LEDGER_SURFACE = "hunt"
+#: The audit actor of the review's reads and service rows (actor_type ``service``).
+HUNT_ACTOR = "daily_event_review"
 
 
 class UsageOutcome(str, Enum):

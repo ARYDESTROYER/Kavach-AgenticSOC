@@ -1009,8 +1009,9 @@ async def test_demo_status_reports_capability_signal(demo_state: AppState) -> No
     st = await demo_state.enable_demo(mode="seeded", seed=1337, history_days=2)
     for key in ("proposals_open", "campaigns_found", "tuning_events", "rag_chunks", "sources"):
         assert key in st
+    # Round 18 (LOGQ SPEC §9): the Demo Elasticsearch store first, then the simulators.
     assert st["sources"] == [
-        "demo-splunk", "demo-qradar", "demo-wazuh", "demo-syslog", "demo-entra-id",
+        "demo-elastic", "demo-splunk", "demo-qradar", "demo-wazuh", "demo-syslog", "demo-entra-id",
     ]
     # ALL capabilities must show live signal on a fresh enable — not just RAG. This is the
     # core "everything is on and working" showcase (the guard that was previously too weak,

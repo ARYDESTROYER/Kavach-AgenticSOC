@@ -43,14 +43,18 @@ const BOOT_LABEL = 'Starting console…';
 
 // The boot and sign-in hand-off spinner. It fades in only after 300ms
 // (`login-delayed-reveal`, theme.css), so a fast load goes from the sign-in page to the
-// shell without a spinner flash; it sits on the same canvas as both, so no colour jumps.
+// shell without a spinner flash. The sign-in page paints the identity canvas
+// (`.login-auth-canvas`), so the spinner sits on that canvas, painted at once (only the
+// spinner waits): a boot that ends on the sign-in page never changes colour.
 const CenterSpinner: React.FC<{ label: string }> = ({ label }) => (
-  <LoadingState
-    label={label}
-    description="Preparing your secure workspace."
-    layout="page"
-    className="login-delayed-reveal min-h-dvh bg-canvas"
-  />
+  <div className="login-auth-canvas min-h-dvh">
+    <LoadingState
+      label={label}
+      description="Preparing your secure workspace."
+      layout="page"
+      className="login-delayed-reveal min-h-dvh"
+    />
+  </div>
 );
 
 /**

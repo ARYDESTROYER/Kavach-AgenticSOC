@@ -11,11 +11,14 @@ import { describe, it, expect } from 'vitest';
 
 import {
   deltaView,
+  EVENT_ACTIVITY_CLOCK_HELP,
   kpiLabel,
   LIFECYCLE_METRICS,
   type LifecycleMetricKey,
 } from '../posture.format';
 import type { CompareBlock } from '../Metrics.posture.api';
+import { MTTR_EVENT_ACTIVITY_HELP, PERFORMANCE_TIMING_HELP } from '../Metrics';
+import { TIMINGS } from '@/soc/dashboard/widgets/lifecycle';
 
 const block = (delta_pct: CompareBlock['delta_pct']): CompareBlock => ({
   value: 1,
@@ -64,6 +67,21 @@ describe('deltaView', () => {
 
 describe('LIFECYCLE_METRICS (honest MTTA / MTTR / Dwell copy)', () => {
   const KEYS: LifecycleMetricKey[] = ['mtta', 'mttr', 'dwell'];
+
+  it('says where each clock starts for Event activity (Round 19)', () => {
+    // The Overview's response-timing trio reads these: MTTA, MTTR and dwell time a case that
+    // left Event activity from when it left, and a close made while it was Event activity is
+    // not timed (BE-SEAM-8). Metrics and the dashboards' Response timing say the same.
+    expect(EVENT_ACTIVITY_CLOCK_HELP).toBe(
+      'A case that left Event activity is timed from when it left, and a close made while a case was Event activity is not timed.',
+    );
+    for (const key of KEYS) expect(LIFECYCLE_METRICS[key].help.endsWith(` ${EVENT_ACTIVITY_CLOCK_HELP}`), key).toBe(true);
+    for (const help of Object.values(PERFORMANCE_TIMING_HELP)) expect(help.endsWith(` ${EVENT_ACTIVITY_CLOCK_HELP}`)).toBe(true);
+    expect(MTTR_EVENT_ACTIVITY_HELP).toBe(EVENT_ACTIVITY_CLOCK_HELP);
+    for (const t of TIMINGS.filter((x) => x.key !== 'mttd')) expect(t.help.endsWith(` ${EVENT_ACTIVITY_CLOCK_HELP}`), t.key).toBe(true);
+    // Time to detect ends when the case is created, before any Event activity.
+    expect(TIMINGS.find((x) => x.key === 'mttd')!.help).not.toContain('Event activity');
+  });
 
   it('exposes exactly the three lifecycle keys', () => {
     expect(Object.keys(LIFECYCLE_METRICS).sort()).toEqual([...KEYS].sort());

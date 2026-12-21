@@ -55,7 +55,7 @@ def _prefs(vector: dict) -> Preferences:
 
 
 def test_the_contract_file_names_every_section() -> None:
-    assert set(CONTRACT) >= {"rounding", "risk", "wilson", "percentile", "priority", "sla"}
+    assert set(CONTRACT) >= {"rounding", "risk", "wilson", "mcnemar", "percentile", "priority", "sla"}
 
 
 @pytest.mark.parametrize("vector", CONTRACT["rounding"]["vectors"], ids=lambda v: str(v["value"]))
@@ -91,6 +91,18 @@ def test_wilson_vectors(vector: dict) -> None:
     assert interval == {"low": vector["low"], "high": vector["high"]}
     lower = wilson_lower_bound(vector["successes"], vector["total"], z=CONTRACT["wilson"]["z"])
     assert round(lower, CONTRACT["wilson"]["decimals"]) == vector["low"]
+
+
+@pytest.mark.parametrize("vector", CONTRACT["mcnemar"]["vectors"], ids=lambda v: f"{v['b']}-{v['c']}")
+def test_mcnemar_vectors(vector: dict) -> None:
+    """Round 17 runbook trials: the paired test the trial reading uses (``engine/stats``),
+    the Console's ``explainMcNemar`` prints the same numbers. 700 against 800 pins the
+    exact test past 1,023 discordant pairs (a trial holds up to 2,000 records)."""
+    from app.engine.stats import mcnemar_chi2_corrected, mcnemar_exact
+
+    decimals = CONTRACT["mcnemar"]["decimals"]
+    assert round(mcnemar_exact(vector["b"], vector["c"]), decimals) == vector["p_exact"]
+    assert mcnemar_chi2_corrected(vector["b"], vector["c"]) == vector["chi2_corrected"]
 
 
 @pytest.mark.parametrize("vector", CONTRACT["percentile"]["vectors"])

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import userEvent from '@testing-library/user-event';
 
 const { approveMock, getCaseMock, listProposalsMock, toastSuccessMock } = vi.hoisted(() => ({
   approveMock: vi.fn(),
@@ -78,7 +79,9 @@ describe('Approvals automation acknowledgements', () => {
     expect(await screen.findByRole('button', { name: 'Open case CASE-000101' })).toBeInTheDocument();
     expect(screen.queryByText('case-ack-1')).toBeNull();
 
-    fireEvent.click(screen.getByRole('switch', { name: 'Group by source or rule' }));
+    // Round 19 (UIX 5.11): grouping is a Select labelled Group.
+    await userEvent.click(screen.getByRole('combobox', { name: 'Group' }));
+    await userEvent.click(screen.getByRole('option', { name: 'By source or rule' }));
     expect(screen.getByText('Automation · lead-review')).toBeInTheDocument();
   });
 
@@ -93,7 +96,7 @@ describe('Approvals automation acknowledgements', () => {
     expect(toastSuccessMock).toHaveBeenCalledWith(
       'Automation review acknowledged; no setting, Memory, suppression, or case state changed.',
     );
-    expect(screen.getByText('No pending proposals')).toBeInTheDocument();
+    expect(screen.getByText('No approvals waiting')).toBeInTheDocument();
   });
 
   it('surfaces a failed strict approval so the operator can retry', async () => {

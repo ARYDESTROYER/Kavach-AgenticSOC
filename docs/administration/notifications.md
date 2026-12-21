@@ -58,6 +58,14 @@ AI investigations add Inbox items too: the person who started a run gets one whe
 finishes, and a person whose close the run replaced gets one that says so. Runs started
 by a background job or automatically send none.
 
+The [daily event review](../analyst/daily-event-review.md) has an Inbox category of its own,
+**Daily event review**: its notice ("Daily event review of 2026-12-15 (UTC): 4 leads, 1 data
+problem.") goes to the review's owner and to whoever started a run, unless they muted the
+category, and to anyone else who can read hunts only after they turn the category on (it is
+off for them by default). The channel trigger **Daily event review finished** (off by
+default) sends the same line and a link to the report to every enabled channel after each
+scheduled review, with the overridable `daily_review` template.
+
 Server-owned application jobs update one stable Inbox item in place with status,
 completed/total progress, bounded result counts, and a curated same-app result link.
 Terminal status is audit-before-visible: the Inbox and matching SSE projection wait

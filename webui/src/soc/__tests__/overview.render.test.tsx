@@ -35,7 +35,7 @@
  * Fully offline. `noiseReduction` is intentionally omitted so the funnel band self-omits.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const { fetchPostureMock } = vi.hoisted(() => ({ fetchPostureMock: vi.fn() }));
@@ -61,7 +61,7 @@ vi.mock('@/lib/api', () => ({
   },
 }));
 
-import Overview, { PAGE_TITLE } from '../pages/Overview';
+import Overview, { PAGE_HELP, PAGE_TITLE } from '../pages/Overview';
 import type { PostureResponse } from '../pages/Metrics.posture.api';
 import type { Case, Metrics } from '@/lib/types';
 
@@ -1115,7 +1115,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole(
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole(
         'button',
         { name: /Last 7 days/i },
       ),
@@ -1220,7 +1220,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Last 24h, time range' }));
     await user.click(
-      within(screen.getByRole('group', { name: /Relative time ranges/i })).getByRole('button', { name: /Last 7 days/i }),
+      within(screen.getByRole('group', { name: /Quick ranges/i })).getByRole('button', { name: /Last 7 days/i }),
     );
     await waitFor(() => expect(within(screen.getByTestId('kpi-resolved-closed')).getByText('Loading 7 days')).toBeInTheDocument());
 
@@ -1230,6 +1230,26 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     const entry = screen.getByTestId('kpi-drilldown-metric-resolved-closed');
     expect(entry).toHaveTextContent('Loading');
     expect(entry).not.toHaveTextContent('25');
+  });
+
+  it('leaves open Event activity out of the windowed open cohort (Round 19 integration review DEMO-6)', async () => {
+    // The flow's `queue_depth` and the Open cases stock leave it out, so the snapshot does too.
+    const eventActivity = {
+      case_id: 'e1',
+      status: 'open',
+      risk_score: 10,
+      origin_role: 'event',
+      awaiting_reason: 'no routing signal: event clusters go to an investigation on a signal, not on volume',
+      assignee: '',
+      verdict: null,
+      decision_by: null,
+      entity: { type: 'host', value: 'srv-file02' },
+    } as unknown as Case;
+    listCasesMock.mockResolvedValue({ cases: [...CASES, eventActivity], total: CASES.length + 1 });
+    render(<Overview onNavigate={vi.fn()} />);
+    const openRing = await screen.findByRole('img', { name: /Open cases by severity/i });
+    // c1 and c2 are open; the Event activity case is not counted.
+    await waitFor(() => expect(within(openRing).getAllByTestId('count-up')[0]).toHaveTextContent('2'));
   });
 
   it('mounts the instrument band: Human vs AI + two donut snapshots + latest cases', async () => {
@@ -1710,16 +1730,57 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     expect(screen.getByTestId('kpi-llm-spend-detail')).toBeInTheDocument();
   });
 
-  it('uses the shared centered Console loading state for the blocking load', () => {
-    listCasesMock.mockReturnValue(new Promise(() => {}));
-    getMetricsMock.mockReturnValue(new Promise(() => {}));
-    usageMock.mockReturnValue(new Promise(() => {}));
-    fetchPostureMock.mockReturnValue(new Promise(() => {}));
+  it('explains the page in a help tip beside the title (Round 19 UIX 5.2, sweep 14)', async () => {
     render(<Overview onNavigate={vi.fn()} />);
-    const loading = screen.getByLabelText('Loading dashboard');
-    expect(loading).toBeInTheDocument();
-    expect(loading).toHaveAttribute('data-loading-layout', 'page');
-    expect(within(loading).getByTestId('console-loading-glyph')).toBeInTheDocument();
-    expect(loading.querySelector('[data-loading-shape="page"]')).toBeInTheDocument();
+    const hero = await screen.findByTestId('page-hero');
+    expect(within(hero).getByRole('button', { name: 'About Cyber Defence Center' })).toBeInTheDocument();
+    expect(PAGE_HELP).toMatch(/^The Cyber Defence Center for the range you pick/);
+  });
+
+  it('shows four tiles and "Show all figures (6)" below 640px, then six and "Show fewer figures"', async () => {
+    render(<Overview onNavigate={vi.fn()} />);
+    await waitFor(() => expect(screen.getByTestId('kpi-total-cases')).toBeInTheDocument());
+    const strip = screen.getByTestId('kpi-strip');
+    const more = screen.getByTestId('kpi-strip-more');
+    // A phone-only control: hidden from 640px by CSS, wired to the strip.
+    expect(more).toHaveClass('sm:hidden');
+    expect(more).toHaveTextContent('Show all figures (6)');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(more).toHaveAttribute('aria-controls', strip.id);
+    // Closed, the strip hides tiles five and six below 640px and drops the second row's rule.
+    expect(strip.className).toContain('max-sm:[&>*:nth-child(n+5)]:hidden');
+    await userEvent.click(more);
+    expect(more).toHaveTextContent('Show fewer figures');
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(strip.className).not.toContain('max-sm:[&>*:nth-child(n+5)]:hidden');
+  });
+
+  it('shows the header, a loading strip and panel frames on a first load, never a page ring (Round 19 UIX 5.2)', () => {
+    vi.useFakeTimers();
+    try {
+      listCasesMock.mockReturnValue(new Promise(() => {}));
+      getMetricsMock.mockReturnValue(new Promise(() => {}));
+      usageMock.mockReturnValue(new Promise(() => {}));
+      fetchPostureMock.mockReturnValue(new Promise(() => {}));
+      render(<Overview onNavigate={vi.fn()} />);
+      expect(screen.queryByLabelText('Loading dashboard')).toBeNull();
+      expect(document.querySelector('[data-loading-layout="page"]')).toBeNull();
+      expect(screen.getByRole('heading', { level: 1, name: 'Cyber Defence Center' })).toBeInTheDocument();
+      // Every strip tile holds a loading numeral and the word Loading.
+      const strip = screen.getByTestId('kpi-strip');
+      expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(6);
+      expect(within(strip).getAllByText('Loading').length).toBe(6);
+      // The panel frames' loaders keep their geometry but stay invisible for 200ms.
+      const frames = screen.getByTestId('overview-loading-frames');
+      const loaders = frames.querySelectorAll('[data-loading-layout="panel"]');
+      expect(loaders.length).toBe(4);
+      loaders.forEach((el) => expect(el).toHaveClass('invisible'));
+      act(() => {
+        vi.advanceTimersByTime(250);
+      });
+      frames.querySelectorAll('[data-loading-layout="panel"]').forEach((el) => expect(el).not.toHaveClass('invisible'));
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

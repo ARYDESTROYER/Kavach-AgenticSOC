@@ -1,0 +1,13 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/suppressions"
+  },
+  "status": 200,
+  "seconds": 0.0,
+  "body": {
+    "items": [],
+    "active": 0,
+    "limit": 500
+  }
+}

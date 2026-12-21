@@ -32,6 +32,10 @@ from app.realtime import (
     CASE_RUNBOOK_EVENT,
     CHAT_READ_EVENT,
     CHAT_TURN_EVENT,
+    HUNT_LEAD_EVENT,
+    HUNT_RUN_EVENT,
+    HUNT_SCHEDULE_EVENT,
+    HUNTS_TOPIC,
     INAPP_EVENT,
     JOB_EVENT,
     OVERFLOW_EVENT,
@@ -46,8 +50,11 @@ def test_registry_lists_exactly_the_channels_the_backend_publishes() -> None:
     assert SSE_EVENT_TYPES == {
         AGENT_STEP_EVENT, CASE_ACTIVITY_EVENT, INAPP_EVENT, JOB_EVENT, CHAT_TURN_EVENT,
         CHAT_READ_EVENT, CASE_CHANGED_EVENT, CASE_RUNBOOK_EVENT, CASE_REVIEW_EVENT,
-        CASE_INVESTIGATION_EVENT, OVERFLOW_EVENT,
+        CASE_INVESTIGATION_EVENT, HUNT_RUN_EVENT, HUNT_SCHEDULE_EVENT, HUNT_LEAD_EVENT, OVERFLOW_EVENT,
     }
+    # Round 20 (HUNT SPEC 4.9.1): the daily event review's frames, topic ``hunts``.
+    assert (HUNT_RUN_EVENT, HUNT_SCHEDULE_EVENT, HUNT_LEAD_EVENT) == ("hunt.run", "hunt.schedule", "hunt.lead")
+    assert HUNTS_TOPIC == "hunts"
     # Round 16 (SPEC §4.3 WP01): an AI investigation run was queued, started, attached
     # its case or finished, topics ``cases``, ``cases:{id}`` and ``investigations``.
     assert CASE_INVESTIGATION_EVENT == "case.investigation"

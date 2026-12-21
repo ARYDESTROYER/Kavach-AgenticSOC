@@ -44,21 +44,31 @@
  *        hover inside a panel is never weaker than it was on the canvas.
  *      A separation is not a WCAG text or UI-component bar: the panel is identified by its
  *      grouping, never by its edge, and increased contrast adds a ≥ 3:1 edge (theme.css).
- *   5. THE SIGN-IN PAGE (Round 16 SPEC D9). It paints Console tokens straight on `--canvas`
- *      (no card), so its pairs are measured there: body, secondary and field-error text
- *      ≥ 4.5:1 on the canvas; the field edge `--input` ≥ 3:1 on the canvas and on the
- *      field fill `--background`; the focus ring ≥ 3:1 on the canvas. These replace the
- *      retired login-accents gate, whose subject (the gradient controls) was deleted.
+ *   5. THE SIGN-IN PAGE (Round 16 SPEC D9; Round 17). Its identity canvas
+ *      (`.login-auth-canvas`) re-points the Console tokens, so the pairs are measured with
+ *      that block laid over each theme: body, secondary (`--muted-foreground` and the
+ *      `--login-text-subtle` the canvas paints muted text in) and field-error text ≥ 4.5:1
+ *      on the slab (`--background`) and on the canvas; the field edge `--input` ≥ 3:1 on
+ *      the canvas and on the slab; the focus ring ≥ 3:1 on both. The shine button's
+ *      gradient and the translucent field edge are raw values this token gate cannot
+ *      see; gate-login-accents.mjs measures them.
  *   6. TEXT ON A SELECTED FILL. A selected tab or a pressed tile paints the selected fill
  *      (`--accent`, which a grouped panel re-points to `--panel-accent`), and muted text on
  *      the panel's selected wash is 4.2:1 in light. So a selected surface raises its muted
  *      text to the foreground ink (the selected runbook phase tab's caption, the pressed
  *      KPI tile), and the foreground is measured on both selected fills ≥ 4.5:1.
+ *   7. THE HIGHLIGHTED MENU ROW (Round 18). The keyboard (or pointer) highlight in a menu,
+ *      a select list and the command palette was the `--accent` wash alone, 1.27:1 against
+ *      the popover in light and 1.09:1 in dark, which likely fails WCAG 1.4.11 focus
+ *      indicator contrast. The highlighted row now carries a 2px leading rule in `--ring`
+ *      (`menuHighlight` in lib/ui-recipes.ts), measured ≥ 3:1 against both colours it
+ *      touches: the row's wash and the popover beside it.
  *
  * Usage:  node scripts/gate-contrast.mjs   (exit 0 = pass, 1 = fail)
  * Library: `checkContrast()` returns { ok, results[] } for the Vitest wiring.
  */
-import { parseThemeCss, resolveTokenRgb, contrastRatio } from './lib/theme-css.mjs';
+import fs from 'node:fs';
+import { parseThemeCss, resolveTokenRgb, contrastRatio, ruleTokens, THEME_CSS_PATH } from './lib/theme-css.mjs';
 
 const AA_TEXT = 4.5;
 const AA_NONTEXT = 3.0;
@@ -133,6 +143,46 @@ export const PANEL_TEXT_AXES = ['--foreground', '--muted-foreground', '--seconda
 export const PANEL_MUTED_TEXT_AXES = ['--muted-foreground', '--secondary-foreground', '--primary'];
 /** The panel against the canvas it sits on. */
 export const PANEL_SEPARATION = 1.08;
+/**
+ * Round 17: the case Summary's modules are panels on the case pane, which is
+ * `--background`, not the canvas. Each provenance icon tag (WCAG 1.4.11 graphical object,
+ * 3:1) is measured on the panel and on the hovered row, through the tokens the panel
+ * re-points (`--info-text` becomes `--panel-info-text` inside `.surface-panel`).
+ */
+export const PANEL_ICON_AXES = ['--panel-info-text', '--primary', '--muted-foreground', '--foreground'];
+/**
+ * Round 19 (UIX SPEC 5.3, D43): `SeverityWord`, the one severity grammar in a table row,
+ * draws the band word in its `-text` token with no fill. Inside a panel those tokens are
+ * re-pointed (`--critical-text` becomes `--panel-critical-text`), so each word is measured
+ * on the panel's hovered row and on its selected wash (bar 4, AA text).
+ */
+export const SEVERITY_WORD_AXES = ['critical', 'high', 'medium', 'low', 'info'];
+/**
+ * Round 18: every fill the case Summary's graphics use as a cue on the panel, each at 3:1
+ * (WCAG 1.4.11): the confidence and a home tactic (`--primary`), a runbook step done and a
+ * met clock (`--success`), a missed due time, the overdue stretch and critical event ticks
+ * (`--critical`), high, low and info event ticks, a suspicious reputation and the
+ * false-positive share of the related mix (`--high`, `--low`, `--info`), the five risk
+ * factors (`--chart-1` to `--chart-4`, `--chart-7`), and the panel text steps the Summary
+ * draws where the light theme's own fill is under 3:1: medium event ticks and a low
+ * reputation (`--panel-medium-text`), a clock due soon and the needs-human share of the
+ * related mix (`--panel-warning-text`).
+ */
+export const SUMMARY_FILL_AXES = [
+  'primary',
+  'success',
+  'critical',
+  'high',
+  'low',
+  'info',
+  'chart-1',
+  'chart-2',
+  'chart-3',
+  'chart-4',
+  'chart-7',
+  'panel-medium-text',
+  'panel-warning-text',
+];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
@@ -142,19 +192,77 @@ export const PANEL_STEP_SEPARATION = 1.03;
 /** The KPI tiles' hover wash: `hover:bg-accent/30` (KpiTile). */
 export const KPI_HOVER_WASH_ALPHA = 0.3;
 
-/** The sign-in page's text on the canvas it sits on (bar 5: AA normal text). */
-export const SIGN_IN_TEXT_AXES = ['--foreground', '--muted-foreground', '--critical-text'];
+/** The rule that holds the sign-in page's identity canvas tokens (bar 5). */
+export const SIGN_IN_SCOPE = '.login-auth-canvas';
+/** The sign-in page's text tokens (bar 5: AA normal text). */
+export const SIGN_IN_TEXT_AXES = ['--foreground', '--muted-foreground', '--login-text-subtle', '--critical-text'];
+/** The surfaces that text sits on: the slab (`--background`) and the canvas around it. */
+export const SIGN_IN_SURFACES = [
+  { name: 'slab', token: '--background' },
+  { name: 'canvas', token: '--canvas' },
+];
 /** The sign-in page's control edges and ring (bar 5: WCAG 1.4.11). */
 export const SIGN_IN_NON_TEXT_AXES = [
   { name: 'input on canvas (sign-in)', fg: '--input', bg: '--canvas' },
   { name: 'input on background (sign-in field fill)', fg: '--input', bg: '--background' },
   { name: 'ring on canvas (sign-in)', fg: '--ring', bg: '--canvas' },
+  { name: 'ring on background (sign-in slab)', fg: '--ring', bg: '--background' },
+];
+
+/**
+ * Round 17 review: the case's side sheets (the Summary's Decision record, the build story,
+ * the review) draw their text flat on the sheet's own surface, `--card`, with no tinted
+ * card or badge behind it. Each text token they use is measured there (AA normal text).
+ */
+export const SHEET_TEXT_AXES = ['--foreground', '--muted-foreground', '--warning-text'];
+
+/**
+ * Bar 7: the highlighted row's leading rule (`menuHighlight`) against the two colours it
+ * touches, the highlighted row's wash (`--accent`) and the popover (WCAG 1.4.11, 3:1).
+ */
+export const MENU_HIGHLIGHT_AXES = [
+  { name: 'ring on accent (highlighted menu row rule)', fg: '--ring', bg: '--accent' },
+  { name: 'ring on popover (highlighted menu row rule)', fg: '--ring', bg: '--popover' },
 ];
 
 /** The ink a selected surface raises its muted text to (bar 6: AA normal text). */
 export const SELECTED_TEXT_AXES = ['--foreground'];
+/**
+ * Round 20 (CHATUI 6.3): text pairs the chat page draws that no other bar measures: the
+ * run log's data tokens (name and value on `--muted` over the canvas), the process line's
+ * figures and the offline line on the canvas, the active history row's time on `--accent`,
+ * the Kind cell's Event and Undeclared words and the Records by kind entries on the
+ * block's panel, a case link on the panel, the filled control chip, and the neutral
+ * notice's text on muted at 60% over the canvas.
+ */
+export const CHAT_TEXT_AXES = [
+  { name: 'muted-foreground on muted (chat data token name)', fg: '--muted-foreground', bg: '--muted' },
+  { name: 'foreground on muted (chat data token value)', fg: '--foreground', bg: '--muted' },
+  { name: 'muted-foreground on background (chat process line figures, offline line)', fg: '--muted-foreground', bg: '--background' },
+  { name: 'muted-foreground on accent (chat active history row time)', fg: '--muted-foreground', bg: '--accent' },
+  { name: 'muted-foreground on panel (chat Kind cell, Records by kind)', fg: '--muted-foreground', bg: '--panel' },
+  { name: 'foreground on panel (chat Kind cell Alert)', fg: '--foreground', bg: '--panel' },
+  { name: 'primary on panel (chat case link)', fg: '--primary', bg: '--panel' },
+  { name: 'secondary-foreground on muted (chat control chip)', fg: '--secondary-foreground', bg: '--muted' },
+  { name: 'foreground on muted at 60% (chat neutral notice)', fg: '--foreground', bg: '--muted', alpha: 0.6 },
+  { name: 'muted-foreground on muted at 60% (chat neutral notice)', fg: '--muted-foreground', bg: '--muted', alpha: 0.6 },
+];
+
 /** The selected fills that ink is measured on: the canvas's and the grouped panel's. */
 export const SELECTED_FILLS = ['--accent', '--panel-accent'];
+
+/**
+ * The sign-in page's tokens in one theme: the theme map with the identity canvas block
+ * laid over it (and, in dark, the `.dark` canvas block over that), as the cascade does.
+ * A missing block yields the theme map unchanged, so every pair is still measured.
+ */
+function signInTokens(theme, map) {
+  const css = fs.readFileSync(THEME_CSS_PATH, 'utf8');
+  const out = new Map(map);
+  for (const [k, v] of ruleTokens(css, SIGN_IN_SCOPE)) out.set(k, v);
+  if (theme === 'dark') for (const [k, v] of ruleTokens(css, `.dark ${SIGN_IN_SCOPE}`)) out.set(k, v);
+  return out;
+}
 
 /** Alpha-composite a foreground wash over an opaque card (sRGB CSS compositing). */
 function composite(fg, bg, alpha) {
@@ -263,13 +371,35 @@ export function checkContrast() {
         );
       }
     }
+    // Round 19: the severity word on a hovered row and on the selected wash (bar 4).
+    for (const axis of SEVERITY_WORD_AXES) {
+      const word = resolveTokenRgb(`--panel-${axis}-text`, map);
+      push(results, theme, `panel-${axis}-text (severity word) on panel-hover`, 'severity-word', AA_TEXT, word, panelHover);
+      push(results, theme, `panel-${axis}-text (severity word) on panel-accent`, 'severity-word', AA_TEXT, word, panelAccent);
+    }
+    // Round 17: the provenance icon tags on the case Summary's panels (bar 4, 3:1).
+    for (const t of PANEL_ICON_AXES) {
+      push(results, theme, `${t.slice(2)} icon on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(t, map), panel);
+      push(results, theme, `${t.slice(2)} icon on panel-hover`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(t, map), panelHover);
+    }
     // The panel's structural line: its `--input` / `--border-strong` (and increased
     // contrast's `--border`) against the panel, and its edge against the canvas.
     const structural = resolveTokenRgb('--panel-border-strong', map);
     push(results, theme, 'panel-border-strong (input) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
     push(results, theme, 'panel-border-strong (edge) on canvas', 'panel-nontext', AA_NONTEXT, structural, canvas);
+    // Round 18: the case Summary's graphics. Every track (the gate meter, the risk bar, the
+    // SLA clocks, the case clock, the Scope bars) is the muted fill with a 1px structural
+    // outline, and a runbook step not yet done is that outline alone, so the outline that
+    // bounds the object reads at 3:1 against the panel around it (WCAG 1.4.11; the muted
+    // fill inside is part of the object, never its only edge). The chain's unlit rail is
+    // the same structural step, filled.
+    push(results, theme, 'panel-border-strong (Summary track outline) on panel', 'panel-nontext', AA_NONTEXT, structural, panel);
+    for (const axis of SUMMARY_FILL_AXES) {
+      push(results, theme, `${axis} fill (Summary graphic) on panel`, 'panel-nontext', AA_NONTEXT, resolveTokenRgb(`--${axis}`, map), panel);
+    }
     const separations = [
       ['panel vs canvas', PANEL_SEPARATION, panel, canvas],
+      ['panel vs background (case pane)', PANEL_SEPARATION, panel, resolveTokenRgb('--background', map)],
       ['panel-muted vs panel', PANEL_MUTED_SEPARATION, panelMuted, panel],
       ['panel-hover vs panel', PANEL_HOVER_SEPARATION, panelHover, panel],
       ['panel-hover vs panel-muted', PANEL_STEP_SEPARATION, panelHover, panelMuted],
@@ -290,12 +420,27 @@ export function checkContrast() {
       panelAccent && panel ? composite(panelAccent, panel, KPI_HOVER_WASH_ALPHA) : null,
       panel,
     );
-    // Bar 5: the sign-in page, drawn on the canvas.
+    // Bar 5: the sign-in page, its identity canvas laid over the theme.
+    const signIn = signInTokens(theme, map);
     for (const t of SIGN_IN_TEXT_AXES) {
-      push(results, theme, `${t.slice(2)} on canvas (sign-in)`, 'sign-in-text', AA_TEXT, resolveTokenRgb(t, map), canvas);
+      for (const surface of SIGN_IN_SURFACES) {
+        push(
+          results,
+          theme,
+          `${t.slice(2)} on ${surface.name} (sign-in)`,
+          'sign-in-text',
+          AA_TEXT,
+          resolveTokenRgb(t, signIn),
+          resolveTokenRgb(surface.token, signIn),
+        );
+      }
     }
     for (const { name, fg, bg } of SIGN_IN_NON_TEXT_AXES) {
-      push(results, theme, name, 'sign-in-nontext', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
+      push(results, theme, name, 'sign-in-nontext', AA_NONTEXT, resolveTokenRgb(fg, signIn), resolveTokenRgb(bg, signIn));
+    }
+    // The case's side sheets: flat text on the sheet's surface (`--card`).
+    for (const t of SHEET_TEXT_AXES) {
+      push(results, theme, `${t.slice(2)} on card (case side sheet)`, 'sheet-text', AA_TEXT, resolveTokenRgb(t, map), resolveTokenRgb('--card', map));
     }
     // Bar 6: the ink a selected tab or pressed tile raises its muted text to.
     for (const t of SELECTED_TEXT_AXES) {
@@ -310,6 +455,18 @@ export function checkContrast() {
           resolveTokenRgb(fill, map),
         );
       }
+    }
+    // Bar 7: the highlighted menu row's leading rule.
+    for (const { name, fg, bg } of MENU_HIGHLIGHT_AXES) {
+      push(results, theme, name, 'menu-highlight', AA_NONTEXT, resolveTokenRgb(fg, map), resolveTokenRgb(bg, map));
+    }
+    // Bar 8 (Round 20 CHATUI 6.3): the chat page's pairs.
+    for (const { name, fg, bg, alpha } of CHAT_TEXT_AXES) {
+      const base = resolveTokenRgb(bg, map);
+      const canvas = resolveTokenRgb('--background', map);
+      // A translucent fill (the neutral notice's muted at 60%) is composited on the canvas.
+      const fill = alpha && base && canvas ? composite(base, canvas, alpha) : base;
+      push(results, theme, name, 'chat-text', AA_TEXT, resolveTokenRgb(fg, map), fill);
     }
   }
   return { ok: results.every((r) => r.pass), results };

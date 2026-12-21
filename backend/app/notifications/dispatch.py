@@ -27,6 +27,7 @@ import logging
 import time
 from typing import Any
 
+from ..engine import runtime_health
 from ..models import InAppNotification
 from . import templates
 from .channel import NotificationEvent, build_channel, ensure_registered
@@ -614,6 +615,10 @@ class NotificationService:
                            "detail": f"dispatch error: {type(exc).__name__}"}
                 rec["trigger"] = trigger
                 rec["ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                # Round 20 (HEALTH-D29): one attempted channel send for the Health page
+                # (rate-limited and de-duplicated skips continued above; test sends and
+                # the in-app fan-in are not counted). Fail-open.
+                runtime_health.note_notification(type=ch.type, ok=bool(rec.get("ok")))
                 sent.append(rec)
                 await self._audit_send(case_id, rec, trigger)
             # IN-APP fan-in (Feature 8): a copy lands in each recipient's inbox AFTER
@@ -689,6 +694,60 @@ class NotificationService:
         except Exception as exc:  # noqa: BLE001
             logger.warning("notify() failed: %s", exc)
         return all_sent
+
+    async def dispatch_daily_review(self, summary: dict[str, Any]) -> list[dict[str, Any]]:
+        """Round 20 (HUNT SPEC 4.9.2, HUNT-D16): the daily event review's one-line notice and
+        a link to every enabled organisation channel, when
+        ``notifications.triggers.on_daily_review`` is on (off by default). Counts, the
+        reviewed date and the zone only, never a log value; deduplicated per run, rate
+        limited like every send; the in-app copy is sent by ``engine/hunt_notify.py``.
+        NEVER raises."""
+        sent: list[dict[str, Any]] = []
+        try:
+            prefs = self._safe_prefs()
+            cfg = getattr(prefs, "notifications", None) if prefs else None
+            if cfg is None or not cfg.enabled or not bool(getattr(cfg.triggers, "on_daily_review", False)):
+                return sent
+            ensure_registered()
+            channels = cfg.enabled_channels() if hasattr(cfg, "enabled_channels") else [
+                c for c in cfg.channels if c.enabled
+            ]
+            if not channels:
+                return sent
+            trigger = "daily_review"
+            case = templates.daily_review_case(summary, str(summary.get("line") or ""), base_url=cfg.base_url or "")
+            body = templates.render(
+                case, trigger, base_url=cfg.base_url or "", org_name=self._org_name(cfg),
+                templates=getattr(cfg, "templates", None), branding=self._branding(),
+            )
+            event = NotificationEvent(
+                case=case, trigger=trigger, subject=body["subject"], html=body["html"], text=body["text"],
+                meta=body["meta"], headers=body.get("headers") or {},
+            )
+            for ch in channels:
+                try:
+                    if await self._is_duplicate(ch.id, case, trigger, cfg.dedup_window_seconds):
+                        continue
+                    if await self._rate_limited(ch.id, cfg.rate_limit_per_hour):
+                        sent.append({"channel_id": ch.id, "type": ch.type, "ok": False,
+                                     "detail": "rate limit exceeded"})
+                        continue
+                    rec = await self._send_one(ch, event)
+                    if rec.get("ok"):
+                        await self._mark_dedup(ch.id, case, trigger, cfg.dedup_window_seconds)
+                except Exception as exc:  # noqa: BLE001 - one channel can't break the rest
+                    rec = {"channel_id": ch.id, "type": ch.type, "ok": False,
+                           "detail": f"dispatch error: {type(exc).__name__}"}
+                rec["trigger"] = trigger
+                rec["ts"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                # One attempted channel send for the Health page, as notify() counts a case
+                # notice's (HEALTH-D29): rate-limited and de-duplicated skips continued above.
+                runtime_health.note_notification(type=ch.type, ok=bool(rec.get("ok")))
+                sent.append(rec)
+                await self._audit_send("", rec, trigger)
+        except Exception as exc:  # noqa: BLE001 - fire-and-forget
+            logger.warning("daily review notification failed: %s", type(exc).__name__)
+        return sent
 
     async def test_channel(self, channel_id: str) -> dict[str, Any]:
         """Send a sample notification to ONE channel (the Settings 'Send test' button).

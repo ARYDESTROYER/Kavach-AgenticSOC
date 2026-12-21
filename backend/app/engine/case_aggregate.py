@@ -45,7 +45,11 @@ Honesty
   (``time_windows.align_window``: "by month for the last 12 months" is twelve months,
   the last in progress); ``window_label`` / ``window_from`` report what was measured.
 * ``open_now`` (the window-exempt stock) is its own aggregate over the active statuses
-  (a COUNT push-down where the backend can), so it never widens the windowed scan.
+  (a COUNT push-down where the backend can), so it never widens the windowed scan. A spec
+  with ``open_now_excludes_event_activity`` (Round 19, chat) leaves open Event activity
+  out of it, as Open now and the Case Manager Active scope do. The bundled push-downs
+  apply the same predicate (they declare ``aggregate_open_now_excludes_event_activity``);
+  a repository that does not declare it is folded for such a spec.
 * Cancel (``cancel.set()``) is honoured between pages and raises
   :class:`AggregationCancelled`; the scan cursor is always released.
 * A refused request (an unknown field, metric, filter value or unit, too many buckets)
@@ -156,13 +160,19 @@ logger = logging.getLogger("tlsoc.engine.case_aggregate")
 CASE_GROUP_FIELDS: tuple[str, ...] = (
     "verdict", "status", "status_group", "severity", "priority", "rule", "assignee", "source",
     "surface", "disposition", "mitre_tactic", "mitre_technique", "decided_by", "closed_by",
+    # Round 19 (EVR, R-EVR-2): the case's origin role (absent reads ``unknown``).
+    "origin_role",
 )
 CASE_METRICS: tuple[str, ...] = (
     "count", "auto_closed", "human_closed", "fp_rate", "tp_rate", "analyst_fp",
     "mtta_p50", "mtta_p90", "mttr_p50", "mttr_p90", "mttd_p50", "mttd_p90", "mean_risk", "open_now",
     # Round 14 (SPEC §4.4.2): the AI verdict and analyst outcome families, named.
     "verdicted", "verdict_tp", "verdict_fp", "verdict_needs_human", "analyst_tp", "analyst_ungraded",
+    # Round 19 (EVR, R-EVR-2): open Event activity (``events_routing.is_event_activity``).
+    "event_activity_open",
 )
+#: Round 19 (EVR): the ``origin_role`` group and filter values (``unknown``: no recorded origin).
+ORIGIN_ROLE_VALUES: tuple[str, ...] = ("alert", "event", "mixed", "unknown")
 #: The AI verdict family: every metric that reads the current investigator verdict.
 VERDICT_FAMILY_METRICS: frozenset[str] = frozenset({
     "fp_rate", "tp_rate", "verdicted", "verdict_tp", "verdict_fp", "verdict_needs_human",
@@ -178,7 +188,14 @@ CASE_FILTER_FIELDS: tuple[str, ...] = (
     "text", "status", "status_group", "verdict", "entity", "severity", "priority",
     "assignee", "rule", "source", "surface", "disposition", "decided_by", "closed_by",
     "mitre_tactic", "mitre_technique", "assignee_user", "rule_exact",
+    # Round 19 (EVR, R-EVR-2).
+    "origin_role",
+    # Round 19 (the integration review): ``exclude`` or ``only`` open Event activity, the
+    # predicate of the Case Manager's Event activity scope (``_CaseView.event_activity``).
+    "event_activity",
 )
+#: Round 19: the ``event_activity`` filter values (the case list's ``activity`` words).
+EVENT_ACTIVITY_FILTER_VALUES: tuple[str, ...] = ("exclude", "only")
 USAGE_FILTER_FIELDS: tuple[str, ...] = ("role", "model", "surface", "provider", "service_tier",
                                         "case_id")
 MULTI_VALUED_FIELDS: frozenset[str] = frozenset({"rule", "mitre_tactic", "mitre_technique"})
@@ -255,6 +272,13 @@ class CaseAggregateSpec:
     # ceilings, the priority matrix). Optional: without it severity bands on the
     # identity ceiling and a priority that was never persisted reads as None.
     prefs: Any = field(default=None, compare=False, hash=False, repr=False)
+    # Round 19 (the integration review leftovers): ``open_now`` leaves open Event
+    # activity out (the ``event_activity`` filter's ``exclude``, applied to the open stock
+    # and to a bucket's open part only, never to the window's own count), as the
+    # Overview's Open now and the Case Manager Active scope count it. The bundled
+    # push-downs apply it (``aggregate_open_now_excludes_event_activity`` on the store); a
+    # repository that does not declare it is folded for a spec that sets it with ``open_now``.
+    open_now_excludes_event_activity: bool = False
 
 
 @dataclass
@@ -627,7 +651,28 @@ class _CaseView:
             return [self.decided_by]
         if name == "closed_by":
             return [self.closed_by()]
+        if name == "origin_role":
+            return [self.origin_role()]
         raise ValueError(f"Unknown group field {name!r}")
+
+    def origin_role(self) -> str:
+        """Round 19 (EVR): the stored origin role, ``unknown`` when none is recorded."""
+        value = _enum(self.get("origin_role"))
+        return value if value in ("alert", "event", "mixed") else "unknown"
+
+    def event_activity(self) -> bool:
+        """Round 19 (EVR): open Event activity (``events_routing.is_event_activity`` on the row)."""
+        def compute() -> bool:
+            if not self.active or self.origin_role() != "event":
+                return False
+            if self.verdict is not None or self.decided_by is not None:
+                return False
+            if str(self.get("assignee") or "").strip():
+                return False
+            reason = str(self.get("awaiting_reason") or "")
+            return bool(reason) and not reason.startswith("deferred:")
+
+        return self._memo("event_activity", compute)
 
 
 # =========================================================================== #
@@ -703,6 +748,18 @@ def normalise_case_filters(filters: dict[str, Any]) -> dict[str, list[str]]:
                 allowed = {"agent", "analyst", "system", "analyst_policy"}
                 if text not in allowed:
                     raise AggregateRequestError(f"Unknown {key} {value!r}; use {', '.join(sorted(allowed))}")
+            elif key == "event_activity":
+                text = text.lower()
+                if text not in EVENT_ACTIVITY_FILTER_VALUES:
+                    raise AggregateRequestError(
+                        f"Unknown event_activity {value!r}; use {', '.join(EVENT_ACTIVITY_FILTER_VALUES)}"
+                    )
+            elif key == "origin_role":
+                text = text.lower()
+                if text not in ORIGIN_ROLE_VALUES:
+                    raise AggregateRequestError(
+                        f"Unknown origin_role {value!r}; use {', '.join(ORIGIN_ROLE_VALUES)}"
+                    )
             elif key == "disposition":
                 from ..constants import Disposition
 
@@ -729,6 +786,8 @@ def normalise_case_filters(filters: dict[str, Any]) -> dict[str, list[str]]:
         out[key] = normalised
     if "status" in out and "status_group" in out:
         raise AggregateRequestError("Choose status or status_group, not both")
+    if len(set(out.get("event_activity", ()))) > 1:
+        raise AggregateRequestError("Choose event_activity exclude or only, not both")
     return out
 
 
@@ -852,6 +911,11 @@ def _compile_case_filters(filters: dict[str, Any], prefs: Any) -> Callable[[_Cas
             checks.append(lambda v, w=wanted: v.decided_by in w)
         elif key == "closed_by":
             checks.append(lambda v, w=wanted: v.closed_by() in w)
+        elif key == "origin_role":
+            checks.append(lambda v, w=wanted: v.origin_role() in w)
+        elif key == "event_activity":
+            only = "only" in wanted
+            checks.append(lambda v, only=only: bool(v.event_activity()) == only)
         elif key == "mitre_technique":
             checks.append(lambda v, w=wanted: bool({t for t, _ in v.techniques()} & w))
         elif key == "mitre_tactic":
@@ -886,7 +950,7 @@ class _Acc:
 
     __slots__ = ("count", "auto_closed", "human_closed", "verdicted", "fp", "tp", "nh",
                  "analyst_fp", "analyst_tp", "risk_sum", "risk_n", "open", "mtta", "mttr",
-                 "mttd")
+                 "mttd", "activity")
 
     def __init__(self) -> None:
         self.count = 0
@@ -901,6 +965,7 @@ class _Acc:
         self.risk_sum = 0.0
         self.risk_n = 0
         self.open = 0
+        self.activity = 0
         self.mtta: list[float] = []
         self.mttr: list[float] = []
         self.mttd: list[float] = []
@@ -919,6 +984,7 @@ class _Acc:
             self.risk_sum += facts.risk
             self.risk_n += 1
         self.open += facts.open
+        self.activity += facts.activity
         if facts.mtta is not None:
             self.mtta.append(facts.mtta)
         if facts.mttr is not None:
@@ -933,7 +999,7 @@ class _Acc:
 
     def merge(self, other: "_Acc") -> None:
         for name in ("count", "auto_closed", "human_closed", "verdicted", "fp", "tp", "nh",
-                     "analyst_fp", "analyst_tp", "risk_n", "open"):
+                     "analyst_fp", "analyst_tp", "risk_n", "open", "activity"):
             setattr(self, name, getattr(self, name) + getattr(other, name))
         self.risk_sum += other.risk_sum
         self.mtta.extend(other.mtta)
@@ -984,6 +1050,8 @@ class _Acc:
                 out["mean_risk"] = round(self.risk_sum / self.risk_n, 1) if self.risk_n else None
             elif name == "open_now":
                 out["open_now"] = int(open_now if open_now is not None else self.open)
+            elif name == "event_activity_open":
+                out["event_activity_open"] = int(self.activity)
         return out
 
 
@@ -999,15 +1067,20 @@ class _Facts:
     analyst_tp: int = 0
     risk: float | None = None
     open: int = 0
+    activity: int = 0
     mtta: float | None = None
     mttr: float | None = None
     mttd: float | None = None
 
 
-def _facts(view: _CaseView, metrics: frozenset[str]) -> _Facts:
-    """Everything one case contributes, computed once, only for requested metrics."""
+def _facts(view: _CaseView, metrics: frozenset[str], *, open_excludes_activity: bool = False) -> _Facts:
+    """Everything one case contributes, computed once, only for requested metrics.
+    ``open_excludes_activity``: open Event activity is not open (``open_now``'s Round 19
+    reading for a spec that asks for it)."""
     facts = _Facts()
-    facts.open = 1 if view.active else 0
+    facts.open = 1 if view.active and not (open_excludes_activity and view.event_activity()) else 0
+    if "event_activity_open" in metrics:
+        facts.activity = 1 if view.event_activity() else 0
     if metrics & {"auto_closed", "human_closed"} and view.terminal and not view.policy_closed:
         facts.auto_closed = 1 if view.decided_by == "agent" else 0
         facts.human_closed = 1 if view.decided_by == "analyst" else 0
@@ -1067,6 +1140,13 @@ def _intervals(case: Any) -> tuple[float | None, float | None, float | None]:
     start = timings.created
     if start is None:
         return None, None, mttd
+    # Round 19 (EVR, C12, and the integration review BE-SEAM-8), as ``lifecycle_samples``: a
+    # close made while the case was event activity is no acknowledgement or resolution time,
+    # and a case that left event activity starts these clocks when it left.
+    if timings.closed_as_event_activity:
+        return None, None, mttd
+    if timings.sla_start is not None:
+        start = timings.sla_start
     mtta = mttr = None
     ack = timings.ack_anchor or timings.ack_human
     if ack and ack >= start:
@@ -1535,6 +1615,14 @@ async def aggregate_cases(
     if cancel is not None and cancel.is_set():
         raise AggregationCancelled("the aggregation was cancelled")
     pushdown = getattr(store, "aggregate", None)
+    if (
+        "open_now" in spec.metrics
+        and getattr(spec, "open_now_excludes_event_activity", False)
+        and not getattr(store, "aggregate_open_now_excludes_event_activity", False)
+    ):
+        # A push-down that does not declare this reading would count open Event activity
+        # in the open stock: fold. The bundled Elasticsearch and SQL stores declare it.
+        pushdown = None
     if callable(pushdown):
         try:
             pushed = await pushdown(spec)
@@ -1589,6 +1677,10 @@ async def _open_stock(
         return None
     filters = {k: v for k, v in (spec.filters or {}).items() if k not in ("status", "status_group")}
     filters["status"] = statuses
+    if getattr(spec, "open_now_excludes_event_activity", False):
+        if norm.get("event_activity") == ["only"]:
+            return None  # only open Event activity selected, and Open now leaves it out: 0
+        filters["event_activity"] = "exclude"
     from .time_windows import resolve_window
 
     stock_spec = CaseAggregateSpec(
@@ -1607,9 +1699,14 @@ async def _open_stock(
 _CASE_REQUIRED_FIELDS: tuple[str, ...] = ("case_id", "cluster_signature", "source_surface", "entity")
 #: What ``analyst_outcomes.analyst_confirmed_outcome`` reads (graded feedback, else an
 #: explicit analyst classification in the history with the decider and disposition),
-#: plus the two fields ``_CaseView.policy_closed`` reads on a raw document.
+#: plus the two fields ``_CaseView.policy_closed`` reads on a raw document. Round 19
+#: (EVR, C13): the outcome also asks whether the case was closed while it was Event
+#: activity (``events_routing.event_activity_span``), which reads the origin role, the
+#: status transitions and the acknowledgement beside the history; without them a
+#: projected fold would count a close the whole-document reading leaves out.
 _ANALYST_FIELDS: tuple[str, ...] = (
-    "feedback", "history", "decision_by", "disposition", "analyst_policy", *_CASE_REQUIRED_FIELDS,
+    "feedback", "history", "decision_by", "disposition", "analyst_policy",
+    "origin_role", "status_history", "acknowledged_at", *_CASE_REQUIRED_FIELDS,
 )
 
 # What a fold reads from a stored document, per group field / filter. A spec whose
@@ -1630,6 +1727,8 @@ _RAW_FIELDS_OF: dict[str, tuple[str, ...]] = {
     "disposition": ("disposition",),
     "decided_by": ("decision_by",),
     "closed_by": ("status", "decision_by", "analyst_policy"),
+    "origin_role": ("origin_role",),
+    "event_activity": ("origin_role", "verdict", "decision_by", "assignee", "awaiting_reason"),
     "mitre_tactic": ("mitre",),
     "mitre_technique": ("mitre",),
     "entity": ("entity",),
@@ -1650,6 +1749,7 @@ _METRIC_RAW_FIELDS: dict[str, tuple[str, ...]] = {
     "analyst_fp": _ANALYST_FIELDS,
     "analyst_tp": _ANALYST_FIELDS,
     "analyst_ungraded": _ANALYST_FIELDS,
+    "event_activity_open": ("origin_role", "verdict", "decision_by", "assignee", "awaiting_reason"),
 }
 _PROJECTABLE_METRICS = frozenset(_METRIC_RAW_FIELDS)
 #: The projectable metrics whose figures validate the case model, so the fold
@@ -1673,6 +1773,8 @@ def _raw_projection(spec: CaseAggregateSpec, norm: dict[str, list[str]]) -> tupl
     needed = {"case_id", "created_at", "status"}
     for metric in spec.metrics:
         needed.update(_METRIC_RAW_FIELDS[metric])
+    if "open_now" in spec.metrics and getattr(spec, "open_now_excludes_event_activity", False):
+        needed.update(_RAW_FIELDS_OF["event_activity"])
     for name in tuple(spec.group_by) + tuple(norm):
         wanted = _RAW_FIELDS_OF.get(name)
         if wanted is None:
@@ -1701,6 +1803,7 @@ async def fold_cases(
     zone, _ = zone_for(window.tz)
     metrics = frozenset(spec.metrics)
     want_open = "open_now" in metrics
+    open_excludes_activity = want_open and bool(getattr(spec, "open_now_excludes_event_activity", False))
     norm = normalise_case_filters(spec.filters or {})
     predicate = _compile_case_filters(spec.filters or {}, spec.prefs)
     group_by = tuple(spec.group_by)
@@ -1723,7 +1826,7 @@ async def fold_cases(
             if not inside:  # undatable, bounded window: disclosed, not counted
                 state.missing += 1
                 continue
-            facts = _facts(view, metrics)
+            facts = _facts(view, metrics, open_excludes_activity=open_excludes_activity)
             gkeys = list(product(*(view.values(f) for f in group_by))) if group_by else [()]
             if view.unreadable:
                 state.unreadable += 1

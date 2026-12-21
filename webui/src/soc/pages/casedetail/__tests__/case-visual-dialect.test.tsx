@@ -1,13 +1,14 @@
 /**
  * Case Manager visual-dialect gates (Round 12, CM-8 acceptance):
- *   - no tracked capitals (`uppercase tracking-*`) anywhere in `casedetail/*`;
+ *   - no tracked capitals (`uppercase tracking-*`) anywhere in `casedetail/**`, the
+ *     subfolders (summary, records, review, explain, files) included (Round 17);
  *   - the IOC verdict is tri-state: "Clean" never renders, least of all when no
  *     provider answered (source unavailable / confidence 0);
  *   - AI-authored thread messages render Markdown safely (no raw `**`), human text stays
  *     plain (#9);
  *   - Timeline colour follows the VALUE (a Risk 7 case is never red) with no glow.
  */
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -20,15 +21,29 @@ import { StageTimeline } from '../StageTimeline';
 
 const DIR = path.resolve(process.cwd(), 'src/soc/pages/casedetail');
 
+/** Every product source file under `casedetail`, subfolders included, tests left out. */
+function caseFiles(dir: string = DIR): string[] {
+  const out: string[] = [];
+  for (const name of readdirSync(dir)) {
+    if (name === '__tests__') continue;
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) out.push(...caseFiles(full));
+    else if (/\.(tsx|ts)$/.test(name)) out.push(full);
+  }
+  return out;
+}
+
 describe('casedetail sentence case', () => {
   it('has no tracked capitals in any case panel', () => {
     const offenders: string[] = [];
-    for (const name of readdirSync(DIR)) {
-      if (!/\.(tsx|ts)$/.test(name)) continue;
-      const text = readFileSync(path.join(DIR, name), 'utf8');
+    const files = caseFiles();
+    // The scan reaches the subfolders (the Summary's modules among them).
+    expect(files.some((file) => file.includes(`${path.sep}summary${path.sep}`))).toBe(true);
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8');
       text.split('\n').forEach((line, index) => {
         if (/\buppercase\b[^'"`]*\btracking-/.test(line) || /\btracking-[a-z]+\b[^'"`]*\buppercase\b/.test(line)) {
-          offenders.push(`${name}:${index + 1}`);
+          offenders.push(`${path.relative(DIR, file)}:${index + 1}`);
         }
       });
     }
@@ -37,9 +52,7 @@ describe('casedetail sentence case', () => {
 
   it('never tightens tracking in the case files (Round 15, D8.5: the size steps carry it)', () => {
     const files = [
-      ...readdirSync(DIR)
-        .filter((name) => /\.(tsx|ts)$/.test(name))
-        .map((name) => path.join(DIR, name)),
+      ...caseFiles(),
       path.resolve(process.cwd(), 'src/soc/pages/CaseDetail.tsx'),
       path.resolve(process.cwd(), 'src/soc/pages/CaseManager.tsx'),
     ];
@@ -48,7 +61,7 @@ describe('casedetail sentence case', () => {
       readFileSync(file, 'utf8')
         .split('\n')
         .forEach((line, index) => {
-          if (/\btracking-tight(er)?\b/.test(line)) offenders.push(`${path.basename(file)}:${index + 1}`);
+          if (/\btracking-tight(er)?\b/.test(line)) offenders.push(`${path.relative(DIR, file)}:${index + 1}`);
         });
     }
     expect(offenders).toEqual([]);

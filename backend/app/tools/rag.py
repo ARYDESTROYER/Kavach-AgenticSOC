@@ -824,6 +824,19 @@ _RUNBOOK_CHUNK_OVERLAP = 160
 _RUNBOOK_DESCRIPTOR_RULES = 12
 _RUNBOOK_DESCRIPTOR_RULE_CHARS = 80
 _RUNBOOK_EMBED_USE_WHEN_CHARS = 300
+# Round 17 raised a runbook's field limits tenfold (a summary of 2,800 characters, a use
+# when of 5,000, 400 steps of up to 9,000 characters of focus, escalate and benign text,
+# 500 techniques). The projection stays the size it was designed for: the descriptor
+# every phase chunk closes with keeps the first 600 characters of the summary and of
+# use when and the first 24 techniques (each cut is marked), the vector embeds at most
+# 40 step titles a phase, and a phase projects at most 4 parts, so one runbook version
+# is at most 24 chunks (six phases) whatever it holds. Retrieval returns at most a few
+# chunks of one runbook anyway; people read the whole runbook on the runbook itself.
+_RUNBOOK_DESCRIPTOR_TEXT_CHARS = 600
+_RUNBOOK_DESCRIPTOR_TECHNIQUES = 24
+_RUNBOOK_EMBED_STEP_TITLES = 40
+_RUNBOOK_MAX_PARTS_PER_PHASE = 4
+_RUNBOOK_MAX_CHUNKS = 24
 # A runbook is several phase chunks, so one well-matching runbook could fill every
 # result slot (and push ATT&CK, suppression guidance and precedent out). A retrieval
 # returns at most this many chunks of one runbook version, its best phase first, which
@@ -959,23 +972,36 @@ def _bounded(values: Iterable[Any], limit: int, chars: int) -> tuple[list[str], 
     return items[:limit], max(0, len(items) - limit)
 
 
+def _cut_marked(text: str, limit: int) -> str:
+    """``text`` cut to at most ``limit`` characters at a word, ending "…" when cut."""
+    if len(text) <= limit:
+        return text
+    head = text[: max(1, limit - 1)]
+    head = head.rsplit(" ", 1)[0] if " " in head else head
+    return head.rstrip() + "…"
+
+
 def _runbook_descriptor(entry: PublishedRunbookVersion, *, compact: bool = False) -> str:
     """What the runbook is and what it applies to (summary, use when, techniques,
     rules, entity types): the closing lines of every phase chunk, and with the title
-    the compact text its vector embeds (``compact``)."""
+    the compact text its vector embeds (``compact``). Each field is bounded (Round 17:
+    :data:`_RUNBOOK_DESCRIPTOR_TEXT_CHARS`, :data:`_RUNBOOK_DESCRIPTOR_TECHNIQUES`), so
+    the descriptor stays a descriptor however long the runbook's fields are."""
     defn = entry.definition
     applies = defn.applies_when
     lines = [f"Runbook: {defn.title} (v{entry.version})"] if compact else ["About this runbook:"]
     if defn.summary:
-        lines.append(f"Summary: {defn.summary}")
+        lines.append(f"Summary: {_cut_marked(defn.summary, _RUNBOOK_DESCRIPTOR_TEXT_CHARS)}")
     if defn.use_when:
         use_when = defn.use_when
         if compact and len(use_when) > _RUNBOOK_EMBED_USE_WHEN_CHARS:
             use_when = use_when[: _RUNBOOK_EMBED_USE_WHEN_CHARS].rsplit(" ", 1)[0]
-        lines.append(f"Use when: {use_when}")
+        lines.append(f"Use when: {_cut_marked(use_when, _RUNBOOK_DESCRIPTOR_TEXT_CHARS)}")
     techniques = list(dict.fromkeys([*applies.mitre, *defn.mitre]))
     if techniques:
-        lines.append("Techniques: " + ", ".join(techniques))
+        shown = techniques[:_RUNBOOK_DESCRIPTOR_TECHNIQUES]
+        more = len(techniques) - len(shown)
+        lines.append("Techniques: " + ", ".join(shown) + (f" and {more:,} more" if more else ""))
     rules, more_rules = _bounded(applies.rule_ids, _RUNBOOK_DESCRIPTOR_RULES, _RUNBOOK_DESCRIPTOR_RULE_CHARS)
     if rules:
         lines.append("Rules: " + ", ".join(rules) + (f" and {more_rules:,} more" if more_rules else ""))
@@ -1011,8 +1037,11 @@ def runbook_corpus_items(
     entries: Iterable[PublishedRunbookVersion], *, generation: str = ""
 ) -> list[dict[str, Any]]:
     """The retrieval items of Published runbook versions: one per phase (split at
-    paragraph boundaries when a phase outgrows a chunk), tagged
-    ``projection_generation`` (SPEC §4.10.17 step 7).
+    paragraph boundaries when a phase outgrows a chunk, at most
+    :data:`_RUNBOOK_MAX_PARTS_PER_PHASE` parts a phase and :data:`_RUNBOOK_MAX_CHUNKS`
+    a version), tagged ``projection_generation`` (SPEC §4.10.17 step 7). Every part of
+    a phase shares one embedding text, which the embedding call sends once
+    (:meth:`RagService._embed_items`).
 
     The stored text leads with "Runbook: <title> (v<n>). Phase: <label>." and the
     phase's steps, then the descriptor (summary, use when, techniques, rules, entity
@@ -1037,9 +1066,15 @@ def runbook_corpus_items(
             label = RUNBOOK_PHASE_LABELS.get(phase, phase)
             header = f"Runbook: {defn.title} (v{entry.version}). Phase: {label}."
             body = "\n\n".join(_step_block(s) for s in steps)
-            embed = "\n".join([compact, f"Phase: {label}", *(f"- {s.title}" for s in steps)])
+            titles = [f"- {s.title}" for s in steps[:_RUNBOOK_EMBED_STEP_TITLES]]
+            if len(steps) > _RUNBOOK_EMBED_STEP_TITLES:
+                titles.append(f"and {len(steps) - _RUNBOOK_EMBED_STEP_TITLES:,} more steps")
+            embed = "\n".join([compact, f"Phase: {label}", *titles])
             parts = chunk_text(body, target_chars=_RUNBOOK_CHUNK_TARGET_CHARS, overlap=_RUNBOOK_CHUNK_OVERLAP) or [body]
+            parts = parts[:_RUNBOOK_MAX_PARTS_PER_PHASE]
             for index, part in enumerate(parts):
+                if len(planned) >= _RUNBOOK_MAX_CHUNKS:
+                    break
                 suffix = phase if len(parts) == 1 else f"{phase}:{index + 1}"
                 planned.append((suffix, f"{header}\n{part}\n\n{descriptor}".strip(), embed))
         total = len(planned)
@@ -1676,9 +1711,13 @@ class RagService:
         # fuller stored/rendered chunk. Runbooks use this to avoid a duplicate
         # descriptor-only prompt chunk without diluting their retrieval vector.
         texts = [str(s.get("embedding_text") or s["text"]) for s in items]
+        # Round 17: the parts of one runbook phase share one embedding text, so each
+        # distinct text is embedded once (still one gateway call, #6) and its vector is
+        # given to every item that carries it.
+        unique = list(dict.fromkeys(texts))
         configured_model = self._prefs.model_for("embedding").model
         batch = await self._gateway.embed_with_provenance(
-            texts, self._prefs.model_for("embedding"), surface="rag"
+            unique, self._prefs.model_for("embedding"), surface="rag"
         )
         # ------------------------------------------------------------------ #
         # A DEGRADED embedding space may never become a durable write.
@@ -1700,11 +1739,12 @@ class RagService:
                 f"configured embedding provider is degraded ({batch.fallback_reason or 'unavailable'}). "
                 "The existing corpus is left intact."
             )
-        vectors = batch.vectors
-        if len(vectors) != len(items):
+        if len(batch.vectors) != len(unique):
             raise EmbeddingSpaceMismatch(
-                f"embedding cardinality {len(vectors)} != input cardinality {len(items)}"
+                f"embedding cardinality {len(batch.vectors)} != input cardinality {len(unique)}"
             )
+        by_text = dict(zip(unique, batch.vectors))
+        vectors = [by_text[text] for text in texts]
         dims = {len(vector) for vector in vectors}
         if not vectors or 0 in dims or len(dims) != 1:
             raise EmbeddingSpaceMismatch(

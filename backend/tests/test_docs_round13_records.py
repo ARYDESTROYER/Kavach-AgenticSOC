@@ -236,25 +236,34 @@ def test_the_history_rail_records_give_the_row_name_the_code_builds():
 
 
 def test_blocks_amendment_32_records_the_prose_caps():
-    """``markdown`` and ``callout`` read as compact; the block column caps them at 38rem
-    and 42rem (A66, T7). Amendment 32 must not call them wide or capped by the lane."""
+    """``markdown`` and ``callout`` read as compact. Round 13 capped them at 38rem and 42rem
+    (A66, T7); Round 20 CHATUI (D2, D3, A75) made the caps the host's variables, so in the
+    Workspace a ``markdown`` block takes the 40rem prose measure and a ``callout`` the 48rem
+    column, while the Case Manager embed (no host) falls back to 32's 38rem and 42rem. This
+    test was updated with that deliberate change (integration review INT-R2): amendment 32
+    keeps the embed's caps and amendment 41 records the Workspace's."""
     layout = " ".join(BLOCK_LAYOUT.read_text(encoding="utf-8").split())
     assert "case 'markdown': case 'callout': case 'entity': case 'case_list': case 'mitre': return 'compact';" in layout
     lane = LANE.read_text(encoding="utf-8")
-    assert "'[&>*>*[data-block-type=markdown]]:max-w-[38rem]'" in lane
-    assert "'[&>*>*[data-block-type=callout]]:max-w-[42rem]'" in lane
-    # Both prose blocks are compact, so a compact cap that matched them would win the
-    # cascade over the prose caps above: each compact cap must leave them out.
-    compact_caps = re.findall(r"'[^']*\[data-block-width=compact\][^']*:max-w-[^']*'", lane)
-    assert len(compact_caps) == 2, compact_caps
-    for cap in compact_caps:
-        assert "[data-block-width=compact]:not([data-block-type=markdown]):not([data-block-type=callout])]" in cap, cap
+    # The compact cap is the column (42rem without a host), and the markdown rule names both
+    # attributes, so it outranks the compact cap it refines (one more attribute selector).
+    assert "'[&>*>*[data-block-width=compact]]:max-w-[var(--chat-col,42rem)]'" in lane
+    assert "'[&>*>*[data-block-width=compact][data-block-type=markdown]]:max-w-[var(--chat-prose,38rem)]'" in lane
+    # A callout has no rule of its own: it takes the compact cap, the column.
+    assert "data-block-type=callout" not in lane
+    assert "export const COLUMN_MEASURE = '48rem';" in lane
+    assert "export const PROSE_MEASURE = '40rem';" in lane
     blocks = _flat(BLOCKS)
     amendment = blocks[blocks.index("32. **Compact and wide block widths"):blocks.index("33. **Block header controls")]
     assert ("caps a `markdown` block at the 38rem prose measure and a `callout` at the 42rem reading "
             "column") in amendment
     assert "capped by the lane" not in amendment
     assert "every other framed block is wide" in amendment
+    later = blocks[blocks.index("41. **Blocks on panels"):]
+    assert "amends 28, 32 and 33" in later
+    assert ("in the Workspace a `markdown` block is capped at the 40rem prose measure") in later
+    assert "at the 48rem column (`--chat-col`)" in later
+    assert "the variables fall back to 32's 38rem and 42rem" in later
 
 
 def test_the_old_demo_source_names_record_lists_every_fixture():

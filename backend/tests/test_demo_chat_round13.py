@@ -677,6 +677,42 @@ def test_the_my_cases_answer_says_so_when_nobody_is_signed_in() -> None:
     assert "The open queue (**25 cases**) by assignee: `Admin` 2." in body
 
 
+def test_the_new_cases_answer_never_lists_open_event_activity_as_needing_attention() -> None:
+    # Round 19 (EVR): open Event activity is open work for nobody until someone picks it up, so the
+    # "need attention first" list and its open count are the Case Manager's Active scope, as the
+    # open cases to triage are; the open Event activity among the new cases is said apart.
+    activity = {"case_id": "demo-78", "case_number": "CASE-000078", "status": "open", "risk_score": 28,
+                "severity": "info", "title": "host:srv-web03 · nginx"}
+    worked = [{"case_id": "demo-45", "case_number": "CASE-000045", "status": "new", "risk_score": 29,
+               "severity": "high", "title": "ip:192.0.2.62 · LP-ES-RISK-0099"},
+              {"case_id": "demo-43", "case_number": "CASE-000043", "status": "investigating",
+               "risk_score": 29, "severity": "critical", "title": "user:vpatel · impossible travel"}]
+    closed = {"case_id": "demo-41", "case_number": "CASE-000041", "status": "resolved", "risk_score": 49,
+              "severity": "critical", "title": "ip:198.51.100.103 · LP-ES-RISK-1002"}
+
+    def obs(tool: str, inp: dict[str, Any]) -> dict[str, Any]:
+        if tool == "case_stats" and inp == demo_chat._CLOCK_INPUT:
+            return {"window": "today", "buckets": [{"label": "17 Dec 2026"}], "groups": []}
+        if tool == "case_stats":
+            return {"totals": {"count": 4}, "groups": [{"key": {"severity": "critical"}, "metrics": {"count": 2}},
+                                                       {"key": {"severity": "high"}, "metrics": {"count": 1}},
+                                                       {"key": {"severity": "info"}, "metrics": {"count": 1}}]}
+        assert tool == "search_cases", (tool, inp)
+        if inp.get("status_group") == "active":
+            return {"count": 2, "exact": True, "cases": worked}
+        # Without the open filter every open status counts as still open, Event activity too.
+        return {"count": 4, "exact": True, "open": 3, "cases": [closed, *worked, activity]}
+
+    rounds, _header, body = drive(_starter("new_cases", {"n": 4, "since": "09:12"}), obs)
+    listed = body.split("Needs attention first, highest risk among those still open:", 1)[1]
+    assert "CASE-000078" not in listed, listed
+    assert "CASE-000045" in listed and "CASE-000043" in listed
+    assert body.startswith("**4 cases** opened since 09:12 today; 2 of them are still open, and 1 more waits "
+                           "in Event activity."), body
+    assert ("search_cases", {"window": {"from": "2026-12-17T09:12"}, "status_group": "active",
+                             "sort_field": "risk_score", "limit": 3}) in ran(rounds)
+
+
 def test_a_demo_help_answer_leads_with_the_help_center_and_hides_deployment_figures() -> None:
     view = read_prompt(prompt(render_question("demo", {})))
     assert view.starter == ("demo", {})

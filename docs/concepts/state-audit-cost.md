@@ -94,6 +94,20 @@ Audit records should answer:
 
 The console's Audit page is a review surface, not permission to alter history.
 
+**Log reads are audited before they are sent** (Round 20). Every read of a log source by an
+agent (chat, an investigation, a trial investigation and the daily event review) writes an
+`ES_QUERY` row before the request leaves Agentic SOC: the read id, the source, the read class,
+the window and any widening, the record kind asked for, the entity and the query text (left
+out, and marked `query_too_long`, when it is over the limit). When that row cannot be written,
+the read is not sent ("Not read: the audit log could not be written"). The read's outcome
+(status, reason, hits and counts by kind) follows on the tool call's own row, and a case's
+**AI investigation** tab joins the two by read id and source under **What the investigator
+read**; a sent read with no outcome row reads "No outcome recorded". A shared **read limiter**
+per source and per backend process takes one permit per read in three classes, chat first,
+then investigations, then the lowest class shared by the daily event review and trial
+investigations; a read it refuses is marked busy and never sent. People's own reads on the
+Logs page are not metered and keep their coalesced `logs.searched` rows.
+
 Background-job submission and state transitions are audit-before-visible as well as
 audit-before-effect. Submission/retry and cancellation return a successful `202` only
 after their transition audit is confirmed, and a terminal Inbox/SSE projection waits

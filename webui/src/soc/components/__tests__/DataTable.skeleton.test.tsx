@@ -5,7 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
-import { DataTable, type DataTableColumn } from '../DataTable';
+import { DataTable, inSentence, type DataTableColumn } from '../DataTable';
 
 interface Row {
   id: string;
@@ -33,8 +33,8 @@ describe('DataTable — standardized loading state', () => {
 
     const tableCard = container.firstElementChild;
     expect(tableCard).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('status', { name: 'Loading Test table' })).toBeVisible();
-    expect(screen.queryByRole('progressbar', { name: 'Loading Test table' })).not.toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Loading test table' })).toBeVisible();
+    expect(screen.queryByRole('progressbar', { name: 'Loading test table' })).not.toBeInTheDocument();
 
     const loadingCell = screen.getByTestId('data-table-initial-loading').closest('td');
     expect(loadingCell).toHaveAttribute('colspan', '2');
@@ -81,7 +81,7 @@ describe('DataTable — standardized loading state', () => {
     expect(screen.getByText('Bravo')).toBeVisible();
     expect(screen.queryByTestId('data-table-initial-loading')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('progressbar', { name: 'Loading Refresh table' }),
+      screen.getByRole('progressbar', { name: 'Loading refresh table' }),
     ).toBeVisible();
   });
 
@@ -130,5 +130,17 @@ describe('DataTable — standardized loading state', () => {
     expect(screen.getByLabelText('Managed by Demo Mode: demo')).toBeDisabled();
     fireEvent.click(screen.getByLabelText('Select all available rows'));
     expect(onSelectedChange).toHaveBeenCalledWith(['live']);
+  });
+});
+
+describe('inSentence (Round 19 UIX (m), signed off at INT)', () => {
+  it('lower-cases a label read inside a sentence, keeping a leading acronym', () => {
+    expect(inSentence('Cases')).toBe('cases');
+    expect(inSentence('Your sessions')).toBe('your sessions');
+    expect(inSentence('RBAC roles')).toBe('RBAC roles');
+    expect(inSentence('LLM model catalog')).toBe('LLM model catalog');
+    expect(inSentence('MITRE ATT&CK technique coverage by tactic')).toBe('MITRE ATT&CK technique coverage by tactic');
+    // One capital alone is a word, not an acronym.
+    expect(inSentence('T')).toBe('t');
   });
 });

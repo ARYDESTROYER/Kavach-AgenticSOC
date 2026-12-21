@@ -69,7 +69,7 @@ For each source, send or select a synthetic record and confirm:
 5. the chosen category and class are reasonable; and
 6. unmapped source fields remain available for review.
 
-The source editor's sample analyzer is deterministic. It flattens a pasted sample,
+The sample analyser in a source's Field mapping is deterministic. It flattens a pasted sample,
 suggests field names, and does not persist the sample. An operator must review and
 save the mapping.
 

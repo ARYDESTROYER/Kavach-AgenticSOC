@@ -23,6 +23,7 @@
  */
 import type { LucideIcon } from 'lucide-react';
 import {
+  Activity,
   Archive,
   Bell,
   BookOpenCheck,
@@ -69,6 +70,8 @@ export interface SectionPerm {
  * frozen object each instead of restating `{ resource, action }`.
  */
 const SETTINGS_MANAGE: SectionPerm = Object.freeze({ resource: 'settings', action: 'manage' });
+/** Round 20 (HEALTH-D1): Health is readable by every role that may read Settings. */
+const SETTINGS_READ: SectionPerm = Object.freeze({ resource: 'settings', action: 'read' });
 const USERS_MANAGE: SectionPerm = Object.freeze({ resource: 'users', action: 'manage' });
 
 /**
@@ -179,11 +182,11 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     id: 'customization',
     group: 'account',
     title: 'Appearance',
-    blurb: 'Your theme, saved views, and the organization terminology.',
-    help: 'Your theme and saved views. Administrators can also set the organization terminology here. The default theme is set in Branding.',
+    blurb: 'Your theme, table density, time zone, saved views, and the organization terminology.',
+    help: 'Your theme, how tightly table rows sit, the time zone times are shown in, and your saved views. Administrators can also set the organization terminology here. The default theme is set in Branding.',
     icon: Palette,
     width: 'full',
-    keywords: ['theme', 'dark mode', 'light mode', 'appearance', 'saved views', 'views', 'terminology', 'labels', 'rename', 'customize', 'customization', 'columns', 'reduce transparency', 'transparency', 'frosted glass', 'blur', "what's new", 'release notes'],
+    keywords: ['theme', 'dark mode', 'light mode', 'appearance', 'saved views', 'views', 'terminology', 'labels', 'rename', 'customize', 'customization', 'columns', 'reduce transparency', 'transparency', 'frosted glass', 'blur', "what's new", 'release notes', 'table density', 'density', 'compact', 'row height', 'time zone', 'timezone', 'utc', 'local time'],
   },
 
   /* ---- General (org, low blast radius) ---------------------------------- */
@@ -259,13 +262,20 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     ownedKeys: ['chat_agent'],
   },
   {
+    // Round 18 (UI/UX item 13): titled "Detection" until 0.2.1, beside "Detection & rules",
+    // which hid the auto-close policy (non-negotiable 3's operator control) behind a name
+    // that did not say so. The title names the section's first group too (Correlation:
+    // alerts to open a case, the window), so a person looking for it is not sent to the
+    // rule editor next door; it fits the 248px rail without truncating. The id stays
+    // `detection`, so every `#/settings?s=detection` link and anchor keeps working, and
+    // "detection" still finds it in search.
     id: 'detection',
     group: 'general',
-    title: 'Detection',
+    title: 'Correlation, risk, auto-close',
     blurb: 'Correlation, risk weights, asset criticality, escalation, auto-close and cross-source links.',
     help: 'How events become cases and how risky a case is. The close or escalate decision is always made by code against the auto-close policy here, and new detections use these settings once you save them.',
     icon: Workflow,
-    keywords: ['correlation', 'risk', 'weights', 'escalation', 'auto-close', 'autonomy', 'false positive', 'cross-source', 'entity', 'asset criticality', 'asset', 'cidr', 'crown jewel', 'auto-close review'],
+    keywords: ['detection', 'correlation', 'risk', 'weights', 'escalation', 'auto-close', 'autonomy', 'false positive', 'cross-source', 'entity', 'asset criticality', 'asset', 'cidr', 'crown jewel', 'auto-close review', 'close policy', 'decision policy'],
     // Both the legacy `fp_auto_close` scalar AND the live `auto_close` policy block are
     // owned here (Round-5 R1 moves the auto-close editor onto `prefs.auto_close`).
     // `asset_networks`/`asset_criticality` are owned here too (Round-6: the Asset
@@ -363,7 +373,7 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     help: 'Case automation rules react to a case after code has made the close or escalate decision. A rule can tag, recommend, notify, queue a reinvestigation or draft an approval proposal; it never sets a case status. You write the rules in Detection & rules.',
     icon: Zap,
     perm: SETTINGS_MANAGE,
-    keywords: ['automation', 'rules', 'threshold', 'tag', 'notify', 'proposal', 'enable'],
+    keywords: ['automation', 'rules', 'threshold', 'tag', 'notify', 'proposal', 'enable', 'daily event review', 'hunting'],
     ownedKeys: ['threshold_automation'],
   },
   {
@@ -489,6 +499,19 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
   },
 
   /* ---- Organization (cosmetic + advanced + destructive) ---------------- */
+  // Round 20 (HEALTH-D1): first in Organization, the section an administrator opens first
+  // when something is wrong. A viewer with `settings:read` only sees it alone here.
+  {
+    id: 'health',
+    group: 'organization',
+    title: 'Health',
+    blurb: 'Whether this deployment is healthy and the figures behind it.',
+    help: 'A live reading of this deployment: a verdict with its reasons, a state for each part, and the server, store, sources, AI, background work, live updates, caches and audit trail behind it. Figures marked This process start again after a restart.',
+    icon: Activity,
+    perm: SETTINGS_READ,
+    width: 'full',
+    keywords: ['health', 'status', 'uptime', 'memory', 'cpu', 'processor', 'diagnostics', 'metrics', 'performance', 'event loop', 'requests', 'errors'],
+  },
   {
     id: 'appearance',
     group: 'organization',
@@ -515,11 +538,11 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
     id: 'advanced',
     group: 'organization',
     title: 'Advanced',
-    blurb: 'Per-case caps, the kill switch, background scans, the auto-forward allowlist and the settings lock.',
+    blurb: 'Per-case caps, the kill switch, background scans, event routing, investigator log access, the auto-forward allowlist and the settings lock.',
     help: 'Limits and switches that affect every investigation. Change them with care.',
     icon: SlidersHorizontal,
     perm: SETTINGS_MANAGE,
-    keywords: ['advanced', 'caps', 'kill switch', 'suppression', 'rule catalog', 'read-only', 'lock', 'budget', 'allowlist'],
+    keywords: ['advanced', 'caps', 'kill switch', 'suppression', 'rule catalog', 'read-only', 'lock', 'budget', 'allowlist', 'event routing', 'investigator log access'],
     // NOTE: `excluded_rules` / `in_scope_rules` are intentionally NOT owned here: no
     // control in the Settings tree edits them, so listing them lit a dirty dot that
     // could never trigger. Re-add them only if/when a real editor is built.
@@ -527,6 +550,10 @@ export const SETTINGS_SECTIONS_META: SectionMeta[] = [
       'caps',
       'auto_forward_allowlist',
       'background_scan_enabled',
+      // Round 19 (EVR): the Event routing group.
+      'events_routing',
+      // Round 20 (LOGS): the Investigator log access group.
+      'investigator_logs',
       'rag',
       'read_only_settings_mode',
     ],
@@ -632,6 +659,8 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'case_policy', anchor: 'case-policy-sla', label: 'SLA targets', keywords: ['sla', 'response', 'resolution', 'timer', 'breach', 'mttr'] },
   { section: 'case_policy', anchor: 'case-policy-priority', label: 'Priority matrix', keywords: ['priority', 'impact', 'urgency', 'p1', 'p2', 'matrix'] },
   { section: 'case_policy', anchor: 'case-policy-suppression', label: 'Suppression rules', keywords: ['suppression', 'suppress', 'drop', 'mute', 'benign', 'noise'] },
+  // General › Automation (Round 20, HUNT SPEC 6.1): the daily event review's link group.
+  { section: 'automation', anchor: 'automation-daily-event-review', label: 'Daily event review', keywords: ['hunt', 'hunts', 'threat hunting', '06:00', 'morning review', 'leads', 'random sample', 'first seen', 'rare', 'schedule'] },
   // Integrations › Knowledge & threat context
   { section: 'knowledge', anchor: 'knowledge-rag', label: 'Retrieval', keywords: ['rag', 'retrieval', 'top k', 'vector', 'bm25'] },
   { section: 'knowledge', anchor: 'knowledge-threat', label: 'Threat context panel', keywords: ['threat context', 'ioc', 'mitre', 'reputation'] },
@@ -639,12 +668,17 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   // Integrations › Runbooks
   { section: 'runbooks', anchor: 'runbooks-cases', label: 'Runbooks on cases', keywords: ['auto attach', 'attach', 'fallback', 'generic incident', 'no runbook', 'fallback runbook'] },
   { section: 'runbooks', anchor: 'runbooks-publishing', label: 'Publishing and review', keywords: ['publish', 'approver', 'distinct approver', 'review', 'step approvals', 'cadence'] },
+  // Round 17: runbook trials
+  { section: 'runbooks', anchor: 'runbooks-trials', label: 'Trials', keywords: ['trial', 'runbook trial', 'in trial', 'start trial', 'separate investigation', 'trial spend', 'sample rate', 'require a trial'] },
   // Security & access › Single sign-on & policy (Round 15, SPEC D3.4)
   { section: 'security', anchor: 'security-team-activity', label: 'Team activity page', keywords: ['team activity', 'analyst work', 'who did what', 'per-person', 'monitoring', 'daily work'] },
   // Organization › Advanced
   { section: 'advanced', anchor: 'advanced-caps', label: 'Per-case caps', keywords: ['caps', 'budget', 'max tokens', 'max cost', 'concurrency'] },
   { section: 'advanced', anchor: 'advanced-killswitch', label: 'Kill switch', keywords: ['kill switch', 'pause', 'stop', 'disable'] },
   { section: 'advanced', anchor: 'advanced-scans', label: 'Background scans', keywords: ['background scan', 'scans', 'automated scans', 'comprehensive ingestion'] },
+  { section: 'advanced', anchor: 'advanced-event-routing', label: 'Event routing', keywords: ['events', 'event routing', 'signal', 'volume', 'routing score', 'event activity', 'role'] },
+  // Round 20 (LOGS SPEC 6.4): how the automatic investigator reads your logs.
+  { section: 'advanced', anchor: 'advanced-investigator-logs', label: 'Investigator log access', keywords: ['investigator', 'log access', 'read limit', 'case window', 'opening read', 'read all sources', 'compare'] },
   { section: 'advanced', anchor: 'advanced-allowlist', label: 'Auto-forward allowlist', keywords: ['allowlist', 'auto-forward'] },
   { section: 'advanced', anchor: 'advanced-suppression', label: 'Suppression rules in retrieval', keywords: ['suppression', 'retrieval', 'trusted context'] },
   { section: 'advanced', anchor: 'advanced-lock', label: 'Settings lock', keywords: ['read-only', 'lock', 'settings lock'] },
@@ -684,6 +718,7 @@ export type SectionId =
   | 'knowledge'
   | 'runbooks'
   | 'enrichment'
+  | 'health'
   | 'appearance'
   | 'release_updates'
   | 'advanced'
@@ -697,6 +732,16 @@ export type SectionId =
 export const SECTION_META_BY_ID: Record<string, SectionMeta> = Object.fromEntries(
   SETTINGS_SECTIONS_META.map((s) => [s.id, s]),
 );
+
+/**
+ * "Settings → <section title> → <group>": how Console copy points a person at a place in
+ * Settings (Round 18), built from the section's title here so a renamed section renames
+ * every pointer to it (a hard-coded "under Detection" outlived the rename of that section).
+ */
+export function settingsPathText(sectionId: SectionId, group?: string): string {
+  const title = SECTION_META_BY_ID[sectionId]?.title ?? sectionId;
+  return ['Settings', title, ...(group ? [group] : [])].join(' → ');
+}
 
 /** Grouped, rail-ordered META view. */
 export interface SectionGroupMeta {

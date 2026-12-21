@@ -3,8 +3,9 @@
  * before anyone starts, phase by phase, every step To do. "Fill with CASE-000214" resolves
  * the lookup template values from one case the match preview found (its primary entity, rule
  * and source); a value the case does not have stays a template chip with a note. The
- * investigator guidance meter shows the server's measured length against the budget
- * (§4.10.9): "Investigator guidance: 2,140 of 3,000 characters".
+ * investigator guidance meter shows the server's measured length against the investigator
+ * guidance limit in force, a setting the server sends (§4.10.9, Round 17): "Investigator
+ * guidance: 2,140 of 6,000 characters".
  *
  * Every case value is shown as plain text (#9); nothing here writes anything. Focus stays on
  * Fill while it reads the case (wrb-07); the outcome is spoken once through the editor's
@@ -132,6 +133,13 @@ function LookupLine({ step, values }: { step: RunbookStep; values: CaseValues | 
 /** Shown in place of the meter for a fallback (`applies_when.always`) runbook. */
 export const FALLBACK_GUIDANCE_TEXT = 'A fallback is a checklist for people: the investigator is never given it as guidance.';
 
+/**
+ * Under the meter when the guidance is over the limit in force. Such a version can be
+ * published for people (Round 17); the investigator is not given it at all, never a cut copy.
+ */
+export const OVER_BUDGET_GUIDANCE_TEXT =
+  'Over the limit: people can run this version, but the investigator is not given it. To guide the investigator, shorten the focus, escalate and benign lines of the Triage and Investigate steps, or raise the limit in Settings.';
+
 export function GuidanceMeter({
   guidance,
   fallback = false,
@@ -166,7 +174,7 @@ export function GuidanceMeter({
       </div>
       <p className="text-xs text-muted-foreground">
         {over
-          ? 'Over the budget: shorten the focus, escalate and benign lines of the Triage and Investigate steps before publishing.'
+          ? OVER_BUDGET_GUIDANCE_TEXT
           : 'The investigator reads the title, summary, use when, and the focus, escalate and benign lines of the Triage and Investigate steps. Instructions are for people only.'}
       </p>
     </div>

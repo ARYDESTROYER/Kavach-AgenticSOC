@@ -8,19 +8,25 @@ description: Backend, Console, API-contract, version, documentation, and release
 Agentic SOC changes are accepted on `Testing` only after the relevant offline, contract,
 build, and documentation gates pass. Stable promotion moves that accepted source
 tree through a protected pull request to `main`; the resulting commit is gated again
-before application version `v0.2.0` is tagged.
+before application version `v0.2.1` is tagged.
 
-The latest fully recorded local baseline is **14,043 backend tests** passed (29 skipped)
-and **9,955 Console tests** passed (19 skipped) across 786 files. The
-Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
+The latest fully recorded local baseline is **17,510 backend tests** passed (32 skipped)
+and **11,881 Console tests** passed (22 skipped, the first-paint cases that need a built
+`dist/`) across 969 files, the Round 20 closing figures. The Round 19 closing figures
+were **15,538 backend tests** passed (31 skipped) and **11,113 Console tests** passed
+(21 skipped) across 905 files. The Round 18 closing figures were **14,631 backend
+tests** passed (29 skipped) and **10,340 Console tests** passed (21 skipped) across 822
+files. The Round 17 closing figures were **14,493 backend tests** passed (29 skipped)
+and **10,247 Console tests** passed (1 skipped) across 813 files. The Round 16 closing
+figures were **14,043 backend tests** passed (29 skipped) and **9,955 Console tests**
+passed (19 skipped) across 786 files. The Console baseline also has zero stderr bytes and zero Vitest-captured console stdout
 blocks under `npm run test:strict`. Counts rise as coverage is added; the commands
-and zero-failure result are the contract, not a frozen target. These are the Round 16
-closing figures.
+and zero-failure result are the contract, not a frozen target.
 
 The remote uses `Testing` for integration and `main` for accepted Stable
-source. Version 0.2.0 is a candidate on `Testing` and is Stable only when the
-resulting verified `main` commit has the immutable `v0.2.0` tag and matching
-artifacts. Branch protection, required checks,
+source. Version 0.2.1 is the current release, promoted from `Testing`, and is Stable
+only when the resulting verified `main` commit has the immutable `v0.2.1` tag and
+matching artifacts. Branch protection, required checks,
 Pages source selection, and `github-pages` environment policy are repository settings;
 verify them independently before treating a merge or deployment as accepted.
 
@@ -32,16 +38,16 @@ bootstrap from it.
 
 ## GitHub merge gate
 
-Every pull request receives twenty-one visible statuses from
-`.github/workflows/ci.yml`: twenty independently diagnosable quality lanes plus the
+Every pull request receives twenty-two visible statuses from
+`.github/workflows/ci.yml`: twenty-one independently diagnosable quality lanes plus the
 aggregate **CI passed** result. In addition to repository, backend, Console, API,
-design, documentation, and package checks, the gate runs the verdict stability gate in
-its own lane, boots the supported PostgreSQL+pgvector/Redis state path and runs every
+design, documentation, and package checks, the gate runs the verdict stability gate and
+the hunt evaluation gate in their own lanes, boots the supported PostgreSQL+pgvector/Redis state path and runs every
 PostgreSQL-only test module against it, boots the previous release on this release's
 PostgreSQL data (the N to N-1 rollback lane), validates workflows and shell separately
 from deploy/updater contracts, rejects fatal Python correctness faults, and builds all
 three shipping images. The aggregate runs even when a dependency fails or is
-cancelled and succeeds only when all twenty
+cancelled and succeeds only when all twenty-one
 report success.
 
 Branch protection needs only the stable aggregate name **CI passed**. Requiring that
@@ -136,13 +142,13 @@ the receipt or linked automated evidence.
 | Area | Required browser path |
 | --- | --- |
 | Identity and setup | Sign-in username → password flow, optional demo/SSO controls when configured, theme switch, error/retry, software-keyboard-safe narrow layout, first-run setup progress/content/footer, and close/re-run behavior |
-| Sign-in page | The heading with the organization name, one entrance and no motion after paint, Remember me with no duration (its confirmation dialog the first time, and the disabled row with its reason when turned off or insecure), the six-box second-factor step and its return to the password step after five wrong codes, a fixed sentence for an `sso_error` link, at 1440 by 900 and 390 by 844 in both themes |
+| Sign-in page | The heading with the organization name, the slab on the identity canvas with the drifting tiles (they stop after 30 seconds; removed under reduced motion, where the guide grid stays still; no backdrop on a phone), the shine primary button, Remember me with no duration (its confirmation dialog the first time, and the disabled row with its reason when turned off or insecure), the **Enter your code** step (one field as two groups of three boxes for the default six digits, a pasted code with a space or a dash, the check on the last digit, a wrong code emptying the boxes with the focus box back on the first, an incomplete code named without being sent, **Use a recovery code instead** and back, **Change account**) and its return to the password step after five wrong codes, a fixed sentence for an `sso_error` link, at 1440 by 900 and 390 by 844 in both themes |
 | AI work on a case | The case header chip ("AI working · m:ss", "AI queued") and its popover across a full Reinvestigate (`202`, the finish toast and Inbox item, a second request refused), the queue row mark, the Case Manager navigation count and band line, the close and bulk dialogs' AI notes, Take action with Reinvestigate unavailable during a run, and one EventSource per tab |
 | Explainable numbers | Every explainable number on hover, focus and click: the risk score with its recorded inputs (and "not recorded" on an older case), the Decision card and its gate, severity, priority, the SLA line, cost and the usage popover, an Overview KPI panel and Show all samples, and Copy calculation; the queue row hover line is mouse-only |
 | Case records | The Evidence events table and its side sheet (Table and JSON, NDJSON download, Open in Logs, an aged-out or push-source reason), View all fields with and without `cost:view`, trace Details, History reasons, and Cites N events narrowing the table |
 | What's new and Communication | The welcome on the first sign-in after an update and not again after dismissal, a new account that starts with it seen, Show What's new after updates off, the Communication group with Inbox and What's new, the release tracker with a release's screenshots and the earlier release records, the release badge link, and the Help Center What's new page |
 | Overview | Cyber Defence Center time/refresh controls, KPI and case drill-down, Latest Cases hover and focus detail, Noise Reduction expand/close, the Dashboards library with each built-in board and a personal board in Edit mode, and Standup |
-| Triage | Cases filters/table/loading and exact Case Manager handoff; Case Manager Active/Mine/Review/All queue, resize/keyboard reset, the `[` queue fold and the empty pane, selection/bulk menu, the compact case header with its meta strip, Brief/Evidence/AI investigation/Response/Activity/Chat tabs on Alt+1 to Alt+6 (including a legacy `tab=timeline` or `tab=threat` link landing on its Evidence section), the case facts column and its `]` toggle (a side sheet in a narrow pane), the close dialog, case Files (add, paste, view, delete), an auto-close review, Campaigns, Logs, Workspace Chat/history, Entity investigation, and Approvals |
+| Triage | Cases filters/table/loading and exact Case Manager handoff; Case Manager Active/Mine/Review/All queue, resize/keyboard reset, the `[` queue fold and the empty pane, selection/bulk menu, the compact case header with its meta strip, Summary/Evidence/AI investigation/Response/Activity/Chat tabs on Alt+1 to Alt+6 (the Summary's modules, its Decision record and build story sheets, and a legacy `tab=timeline` or `tab=threat` link landing on its Evidence section), the case facts column and its `]` toggle (a side sheet in a narrow pane), the close dialog, case Files (add, paste, view, delete), an auto-close review, Campaigns, Logs, Workspace Chat/history, Entity investigation, and Approvals |
 | Intelligence and analytics | Knowledge corpus, Runbooks (library, editor, history, a run on a case with its Next step card), Operator memory, Agent personas, Metrics, Team activity (range, chart, person sheet), Agent effectiveness (with its auto-close review module), Cost, Models, Baseline, Jobs, and Auto-tuning Operations/Outcomes/Policy & history |
 | Platform and help | Sources catalog/detail/health, Audit log, Settings section search/deep links/dirty state/sticky actions, the Role-based access switch on Roles & permissions (both dialogs), narrow Settings Sheet, appearance/branding isolation, and the in-app Help Center plus an installed `/docs/<major.minor>/` article |
 | Release update | Current release badge/popover; mutable Stable candidate versus signed preflight; unsupported-supervisor/manual boundary; blocker remediation; reauth and known-dirty blocking; durable progress/reconnect; cancellation-before-switch; automatic rollback; post-success image-only rollback; successful same-hash-route activation |
@@ -191,19 +197,22 @@ dump remains available for an explicit break-glass recovery rehearsal, but is ne
 consumed automatically. Any plan with a migration strategy other than `none` must fail
 preflight.
 
-Verify the one-time pre-supervisor/source-built to v0.2.0 bootstrap separately from
+Verify the one-time pre-supervisor/source-built to v0.2.1 bootstrap separately from
 later Console updates:
 it must refuse a dirty checkout, a lightweight/mismatched tag, a tag whose commit is
 not contained in `origin/main`, missing durable secrets, an unsupported running
 topology, an active job, and unreadable/invalid existing supervisor state. Prove it
 reuses a protocol-compatible idle supervisor only when its reported updater version
-also exactly matches 0.2.0, and replaces an inspectable idle older supervisor while
+also exactly matches 0.2.1, and replaces an inspectable idle older supervisor while
 preserving/restoring the active digest override. Repeat the replacement test
 without an active override and prove bootstrap captures the exact immutable prior
 updater image ID, restores it after an injected replacement failure, and removes the
 temporary recovery override only after confirmed success. Its happy path installs only
-the initial supervisor transport before delegating the full v0.2.0 transition to the
-signed state machine. Afterward, prove
+the initial supervisor transport before delegating the full v0.2.1 transition to the
+signed state machine. Separately, on a deployment bootstrapped on 0.2.0, prove the
+Console's **Update v0.2.1** reaches 0.2.1 through the same signed state machine,
+including the installed supervisor's self-replacement (its updater version moves from
+0.2.0 to 0.2.1), and that **Roll back** afterwards returns the images to 0.2.0. Afterward, prove
 `scripts/agentic-soc-compose.sh` layers the active digest override and document raw
 Compose lifecycle commands as unsupported. Verify a known dirty Runbook or Settings
 draft blocks confirmation, cancel restores focus, and the browser never receives a
@@ -281,7 +290,9 @@ in the ordinary suites:
   data shown verbatim (an audit record, a transcript, runbook text) is exempt, and a
   separate test pins that a legacy row's raw value is shown unchanged in Raw record.
 - **Bundled runbooks**: every file in `backend/app/runbooks/library/` validates and fits
-  the 3,000-character investigator guidance budget unchanged.
+  within 3,000 characters of investigator guidance unchanged, the floor of the investigator
+  guidance limit (`runbooks.investigator_guidance_max_chars`), so it guides the
+  investigator at every setting.
 
 ## API contract drift
 
@@ -310,7 +321,7 @@ Run the repository's standard-library metadata gate from the root:
 python3 scripts/check_version.py
 ```
 
-For the 0.2 line it checks that the root `VERSION` (`0.2.0`) agrees with backend,
+For the 0.2 line it checks that the root `VERSION` (`0.2.1`) agrees with backend,
 Console, lockfile, OpenAPI, Compose image/build metadata, release records, and the
 MkDocs/Mike documentation line (`0.2`). It also requires the Apache-2.0 license label in
 all three shipping Dockerfiles and the curated What's new notes
@@ -442,15 +453,18 @@ Before promoting `Testing` to Stable:
 
 1. Rebase/merge the intended feature changes into `Testing` and identify the candidate commit.
 2. Run backend, Console, generated-contract, version, strict-docs, and packaging/deployment checks.
+   On `Testing`, before the frozen release preparation, retake every documentation screenshot
+   from the candidate with the screenshot pipeline and commit the images and the run report
+   (see [Documentation screenshots](screenshots.md)); nothing is retaken after promotion.
 3. Resolve every failure on `Testing`; do not patch only the Stable branch, weaken a
    gate, or use `continue-on-error` to manufacture a green candidate.
 4. Promote the accepted source tree to `main` without content changes, then run the
    release gate again on the resulting `main` commit.
 5. Build and stamp the verified commit with the correct channel, exact SHA, build
    date, and source URL.
-6. Create the immutable `v0.2.0` tag and publish matching application artifacts by
-   digest; let the Documentation workflow publish the accepted public 0.2 line from
-   `main`.
+6. Create the immutable `vX.Y.Z` tag that matches `VERSION` and publish matching
+   application artifacts by digest; let the Documentation workflow publish the accepted
+   public 0.2 line from `main`.
 7. Verify all three GHCR packages are public and anonymously pullable by the exact
    backend, Web, and updater digests in the signed plan. Confirm the GitHub Release
    carries the plan and Sigstore bundle and that the plan's tag, commit, workflow

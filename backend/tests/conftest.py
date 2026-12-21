@@ -141,6 +141,82 @@ def _demo_investigation_pace_off(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(providers, "DEMO_INVESTIGATION_STEP_DELAY_S", 0)
 
 
+@pytest.fixture(autouse=True, scope="session")
+def _demo_hunt_reports_not_in_background():
+    """Autouse, whole session: turning Demo Mode on does not compute the daily event review's
+    seven Demo reports in the background in the suite (Round 20, DEMO-6).
+
+    In the product, Demo Mode starts that computation (about ten seconds of work) when it turns
+    on, so a fresh Demo's Standup line and chat starter appear without anyone opening Hunts.
+    Many tests turn Demo Mode on and none of them needs those reports unless it reads a Hunts
+    route, which computes them on first read as before; so the switch is off for the session
+    (session scope, because a module's Demo fixture is set up before any function-scoped
+    fixture runs). The tests of the background start turn it on themselves
+    (``tests/test_hunt_demo.py``)."""
+    from app.engine import demo_hunts
+
+    demo_hunts.BACKGROUND_START = False
+    yield
+
+
+#: The chat starter build's bounds while a test reads what the cards say (see
+#: ``_steady_starter_budgets``). Far above any build on test data, and still a bound: a
+#: family that never answers fails the test in seconds, not minutes.
+STEADY_STARTER_BUDGET_S = 30.0
+
+
+@pytest.fixture(autouse=True)
+def _steady_starter_budgets(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch):
+    """Autouse: the chat starter build's wall-clock bounds are raised for the suite.
+
+    The starter build bounds each family and the whole build by the event loop's clock
+    (``FAMILY_TIMEOUT_S`` 0.8 s, ``BUILD_TIMEOUT_S`` 1.5 s) and leaves out a family still
+    running when they pass (SPEC-chat §3.13): its card is then simply absent. A test that
+    reads what a card SAYS must not depend on how busy the machine is: a pause of the loop
+    (a full garbage collection late in a long run, a loaded machine) once skipped the "my
+    cases" family and failed a test that read its wording. So the bounds are raised here
+    (``STEADY_STARTER_BUDGET_S``) and a test of the bounds themselves opts out with
+    ``@pytest.mark.real_starter_budgets``; a test that sets its own bound still wins, as
+    its ``monkeypatch`` runs after this one."""
+    if request.node.get_closest_marker("real_starter_budgets") is not None:
+        return
+    from app.engine import chat_starters
+
+    monkeypatch.setattr(chat_starters, "FAMILY_TIMEOUT_S", STEADY_STARTER_BUDGET_S)
+    monkeypatch.setattr(chat_starters, "BUILD_TIMEOUT_S", STEADY_STARTER_BUDGET_S)
+
+
+@pytest.fixture(autouse=True)
+def _fresh_source_read_limiter():
+    """Autouse: every test starts with full per-source read buckets (Round 20, LOGS SPEC 4.4).
+
+    The process read limiter (``engine.source_read_limiter.LIMITER``) is process-local, and the
+    suite runs in one process: without this, a test inherited the tokens earlier tests had spent
+    at the same source id (``s1``, the Demo sources) and each of its reads then waited for a
+    refill in real time (half a second a read at the default 120 a minute), which made the suite
+    slow and a test's timing depend on the tests before it. A restart clears the limiter the same
+    way (``SourceReadLimiter.reset``); tests of the limiter itself build their own or reset it."""
+    from app.engine import source_read_limiter
+
+    source_read_limiter.LIMITER.reset()
+    yield
+
+
+@pytest.fixture(autouse=True)
+def _fresh_enrichment_rate_buckets():
+    """Autouse: every test starts with full enrichment courtesy buckets.
+
+    Each keyless or keyed provider is throttled to its free-tier rate by one process-wide token
+    bucket (``enrichment/providers/_common._BUCKETS``, created on first use). Without this, a
+    test whose investigation enriches an address inherited the buckets earlier tests had spent
+    and waited up to two seconds a lookup in real time before the network guard refused the
+    call. A restart starts with no buckets the same way; the tests of the bucket build their own."""
+    from app.enrichment.providers import _common
+
+    _common._BUCKETS.clear()
+    yield
+
+
 @pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
@@ -161,6 +237,11 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "allow_network: opt this test out of the autouse offline network guard "
         "(it may make real outbound connections).",
+    )
+    config.addinivalue_line(
+        "markers",
+        "real_starter_budgets: keep the chat starter build's real wall-clock bounds "
+        "(FAMILY_TIMEOUT_S, BUILD_TIMEOUT_S) for a test of the bounds themselves.",
     )
 
 

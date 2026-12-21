@@ -102,6 +102,9 @@ export default {
             IDENTITY-ARBITRARY series (per-model bars, cost). Semantic charts keep the
             severity/status/verdict tokens above. */
         'chart-1': 'hsl(var(--chart-1))',
+        /* Round 19 (UIX SPEC 5.15): `bg-accent-bar` is a solid chart-1 fill (it was a
+           primary-to-accent gradient); every bar that used it now reads as one fill. */
+        'accent-bar': 'hsl(var(--chart-1))',
         'chart-2': 'hsl(var(--chart-2))',
         'chart-3': 'hsl(var(--chart-3))',
         'chart-4': 'hsl(var(--chart-4))',
@@ -207,7 +210,6 @@ export default {
         /* Whisper-soft hero wash — calm, not the old command-center glow. */
         'hero-glow':
           'radial-gradient(120% 140% at 0% 0%, hsl(var(--primary) / 0.07) 0%, transparent 60%), radial-gradient(120% 140% at 100% 0%, hsl(var(--accent) / 0.05) 0%, transparent 60%)',
-        'accent-bar': 'linear-gradient(90deg, hsl(var(--primary)) 0%, hsl(var(--accent)) 100%)',
       },
       /** Round-7 W0.1 — the app-wide motion dial. The `--motion-*` tokens live in
           theme.css (one place to retune tempo); these named utilities wire them into

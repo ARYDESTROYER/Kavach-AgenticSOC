@@ -27,6 +27,7 @@ import { Badge } from '@/ui/badge';
 import { MultiSeriesTrend } from '@/soc/components/charts-soc';
 import { token } from '@/soc/components/palette';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
+import { formatDay } from '@/lib/time';
 
 export interface AgentOutcomeChange {
   id: string;
@@ -52,25 +53,18 @@ interface LaneConfig {
   metric: AgentComparisonMetric;
 }
 
+/** A UTC day without its year ("12 Dec"), the chart's day label (`@/lib/time`, Round 19). */
 function shortDay(value: string): string {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: 'UTC',
-  }).format(parsed);
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(ms)) return value;
+  return formatDay(ms, { zone: 'utc', year: 'auto', now: ms });
 }
 
+/** A UTC day with its year ("12 Dec 2026"). */
 function longDay(value: string): string {
-  const parsed = new Date(`${value}T00:00:00Z`);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(parsed);
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(ms)) return value;
+  return formatDay(ms, { zone: 'utc' });
 }
 
 function ratio(value: number | null | undefined, digits = 0): string {

@@ -31,6 +31,7 @@ import json
 import logging
 import re
 import time
+import weakref
 from collections import OrderedDict
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, Callable, Mapping
@@ -235,6 +236,10 @@ def record_open_summary(record_id: str, filters: "AuditFilters | None" = None) -
     return _sentence(f"{head} while viewing " + ", ".join(filter_phrases(filters)))
 
 
+#: Every live :class:`ViewRecorder` (weakly held).
+_RECORDERS: "weakref.WeakSet[ViewRecorder]" = weakref.WeakSet()
+
+
 class ViewRecorder:
     """The coalescing map and the dropped-row counter (one per process and view kind).
 
@@ -258,6 +263,9 @@ class ViewRecorder:
         self._pending: set[str] = set()
         self.dropped = 0
         self.written = 0
+        # Round 20 (HEALTH SPEC 4.10 item 10): every live recorder, so the Health page
+        # sums every recorder's dropped rows (any a later package adds included).
+        _RECORDERS.add(self)
 
     @staticmethod
     def key(actor: str, view: Mapping[str, Any]) -> str:
@@ -345,3 +353,9 @@ TEAM_RECORDER = ViewRecorder(
 def dropped_count() -> int:
     """``audit_view_dropped``: view rows that could not be appended since start."""
     return RECORDER.dropped
+
+
+def dropped_total() -> int:
+    """Every live recorder's dropped view rows (audit, Team activity, log events, case
+    events, the Logs explorer, Health diagnostics and any later one), Round 20."""
+    return sum(int(getattr(recorder, "dropped", 0) or 0) for recorder in list(_RECORDERS))

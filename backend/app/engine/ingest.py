@@ -247,34 +247,64 @@ def is_attach_only(case) -> bool:
 async def attach_cluster(
     cases: "CaseStore", existing, cluster: Cluster, *, pipeline: Any = None,
     awaiting_reason: str | None = None,
+    routing: dict[str, Any] | None = None,
+    prefs: Preferences | None = None,
 ) -> bool:
     """Merge a cluster's new events into an open case. Idempotent; returns True iff
     something new was attached.
 
     ``awaiting_reason`` (optional) is the candidate's refreshed stage label, set with
-    the attach and saved even when no event is new.
+    the attach and saved even when no event is new. ``routing`` (optional, Round 19 EVR)
+    is a new routing record (``engine/events_routing.routing_record``) to store.
 
     With a ``pipeline`` that exposes ``case_lock`` (Round 16 SPEC §4.5 WP08), the case
     is re-read by id under that lock (inside the signature lock the caller holds) and
     the attach is applied to the fresh copy, so a person's close or comment saved since
     ``existing`` was read is never overwritten; ``existing`` is then updated to what was
-    saved. Without one, today's behaviour."""
+    saved. Without one, today's behaviour.
+
+    Round 19 (EVR, D16, C05, C16): members are bounded (``engine/case_members``), history
+    keeps one attach entry per hour, and an event activity case whose reason band,
+    routing record and origin did not change buffers its new members in the pipeline's
+    ``event_attach_buffer`` until a save is due. Only a copy re-read under the case lock
+    buffers: when the re-read finds no case (or there is no lock) the caller's copy may
+    predate a saved event, which it would judge new, so that attach saves at once.
+
+    A re-read that fails raises before anything is taken, buffered or saved (Round 19
+    EVR): saving the caller's copy instead would erase what was saved since it was read
+    (a timed flush's references and their ``member_count`` share, or a person's work).
+    The error goes to the caller's retry boundary, as a failed ``find_open_by_signature``
+    in the same critical section does: the poll tick is not committed (its cursor does
+    not advance, so the cluster comes again on the next tick), a pushed batch is
+    retried, and the deferred drain and event detection try again later (#4)."""
     case_lock = getattr(pipeline, "case_lock", None) if pipeline is not None else None
+    buffer = getattr(pipeline, "event_attach_buffer", None) if pipeline is not None else None
     case_id = getattr(existing, "case_id", None)
     if not callable(case_lock) or not case_id:
-        return await _attach_cluster_to(cases, existing, cluster, awaiting_reason=awaiting_reason)
+        return await _attach_cluster_to(
+            cases, existing, cluster, awaiting_reason=awaiting_reason, routing=routing,
+            buffer=buffer, prefs=prefs,
+        )
     async with case_lock(case_id):
         try:
             fresh = await cases.get(case_id)
-        except Exception as exc:  # noqa: BLE001 - the attach must not fail on this read
-            logger.warning("Re-reading case %s before an attach failed: %s", case_id, exc)
-            fresh = None
+        except Exception as exc:
+            # Never save over the caller's copy here: it may be older than the stored case.
+            logger.warning(
+                "Re-reading case %s before an attach failed (%s); the attach is retried", case_id, exc,
+            )
+            raise
         if fresh is None or fresh is existing or type(fresh) is not type(existing):
-            return await _attach_cluster_to(cases, existing, cluster, awaiting_reason=awaiting_reason)
+            # The caller's copy stands in (the store's own object when ``fresh is existing``).
+            return await _attach_cluster_to(
+                cases, existing, cluster, awaiting_reason=awaiting_reason, routing=routing,
+                buffer=buffer, prefs=prefs, current=fresh is existing,
+            )
         # A case a person closed meanwhile keeps the events, not a candidate's label.
         still_open = str(getattr(fresh.status, "value", fresh.status)) in OPEN_CASE_STATUSES
         attached = await _attach_cluster_to(
             cases, fresh, cluster, awaiting_reason=awaiting_reason if still_open else None,
+            routing=routing if still_open else None, buffer=buffer, prefs=prefs, current=True,
         )
         for name in type(fresh).model_fields:
             setattr(existing, name, getattr(fresh, name))
@@ -283,50 +313,114 @@ async def attach_cluster(
 
 async def _attach_cluster_to(
     cases: "CaseStore", existing, cluster: Cluster, *, awaiting_reason: str | None = None,
+    routing: dict[str, Any] | None = None, buffer: Any = None, prefs: Preferences | None = None,
+    current: bool = False,
 ) -> bool:
-    reason_changed = False
-    if awaiting_reason is not None and existing.awaiting_reason != awaiting_reason:
-        existing.awaiting_reason = awaiting_reason
-        reason_changed = True
-    prior_keys = list(existing.member_event_keys or existing.member_event_ids)
-    incoming_keys = list(cluster.member_event_keys or cluster.member_event_ids)
-    if existing.member_event_keys:
-        prior_key_set = set(prior_keys)
-        new_keys = [key for key in incoming_keys if key not in prior_key_set]
-    else:
-        # Upgrade compatibility: a pre-key case only knows native ids. Do not
-        # replay those members merely because the new representation is qualified.
-        prior_ids = set(existing.member_event_ids)
-        new_keys = [
-            key
-            for key, event_id in zip(incoming_keys, cluster.member_event_ids)
-            if event_id not in prior_ids
-        ]
-    merged_keys = list(dict.fromkeys(prior_keys + new_keys))
-    before = len(prior_keys)
-    if len(merged_keys) == before:
-        if reason_changed:
-            await cases.save(existing)
+    """``current`` says ``existing`` was re-read under the case lock (Round 19 EVR). Only then may new
+    members wait in the buffer: the buffer keeps the newest 1,000 by key and counts the rest, and a count
+    cannot be checked against the stored case later, so what it counts must be new to the stored case,
+    not merely to a copy that may predate a saved event. Only then does the buffer's take settle the
+    witness chains of earlier failed saves; a caller's copy (no case lock, or a re-read that found no
+    case) may predate a save that landed, so it keeps them."""
+    from ..models import CaseRouting
+    from .case_members import (
+        PendingTake,
+        Witness,
+        append_attach_history,
+        apply_members,
+        case_member_count,
+        merge_members,
+        save_witness,
+    )
+    from .events_routing import (
+        DEFERRED_PREFIX,
+        candidate_summary,
+        event_activity_entry,
+        in_event_activity_history,
+        is_candidate_summary,
+        is_event_activity,
+        merge_origin_role,
+        origin_inferred,
+    )
+
+    case_id = getattr(existing, "case_id", None)
+    was_activity = is_event_activity(existing)
+    reason_changed = awaiting_reason is not None and existing.awaiting_reason != awaiting_reason
+    routing_changed = routing is not None
+    new_origin = merge_origin_role(existing, cluster)
+    origin_changed = new_origin != getattr(existing, "origin_role", None)
+    fresh = merge_members(existing, cluster)
+    if fresh.added == 0 and not (reason_changed or routing_changed or origin_changed):
         return False  # nothing new
-    existing.member_event_keys = merged_keys
-    existing.member_event_ids = list(dict.fromkeys(
-        existing.member_event_ids + cluster.member_event_ids
-    ))
-    # An open pre-source-scoping case migrates in place on its first new event.
-    existing.cluster_signature = cluster.signature
-    existing.source_id = cluster.source_id or existing.source_id
-    existing.source_name = cluster.source_name or existing.source_name
-    existing.updated_at = iso_now()
-    existing.rule_ids = sorted(set(existing.rule_ids) | set(cluster.rule_values))
-    existing.history.append({"ts": existing.updated_at, "event": "attach",
-                             "added_events": len(merged_keys) - before})
-    # Carry a deterministic "why this fired" reason onto a case that lacks one
-    # (e.g. a manually-opened case an automated burst now attaches to) — without
-    # overwriting a reason it already has.
-    if existing.trigger_reason is None and cluster.trigger_reason is not None:
-        existing.trigger_reason = cluster.trigger_reason
-    await cases.save(existing)
-    return True
+    # The attach buffer (C05): an event activity case that only gained members waits for a due save,
+    # when they were judged new against the stored case itself (``current``).
+    if (
+        buffer is not None and case_id and current and was_activity and fresh.added > 0
+        and not (reason_changed or routing_changed or origin_changed)
+    ):
+        buffer.add(case_id, fresh.new_entries)
+        seconds = int(getattr(getattr(prefs, "events_routing", None), "attach_save_seconds", 120) or 120)
+        new_count = case_member_count(existing) + buffer.pending_count(case_id)
+        if not buffer.due(existing, new_count=new_count, save_seconds=seconds):
+            return True
+    # What this save takes from the buffer leaves it only when the save succeeds: a save that fails or
+    # is cancelled puts it back, since those events can be behind the durable polling cursor already
+    # (#4). The rest of the cluster fails with the poll tick before its cursor advances (or with the
+    # push batch). ``witness`` is set once the save is sent, since a sent save may have landed.
+    taken = PendingTake([], 0, 0)
+    since: float | None = None
+    if buffer is not None and case_id:
+        since = buffer.pending_since(case_id)
+        taken = buffer.take(case_id, against=existing, current=current)
+    witness: Witness | None = None
+    try:
+        merge = merge_members(existing, cluster, extra=taken.entries, extra_count=taken.overflow,
+                              extra_floor_millis=taken.floor_millis)
+        if reason_changed:
+            existing.awaiting_reason = awaiting_reason
+            if is_candidate_summary(existing.summary):
+                existing.summary = candidate_summary(awaiting_reason)
+        if routing is not None:
+            try:
+                existing.routing = CaseRouting.model_validate(routing)
+            except Exception as exc:  # noqa: BLE001 - a malformed record is never stored
+                logger.warning("routing record for case %s not stored: %s", case_id, exc)
+        if origin_changed:
+            if origin_inferred(existing, new_origin):
+                existing.history.append({"ts": iso_now(), "event": "origin_inferred", "origin_role": "event"})
+            existing.origin_role = new_origin
+        added = merge.added
+        if added > 0:
+            apply_members(existing, merge)
+            # An open pre-source-scoping case migrates in place on its first new event.
+            existing.cluster_signature = cluster.signature
+            existing.source_id = cluster.source_id or existing.source_id
+            existing.source_name = cluster.source_name or existing.source_name
+            existing.updated_at = iso_now()
+            existing.rule_ids = sorted(set(existing.rule_ids) | set(cluster.rule_values))
+            append_attach_history(existing.history, added, existing.updated_at)
+            # Carry a deterministic "why this fired" reason onto a case that lacks one
+            # (e.g. a manually-opened case an automated burst now attaches to), without
+            # overwriting a reason it already has.
+            if existing.trigger_reason is None and cluster.trigger_reason is not None:
+                existing.trigger_reason = cluster.trigger_reason
+        now_activity = is_event_activity(existing)
+        if now_activity and not in_event_activity_history(existing.history):
+            existing.history.append(event_activity_entry(existing.updated_at or iso_now(), "entered"))
+        elif (
+            was_activity and not now_activity and reason_changed
+            and str(awaiting_reason or "").startswith(DEFERRED_PREFIX)
+        ):
+            existing.history.append(event_activity_entry(iso_now(), "left", "signal"))
+        witness = save_witness(merge)
+        await cases.save(existing)
+    except BaseException:
+        if buffer is not None and case_id:
+            buffer.restore(case_id, taken, since=since, witness=witness)
+        raise
+    if buffer is not None and case_id:
+        buffer.mark_saved(case_id)
+    return added > 0
 
 
 async def handle_clusters(
@@ -354,11 +448,38 @@ async def handle_clusters(
         compute_routing_risk,
     )
 
+    from .events_routing import (
+        pure_signals_decide,
+        record_changed,
+        route_decision,
+        routing_record,
+        share_subject,
+    )
+    from .events_routing import now_ms as _now_ms
+
     stats = {"clusters": len(clusters), "investigated": 0, "candidates": 0,
-             "attached": 0, "suppressed": 0, "ignored": 0, "deferred": 0}
-    allow = set(prefs.auto_forward_allowlist)
-    wildcard = "*" in allow
+             "attached": 0, "suppressed": 0, "ignored": 0, "deferred": 0,
+             # Round 19 (EVR): events routing outcomes of this call.
+             "deferred_events_share": 0, "forwarded_on_signal": 0, "no_signal": 0,
+             "undeclared_volume": 0}
+    # Round 19 (EVR, 4.8): one count per NEW routing record (never per re-evaluation).
+    routing_counts: dict[str, Any] = {"by_signal": {}, "no_signal": 0, "deferred_share": 0,
+                                      "deferred_cap": 0, "undeclared_volume": 0}
+    stats["routing"] = routing_counts
     floor = prefs.auto_investigate_risk_floor
+    # Round 19 (EVR, 4.3): the routing context (readings, the events share, the asset cooldown).
+    # ``None`` (a bare pipeline): no readings, no share, no cooldown.
+    ctx = getattr(pipeline, "routing_signals", None)
+    tracker = None
+    cooldown = None
+    if ctx is not None:
+        try:
+            ctx.new_tick()
+            tracker = ctx.share_tracker(prefs)
+            cooldown = ctx.cooldown_for(prefs)
+        except Exception as exc:  # noqa: BLE001 - routing context never breaks ingest
+            logger.warning("events routing context unavailable: %s", exc)
+            tracker = cooldown = None
     # Per-tick auto-investigation ceiling (cost bound): how many clusters may be forwarded
     # to the strong LLM investigator in THIS call. Once reached, remaining ELIGIBLE clusters
     # stay $0 CANDIDATES (never dropped, #4) and drain over later ticks — bounding per-tick
@@ -444,28 +565,64 @@ async def handle_clusters(
             # clusters stay $0 CANDIDATES (risk-scored + visible, never dropped, #4). All of
             # it is bounded by the per-tick ``cap`` + the default budget backstop, so "read
             # everything" can never become "spend everything".
-            eligible = (
+            gates_pass = (
                 prefs.background_scan_enabled
                 and cluster.auto_investigate_eligible
                 and _auto_correlate_allowed(cluster, prefs)
-                and (
-                    cluster.is_alert
-                    or wildcard
-                    or any(r in allow for r in cluster.rule_values)
-                    or routing_score >= floor
-                )
             )
+            # Round 19 (EVR, D13): THE routing predicate (``engine/events_routing.route_decision``).
+            # Alerts-role clusters forward in any mode; a cluster whose feed declares no role keeps
+            # the Round 10 gate above byte for byte; a declared events cluster in ``signal`` mode
+            # forwards only on a signal. Pure signals decide first; the baseline and the
+            # reputation cache are read only when none fired. Routing only (#3).
+            decision = route_decision(
+                cluster, prefs, routing_score=routing_score, readings=None, asset_cooldown=cooldown,
+            )
+            if gates_pass and ctx is not None and not pure_signals_decide(decision):
+                try:
+                    readings = await ctx.readings(cluster, prefs)
+                    decision = route_decision(
+                        cluster, prefs, routing_score=routing_score, readings=readings,
+                        asset_cooldown=cooldown,
+                    )
+                except Exception as exc:  # noqa: BLE001 - a reading never breaks ingest
+                    logger.debug("routing readings failed for %s: %s", cluster.signature, exc)
+            eligible = gates_pass and decision.forward
+            event_routed = not cluster.is_alert
+            if event_routed and gates_pass:
+                if not decision.role_declared:
+                    stats["undeclared_volume"] += 1
+                elif decision.gate == "no_signal":
+                    stats["no_signal"] += 1
+            # Round 19 (EVR, D15): the events share. An eligible event-born cluster waits as a deferred
+            # candidate once the AI spend reached the share; it takes no cap slot (C29).
+            subject = share_subject(existing, cluster)
+            share_blocked = False
+            share_window: str | None = None
+            if eligible and subject and tracker is not None:
+                share = await tracker.state()
+                if share.reached:
+                    share_blocked = True
+                    share_window = share.window
+                    stats["deferred_events_share"] += 1
+                    await tracker.note_reached(share)
             # Per-tick cap: a direct/single-source caller keeps the historical local
             # allowance. PollerManager supplies ONE shared budget to every concurrent child,
             # making the configured cap global across the fan-out instead of N × cap.
             # An over-cap eligible cluster remains a durable candidate and drains later.
-            if not eligible:
+            if not eligible or share_blocked:
                 forwarded = False
             elif investigation_budget is not None:
                 forwarded = await investigation_budget.try_claim()
             else:
                 forwarded = investigated_this_tick < cap
-            capped = eligible and not forwarded
+            capped = eligible and not share_blocked and not forwarded
+            now_millis = _now_ms()
+            record = (
+                routing_record(decision, now_ms=now_millis,
+                               held="share" if share_blocked else "cap" if capped else None)
+                if (event_routed and gates_pass) else None
+            )
             # The non-reentrant per-signature lock is already held → call the ``_locked``
             # pipeline internals (they perform the find→save WITHOUT re-acquiring, so no
             # self-deadlock). Falls back to the public method for a pipeline that predates
@@ -481,10 +638,25 @@ async def handle_clusters(
                 import inspect
 
                 params = inspect.signature(fn).parameters
+                kwargs: dict[str, Any] = {}
                 if "query_source" in params:
-                    await fn(cluster, source_surface, prefs, query_source=query_source)
-                else:
-                    await fn(cluster, source_surface, prefs)
+                    kwargs["query_source"] = query_source
+                if record is not None and "routing" in params:
+                    kwargs["routing"] = record
+                if record is not None:
+                    # Audit first (#2, 4.7): the forward of an event cluster from a feed declared as
+                    # Events, before the run. A feed that declares no role routes as before 0.2.1
+                    # (C01), with no new row: its record stays on the case only.
+                    if decision.role_declared:
+                        await _audit_forwarded(pipeline, cluster, existing, decision, record, source_surface)
+                    _count_routing(routing_counts, decision, deferred=None)
+                    if decision.mode == "signal" and decision.forward and decision.gate in ("signal", "allowlist"):
+                        stats["forwarded_on_signal"] += 1
+                await fn(cluster, source_surface, prefs, **kwargs)
+                if ctx is not None and decision.mode == "signal" and decision.fired[:1] == ("asset",):
+                    ctx.note_asset_forward(cluster.signature)
+                if tracker is not None and subject:
+                    tracker.invalidate()
                 stats["investigated"] += 1
             elif existing is not None:
                 # An un-investigated CANDIDATE that stays a candidate this tick (still below
@@ -498,12 +670,27 @@ async def handle_clusters(
                     stats["deferred"] += 1
                 new_reason = _candidate_reason(
                     cluster, prefs, capped=capped, floor=floor,
-                    routing_score=routing_score,
+                    routing_score=routing_score, share_window=share_window,
+                    decision=decision,
                 )
+                # Round 19 (EVR, C16): a floor reason whose score stays in its band of ten is not
+                # re-saved; a routing record is stored when its gate or signals changed (or it is a
+                # day old).
+                from .events_routing import same_reason_band
+
+                pass_reason = None if same_reason_band(existing.awaiting_reason, new_reason) else new_reason
+                pass_record = (
+                    record if record is not None and record_changed(
+                        existing.routing, record, now_ms=now_millis) else None
+                )
+                if pass_record is not None:
+                    _count_routing(routing_counts, decision,
+                                   deferred=("share" if share_blocked else "cap" if capped else None))
                 # The refreshed label is set with the attach, on the case as stored now
                 # (saved even when no event is new; Round 16 WP08).
                 await attach_cluster(
-                    cases, existing, cluster, pipeline=pipeline, awaiting_reason=new_reason,
+                    cases, existing, cluster, pipeline=pipeline, awaiting_reason=pass_reason,
+                    routing=pass_record, prefs=prefs,
                 )
                 stats["attached"] += 1
             else:
@@ -513,22 +700,94 @@ async def handle_clusters(
                 # of WHY it is not (yet) LLM-reasoned (advisory, #3-safe).
                 reason = _candidate_reason(
                     cluster, prefs, capped=capped, floor=floor,
-                    routing_score=routing_score,
+                    routing_score=routing_score, share_window=share_window,
+                    decision=decision,
                 )
+                if record is not None:
+                    _count_routing(routing_counts, decision,
+                                   deferred=("share" if share_blocked else "cap" if capped else None))
                 fn = getattr(pipeline, "_register_candidate_locked", None) or pipeline.register_candidate
-                await _register_candidate(fn, cluster, source_surface, prefs, reason)
+                await _register_candidate(fn, cluster, source_surface, prefs, reason, routing=record)
                 stats["candidates"] += 1
+    # Round 19 (EVR, C05): over the attach buffer's bound, the largest pending case saves first; a case
+    # whose save came due by time saves now, even when this pass brought it no new event (the poll
+    # manager does the same once per tick, so a quiet case is never held past the interval).
+    buffer = getattr(pipeline, "event_attach_buffer", None)
+    if buffer is not None and getattr(buffer, "over_limit", lambda: False)():
+        try:
+            await buffer.flush_over_limit(cases, pipeline)
+        except Exception as exc:  # noqa: BLE001 - a flush never breaks ingest
+            logger.warning("attach buffer flush failed: %s", exc)
+    flush_due = getattr(buffer, "flush_due", None) if buffer is not None else None
+    if callable(flush_due) and len(buffer):
+        seconds = int(getattr(getattr(prefs, "events_routing", None), "attach_save_seconds", 120) or 120)
+        try:
+            await flush_due(cases, pipeline, save_seconds=seconds)
+        except Exception as exc:  # noqa: BLE001 - a flush never breaks ingest
+            logger.warning("attach buffer due flush failed: %s", exc)
     return stats
 
 
-def _register_candidate(fn, cluster, source_surface, prefs, reason: str):
+def _register_candidate(fn, cluster, source_surface, prefs, reason: str, *, routing=None):
     """Call the pipeline's candidate registration, threading the honest ``awaiting_reason``
-    when the target supports it. Falls back to the 3-arg call for a stub pipeline that
-    predates the kwarg, so ``handle_clusters`` stays robust against a bare test pipeline."""
+    (and, Round 19 EVR, the ``routing`` record) when the target supports it. Falls back to
+    the 3-arg call for a stub pipeline that predates the kwarg, so ``handle_clusters`` stays
+    robust against a bare test pipeline."""
+    import inspect
+
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        params = {}
+    if routing is not None and "routing" in params:
+        return fn(cluster, source_surface, prefs, awaiting_reason=reason, routing=routing)
     try:
         return fn(cluster, source_surface, prefs, awaiting_reason=reason)
     except TypeError:
         return fn(cluster, source_surface, prefs)
+
+
+def _count_routing(counts: dict[str, Any], decision, *, deferred: str | None) -> None:
+    """Count one NEW routing record (4.8): a forward under its highest-rank signal (``volume`` or
+    ``allowlist`` on the routing score), a deferral under ``deferred_share`` or ``deferred_cap``, a
+    hold under ``no_signal``, an undeclared cluster under ``undeclared_volume``."""
+    if not decision.role_declared:
+        counts["undeclared_volume"] = counts.get("undeclared_volume", 0) + 1
+        return
+    if deferred == "share":
+        counts["deferred_share"] = counts.get("deferred_share", 0) + 1
+        return
+    if deferred == "cap":
+        counts["deferred_cap"] = counts.get("deferred_cap", 0) + 1
+        return
+    if not decision.forward:
+        if decision.gate == "no_signal":
+            counts["no_signal"] = counts.get("no_signal", 0) + 1
+        return
+    top = decision.top or decision.gate
+    by_signal = counts.setdefault("by_signal", {})
+    by_signal[top] = by_signal.get(top, 0) + 1
+
+
+async def _audit_forwarded(pipeline, cluster, existing, decision, record, source_surface) -> None:
+    """The ``routing.forwarded`` row (4.7), written before the run (audit first, #2). Numbers and fixed
+    words only (#9). A failed write is logged; the run still goes (the investigation's own rows follow)."""
+    audit = getattr(pipeline, "_audit", None)
+    if audit is None:
+        return
+    if decision.mode == "signal" and decision.fired:
+        summary = "event cluster forwarded on a signal: " + ", ".join(decision.fired)
+    else:
+        summary = "event cluster forwarded on the routing score"
+    try:
+        await audit.record(
+            action_type=ActionType.POLL, surface=getattr(source_surface, "value", str(source_surface)),
+            actor="poller", actor_type="system", outcome="success", action="routing.forwarded",
+            case_id=getattr(existing, "case_id", None), source_id=cluster.source_id,
+            tool_input={"routing": record}, result_summary=summary,
+        )
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("could not audit an event cluster forward: %s", exc)
 
 
 def _candidate_reason(
@@ -538,19 +797,33 @@ def _candidate_reason(
     capped: bool,
     floor: int,
     routing_score: float,
+    share_window: str | None = None,
+    decision: Any = None,
 ) -> str:
     """A short, honest label for WHY a cluster became a $0 candidate rather than being
     auto-investigated — surfaced on the candidate case so the UI never implies reasoning
-    that has not happened. Advisory presentation only; never feeds ``decide()`` (#3)."""
+    that has not happened. Advisory presentation only; never feeds ``decide()`` (#3).
+
+    Round 19 (EVR, 4.4 step 5): the order is the cap, the events share, background scan off,
+    the severity floor, auto-correlate off, then the routing score text (volume mode or an
+    undeclared role) or :data:`~app.engine.events_routing.NO_SIGNAL_REASON`."""
     if capped:
         return ("deferred: per-tick auto-investigation cap reached; drains to investigation "
                 "on a later tick once cap headroom frees")
+    if share_window is not None:
+        from .events_routing import share_reason
+
+        return share_reason(share_window)
     if not prefs.background_scan_enabled:
         return "automated background investigation is disabled"
     if not cluster.auto_investigate_eligible:
         return "every event is below its feed's severity floor"
     if not _auto_correlate_allowed(cluster, prefs):
         return "auto-correlate is off for this source or feed"
+    if decision is not None and getattr(decision, "mode", "volume") == "signal" and not cluster.is_alert:
+        from .events_routing import NO_SIGNAL_REASON
+
+        return NO_SIGNAL_REASON
     # The score as the forwarding explainer prints it (two decimals, trailing zeros
     # dropped), never cut to an integer: 69.5 is not "69", which reads as a pass of 70.
     from .forwarding import _score_text
@@ -900,7 +1173,12 @@ class IngestService:
             )
 
             scale = severity_scale_for_source(src)
+            # Round 19 (EVR, 4.8): the role split and this batch's routing counters.
+            from .poller import _role_split_delta
+
+            role_split = _role_split_delta(events, clusters or [], scale, (stats or {}).get("routing"))
             await self.record_noise({
+                **role_split,
                 "ingested": count_events_by_band(events, scale),
                 "clustered": count_clusters_by_band(clusters or [], scale),
                 "suppressed": int((stats or {}).get("suppressed", 0) or 0),
@@ -960,6 +1238,11 @@ class IngestService:
             # role/source the event already carries (e.g. set by a connector).
             src = next((s for s in prefs.sources if s.id == source_id), None)
             push_role = _push_source_role(src)
+            # Round 19 (EVR, 4.3): a push source that declares its role (``config.role``, or feeds
+            # that each name one) routes its events on the events routing rules; otherwise Round 10.
+            from .events_routing import push_role_declared
+
+            declared = push_role_declared(src)
             name = (src.display_name or source_id) if src else source_id
             for ev in events:
                 if not ev.source_id:
@@ -968,6 +1251,8 @@ class IngestService:
                     ev.source_name = name
                 if push_role == "alerts":
                     ev.index_role = "alerts"
+                if declared:
+                    ev.role_declared = True
             buf = self._recent.get(source_id)
             if buf is None:
                 buf = collections.deque(maxlen=self._recent_max)

@@ -19,7 +19,9 @@ import logging
 from typing import Any
 
 from ..config import Preferences
-from ..connectors.base import PullConnector, SearchResult, StructuredQuery
+from ..connectors.base import AuditWriteFailed, PullConnector, SearchResult, StructuredQuery
+from ..engine.log_rows import is_simulator
+from ..engine.record_kind import record_kind_of
 from ..evidence_fields import project_evidence
 from .base import Tool, ToolResult
 
@@ -120,6 +122,9 @@ class EsQueryTool(Tool):
             return self._format(
                 result, contains=query.contains, ids_lookup=bool(query.ids)
             )
+        except AuditWriteFailed:
+            # Round 20 (LOGS-D5): the audit row a read writes before its send failed: not sent.
+            return ToolResult(ok=False, error=AuditWriteFailed.sentence, summary=AuditWriteFailed.sentence)
         except Exception as exc:  # noqa: BLE001
             logger.warning("es_query failed: %s", exc)
             return ToolResult(ok=False, error=str(exc), summary=f"es_query error: {exc}")
@@ -171,6 +176,7 @@ class EsQueryTool(Tool):
         # every row that survives is complete, and the count that did not is stated.
         rows: list[dict[str, Any]] = []
         used = 0
+        simulated = is_simulator(self._source)
         for ev in result.events:
             src = ev.source if isinstance(ev.source, dict) else {}
             event_obj = src.get("event")
@@ -187,6 +193,8 @@ class EsQueryTool(Tool):
                     "rule_name": ev.rule_name,
                     "severity": ev.severity,
                     "action": event_obj.get("action") if isinstance(event_obj, dict) else None,
+                    # Round 20 (LOGS-D4, R20-D4): the row's kind from its feed's declared role.
+                    "record_kind": record_kind_of(ev, simulated=simulated),
                 },
                 max_chars=budget,
                 # ``action`` below IS ``event.action``, under the wire name this

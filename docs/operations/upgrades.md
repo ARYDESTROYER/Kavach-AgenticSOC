@@ -12,16 +12,18 @@ feature branches → Testing → main (Stable)
 ```
 
 `Testing` is the integration and acceptance branch. `main` is the supported Stable
-branch. The current source candidate is represented as `0.2.0` in packages/images
-and becomes Stable only if the immutable `v0.2.0` tag and its complete signed/public
-artifact set pass every publication and canonical runtime acceptance gate; its
-documentation line is `0.2`.
+branch. The current release is represented as `0.2.1` in packages/images and is
+Stable only from the exact accepted `main` commit with the immutable `v0.2.1` tag; it is
+installable once its complete signed/public artifact set passes every publication and
+canonical runtime acceptance gate. Its documentation line is `0.2`.
 
 !!! note "Canonical topology and administrative controls"
 
-    The remote uses `Testing` for integration and `main` for accepted Stable source. Version 0.2.0 is Stable only when the exact verified `main`
-    commit has the immutable `v0.2.0` tag, matching signed/public artifacts, and
-    completed canonical runtime acceptance.
+    The remote uses `Testing` for integration and `main` for accepted Stable source. Version 0.2.1 is Stable only when the exact verified `main`
+    commit has the immutable `v0.2.1` tag, matching signed/public artifacts, and
+    completed canonical runtime acceptance. The `v0.2.0` tag and its signed release were
+    published on 2026-12-02; its canonical runtime acceptance is still open, so the last
+    Stable release verified as installable remains v0.1.1.
     Pull-request protections,
     required checks, and release-environment policy are repository settings rather
     than source-code guarantees. Administrators must verify them independently;
@@ -87,7 +89,7 @@ Before promoting `Testing` to `main`:
 - ensure every package, image, OpenAPI document, and documentation page uses the same
   release identity.
 
-Promote through a reviewed pull request. Tag the accepted `main` commit `v0.2.0` and
+Promote through a reviewed pull request. Tag the accepted `main` commit `v0.2.1` and
 publish artifacts identified by digest. Do not move a release tag.
 
 ### Version and promotion checklist
@@ -113,13 +115,13 @@ publish artifacts identified by digest. Do not move a release tag.
    publish by digest, and let the docs workflow move `stable`/`latest`.
 
 `TLSOC_VERSION` and `TLSOC_RELEASE_CHANNEL` answer different questions. Promoting
-`0.2.0` from Testing to Stable changes provenance, not its SemVer.
+`0.2.1` from Testing to Stable changes provenance, not its SemVer.
 
 ## Supported one-click upgrades
 
-Agentic SOC 0.2.0 includes the updater foundation for the reference deployment and
-becomes installable only after the candidate completes the immutable Stable
-publication and canonical runtime acceptance gates.
+Agentic SOC 0.2 includes the updater foundation for the reference deployment (since
+0.2.0; 0.2.1 moves only the updater's own version), and a release becomes installable only
+after it completes the immutable Stable publication and canonical runtime acceptance gates.
 After one explicit bootstrap, a built-in `super_admin` can authorize a compatible
 Stable release from the Console and the updater performs the host-side work. The
 ordinary backend and browser never receive Docker access, registry credentials,
@@ -166,7 +168,7 @@ that file is a manual upgrade even when every image and signature is otherwise v
 
 An installation made before the updater exists cannot grant itself host update
 authority. The supported transition from the final pre-supervisor Stable release,
-v0.1.1, to v0.2.0 therefore requires one host-authorized bootstrap. On the host:
+v0.1.1, to v0.2.1 therefore requires one host-authorized bootstrap. On the host:
 
 1. keep the existing reference PostgreSQL Compose deployment running;
 2. configure durable `.env` values for `TLSOC_PG_PASSWORD`,
@@ -178,7 +180,7 @@ v0.1.1, to v0.2.0 therefore requires one host-authorized bootstrap. On the host:
    and the new name in the wrong letter case, prints the line to add, and never
    edits `.env`;
 3. after the complete publication and acceptance evidence verifies, check out the
-   clean, exact annotated `v0.2.0` tag whose commit is contained in
+   clean, exact annotated `v0.2.1` tag whose commit is contained in
    `origin/main`; and
 4. run `./scripts/bootstrap-updater.sh` from that checkout.
 
@@ -200,7 +202,7 @@ it is deleted only after bootstrap observes that exact job terminal. An unreadab
 invalid supervisor or any active job fails closed for operator recovery; bootstrap
 never force-replaces work in progress.
 It builds only the initial supervisor transport from the verified checkout, then
-asks that supervisor to fetch, verify, preflight, and apply the signed v0.2.0 plan.
+asks that supervisor to fetch, verify, preflight, and apply the signed v0.2.1 plan.
 The full transition therefore uses the same digest-pinned pull, quiesce, verified
 backup, identity/health checks, durable receipt, and automatic rollback state machine
 as later Console-initiated updates. It is not an unverified local rebuild of the
@@ -213,11 +215,11 @@ application pair.
     through `v0.1.8` records and the failed-publication `v0.1.9` through `v0.1.11` records cannot be
     relabelled Stable. If an earlier attempt left
     an inspectable idle older supervisor while the application
-    remained on v0.1.1, the v0.2.0 bootstrap preserves durable state and replaces
+    remained on v0.1.1, the v0.2.1 bootstrap preserves durable state and replaces
     that version-mismatched supervisor before signed-plan verification. Reconcile
-    other states only through the documented 0.2.0 path appropriate to their actual
+    other states only through the documented 0.2.1 path appropriate to their actual
     installed release. Bootstrap also requires a strictly newer target, so an
-    already-running 0.2.0 deployment cannot bootstrap itself from the 0.2.0 plan.
+    already-running 0.2.1 deployment cannot bootstrap itself from the 0.2.1 plan.
 
 ### The repository was renamed
 
@@ -240,7 +242,9 @@ signature check, which compares it exactly, letter case included.
   repository, a fork included, is kept.
 
 Once a supported 0.2.0 deployment has the supervisor, later compatible Stable
-releases can be applied from the Console. A missing supervisor or a safely inspectable,
+releases can be applied from the Console: a bootstrapped 0.2.0 reaches 0.2.1 through
+**Update v0.2.1**, which also replaces its installed supervisor (the updater's version
+moves from 0.2.0 to 0.2.1), with no second bootstrap. A missing supervisor or a safely inspectable,
 idle older protocol or version is remediated by the host-authorized bootstrap; active, unreadable,
 or invalid supervisor state remains an explicit manual blocker. The product never
 labels any of those states one-click ready before reconciliation succeeds.
@@ -491,11 +495,124 @@ that correctly reports **Manual upgrade required**:
 
 ## Changes that need attention when upgrading to this build
 
-This build (the `0.2.0` source candidate, which also carries every change of the
-never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table
+This build (version `0.2.1`, which also carries every change of 0.2.0 and of
+the never-tagged 0.1.13 candidate, described in the sections below) adds no new index or table
 and no migration step you run by hand. On PostgreSQL its first start widens one column in
 place (see [The audit id column](#the-audit-id-column)). It changes
 these behaviours, which operators should know about before upgrading.
+
+### Changes made for 0.2.1
+
+Version 0.2.1 adds three key-value namespaces: `runbook_trials`, for the runbook trials and
+their records, which a cases reset clears; `source_tests`, for each source's last Test
+connection report and key check, which the sources reset and the factory reset clear; and
+`hunts`, for the daily event review's schedule, reports, lead index, lead day documents,
+metrics months and suppressions, whose reports, leads and metrics the cases and sources resets
+remove (the schedule and suppressions stay) and which the factory reset clears. It adds no
+index, table or migration, and it changes no updater protocol, signed plan schema or frozen
+Compose base. On Elasticsearch it adds properties to two existing mappings, each through the
+one additive extension its contract already has (a property that exists is never changed):
+
+- **The cases index** gains `member_count` (`long`) and, on each evidence item,
+  `evidence.event_refs` (an object of keyword fields: `source_id`, `index`, `id`, `cited`,
+  `read_ref`), `evidence.read_refs` (`keyword`) and `evidence.queries` (stored, never indexed,
+  because it holds query renderings with values from your logs). When the mapping of
+  `evidence.queries` cannot be proven, the case store leaves it out of the stored case and the
+  references stay. `deploy/mappings/tlsoc-agent-cases.template.json` matches.
+- **The config index** extension, which Round 15 added for the screenshot field
+  `case_file_data`, now adds every missing property of the config mapping: among them the
+  eight opaque fields of the `hunts` namespace (`hunt_schedule_json`, `hunt_report_json`,
+  `hunt_report_detail_json`, `hunt_index_json`, `hunt_lead_index_json`, `hunt_leads_json`,
+  `hunt_metrics_json`, `hunt_suppressions_json`), as text that is never indexed, so a daily
+  report of up to 256 KiB is not indexed as text. A field an earlier write already mapped
+  another way is left as it is (writes still work) and logged.
+
+There is no operator step for either. Read these before upgrading:
+
+- **Investigations keep their original log access, with a new audit row and a shared limit.**
+  `investigator_logs.mode` stays `v1` (the case's own source over the last 24 hours); reading
+  all log sources is opt-in in **Settings → Advanced → Investigator log access** (see
+  [What the investigator reads](../analyst/investigation.md#what-the-investigator-reads)).
+  On the default path too, every investigation read now writes an `ES_QUERY` audit row before
+  it is sent and an outcome after it, so the audit log grows by about one row a read, and chat,
+  investigations, the daily event review and trial investigations share one read limit per
+  source, `caps.max_log_reads_per_minute_per_source` (120 a minute in each backend process,
+  10 to 6,000), with chat first; a read over it reports "Not read: the source is busy." and is
+  not sent. `caps.max_log_reads_per_investigation` (12) bounds an investigation that reads all
+  sources. A malformed stored value of either reads its default; a write out of range answers
+  422.
+- **The daily event review is off.** It reads your SIEM on a schedule, so it stays off until
+  someone with `hunts:manage` turns it on from **Triage → Workspace → Hunts** after a passing
+  source test (see [Daily event review](../analyst/daily-event-review.md)). The new `hunts`
+  grants (`read`, `run`, `manage`) are in the built-in roles; a custom role needs them added.
+  `PUT /api/settings` refuses a change to `hunting` (`409 hunting_moved`); the plan is edited
+  through `PUT /api/hunts/schedule`. `POST /api/jobs` refuses the new job kind `hunt_run`
+  (`422 hunt_run_not_submittable`).
+- **Chat and the Health page.** The chat page is rebuilt (its conversations, reports and
+  settings carry over; a stored **Comfortable** width now caps charts and tables at 48rem),
+  and **Settings → Organization → Health** is new, for every reader of Settings.
+
+- **A source key goes only to its own address.** A source with its own URL that relied on
+  the deployment's read key reads **Error** until it gets its own key. A source whose
+  connection settings could not be used, which was silently reading the deployment's
+  cluster, now reads **Error** with the reason. A CA certificate on an http address is
+  ignored. A key lost at a restart shows as lost until it is entered again. Changing a saved
+  source's address needs the key for the new address (`422 source_key_required`), and a key
+  with more access than Agentic SOC allows is refused when a new or changed connection is
+  saved (`422 source_key_too_powerful`); a saved source with such a key keeps polling with
+  an Error finding. Saving the primary source no longer rewrites the deployment's own
+  Elasticsearch connection, and choosing the deployment's connection on a source clears
+  that source's own key. Open **Sources** after the upgrade and run **Test now** on each source
+  (see [Sources](../sources/index.md)). Scripts and API clients change too:
+    - Changing `es_url` to another endpoint through `POST /api/setup/secrets` now needs,
+      for each read or management key the deployment holds, the key for the new address or
+      a null to clear it, and no source may use the deployment's address with a key of its
+      own; otherwise it answers `422 deployment_key_required` and changes nothing.
+    - A new or changed source key (`es_api_key`) sent in a source's config goes to the
+      in-memory secret tier at that save, so it is entered again after a restart like every
+      other source key. A key stored in a config before the upgrade keeps working, unseen,
+      until it is replaced or cleared. `PUT /api/settings` refuses a new key in a source's
+      config with `422 source_secret_in_settings`; enter it on the source's page.
+    - A secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no
+      longer cleared by sending it empty or leaving it out. Clear it with `secrets:
+      {"<field>": null}` on `POST /api/sources`.
+    - A webhook that holds a source key in its config and is turned into a pull type needs
+      the key for its address, or `secrets: {"es_api_key": null}`, in the same save.
+    - Write an IPv4 source address as four decimal numbers (`10.0.0.5`). A number in another
+      form, and a URL with a backslash, a space or an unusual character, is refused.
+- **Event clusters go to an investigation on a signal.** Only a deployment with a feed
+  explicitly declared as **Events** changes: its event clusters now go to an investigation
+  when a signal fires instead of on the routing score, and the rest wait as Event activity in
+  Case Manager. **Settings → Advanced → Event routing** says "Changed on upgrade" until an
+  admin changes the mode or chooses **Keep On a signal**; **On the routing score** restores
+  the earlier behaviour. Feeds that declare no role keep the routing score, and the same
+  group lists their sources. Event investigations stop at 60% of the AI budget by default
+  (`budget.events_share`). An open candidate from before the upgrade gains its origin on its
+  next event-born attach, so until then it stays in Active and on the SLA clock. See
+  [Automation](../automation/index.md#event-routing).
+- **Audit times follow your time zone.** The Audit log's times follow the **Appearance**
+  time zone (Local by default) instead of Audit's own UTC default, and the page offers an
+  earlier UTC choice back once.
+- **`POST /api/connectors/test` is deprecated.** It keeps its answer shape, is audited as
+  `source.tested` and answers `409 source_demo_active` while Demo Mode is on; scripts move to
+  `POST /api/sources/test`.
+
+- **A fresh sign-in checks the second factor.** For an account with two-factor sign-in,
+  `POST /api/auth/reauth` needs a current authenticator code or a recovery code beside the
+  password. A script that confirms its identity for such an account sends the optional
+  `code` field (see [Authentication](../administration/authentication.md#mfa)).
+- **Runbook requests are larger.** A runbook library request may be up to 5 MiB. The
+  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the
+  same allowance, or a long runbook save fails with HTTP 413.
+- **The guidance limit is a setting.** `runbooks.investigator_guidance_max_chars` is 6,000
+  characters by default. A Published version over it guides people only. Raise
+  `caps.max_tokens` with a higher limit (see
+  [Runbooks](../intelligence/runbooks.md#limits)).
+- **Rolling back to 0.2.0** keeps every runbook and run readable, and the N to N-1 rollback
+  lane proves that 0.2.0 boots healthy on this release's data and keeps the daily event
+  review's plan, reports and job rows; see
+  [Rolling back to 0.2.0](../releases/known-limitations.md#rolling-back-to-020) for what it
+  keeps and drops, and what 0.2.0 refuses after the runbook limits grew.
 
 ### Changes made for 0.2.0
 
@@ -1027,9 +1144,9 @@ browser never contacts GitHub directly. Operators can use **Check now** after sa
 changed repository or branch settings; the manual endpoint has its own short cooldown.
 
 A newer observed SemVer, or a different SHA on the same current version, may produce
-an amber **Source available** notice beside the version badge. The notice links to the
-immutable public commit and explicitly means “source exists upstream,” not “this
-deployment can update.” Older versions are never offered as upgrades. Network/rate-limit
+a **Source available** section in the release badge's popover, marked by a dot on the
+badge. The section links to the immutable public commit and explicitly means “source
+exists upstream,” not “this deployment can update.” Older versions are never offered as upgrades. Network/rate-limit
 failures do not interrupt the Console; a last verified observation may remain visible
 as stale.
 

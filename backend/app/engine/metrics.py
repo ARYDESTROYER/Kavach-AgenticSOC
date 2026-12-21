@@ -30,7 +30,7 @@ import math
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, NamedTuple
+from typing import Any, Callable, Iterable, NamedTuple
 
 from ..constants import (
     SEVERITY_BANDS,
@@ -302,6 +302,27 @@ def retrieval_history(
     return base
 
 
+def _open_event_activity(case: Case) -> bool:
+    """Round 19 (EVR C12): an open Event activity case. Only a case with an ``event`` origin is
+    ever read, so a deployment without Event activity keeps every figure byte-identical."""
+    if getattr(case, "origin_role", None) != "event":
+        return False
+    from .events_routing import is_event_activity
+
+    return is_event_activity(case)
+
+
+def _risk_index_cases(cases: Iterable[Case]) -> list[Case]:
+    """The cases the Active Risk Index averages: scored, not resolved or closed, and not open
+    Event activity. One definition for ``compute_metrics`` and its explanation."""
+    return [
+        c for c in cases
+        if isinstance(c.risk_score, (int, float))
+        and (c.status.value if c.status else "") not in TERMINAL_CASE_STATUSES
+        and not _open_event_activity(c)
+    ]
+
+
 def compute_metrics(
     cases: list[Case],
     *,
@@ -356,13 +377,10 @@ def compute_metrics(
     # cases only — the single "how hot is the board right now?" instrument (the UI's
     # ActiveRiskIndex gauge reads this). Terminal (resolved/closed) cases are excluded
     # so a pile of cleared low-risk cases can't drag the headline down. 0.0 when the
-    # board is empty (honest zero, not a divide-by-zero).
-    active_risks = [
-        c.risk_score
-        for c in cases
-        if isinstance(c.risk_score, (int, float))
-        and (c.status.value if c.status else "") not in TERMINAL_CASE_STATUSES
-    ]
+    # board is empty (honest zero, not a divide-by-zero). Round 19 (EVR C12): open Event
+    # activity (no signal sent it, nobody picked it up) is not an active case, as the Case
+    # Manager's Active scope says, so it never dilutes the index.
+    active_risks = [c.risk_score for c in _risk_index_cases(cases)]
     active_risk_index = round(sum(active_risks) / len(active_risks), 1) if active_risks else 0.0
     active_risk_case_count = len(active_risks)
 
@@ -374,14 +392,13 @@ def compute_metrics(
     # Round 16 (WP12, research explainability D3 and R9): the same samples also give the
     # lifecycle stat block (``mttr_lifecycle``: p50, p90, mean, max, count), the figure
     # the Analytics MTTR tile shows, and its split by decider (``mttr_by_decider``). The
-    # mean ``mttr_minutes`` stays on the wire for one release.
-    resolution_minutes: list[float] = []
-    resolution_deciders: list[str] = []
-    for c in cases:
-        start, end = _created_dt(c), _resolved_dt(c)
-        if start and end and end >= start:
-            resolution_minutes.append((end - start).total_seconds() / 60.0)
-            resolution_deciders.append(_decider_key(c))
+    # mean ``mttr_minutes`` stays on the wire for one release. Round 19 integration review
+    # (BE-SEAM-8): the samples ARE ``lifecycle_samples``' MTTR, so the Event activity rules
+    # (a close made while it was event activity is no resolution time; a case that left it
+    # starts when it left) hold here too, and the tile agrees with its explanation.
+    resolution = lifecycle_samples(cases)
+    resolution_minutes: list[float] = resolution["mttr"]
+    resolution_deciders: list[str] = resolution["mttr_deciders"]
     mttr = round(sum(resolution_minutes) / len(resolution_minutes), 1) if resolution_minutes else 0.0
 
     # Per-day created trend (UTC date buckets) for the last ``trend_days`` days.
@@ -528,6 +545,7 @@ class _CaseTimings:
         "created", "created_iso", "updated_iso",
         "ack_anchor", "resp_anchor",
         "ack_human", "resp_human", "terminal_any", "escalated_any",
+        "sla_start", "event_activity", "closed_as_event_activity",
     )
 
     def __init__(self, case: Case) -> None:
@@ -570,6 +588,23 @@ class _CaseTimings:
         self.resp_human = resp
         self.terminal_any = term
         self.escalated_any = esc
+        # Round 19 (EVR, 4.11, C11): Event activity (open, no signal sent it, nobody picked it
+        # up) has no SLA; a case that left it starts its clocks when it left, so it never joins
+        # Active already breached; a close made while it was event activity teaches nothing.
+        # Only a case with an ``event`` origin is ever read, so legacy outputs stay identical.
+        self.sla_start = self.created
+        self.event_activity = False
+        self.closed_as_event_activity = False
+        if getattr(case, "origin_role", None) == "event":
+            from .events_routing import event_activity_span, is_event_activity
+
+            self.event_activity = is_event_activity(case)
+            _entered, left_at, left_by = event_activity_span(case)
+            self.closed_as_event_activity = left_by == "close"
+            if left_at is not None and left_by not in (None, "close"):
+                left = _parse_iso(left_at)
+                if left is not None and (self.created is None or left > self.created):
+                    self.sla_start = left
 
 
 def _timings_for(case: Case, index: dict[int, _CaseTimings] | None) -> _CaseTimings:
@@ -726,9 +761,23 @@ def lifecycle_samples(
         start = timings.created
         if start is None:
             continue
+        # Round 19 (EVR, C12): a close made while the case was event activity (cleared in bulk)
+        # is not a response or a resolution time.
+        if timings.closed_as_event_activity:
+            continue
+        # Round 19 integration review (BE-SEAM-8): a case that left event activity starts its
+        # acknowledgement, response and resolution clocks when it left, as its SLA reading
+        # does (``sla_case_reading``), so the lifecycle figures and the SLA agree. MTTD above
+        # stays on creation.
+        left_event_activity = timings.sla_start is not None and timings.sla_start is not start
+        if left_event_activity:
+            start = timings.sla_start
         start_anchor = ""
         if detail:
-            start_anchor = "detected_at" if _as_dt(case.detected_at) is not None else "created_at"
+            start_anchor = (
+                "event_activity_left" if left_event_activity
+                else "detected_at" if _as_dt(case.detected_at) is not None else "created_at"
+            )
 
         ack = timings.ack_anchor or timings.ack_human
         if ack and ack >= start:
@@ -773,6 +822,11 @@ def timing_trend(cases: list[Case], *, trend_days: int = 14) -> list[dict[str, A
       the response day. NOT the ``dwell`` metric (that counts RESOLVED/CLOSED as a response).
     * ``resolve`` — time-to-resolution (created → terminal), on the RESOLUTION day.
 
+    Round 19 integration review (BE-SEAM-8): ``respond`` and ``resolve`` follow the
+    lifecycle rules of :func:`lifecycle_samples`: a close made while the case was event
+    activity is no response or resolution time, and a case that left event activity starts
+    both clocks when it left, as its SLA reading does. ``mttd`` stays on creation.
+
     A day with NO sample for a given series emits ``null`` for that series (never a
     fabricated 0). Only the most-recent ``trend_days`` populated day buckets are kept."""
     mttd_by_day: dict[str, list[float]] = {}
@@ -783,25 +837,33 @@ def timing_trend(cases: list[Case], *, trend_days: int = 14) -> list[dict[str, A
         bucket.setdefault(day, []).append(value)
 
     for case in cases:
-        created = _parse_iso(case.created_at)
+        # One parse per case; every field reproduces the ad-hoc lookups this loop made
+        # before (``_parse_iso(created_at)``, ``_created_dt``, the ACK clock and
+        # ``_resolved_dt``), so a case that never was event activity reads as it did.
+        timings = _CaseTimings(case)
+        created = timings.created_iso
         fs = getattr(case, "first_seen_millis", 0) or 0
         if created is not None and isinstance(fs, (int, float)) and fs > 0:
             created_ms = created.timestamp() * 1000.0
             if created_ms >= fs:
                 _push(mttd_by_day, created.date().isoformat(), (created_ms - fs) / 60000.0)
 
-        start = _created_dt(case)
+        start = timings.created
         if start is None:
             continue
+        if timings.closed_as_event_activity:
+            continue
+        if timings.sla_start is not None:
+            start = timings.sla_start
 
         # `respond` = the first HUMAN response, so use the ACK clock (human-only). Using
         # dwell/_RESPONSE_STATUSES here would count an AI auto-close as a "response" and
         # fabricate a human-response time — the dashboard's "Mean time to respond" must be honest.
-        ack = _as_dt(case.acknowledged_at) or _first_transition_at(case, _ACK_STATUSES, by_human=True)
+        ack = timings.ack_anchor or timings.ack_human
         if ack and ack >= start:
             _push(resp_by_day, ack.date().isoformat(), (ack - start).total_seconds() / 60.0)
 
-        end = _resolved_dt(case)
+        end = _resolved_dt(case, timings)
         if end and end >= start:
             _push(res_by_day, end.date().isoformat(), (end - start).total_seconds() / 60.0)
 
@@ -971,6 +1033,13 @@ def aging(
     and an arrival-vs-closure balance. Pure; ``now`` injectable for determinism."""
     now = now or datetime.now(timezone.utc)
     open_cases = [c for c in cases if (c.status.value if c.status else "") not in _TERMINAL]
+    # Round 19 (EVR, 4.11): open Event activity is not backlog (it has no SLA and nobody
+    # picked it up); stated as ``event_activity_excluded`` when any was left out.
+    excluded = 0
+    if any(getattr(c, "origin_role", None) == "event" for c in open_cases):
+        kept = [c for c in open_cases if not _timings_for(c, _timings).event_activity]
+        excluded = len(open_cases) - len(kept)
+        open_cases = kept
 
     buckets: Counter[str] = Counter()
     aged: list[tuple[float, Case]] = []
@@ -999,7 +1068,7 @@ def aging(
 
     terminal_count = sum(1 for c in cases if (c.status.value if c.status else "") in _TERMINAL)
     arrivals = len(cases)
-    return {
+    out = {
         "queue_depth": len(open_cases),
         "age_buckets": [{"bucket": label, "count": buckets.get(label, 0)} for label, _, _ in _AGE_BUCKETS],
         "oldest": oldest,
@@ -1008,6 +1077,9 @@ def aging(
         "closure_vs_arrival": _ratio(terminal_count, arrivals),
         "backlog": len(open_cases),
     }
+    if excluded:
+        out["event_activity_excluded"] = excluded
+    return out
 
 
 def _sla_priority(case: Case, prefs: Any) -> str:
@@ -1181,6 +1253,10 @@ def sla_case_reading(
     if start is None:
         return SlaCaseReading(start=None, start_source="", terminal=terminal, response=None, resolution=None)
     start_source = "detected_at" if _as_dt(case.detected_at) is not None else "created_at"
+    # Round 19 (EVR, C11): a case that left Event activity starts its clocks when it left.
+    if timings.sla_start is not None and timings.sla_start is not start:
+        start = timings.sla_start
+        start_source = "event_activity_left"
     end = _resolved_dt(case, timings)  # None unless the case is terminal now
     end_source = "status_history" if timings.terminal_any is not None else "updated_at"
 
@@ -1237,9 +1313,16 @@ def sla_metrics(
     }
     evaluated = 0
     no_target = no_clock = 0
+    activity_excluded = 0
     breaching: list[dict[str, Any]] = []
 
     for c in cases:
+        # Round 19 (EVR, 4.11): Event activity has no SLA (open, or closed while it was).
+        if getattr(c, "origin_role", None) == "event":
+            t = _timings_for(c, _timings)
+            if t.event_activity or t.closed_as_event_activity:
+                activity_excluded += 1
+                continue
         prio = _sla_priority(c, prefs)
         target = targets.get(prio)
         if target is None:
@@ -1269,7 +1352,9 @@ def sla_metrics(
     resolve_at_risk = tally[("resolution", "at_risk")]
 
     met = evaluated - len({b["case_id"] for b in breaching if b["state"] == "breached"})
+    extra: dict[str, Any] = {"event_activity_excluded": activity_excluded} if activity_excluded else {}
     return {
+        **extra,
         "enabled": True,
         "evaluated": evaluated,
         "response_breached": response_breached,
@@ -1282,7 +1367,8 @@ def sla_metrics(
         # renders the dash; ``attainment_reason`` says why.
         "attainment_pct": round(100.0 * met / evaluated, 1) if evaluated else None,
         "attainment_reason": (
-            "" if evaluated else _sla_unmeasured_reason(len(cases), no_target, no_clock)
+            "" if evaluated else _sla_unmeasured_reason(
+                len(cases) - activity_excluded, no_target, no_clock)
         ),
         "breaching": sorted(breaching, key=lambda b: -b["over_pct"])[:25],
     }
@@ -1452,8 +1538,15 @@ def open_case_count(cases: list[Case]) -> int:
     which is why every caller measures it over the WHOLE fetched set rather than a
     time-bounded arrival window. ``aging()['queue_depth']`` is the cohort-scoped
     counterpart (open cases that ARRIVED in the window) and is a different number;
-    neither substitutes for the other."""
-    return sum(1 for c in cases if (c.status.value if c.status else "") not in _TERMINAL)
+    neither substitutes for the other.
+
+    Round 19 (EVR, the integration review X19): open Event activity is not on the queue,
+    as the Case Manager's Active scope reads it, so it is left out, like the exact store
+    count (``metrics_shared.open_event_activity_count``) the posture prefers."""
+    return sum(
+        1 for c in cases
+        if (c.status.value if c.status else "") not in _TERMINAL and not _open_event_activity(c)
+    )
 
 
 def _window_coverage(
@@ -1920,11 +2013,13 @@ def explain_metric(
         return out
 
     if metric == "active_risk_index":
-        active = [
-            c for c in current
-            if isinstance(c.risk_score, (int, float))
-            and (c.status.value if c.status else "") not in TERMINAL_CASE_STATUSES
-        ]
+        active = _risk_index_cases(current)
+        # Round 19 (EVR C12): stated, like ``event_activity_excluded`` elsewhere, only when
+        # open Event activity was left out, so an explanation without any stays byte-identical.
+        left_out = sum(1 for c in current if _open_event_activity(c))
+        if left_out:
+            base["population"] += " Open Event activity is left out."
+            base["event_activity_excluded"] = left_out
         total = sum(float(c.risk_score) for c in active)
         count = len(active)
         ordered = sorted(active, key=lambda c: (-float(c.risk_score), c.case_id))
@@ -1981,6 +2076,11 @@ def explain_metric(
     targets = getattr(sla_policy, "targets", {}) or {}
     scored: list[tuple[Case, str, SlaCaseReading]] = []
     for c in current:
+        # Round 19 (EVR, 4.11): Event activity is left out, as ``sla_metrics`` does.
+        if getattr(c, "origin_role", None) == "event":
+            t = _timings_for(c, timings)
+            if t.event_activity or t.closed_as_event_activity:
+                continue
         prio = _sla_priority(c, prefs)
         target = targets.get(prio)
         if target is None:

@@ -32,12 +32,23 @@ interface LifecycleMetricCopy {
 }
 
 /**
+ * Where the response clocks start for Event activity (Round 19, the integration review
+ * BE-SEAM-8): MTTA, MTTR and dwell time a case that left Event activity from when it left, as
+ * its SLA does, and a close made while a case was Event activity is not timed. Every help text
+ * of those clocks ends with it (the Overview trio, Metrics, the dashboards' Response timing).
+ */
+export const EVENT_ACTIVITY_CLOCK_HELP =
+  'A case that left Event activity is timed from when it left, and a close made while a case was Event activity is not timed.';
+
+/**
  * The ONE honest source of the lifecycle-timing copy shared by the Overview
  * ("Cyber Defence Center") + Metrics posture surfaces. It mirrors exactly what
  * `engine/metrics.py::lifecycle_intervals` measures — no invented "MTTD".
  *
  * The backend measures each interval from case CREATION (or the explicit detection
- * anchor when populated) to a status-history transition, and reports p50 / p90 / mean:
+ * anchor when populated), or from when a case left Event activity
+ * ({@link EVENT_ACTIVITY_CLOCK_HELP}), to a status-history transition, and reports
+ * p50 / p90 / mean:
  *   • MTTA  → first ACK transition (investigating / escalated / on-hold).
  *   • MTTR  → first TERMINAL transition (resolved / closed).
  *   • Dwell → first human RESPONSE transition (investigating, escalated, on hold,
@@ -52,17 +63,17 @@ export const LIFECYCLE_METRICS: Record<LifecycleMetricKey, LifecycleMetricCopy> 
   mtta: {
     label: 'MTTA',
     sub: 'Time to acknowledge',
-    help: 'Median (p50) time from case creation — or detection when known — to the first analyst acknowledgement (the case entering investigating, escalated, or on-hold).',
+    help: `Median (p50) time from case creation (or detection when known) to the first analyst acknowledgement (the case entering investigating, escalated, or on-hold). ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
   mttr: {
     label: 'MTTR',
     sub: 'Time to resolve',
-    help: 'Median (p50) time from case creation — or detection when known — to the first terminal transition (resolved or closed).',
+    help: `Median (p50) time from case creation (or detection when known) to the first terminal transition (resolved or closed). ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
   dwell: {
     label: 'Dwell',
     sub: 'Time to first response',
-    help: 'Median (p50) time from case creation (or detection when known) to the first response by a person (investigating, escalated, on hold, resolved or closed). Automatic closes are not counted. This is time to first response, not time to detect.',
+    help: `Median (p50) time from case creation (or detection when known) to the first response by a person (investigating, escalated, on hold, resolved or closed). Automatic closes are not counted. This is time to first response, not time to detect. ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
 };
 

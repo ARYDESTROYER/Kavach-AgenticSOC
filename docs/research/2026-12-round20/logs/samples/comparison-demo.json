@@ -1,0 +1,9 @@
+{
+  "request": "GET /api/investigator-logs/comparison (Demo Mode)",
+  "status": 200,
+  "body": {
+    "available": false,
+    "reason": "demo",
+    "view": null
+  }
+}

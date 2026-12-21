@@ -9,6 +9,14 @@ Start with the narrowest failing layer. Preserve timestamps, build information, 
 ID, request path/status, and sanitized logs. Never paste credentials, tokens, raw
 sensitive events, or complete environment files into an issue.
 
+## Start with Settings, Health
+
+Open **Settings → Organization → Health** first. It reads every part of this backend
+every 15 seconds, gives a Healthy, Degraded or Unhealthy verdict with each problem's reason and since when,
+and links each problem to the page that fixes it. The top bar's platform health pill
+covers only the state store and the knowledge corpus; Health checks everything. Every
+built-in role can open it. See [The Health page](health-backup.md#the-health-page).
+
 ## Backend is live but not ready
 
 Check `/api/health/ready` and `/api/health/build-info`. A 503 readiness response means
@@ -256,9 +264,50 @@ for how to evict individual records so they stay evicted, and check the admissio
 concentration in the same report to see whether one bulk analyst action bought most of
 the window.
 
+## Chat finds nothing for an IP, user or host that is in your logs
+
+"Investigate all logs from 203.0.113.7" answers that no log event holds the value, or
+finds fewer events than Kibana or Discover show for it.
+
+- **The window.** An entity question reads the last 7 days unless you name a window, and
+  widens once to the last 30 days when nothing matched. Ask for a longer window ("in the
+  last 90 days").
+- **The field.** For an IP, chat searches `source.ip`, `destination.ip`, `client.ip`,
+  `server.ip`, `host.ip`, `related.ip` and the source's mapped source IP field; similar
+  lists hold for users, hosts, domains, hashes and URLs. A value only in another field
+  (`observer.ip`, a vendor field) is not found. Fill the ECS `related.*` fields in your
+  ingest pipeline (`related.ip`, `related.user`, `related.hosts`, `related.hash`), or name
+  the field on the source with `config.entity_fields`.
+- **The mapping.** An administrator can run the read-only probe in the repository,
+  `scripts/probe_entity_fields.py`, with a read-only key against the source's data view.
+  It lists, per kind, each field's type and the exact clause sent: a field absent from the
+  data view is left out of the query, and a `text` field without a `.keyword` sub-field is
+  matched as an analysed phrase.
+- **A network (CIDR).** A network such as `203.0.113.0/24` matches only fields mapped as
+  `ip`. When a source maps its address fields as `keyword` or `text` (a Logstash or
+  dynamic mapping without an `ip` template), chat says the source was not searched and
+  why, instead of reporting zero. Ask about single addresses, or add an index template
+  that maps the address fields as `ip` (new indices pick it up).
+- **The source cannot search it natively.** A push source or another source that cannot
+  compile the value matches it in its newest events only ("matched in the newest events
+  read"), so its count is a lower bound and it has no Query block.
+
+To confirm, open the answer's **Query DSL** for the source, run it in Kibana Dev Tools
+against the same data view and time range, and compare the hit count.
+
 ## Escalation package
 
 Provide sanitized build info, deployment shape, state backend, failing endpoint/status,
 reproduction steps, relevant timestamps, expected/actual behavior, and whether the
 problem reproduces with synthetic data. See [Security hardening](security.md) before
 sharing diagnostics.
+
+### Attach Copy diagnostics to a support request
+
+On **Settings → Organization → Health**, **Copy diagnostics** puts a JSON summary of the
+reading on the clipboard: the verdict, each problem with its figures, each part's figures
+and the counters. It holds no host name, address, URL, environment value, secret, user
+name, case id or log value, and nothing your role cannot read on the page. Paste it into
+the support request beside the build info. Copying is recorded as "Health diagnostics
+copied". When the browser refuses the clipboard, the summary opens in
+a dialog to select and copy by hand.

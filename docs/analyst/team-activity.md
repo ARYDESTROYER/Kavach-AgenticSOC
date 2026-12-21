@@ -45,11 +45,22 @@ the page and its change is written to the audit log.
 
 ## Read the page
 
-The header holds the range: **Today**, **Yesterday**, **Last 7 days** or **Last 30
-days**, or a **Custom range** of whole days, at most 92 of them. A day is a calendar day
-in the operator time zone (the time zone of the SLA policy, set in Settings); the help
-tip beside the title names it. Last 7 and 30 days count today and the days before it
-from local midnight.
+The header holds the range, the same range menu as the rest of the Console: **Today**,
+**Yesterday**, **Last 7 days** or **Last 30 days**, or a **Custom range** of whole days,
+entered as a From and a To date with no times. A day is a calendar day in the operator time
+zone (the time zone of the SLA policy, set in Settings); the help tip beside the title names
+it, and a custom range names it on the range button ("1 Sep to 30 Nov 2026, days in
+Asia/Kolkata"). When that zone differs from your own time zone (Settings, Account,
+Appearance), a line under the header says "Days are counted in ..., the SLA time zone." Last
+7 and 30 days count today and the days before it from local midnight.
+
+A custom range longer than 92 days keeps its last 92 days: the page relabels the range and
+says "Team activity reads at most 92 days, so it shows the last 92 days of the range you
+picked."
+
+The address keeps the range (`#/team?range=now-7d`, or `#/team?range=2026-09-01..2026-11-30`
+for a custom range), so a reload, a bookmark or a shared link opens the same days. Today
+leaves the address bare. Changing the range does not add a Back step: Back leaves the page.
 
 Below the header:
 
@@ -96,7 +107,10 @@ whose first acknowledgement by a person fell in the range, the time from the cas
 detected (or created) to that acknowledgement, credited to whoever made it. The first
 acknowledgement is the Acknowledge action or, for a case nobody acknowledged, the first
 time a person moved it to Investigating, Escalated or On hold (an Escalate or a Put on
-hold, for example). It is measured from up to 5,000 cases; with more, the page says the
+hold, for example). A case that waited in
+[Event activity](case-manager.md#event-activity) is timed from when it left it, so picking
+up a case that waited for days is not counted as days, and a case closed while it was Event
+activity gives no time. It is measured from up to 5,000 cases; with more, the page says the
 median was not measured rather than guessing.
 
 Point at a figure on the strip, or select it, to see how it was counted. The median's
@@ -138,7 +152,7 @@ Free text from a record (a reason a person typed) is not shown here.
 - **Accounts**: every active account appears, with zeros when it did nothing in the range.
 - **Environment account**: an account set in the deployment's environment, with no
   saved user record (the environment administrator, for example).
-- **Demo analyst**: one of the Demo SOC team, while Demo Mode is on.
+- **Demo analyst**: one of the Demo SOC team, while Demo mode is on.
 - **Deleted account**: a name the audit log holds for an account that no longer exists.
   Its history stays, because the audit log is never changed.
 - **Not attributed**: work recorded before sign-in attribution, or with sign-in off, when
@@ -158,7 +172,7 @@ nothing here changes a case or the automatic close or escalate decision.
 
 ## Limits
 
-- A range holds at most 92 days.
+- A range holds at most 92 days; a longer custom range keeps its last 92.
 - One read counts at most 250,000 audit rows. A busier range shows "Counts are lower
   bounds" and the counts are at least the figures shown; choose a shorter range for exact
   counts. The same caveat appears when the audit store can only be read in part. A median
@@ -173,6 +187,6 @@ nothing here changes a case or the automatic close or escalate decision.
 - Before this release, assignments made from the Console were recorded without the
   person's name; they are counted under Not attributed. Tag changes are not counted on
   this page.
-- Demo Mode: the page counts the Demo work only (the seeded cases' acknowledgements,
-  closes, comments, assignments and reviews), with real sign-ins, and says "Demo Mode:
-  showing Demo work."
+- Demo mode: the page counts the Demo work only (the seeded cases' acknowledgements,
+  closes, comments, assignments and reviews), with real sign-ins, and says "Demo mode:
+  Showing Demo work."

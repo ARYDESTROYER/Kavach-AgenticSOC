@@ -18,6 +18,7 @@ import type { ReviewResult } from '@/lib/types-reviews';
 import { LoadingState } from '@/design-system';
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/ui/sheet';
 
+import { CASE_SHEET_PROPS } from '../caseSheet';
 import { REVIEW_MENU_LABEL } from './review-plan';
 
 /** The card's chunk, also used to warm it before the sheet opens. */
@@ -60,6 +61,8 @@ export function ReviewSheet({
         size="default"
         className="overflow-y-auto p-5"
         data-testid="case-review-sheet"
+        // A case-owned sheet: a click in it never dismisses a modal case behind it.
+        {...CASE_SHEET_PROPS}
         // Reading the case beside the sheet is part of the review: a click or focus on the
         // page never closes it.
         onInteractOutside={(event) => event.preventDefault()}

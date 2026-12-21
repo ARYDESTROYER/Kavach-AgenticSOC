@@ -1,0 +1,392 @@
+{
+  "schema": 1,
+  "generated_at": "2026-12-16T10:29:54+00:00",
+  "instance": "54f034c65846",
+  "demo_active": true,
+  "product": {
+    "version": "0.2.1",
+    "release_channel": "testing",
+    "commit_sha": "a4de61069e83",
+    "build_time": "2026-12-16T10:26:59+00:00",
+    "provenance_complete": true
+  },
+  "runtime": {
+    "python_version": "3.11.18",
+    "python_implementation": "CPython",
+    "libraries": {
+      "fastapi": "0.110.1",
+      "pydantic": "2.6.4",
+      "uvicorn": "0.29.0",
+      "sqlalchemy": "2.0.51",
+      "elasticsearch": "8.12.1",
+      "redis": "5.0.4",
+      "langgraph": "0.0.48"
+    },
+    "platform": "Linux x86_64",
+    "uptime_seconds": 162,
+    "background_started": true,
+    "threads": 4,
+    "asyncio_tasks": 14,
+    "open_files": 16,
+    "open_files_limit": 20000
+  },
+  "verdict": {
+    "verdict": "degraded",
+    "sections": [
+      {
+        "id": "application",
+        "state": "ok"
+      },
+      {
+        "id": "store",
+        "state": "ok"
+      },
+      {
+        "id": "sources",
+        "state": "ok"
+      },
+      {
+        "id": "ai",
+        "state": "ok"
+      },
+      {
+        "id": "background",
+        "state": "ok"
+      },
+      {
+        "id": "realtime",
+        "state": "ok"
+      },
+      {
+        "id": "caches",
+        "state": "attention"
+      },
+      {
+        "id": "audit",
+        "state": "ok"
+      }
+    ],
+    "checks": [
+      {
+        "id": "cache_unreachable",
+        "severity": "degraded",
+        "since": "2026-12-16T10:27:11+00:00",
+        "since_basis": "data"
+      },
+      {
+        "id": "store_in_memory",
+        "severity": "note",
+        "since": "2026-12-16T10:27:11+00:00",
+        "since_basis": "data"
+      },
+      {
+        "id": "demo_on",
+        "severity": "note",
+        "since": "2026-12-16T10:27:22+00:00",
+        "since_basis": "observed"
+      }
+    ],
+    "unknowns": []
+  },
+  "process": {
+    "rss_bytes": 365752320,
+    "peak_rss_bytes": 365461504,
+    "limit_bytes": 14338228224,
+    "limit_source": "cgroup_v1",
+    "cgroup_usage_bytes": 5031559168,
+    "cpu_percent_1m": 0.56,
+    "cores": 4.0,
+    "event_loop_p99_ms": 1.0,
+    "event_loop_worst_ms": 3.1,
+    "event_loop_samples": 598,
+    "data_volume_free_fraction": 0.1929
+  },
+  "api": {
+    "window_minutes": 3,
+    "requests": 6,
+    "server_errors": 0,
+    "client_errors": 0,
+    "per_minute": 2.0,
+    "server_error_fraction": 0.0,
+    "latency_p50_ms": 200,
+    "latency_p95_ms": 2000
+  },
+  "store": {
+    "backend": "elasticsearch",
+    "store_type": "InMemoryESClient",
+    "persistent": false,
+    "top_bar": "in_memory",
+    "reachable": true,
+    "latency_ms": 0.1,
+    "latency_p95_ms_5m": 0.2,
+    "slow_probes": 0,
+    "probes": 6,
+    "schema_migration": "not_applicable",
+    "sizes": {
+      "cases": 0,
+      "audit_rows": 7,
+      "usage_rows": 0,
+      "kv_documents": 6,
+      "knowledge_chunks": null,
+      "approximate": false
+    }
+  },
+  "sources": {
+    "total": 6,
+    "enabled": 6,
+    "failing": 0,
+    "silent": 0,
+    "retrying": 0,
+    "reads_refused_sources_1h": null,
+    "events_per_min": 0.0,
+    "events_24h": 618,
+    "worst_last_event_seconds": 164,
+    "collection_running": false,
+    "collection_paused_reason": "demo",
+    "interval_seconds": 30,
+    "rows": [
+      {
+        "n": 1,
+        "source_type": "elasticsearch",
+        "kind": "pull",
+        "enabled": true,
+        "state": "paused",
+        "poll_error_kind": null,
+        "lag_seconds": 164,
+        "events_per_min": 0.0,
+        "reads_granted_1h": null,
+        "reads_waited_1h": null,
+        "reads_refused_1h": null
+      },
+      {
+        "n": 2,
+        "source_type": "splunk",
+        "kind": "push",
+        "enabled": true,
+        "state": "paused",
+        "poll_error_kind": null,
+        "lag_seconds": 161,
+        "events_per_min": 0.0,
+        "reads_granted_1h": null,
+        "reads_waited_1h": null,
+        "reads_refused_1h": null
+      },
+      {
+        "n": 3,
+        "source_type": "qradar",
+        "kind": "push",
+        "enabled": true,
+        "state": "paused",
+        "poll_error_kind": null,
+        "lag_seconds": 161,
+        "events_per_min": 0.0,
+        "reads_granted_1h": null,
+        "reads_waited_1h": null,
+        "reads_refused_1h": null
+      },
+      {
+        "n": 4,
+        "source_type": "wazuh",
+        "kind": "push",
+        "enabled": true,
+        "state": "paused",
+        "poll_error_kind": null,
+        "lag_seconds": 161,
+        "events_per_min": 0.0,
+        "reads_granted_1h": null,
+        "reads_waited_1h": null,
+        "reads_refused_1h": null
+      },
+      {
+        "n": 5,
+        "source_type": "syslog",
+        "kind": "push",
+        "enabled": true,
+        "state": "paused",
+        "poll_error_kind": null,
+        "lag_seconds": 161,
+        "events_per_min": 0.0,
+        "reads_granted_1h": null,
+        "reads_waited_1h": null,
+        "reads_refused_1h": null
+      },
+      {
+        "n": 6,
+        "source_type": "sentinel",
+        "kind": "push",
+        "enabled": true,
+        "state": "paused",
+        "poll_error_kind": null,
+        "lag_seconds": 161,
+        "events_per_min": 0.0,
+        "reads_granted_1h": null,
+        "reads_waited_1h": null,
+        "reads_refused_1h": null
+      }
+    ]
+  },
+  "ai": {
+    "runtime_ready": true,
+    "providers": [],
+    "breaker_enforcing": false,
+    "breaker_open_keys": 0,
+    "calls": {
+      "window_minutes": 3,
+      "calls": 1,
+      "errors": 0,
+      "capped": 0,
+      "error_rate": 0.0,
+      "latency_p50_ms": 50,
+      "latency_p95_ms": 50,
+      "by_role": [
+        {
+          "role": "embedding",
+          "calls": 1,
+          "errors": 0
+        }
+      ]
+    },
+    "budget": {
+      "budget_enabled": true,
+      "on_exceed": "block",
+      "events_share_reached": false
+    },
+    "spend": {
+      "daily_band": "ok",
+      "daily_fraction": 0.0
+    }
+  },
+  "background": {
+    "workers": [
+      {
+        "id": "poller",
+        "state": "paused",
+        "paused_reason": "demo",
+        "cadence": "continuous",
+        "failing": false
+      },
+      {
+        "id": "job_runner",
+        "state": "running",
+        "paused_reason": null,
+        "cadence": "continuous",
+        "failing": false
+      },
+      {
+        "id": "update_audit_reconciler",
+        "state": "running",
+        "paused_reason": null,
+        "cadence": "continuous",
+        "failing": false
+      },
+      {
+        "id": "loop_lag_monitor",
+        "state": "running",
+        "paused_reason": null,
+        "cadence": "continuous",
+        "failing": false
+      },
+      {
+        "id": "health_sampler",
+        "state": "running",
+        "paused_reason": null,
+        "cadence": "continuous",
+        "failing": false
+      },
+      {
+        "id": "baseline_producer",
+        "state": "paused",
+        "paused_reason": "demo",
+        "cadence": "on_ingest",
+        "failing": false
+      },
+      {
+        "id": "batch_jobs",
+        "state": "off",
+        "paused_reason": null,
+        "cadence": "continuous",
+        "failing": false
+      },
+      {
+        "id": "campaign_correlation",
+        "state": "paused",
+        "paused_reason": "demo",
+        "cadence": "daily",
+        "failing": false
+      },
+      {
+        "id": "threshold_tuner",
+        "state": "paused",
+        "paused_reason": "demo",
+        "cadence": "nightly",
+        "failing": false
+      }
+    ],
+    "jobs": {
+      "readable": true,
+      "queued": 0,
+      "running": 0,
+      "succeeded_24h": 0,
+      "partial_24h": 0,
+      "failed_24h": 0,
+      "cancelled_24h": 0,
+      "oldest_queued_seconds": null
+    },
+    "investigations": {
+      "queued": 0,
+      "running": 0,
+      "finished_recently": 0,
+      "slots_in_use": 0,
+      "slots_cap": 3,
+      "oldest_queued_seconds": null
+    },
+    "chat": {
+      "turns_running": 0,
+      "people": 0,
+      "per_user_limit": 12,
+      "global_limit": 48,
+      "refused_global_15m": 0,
+      "refused_person_15m": 0
+    },
+    "notifications": {
+      "channels_enabled": 0,
+      "window_minutes": 3,
+      "sent": 0,
+      "failed": 0,
+      "by_type": []
+    }
+  },
+  "realtime": {
+    "enabled": true,
+    "subscribers": 0,
+    "max_subscribers": 1024,
+    "published_15m": 0,
+    "dropped_15m": 0,
+    "evicted_15m": 0,
+    "history_topics": 0,
+    "heartbeat_seconds": 15
+  },
+  "caches": {
+    "backend": "memory",
+    "configured": true,
+    "connected": false,
+    "reachable": null,
+    "hit_rate": null,
+    "families": [],
+    "enrichment": {
+      "enabled": true,
+      "providers_on": 11,
+      "providers_need_key": 2,
+      "keyless_on": 9
+    }
+  },
+  "audit": {
+    "writes_15m": 11,
+    "failed_15m": 0,
+    "writes_1h": 11,
+    "failed_1h": 0,
+    "failed_since_start": 0,
+    "view_rows_dropped": 0
+  },
+  "redactions": 0
+}

@@ -113,22 +113,17 @@ describe('long titles where no tooltip can show (PW3-2)', () => {
     expect(RENAMED).toHaveLength(80);
   });
 
-  it.each([GENERATED, RENAMED])('the toolbar title wraps to up to three lines at 390 px: %s', (title) => {
+  it.each([GENERATED, RENAMED])('the phone toolbar keeps the title to one line over the scope line, the whole title in its name (Round 20 D35): %s', (title) => {
     renderToolbar(title, true);
     const heading = screen.getByRole('heading', { level: 2 });
     expect(heading).toHaveAccessibleName(title);
-    expect(heading).not.toHaveClass('truncate');
     const text = screen.getByTestId('thread-title-text');
     expect(text).toHaveTextContent(title);
-    expect(text).toHaveClass('line-clamp-3', 'break-words');
-    expect(text).not.toHaveClass('truncate');
-    // No `block`: it would override line-clamp's box and show a fourth line.
-    expect(text).not.toHaveClass('block');
-    expect(text.closest('button')).not.toHaveClass('truncate');
-    // The band grows with the title instead of clipping it at 44 px.
+    // Two lines in a 52 px band: the title, then what a question searches (D35, 6.11).
+    expect(text).toHaveClass('block', 'truncate');
+    expect(heading).toHaveClass('text-md');
     const band = screen.getByTestId('chat-thread-toolbar');
-    expect(band).toHaveClass('min-h-11');
-    expect(band).not.toHaveClass('h-11');
+    expect(band).toHaveClass('h-[52px]');
   });
 
   it('with room, the toolbar title keeps one line with its tooltip, and wraps on a touch screen', async () => {
@@ -139,7 +134,7 @@ describe('long titles where no tooltip can show (PW3-2)', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(GENERATED);
   });
 
-  it('a draft title (not yet saved) wraps the same way', () => {
+  it('a draft title (not yet saved) keeps one line the same way on a phone (Round 20 D35)', () => {
     const summary = null;
     render(
       <TooltipProvider>
@@ -158,7 +153,7 @@ describe('long titles where no tooltip can show (PW3-2)', () => {
         />
       </TooltipProvider>,
     );
-    expect(screen.getByTestId('thread-title-text')).toHaveClass('line-clamp-3', 'break-words');
+    expect(screen.getByTestId('thread-title-text')).toHaveClass('block', 'truncate');
   });
 
   it('History sheet rows wrap to up to three lines', () => {

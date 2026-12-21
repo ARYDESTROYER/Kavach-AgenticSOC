@@ -42,8 +42,6 @@ import {
   Menu,
   Search,
   RefreshCw,
-  GitBranch,
-  ExternalLink,
   SlidersHorizontal,
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -51,7 +49,7 @@ import { Button } from '@/ui/button';
 import { badgeVariants } from '@/ui/badge';
 import { Separator } from '@/ui/separator';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
-import { Popover, PopoverClose, PopoverContent, PopoverTrigger } from '@/ui/popover';
+import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import {
   Sheet,
   SheetContent,
@@ -84,6 +82,7 @@ import {
   upstreamReleaseNotice,
   type UpstreamReleaseNotice,
 } from '@/lib/upstream-release';
+import type { ReleaseBadgeSystemUpdate } from './components/ReleaseDetails';
 import {
   CONSOLE_RELEASE_IDENTITY,
   resolveReleasePresentation,
@@ -111,6 +110,7 @@ import { NotificationBell } from './components/NotificationBell';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import {
   SystemUpdateControl,
+  systemUpdateUnavailableCause,
   systemUpdateTriggerPresentation,
 } from './components/SystemUpdateControl';
 import { useAuth } from './auth';
@@ -125,7 +125,7 @@ import { JobMonitor } from './jobs/JobMonitor';
 import { ActivityGlyph } from './chat-activity/glyph';
 import { useChatActivity } from './chat-activity/store';
 import type { ActivityEffectsProps } from './chat-activity/ActivityEffects';
-import { navItem, navLabel, type PageId } from './nav';
+import { NAV_CHILDREN, navItem, navLabel, type PageId } from './nav';
 import { pageHash, type Navigate } from './router';
 import { skipToTarget } from './skip-link';
 
@@ -236,12 +236,13 @@ const CONTENT_INSET = 'mx-auto w-full min-w-0 px-4 py-6 sm:px-6';
  *      first: product name, account name, source, update, health, demo), so a crowded
  *      chip set gives way before the field drops under 11rem;
  *   3. below `product` the product name leaves the breadcrumb (the rail carries the logo);
- *   4. below `labels` the chips go icon-only (Demo mode, Health, Update, Source, the
- *      account name), each keeping a tooltip and its full accessible name;
+ *   4. below `labels` the chips go icon-only (Demo mode, Health, Update, the account
+ *      name), each keeping a tooltip and its full accessible name;
  *   5. a field narrower than 9.5rem of its own width shows only its icon, never a
  *      clipped "S…", and below `search` it becomes the icon opener in the cluster;
- *   6. below `overflow` appearance, the account menu and a source notice move into the
- *      Console controls sheet (mobile always uses that sheet). The notification bell
+ *   6. below `overflow` appearance and the account menu move into the Console controls
+ *      sheet (mobile always uses that sheet). Since Round 19 a source notice is a section
+ *      of the release badge's popover, never a chip. The notification bell
  *      stays in the bar at every desktop width, with its unread, jobs and health marks.
  * Release identity, the demo chip and an actionable update stay in the bar throughout.
  */
@@ -553,101 +554,91 @@ function useHealth(): { health: HealthResponse | null; err: boolean } {
 }
 
 /**
+ * The release popover's body (`components/ReleaseDetails`, a lazy chunk): the Console
+ * and backend provenance, the source notice section and the "System updates" row. It
+ * loads on the first open (warmed on hover and focus), so none of it rides the entry.
+ */
+const loadReleaseDetails = retryingLoader(() => import('./components/ReleaseDetails'));
+const LazyReleaseDetails = React.lazy(() =>
+  loadReleaseDetails().catch(() => ({
+    default: function ReleaseDetailsUnavailable() {
+      return <p className="text-muted-foreground">Release details could not load. Reload the page to see them.</p>;
+    },
+  })),
+);
+
+/**
  * Always-visible release badge. Its popover names both compiled Console provenance
  * and runtime backend provenance; a disagreement is conspicuous and can never render
  * Stable. Every value is rendered as plain text.
+ *
+ * Round 19 (UIX SPEC 5.1): the chip is neutral for Testing and Stable alike and turns to
+ * the warning tone only on a build identity mismatch or incomplete provenance. A source
+ * notice is a section of this popover (marked by a dot on the chip), and "Updates
+ * unavailable" is a row of it with a "Why" that opens the update sheet.
  */
 export function ReleaseBadge({
   buildInfo,
   consoleIdentity = CONSOLE_RELEASE_IDENTITY,
+  sourceNotice = null,
+  systemUpdate = null,
+  triggerRef,
 }: {
   buildInfo?: BuildInfoResponse | null;
   consoleIdentity?: ReleaseIdentity;
+  /** An upstream source notice to show as a section of the popover. */
+  sourceNotice?: UpstreamReleaseNotice | null;
+  /** The "System updates" row, when updates are unavailable here. */
+  systemUpdate?: ReleaseBadgeSystemUpdate | null;
+  triggerRef?: React.Ref<HTMLButtonElement>;
 }) {
   const release = resolveReleasePresentation(consoleIdentity, buildInfo);
-  const tone = release.channel === 'stable' ? 'success' : 'warning';
+  const tone = release.mismatch || !release.provenanceComplete ? 'warning' : 'outline';
   const ariaLabel = `Agentic SOC v${release.version}, ${release.contextLabel}${
     release.mismatch ? ', build identity mismatch' : ''
-  }${release.provenanceComplete ? '' : ', build provenance incomplete'}`;
-
-  const row = (label: string, value: string) => (
-    <div className="flex min-w-0 items-start justify-between gap-4">
-      <dt className="shrink-0 text-muted-foreground">{label}</dt>
-      <dd className="min-w-0 break-all text-right font-mono text-foreground">{value}</dd>
-    </div>
-  );
+  }${release.provenanceComplete ? '' : ', build provenance incomplete'}${
+    sourceNotice ? ', source update noticed' : ''
+  }`;
+  const warm = () => void loadReleaseDetails().catch(() => undefined);
 
   return (
     <Popover>
       <PopoverTrigger asChild>
         <button
+          ref={triggerRef}
           type="button"
           data-testid="release-badge"
+          data-release-tone={tone}
           aria-label={ariaLabel}
+          onPointerEnter={warm}
+          onFocus={warm}
           className={cn(
             badgeVariants({ variant: tone }),
-            'h-7 shrink-0 gap-1.5 whitespace-nowrap font-normal tabular-nums',
+            'relative h-7 shrink-0 gap-1.5 whitespace-nowrap font-normal tabular-nums',
           )}
         >
           <span>v{release.version}</span>
           <span className="hidden min-[360px]:inline" aria-hidden="true">·</span>
           <span className="hidden min-[360px]:inline">{release.channelLabel}</span>
+          {sourceNotice ? (
+            <span
+              className="absolute -right-0.5 -top-0.5 size-1.5 rounded-full bg-primary"
+              data-testid="release-badge-source-dot"
+              aria-hidden
+            />
+          ) : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-label={release.contextLabel} className="w-[min(22rem,calc(100vw-2rem))] space-y-3 text-xs">
-        <div>
-          <p className="font-semibold text-foreground">{release.contextLabel}</p>
-          <p className="mt-0.5 text-muted-foreground">
-            {release.channel === 'stable'
-              ? 'Explicitly promoted from the protected main release path.'
-              : 'Testing is the fail-safe default for source, integration, and preview builds.'}
-          </p>
-          {/* Round 16 (SPEC D7): the release tracker for this version; closes the popover. */}
-          <PopoverClose asChild>
-            <a href={pageHash('whats_new', { v: release.version })} className="text-primary underline">
-              {`What's new in v${release.version}`}
-            </a>
-          </PopoverClose>
-        </div>
-
-        {release.mismatch ? (
-          <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-2 text-warning-text">
-            Console and backend build identities differ. This session is treated as Testing.
-          </p>
-        ) : null}
-
-        {!release.provenanceComplete ? (
-          <p className="rounded-md border border-warning/30 bg-warning/10 px-2.5 py-2 text-warning-text">
-            Build provenance is incomplete. This installation stays Testing and cannot offer a
-            verified update until both images are rebuilt with commit and build-time stamps.
-          </p>
-        ) : null}
-
-        <div className="space-y-2 border-t border-border pt-3">
-          <p className="font-semibold text-foreground">Console build</p>
-          <dl className="space-y-1.5">
-            {row('Version', release.console.version)}
-            {row('Channel', release.console.channel === 'stable' ? 'Stable' : 'Testing')}
-            {row('Commit', release.console.commitSha)}
-            {row('Built', release.console.buildTime)}
-          </dl>
-        </div>
-
-        {release.backend ? (
-          <div className="space-y-2 border-t border-border pt-3">
-            <p className="font-semibold text-foreground">Backend build</p>
-            <dl className="space-y-1.5">
-              {row('Version', release.backend.version)}
-              {row('Channel', release.backend.channel === 'stable' ? 'Stable' : 'Testing')}
-              {row('Commit', release.backend.commitSha)}
-              {row('Built', release.backend.buildTime)}
-            </dl>
-          </div>
-        ) : (
-          <p className="border-t border-border pt-3 text-muted-foreground">
-            Backend build-info is unavailable; showing the immutable Console build stamp.
-          </p>
-        )}
+      <PopoverContent
+        align="end"
+        aria-label={release.contextLabel}
+        // Bounded to the space Radix measures below the badge, scrolling inside: with the source
+        // notice and the System updates row the body outgrows a 768px laptop screen.
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(22rem,calc(100vw-2rem))] space-y-3 overflow-y-auto text-xs"
+      >
+        <React.Suspense fallback={<p className="font-semibold text-foreground">{release.contextLabel}</p>}>
+          <LazyReleaseDetails release={release} sourceNotice={sourceNotice} systemUpdate={systemUpdate} />
+        </React.Suspense>
       </PopoverContent>
     </Popover>
   );
@@ -732,106 +723,6 @@ export function DeploymentUpdateButton({
         onConfirm={onActivate}
       />
     </>
-  );
-}
-
-/**
- * A source-only notice. It deliberately offers no activate/install action: a branch
- * observation is not a deployed release and cannot satisfy the same-origin preflight.
- */
-export function UpstreamSourceNoticeButton({
-  notice,
-  inTopBar = false,
-}: {
-  notice: UpstreamReleaseNotice;
-  /**
-   * The inline top-bar instance: it compacts with the bar (`@container/topbar`) and
-   * hands over to the Console controls sheet below 40rem of bar. The sheet's own
-   * instance keeps its full label.
-   */
-  inTopBar?: boolean;
-}) {
-  const { candidate, kind } = notice;
-  const versionLabel = candidate.version ? `v${candidate.version}` : 'a new revision';
-  const accessibleLabel =
-    kind === 'version'
-      ? `New source version ${versionLabel} available on ${candidate.branch}`
-      : `Source revision on ${candidate.branch} differs from this Console build`;
-
-  return (
-    <Popover>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              data-testid="upstream-source-notice"
-              className={cn(
-                'h-7 shrink-0 gap-1.5 whitespace-nowrap border-warning/40 px-2.5 text-xs text-warning-text',
-                inTopBar && 'hidden @[40rem]/topbar:inline-flex',
-              )}
-              aria-label={accessibleLabel}
-            >
-              <GitBranch className="h-3.5 w-3.5" aria-hidden />
-              <span className={cn('hidden @[72rem]/topbar:inline', TOP_BAR_FOLD_HIDDEN.source)}>
-                Source
-              </span>
-              <span
-                className={cn(inTopBar && ['hidden @[62rem]/topbar:inline', TOP_BAR_FOLD_HIDDEN.source])}
-              >
-                {kind === 'version' ? versionLabel : 'differs'}
-              </span>
-            </Button>
-          </PopoverTrigger>
-        </TooltipTrigger>
-        <TooltipContent>{accessibleLabel}</TooltipContent>
-      </Tooltip>
-      <PopoverContent align="end" aria-label={accessibleLabel} className="w-[min(22rem,calc(100vw-2rem))] space-y-3 text-xs">
-        <div>
-          <p className="font-semibold text-foreground">
-            {kind === 'version' ? `${versionLabel} is available upstream` : 'Source revision differs'}
-          </p>
-          <p className="mt-1 leading-relaxed text-muted-foreground">
-            {kind === 'version'
-              ? `The ${candidate.channel === 'stable' ? 'Stable' : 'Testing'} branch publishes a newer version than this Console build.`
-              : `The configured ${candidate.channel === 'stable' ? 'Stable' : 'Testing'} branch currently points to a different commit than this Console build.`}{' '}
-            It has not been deployed here yet.
-          </p>
-        </div>
-        <dl className="space-y-1.5 border-y border-border py-3">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Branch</dt>
-            <dd className="break-all text-right font-mono text-foreground">{candidate.branch}</dd>
-          </div>
-          {candidate.version ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Version</dt>
-              <dd className="font-mono text-foreground">{candidate.version}</dd>
-            </div>
-          ) : null}
-          {candidate.commit_sha ? (
-            <div className="flex justify-between gap-4">
-              <dt className="text-muted-foreground">Commit</dt>
-              <dd className="font-mono text-foreground">{candidate.commit_sha.slice(0, 12)}</dd>
-            </div>
-          ) : null}
-        </dl>
-        <p className="leading-relaxed text-muted-foreground">
-          Review and deploy through your normal release pipeline. The Update button appears
-          only after a matching Console and backend are already deployed and healthy.
-        </p>
-        {candidate.commit_url ? (
-          <Button asChild variant="outline" size="sm" className="w-full">
-            <a href={candidate.commit_url} target="_blank" rel="noreferrer">
-              Review source commit
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden />
-            </a>
-          </Button>
-        ) : null}
-      </PopoverContent>
-    </Popover>
   );
 }
 
@@ -998,7 +889,7 @@ const UserMenu: React.FC<{
             {/* Accurate System-mode copy (Round-6 §18): matches the org-default cascade
                 and the CustomizationSection helper text — never the bare "follows the OS". */}
             <p className="max-w-[220px] px-2 pb-1 pt-1.5 text-xs leading-snug text-muted-foreground">
-              “System” follows the organization default theme when one is set, otherwise
+              “System” follows the organisation default theme when one is set, otherwise
               your device setting.
             </p>
           </DropdownMenuSubContent>
@@ -1062,7 +953,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const buildInfo = deploymentUpdate.buildInfo;
   const hasUnsavedChanges = useHasUnsavedChanges();
   const [activationAttemptedJobId, setActivationAttemptedJobId] = React.useState<string | null>(null);
-  const { active: demoActive, refresh: refreshDemo } = useDemo();
+  const { active: demoActive, expected: demoExpected = false, refresh: refreshDemo } = useDemo();
   const profile = useAccountProfile(Boolean(username));
   const [paletteOpen, setPaletteOpen] = React.useState(false);
   // The lazy palette mounts on its first open and stays mounted (see lazyCommandPalette).
@@ -1109,12 +1000,27 @@ export const AppShell: React.FC<AppShellProps> = ({
       !deploymentUpgrade.status?.active_job,
   );
   const updatePresentation = systemUpdateTriggerPresentation(deploymentUpgrade);
+  // Round 19 (UIX SPEC 5.1): "Updates unavailable" leaves the bar, never its explanation:
+  // the release badge's popover names the cause and its "Why" opens the update sheet.
+  const systemUpdateUnavailable = canApplySystemUpdates
+    ? systemUpdateUnavailableCause(deploymentUpgrade)
+    : null;
+  const releaseBadgeRef = React.useRef<HTMLButtonElement>(null);
+  const setSystemUpdateSheetOpen = deploymentUpgrade.setProgressOpen;
+  const releaseBadgeSystemUpdate = React.useMemo(
+    () =>
+      systemUpdateUnavailable
+        ? { cause: systemUpdateUnavailable, onWhy: () => setSystemUpdateSheetOpen(true) }
+        : null,
+    [systemUpdateUnavailable, setSystemUpdateSheetOpen],
+  );
   const keepSystemUpdateDirectOnMobile =
     updatePresentation.priority === 'actionable' || deploymentUpgrade.progressOpen;
   const showSystemUpdateDirect =
-    canApplySystemUpdates && (!isMobile || keepSystemUpdateDirectOnMobile);
+    canApplySystemUpdates && !systemUpdateUnavailable && (!isMobile || keepSystemUpdateDirectOnMobile);
   const showSystemUpdateInCompactControls =
     canApplySystemUpdates &&
+    !systemUpdateUnavailable &&
     isMobile &&
     updatePresentation.visible &&
     !keepSystemUpdateDirectOnMobile;
@@ -1289,7 +1195,9 @@ export const AppShell: React.FC<AppShellProps> = ({
   const accountRole = profile?.role ? humanizeToken(String(profile.role)) : '';
   // Breadcrumb leaf label — resolves top-level items, disclosure children, and the
   // consolidated sub-pages (navItem only knows top-level rail items).
-  const pageLabel = navItem(page)?.label ?? navLabel(page);
+  // Round 19 (UIX SPEC 5.1, sweep 29): a page whose id is also a child's id (Chat,
+  // Inbox) reads the child's label, not its group's.
+  const pageLabel = NAV_CHILDREN.find((c) => c.id === page)?.label ?? navItem(page)?.label ?? navLabel(page);
 
   const plannedReconnect = deploymentUpgrade.connection === 'reconnecting';
   const baseHv: HealthView = plannedReconnect
@@ -1325,7 +1233,25 @@ export const AppShell: React.FC<AppShellProps> = ({
             'mode to see the real store health.',
         }
       : baseHv;
+  // Layout only (Round 19 INT, SRC 13): until the first demo read lands, the bar draws the
+  // pill as the last answer this browser saw would, so a reload does not shift the header
+  // when the answer arrives (the Demo chip reserves its own place the same way).
+  const healthPillHidden = demoExpected && baseHv.tone !== 'critical';
   const HealthIcon = hv.icon;
+  // Round 20 (HEALTH-D33): the pill covers the store and the knowledge corpus only; its
+  // popover and the phone sheet say so and link Health for every check (never while the
+  // backend is unreachable or updating). The sentence is the spec's shortened form, to
+  // stay inside HEALTH's entry allowance (HEALTH-D17).
+  const healthScope =
+    baseHv.tone !== 'critical' && !plannedReconnect ? (
+      <p className="text-xs text-muted-foreground">This covers the state store and knowledge corpus only.</p>
+    ) : null;
+  const healthLink =
+    healthScope && hasPermission('settings', 'read') ? (
+      <a href="#/settings?s=health" onClick={() => setCompactControlsOpen(false)} className="block py-1 text-sm text-primary">
+        Open Health for every check
+      </a>
+    ) : null;
 
   // AGENT HEALTH (Round-12) — hoisted out of the Cyber Defence Center and into the shell,
   // ONCE, at a FIXED 24h window. The dashboard had a time range to hand it; the shell does
@@ -1749,14 +1675,25 @@ export const AppShell: React.FC<AppShellProps> = ({
                 health, the health pill below steps aside (it used to repeat "Demo mode"
                 as a second chip), so the chip is also the one polite announcer of the
                 state at every width. Renders nothing when demo is off. */}
-            <DemoIndicator onNavigate={onNavigate} announce />
+            <DemoIndicator onNavigate={onNavigate} announce reserve />
 
             {/* Release identity is build-time first, then reconciled with the public
                 backend build-info endpoint. It never infers Stable from SemVer. */}
-            <ReleaseBadge buildInfo={buildInfo} />
+            <ReleaseBadge
+              buildInfo={buildInfo}
+              sourceNotice={showSourceNotice ? sourceNotice : null}
+              systemUpdate={releaseBadgeSystemUpdate}
+              triggerRef={releaseBadgeRef}
+            />
 
-            {!isMobile && sourceNotice && showSourceNotice ? (
-              <UpstreamSourceNoticeButton notice={sourceNotice} inTopBar />
+            {systemUpdateUnavailable ? (
+              <SystemUpdateControl
+                trigger="none"
+                returnFocusTo={releaseBadgeRef}
+                upgrade={deploymentUpgrade}
+                hasUnsavedChanges={hasUnsavedChanges}
+                canRollback={canRollbackSystemUpdates}
+              />
             ) : null}
 
             {showSystemUpdateDirect ? (
@@ -1782,8 +1719,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                 tooltip and its accessible name. Not rendered while demo mode mutes
                 health: that state belongs to the demo chip, and two chips both reading
                 "Demo mode" said one thing twice. A real outage (critical) still shows. */}
-            {!isMobile && !demoMutedHealth ? (
-              <Popover>
+            {!isMobile && !healthPillHidden ? (
+              // Keyed on the page: following "Open Health for every check" closes it.
+              <Popover key={page}>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <PopoverTrigger asChild>
@@ -1817,7 +1755,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                     {hv.title}
                   </p>
                   <p className="whitespace-pre-line text-muted-foreground">{hv.help}</p>
-                  <p className="border-t border-border pt-1.5 font-mono text-[11px] text-muted-foreground">
+                  {healthScope}
+                  {healthLink}
+                  <p className="border-t border-border pt-1.5 font-mono text-2xs text-muted-foreground">
                     {hv.detail}
                   </p>
                 </PopoverContent>
@@ -1899,7 +1839,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   <section aria-labelledby="compact-preferences-title" className="space-y-2">
                     <h3
                       id="compact-preferences-title"
-                      className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                      className="text-xs font-medium text-muted-foreground"
                     >
                       Preferences
                     </h3>
@@ -1939,45 +1879,34 @@ export const AppShell: React.FC<AppShellProps> = ({
                     </Button>
                   </section>
 
-                  {(showSourceNotice || showSystemUpdateInCompactControls) && (
+                  {showSystemUpdateInCompactControls && (
                     <section aria-labelledby="compact-maintenance-title" className="space-y-2">
                       <h3
                         id="compact-maintenance-title"
-                        className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Maintenance
                       </h3>
-                      {sourceNotice && showSourceNotice ? (
-                        <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border px-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-foreground">Source revision</p>
-                            <p className="text-xs text-muted-foreground">Observed upstream only</p>
-                          </div>
-                          <UpstreamSourceNoticeButton notice={sourceNotice} />
+                      <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border px-3">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-foreground">System update</p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {updatePresentation.label}
+                          </p>
                         </div>
-                      ) : null}
-                      {showSystemUpdateInCompactControls ? (
-                        <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-border px-3">
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-foreground">System update</p>
-                            <p className="truncate text-xs text-muted-foreground">
-                              {updatePresentation.label}
-                            </p>
-                          </div>
-                          <SystemUpdateControl
-                            upgrade={deploymentUpgrade}
-                            hasUnsavedChanges={hasUnsavedChanges}
-                            canRollback={canRollbackSystemUpdates}
-                          />
-                        </div>
-                      ) : null}
+                        <SystemUpdateControl
+                          upgrade={deploymentUpgrade}
+                          hasUnsavedChanges={hasUnsavedChanges}
+                          canRollback={canRollbackSystemUpdates}
+                        />
+                      </div>
                     </section>
                   )}
 
                   <section aria-labelledby="compact-health-title" className="space-y-2">
                     <h3
                       id="compact-health-title"
-                      className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                      className="text-xs font-medium text-muted-foreground"
                     >
                       Platform
                     </h3>
@@ -2001,13 +1930,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                         {hv.detail}
                       </p>
                     </div>
+                    {healthScope}
+                    {healthLink}
                   </section>
 
                   {username ? (
                     <section aria-labelledby="compact-account-title" className="space-y-2">
                       <h3
                         id="compact-account-title"
-                        className="text-xs font-semibold uppercase tracking-wider text-muted-foreground"
+                        className="text-xs font-medium text-muted-foreground"
                       >
                         Account
                       </h3>
@@ -2089,6 +2020,8 @@ export const AppShell: React.FC<AppShellProps> = ({
           id="socMain"
           role="main"
           tabIndex={-1}
+          // Round 20 (HEALTH SPEC 6.8): Health reads a planned, supervised restart here.
+          data-updating={plannedReconnect || undefined}
           className="min-w-0 flex-1 overflow-x-clip outline-none"
         >
           {/* Once a real navigation has engaged motion (the lazy chunk was loaded AT the

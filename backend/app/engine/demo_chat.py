@@ -82,10 +82,13 @@ from ..agents.chat_tools.cases import (
     RUN_STANDING_WAITING,
 )
 from ..agents.chat_tools.common import console_num, fmt_pct, round_half_up, visible_text
+from ..agents.chat_tools.hunt import entity_kind_word, method_word, review_day
+from ..agents.chat_tools.logs import observation_noun
 from ..agents.chat_tools.taint import REFUSED_TAINT
 from ..constants import OPEN_CASE_STATUSES, TERMINAL_CASE_STATUSES, UNTRUSTED_CLOSE, UNTRUSTED_OPEN
 from ..config import CHAT_AGENT_BOUNDS, ChatAgentConfig
 from ..models import ChatStarter
+from .hunt_primitives import NOT_SEEN_IN_HISTORY_READ
 
 #: How many lookups a step may run at once: the configured ceiling, and the model's
 #: default when the prompt states none (Round 14 SPEC §4.2: 24 and 12).
@@ -1101,6 +1104,15 @@ class Ask:
     # Polish round PB6: a detection rule an "Investigate rule …" question names; its
     # case lookups filter on it (as "detection rule X" does, :func:`_case_rule`).
     rule: str | None = None
+    # Round 18 (LOGQ SPEC §9): the counterpart fields an entity follow-up asks for
+    # ("which hosts and users did it touch": host, user).
+    groups: tuple[str, ...] = ()
+    # Round 20 (HUNT SPEC 4.10.4): the library hunt a "Run the hunt hunt-..." question names
+    # (a library id the planner matched, never a log value).
+    hunt_id: str | None = None
+    # Round 20 (review of the integration, F2): the window of the hunt earlier in the
+    # conversation that a promptbook's later step follows up ("now-7d", from the digest).
+    hunt_window: str | None = None
 
     def slot(self, name: str) -> Any:
         return next((value for key, value in self.starter_slots if key == name), None)
@@ -1127,7 +1139,9 @@ _GROUP_FIELDS: tuple[tuple[str, str], ...] = (
     ("severities", "severity"), ("actions", "action"), ("action", "action"),
 )
 _FIELD_LABEL = {"ip": "source IP", "user": "user", "host": "host", "rule": "rule",
-                "rule_name": "rule name", "severity": "severity", "action": "action"}
+                "rule_name": "rule name", "severity": "severity", "action": "action",
+                # Review of the Round 20 integration (BS-1): the records split by kind.
+                "record_kind": "kind"}
 
 _CASE_KEYWORDS: tuple[tuple[str, str, str], ...] = (
     # (question pattern, case text keyword, display name)
@@ -1547,8 +1561,13 @@ _LOG_SEARCH_RE = re.compile(
     r"^\s*(?:please\s+)?(?:(?:can|could|would) (?:you|we|i)\s+)?(?:please\s+)?"
     r"(?:search|grep|query|scan|filter|find|look|check|show|see|list|get|pull)(?:\s+me)?"
     r"(?:\s+(?:in|through|at|into|across))?\s+(?:the\s+|our\s+|all\s+(?:the\s+)?)?(?:raw\s+)?"
-    rf"{_LOG_NOUN}\s+"
-    r"(?:for|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
+    # Round 20 (LOGS SPEC 5.12): "show me the event logs for host web-01", "the alert logs for ...";
+    # since the integration review (DEMO-2) "show alerts for host jumpbox01" too, and "from" a window.
+    # The noun and the connector are named: an indicator after "alerts" or "detections", and
+    # anything but a window after "from", is left to the other rules (:func:`_log_search`).
+    r"(?P<noun>(?:(?:event|alert)\s+)?"
+    rf"{_LOG_NOUN}|alerts|detections)\s+"
+    r"(?P<conn>for|from|containing|that contain|which contain|mentioning|that mention|which mention|matching|"
     r"that match|which match|with|about|including|that include)\s+(?P<term>.+?)\s*$",
     re.IGNORECASE)
 _LOG_SEARCH_FOR_RE = re.compile(
@@ -1564,10 +1583,13 @@ _LOG_COUNT_RE = re.compile(
     re.IGNORECASE)
 # The words of a log search that are not part of the searched value. The window
 # pattern stops before a trailing "by <field>" so "… in the last 7 days by user" keeps
-# its grouping.
+# its grouping. Since the review of the Round 20 integration (NP-1) the preposition before a
+# named day goes with it ("host jumpbox01 from yesterday" searches host jumpbox01, never
+# "host jumpbox01 from"), and "the last hour" with no preposition is a window too.
 _LOG_TERM_WINDOW_RE = re.compile(
-    r"\s+(?:(?:in|over|for|during|from|within)\s+(?:the\s+)?(?:last|past|previous)\b"
-    r"(?:(?!\s+(?:by|per)\s+[a-z]).)*|today|yesterday|this (?:week|month)|overnight)$", re.IGNORECASE)
+    r"\s+(?:(?:(?:in|over|for|during|from|within)\s+(?:the\s+)?|the\s+)(?:last|past|previous)\b"
+    r"(?:(?!\s+(?:by|per)\s+[a-z]).)*|(?:(?:in|over|for|during|from|within|on|since)\s+)?"
+    r"(?:today|yesterday|this (?:week|month)|overnight))$", re.IGNORECASE)
 _LOG_WINDOW_ONLY_RE = re.compile(
     r"^(?:(?:the\s+)?(?:last|past|previous)\b.*|today|yesterday|this (?:week|month)|overnight)$", re.IGNORECASE)
 _LOG_TERM_GROUP_RE = re.compile(r"\s+(?:by|per)\s+((?:source |src )?[a-z]+(?: [a-z]+)?)$", re.IGNORECASE)
@@ -2555,6 +2577,11 @@ _CASE_GROUP_WORDS: tuple[tuple[str, str], ...] = (
     (r"\b(?:by|per|across|for each) (?:att&ck |mitre )?techniques?\b", "mitre_technique"),
     (r"\b(?:decided by|who decided|by decision maker)\b", "decided_by"),
     (r"\bopen (?:vs\.?|versus|and) closed\b", "status_group"),
+    # Review of the Round 20 integration (DEMO-2): opened from alerts and from event logs, or by
+    # origin (Round 19 EVR origin role).
+    (r"\b(?:by|per|across|for each) origin(?: role)?s?\b|\bfrom alerts?\b.{0,60}\bfrom (?:the )?(?:event logs?|"
+     r"event activity|events)\b|\bfrom (?:the )?(?:event logs?|event activity|events)\b.{0,60}\bfrom alerts?\b",
+     "origin_role"),
 )
 #: The same groupings in the "<field> wise" phrasing ("segregate the open cases
 #: severity wise", "status-wise", "segregate them on rule"). "Month wise" and the other
@@ -2718,6 +2745,24 @@ def _indicator(question: str, lowered: str) -> tuple[str, str] | None:
     return None
 
 
+def _term_indicator(term: str) -> tuple[str, str] | None:
+    """``(kind, value)`` when a searched value is one indicator and nothing else (an address, a
+    hash, a URL or a domain name), else None (review of the Round 20 integration, NP-1)."""
+    value = term.strip().strip("\"'`\u201c\u201d\u2018\u2019")
+    if _URL_RE.fullmatch(value):
+        return "url", value
+    if _IPV4_RE.fullmatch(value):
+        return "ip", value
+    if _HASH_RE.fullmatch(value):
+        return "hash", value.lower()
+    if _DOMAIN_RE.fullmatch(value):
+        domain = value.lower().rstrip(".")
+        if (domain.rsplit(".", 1)[-1] not in _FILE_SUFFIXES and "_" not in domain
+                and not _CASE_ID_RE.fullmatch(domain) and not re.fullmatch(r"[\d.]+", domain)):
+            return "domain", domain
+    return None
+
+
 def _console_entity_ask(ask: Callable[..., Ask], kind: str, value: str) -> Ask:
     """Round 12 WP-ASK: the plan for an "Ask AI" chip's question about one value — an
     in-depth look at an IP, host or user; a case's investigation; a rule's cases by
@@ -2858,8 +2903,12 @@ def _report_request(lowered: str, question: str = "") -> tuple[str | None, tuple
     headings: tuple[str, ...] = ()
     match = _SECTIONS_RE.search(question or lowered)
     if match:
-        # Headings keep the analyst's own casing ("IOC", "Next steps").
-        parts = [p.strip(" .") for p in re.split(r",|\band\b", match.group(1)) if p.strip(" .")]
+        # Headings keep the analyst's own casing ("IOC", "Next steps"). Commas separate them;
+        # "and" separates only the last two ("Summary, Findings and Next steps"), so a heading
+        # such as "Scope and data" inside the list stays whole.
+        items = match.group(1).split(",")
+        items[-1:] = re.split(r"\band\b", items[-1])
+        parts = [p.strip(" .") for p in items if p.strip(" .")]
         headings = tuple(_sentence(display_text(p, 60)).rstrip(".") for p in parts[:8])
     return template or "custom", headings
 
@@ -3000,7 +3049,9 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
     """``(intent, filter, group field)`` for explicit log-search phrasing, else None.
 
     ``intent`` is ``logs`` (``search_logs``) or ``log_count`` (``log_stats``, for "how
-    many events mention X"). The filter is the searched value (:func:`_log_term_filter`).
+    many events mention X"), or ``hunt`` with ``((kind, value),)`` for "alerts for
+    <domain>" (the indicator hunt, review of the Round 20 integration NP-1). The filter is
+    the searched value (:func:`_log_term_filter`).
     A window or a "by <field>" grouping the question names is taken off the value (the
     window is read separately). The value ends at a comma, "and" or "then": a clause
     after it may group the count, name a window, add a second field-named value, or ask
@@ -3022,6 +3073,15 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
     template, _headings = _report_request(question.lower())
     if template not in (None, "custom"):
         return None
+    # Review of the Round 20 integration (NP-1): the phrasings the integration review added
+    # ("alerts" or "detections" as the noun, "from" as the connector) never take an indicator
+    # away from the hunt, which searches it in any role over 7 days and keeps the kind the
+    # question names ("Show me alerts for 198.51.100.42", "Show logs from 198.51.100.42").
+    noun = (match.groupdict().get("noun") or "").lower()
+    via_from = (match.groupdict().get("conn") or "").lower() == "from"
+    widened = noun in ("alerts", "detections") or via_from
+    if widened and _indicator(question, question.lower()) is not None:
+        return None
     head, tail = _log_term_split(match.group("term").strip())
     head, group = _log_term_strip(head)
     log_filter: _LogFilter | None
@@ -3030,8 +3090,17 @@ def _log_search(question: str, *, case_scoped: bool = False) -> tuple[str, _LogF
         # In the Case Manager chat that question is about the case's own logs.
         log_filter = None if case_scoped else ()
     else:
+        if widened:
+            found = _term_indicator(head)
+            if found is not None:
+                # "Show me alerts for evil-domain.com": the hunt, as for an address.
+                return "hunt", (found,), None
         log_filter = _log_term_filter(head, case_scoped=case_scoped)
     if log_filter is None:
+        return None
+    if via_from and log_filter:
+        # "From" names a window only: "Show alerts from Splunk" names a source, never a value
+        # to search for, and "Show logs from 198.51.100.42" is the hunt (above).
         return None
     rest = _LOG_TAIL_LEAD_RE.sub("", tail.strip(" ,;")).strip(" ,;")
     if rest:
@@ -3426,6 +3495,199 @@ def _investigated(question: str, lowered: str) -> tuple[str, str] | None:
     return None
 
 
+# --------------------------------------------------------------------------- #
+# Round 18 (LOGQ SPEC §9): an entity's own log events, read by ``investigate_entity``.
+# --------------------------------------------------------------------------- #
+_ENTITY_ASK_LEAD = r"^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?"
+_ENTITY_PREP = (r"(?:from|for|about|of|on|involving|with|mentioning|touching|related to|that (?:mention|involve|"
+                r"contain))")
+_ENTITY_EVENTS = r"(?:logs?|log\s+events?|events?|records?|log\s+lines?)"
+#: "Investigate all logs from 198.51.100.77", "show every event involving pnair",
+#: "Investigate everything about appsrv02", "show the raw events for this IP", "all
+#: logs from 203.0.113.77": the value's own log events in every role, one lookup.
+_ENTITY_LOGS_RES: tuple[re.Pattern[str], ...] = (
+    re.compile(_ENTITY_ASK_LEAD + r"(?:investigate|search|query|pull(?: up)?|show(?: me)?|get(?: me)?|give me|list|"
+               r"fetch|find|display)\s+(?:all|every)\s+(?:of\s+)?(?:the\s+)?(?:raw\s+)?" + _ENTITY_EVENTS + r"\s+"
+               + _ENTITY_PREP + r"\s+(?P<target>\S.*)$", re.IGNORECASE | re.DOTALL),
+    re.compile(_ENTITY_ASK_LEAD + r"(?:(?:investigate|show(?: me)?|tell me|find|pull(?: up)?|get(?: me)?)\s+)?"
+               r"everything\s+(?:about|on|for|from|involving|related to)\s+(?P<target>\S.*)$",
+               re.IGNORECASE | re.DOTALL),
+    re.compile(_ENTITY_ASK_LEAD + r"(?:(?:show|get|give|list|pull(?: up)?|fetch|find|display|open)\s+(?:me\s+)?)?"
+               r"(?:all\s+)?(?:of\s+)?(?:the\s+)?raw\s+" + _ENTITY_EVENTS + r"\s+" + _ENTITY_PREP
+               + r"\s+(?P<target>\S.*)$", re.IGNORECASE | re.DOTALL),
+    re.compile(_ENTITY_ASK_LEAD + r"all\s+(?:of\s+)?(?:the\s+)?" + _ENTITY_EVENTS + r"\s+" + _ENTITY_PREP
+               + r"\s+(?P<target>\S.*)$", re.IGNORECASE | re.DOTALL),
+)
+_ENTITY_NOUN_KINDS = {
+    "ip": "ip", "ip address": "ip", "address": "ip", "host": "host", "hostname": "host", "machine": "host",
+    "server": "host", "endpoint": "host", "workstation": "host", "user": "user", "username": "user",
+    "account": "user", "domain": "domain", "hash": "hash", "file hash": "hash", "url": "url",
+}
+_ENTITY_NOUNS_RE = (r"ip(?: address)?|address|host(?:name)?|machine|server|endpoint|workstation|user(?:name)?|"
+                    r"account|domain|file hash|hash|url")
+#: "this IP", "that host", "the same user", "it": an entity an earlier lookup named.
+_ENTITY_BACKREF_RE = re.compile(
+    r"^(?:(?:this|that|the same|the|same)\s+(?P<noun>" + _ENTITY_NOUNS_RE + r"|entity|value|indicator|one)"
+    r"|(?P<pron>it|them|this|that))$", re.IGNORECASE)
+#: "the host appsrv02", "IP 198.51.100.77", "user pnair".
+_ENTITY_NAMED_RE = re.compile(r"^(?:the\s+)?(?P<noun>" + _ENTITY_NOUNS_RE + r")\s+(?P<value>\S+)$", re.IGNORECASE)
+#: "Which hosts did it touch?", "what users and hosts did this IP reach", "who did it
+#: talk to": a follow-up about the counterparts of the entity an earlier lookup read.
+_ENTITY_TOUCH_RE = re.compile(
+    r"^\s*(?:and\s+|so\s+|ok(?:ay)?,?\s+|now\s+)?(?:which|what)\s+(?P<things>[a-z][a-z ,/&-]{0,60}?)\s+"
+    r"(?:did|does|has|have|had)\s+(?:it|they|this|that|this ip|that ip|this address|that address|this host|that host|"
+    r"this user|that user|the attacker|this attacker|the same ip)\s+(?:touch(?:ed)?|talk(?:ed)? to|reach(?:ed)?|"
+    r"contact(?:ed)?|connect(?:ed)? to|hit|access(?:ed)?|use[d]?|log(?:ged)? ?in(?:to| to)|sign(?:ed)? in(?:to| to)|"
+    r"go to|communicate with|send (?:data )?to)\b", re.IGNORECASE)
+_ENTITY_TOUCH_WHO_RE = re.compile(
+    r"^\s*(?:and\s+|so\s+)?(?:who|where|what)\s+(?:did|does|has)\s+(?:it|this ip|that ip|this address|this host|"
+    r"that host|this user|that user)\s+(?:talk(?:ed)? to|connect(?:ed)? to|reach|contact|communicate with|go)\b",
+    re.IGNORECASE)
+_ENTITY_TOUCH_WORDS: tuple[tuple[str, str], ...] = (
+    ("ip addresses", "dest_ip"), ("destinations", "dest_ip"), ("addresses", "dest_ip"), ("ips", "dest_ip"),
+    ("hosts", "host"), ("host", "host"), ("machines", "host"), ("servers", "host"), ("endpoints", "host"),
+    ("users", "user"), ("user", "user"), ("accounts", "user"), ("account", "user"),
+    ("ports", "dest_port"), ("port", "dest_port"), ("domains", "domain"), ("processes", "process"),
+    ("process", "process"), ("sources", "src_ip_any"),
+)
+#: The words a counterpart field is said with.
+_ENTITY_GROUP_WORDS = {
+    "dest_ip": ("destination IP", "destination IPs"), "src_ip_any": ("source IP", "source IPs"),
+    "dest_port": ("destination port", "destination ports"), "host": ("host", "hosts"), "user": ("user", "users"),
+    "domain": ("domain", "domains"), "url_path": ("URL path", "URL paths"), "process": ("process", "processes"),
+    "outcome": ("outcome", "outcomes"), "action": ("action", "actions"), "rule": ("rule", "rules"),
+}
+_ENTITY_KIND_WORDS = {"ip": "IP", "user": "user", "host": "host", "domain": "domain", "hash": "file hash",
+                      "url": "URL"}
+
+
+@functools.lru_cache(maxsize=1)
+def _demo_world_names() -> tuple[frozenset[str], frozenset[str]]:
+    """The Demo world's host and user names (the planner plays the model for Demo
+    Mode only, so a bare name such as ``appsrv02`` is read against that world)."""
+    from . import demo_generator as gen
+
+    org = gen.build_org(1337)
+    return (frozenset(h.name.lower() for h in org.hosts),
+            frozenset(e.user.lower() for e in org.employees))
+
+
+def _entity_kind_of(value: str) -> str | None:
+    """The entity kind of a bare value: an address, network, hash or URL by its shape,
+    an email address as a user, a Demo host or person by name, a dotted name as a
+    domain, else a name with a digit or a dash as a host. ``None`` when it names none."""
+    from ..connectors.entity_fields import validate_entity
+
+    inferred = validate_entity(None, value)
+    if not isinstance(inferred, str):
+        return inferred.kind
+    if _EMAIL_RE.fullmatch(value):
+        return "user"
+    hosts, users = _demo_world_names()
+    low = value.lower()
+    if low in hosts:
+        return "host"
+    if low in users:
+        return "user"
+    if _DOMAIN_RE.fullmatch(value) and low.rsplit(".", 1)[-1] not in _FILE_SUFFIXES:
+        return "domain"
+    if re.fullmatch(r"[A-Za-z][A-Za-z0-9_.-]{1,62}", value) and re.search(r"[\d-]", value):
+        return "host"
+    return None
+
+
+def _valid_entity(kind: str | None, value: str | None) -> tuple[str, str] | None:
+    """``(kind, value)`` when ``investigate_entity`` accepts the pair, else None."""
+    if not kind or not value:
+        return None
+    from ..connectors.entity_fields import validate_entity
+
+    match = validate_entity(kind, value)
+    return None if isinstance(match, str) else (match.kind, value)
+
+
+def _prior_log_entity(view: PromptView, want: str | None = None) -> tuple[str, str] | None:
+    """The entity the newest earlier lookup read ("this IP", "it"): an entity
+    investigation, a log lookup's entity or single field, or an indicator lookup; of
+    the kind ``want`` when one is named ("this host")."""
+    for call in reversed(view.prior_calls):
+        value = kind = None
+        if call.tool == "investigate_entity":
+            value, kind = call.arg("value"), call.arg("kind")
+        elif call.tool in ("search_logs", "log_stats"):
+            if call.arg("entity"):
+                value, kind = call.arg("entity"), call.arg("entity_kind")
+            else:
+                for key in ("ip", "host", "user"):
+                    if call.arg(key):
+                        value, kind = call.arg(key), key
+                        break
+        elif call.tool == "lookup_indicator":
+            value = call.arg("indicator")
+        if not value or _UNREADABLE_ARG_RE.search(value):
+            continue
+        found = _valid_entity(kind or _entity_kind_of(value), value)
+        if found is not None and (want is None or found[0] == want):
+            return found
+    return None
+
+
+def _entity_target(target: str, view: PromptView) -> tuple[str, str] | None:
+    """The entity an entity log request names: a back reference resolved from the
+    conversation, a value after its kind word, or a bare value of a known shape."""
+    text, _group = _log_term_strip(target)
+    text = re.split(r"\s*(?:,|;|\band\b|\bthen\b)\s*", text.strip(), maxsplit=1)[0]
+    text = text.strip().strip("\"'`“”‘’").rstrip(".?!:").strip()
+    if not text:
+        return None
+    ref = _ENTITY_BACKREF_RE.match(text)
+    if ref:
+        return _prior_log_entity(view, _ENTITY_NOUN_KINDS.get((ref.group("noun") or "").lower()))
+    named = _ENTITY_NAMED_RE.match(text)
+    if named:
+        value = named.group("value").strip("\"'`“”‘’")
+        return _valid_entity(_ENTITY_NOUN_KINDS[named.group("noun").lower()], value)
+    if re.search(r"\s", text):
+        return None
+    return _valid_entity(_entity_kind_of(text), text)
+
+
+def _entity_logs_request(question: str, view: PromptView) -> tuple[tuple[str, str], bool] | None:
+    """``((kind, value), raw)`` for a request for an entity's own log events, else None.
+    "Everything about" a value named with its kind word or an IPv4 address keeps the
+    in-depth plan (cases, decisions and ATT&CK beside the logs); a bare name is read
+    here. ``raw`` is true when the analyst asked for the raw events."""
+    for index, pattern in enumerate(_ENTITY_LOGS_RES):
+        match = pattern.match(question.strip())
+        if match is None:
+            continue
+        if index == 1 and _deep_entity(question) is not None:
+            return None
+        entity = _entity_target(match.group("target"), view)
+        if entity is None:
+            return None
+        return entity, bool(re.search(r"\braw\b", question, re.IGNORECASE))
+    return None
+
+
+def _entity_touch_groups(question: str) -> tuple[str, ...] | None:
+    """The counterpart fields a follow-up asks for ("which hosts and users did it
+    touch": host, user), else None when it is not such a follow-up."""
+    match = _ENTITY_TOUCH_RE.match(question)
+    if match is None:
+        if _ENTITY_TOUCH_WHO_RE.match(question):
+            return ("dest_ip", "domain", "dest_port")
+        return None
+    things = f" {match.group('things').lower()} "
+    found: list[tuple[int, str]] = []
+    for word, fld in _ENTITY_TOUCH_WORDS:
+        hit = re.search(rf"\b{re.escape(word)}\b", things)
+        if hit is not None:
+            found.append((hit.start(), fld))
+    groups = list(dict.fromkeys(fld for _at, fld in sorted(found)))
+    return tuple(groups[:3]) or ("host", "user")
+
+
 #: "Investigate …" (or "look into …") at the start of a question, and what it asks to
 #: investigate.
 _INVESTIGATE_LEAD_RE = re.compile(r"^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:investigate|look into|dig "
@@ -3789,6 +4051,18 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
     console = None if view.case_scoped else parse_entity_question(q)
     if console is not None:
         return _console_entity_ask(ask, *console)
+    if not view.case_scoped:
+        # Round 20 (HUNT SPEC 4.10.4): a hunt promptbook's first step ("Run the hunt
+        # hunt-auth-spray over the last 7 days.", "Which process names ran on at most two
+        # hosts in the last 7 days?") runs the hunt tools, ahead of the action rules ("run").
+        hunted = _hunt_ask(q, low, ask)
+        if hunted is not None:
+            return hunted
+        # Review of the integration (F2): a promptbook's later step, about the hunt earlier in
+        # this conversation (what it found, then its report).
+        followed = _hunt_follow_ask(q, low, view, ask, template)
+        if followed is not None:
+            return followed
     remember = _REMEMBER_RE.match(q)
     if remember and not re.search(r"\?\s*$", q):
         return ask("remember", memory=display_text(remember.group(1).strip(), 500))
@@ -3807,6 +4081,18 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
         return ask("out_of_scope", save=False)
     if _is_change(low) or _step_shaped_change(q):
         return ask("change", save=False)
+    if not view.case_scoped:
+        # Round 18 (LOGQ SPEC §9): an entity's own log events in every role, one lookup
+        # ("Investigate all logs from 198.51.100.77", "show the raw events for this IP"),
+        # and a follow-up about what that entity touched ("which hosts did it touch").
+        requested = _entity_logs_request(q, view)
+        if requested is not None:
+            entity, raw = requested
+            return ask("entity_logs", entity=entity, view="table" if raw else None)
+        touched = _entity_touch_groups(q)
+        prior = _prior_log_entity(view) if touched is not None else None
+        if touched is not None and prior is not None:
+            return ask("entity_touch", entity=prior, field=touched[0], groups=touched)
 
     # Follow-ups that reuse an earlier answer (SPEC §4.3 digest + stored block ids).
     requested_view = _requested_view(low)
@@ -3871,6 +4157,10 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
                 else _log_search(q, case_scoped=view.case_scoped))
     if searched is not None:
         intent, log_filter, group = searched
+        if intent == "hunt":
+            # Review of the Round 20 integration (NP-1): "Show me alerts for evil-domain.com".
+            kind, value = log_filter[0]
+            return ask("hunt", indicator=(value, kind))
         if any(key == "contains" and _BRUTE_RE.search(value.lower()) for key, value in log_filter):
             return ask("brute")
         # "Search logs for mimikatz by user" asks for a breakdown: a count by that field.
@@ -3898,6 +4188,11 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
     indicator = _indicator(q, low)
     if indicator:
         return ask("hunt", indicator=indicator)
+    counted = None if view.case_scoped else _alert_count_entity(q, low)
+    if counted is not None:
+        # Review of the Round 20 integration (DEMO-2): "how many alerts did user pnair trigger" is
+        # the same alert count as for an address (ruling LOGS1-R9 (2)), never a store-wide count.
+        return ask("hunt", indicator=(counted[1], counted[0]))
     techniques = tuple(dict.fromkeys(
         f"T{m.group(1)}" + (f".{m.group(2)}" if m.group(2) else "") for m in _TECHNIQUE_RE.finditer(q)))
     if techniques:
@@ -4114,6 +4409,10 @@ def classify(question: str, view: PromptView | None = None) -> Ask:
             or re.search(r"\b(?:summar(?:y|ies|ise|ize|ised|ized)|recap|sum up|rundown|round-?up)\b", low)
             and not case_subject and not re.search(r"\b(?:true|false)[- ]positives?\b", low)):
         return ask("summary")
+    # Review of the Round 20 integration (BS-1): "alerts versus event logs", "count log records by
+    # record kind": the records split by kind (``log_stats`` grouped by ``record_kind``).
+    if not case_subject and _BY_KIND_RE.search(low):
+        return ask("top", field="record_kind")
     # "How many alerts did we get today?": an event count by severity, not a case count.
     if not case_subject and re.search(r"\b(?:how many|number of|count(?: of)?|total|volume of)\b", low) and re.search(
             r"\b(?:alerts?|events?|detections?)\b", low):
@@ -4354,15 +4653,173 @@ def _entity_log_call(kind: str, value: str, ask: Ask, view: PromptView, *, defau
     return Call("log_stats", {fld: value, "group_by": [group], **_log_window(ask, view, default)})
 
 
+#: Round 20 (LOGS SPEC 5.12, R20-D4): the words that ask for one record kind. "Alerts" and
+#: "detections" ask for alerts; "event logs", raw logs, activity logs and telemetry for events.
+_KIND_ALERT_RE = re.compile(r"\b(?:alerts?|detections?)\b")
+_KIND_EVENT_RE = re.compile(r"\b(?:event logs?|raw (?:logs?|events?)|telemetry|activity logs?)\b")
+#: The noun a kind-filtered log answer counts in.
+_KIND_NOUNS = {"alert": "alert", "event": "event log entry", "undeclared": "record"}
+
+
+def _question_kind(lowered: str) -> str | None:
+    """``alert`` or ``event`` when the question names one record kind (never both), else None."""
+    alert, event = bool(_KIND_ALERT_RE.search(lowered or "")), bool(_KIND_EVENT_RE.search(lowered or ""))
+    if alert != event:
+        return "alert" if alert else "event"
+    return None
+
+
+#: Round 20 (LOGS SPEC 5.12, ruling LOGS1-R9 (2)): a question that counts alerts ("how many alerts
+#: did 10.0.0.5 trigger yesterday?").
+_ALERT_COUNT_RE = re.compile(r"\b(?:how many|number of|count(?: of| the)?|total)\s+(?:[a-z-]+\s+)?alerts?\b")
+#: The fields an alert count is broken down by, so its answer names the hosts, users and rules.
+_ALERT_COUNT_GROUPS = ["host", "user", "rule"]
+
+
+def _alert_count(ask: Ask) -> bool:
+    """Whether the question counts alerts (and only alerts): ``log_stats`` with ``record_kind:
+    "alert"`` answers it, not a search of the newest rows."""
+    return _question_kind(ask.lowered) == "alert" and bool(_ALERT_COUNT_RE.search(ask.lowered))
+
+
+def _kind_arg(ask: Ask) -> dict[str, str]:
+    """The ``record_kind`` input of a log lookup the question asks for by kind."""
+    kind = _question_kind(ask.lowered)
+    return {"record_kind": kind} if kind else {}
+
+
+#: Review of the Round 20 integration (BS-1, DEMO-2): a question that asks for the records split
+#: by kind ("count log records by record kind", "alerts versus event logs", "how many alerts and
+#: how many event logs"): ``log_stats`` grouped by ``record_kind`` answers it.
+_BY_KIND_RE = re.compile(
+    r"\b(?:by|per|across|split by|broken down by) (?:record |log )?kinds?\b|\b(?:record|log) kinds?\b|"
+    r"\bkind[- ]wise\b|"
+    # Since the review of the Round 20 integration (NP-6) "events" as well as "event logs": a bare
+    # "events" alone stays every record ("Count events by host"), but naming both asks for the split.
+    r"\balerts? (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?(?:event logs?|events?)\b|"
+    r"\b(?:event logs?|events?) (?:vs\.?|versus|against|compared (?:to|with)) (?:the )?alerts?\b|"
+    r"\b(?:how many|number of|count of) alerts? and (?:how many |the number of )?(?:event logs?|events?)\b|"
+    r"\b(?:how many|number of|count of) (?:event logs?|events?) and (?:how many |the number of )?alerts?\b")
+#: An alert count about one user or host ("how many alerts did user pnair trigger", "number of
+#: alerts on host jumpbox01"): the same alert count as for an address (LOGS1-R9 (2)).
+_ENTITY_COUNT_RE = re.compile(
+    r"\b(?P<field>user(?:name)?|account|host(?:name)?|machine|server|endpoint)\s+[\"'`\u201c\u2018]?"
+    r"(?P<value>[A-Za-z0-9_][\w.@\\$-]{0,127}?)[\"'`\u201d\u2019]?(?=[\s,;:?!]|\.?$)", re.IGNORECASE)
+#: Words after "user" or "host" that are never the entity's name ("did each host trigger").
+_ENTITY_COUNT_NOT_VALUES = frozenset({
+    "trigger", "triggered", "triggers", "raise", "raised", "raises", "generate", "generated", "fire", "fired",
+    "produce", "produced", "cause", "caused", "have", "has", "had", "get", "got", "see", "saw", "is", "was",
+    "were", "did", "do", "does", "in", "on", "for", "with", "from", "by", "over", "during", "since",
+    "today", "yesterday", "last", "this", "past", "wise", "level", "count", "counts", "name", "names",
+})
+
+
+def _alert_count_entity(question: str, lowered: str) -> tuple[str, str] | None:
+    """``(kind, value)`` of the one user or host an alert count names, else None."""
+    if _question_kind(lowered) != "alert" or not _ALERT_COUNT_RE.search(lowered):
+        return None
+    found: tuple[str, str] | None = None
+    for match in _ENTITY_COUNT_RE.finditer(question):
+        value = match.group("value")
+        low_value = value.lower()
+        if low_value in _ENTITY_COUNT_NOT_VALUES or low_value in _LOG_TERM_STOP_WORDS or (
+                low_value in _LOG_TERM_GENERIC):
+            continue
+        field_word = match.group("field").lower()
+        kind = "user" if field_word.startswith(("user", "account")) else "host"
+        if found is not None and found != (kind, value):
+            return None   # two entities: not one alert count
+        found = (kind, value)
+    return found
+
+
+#: A case question that names where the cases came from (Round 19 EVR origin, R20-D4): "cases
+#: opened from event logs", "alert-born cases". "From alerts ... from event logs" in one question
+#: groups by origin instead (``_CASE_GROUP_WORDS``).
+_CASE_ORIGIN_RE = re.compile(
+    r"\bfrom (?:the |our )?(?P<what>alerts?|event logs?|event activity|events)\b|"
+    r"\b(?P<born>alert|event)[- ](?:born|originated)\b")
+
+
+def _case_origin_filter(lowered: str) -> str | None:
+    """``alert`` or ``event`` when a case question names one origin (never both), else None."""
+    if not _CASE_SUBJECT_RE.search(lowered):
+        return None
+    named = set()
+    for match in _CASE_ORIGIN_RE.finditer(lowered):
+        word = match.group("what") or match.group("born") or ""
+        named.add("alert" if word.startswith("alert") else "event")
+    return next(iter(named)) if len(named) == 1 else None
+
+
+def _kinds_said(o: Mapping[str, Any]) -> str:
+    """Round 20 (R20-D4): the records' kinds in a sentence ("By kind: 3 alerts and 41 events.") when
+    they hold more than one kind, or when none is declared; never calls an undeclared record an
+    alert or an event."""
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
+    sentence = o.get("record_kinds_sentence")
+    if not held or not isinstance(sentence, str) or not sentence:
+        return ""
+    if len(held) > 1:
+        return f" By kind: {_plain(sentence)}."
+    if held == ["undeclared"] and not o.get("record_kind"):
+        return " Their feed declares no role, so they are not called alerts or events."
+    return ""
+
+
+def _undeclared_noun(o: Mapping[str, Any]) -> str:
+    """The noun of an unfiltered log answer: "record" when every record's feed declares no role
+    (never "event", R20-D4); since the Round 20 integration (CHATUI review X6) "log event" or
+    "alert" only when every counted record is of that kind, else "log record" (kinds that mix, or
+    kinds counted on part of the records only)."""
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    held = [k for k in ("alert", "event", "undeclared") if _num(kinds.get(k))]
+    if held == ["undeclared"]:
+        return "record"
+    one, _many = _counted_nouns(o)
+    return {"event": "log event", "alert": "alert"}.get(one, "log record")
+
+
+def _log_noun(o: Mapping[str, Any]) -> str:
+    """The singular noun a log lookup counts in: a kind filter's own noun, else
+    :func:`_undeclared_noun` ("log event" only when every record is an event, Round 20 CHATUI
+    review X6)."""
+    return _KIND_NOUNS.get(str(o.get("record_kind") or "")) or _undeclared_noun(o)
+
+
+def _matching_noun(o: Mapping[str, Any]) -> str:
+    """What a log lookup matched, in the plural and without "log": "alerts", "events" or
+    "records" (review of the Round 20 integration, F4: advice beside a count says the same
+    noun as the count)."""
+    return _plural_noun(_log_noun(o)).removeprefix("log ")
+
+
+def _log_title(o: Mapping[str, Any], *, matching: bool = True) -> str:
+    """A log table's title in the noun of what it holds: "Matching log records" when the kinds
+    mix, "Matching log events" only when every record is an event, "Matching alerts" for an alert
+    filter; "Log records" without a filter (Round 20 CHATUI review X6)."""
+    many = _plural_noun(_log_noun(o))
+    return f"Matching {many}" if matching else f"{many[:1].upper()}{many[1:]}"
+
+
 def _indicator_calls(value: str, kind: str, ask: Ask, view: PromptView, *, default: int | None) -> list[Call]:
     """SPEC §5.5: ``lookup_indicator`` ∥ ``search_logs(value)`` ∥ ``search_cases(entity)``."""
     calls: list[Call] = []
     lookup_kind = _LOOKUP_KIND.get(kind)
     if lookup_kind and not ask.no_lookup:
         calls.append(Call("lookup_indicator", {"indicator": value, "kind": lookup_kind}))
-    log_filter = {"ip": {"ip": value}, "host": {"host": value}, "user": {"user": value}}.get(
+    # Round 18: an address on every role field (it is the destination of a beacon as
+    # often as the source of a scan); a host or a user on its mapped field.
+    log_filter = {"ip": _deep_log_filter("ip", value), "host": {"host": value}, "user": {"user": value}}.get(
         kind, {"contains": value})
-    calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default)}))
+    if _alert_count(ask):
+        # "How many alerts did 10.0.0.5 trigger?": a count of alerts (LOGS SPEC 5.12), broken down
+        # by host, user and rule so the answer says the same as the search's would.
+        calls.append(Call("log_stats", {**log_filter, **_log_window(ask, view, default), "record_kind": "alert",
+                                        "group_by": list(_ALERT_COUNT_GROUPS), "top_n": 3}))
+    else:
+        calls.append(Call("search_logs", {**log_filter, **_log_window(ask, view, default), **_kind_arg(ask)}))
     calls.append(Call("search_cases", {"entity": value, "limit": 10}))
     return calls
 
@@ -4657,8 +5114,15 @@ def _is_step_label(label: str) -> bool:
     return _model_step_purpose(label) is not None or bool(_tools_for_label(label))
 
 
+#: Run-log labels a tool wrote before it was renamed, so a step of an older stored answer
+#: is still recognised ("Counted log events" until Round 20, when a count that may span
+#: alerts and event logs became "Counted log records", CHATUI review X6).
+_FORMER_TOOL_LABELS: dict[str, str] = {"counted log events": "log_stats"}
+
+
 def _tools_for_label(label: str) -> tuple[str, ...]:
-    """The chat tools whose run-log label is ``label`` (the registry's own labels)."""
+    """The chat tools whose run-log label is ``label`` (the registry's own labels, and a
+    label a tool wrote before it was renamed)."""
     try:
         from ..agents.chat_tools import recall as recall_tool
         from ..agents.chat_tools.registry import catalogue
@@ -4666,6 +5130,9 @@ def _tools_for_label(label: str) -> tuple[str, ...]:
         return ()
     low = label.strip().lower()
     names = [t.name for t in catalogue() if str(getattr(t, "label", "")).strip().lower() == low]
+    former = _FORMER_TOOL_LABELS.get(low)
+    if former and former not in names:
+        names.append(former)
     if recall_tool.LABEL.lower() == low:
         names.append(recall_tool.NAME)
     return tuple(names)
@@ -4934,6 +5401,10 @@ def _case_filters_for(ask: Ask) -> dict[str, Any]:
     found = _keyword(low)
     if found and not (rule and found[0].lower() in rule.lower()):
         inp["text"] = found[0]
+    origin = _case_origin_filter(low) if ask.group != "origin_role" else None
+    if origin:
+        # Review of the Round 20 integration (DEMO-2): "cases opened from event logs".
+        inp["origin"] = origin
     return inp
 
 
@@ -5088,7 +5559,7 @@ def _plan_trend(view: PromptView, ask: Ask, done: int) -> list[Call]:
     if subject == "alerts":
         return [Call("soc_metrics", {"kind": "trends", "bucket": bucket, **window}),
                 Call("log_stats", {"group_by": ["severity"], "interval": _INTERVALS.get(bucket, "auto"),
-                                   **log_window})]
+                                   **log_window, **_kind_arg(ask)})]
     return [Call("soc_metrics", {"kind": "trends", "bucket": bucket, **window}),
             Call("case_stats", {"bucket": bucket, "group_by": ["severity"], **window})]
 
@@ -5226,6 +5697,14 @@ def _public_ip(result: Result | None) -> str | None:
 _DEEP_PIVOT = {"host": ("user", "ip"), "user": ("host", "ip"), "ip": ("host", "user")}
 
 
+def _deep_log_filter(kind: str, value: str) -> dict[str, str]:
+    """The log filter of an in-depth look or a hunt: an address on every role field
+    (the entity filter, Round 18), a host or a user on its mapped field."""
+    if kind == "ip":
+        return {"entity": value, "entity_kind": "ip"}
+    return {_DEEP_FIELD.get(kind, "host"): value}
+
+
 def _plan_deep(view: PromptView, ask: Ask, done: int) -> list[Call]:
     """An in-depth investigation of one host, user or IP (10+ lookups over 4 rounds,
     so the unlimited loop and its progress are visible): who and what touched it,
@@ -5235,26 +5714,31 @@ def _plan_deep(view: PromptView, ask: Ask, done: int) -> list[Call]:
     if ask.entity is None:
         return []
     kind, value = ask.entity
-    fld = _DEEP_FIELD.get(kind, "host")
     first, second = _DEEP_PIVOT.get(kind, ("user", "ip"))
+    flt = _deep_log_filter(kind, value)
     default = _relative(30, "d")
     span = ask.win if ask.win is not None and ask.win.spec is not None else default
     window = _windowed(ask, view, default)
     logs = _log_window(ask, view, default)
     if done == 0:
-        calls = [Call("log_stats", {fld: value, "group_by": [first], "top_n": 10, **logs}),
-                 Call("log_stats", {fld: value, "group_by": ["rule"], "top_n": 10, **logs}),
+        # Round 18 (LOGQ decision 14): an address is investigated on every role field
+        # (source, destination, client, server, host, related), so "everything about
+        # 198.51.100.77" counts appsrv02's beacons to it, not only its own traffic.
+        lead = (Call("investigate_entity", {"value": value, "kind": "ip", **logs}) if kind == "ip"
+                else Call("log_stats", {**flt, "group_by": [first], "top_n": 10, **logs}))
+        calls = [lead,
+                 Call("log_stats", {**flt, "group_by": ["rule"], "top_n": 10, **logs}),
                  Call("search_cases", {"entity": value, "sort_field": "risk_score", "limit": 10, **window}),
                  Call("case_stats", {"entity": value, "group_by": ["verdict"], **window})]
         if kind == "ip" and not ask.no_lookup:
             calls.insert(0, Call("lookup_indicator", {"indicator": value, "kind": "ip"}))
         return calls
     if done == 1:
-        return [Call("search_logs", {fld: value, **logs}),
-                Call("log_stats", {fld: value, "group_by": [second], "top_n": 10, **logs}),
-                Call("log_stats", {fld: value, "group_by": ["severity"],
+        return [Call("search_logs", {**flt, **logs}),
+                Call("log_stats", {**flt, "group_by": [second], "top_n": 10, **logs}),
+                Call("log_stats", {**flt, "group_by": ["severity"],
                                    "interval": _INTERVALS.get(_natural_bucket(span), "auto"), **logs}),
-                Call("log_stats", {fld: value, "group_by": ["action"], "top_n": 10, **logs})]
+                Call("log_stats", {**flt, "group_by": ["action"], "top_n": 10, **logs})]
     if done == 2:
         case = _newest_case(view.ok("search_cases", where=lambda r: bool(_dig(r.obs, "filters", "entity"))))
         # Only the campaigns that involve the entity (Round 13 close: the table listed
@@ -5351,6 +5835,8 @@ def _starter_ask(view: PromptView, ask: Callable[..., Ask]) -> Ask | None:
         return ask("budget", **{**fields, "win": today, "hours": today.hours})
     if template_id == "hunt":
         return ask("technique_hunt", **{**fields, "techniques": (str(slots.get("technique") or ""),)})
+    if template_id in ("daily_review", "daily_review_one"):
+        return ask("daily_review", **fields)
     if template_id == "learn_app":
         return ask("help", **{**fields, "topic": _LEARN_APP_QUERY, "wants_access": True})
     intent = _STARTER_INTENTS.get(template_id)
@@ -5503,7 +5989,12 @@ def _plan_new_since(view: PromptView, ask: Ask, done: int) -> list[Call]:
     if done != (1 if anchored else 0):
         return []
     window = _since_window(view, ask)
-    calls = [Call("search_cases", {"window": window, "sort_field": "risk_score", "limit": 10})]
+    calls = [Call("search_cases", {"window": window, "sort_field": "risk_score", "limit": 10}),
+             # The open ones among them in the Case Manager's Active scope (Round 19): open
+             # Event activity is open work for nobody until someone picks it up, so it is never
+             # listed as needing attention first, as the open cases to triage never list it.
+             Call("search_cases", {"window": window, "status_group": "active", "sort_field": "risk_score",
+                                   "limit": 3})]
     if anchored:
         calls.append(Call("case_stats", {"window": window, "group_by": ["severity"]}))
     return calls
@@ -5777,6 +6268,253 @@ def _plan_technique_hunt(view: PromptView, ask: Ask, done: int) -> list[Call]:
             return []
         call = _entity_log_call(entity[0], entity[1], ask, view, default=168)
         return [call] if call is not None else [Call("search_logs", {"contains": entity[1], **_log_window(ask, view, 168)})]
+    return []
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (HUNT SPEC 4.10.4, HUNT-03): the hunt promptbooks' first steps. "Run the
+# hunt hunt-auth-spray over the last 7 days." runs ``run_hunt`` with the hunt id the
+# question names (a library id, never a log value) over the window it names (7 days
+# by default); "Which process names ran on at most two hosts in the last 7 days?"
+# runs ``hunt_analyze`` with the rare primitive on ``process.name``. Both read the
+# Demo's Elasticsearch (ECS logs) source; the Demo simulators are not hunted and the
+# answer says so (HUNT-D37).
+# --------------------------------------------------------------------------- #
+_RUN_HUNT_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:run|start|execute)\s+(?:the\s+)?hunt\s+`?(?P<id>hunt-[a-z0-9][a-z0-9-]{1,46}[a-z0-9])`?"
+    r"(?=[\s.,;:!?]|$)", re.IGNORECASE)
+_RARE_PROCESS_RE = re.compile(
+    r"\brare\s+process(?:es|\s+names?)?\b|\bprocess\s+names?\s+(?:that\s+)?(?:are|were|is|was)\s+rare\b|"
+    r"\bprocess\s+names?\s+(?:that\s+)?ran\s+on\s+(?:at\s+most|only|no\s+more\s+than)\s+(?:one|two|three|[1-5])"
+    r"\s+hosts?\b")
+_RARE_HOSTS_RE = re.compile(r"\b(?:at\s+most|only|no\s+more\s+than|on)\s+(?P<n>one|two|three|four|five|[1-5])"
+                            r"\s+hosts?\b")
+_HOST_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
+_HUNT_LIBRARY_RE = re.compile(
+    r"\b(?:which|what)\s+hunts\b|\bhunt\s+library\b|\blist\s+(?:the\s+|all\s+)?hunts\b|\bbuilt-in\s+hunts\b")
+#: Round 20 (HUNT SPEC 4.10.4, HUNT-D14): "walk me through this morning's review" reads the
+#: daily event review's newest report (``hunt_reports``, no log read).
+_DAILY_REVIEW_RE = re.compile(
+    r"\bdaily\s+(?:event\s+)?review\b|\bmorning'?s?\s+(?:event\s+)?review\b|\bevent\s+review\b")
+#: The hunt window when the question names none (the promptbooks say "the last 7 days").
+_HUNT_DEFAULT_WINDOW = "now-7d"
+
+
+def _hunt_ask(q: str, low: str, ask: Callable[..., Ask]) -> Ask | None:
+    """A hunt promptbook's first step, or None. A how-to question about hunting stays a
+    help question."""
+    if _HELP_RE.search(low) and not _DATA_ASK_RE.match(low):
+        return None
+    match = _RUN_HUNT_RE.match(q)
+    if match:
+        return ask("hunt_run", hunt_id=match.group("id").lower())
+    if _RARE_PROCESS_RE.search(low):
+        return ask("hunt_rare", field="process.name")
+    if _HUNT_LIBRARY_RE.search(low):
+        return ask("hunt_library", win=None, hours=None, compare=None, compare_win=None)
+    if _DAILY_REVIEW_RE.search(low):
+        return ask("daily_review", win=None, hours=None, compare=None, compare_win=None)
+    return None
+
+
+def _rare_hosts(ask: Ask) -> int:
+    """The "at most N hosts" the question names (2 when it names none, the tool's default)."""
+    match = _RARE_HOSTS_RE.search(ask.lowered)
+    if match is None:
+        return 2
+    word = match.group("n")
+    return int(word) if word.isdigit() else _HOST_WORDS.get(word, 2)
+
+
+def _hunt_window_args(tool: str, ask: Ask, view: PromptView) -> dict[str, Any]:
+    # A promptbook's later step re-reads the earlier hunt over that hunt's own window.
+    return _win_args(tool, ask, view, ask.hunt_window or _HUNT_DEFAULT_WINDOW)
+
+
+# --------------------------------------------------------------------------- #
+# Round 20 (review of the integration, F2): a hunt promptbook's later steps. Step 2 asks
+# about what the hunt earlier in the conversation found ("For each source address it found,
+# ...", "the hosts that ran them"); step 3 asks for the hunt report. The planner reads earlier
+# answers only through the digest (the module rules), so it re-runs the earlier hunt from its
+# digest arguments and follows its top candidate in the logs with ``investigate_entity``; the
+# report re-runs the hunt and wraps its outcome in the sections the question lists.
+# --------------------------------------------------------------------------- #
+#: A question about what the conversation's hunt found.
+_HUNT_FOLLOW_RE = re.compile(
+    r"\b(?:it|the\s+hunt|this\s+hunt|that\s+hunt)\s+found\b|\bthe\s+(?:hunt'?s\s+)?candidates?\b|"
+    r"\bthat\s+ran\s+them\b|\bscanning\s+sources?\b|"
+    r"\bwith\s+the\s+most\s+(?:new\s+sign-in\s+networks?|kinds\s+of\s+attacks?)\b")
+#: A hunt report that names its own subject ("a hunt report on lateral movement") is a new hunt.
+_HUNT_REPORT_SUBJECT_RE = re.compile(r"\bhunt\s+reports?\s+(?:on|about|for|into|of|from)\b")
+_HUNT_ID_RE = re.compile(r"hunt-[a-z0-9][a-z0-9-]{1,46}[a-z0-9]")
+_HUNT_WINDOW_RE = re.compile(r"now-\d{1,4}[mhdw]")
+#: The candidate fields a hunt follow-up can investigate, as ``investigate_entity`` kinds.
+_HUNT_ENTITY_FIELDS = {
+    "source.ip": "ip", "destination.ip": "ip", "client.ip": "ip", "server.ip": "ip", "host.ip": "ip",
+    "related.ip": "ip", "user.name": "user", "host.name": "host", "url.domain": "domain",
+    "destination.domain": "domain", "dns.question.name": "domain", "file.hash.sha256": "hash",
+}
+#: A rare process name the follow-up may put in a filter (anything else is not followed).
+_RARE_NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}")
+
+
+def _prior_hunt(view: PromptView) -> PriorCall | None:
+    """The newest hunt earlier in this conversation (its digest call), else None."""
+    return next((c for c in reversed(view.prior_calls) if c.tool in ("run_hunt", "hunt_analyze")), None)
+
+
+def _names_its_own_subject(q: str) -> bool:
+    """A report request that names an indicator or a case is about that, not the earlier hunt."""
+    before = q.split(":", 1)[0]
+    return bool(_IPV4_RE.search(q) or _HASH_RE.search(q) or _URL_RE.search(q) or _case_id(q)
+                or _DOMAIN_RE.search(before))
+
+
+def _hunt_follow_ask(q: str, low: str, view: PromptView, ask: Callable[..., Ask],
+                     template: str | None) -> Ask | None:
+    """A hunt promptbook's later step about the hunt earlier in the conversation, else None:
+    the hunt report (the hunt again, wrapped in the listed sections) or a question about what
+    it found (``hunt_follow``)."""
+    prior = _prior_hunt(view)
+    if prior is None:
+        return None
+    window = prior.arg("window") or ""
+    window = window if _HUNT_WINDOW_RE.fullmatch(window) else None
+    if prior.tool == "run_hunt":
+        hunt_id = (prior.arg("id") or "").strip().lower()
+        if not _HUNT_ID_RE.fullmatch(hunt_id):
+            return None
+        rerun: dict[str, Any] = {"hunt_id": hunt_id}
+        intent = "hunt_run"
+    else:
+        # The planner runs one analysis, the rare process names; another is not followed.
+        if prior.arg("primitive") != "rare" or prior.arg("field") != "process.name":
+            return None
+        rerun = {"field": "process.name"}
+        intent = "hunt_rare"
+    if template == "hunt" and not _HUNT_REPORT_SUBJECT_RE.search(low) and not _names_its_own_subject(q):
+        return ask(intent, hunt_window=window, **rerun)
+    if _HUNT_FOLLOW_RE.search(low):
+        return ask("hunt_follow", hunt_window=window, report=None, headings=(), save=False, **rerun)
+    return None
+
+
+def _hunt_run_calls(view: PromptView, ask: Ask) -> list[Call]:
+    if not ask.hunt_id:
+        return []
+    return [Call("run_hunt", {"id": ask.hunt_id, **_hunt_window_args("run_hunt", ask, view)})]
+
+
+def _hunt_rare_calls(view: PromptView, ask: Ask) -> list[Call]:
+    return [Call("hunt_analyze", {"primitive": "rare", "field": ask.field or "process.name",
+                                  "max_hosts": _rare_hosts(ask), **_hunt_window_args("hunt_analyze", ask, view)})]
+
+
+@dataclass(frozen=True)
+class _HuntTarget:
+    """The candidate a hunt follow-up investigates: from which query, of which kind, and how
+    many candidates the query found (the target is its top one)."""
+    query: str
+    finding: bool
+    kind: str
+    value: str
+    field: str
+    rows: int
+    candidates: int
+
+
+def _hunt_target(o: Mapping[str, Any]) -> _HuntTarget | None:
+    """The top candidate a ``run_hunt`` outcome holds, for a follow-up: a finding query's
+    first, else a context query's. Candidates are grouped by their first entity field and
+    ranked by how many rows each value has (the account with the most new sign-in networks),
+    then by its events. Log values, read from the observation as data; None when no query
+    found a candidate the entity investigation can take."""
+    queries = [q for q in o.get("queries") or [] if isinstance(q, Mapping)]
+    ordered = ([q for q in queries if q.get("role") == "finding"]
+               + [q for q in queries if q.get("role") != "finding"])
+    for query in ordered:
+        rows = [r for r in query.get("top") or [] if isinstance(r, Mapping)]
+        if not rows or not (_num(query.get("candidates_total")) or 0):
+            continue
+        field_name = next((k for k in rows[0] if isinstance(k, str) and k in _HUNT_ENTITY_FIELDS), None)
+        if field_name is None:
+            continue
+        kind = _HUNT_ENTITY_FIELDS[field_name]
+        groups: dict[str, list[float]] = {}
+        for row in rows:
+            value = row.get(field_name)
+            if isinstance(value, str) and value.strip():
+                groups.setdefault(value.strip(), []).append(_num(row.get("count")) or 0)
+        ranked = sorted(groups.items(), key=lambda kv: (-len(kv[1]), -sum(kv[1]), kv[0]))
+        for value, counts in ranked:
+            found = _valid_entity(kind, value)
+            if found is not None:
+                return _HuntTarget(query=str(query.get("id") or ""), finding=query.get("role") == "finding",
+                                   kind=found[0], value=value, field=field_name, rows=len(counts),
+                                   candidates=int(_num(query.get("candidates_total")) or len(rows)))
+    return None
+
+
+def _rare_names(o: Mapping[str, Any]) -> list[str]:
+    """The rare process names a ``hunt_analyze`` outcome found that a filter can carry."""
+    names: list[str] = []
+    for row in o.get("candidates") or []:
+        value = row.get("process.name") if isinstance(row, Mapping) else None
+        if isinstance(value, str) and _RARE_NAME_RE.fullmatch(value) and value not in names:
+            names.append(value)
+    return names[:5]
+
+
+def _rare_hosts_call(view: PromptView, ask: Ask) -> Call | None:
+    """The hosts that ran the rare process names: a count by host on the source the
+    analysis read, filtered to those names (the filter grammar reads one named source)."""
+    rare = view.ok("hunt_analyze")
+    if rare is None:
+        return None
+    names = _rare_names(rare.obs)
+    rows = [r for r in rare.obs.get("candidates") or [] if isinstance(r, Mapping)]
+    source = next((r.get("source") for r in rows if isinstance(r.get("source"), str)), None)
+    row = _named_source(view, source) if isinstance(source, str) else None
+    if not names or row is None or not isinstance(row.get("source_id"), str):
+        return None
+    where = "process.name:(" + " OR ".join(f'"{n}"' for n in names) + ")"
+    return Call("log_stats", {"where": where, "source_id": row["source_id"], "group_by": ["host"], "top_n": 5,
+                              **_hunt_window_args("log_stats", ask, view)})
+
+
+def _rare_host_values(view: PromptView) -> list[str]:
+    stats = view.ok("log_stats")
+    top = _dig(stats.obs, "top", "host") if stats is not None else None
+    hosts = [str(t.get("value")) for t in top or [] if isinstance(t, Mapping) and isinstance(t.get("value"), str)]
+    return [h for h in hosts if _valid_entity("host", h) is not None]
+
+
+def _plan_hunt_follow(view: PromptView, ask: Ask, done: int) -> list[Call]:
+    """A promptbook's question about what the earlier hunt found: that hunt again (the
+    planner reads earlier answers only through their digest), then its top candidate in the
+    logs; for the rare process names, the hosts that ran them first, then the first host."""
+    rare = ask.hunt_id is None
+    if done == 0:
+        calls = _hunt_rare_calls(view, ask) if rare else _hunt_run_calls(view, ask)
+        if rare and view.can("source_health"):
+            calls.append(Call("source_health", {}))
+        return calls
+    if rare:
+        if done == 1:
+            call = _rare_hosts_call(view, ask)
+            return [call] if call is not None else []
+        if done == 2:
+            hosts = _rare_host_values(view)
+            return [Call("investigate_entity", {"value": hosts[0], "kind": "host",
+                                                **_hunt_window_args("search_logs", ask, view)})] if hosts else []
+        return []
+    if done == 1:
+        hunt = view.ok("run_hunt")
+        target = _hunt_target(hunt.obs) if hunt is not None else None
+        if target is None:
+            return []
+        return [Call("investigate_entity", {"value": target.value, "kind": target.kind,
+                                            **_hunt_window_args("search_logs", ask, view)})]
     return []
 
 
@@ -6472,12 +7210,16 @@ def _posture_calls(v: PromptView, a: Ask) -> list[Call]:
 def _suspicious_calls(v: PromptView, a: Ask) -> list[Call]:
     """The detection rules that fired in the window (the last 24 hours unless one is
     named or selected), counted per rule over time (Round 14)."""
-    return [Call("log_stats", {"group_by": ["rule"], "top_n": 10, **_log_window(a, v, default=24)})]
+    return [Call("log_stats", {"group_by": ["rule"], "top_n": 10, **_log_window(a, v, default=24), **_kind_arg(a)})]
 
 
 def _top_calls(v: PromptView, a: Ask) -> list[Call]:
     inp: dict[str, Any] = {"group_by": [a.field or "host"], "top_n": _top_n(a.lowered),
                            **_log_window(a, v, default=168)}
+    if a.field != "record_kind":
+        # Review of the Round 20 integration (BS-1, CX-2): "how many alerts", "alerts by severity"
+        # count alerts only, as the IP form does (R20-D4); a split by kind filters none.
+        inp.update(_kind_arg(a))
     compare = _compare_spec(a)
     if compare is not None:
         inp["compare"] = compare
@@ -6527,9 +7269,10 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     "top": _top_calls,
     # An explicit log search: the tool's own window (the chip, else 24 h) unless the
     # question names one.
-    "logs": lambda v, a: [Call("search_logs", {**dict(a.log_filter), **_log_window(a, v)})],
+    "logs": lambda v, a: [Call("search_logs", {**dict(a.log_filter), **_log_window(a, v), **_kind_arg(a)})],
     "log_count": lambda v, a: [Call("log_stats", {**dict(a.log_filter), "group_by": [a.field or "host"],
-                                                  "top_n": _top_n(a.lowered), **_log_window(a, v)})],
+                                                  "top_n": _top_n(a.lowered), **_log_window(a, v),
+                                                  **_kind_arg(a)})],
     "summary": lambda v, a: [
         Call("case_stats", {"group_by": ["severity"], **_windowed(a, v)}),
         Call("case_stats", {"bucket": _natural_bucket(a.win), **_windowed(a, v)}),
@@ -6545,6 +7288,14 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     ],
     "hunt": lambda v, a: _indicator_calls(a.indicator[0], a.indicator[1], a, v, default=168)
     if a.indicator else [],
+    # Round 18 (LOGQ SPEC §9): an entity's own log events in one lookup (its 7-day
+    # default, widened once to 30 days by the tool), and a counterpart follow-up.
+    "entity_logs": lambda v, a: [Call("investigate_entity", {
+        "value": a.entity[1], "kind": a.entity[0], **_win_args("search_logs", a, v), **_kind_arg(a)})]
+    if a.entity else [],
+    "entity_touch": lambda v, a: [Call("log_stats", {
+        "entity": a.entity[1], "entity_kind": a.entity[0], "group_by": list(a.groups or ("host", "user")),
+        "top_n": 10, **_win_args("log_stats", a, v)})] if a.entity else [],
     "sources": lambda v, a: [Call("source_health", {})],
     "campaigns": lambda v, a: [Call("list_campaigns", {"status": "open"} if "open" in a.lowered else {})],
     "audit": lambda v, a: [Call("audit_search", {**_windowed(a, v), **(
@@ -6590,6 +7341,11 @@ _SIMPLE_PLANS: dict[str, Callable[[PromptView, Ask], list[Call]]] = {
     "triage": lambda v, a: [Call("search_cases", {"status_group": "active", "sort_field": "risk_score", "limit": 10})]
     + ([Call("shift_report", {"attention_limit": 10})] if v.can("shift_report") else []),
     "source": lambda v, a: [Call("source_health", {})],
+    # Round 20 (HUNT SPEC 4.10.4).
+    "hunt_run": _hunt_run_calls,
+    "hunt_rare": _hunt_rare_calls,
+    "hunt_library": lambda v, a: [Call("hunt_library", {})],
+    "daily_review": lambda v, a: [Call("hunt_reports", {"kind": "latest"})],
 }
 
 _PLANS: dict[str, Callable[[PromptView, Ask, int], list[Call]]] = {
@@ -6624,6 +7380,7 @@ _PLANS: dict[str, Callable[[PromptView, Ask, int], list[Call]]] = {
         "compare_cases": _plan_compare_cases,
         "case_related": _plan_case_related,
         "mitre": _plan_mitre,
+        "hunt_follow": _plan_hunt_follow,
         **{name: _plan_simple(build) for name, build in _SIMPLE_PLANS.items()},
     }.items()
 }
@@ -6633,7 +7390,7 @@ _INTENT_TOOLS: dict[str, tuple[str, ...]] = {
     "posture": ("soc_metrics",), "shift": ("shift_report",), "noise": ("soc_metrics",),
     "metric": ("soc_metrics",), "cost": ("cost_usage",), "brute": ("log_stats", "search_cases"),
     "top": ("log_stats",), "suspicious": ("log_stats",), "tp": ("search_cases",),
-    "hunt": ("lookup_indicator", "search_logs", "search_cases"),
+    "hunt": ("lookup_indicator", "search_logs", "log_stats", "search_cases"),
     "pivot": ("search_cases", "get_case", "lookup_indicator", "search_logs"),
     "case": ("get_case", "explain_decision"), "mitre": ("mitre_lookup",), "sources": ("source_health",),
     "campaigns": ("list_campaigns",), "audit": ("audit_search",), "automation": ("automation_status",),
@@ -6659,6 +7416,13 @@ _INTENT_TOOLS: dict[str, tuple[str, ...]] = {
     "regroup_cases": ("case_stats",), "compare_cases": ("case_stats",),
     "verdict_cases": ("search_cases",), "top_group_cases": ("case_stats", "search_cases"),
     "source_events": ("source_health", "search_logs"), "source_cases": ("case_stats", "source_health"),
+    # Round 18 (LOGQ SPEC §9).
+    "entity_logs": ("investigate_entity",), "entity_touch": ("log_stats",),
+    # Round 20 (HUNT SPEC 4.10.4).
+    "hunt_run": ("run_hunt",), "hunt_rare": ("hunt_analyze",), "hunt_library": ("hunt_library",),
+    "daily_review": ("hunt_reports",),
+    # Review of the integration (F2): a promptbook's question about what the hunt found.
+    "hunt_follow": ("investigate_entity",),
 }
 _DATA_INTENTS = frozenset(_INTENT_TOOLS) - {"rerun"}
 #: Intents whose lookups take a window: only they date a period named without its
@@ -6672,6 +7436,9 @@ _TOOL_NAMES = {
     "lookup_indicator": "indicator reputation", "mitre_lookup": "the ATT&CK corpus", "source_health":
     "source health", "list_campaigns": "campaigns", "audit_search": "the audit trail", "automation_status":
     "automation status", "search_knowledge": "the knowledge base",
+    "investigate_entity": "the entity log investigation", "log_fields": "the log field list",
+    "run_hunt": "the hunt run", "hunt_analyze": "the hunt analysis", "hunt_library": "the hunt library",
+    "hunt_reports": "the daily event review",
 }
 
 
@@ -6788,6 +7555,10 @@ def _cases_filters(ask: Ask, view: PromptView) -> dict[str, Any]:
         inp["assignee"] = "unassigned"
     if ask.mine:
         inp["assignee"] = _ASSIGNEE_ME
+    origin = _case_origin_filter(low)
+    if origin:
+        # Review of the Round 20 integration (DEMO-2): "cases opened from event logs".
+        inp["origin"] = origin
     if re.search(r"\b(oldest|longest|waiting|delay\w*|unacknowledged|not (?:yet )?acknowledged|backlog|aging)\b",
                  low) or (ask.win is not None and ask.win.older):
         # The cases behind an acknowledgement delay, or older than a given age: the
@@ -6879,6 +7650,15 @@ def _verdict_word(value: Any) -> str:
     return _VERDICT_WORDS.get(text.upper(), text.replace("_", " ").lower())
 
 
+def _counted_nouns(o: Mapping[str, Any]) -> tuple[str, str]:
+    """Round 20 (CHATUI review X6, R20-D4): the singular and plural noun of what a log count
+    holds, as the tool's own blocks name it ("Matching records"): ``alert`` or ``event`` when
+    every counted record is of that kind, else ``record`` (kinds that mix, a feed that declares
+    no role, or kinds not counted: an alert is never counted as an event)."""
+    many = observation_noun(o)
+    return many[:-1], many
+
+
 def _ranked(top: Sequence[Mapping[str, Any]], unit: str = "event") -> str:
     """``top`` (ranked ``{value, count}``) as a sentence fragment that is honest about
     ties: "`a` leads with 6 events, then `b` (5)" or "spread evenly, 1 event each"."""
@@ -6904,6 +7684,10 @@ def _filter_words(filters: Iterable[tuple[str, Any]]) -> str:
     its noun ("IP `203.0.113.7`", "host `web-01`"), never the raw filter key."""
     parts: list[str] = []
     for key, value in filters:
+        if key == "record_kind":
+            # Review of the Round 20 integration (BS-1): the count's own noun names the kind
+            # ("101 alerts", never "matching record kind `alert`").
+            continue
         if key == "contains":
             parts.append(_code(value))
         elif key == "severity_gte":
@@ -6930,7 +7714,10 @@ def _no_log_events(o: Mapping[str, Any], what: str) -> str:
     24h (5 of 5 sources answered)." (``what`` empty: no filter, "No log events in …")."""
     coverage = _coverage_phrase(o)
     matched = f" match {what}" if what else ""
-    return _with_coverage(f"No log events{matched} {_in(_window(o))}", coverage) + "."
+    # Review of the Round 20 integration (BS-1): a kind filter says what is absent ("No alerts").
+    kind = _KIND_NOUNS.get(str(o.get("record_kind") or ""))
+    absent = f"No {_plural_noun(kind)}" if kind else "No log events"
+    return _with_coverage(f"{absent}{matched} {_in(_window(o))}", coverage) + "."
 
 
 def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
@@ -6953,7 +7740,8 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         if not total:
             return _no_log_events(o, what)
         scope = f"matching {what}" if what else ""
-    lead = _with_coverage(f"**{_plural(total, 'event')}** {scope + ' ' if scope else ''}{_in(window)}", coverage)
+    one, many = _counted_nouns(o)
+    lead = _with_coverage(f"**{_plural(total, one, many)}** {scope + ' ' if scope else ''}{_in(window)}", coverage)
     levels = _say_severity_levels(o) if fld == "severity" and total else None
     if levels:
         # Round 14 (SPEC §4.7): a severity breakdown reads as named levels with the
@@ -6961,10 +7749,16 @@ def _say_log_stats(r: Result, *, subject: str | None = None) -> str:
         return f"{lead}; {levels}"
     if not total or not top:
         return lead + "."
-    lead += f"; by {label}, {_ranked(top)}."
+    if fld == "record_kind":
+        # Review of the Round 20 integration (BS-1): the kinds in words ("3,030 events and 101
+        # alerts"), never their engine keys; an undeclared feed is never called alerts or events.
+        sentence = o.get("record_kinds_sentence")
+        if isinstance(sentence, str) and sentence:
+            return f"{lead}; by kind, {_plain(sentence)}."
+    lead += f"; by {label}, {_ranked(top, one)}."
     other = _num(_dig(o, "other", fld))
     if other:
-        lead += f" {_plural(other, 'more event')} fall outside the top {len(top)}."
+        lead += f" {_plural(other, f'more {one}')} fall outside the top {len(top)}."
     basis = _basis_phrase(o)
     return f"{lead} {basis}".strip()
 
@@ -6981,6 +7775,7 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
     levels = [lv for lv in (sev or {}).get("levels") or [] if isinstance(lv, Mapping)]
     if not levels:
         return None
+    one, many = _counted_nouns(o)
     named = [lv for lv in levels if (_num(lv.get("count")) or 0) > 0]
     busiest = sorted(named, key=lambda lv: -(_num(lv.get("count")) or 0))[:2]
     parts: list[str] = []
@@ -6989,7 +7784,7 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
         rules = [r for r in lv.get("top_rules") or [] if isinstance(r, Mapping)][:2]
         said = [_code(r.get("rule")) for r in rules]
         if index == 0:
-            text = f"**{name}** leads with {_plural(lv.get('count'), 'event')}"
+            text = f"**{name}** leads with {_plural(lv.get('count'), one, many)}"
             if said:
                 text += f", mostly {_join(said)}"
         else:
@@ -7000,11 +7795,11 @@ def _say_severity_levels(o: Mapping[str, Any]) -> str | None:
     critical = next((lv for lv in levels if lv.get("level") == "critical"), None)
     tail = ""
     if critical is not None and not (_num(critical.get("count")) or 0):
-        tail = " No Critical events."
+        tail = f" No Critical {many}."
     sample = (sev or {}).get("sample")
     basis = f" The levels count {display_text(sample, 200)}." if isinstance(sample, str) and sample else ""
     if not parts:
-        return f"no event carries a severity.{tail}{basis}".strip()
+        return f"no {one} carries a severity.{tail}{basis}".strip()
     return f"by severity, {'; '.join(parts)}.{tail}{basis}"
 
 
@@ -7020,8 +7815,14 @@ def _say_search_logs(r: Result, *, subject: str | None = None) -> str:
     if not total:
         return _no_log_events(o, what)
     matched = f" match {what}" if what else ""
-    text = _with_coverage(f"**{_plural(total, 'log event')}**{matched} {_in(_window(o))}", coverage) + "."
+    noun = _log_noun(o)
+    text = _with_coverage(f"**{_plural(total, noun, _plural_noun(noun))}**{matched} {_in(_window(o))}",
+                          coverage) + "."
+    text += _kinds_said(o)
     tops = o.get("top_values") if isinstance(o.get("top_values"), Mapping) else {}
+    if not tops and isinstance(o.get("top"), Mapping):
+        # A log_stats count (an alert count, LOGS1-R9 (2)) names the same fields under ``top``.
+        tops = o["top"]
     parts = []
     for fld in ("host", "user", "rule"):
         values = [t for t in tops.get(fld) or [] if isinstance(t, Mapping)][:3]
@@ -7270,7 +8071,17 @@ def _entity_about(filters: Mapping[str, Any]) -> str:
         about += f" from rule {_code(rule)}"
     if filters.get("assignee") == _ASSIGNEE_ME:
         about += " assigned to you"
+    # Review of the Round 20 integration (DEMO-2): a count filtered by origin says so.
+    about += _ORIGIN_ABOUT.get(str(filters.get("origin") or ""), "")
     return about
+
+
+#: A case lookup filtered by origin, in words (Round 19 EVR origin role, R20-D4).
+_ORIGIN_ABOUT = {"alert": " opened from alerts", "event": " opened from event logs",
+                 "mixed": " opened from alerts and event logs", "unknown": " whose origin is not known"}
+#: An origin group value in prose (``case_stats`` reports the engine value).
+_ORIGIN_GROUP_WORDS = {"alert": "alerts", "event": "event logs", "mixed": "alerts and event logs",
+                       "unknown": "not known"}
 
 
 #: The assignee filter value that names the signed-in analyst (``search_cases`` and
@@ -7601,12 +8412,12 @@ def _say_noise(r: Result) -> list[str]:
     # stages instead of a "not measured noise reduction" headline.
     head = f"**{_pct(overall)} noise reduction**" if _num(overall) is not None else "**Noise reduction**"
     if "ingested" in stages:
-        flow = (f"{_plural(stages.get('ingested'), 'alert')} ingested became "
+        flow = (f"{_plural(stages.get('ingested'), 'record')} ingested became "
                 f"{_plural(stages.get('clustered'), 'cluster')} and {_plural(stages.get('cases'), 'case')},")
     else:
-        # The alert stages were not measured (counters warming up, or a window the
-        # counters do not reach back to): never narrated as 0 alerts (G3).
-        flow = f"alerts were not measured; {_plural(stages.get('cases'), 'case')} opened,"
+        # The record stages were not measured (counters warming up, or a window the
+        # counters do not reach back to): never narrated as 0 records (G3).
+        flow = f"records were not measured; {_plural(stages.get('cases'), 'case')} opened,"
     out = [f"{head} {_in(_window(o))}: {flow} and **{_count(stages.get('needs_human'))} needed a human**."]
     # One stage figure (T15): the Reduction figures block shows the escalated and
     # human-closed counts beside it.
@@ -7618,11 +8429,11 @@ def _say_noise(r: Result) -> list[str]:
         out.append(f"Before any human looked, volume was already down {_pct(before)}.")
     withheld = _num(overall) is None and bool(o.get("overall_reduction_withheld"))
     if o.get("alert_stages_not_measured"):
-        out.append("The alert counters do not reach back to this window, so its alerts were not counted and "
+        out.append("The record counters do not reach back to this window, so its records were not counted and "
                    "no overall reduction is given.")
     elif _dig(o, "counters", "incomplete"):
-        out.append("The ingest counters do not span the whole window yet, so the alert count is a lower bound"
-                   + (" and no overall reduction is given (alerts and cases cover different spans)." if withheld
+        out.append("The ingest counters do not span the whole window yet, so the record count is a lower bound"
+                   + (" and no overall reduction is given (records and cases cover different spans)." if withheld
                       else "."))
     elif withheld:
         out.append("No overall reduction is given: the case counts for this window are partial.")
@@ -8477,6 +9288,9 @@ class Final:
     report_request: dict[str, str] | None = None
     #: Round 13 (SPEC-chat T6): the conversation's title, on its first answer only.
     title: str = ""
+    #: Round 20 (HUNT-07): the header's ``hunt`` field of a hypothesis hunt's answer
+    #: (``{state, hypothesis, mitre, findings, data_gaps}``).
+    hunt: dict[str, Any] | None = None
 
 
 def _keep(*blocks: dict[str, Any] | None) -> list[dict[str, Any]]:
@@ -8882,6 +9696,11 @@ def _template_subject(view: PromptView, ask: Ask) -> str:
     if ask.report == "investigation":
         return display_text(case_id, 60)
     if ask.report == "hunt":
+        if ask.intent == "hunt_run" and ask.hunt_id:
+            # A library hunt's report names the hunt by its library id (review of the integration, F2).
+            return display_text(ask.hunt_id, 60)
+        if ask.intent == "hunt_rare":
+            return "rare process names"
         if ask.keyword and ask.topic:
             return display_text(ask.topic, 60)
         return display_text(case_id, 60)
@@ -8930,6 +9749,8 @@ _SECTION_VIEWS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
     (("timeline", "history"), ("timeline",)),
     (("related case", "open work", "cases"), ("case_list",)),
     (("att&ck", "mitre", "technique"), ("mitre",)),
+    # Review of the integration (F2): a hunt report's "Queries run" holds the query blocks.
+    (("quer",), ("query",)),
 )
 _CATCH_ALL_WORDS = ("sighting", "finding", "evidence", "detail")
 
@@ -8954,11 +9775,14 @@ def _report_steps(view: PromptView, ask: Ask) -> list[str]:
         reading = _hunt_reading(view, _pivot_source(view, ask))
         logs = view.ok("search_logs")
         active = bool(logs and _num(logs.obs.get("total")))
-        steps = [reading.advice or ("Review the matching events and the hosts they touch." if active
+        steps = [reading.advice or (f"Review the matching {_matching_noun(logs.obs)} and the hosts they touch."
+                                    if logs is not None and active
                                     else "Keep watching for the indicator; it is quiet in the logs.")]
         if reading.contain:
             steps.append("Block or monitor the indicator under your containment policy.")
         return steps + ["Re-run this hunt at the next shift."]
+    if ask.intent in ("hunt_run", "hunt_rare"):
+        return _hunt_report_steps(view, ask)
     return _figure_steps(view, ask)
 
 
@@ -9043,13 +9867,15 @@ _OPEN_STATUS_WORDS = frozenset({"new", "open", "investigating", "escalated", "on
 
 def _log_figure(o: Mapping[str, Any], verb: str = "") -> str:
     """A log lookup's match count as a Summary clause, honest about its bound:
-    "at least 4 log events matched it in the last 7d", "no log event matched it…"."""
+    "at least 4 log events matched it in the last 7d", "no log event matched it…"; counted in
+    the noun of what matched ("log records" when the kinds mix, Round 20 CHATUI review X6)."""
     total = _num(o.get("total")) or 0
     verb = f" {verb}" if verb else ""
     if not total:
         return f"no log event{verb} {_in(_window(o))}"
     bound = "at least " if _log_total_is_lower_bound(o) else ""
-    return f"{bound}{_plural(total, 'log event')}{verb} {_in(_window(o))}"
+    noun = _log_noun(o)
+    return f"{bound}{_plural(total, noun, _plural_noun(noun))}{verb} {_in(_window(o))}"
 
 
 def _case_figure(o: Mapping[str, Any]) -> str:
@@ -9106,6 +9932,9 @@ def _report_summary(final: Final, view: PromptView, ask: Ask) -> str:
             parts.append(f"{figures[:1].upper()}{figures[1:]}" + (f", {meaning}" if meaning else "") + ".")
         if logs:
             parts.append(_partial_sources(logs.obs))
+    elif ask.intent in ("hunt_run", "hunt_rare"):
+        # Review of the integration (F2): a hunt report states the hunt's outcome and counts.
+        parts.extend(_hunt_report_summary(view, ask))
     elif ask.intent in ("top", "regroup", "brute", "log_count", "logs"):
         result = view.ok("search_logs" if ask.intent == "logs" else "log_stats")
         if result:
@@ -9164,11 +9993,14 @@ def _report_lead(final: Final, view: PromptView) -> list[str]:
 
 
 def _as_report(final: Final, view: PromptView, ask: Ask, *, title: str, subtitle: str | None,
-               summary: str, steps: Sequence[str] = ()) -> Final:
+               summary: str, steps: Sequence[str] = (),
+               texts: Sequence[tuple[tuple[str, ...], str]] = ()) -> Final:
     """Wrap a final's blocks into a report envelope with the requested sections (the
     analyst's headings when the question lists them, else the template's). A blank
     ``subtitle`` is left out: the envelope validator rejects an empty one, and that
-    would lose the whole envelope."""
+    would lose the whole envelope. ``texts`` are engine-worded paragraphs for headings that
+    hold no lookup block (a hunt report's Outcome, Scope and Data gaps), each placed under
+    the first heading whose words it names."""
     template = ask.report if ask.report in _REPORT_TEMPLATES else "custom"
     headings = list(ask.headings) or list(_TEMPLATE_HEADINGS.get(template, _TEMPLATE_HEADINGS["custom"]))
     leaves = [b for b in final.blocks if "ref" in b]
@@ -9194,6 +10026,7 @@ def _as_report(final: Final, view: PromptView, ask: Ask, *, title: str, subtitle
     home = next((h for h in headings if any(w in h.lower() for w in ("summary", "hypothesis"))),
                 headings[0] if headings else None)
     sections: list[dict[str, Any]] = []
+    placed_texts: set[str] = set()
     for heading in headings:
         low = heading.lower()
         items = claimed[heading]
@@ -9202,6 +10035,10 @@ def _as_report(final: Final, view: PromptView, ask: Ask, *, title: str, subtitle
         if any(w in low for w in ("next", "step", "recommend")):
             items.append({"type": "markdown", "text": "\n".join(
                 f"{i}. {step}" for i, step in enumerate(steps or ["Re-run this report at the next handoff."], 1))})
+        for words, text in texts:
+            if text and any(w in low for w in words) and text not in placed_texts:
+                items.append({"type": "markdown", "text": _plain(text, 1100)})
+                placed_texts.add(text)
         if items:
             sections.append({"heading": heading, "items": items})
     rest = [leaf for index, leaf in enumerate(leaves) if index not in placed]
@@ -9315,7 +10152,12 @@ def _final_top(view: PromptView, ask: Ask, intent: str = "top") -> Final | None:
         body.insert(0, f"Re-ran the earlier lookup grouped by {label} (same filters).")
     # One block per figure set: the chart's view switcher already offers the table. A
     # severity breakdown is a table of named levels first (Round 14 SPEC §4.7.3).
-    title = (f"Events by severity ({window.split(' (')[0]})" if fld == "severity"
+    # Round 20 (CHATUI review X6): a severity table names what it counts ("Records by severity"
+    # when the counted kinds mix or are not known), as the tool's own title does.
+    counted = _counted_nouns(stats.obs)[1].capitalize()
+    title = (f"{counted} by severity ({window.split(' (')[0]})" if fld == "severity"
+             # Review of the Round 20 integration (BS-1): the tool's own "Records by kind".
+             else f"Records by kind ({window.split(' (')[0]})" if fld == "record_kind"
              else f"Top {_plural_noun(label)} ({window.split(' (')[0]})")
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="table" if fld == "severity" else "hbar", title=title),
@@ -9331,7 +10173,7 @@ _SUSPICIOUS_NOTE = ("Each row counts a detection rule's hits, not confirmed thre
 def _final_suspicious(view: PromptView, ask: Ask) -> Final | None:
     """"Any suspicious activity in the last 3 days?" (Round 14): the detection rules
     that fired, as a table whose rows open each rule's sheet over the answer's window,
-    and the events over time. The same shape a live model gives this question; the
+    and the records over time. The same shape a live model gives this question; the
     builders are the rule answer's (``_final_top``)."""
     stats = view.ok("log_stats")
     if stats is None:
@@ -9343,7 +10185,7 @@ def _final_suspicious(view: PromptView, ask: Ask) -> Final | None:
     window = _window(stats.obs).split(" (")[0]
     return Final(body=[_say_log_stats(stats), _SUSPICIOUS_NOTE], blocks=_keep(
         _block(stats, "categories", view="table", title=f"Top detection rules ({window})"),
-        _block(stats, "series", title="Events over time"),
+        _block(stats, "series", title=f"{_counted_nouns(stats.obs)[1].capitalize()} over time"),
     ), follow_ups=_follow_ups(view, "suspicious", charts=True, field="rule"))
 
 
@@ -9368,7 +10210,8 @@ def _final_logs(view: PromptView, ask: Ask) -> Final | None:
     total = _num(logs.obs.get("total")) or 0
     body = [_say_search_logs(logs, subject=_log_subject(ask) or None)]
     named = next((key for key, _value in ask.log_filter if key in ("user", "host")), None)
-    title = "Matching log events" if ask.log_filter else "Log events"
+    # Round 20 (CHATUI review X6): titled in the noun of what the table holds.
+    title = _log_title(logs.obs, matching=bool(ask.log_filter))
     return Final(body=body, blocks=_keep(
         _block(logs, "table", view="table", title=title) if total else None,
     ), follow_ups=_log_follow_ups(view, ask, total, named))
@@ -9385,7 +10228,9 @@ def _final_log_count(view: PromptView, ask: Ask) -> Final | None:
     body = [_say_log_stats(stats, subject=f"matching {subject}" if subject else "") if total
             else _no_log_events(stats.obs, subject)]
     label = _FIELD_LABEL.get(fld, fld)
-    title = f"{'Matching events' if ask.log_filter else 'Events'} by {label} ({_window(stats.obs)})"
+    # Round 20 (CHATUI review X6): "Matching records by host" when the counted kinds mix.
+    _one, many = _counted_nouns(stats.obs)
+    title = f"{f'Matching {many}' if ask.log_filter else many.capitalize()} by {label} ({_window(stats.obs)})"
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title=title) if total else None,
     ), follow_ups=_log_follow_ups(view, ask, total, fld))
@@ -9416,7 +10261,7 @@ def _final_brute(view: PromptView, ask: Ask) -> Final | None:
     if stats:
         top = [t for t in _dig(stats.obs, "top", by) or [] if isinstance(t, Mapping)]
         # A text filter, not a parsed outcome field: say what was matched, not "failed sign-ins".
-        log_part.append("Log events matching the text filter `fail`: " + _say_log_stats(stats, subject=""))
+        log_part.append("Log records matching the text filter `fail`: " + _say_log_stats(stats, subject=""))
         peak = _num(top[0].get("count")) if top else None
         where = "below" if logs_first else "above"
         if peak is not None and peak <= 3:
@@ -9427,7 +10272,8 @@ def _final_brute(view: PromptView, ask: Ask) -> Final | None:
                             "related cases.")
     body = log_part + case_part if logs_first else case_part + log_part
     return Final(body=body, blocks=_keep(
-        _block(stats, "categories", view="hbar", title=f"Events matching 'fail' by {label}"),
+        _block(stats, "categories", view="hbar",
+               title=f"{_counted_nouns(stats.obs)[1].capitalize()} matching 'fail' by {label}" if stats else None),
         _block(cases, "case_list", view="case_list", title="Brute-force cases"),
     ), follow_ups=_follow_ups(view, "brute", charts=True, field=by))
 
@@ -9508,6 +10354,8 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
     """``(body, blocks, narrated failure ordinals)`` of an indicator hunt."""
     lookup = view.ok("lookup_indicator")
     logs = view.ok("search_logs")
+    # Round 20 (ruling LOGS1-R9 (2)): an alert count reads log_stats with record_kind alert.
+    counted = None if logs else view.ok("log_stats", where=lambda r: r.input.get("record_kind") == "alert")
     related = view.ok("search_cases", where=lambda r: bool(_dig(r.obs, "filters", "entity")))
     body: list[str] = []
     narrated: set[int] = set()
@@ -9527,6 +10375,8 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
             body.append(text)
     if logs:
         body.append(_say_search_logs(logs, subject=_code(value) if value else None))
+    elif counted:
+        body.append(_say_search_logs(counted, subject=_code(value) if value else None))
     if related:
         count = _num(related.obs.get("count")) or 0
         bound, scanned = _case_lower_bound(related.obs), related.obs.get("scanned")
@@ -9546,7 +10396,10 @@ def _indicator_body(view: PromptView, value: str | None) -> tuple[list[str], lis
     blocks = _keep(
         card,
         None if card else _block(lookup, "kpis", view="kpi_group", title="Reputation figures"),
-        _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        _block(logs, "table", view="table", title=_log_title(logs.obs)) if logs and _num(logs.obs.get("total")) else None,
+        # The alert count's rules (its last categories block, "Top rules").
+        _block(counted, "categories", nth=sum(1 for e in counted.artifacts if e.kind == "categories"),
+               view="hbar") if counted and _num(counted.obs.get("total")) else None,
         _block(related, "case_list", view="case_list", title="Related cases")
         if related and _num(related.obs.get("count")) else None,
     )
@@ -9626,12 +10479,14 @@ def _hunt_reading(view: PromptView, source_case: Mapping[str, Any] | None = None
     reputation = view.ok("lookup_indicator")
     if sightings:
         alongside = ", alongside the related cases" if cases else ""
+        # Round 20 (review of the integration, F4): the advice names what matched, as its count does.
+        matched = _matching_noun(logs.obs)
         return _HuntReading(
-            text=("It is still active in the logs: review the matching events and check the hosts they touch"
+            text=(f"It is still active in the logs: review the matching {matched} and check the hosts they touch"
                   + (", and read them alongside the related cases" if cases else "") + "."),
             finding="It is still active in the logs" + (", and cases already carry it" if cases else "") + ".",
             meaning="so it is still active",
-            advice=f"Review the matching events and check the hosts they touch{alongside}.")
+            advice=f"Review the matching {matched} and check the hosts they touch{alongside}.")
     if not cases and source_case is None:
         if reputation is None:
             text = ("Nothing in the logs or the case store links it to activity here, and no reputation was "
@@ -10529,7 +11384,9 @@ def _final_legacy(view: PromptView, ask: Ask) -> Final:
     the turn's artifacts in their default views."""
     agg = view.legacy or {}
     rows = _num(agg.get("returned_rows")) or 0
-    body = [f"The log search returned **{_plural(rows, 'event')}**."]
+    # Round 20 (CHATUI review X6): the compatibility mode does not count by kind, so its rows are
+    # records, never called events.
+    body = [f"The log search returned **{_plural(rows, 'record')}**."]
     for key, name in (("top_source_ips", "source IPs"), ("top_hosts", "hosts"), ("top_users", "users"),
                       ("top_rules", "rules")):
         values = [v for v in agg.get(key) or [] if isinstance(v, Mapping)][:3]
@@ -10537,7 +11394,7 @@ def _final_legacy(view: PromptView, ask: Ask) -> Final:
             body.append(f"Top {name}: " + _join([f"{_code(v.get('value'))} ({_count(v.get('count'))})"
                                                  for v in values]) + ".")
     if view.legacy_note:
-        body.append("The requested time window was limited to the range you selected, so events outside it "
+        body.append("The requested time window was limited to the range you selected, so records outside it "
                     "are not counted.")
     return Final(body=body)
 
@@ -10890,6 +11747,9 @@ def _group_value(field: str, label: Any) -> str:
         if field in ("assignee", "closed_by") and text in ("Unassigned", "Not closed"):
             return text.lower()
         return _code(label)
+    if field == "origin_role":
+        text = display_text(label, _NARRATED_CHARS)
+        return _ORIGIN_GROUP_WORDS.get(text.lower(), text) or "(none)"
     return display_text(label, _NARRATED_CHARS) or "(none)"
 
 
@@ -11037,7 +11897,8 @@ def _say_group_counts(o: Mapping[str, Any]) -> str:
         return ""
     other = _num(_dig(o, "other", "metrics", "count"))
     name = {"closed_by": "who closed them", "decided_by": "who decided them", "status_group": "open or closed",
-            "mitre_technique": "ATT&CK technique", "mitre_tactic": "ATT&CK tactic"}.get(field, field.replace("_", " "))
+            "mitre_technique": "ATT&CK technique", "mitre_tactic": "ATT&CK tactic",
+            "origin_role": "where they were opened from"}.get(field, field.replace("_", " "))
     text = f"By {name}: {_join(parts)}"
     if len(rows) > 8:
         text += f" and {_plural(len(rows) - 8, 'more group')}"
@@ -12064,7 +12925,7 @@ def _final_perf_report(view: PromptView, ask: Ask) -> Final | None:
     stages = _stages(noise.obs) if noise else {}
     overall = _dig(noise.obs, "reduction_pct", "overall") if noise else None
     if _num(overall) is not None:
-        summary_bits.append(f"{_pct(overall)} noise reduction from {_count(stages.get('ingested'))} alerts")
+        summary_bits.append(f"{_pct(overall)} noise reduction from {_count(stages.get('ingested'))} records")
     comp = _comparison_of(vol.obs) if vol else None
     # Three rows, then the comparison's own note (a window materially shorter than the
     # period before it says the change compares a partial period). The opening sentence
@@ -12369,6 +13230,13 @@ def _final_deep(view: PromptView, ask: Ask) -> Final | None:
     if lookup is not None:
         body.append(_say_lookup(lookup))
     said_total = False
+    profile = view.ok("investigate_entity")
+    if profile is not None:
+        # Round 18: how many events hold the address, in which roles and what it
+        # touched; the rankings below then add their own breakdown only.
+        lines = _entity_profile_lines(profile.obs, kind, value)
+        body.extend(f"- {line}" for line in lines)
+        said_total = bool(lines)
     for r in log_results:
         group = (r.obs.get("group_by") or [""])[0]
         if group not in ("user", "host", "ip", "rule") or not _num(r.obs.get("total")):
@@ -12437,10 +13305,13 @@ def _final_deep(view: PromptView, ask: Ask) -> Final | None:
         body.append(_default_window_sentence(ask, "the last 30 days", what="the logs and cases cover"))
     blocks = _keep(
         _block(lookup, "entity", view="entity", title="Indicator reputation"),
+        _block(profile, "entity", view="entity") if profile is not None else None,
+        _block(profile, "categories", nth=1, view="hbar")
+        if profile is not None and profile.obs.get("matched_as") else None,
         *[_block(r, "categories", view="hbar") for r in log_results[:3]],
         _block_titled(next((r for r in log_results if (r.obs.get("group_by") or [""])[0] == "severity"), None),
                       "series", view="stacked_bar"),
-        _block(logs, "table", view="table", title="Matching log events") if logs and _num(logs.obs.get("total")) else None,
+        _block(logs, "table", view="table", title=_log_title(logs.obs)) if logs and _num(logs.obs.get("total")) else None,
         _block(cases, "case_list", view="case_list", title="Cases that carry it")
         if cases and _num(cases.obs.get("count")) else None,
         _block(stats, "categories", view="donut", title="Its cases by verdict") if stats and _num(stats.obs.get("total")) else None,
@@ -12835,21 +13706,31 @@ def _since_phrase(ask: Ask, start: str | None) -> str:
 
 
 def _final_new_since(view: PromptView, ask: Ask) -> Final | None:
-    cases = view.ok("search_cases")
+    cases = view.ok("search_cases", where=lambda r: r.input.get("status_group") != "active")
+    active = view.ok("search_cases", where=lambda r: r.input.get("status_group") == "active")
     stats = view.ok("case_stats", where=lambda r: not _is_clock(r))
     if cases is None and stats is None:
         return None
     start = _since_start(ask.slot("since"), _clock_today(view))
     when = _since_phrase(ask, start) if start else "in the last 7 days"
     count = cases.obs.get("count") if cases else _dig(stats.obs, "totals", "count")
+    # Open work is the Active scope: the open filter's exact count leaves open Event activity out
+    # (Round 19), and the open cases it leaves out are said apart, never counted as open work.
+    every_open = _num(cases.obs.get("open")) if cases else None
+    open_now = _num(active.obs.get("count")) if active else every_open
+    waiting = 0
+    if active is not None and every_open is not None and open_now is not None and every_open > open_now \
+            and active.obs.get("exact") is not False and cases.obs.get("exact") is not False:
+        waiting = int(every_open - open_now)
     body: list[str] = []
     if not _num(count):
         body.append(f"No case opened {when}.")
     else:
         lead = f"**{_plural(count, 'case')}** opened {when}"
-        open_now = _num(cases.obs.get("open")) if cases else None
         if open_now is not None:
             lead += f"; {_count(open_now)} of them {'is' if open_now == 1 else 'are'} still open"
+            if waiting:
+                lead += f", and {_count(waiting)} more {'waits' if waiting == 1 else 'wait'} in Event activity"
         body.append(lead + ".")
     if not start:
         body.append(f"The suggestion's time ({display_text(ask.slot('since'), 40)}) could not be dated, so this "
@@ -12863,10 +13744,16 @@ def _final_new_since(view: PromptView, ask: Ask) -> Final | None:
         if parts:
             body.append("By severity: " + _join(parts) + ".")
     rows = [c for c in (cases.obs.get("cases") if cases else None) or [] if isinstance(c, Mapping)]
-    still_open = [c for c in rows if str(c.get("status") or "") not in _TERMINAL_STATUSES]
+    if active is not None:
+        still_open = [c for c in active.obs.get("cases") or [] if isinstance(c, Mapping)]
+    else:
+        still_open = [c for c in rows if str(c.get("status") or "") not in _TERMINAL_STATUSES]
     if still_open:
         body.append("Needs attention first, highest risk among those still open:")
         body.extend(f"- {_case_line(c)}" for c in still_open[:3])
+    elif waiting:
+        body.append("None of them needs a person now: the open ones wait in Event activity until someone "
+                    "picks one up.")
     elif rows:
         # Cases that share the highest risk are all listed, never one of them alone (PB5).
         tied = _risk_ties(rows, rows[0])
@@ -13331,6 +14218,525 @@ def _final_technique_hunt(view: PromptView, ask: Ask) -> Final | None:
     ))
 
 
+#: The words for a hunt's outcome (``run_hunt``'s observation, HUNT SPEC 4.8).
+_HUNT_OUTCOME_WORDS = {"validated": "validated", "invalidated": "not validated", "inconclusive": "inconclusive",
+                       "failed_no_data": "not run for lack of data"}
+#: The candidates a rare-values answer lists in prose (the table holds every one kept).
+_HUNT_ROW_SAID = 5
+
+
+def _hunt_key_text(row: Mapping[str, Any]) -> str:
+    """A candidate's key values as inline code, joined with " / ". Its key fields are the
+    dotted field names (``source.ip``); its figures (``count``, ``hosts``) are not."""
+    values = [_code(v) for k, v in row.items() if isinstance(k, str) and "." in k and v not in (None, "")]
+    return " / ".join(values) or "`(blank)`"
+
+
+def _hunt_candidate_line(row: Mapping[str, Any], *, rare: bool = False) -> str:
+    """One candidate in prose: its key, its events and its distinct values or hosts."""
+    events = _plural(_num(row.get("count")) or 0, "event")
+    parts = [events]
+    if rare:
+        hosts = _num(row.get("hosts"))
+        if hosts is not None:
+            parts.insert(0, f"on {_plural(hosts, 'host')}")
+    elif _num(row.get("distinct")) is not None:
+        parts.append(f"{_plural(row.get('distinct'), 'distinct value')}")
+    prevalence = _num(row.get("prevalence"))
+    keys = [k for k in row if isinstance(k, str) and "." in k]
+    if prevalence is not None and keys:
+        # First seen: how many other values of the pair's first field used its second
+        # value in the history read ("used by no other `user.name` before").
+        others = "no other" if not prevalence else f"{_count(prevalence)} other"
+        parts.append(f"used by {others} {_code(keys[0])} before")
+    note = row.get("note")
+    if note == NOT_SEEN_IN_HISTORY_READ:
+        parts.append("not seen in the history read")
+    elif isinstance(note, str) and note:
+        parts.append(_plain(note, 120))
+    return f"{_hunt_key_text(row)} ({', '.join(parts)})"
+
+
+def _hunt_sources_said(o: Mapping[str, Any]) -> list[str]:
+    """Which sources the hunt read and which it could not hunt, with their reason (one
+    sentence per reason, the sources named), in the sources' own words."""
+    sources = [s for s in o.get("sources") or [] if isinstance(s, Mapping)]
+    if not sources:
+        return []
+    read = [s for s in sources if s.get("status") == "ok"]
+    out = [f"It read {_count(len(read))} of {_plural(len(sources), 'source')}."]
+    by_reason: dict[str, list[str]] = {}
+    for src in sources:
+        if src.get("status") == "ok":
+            continue
+        reason = _plain(src.get("reason"), 200) or "it could not be read"
+        by_reason.setdefault(reason, []).append(display_text(src.get("name"), 80))
+    for reason, names in list(by_reason.items())[:3]:
+        shown = names[:4]
+        extra = len(names) - len(shown)
+        listed = _join(shown + ([_plural(extra, "other source")] if extra else []))
+        out.append(f"Not hunted: {listed}. {reason.rstrip('.')}.")
+    return out
+
+
+def _hunt_query_blocks(result: Result, kind: str) -> list[dict[str, Any] | None]:
+    """The first query block of the read (its native query) and, for a library hunt, the
+    ES|QL text to run elsewhere: ``run_hunt`` offers it as its last query artifact. A
+    library hunt's query artifacts come findings first ("Query: <query id>"), so the first
+    is the native query its outcome rests on."""
+    queries = [n for n, e in enumerate(result.artifacts) if e.kind == "query"]
+    blocks: list[dict[str, Any] | None] = [_block(result, "query", nth=1)] if queries else []
+    if kind == "run_hunt" and len(queries) > 1:
+        blocks.append(_block(result, "query", nth=len(queries)))
+    return blocks
+
+
+def _final_hunt_run(view: PromptView, ask: Ask) -> Final | None:
+    """A library hunt (``run_hunt``): its outcome, hypothesis, each query's candidates, the
+    record kinds it read, its data gaps and the sources it could not hunt."""
+    result = view.ok("run_hunt")
+    if result is None:
+        failed = next((r for r in view.results() if r.tool == "run_hunt" and not r.ok), None)
+        if failed is None or "unknown hunt" not in display_text(failed.summary, 120).lower():
+            return None
+        # A hunt id the library does not hold: said plainly, with the way to list the hunts.
+        body = [f"The hunt library holds no hunt {_code(ask.hunt_id)}. Ask which hunts the library holds to "
+                "see their ids, what each looks for and whether your sources hold the data it needs."]
+        chips = ["Which hunts are in the hunt library?"] if view.can("hunt_library") else []
+        return Final(body=body, follow_ups=chips, narrated={r.ordinal for r in view.failed()})
+    o = result.obs
+    name = display_text(o.get("name"), 120) or display_text(ask.hunt_id, 60)
+    outcome = o.get("outcome") if isinstance(o.get("outcome"), str) else ""
+    word = _HUNT_OUTCOME_WORDS.get(outcome, "inconclusive")
+    window = _window(o)
+    # The outcome callout (HUNT-07) says what a validated hunt found; the prose keeps the
+    # library's sentence only where it adds to it (nothing matched, part did not answer).
+    said = "" if outcome == "validated" else " " + _plain(o.get("outcome_sentence"), 300)
+    body = [f"The hunt **{name}** ({_code(o.get('hunt_id') or ask.hunt_id)}) {_in(window)} is **{word}**."
+            + said]
+    behaviour = _plain(_dig(o, "hypothesis", "behavior"), 400).rstrip(".")
+    if behaviour:
+        body.append(f"Hypothesis: {behaviour}.")
+    for query in [q for q in o.get("queries") or [] if isinstance(q, Mapping)][:4]:
+        role = "Finding" if query.get("role") == "finding" else "Context"
+        total = _num(query.get("candidates_total")) or 0
+        count = _plural(total, "candidate")
+        if query.get("basis") == "at_least" and total:
+            count = "at least " + count
+        top = [r for r in query.get("top") or [] if isinstance(r, Mapping)]
+        line = f"- {role} {_code(query.get('id'))}: **{count}**"
+        if top:
+            line += ", the top " + ("one " if len(top) == 1 else f"{_count(min(len(top), 3))} ") + (
+                _join([_hunt_candidate_line(r) for r in top[:3]]))
+        body.append(line + ".")
+    kinds = _plain(o.get("record_kinds_sentence"), 300)
+    if kinds:
+        body.append(kinds if kinds.endswith(".") else kinds + ".")
+    for gap in [g for g in o.get("data_gaps") or [] if isinstance(g, Mapping)][:4]:
+        if gap.get("gap"):
+            body.append(f"Data gap: {_plain(gap.get('gap'), 200)}.")
+        elif gap.get("fields"):
+            fields = [_code(f) for f in gap.get("fields") or [] if isinstance(f, str)][:8]
+            body.append(f"Data gap: {display_text(gap.get('source'), 80)} has no {_join(fields)}.")
+    body.extend(_hunt_sources_said(o))
+    tables = [_block(result, "table", nth=n, view="table") for n in range(1, 5)]
+    return Final(body=body, blocks=_keep(*tables, *_hunt_query_blocks(result, "run_hunt"))[:8], lead=body[:2],
+                 follow_ups=_hunt_follow_ups(view, o.get("hunt_id") or ask.hunt_id, window),
+                 hunt=_hunt_header(result, outcome))
+
+
+def _hunt_header(result: Result, outcome: str) -> dict[str, Any] | None:
+    """The header's ``hunt`` field for a library hunt's answer (HUNT-07): the state is the
+    hunt's own outcome, the findings are its "Finding" tables, the gaps its data gaps."""
+    if outcome not in _HUNT_OUTCOME_WORDS:
+        return None
+    o = result.obs
+    hypothesis = o.get("hypothesis") if isinstance(o.get("hypothesis"), Mapping) else {}
+    gaps: list[dict[str, Any]] = []
+    for gap in [g for g in o.get("data_gaps") or [] if isinstance(g, Mapping)][:8]:
+        fields = [f for f in gap.get("fields") or [] if isinstance(f, str)][:8]
+        gaps.append({"source": display_text(gap.get("source"), 120) or "all sources", "fields": fields})
+    # A candidate only "not seen in the part of the history read" is never a finding (HUNT-D8).
+    found = {f"Finding: {q.get('id')}" for q in o.get("queries") or []
+             if isinstance(q, Mapping) and q.get("role") == "finding"
+             and (_num(q.get("candidates_total")) or 0) - (_num(q.get("not_seen_in_history_read")) or 0) > 0}
+    findings = [e.ref for e in result.artifacts if e.kind == "table" and e.title in found]
+    return {
+        "state": outcome,
+        "hypothesis": {k: display_text(hypothesis.get(k), 300) for k in ("actor", "behavior", "location", "evidence")},
+        "mitre": [m for m in o.get("mitre") or [] if isinstance(m, str)][:8],
+        "findings": findings[:12],
+        "data_gaps": gaps,
+    }
+
+
+#: The library hunt each hunt's answer offers next (the promptbooks' stories: a spray,
+#: then a success after failures, then a new sign-in network; a scan, then an upload).
+_HUNT_NEXT = {
+    "hunt-auth-spray": "hunt-auth-fail-then-success", "hunt-auth-fail-then-success": "hunt-new-signin-source",
+    "hunt-new-signin-source": "hunt-auth-spray", "hunt-web-exploit-then-upload": "hunt-web-tier-scan",
+    "hunt-web-tier-scan": "hunt-web-exploit-then-upload", "hunt-multi-technique-source": "hunt-web-tier-scan",
+}
+
+
+def _hunt_over(window: str) -> str:
+    """The window as a chip says it ("over the last 7 days"); the window label anchors the
+    chip in the answer it sits under (``agents.chat_followups``)."""
+    said = _in(window)
+    return "over " + said[3:] if said.startswith("in the last ") else said
+
+
+def _hunt_follow_ups(view: PromptView, hunt_id: Any, window: str) -> list[str]:
+    """Hunt chips the planner answers: the next library hunt and the rare process names, over
+    the same window. They name library ids and engine words only, never a log value."""
+    chips: list[str] = []
+    nxt = _HUNT_NEXT.get(hunt_id) if isinstance(hunt_id, str) else "hunt-multi-technique-source"
+    if nxt and view.can("run_hunt"):
+        chips.append(f"Run the hunt {nxt} {_hunt_over(window)}")
+    if hunt_id is not None and view.can("hunt_analyze"):
+        chips.append(f"Which process names ran on at most two hosts {_in(window)}?")
+    return chips
+
+
+def _final_hunt_library(view: PromptView, ask: Ask) -> Final | None:
+    """The built-in hunts (``hunt_library``): each id, name and ATT&CK techniques, and the
+    sources whose fields let it run."""
+    result = view.ok("hunt_library")
+    if result is None:
+        return None
+    hunts = [h for h in result.obs.get("hunts") or [] if isinstance(h, Mapping)]
+    if not hunts:
+        return Final(body=["The hunt library holds no hunts."])
+    body = [f"The hunt library holds **{_plural(len(hunts), 'hunt')}**. Ask to run one by its id over a window, "
+            "for example \"Run the hunt " + display_text(hunts[0].get("id"), 60) + " over the last 7 days.\""]
+    for hunt in hunts[:8]:
+        techniques = [display_text(t, 16) for t in hunt.get("mitre") or [] if isinstance(t, str)][:3]
+        ready = [display_text(r.get("source"), 80) for r in hunt.get("readiness") or []
+                 if isinstance(r, Mapping) and r.get("ready")]
+        line = f"- {_code(hunt.get('id'))}, {display_text(hunt.get('name'), 120)}"
+        if techniques:
+            line += f" ({', '.join(techniques)})"
+        line += f": ready on {_join(ready[:3])}" if ready else ": no source holds every field it needs"
+        body.append(line + ".")
+    chips = [f"Run the hunt {display_text(hunts[0].get('id'), 60)} over the last 7 days"] \
+        if view.can("run_hunt") else []
+    return Final(body=body, blocks=_keep(_block(result, "table", view="table")), lead=body[:1], follow_ups=chips)
+
+
+#: A slot outcome in words (the daily event review's methods).
+_REVIEW_OUTCOMES = {"validated": "found something", "invalidated": "found nothing",
+                    "inconclusive": "could not decide", "failed_no_data": "had no data", "not_run": "did not run"}
+
+
+def _review_window(window: Any, zone: str) -> str:
+    """The window a review read in words ("from 15 Dec 2026, 00:00 to 16 Dec 2026, 00:00 (UTC)"),
+    in the review's zone; "" when it cannot be read."""
+    if not isinstance(window, Mapping):
+        return ""
+    try:
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(zone) if zone and zone != "UTC" else timezone.utc
+        ends = [datetime.fromisoformat(str(window.get(k) or "").replace("Z", "+00:00")).astimezone(tz)
+                for k in ("from", "to")]
+    except Exception:  # noqa: BLE001 - an unreadable window is not stated
+        return ""
+    start, end = (f"{t.day} {calendar.month_abbr[t.month]} {t.year}, {t:%H:%M}" for t in ends)
+    return f"from {start} to {end} ({zone})"
+
+
+def _final_daily_review(view: PromptView, ask: Ask) -> Final | None:
+    """The daily event review's newest report (``hunt_reports``): how many leads and how
+    many are new, what each method found, the leads to look at first, and that a lead is a
+    thing to look at, not a finding. Every value is the report's own (log data, shown as
+    data)."""
+    result = view.ok("hunt_reports")
+    if result is None:
+        return None
+    o = result.obs
+    report = o.get("report") if isinstance(o.get("report"), Mapping) else None
+    if report is None:
+        return Final(body=[display_text(o.get("note"), 200) or "The daily event review has no report yet."])
+    leads = [x for x in o.get("leads") or [] if isinstance(x, Mapping)]
+    total = int(_num(o.get("leads_total")) or len(leads))
+    new = int(_num(o.get("new_leads")) or 0)
+    problems = int(_num(o.get("data_problems")) or 0)
+    zone = display_text(report.get("zone"), 40) or "UTC"
+    # Review of the Round 20 integration (DEMO-5, DOC-3, CX-4, DOC-4): the Hunts page's words (the
+    # day, the methods, the entity kinds), and the window the review read.
+    day = review_day(report.get("reviewed_date"))
+    window = _review_window(o.get("window"), zone)
+    body = [f"The daily event review of {day} ({zone}) found **{_plural(total, 'lead')}**, "
+            f"{_plural(new, 'new one', 'new ones')}"
+            + (f", and {_plural(problems, 'data problem')}." if problems else ".")
+            + (f" It read the event logs {window}." if window else "")]
+    slots = [s for s in o.get("slots") or [] if isinstance(s, Mapping)]
+    if slots:
+        parts = [f"{display_text(s.get('method_words') or method_word(s.get('method')), 80)} "
+                 f"{display_text(s.get('outcome_words'), 30)}" for s in slots[:6]]
+        body.append("By method: " + "; ".join(parts) + ".")
+    for lead in leads[:3]:
+        entity = lead.get("entity") or {}
+        pair = lead.get("pair") or {}
+        line = f"- {entity_kind_word(entity.get('kind'))} {_code(entity.get('value'))}"
+        if pair:
+            line += f" with {entity_kind_word(pair.get('kind')).lower()} {_code(pair.get('value'))}"
+        line += f", found by {_join([method_word(m) for m in lead.get('methods') or []][:3])}"
+        line += ", new today" if lead.get("new") else ", seen before"
+        body.append(line + ".")
+    advice = ("A lead is something to look at, not a finding; no leads would mean nothing matched, "
+              "never that there is no threat.")
+    if str(report.get("kind") or "") != "demo":
+        # The Demo's seeded reports are read only (every grade answers ``hunt_demo_readonly``).
+        advice += " Grade the review sample on the Hunts page so the review learns what is useful."
+    else:
+        advice += " Open the report on the Hunts page to read each lead."
+    body.append(advice)
+    chips = []
+    if leads and view.can("investigate_entity"):
+        first = leads[0].get("entity") or {}
+        if first.get("kind") in ("user", "host", "ip", "domain", "hash"):
+            noun = {"ip": "IP", "hash": "file hash"}.get(str(first.get("kind")), str(first.get("kind")))
+            chips.append(f"Investigate all logs of {noun} {display_text(first.get('value'), 80)} in the last 7 days")
+    return Final(body=body, blocks=_keep(_block(result, "table", view="table"),
+                                         _block(result, "table", nth=2, view="table")),
+                 lead=body[:1], follow_ups=chips[:3])
+
+
+def _final_hunt_rare(view: PromptView, ask: Ask) -> Final | None:
+    """Rare process names (``hunt_analyze`` with the rare primitive): how many, the rarest
+    with their hosts and events, the sources it could not hunt."""
+    result = view.ok("hunt_analyze")
+    if result is None:
+        return None
+    o = result.obs
+    window = _window(o)
+    hosts = _num(result.input.get("max_hosts")) or _rare_hosts(ask)
+    total = _num(o.get("candidates_total")) or 0
+    rows = [r for r in o.get("candidates") or [] if isinstance(r, Mapping)]
+    limit = f"at most {_plural(hosts, 'host')}"
+    body: list[str] = []
+    if not total:
+        body.append(f"No process name ran on {limit} {_in(window)}. That means nothing matched in these "
+                    "sources, fields and window, never that there is no threat.")
+    else:
+        count = _plural(total, "process name")
+        if o.get("basis") == "at_least":
+            count = "at least " + count
+        body.append(f"**{count[:1].upper()}{count[1:]}** ran on {limit} {_in(window)}, the rarest first:")
+        body.extend(f"- {_hunt_candidate_line(r, rare=True)}" for r in rows[:_HUNT_ROW_SAID])
+        if total > len(rows[:_HUNT_ROW_SAID]):
+            body.append("The table lists every candidate the analysis kept.")
+    kinds = _plain(o.get("record_kinds_sentence"), 300)
+    if kinds:
+        body.append(kinds if kinds.endswith(".") else kinds + ".")
+    body.extend(_hunt_sources_said(o))
+    blocks = _keep(_block(result, "table", view="table", title="Rare process names"),
+                   _block(result, "categories", view="hbar"), *_hunt_query_blocks(result, "hunt_analyze"))
+    # A report's lead is the count as a sentence, never a list heading cut from its list
+    # (review of the integration, F2).
+    lead = [body[0].removesuffix(", the rarest first:") + "." if body[0].endswith(", the rarest first:")
+            else body[0]]
+    return Final(body=body, blocks=blocks, lead=lead, follow_ups=_hunt_follow_ups(view, None, window))
+
+
+#: A follow-up that asks whether something succeeded: its answer adds the outcomes.
+_OUTCOME_ASK_RE = re.compile(r"\bsucce(?:ed|eded|eds|ss|ssful)\b|\boutcomes?\b|\bfail(?:ed|ure|ures|s)?\b")
+
+
+def _followed_entity_final(view: PromptView, ask: Ask, kind: str, value: str, lead: str) -> Final:
+    """A hunt follow-up's answer: the lead (what the hunt found and which candidate this
+    follows), the outcomes when the question asks whether it succeeded, then the candidate's
+    entity profile as an entity investigation answers it."""
+    inner = _final_entity_logs(view, replace(ask, entity=(kind, value)))
+    extra: list[str] = []
+    profile = view.ok("investigate_entity")
+    if profile is not None and _OUTCOME_ASK_RE.search(ask.lowered):
+        rows = [t for t in _dig(profile.obs, "top", "outcome") or [] if isinstance(t, Mapping) and t.get("value")]
+        if rows:
+            extra.append("Outcomes: " + _join([f"{_code(t.get('value'))} in {_count(t.get('count'))}"
+                                               for t in rows[:4]]) + ".")
+        else:
+            extra.append("Its records carry no outcome, so whether a later attempt succeeded is not recorded.")
+    if inner is None:
+        return Final(body=[lead, *extra])
+    inner.body = [lead, *extra, *inner.body]
+    inner.lead = [lead, *extra][:2]
+    return inner
+
+
+def _final_hunt_follow(view: PromptView, ask: Ask) -> Final | None:
+    """Review of the integration (F2): a promptbook's question about what the hunt earlier in
+    the conversation found. The hunt read again (the planner reads earlier answers only
+    through their digest), then its top candidate in the logs; a hunt that found nothing says
+    so and follows nothing."""
+    if ask.hunt_id is None:
+        return _final_rare_follow(view, ask)
+    hunt = view.ok("run_hunt")
+    if hunt is None:
+        return None
+    o = hunt.obs
+    hunt_id = o.get("hunt_id") or ask.hunt_id
+    name = display_text(o.get("name"), 120) or display_text(hunt_id, 60)
+    outcome = o.get("outcome") if isinstance(o.get("outcome"), str) else ""
+    word = _HUNT_OUTCOME_WORDS.get(outcome, "inconclusive")
+    window = _window(o)
+    chips = _hunt_follow_ups(view, hunt_id, window)
+    head = f"The hunt **{name}** ({_code(hunt_id)}) {_in(window)}"
+    target = _hunt_target(o)
+    if target is None:
+        body = [f"{head} is **{word}** and found no candidate to follow up, so there is nothing from it to look "
+                "at in the logs. That means nothing matched in these sources, fields and window, never that "
+                "there is no threat."]
+        return Final(body=body, lead=body[:1], follow_ups=chips)
+    subject = f"{_ENTITY_KIND_WORDS.get(target.kind, target.kind)} {_code(target.value)}"
+    # One candidate is named as it; of several, the top one (with how many it appears in).
+    which = (f": {subject}" if target.candidates == 1 else
+             f"; the top one is {subject}" + (f", in {_count(target.rows)} of them" if target.rows > 1 else ""))
+    if target.finding:
+        lead = f"{head} found {_plural(target.candidates, 'candidate')} for its finding {_code(target.query)}{which}"
+    else:
+        findings = [_code(q.get("id")) for q in o.get("queries") or []
+                    if isinstance(q, Mapping) and q.get("role") == "finding"]
+        lead = (f"{head} is **{word}**: no candidate matched its finding {_join(findings) or 'queries'}. Its "
+                f"context query {_code(target.query)} found {_plural(target.candidates, 'candidate')}{which}")
+    lead += ". What the logs hold for it follows"
+    if target.candidates > target.rows:
+        lead += "; ask about any other candidate by name to follow it too"
+    final = _followed_entity_final(view, ask, target.kind, target.value, lead + ".")
+    final.follow_ups = chips + [c for c in final.follow_ups if c not in chips]
+    return final
+
+
+def _final_rare_follow(view: PromptView, ask: Ask) -> Final | None:
+    """What the hosts that ran the rare process names did: the names, the hosts that ran
+    them (a count by host on the source the analysis read), then the first host's profile."""
+    rare = view.ok("hunt_analyze")
+    if rare is None:
+        return None
+    o = rare.obs
+    window = _window(o)
+    names = _rare_names(o)
+    hosts_limit = _num(rare.input.get("max_hosts")) or _rare_hosts(ask)
+    chips = _hunt_follow_ups(view, None, window)
+    if not names:
+        body = [f"No process name ran on at most {_plural(hosts_limit, 'host')} {_in(window)}, so there is no host "
+                "to follow up. That means nothing matched in these sources, fields and window, never that there "
+                "is no threat."]
+        return Final(body=body, lead=body[:1], follow_ups=chips)
+    said = _join([_code(n) for n in names])
+    hosts = _rare_host_values(view)
+    if not hosts:
+        body = [f"The rare process names {said} {_in(window)} ran on hosts the logs did not name, so there is no "
+                "host to follow up."]
+        return Final(body=body, lead=body[:1], follow_ups=chips)
+    lead = (f"The rare process names {said} ran on {_plural(len(hosts), 'host')} {_in(window)}: "
+            f"{_join([_code(h) for h in hosts[:4]])}. What the logs hold for {_code(hosts[0])} follows")
+    if len(hosts) > 1:
+        lead += "; ask about the other hosts by name to follow them too"
+    final = _followed_entity_final(view, ask, "host", hosts[0], lead + ".")
+    final.follow_ups = chips + [c for c in final.follow_ups if c not in chips]
+    return final
+
+
+def _hunt_report_summary(view: PromptView, ask: Ask) -> list[str]:
+    """A hunt report's Summary (review of the integration, F2): the hunt's outcome and its
+    candidate counts, in engine words and numbers (the hunt id is a library id); never a
+    candidate value."""
+    if ask.intent == "hunt_run":
+        result = view.ok("run_hunt")
+        if result is None:
+            return []
+        o = result.obs
+        word = _HUNT_OUTCOME_WORDS.get(o.get("outcome") if isinstance(o.get("outcome"), str) else "",
+                                       "inconclusive")
+        queries = [q for q in o.get("queries") or [] if isinstance(q, Mapping)]
+        found = sum(int(_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") == "finding")
+        context = sum(int(_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") != "finding")
+        hunt_id = display_text(o.get("hunt_id") or ask.hunt_id, 60)
+        text = (f"The hunt {hunt_id} {_in(_window(o))} is {word}, with {_plural(found, 'finding candidate')}"
+                + (f" and {_plural(context, 'context candidate')}" if context else "") + ".")
+        return [text]
+    result = view.ok("hunt_analyze")
+    if result is None:
+        return []
+    o = result.obs
+    hosts = _num(result.input.get("max_hosts")) or _rare_hosts(ask)
+    total = int(_num(o.get("candidates_total")) or 0)
+    bound = "at least " if o.get("basis") == "at_least" and total else ""
+    text = f"{bound}{_plural(total, 'process name')} ran on at most {_plural(hosts, 'host')} {_in(_window(o))}."
+    return [text[:1].upper() + text[1:]]
+
+
+def _hunt_report_steps(view: PromptView, ask: Ask) -> list[str]:
+    """A hunt report's next steps, from its outcome (engine words only)."""
+    if ask.intent == "hunt_rare":
+        return ["Investigate the hosts that ran the rare process names, and whether each name is expected there.",
+                "Re-run this analysis at the next shift."]
+    result = view.ok("run_hunt")
+    outcome = result.obs.get("outcome") if result is not None else None
+    if outcome == "validated":
+        return ["Investigate the top finding candidates in the logs and the cases that carry them.",
+                "Decide for each candidate whether it is expected, and open a case for any that is not.",
+                "Re-run this hunt at the next shift."]
+    return ["Check the data gaps and the sources the hunt could not read before taking no match as no threat.",
+            "Re-run this hunt at the next shift."]
+
+
+#: A hunt outcome as a report's Outcome section says it (engine words).
+_HUNT_OUTCOME_TEXTS = {
+    "validated": "Validated: a finding query matched what the hypothesis describes.",
+    "invalidated": "Not validated: nothing matched in these sources, fields and window, which is not the same as "
+                   "no threat.",
+    "inconclusive": "Inconclusive: part of the hunt could not be read, so it neither confirms nor rules out the "
+                    "hypothesis.",
+    "failed_no_data": "Not run for lack of data: the sources do not hold the fields this hunt needs.",
+}
+
+
+def _hunt_report_texts(view: PromptView, ask: Ask) -> list[tuple[tuple[str, ...], str]]:
+    """The text a hunt report's Outcome, Scope and Data gaps sections hold, by the heading
+    words that claim it: engine words and counts only (no source name, no log value)."""
+    if ask.intent not in ("hunt_run", "hunt_rare"):
+        return []
+    result = view.ok("run_hunt" if ask.intent == "hunt_run" else "hunt_analyze")
+    if result is None:
+        return []
+    o = result.obs
+    sources = [src for src in o.get("sources") or [] if isinstance(src, Mapping)]
+    read = sum(1 for src in sources if src.get("status") == "ok")
+    scope = f"It read {_count(read)} of {_plural(len(sources), 'source')} {_in(_window(o))}." if sources else ""
+    kinds = _plain(o.get("record_kinds_sentence"), 300)
+    if kinds:
+        scope = f"{scope} {kinds if kinds.endswith('.') else kinds + '.'}".strip()
+    gaps = [g for g in o.get("data_gaps") or [] if isinstance(g, Mapping)]
+    gap_text = (f"{_plural(len(gaps), 'data gap')}: a source lacks fields this hunt needs; the answer names them."
+                if gaps else "No data gap: every source read holds the fields this hunt needs.")
+    texts: list[tuple[tuple[str, ...], str]] = []
+    if ask.intent == "hunt_run":
+        outcome = o.get("outcome") if isinstance(o.get("outcome"), str) else ""
+        texts.append((("outcome",), _HUNT_OUTCOME_TEXTS.get(outcome, _HUNT_OUTCOME_TEXTS["inconclusive"])))
+        queries = [q for q in o.get("queries") or [] if isinstance(q, Mapping)]
+        if not any((_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") == "finding"):
+            # A Findings heading the analyst asked for says what was found, also when nothing was.
+            context = any((_num(q.get("candidates_total")) or 0) for q in queries if q.get("role") != "finding")
+            texts.append((("finding",), "No candidate matched a finding query"
+                          + ("; the table lists the context the hunt found." if context else ".")))
+    else:
+        total = int(_num(o.get("candidates_total")) or 0)
+        texts.append((("outcome",), f"{_plural(total, 'candidate')}: a rare process name is something to look at, "
+                                    "not a finding." if total else
+                                    "No candidate: nothing matched in these sources, fields and window, which is "
+                                    "not the same as no threat."))
+        unread = len(sources) - read
+        gap_text = (f"{_plural(unread, 'source')} could not be read for this analysis." if unread
+                    else "No data gap: every source was read.")
+    if scope:
+        texts.append((("scope",), scope))
+    texts.append((("gap",), gap_text))
+    return texts
+
+
 def _final_case_entity(view: PromptView, ask: Ask) -> Final | None:
     got = view.ok("get_case")
     if got is None:
@@ -13355,7 +14761,8 @@ def _final_case_entity(view: PromptView, ask: Ask) -> Final | None:
         body.append(_say_entity_cases(others, "it", exclude=case.get("case_id")))
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title="The entity's log activity"),
-        _block(stats, "series", view="line", title="Its events over time"),
+        _block(stats, "series", view="line",
+               title=f"Its {_counted_nouns(stats.obs)[1]} over time" if stats is not None else None),
         _block(others, "case_list", view="case_list", title="Cases on the entity"),
     ))
 
@@ -13823,6 +15230,11 @@ _INTENT_TITLES: dict[str, str] = {
     "these_open": "Open cases", "top_entity": "Top entity", "entity_more": "Entity activity",
     "top_group_cases": "Cases in the top group", "compare_cases": "Case comparison",
     "source_events": "Log source events", "regroup": "Log breakdown", "regroup_cases": "Case breakdown",
+    # Round 18 (LOGQ SPEC §9).
+    "entity_logs": "Entity log investigation", "entity_touch": "What an entity touched",
+    # Round 20 (HUNT SPEC 4.10.4).
+    "hunt_run": "Hypothesis hunt", "hunt_rare": "Rare process names", "hunt_library": "Hunt library",
+    "daily_review": "Daily event review", "hunt_follow": "Hunt follow-up",
 }
 #: The intents only an earlier answer leads to (a re-run, a view change, a step of an
 #: earlier answer) or no question at all: they never title a conversation.
@@ -13920,6 +15332,7 @@ _WINDOWED_INTENTS = frozenset({
     "posture", "noise", "cost", "brute", "tp", "logs", "log_count", "top", "metric", "rate", "trend",
     "breakdown", "regroup_cases", "cases", "summary", "deep", "hunt", "entity_cases", "audit", "verdict_cases",
     "source_cases", "new_since", "these_open", "top_group_cases", "source_events", "regroup",
+    "entity_logs", "entity_touch", "hunt_run", "hunt_rare", "hunt_follow",
 })
 
 
@@ -14273,14 +15686,16 @@ def _final_top_entity(view: PromptView, ask: Ask) -> Final | None:
     # the search of this turn has the exact count, so that one is stated as exact.
     merged = bool(ranking.obs.get("top_values_are_lower_bounds"))
     exact_logs = logs is not None and not _log_total_is_lower_bound(logs.obs)
+    # Round 20 (CHATUI review X6): counted in the noun of what the ranking counted.
+    one, many = _counted_nouns(ranking.obs)
     shown = "" if not count or (merged and exact_logs) else (
-        f", with {'at least ' if merged else ''}{_plural(count, 'event')} {_in(_window(ranking.obs))}")
+        f", with {'at least ' if merged else ''}{_plural(count, one, many)} {_in(_window(ranking.obs))}")
     # Values with the same count share the top: all are named, and the answer says it
     # follows the first listed (PB5).
     tied = [str(r.get("value")) for r in rows if isinstance(r, Mapping) and isinstance(r.get("value"), str)
             and r.get("value") != value and count is not None and _num(r.get("count")) == count]
     if tied:
-        each = "" if not shown else shown.replace(_plural(count, "event"), _plural(count, "event") + " each", 1)
+        each = "" if not shown else shown.replace(_plural(count, one, many), _plural(count, one, many) + " each", 1)
         lead = (f"{_code(value)} and {_peers([_code(t) for t in tied])} share the top of that answer{each}; this "
                 f"answer follows {_code(value)}, listed first.")
     else:
@@ -14296,7 +15711,7 @@ def _final_top_entity(view: PromptView, ask: Ask) -> Final | None:
     return Final(body=body, blocks=_keep(
         _block(cases, "case_list", view="case_list", title=f"Cases on the {noun}")
         if cases is not None and _num(cases.obs.get("count")) else None,
-        _block(logs, "table", view="table", title="Matching log events")
+        _block(logs, "table", view="table", title=_log_title(logs.obs))
         if logs is not None and _num(logs.obs.get("total")) else None,
     ))
 
@@ -14319,7 +15734,7 @@ def _final_entity_more(view: PromptView, ask: Ask) -> Final | None:
         body.append(_say_entity_cases(cases, phrase, exclude=own))
     return Final(body=body, blocks=_keep(
         _block(stats, "categories", view="hbar", title="Its log activity") if stats is not None else None,
-        _block(logs, "table", view="table", title="Matching log events")
+        _block(logs, "table", view="table", title=_log_title(logs.obs))
         if logs is not None and _num(logs.obs.get("total")) else None,
         _block(cases, "case_list", view="case_list",
                title="Cases on it, with this one" if own and any(c.get("case_id") == own for c in listed)
@@ -14467,7 +15882,7 @@ def _final_source_events(view: PromptView, ask: Ask) -> Final | None:
         health = view.ok("source_health")
         names = [_code(display_text(r.get("name"), 80)) for r in (health.obs.get("sources") if health else None) or []
                  if isinstance(r, Mapping) and r.get("name")]
-        body = [f"No log source named {_code(name)} is configured, so there are no events to show."]
+        body = [f"No log source named {_code(name)} is configured, so there are no records to show."]
         if names:
             body.append(f"Configured sources: {_peers(names, limit=5)}.")
         return Final(body=body)
@@ -14477,10 +15892,14 @@ def _final_source_events(view: PromptView, ask: Ask) -> Final | None:
     health_line = ([f"{shown} is {_join(state)}."] if state else []) + (
         [f"The last poll of {shown} failed."] if row.get("last_poll_failed") else [])
     if logs is None:
-        return Final(body=[*health_line, f"The events of {shown} could not be read."])
-    return Final(body=[*health_line, f"Recent events from {shown}: " + _say_search_logs(logs)], blocks=_keep(
-        _block(logs, "table", view="table", title="Recent events") if _num(logs.obs.get("total")) else None,
-        _block(logs, "series", view="bar", title="Events over time") if _num(logs.obs.get("total")) else None,
+        return Final(body=[*health_line, f"The records of {shown} could not be read."])
+    # Round 20 (CHATUI review X6): a source's newest records are alerts, events or both.
+    many = _plural_noun(_log_noun(logs.obs))
+    bare = many.removeprefix("log ")
+    return Final(body=[*health_line, f"Recent {bare} from {shown}: " + _say_search_logs(logs)], blocks=_keep(
+        _block(logs, "table", view="table", title=f"Recent {bare}") if _num(logs.obs.get("total")) else None,
+        _block(logs, "series", view="bar", title=f"{bare.capitalize()} over time")
+        if _num(logs.obs.get("total")) else None,
     ))
 
 
@@ -14505,6 +15924,192 @@ def _final_source_cases(view: PromptView, ask: Ask) -> Final | None:
             body.append("Chat's case lookups count cases by source but cannot list one source's cases; the chart "
                         "shows every source side by side.")
     return Final(body=body, blocks=_keep(_block(stats, "categories", view="hbar", title="Cases by source")))
+
+
+def _entity_subject(kind: str, value: str) -> str:
+    """"the IP `198.51.100.77`", "the host `appsrv02`": an entity in words."""
+    return f"the {_ENTITY_KIND_WORDS.get(kind, kind)} {_code(value)}"
+
+
+def _entity_top_sentence(top: Mapping[str, Any], fields: Sequence[str], value: str, unit: str = "event") -> list[str]:
+    """One phrase per counterpart field with values ("Hosts: `appsrv02` leads with 7
+    records, then `web-portal` (2)"), counted in ``unit`` (the profile's own noun, Round 20
+    CHATUI review X6); the entity itself is left out of its own list."""
+    parts: list[str] = []
+    for fld in fields:
+        rows = [t for t in top.get(fld) or [] if isinstance(t, Mapping)
+                and str(t.get("value") or "") and str(t.get("value")) != value]
+        if not rows:
+            continue
+        _one, many = _ENTITY_GROUP_WORDS.get(fld, (fld, fld))
+        parts.append(f"{many[:1].upper()}{many[1:]}: {_ranked(rows[:4], unit)}")
+    return parts
+
+
+def _entity_when(o: Mapping[str, Any]) -> str:
+    """"First seen 7 Dec 18:02 UTC, last seen 8 Dec 09:14 UTC" from a lookup's bounds."""
+    first, last = _instant(o.get("first_seen")), _instant(o.get("last_seen"))
+    if first is None or last is None:
+        return ""
+    first, last = first.astimezone(timezone.utc), last.astimezone(timezone.utc)
+
+    def fmt(d: datetime) -> str:
+        return f"{d.day} {d:%b %H:%M} UTC"
+
+    if fmt(first) == fmt(last):
+        return f"Seen at {fmt(first)}"
+    return f"First seen {fmt(first)}, last seen {fmt(last)}"
+
+
+def _entity_profile_lines(o: Mapping[str, Any], kind: str, value: str) -> list[str]:
+    """An entity profile's (``investigate_entity``) count, roles and counterparts in a
+    few sentences, for an answer that reads it beside other lookups."""
+    total = _num(o.get("total")) or 0
+    subject = _entity_subject(kind, value)
+    # Round 20 (CHATUI review X6): counted in the profile's own noun, "records" when the kinds mix.
+    many = observation_noun(o)
+    one = many[:-1]
+    if not total:
+        return [f"No log {one} holds {subject} {_in(_window(o))}."]
+    count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
+             else _plural(total, one, many))
+    lines = [f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(_window(o))}."]
+    roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
+    if roles:
+        said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
+        lines.append(f"It appears as {_join(said)} (one {one} can hold it in more than one role, so these "
+                     "counts overlap).")
+    top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
+    fields = ("host", "dest_ip", "src_ip_any", "dest_port", "user", "domain", "process")
+    touched = _entity_top_sentence(top, fields, value, one)
+    if touched:
+        lines.append(". ".join(touched[:3]) + ".")
+    return lines
+
+
+def _final_entity_logs(view: PromptView, ask: Ask) -> Final | None:
+    """An entity's own log events (``investigate_entity``): how many, in which roles,
+    when, what it touched, the newest events, the query per source and its cases."""
+    result = view.ok("investigate_entity")
+    if result is None or ask.entity is None:
+        return None
+    kind, value = ask.entity
+    o = result.obs
+    subject = _entity_subject(kind, value)
+    window = _window(o)
+    total = _num(o.get("total")) or 0
+    widened = o.get("widened")
+    noun = _ENTITY_KIND_WORDS.get(kind, kind)
+    body: list[str] = []
+    # Round 20 (CHATUI D18/Q9, review X6, R20-D4): counted in the noun of what the profile holds:
+    # events or alerts when every record is of that kind, else records (kinds that mix, or records
+    # whose feed declares no role).
+    many = observation_noun(o)
+    one = many[:-1]
+    if not total:
+        text = f"No log {one} holds {subject} {_in(window)}"
+        if isinstance(widened, str) and widened:
+            text += " (nothing matched in the last 7 days, so the search widened once to the last 30 days)"
+        body.append(text + ".")
+        empty = [src for src in o.get("sources") or [] if isinstance(src, Mapping)
+                 and isinstance(src.get("fields_searched"), list) and not src.get("fields_searched")]
+        if empty:
+            body.append("Some sources have none of the fields this kind of value is searched in, so they could "
+                        "not hold it.")
+        return Final(body=body, blocks=_keep(*(_block(result, "query", nth=n) for n in range(1, 4))))
+    kinds = o.get("record_kinds") if isinstance(o.get("record_kinds"), Mapping) else {}
+    count = (f"at least {_plural(total, one, many)}" if o.get("total_is_lower_bound")
+             else _plural(total, one, many))
+    lead = f"**{count[:1].upper()}{count[1:]}** hold {subject} {_in(window)}"
+    if isinstance(widened, str) and widened:
+        lead += ": nothing matched in the last 7 days, so the search widened once to the last 30 days"
+    body.append(lead + ".")
+    roles = o.get("matched_as") if isinstance(o.get("matched_as"), Mapping) else {}
+    if roles:
+        said = [f"{display_text(label, 40)} in {_count(n)}" for label, n in roles.items()][:6]
+        body.append(f"It appears as {_join(said)} (one {one} can hold it in more than one role, so these "
+                    "counts overlap).")
+    when = _entity_when(o)
+    if when:
+        body.append(f"{when}.")
+    top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
+    fields = (("dest_ip", "src_ip_any", "dest_port", "host", "user", "domain", "process") if kind == "ip" else
+              ("host", "user", "src_ip_any", "dest_ip", "dest_port", "process", "domain"))
+    touched = _entity_top_sentence(top, fields, value, one)
+    if touched:
+        body.append(". ".join(touched[:4]) + ".")
+    related = o.get("related_cases") if isinstance(o.get("related_cases"), Mapping) else {}
+    numbers = [n for n in related.get("case_numbers") or [] if isinstance(n, str)]
+    if numbers:
+        body.append(f"Cases with it as their entity: {_join([_code(n) for n in numbers[:5]])}.")
+    shown = _num(o.get("returned")) or 0
+    if shown and shown < total:
+        body.append(f"The table lists the newest {_count(shown)} {many}; the counts above cover every matching "
+                    f"{one}, and Open in Logs shows the same population.")
+    # One query block per source that held the value (the sources that answered with
+    # nothing are said in words), in the order the sources answered.
+    answered = [src for src in o.get("sources") or [] if isinstance(src, Mapping) and src.get("status") == "ok"]
+    holding = [n for n, src in enumerate(answered, 1) if (_num(src.get("total")) or 0) > 0] or [1]
+    queries = [_block(result, "query", nth=n) for n in holding[:4]]
+    if len(answered) > len(holding):
+        body.append(f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, so the query "
+                    "below is the one that matched." if len(holding) == 1 else
+                    f"{_plural(len(answered), 'source')} answered; {_count(len(holding))} held it, and their "
+                    "queries are below.")
+    # Round 20 (CHATUI Q9): the table keeps the tool's own title, "Matching records".
+    table = _block(result, "table", view="table")
+    roles_block = _block(result, "categories", nth=1, view="hbar") if roles else None
+    start = 2 if roles else 1
+    # Round 20 (CHATUI request 5): with more than one kind, the profile's last categories block is
+    # "Records by kind"; the counterparts are the ones before it.
+    offered = sum(1 for entry in result.artifacts if entry.kind == "categories") if result is not None else 0
+    multi_kind = o.get("record_kind") is None and sum(1 for v in kinds.values() if _num(v)) > 1
+    kinds_block = _block(result, "categories", nth=offered, view="hbar") if multi_kind and offered else None
+    last = offered - 1 if kinds_block is not None else offered
+    counterparts = [_block(result, "categories", nth=n, view="hbar") if n <= last else None
+                    for n in range(start, start + 3)]
+    entity = _block(result, "entity", view="entity")
+    series = _block(result, "series")
+    cases = _block(result, "case_list", view="case_list", title="Related cases")
+    if ask.view == "table":
+        ordered = [entity, table, roles_block, kinds_block, series, *queries, *counterparts, cases]
+    else:
+        ordered = [entity, kinds_block, roles_block, counterparts[0], counterparts[1], series, table, *queries,
+                   counterparts[2], cases]
+    blocks = _keep(*ordered)[:12]
+    follow_ups: list[str] = []
+    if view.can("log_stats"):
+        follow_ups.append(f"Which hosts and users did this {noun} touch?" if kind == "ip"
+                          else f"Which IP addresses and hosts did this {noun} touch?")
+    follow_ups.append(f"Show the raw events for this {noun}" if ask.view != "table"
+                      else f"Investigate all logs from this {noun} in the last 30 days")
+    return Final(body=body, blocks=blocks, follow_ups=follow_ups, lead=body[:2])
+
+
+def _final_entity_touch(view: PromptView, ask: Ask) -> Final | None:
+    """What an entity touched (``log_stats`` with the entity): its counterparts by field."""
+    stats = view.ok("log_stats")
+    if stats is None or ask.entity is None:
+        return None
+    kind, value = ask.entity
+    o = stats.obs
+    subject = _entity_subject(kind, value)
+    total = _num(o.get("total")) or 0
+    if not total:
+        return Final(body=[_no_log_events(o, f"holding {subject}")])
+    groups = [g for g in o.get("group_by") or [] if isinstance(g, str)]
+    top = o.get("top") if isinstance(o.get("top"), Mapping) else {}
+    one, many = _counted_nouns(o)
+    parts = _entity_top_sentence(top, groups, value, one)
+    lead = f"Across **{_plural(total, one, many)}** holding {subject} {_in(_window(o))}"
+    body = [lead + (": " + ". ".join(parts) + "." if parts else ", no other value was recorded in those fields.")]
+    unavailable = o.get("not_available") if isinstance(o.get("not_available"), Mapping) else {}
+    missing = [_ENTITY_GROUP_WORDS.get(g, (g, g))[1] for g in groups if g in unavailable]
+    if missing:
+        body.append(f"Not available in these sources: {_join(missing)}.")
+    blocks = _keep(*(_block(stats, "categories", nth=n, view="hbar") for n in range(1, len(groups) + 1)))
+    noun = _ENTITY_KIND_WORDS.get(kind, kind)
+    return Final(body=body, blocks=blocks, follow_ups=[f"Show the raw events for this {noun}"])
 
 
 _FINALS: dict[str, Callable[[PromptView, Ask], Final | None]] = {
@@ -14535,6 +16140,11 @@ _FINALS: dict[str, Callable[[PromptView, Ask], Final | None]] = {
     "technique_cases": _final_technique_cases, "verdict_cases": _final_verdict_cases,
     "top_group_cases": _final_top_group_cases, "source_events": _final_source_events,
     "source_cases": _final_source_cases,
+    # Round 18 (LOGQ SPEC §9).
+    "entity_logs": _final_entity_logs, "entity_touch": _final_entity_touch,
+    "hunt_run": _final_hunt_run, "hunt_rare": _final_hunt_rare, "hunt_library": _final_hunt_library,
+    "hunt_follow": _final_hunt_follow,
+    "daily_review": _final_daily_review,
 }
 _FINALS["case"] = _final_starter_case
 #: The intents whose answer a rerun ("Show the same for all time") keeps: the same
@@ -14791,7 +16401,8 @@ def _compose_final(view: PromptView, ask: Ask) -> Final:
         final = _as_report(
             final, view, ask, title=_report_title(view, ask),
             subtitle=_report_window(view, ask),
-            summary=_report_summary(final, view, ask), steps=_report_steps(view, ask))
+            summary=_report_summary(final, view, ask), steps=_report_steps(view, ask),
+            texts=_hunt_report_texts(view, ask))
     if not generic:
         lead, advice = _missing_lead(view, ask) if ask.intent in _DATA_INTENTS else ("", "")
         primary = (_INTENT_TOOLS.get(ask.intent) or ("",))[0]
@@ -14872,6 +16483,8 @@ def _render_final(final: Final) -> str:
         header["report"] = final.report_request
     if final.title:
         header["title"] = final.title
+    if final.hunt:
+        header["hunt"] = final.hunt
     body = "\n\n".join(_join_lists(final.body)).strip() or "No answer could be written."
     return json.dumps(header, ensure_ascii=True) + "\n" + ANSWER_SEPARATOR + "\n" + body
 

@@ -160,6 +160,20 @@ def _released_with(**fields: object):
     return change
 
 
+def _with_an_earlier_update(notes: dict) -> None:
+    """Give the notes a second, older update when they have one: the multi-update
+    guards need an update other than the newest (the 0.2.1 notes start with one)."""
+    if len(notes["updates"]) > 1:
+        return
+    newest = notes["updates"][0]
+    notes["updates"].append({
+        "id": f"{VERSION}.2000-01-02",
+        "date": "2000-01-02",
+        "title": "An earlier update",
+        "highlights": newest["highlights"][:1],
+    })
+
+
 def _release_ready(mirror: Path) -> None:
     """Every record WP19's frozen release preparation writes, so the rest is tested alone."""
     _empty_unreleased(mirror)
@@ -181,10 +195,10 @@ PR_INTO_TESTING = {
 UNRELEASED_FAILURE = "the [Unreleased] section must read exactly 'No changes yet.'"
 
 
-def test_the_version_is_0_2_0_on_documentation_line_0_2() -> None:
-    assert VERSION == "0.2.0" == __version__
+def test_the_version_is_0_2_1_on_documentation_line_0_2() -> None:
+    assert VERSION == "0.2.1" == __version__
     mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    assert 'product_version: "0.2.0"' in mkdocs
+    assert 'product_version: "0.2.1"' in mkdocs
     assert 'docs_version: "0.2"' in mkdocs
 
 
@@ -284,11 +298,18 @@ def test_the_testing_skeleton_passes_off_a_release_ref(
 def test_a_release_ref_refuses_the_testing_skeleton(
     tmp_path: Path, context: dict[str, str]
 ) -> None:
-    """Simulated main and tag contexts fail only on the records WP19 writes."""
+    """Simulated main and tag contexts fail only on the records WP19 writes.
+
+    An unpublished version can carry more than one undated update (0.2.1 gained a
+    second one in Round 18), so every undated update is one expected line, the newest
+    always among them.
+    """
     mirror = _mirror(tmp_path)
     _empty_unreleased(mirror)
     _plant_notes(mirror, _testing_skeleton)
-    newest = json.loads((mirror / NOTES).read_text(encoding="utf-8"))["updates"][0]["id"]
+    updates = json.loads((mirror / NOTES).read_text(encoding="utf-8"))["updates"]
+    undated = [(index, update["id"]) for index, update in enumerate(updates) if update["date"] is None]
+    assert undated and undated[0][0] == 0
     result = _run(mirror, **context)
     assert result.returncode == 1
     failures = [line for line in result.stderr.splitlines() if line.startswith("  - ")]
@@ -297,8 +318,11 @@ def test_a_release_ref_refuses_the_testing_skeleton(
         "'testing'; the frozen release preparation sets it",
         f"  - {NOTES}: on a release ref the notes need the release date (YYYY-MM-DD), "
         "found None",
-        f"  - {NOTES}: updates[0] ({newest!r}) is undated; on a release ref every "
-        "update carries its date",
+        *(
+            f"  - {NOTES}: updates[{index}] ({update_id!r}) is undated; on a release ref "
+            "every update carries its date"
+            for index, update_id in undated
+        ),
     ], result.stderr
 
 
@@ -352,6 +376,7 @@ def test_a_release_ref_refuses_any_undated_update(
     _empty_unreleased(mirror)
 
     def undated_last(notes: dict) -> None:
+        _with_an_earlier_update(notes)
         _released(notes)
         notes["updates"][-1]["date"] = None
 
@@ -373,6 +398,7 @@ def test_a_release_ref_keeps_the_dates_earlier_updates_already_had(
     _empty_unreleased(mirror)
 
     def earlier_last(notes: dict) -> None:
+        _with_an_earlier_update(notes)
         _released(notes)
         notes["updates"][-1]["date"] = "2000-01-03"
 
@@ -418,8 +444,8 @@ def test_every_ref_requires_the_notes_of_the_current_version(
     ("change", "failure"),
     [
         (
-            lambda notes: notes.update(version="0.2.1"),
-            f"names version '0.2.1'; the file name and VERSION are '{VERSION}'",
+            lambda notes: notes.update(version="9.9.9"),
+            f"names version '9.9.9'; the file name and VERSION are '{VERSION}'",
         ),
         (lambda notes: notes.pop("version"), "names version None"),
         (lambda notes: notes.update(schema=2), "schema must be 1, found 2"),

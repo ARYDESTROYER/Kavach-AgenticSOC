@@ -133,15 +133,6 @@ list shows only the Demo sources until Demo Mode is turned off.
 
 ### Sections new or moved in this release
 
-- **General → Discounted inference** moved here from the Jobs page. It holds the live
-  Flex preference for compatible alert investigations, its standard fallback, and the
-  optional asynchronous Batch queue. Anyone who can read models can open it. It saves
-  with the rest of Settings, so changing it needs the settings management permission;
-  on the Jobs page it saved on its own and needed model management. Every built-in
-  role holds both permissions or neither, so only a custom role that holds one without
-  the other notices. Without settings management the section is read-only. The usage ledger
-  records the tier each call actually used, and neither path changes a verdict or a case
-  decision.
 - **Integrations → Runbooks** holds every runbook setting: whether runbooks are on, a
   link to the runbook library, attaching the matching runbook to a case and the
   **Generic incident** fallback (a checklist for people, never given to the agent as
@@ -153,6 +144,23 @@ list shows only the Demo sources until Demo Mode is turned off.
   trusted, and a runbook never closes or escalates a case, although guidance can change
   the verdict the agent returns. **Knowledge & threat context → Retrieval** shows
   whether Published runbooks are in retrieval and links here. See [Runbooks](../intelligence/runbooks.md).
+- **Organization → Health** comes first in its group. It is a live reading of the
+  deployment: a Healthy, Degraded or Unhealthy verdict with its reasons and since when, a
+  state for each of its eight parts, and the figures behind each. Every built-in role can open it (`settings:read`);
+  the other Organization sections need the settings management permission, so an
+  analyst's Organization group holds Health alone. Health needs no preferences: when the
+  preferences cannot be loaded, opening Health still shows it under the load error, and
+  any other section offers **Open Health**. See
+  [The Health page](../operations/health-backup.md#the-health-page).
+- **General → Discounted inference** moved here from the Jobs page. It holds the live
+  Flex preference for compatible alert investigations, its standard fallback, and the
+  optional asynchronous Batch queue. Anyone who can read models can open it. It saves
+  with the rest of Settings, so changing it needs the settings management permission;
+  on the Jobs page it saved on its own and needed model management. Every built-in
+  role holds both permissions or neither, so only a custom role that holds one without
+  the other notices. Without settings management the section is read-only. The usage ledger
+  records the tier each call actually used, and neither path changes a verdict or a case
+  decision.
 - **General → Data scope** starts with **Connected sources**, one row that shows how
   many sources are enabled ("5 of 5 enabled") and opens the Sources page.
 - **Account → Security & two-factor** is one row, **Two-factor authentication**, with
@@ -193,12 +201,12 @@ list shows only the Demo sources until Demo Mode is turned off.
   Posture with one switch, **Team activity page** (on by default). Off, nobody can open
   **Analytics → Team activity**, and its API answers `409 team_activity_off`. See
   [Team activity](../analyst/team-activity.md).
-- **General → Detection** has an **Auto-close review** group beside the auto-close
-  controls: **Send automatic closes for review** (on by default), **Share of automatic
-  closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to 200, default
-  10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50, default 3)
-  and **Days before a review expires** (1 to 30, default 7). A value outside its range is
-  refused when you save. See [Auto-close review](../automation/auto-close-review.md).
+- **General → Correlation, risk, auto-close** has an **Auto-close review** group beside
+  the auto-close controls: **Send automatic closes for review** (on by default), **Share
+  of automatic closes picked** (0 to 50%, default 5%), **Most picked in a day** (0 to
+  200, default 10, per day in the SLA time zone), **Most of one rule in a day** (1 to 50,
+  default 3) and **Days before a review expires** (1 to 30, default 7). A value outside
+  its range is refused when you save. See [Auto-close review](../automation/auto-close-review.md).
 - **Security & access → Users**: **Change roles** keeps only custom roles that still
   exist. A custom role deleted after it was assigned grants nothing; the dialog names it
   and removes it from the account when you save.
@@ -279,6 +287,11 @@ point-in-time rollback in version 0.2.
   changed to anything else stays as you set it. A value you chose that happens to equal
   an earlier default cannot be told apart from it, so it moves too; set it again after
   the upgrade.
+- **Log reads:** **Source reads per question** (40 by default, 1 to 400), how many times
+  one question may read your log sources, so a question in Unlimited mode cannot overload
+  your SIEM. One lookup reading one source counts once, and a question that reaches the
+  limit says so. Entity questions ("investigate all logs from 203.0.113.7") read the last
+  7 days unless asked, and widen once to the last 30 days when nothing matched.
 - **Indicator lookups:** how many indicators chat may send to enrichment providers per
   question and per conversation (0 turns the lookup off, and chat's access list then
   says it is turned off on this deployment), internal domain suffixes that are never
@@ -325,8 +338,12 @@ the server-saved configuration, so an unsaved repository edit can never be check
 though it were durable. If GitHub is unavailable, the rest of Settings remains usable
 and a previous verified result may be shown as **Last verified**.
 
-The channel cards themselves remain read-only observations. An amber source notice is
-only a review link and changing the saved repository never grants deployment authority.
+The channel cards themselves remain read-only observations. The source notice (a
+**Source available** section in the release badge's popover, marked by a dot on the
+badge) is only a review link, and changing the saved repository never grants deployment
+authority. When system updates are unavailable on a deployment, the same popover names
+why ("Unavailable on this deployment" or "Update status could not be read") and its
+**Why** opens the update panel with the blockers and their remediation.
 
 For the reference standalone Compose/PostgreSQL profile, a separately bootstrapped
 private supervisor adds a guarded **Update to vX.Y.Z** action beside the version badge.

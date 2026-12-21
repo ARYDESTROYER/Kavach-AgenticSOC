@@ -11,7 +11,7 @@
  * its structured filter and is never sent as a query language.
  */
 import * as React from 'react';
-import { CalendarRange, Check, ChevronDown, ListFilter, Search, X } from 'lucide-react';
+import { Check, ChevronDown, ListFilter, Search, X } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import type { AuditActorType, AuditOutcome, AuditRecord, AuditScope } from '@/lib/types-audit';
@@ -46,7 +46,6 @@ import {
   SCOPE_LABEL,
   activeFilterCount,
   isIpAddress,
-  isoSecond,
   parseSearch,
   type AuditLocalFilters,
   type AuditView,
@@ -426,97 +425,6 @@ function MoreFilters({
       </PopoverTrigger>
       <PopoverContent align="end" aria-label="More filters" className="w-80">
         {form}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-/* --------------------------------------------------------------- custom range -- */
-
-/** `2026-10-25T15:10` (a `datetime-local` value, read as UTC) from an instant. */
-function localInputValue(iso: string | null): string {
-  if (!iso) return '';
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? '' : isoSecond(ms).slice(0, 16);
-}
-
-/**
- * "Custom range": a start and an end, both in UTC, to the minute. The header's time
- * range presets cover the relative windows; this sets absolute instants.
- */
-export function AuditCustomRange({
-  view,
-  onApply,
-}: {
-  view: Pick<AuditView, 'from' | 'to'>;
-  onApply: (range: { from: string; to: string }) => void;
-}) {
-  const [open, setOpen] = React.useState(false);
-  const [from, setFrom] = React.useState('');
-  const [to, setTo] = React.useState('');
-  React.useEffect(() => {
-    if (!open) return;
-    const isAbsolute = /^\d{4}-/.test(view.from);
-    setFrom(isAbsolute ? localInputValue(view.from) : '');
-    setTo(view.to && /^\d{4}-/.test(view.to) ? localInputValue(view.to) : '');
-  }, [open, view.from, view.to]);
-  const fromMs = from ? Date.parse(`${from}:00Z`) : NaN;
-  const toMs = to ? Date.parse(`${to}:00Z`) : NaN;
-  const error =
-    !from || !to
-      ? null
-      : Number.isNaN(fromMs) || Number.isNaN(toMs)
-        ? 'Enter a date and a time.'
-        : fromMs >= toMs
-          ? 'The end must be after the start.'
-          : null;
-  const ready = Boolean(from && to && !error);
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-1.5 font-normal">
-          <CalendarRange className="size-4" aria-hidden />
-          Custom
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="end" aria-label="Custom range" className="w-72">
-        <form
-          className="space-y-3"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (!ready) return;
-            onApply({ from: isoSecond(fromMs), to: isoSecond(toMs) });
-            setOpen(false);
-          }}
-        >
-          <p className="text-sm font-medium text-foreground">Custom range (UTC)</p>
-          <div className="space-y-1">
-            <Label htmlFor="audit-range-from">Start</Label>
-            <Input id="audit-range-from" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} className="h-8" />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="audit-range-to">End</Label>
-            <Input
-              id="audit-range-to"
-              type="datetime-local"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              aria-invalid={error ? true : undefined}
-              aria-describedby={error ? 'audit-range-error' : undefined}
-              className="h-8"
-            />
-          </div>
-          {error ? (
-            <p id="audit-range-error" className="text-xs text-critical-text">
-              {error}
-            </p>
-          ) : null}
-          <div className="flex justify-end">
-            <Button type="submit" size="sm" disabled={!ready}>
-              Apply
-            </Button>
-          </div>
-        </form>
       </PopoverContent>
     </Popover>
   );

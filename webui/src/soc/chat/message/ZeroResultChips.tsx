@@ -9,19 +9,17 @@
  * the same observation twice, and a failed read just shows no chips (the answer's own
  * text already says how to widen the search).
  *
- * The chips arrive after the answer has rendered, so they only ever APPEND: they render
- * last, after the follow-ups in the same row (Round 13, SPEC-chat §4.2: ghost chips behind
- * a muted "Widen the search:" label; nothing before them moves), and a chip that a
- * follow-up already offers is left out instead of removing that follow-up
+ * The suggestions arrive after the answer has rendered, so they only ever APPEND: they
+ * render last, as rows after the follow-ups in the answer's one list (Round 20 CHATUI D9,
+ * `AnswerList`: each row behind a muted "Widen the search:"; nothing before them moves),
+ * and one that a follow-up already offers is left out instead of removing that follow-up
  * (`chipsNotInFollowUps`). They stay when the viewer turned suggested follow-ups off:
  * they are honest search widening, not suggestions.
  */
 import * as React from 'react';
 
-import { cn } from '@/lib/cn';
 import type { ChatStep } from '@/lib/types';
 import { getStepObservation, isSafeChatId, type ChatZeroSuggestion } from '../chat-api';
-import { SuggestionChip } from './FollowUps';
 import { zeroChips, zeroResultSteps, type ZeroChip } from './zero-suggestions';
 
 /** At most this many zero-result lookups of one answer are read. */
@@ -76,38 +74,4 @@ export function useZeroResultChips(
     };
   }, [conversationId, enabled, indexes, messageId]);
   return chips;
-}
-
-export interface ZeroResultChipsProps {
-  chips: readonly ZeroChip[];
-  disabled?: boolean;
-  onPick: (question: string) => void;
-  className?: string;
-}
-
-/** The muted label in front of the zero-result chips. */
-export const WIDEN_LABEL = 'Widen the search:';
-
-/** "Widen the search:" and the chips (ghost chips, the follow-ups' style). */
-export function ZeroResultChips({ chips, disabled = false, onPick, className }: ZeroResultChipsProps) {
-  if (!chips.length) return null;
-  return (
-    <div
-      role="group"
-      aria-label="Ways to widen the search"
-      className={cn('flex max-w-full flex-wrap items-center gap-1', className)}
-      data-testid="zero-result-chips"
-    >
-      <span className="px-1 text-xs text-muted-foreground">{WIDEN_LABEL}</span>
-      {/* The chips wrap as ONE block: when they do not all fit beside the label (a
-          phone), they move under it together and wrap there, so the row never reads
-          as one chip beside the label and the rest from the lane edge. Wide, they sit
-          beside the label as before. */}
-      <div className="flex min-w-0 max-w-full flex-wrap items-center gap-1" data-testid="zero-result-chip-list">
-        {chips.map((chip) => (
-          <SuggestionChip key={chip.question} label={chip.label} title={chip.question} disabled={disabled} onClick={() => onPick(chip.question)} />
-        ))}
-      </div>
-    </div>
-  );
 }

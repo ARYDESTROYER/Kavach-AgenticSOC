@@ -18,7 +18,7 @@ import { FlaskConical, Play, RotateCcw, Siren } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
-import type { DemoConfig, DemoIncidentResult, DemoMode } from '@/lib/types';
+import type { DemoConfig, DemoIncidentResult, DemoMode, DemoSourceActivity } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { DASH } from '@/lib/format';
 import { useDemo } from '@/soc/demo';
@@ -239,7 +239,8 @@ export function DemoModeSection() {
           </div>
 
           {/* Knobs: shared NumberField (+/- steppers, clamp-on-blur) + LabeledSlider,
-              matching Settings › Detection so the demo config uses the same primitives. */}
+              matching Settings › Correlation, risk, auto-close so the demo config uses the same
+              primitives. */}
           <div className="grid gap-x-6 gap-y-4 sm:grid-cols-2">
             <NumberField
               label="History"
@@ -355,6 +356,15 @@ export function DemoModeSection() {
               <Label className="text-sm font-medium text-foreground">
                 Native source activity
               </Label>
+              {/* Review DEMO-14: what each simulator sent, a different measure from the
+                  events the Sources page and Logs count for a source over 24 hours. */}
+              <p className="mt-1 text-xs text-muted-foreground">
+                What each simulated source has sent since Demo mode started. Sources and Logs count the events each
+                source holds.
+                {status.source_activity.some(isHeldStore)
+                  ? ' A Demo store the console searches, such as Elasticsearch (ECS logs), shows the events it holds.'
+                  : null}
+              </p>
               <div className="mt-3 divide-y divide-border border-y border-border sm:grid sm:grid-cols-2 sm:divide-y-0 sm:[&>*:nth-child(2n+1)]:border-l-0 xl:grid-cols-4 xl:[&>*:nth-child(2n+1)]:border-l xl:[&>*:nth-child(4n+1)]:border-l-0">
                 {status.source_activity.map((source) => (
                   <div
@@ -376,13 +386,7 @@ export function DemoModeSection() {
                     <p className="mt-1 truncate text-xs text-muted-foreground">
                       {source.protocol || source.wire_format || source.source_type || 'Native feed'}
                     </p>
-                    <p className="mt-2 text-xs tabular-nums text-muted-foreground">
-                      {fmtCount(source.events_total ?? 0)} event{source.events_total === 1 ? '' : 's'} ·{' '}
-                      {fmtCount(source.alerts_total ?? 0)} native alert{source.alerts_total === 1 ? '' : 's'}
-                      {(source.system_detections_total ?? 0) > 0
-                        ? ` · ${fmtCount(source.system_detections_total)} Agentic SOC detection${source.system_detections_total === 1 ? '' : 's'}`
-                        : ''}
-                    </p>
+                    <p className="mt-2 text-xs tabular-nums text-muted-foreground">{sourceActivityLine(source)}</p>
                   </div>
                 ))}
               </div>
@@ -433,6 +437,30 @@ export function DemoModeSection() {
       )}
     </div>
   );
+}
+
+/**
+ * A Demo store the console searches (the Demo Elasticsearch source, ingest mode pull): its
+ * counts are the corpus it holds, never something a simulator sent since Demo mode started.
+ */
+function isHeldStore(source: DemoSourceActivity): boolean {
+  return source.ingest_mode === 'pull';
+}
+
+/**
+ * One source's activity line (Round 19 leftover L7): a simulated push source's events "sent"
+ * since Demo mode started with its Agentic SOC detections; a searched store's events "held".
+ */
+export function sourceActivityLine(source: DemoSourceActivity): string {
+  const events = source.events_total ?? 0;
+  const alerts = source.alerts_total ?? 0;
+  const eventWords = `${fmtCount(events)} event${events === 1 ? '' : 's'}`;
+  const alertWords = `${fmtCount(alerts)} native alert${alerts === 1 ? '' : 's'}`;
+  if (isHeldStore(source)) return `${eventWords} held · ${alertWords}`;
+  const detections = source.system_detections_total ?? 0;
+  const detectionWords =
+    detections > 0 ? ` · ${fmtCount(detections)} Agentic SOC detection${detections === 1 ? '' : 's'}` : '';
+  return `${eventWords} sent · ${alertWords}${detectionWords}`;
 }
 
 /** Render a best-effort capability count (falls back to a dash when absent). */

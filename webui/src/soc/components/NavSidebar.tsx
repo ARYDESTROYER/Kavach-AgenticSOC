@@ -69,6 +69,7 @@ import { useAuth } from '../auth';
 import { ActivityGlyph, BrandActivityRing } from '../chat-activity/glyph';
 import { useChatActivity } from '../chat-activity/store';
 import { useAiCaseCount } from '../investigations/count';
+import { useNavCount } from '../nav-counts/count';
 import {
   NAV_FOOTER_ITEMS,
   NAV_GROUPS,
@@ -162,13 +163,34 @@ const AI_DESCRIPTION_ID = `nav-ai-${AI_ITEM}`;
 export const aiCountText = (count: number) =>
   count > 0 ? `AI investigating ${count.toLocaleString()} case${count === 1 ? '' : 's'}` : '';
 
-/** How many cases the AI investigates now; 0 (and no subscription) without `cases:read`. */
-function useNavAiCount(): number {
-  return useAiCaseCount(useAuth().hasPermission('cases', 'read'));
+/** Round 19 (UIX SPEC 5.1): the Approvals item's count, the proposals waiting. */
+const APPROVALS_ITEM = 'approvals';
+const APPROVALS_DESCRIPTION_ID = `nav-count-${APPROVALS_ITEM}`;
+
+/** "2 approvals waiting" ('' at 0). */
+export const approvalsCountText = (count: number) =>
+  count > 0 ? `${count.toLocaleString()} approval${count === 1 ? '' : 's'} waiting` : '';
+
+/** The figures beside a page name: the AI count and the approvals waiting. */
+interface NavCounts {
+  ai: number;
+  approvals: number;
 }
 
-/** The hidden descriptions the chat destinations and the AI count point at. */
-function ActivityDescriptions({ activity, aiCount }: { activity: NavActivity; aiCount: number }) {
+/**
+ * The navigation's counts. The AI count is 0 (no subscription) without `cases:read`; the
+ * approvals count is 0 (no read) without `proposals:read`, and until its first read.
+ */
+function useNavCounts(): NavCounts {
+  const { hasPermission } = useAuth();
+  const ai = useAiCaseCount(hasPermission('cases', 'read'));
+  const approvals = useNavCount('approvals', hasPermission('proposals', 'read')) ?? 0;
+  return React.useMemo(() => ({ ai, approvals }), [ai, approvals]);
+}
+
+/** The hidden descriptions the chat destinations and the counts point at. */
+function ActivityDescriptions({ activity, counts }: { activity: NavActivity; counts: NavCounts }) {
+  const aiCount = counts.ai;
   return (
     <>
       {Object.entries(activity).map(([id, own]) =>
@@ -181,6 +203,11 @@ function ActivityDescriptions({ activity, aiCount }: { activity: NavActivity; ai
       {aiCount > 0 ? (
         <span id={AI_DESCRIPTION_ID} className="sr-only">
           {aiCountText(aiCount)}
+        </span>
+      ) : null}
+      {counts.approvals > 0 ? (
+        <span id={APPROVALS_DESCRIPTION_ID} className="sr-only">
+          {approvalsCountText(counts.approvals)}
         </span>
       ) : null}
     </>
@@ -327,8 +354,8 @@ interface RowProps {
   shown?: boolean;
   flyoutOpen: boolean;
   activity: NavActivity;
-  /** Cases the AI investigates now (shown on the Case Manager item only). */
-  aiCount: number;
+  /** The counts: the AI count on Case Manager, the approvals waiting on Approvals. */
+  counts: NavCounts;
   reducedMotion: boolean;
   /** The rail's interaction layer (tooltip, flyout); null in the sheet and until it loads. */
   rail: Rail;
@@ -345,7 +372,7 @@ const Row = React.memo(function Row({
   shown: onShow = open,
   flyoutOpen,
   activity,
-  aiCount,
+  counts,
   reducedMotion,
   rail,
   go,
@@ -365,10 +392,18 @@ const Row = React.memo(function Row({
   // The AI count rides the Case Manager item beside its case chat state; the ring turns
   // while either is working. A chat answer that waits, failed or is unread keeps its own
   // mark (the count still shows), so the glyph never hides what the chat needs.
-  const ai = item.id === AI_ITEM ? aiCount : 0;
+  const ai = item.id === AI_ITEM ? counts.ai : 0;
+  // Round 19: Approvals carries the proposals waiting; the same badge, no glyph.
+  const count = ai || (item.id === APPROVALS_ITEM ? counts.approvals : 0);
   const glyph = own?.status && own.status !== 'running' ? own.status : ai > 0 ? 'running' : own?.status ?? null;
-  const stateText = [activityText(own, reducedMotion), aiCountText(ai)].filter(Boolean).join('. ');
-  const described = [describedBy(item.id, own), ai > 0 ? AI_DESCRIPTION_ID : null].filter(Boolean).join(' ') || undefined;
+  const stateText = [activityText(own, reducedMotion), ai ? aiCountText(ai) : approvalsCountText(count)]
+    .filter(Boolean)
+    .join('. ');
+  const described =
+    [describedBy(item.id, own), count > 0 ? (ai ? AI_DESCRIPTION_ID : APPROVALS_DESCRIPTION_ID) : null]
+      .filter(Boolean)
+      .join(' ') || undefined;
+  const countTestId = ai ? 'nav-ai-count' : 'nav-count';
   const ref = React.useRef<HTMLAnchorElement>(null);
 
   // A layout effect: a child's runs before its parent's in the same commit, so the icon is
@@ -471,13 +506,13 @@ const Row = React.memo(function Row({
                 <ActivityGlyph status={glyph} className="block" />
               </span>
             ) : null}
-            {ai > 0 && !sheet ? (
+            {count > 0 && !sheet ? (
               <span
                 aria-hidden
-                data-testid="nav-ai-count-rail"
+                data-testid={`${countTestId}-rail`}
                 className="nav-railmark absolute -bottom-0.5 right-0 min-w-4 rounded-full bg-primary px-1 text-center text-2xs font-semibold leading-4 text-primary-foreground tabular-nums"
               >
-                {ai > 9 ? '9+' : ai}
+                {count > 9 ? '9+' : count}
               </span>
             ) : null}
           </span>
@@ -489,16 +524,16 @@ const Row = React.memo(function Row({
             )}
           >
             <span className="truncate">{item.label}</span>
-            {ai > 0 ? (
+            {count > 0 ? (
               <span
                 aria-hidden
-                data-testid="nav-ai-count"
+                data-testid={countTestId}
                 className="ml-auto rounded-full bg-primary/10 px-1.5 text-2xs font-semibold leading-4 text-primary tabular-nums"
               >
-                {ai.toLocaleString()}
+                {count.toLocaleString()}
               </span>
             ) : null}
-            {glyph ? <ActivityGlyph status={glyph} className={ai > 0 ? undefined : 'ml-auto'} /> : null}
+            {glyph ? <ActivityGlyph status={glyph} className={count > 0 ? undefined : 'ml-auto'} /> : null}
           </span>
         </a>
         {grouped ? (
@@ -592,7 +627,7 @@ interface SurfaceProps {
 function NavRail({ page, onNavigate, logoUrl, productName, reducedMotion }: SurfaceProps) {
   const { groups, footer } = useDestinations();
   const activity = useNavActivity();
-  const aiCount = useNavAiCount();
+  const counts = useNavCounts();
   const collapsed = useNavState((s) => s.collapsed);
   // ONE CHANGE PER FRAME (§4.8.3, the 4x CPU frame budget). A toggle restyles the panel
   // (its state attribute drives the morph in `styles/nav.css`) and moves the page (the
@@ -698,7 +733,7 @@ function NavRail({ page, onNavigate, logoUrl, productName, reducedMotion }: Surf
       shown={!panelCollapsed && openGroups.has(dest.item.id)}
       flyoutOpen={flyout === dest.item.id}
       activity={activity}
-      aiCount={aiCount}
+      counts={counts}
       reducedMotion={reducedMotion}
       rail={rail}
       go={go}
@@ -781,7 +816,7 @@ function NavRail({ page, onNavigate, logoUrl, productName, reducedMotion }: Surf
           {rail ? (
             <rail.RailLayers destinations={everything} page={page} activity={activity} reducedMotion={reducedMotion} go={go} />
           ) : null}
-          <ActivityDescriptions activity={activity} aiCount={aiCount} />
+          <ActivityDescriptions activity={activity} counts={counts} />
         </nav>
       </aside>
     </div>
@@ -795,7 +830,7 @@ function NavRail({ page, onNavigate, logoUrl, productName, reducedMotion }: Surf
 function NavSheet({ page, onNavigate, logoUrl, productName, reducedMotion }: SurfaceProps) {
   const { groups, footer } = useDestinations();
   const activity = useNavActivity();
-  const aiCount = useNavAiCount();
+  const counts = useNavCounts();
   const product = productName || 'Agentic SOC';
   // The current page's group opens with the sheet (so its one current-page marker is
   // rendered and focus can land on it), and the groups then stay still for this open and
@@ -832,7 +867,7 @@ function NavSheet({ page, onNavigate, logoUrl, productName, reducedMotion }: Sur
       open={openGroups.has(dest.item.id)}
       flyoutOpen={false}
       activity={activity}
-      aiCount={aiCount}
+      counts={counts}
       reducedMotion={reducedMotion}
       rail={null}
       go={onNavigate}
@@ -845,7 +880,7 @@ function NavSheet({ page, onNavigate, logoUrl, productName, reducedMotion }: Sur
         {/* pr-12 keeps a long product name clear of the Sheet's close button. */}
         <div className="flex h-14 shrink-0 items-center border-b border-border pl-3.5 pr-12">
           <Brand product={product} logoUrl={logoUrl} go={onNavigate} sheet />
-          <ActivityDescriptions activity={activity} aiCount={aiCount} />
+          <ActivityDescriptions activity={activity} counts={counts} />
         </div>
         <DestinationList groups={groups} footer={footer} row={row} scrollClassName="px-2 py-2" />
       </nav>

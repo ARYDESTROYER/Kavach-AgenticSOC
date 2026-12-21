@@ -1,0 +1,261 @@
+{
+  "request": "GET /api/investigator-logs/comparison (offline stack, a comparison running, no pairs yet)",
+  "status": 200,
+  "body": {
+    "available": true,
+    "reason": null,
+    "view": {
+      "runbook_id": "@investigator-logs",
+      "trial": {
+        "trial_id": "trial-c77fac28eba1",
+        "version": 2,
+        "content_hash": "",
+        "phase": "collecting",
+        "started_at": "2026-12-16T13:41:32.526630+00:00",
+        "started_by": "",
+        "ended_at": null,
+        "ended_by": null,
+        "end_reason": null,
+        "end_note": null,
+        "settings": {
+          "target_pairs": 100,
+          "min_days": 14,
+          "max_days": 90,
+          "sample_rate": null,
+          "max_cases_per_day": 20,
+          "lookup_dry_run": false,
+          "disagreement_review": true
+        },
+        "counters": {
+          "population": 0,
+          "sampled": 0,
+          "recorded": 0,
+          "identical": 0,
+          "excluded": {},
+          "skipped": {},
+          "cap_days": 0,
+          "spend_usd": 0.0,
+          "lookup_steps": {},
+          "models": {},
+          "roles": {}
+        },
+        "reading_at": "2026-12-16T13:41:32.536230+00:00",
+        "origin": "start",
+        "returned_from_version": null,
+        "meanwhile": null,
+        "restored_version": null,
+        "published_from_trial": null,
+        "subject": "investigator_mode"
+      },
+      "reading": {
+        "reading": "not_enough_evidence",
+        "reasons": [
+          {
+            "code": "min_days",
+            "have": 0.0,
+            "need": 14.0
+          },
+          {
+            "code": "min_pairs",
+            "have": 0.0,
+            "need": 30.0
+          },
+          {
+            "code": "classified_disagreements",
+            "have": 0.0,
+            "need": 10.0
+          }
+        ],
+        "paired": 0,
+        "target_pairs": 100,
+        "days_running": 0,
+        "min_days": 14,
+        "alpha": 0.01,
+        "interim": true
+      },
+      "normal": {
+        "arm": "normal",
+        "would_close": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "would_escalate": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "left_for_person": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "agreed_with_people": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "made_no_call": 0,
+        "missed_threats": 0,
+        "right_calls": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "median_cost_usd": null,
+        "median_seconds": null
+      },
+      "with_trial": {
+        "arm": "trial",
+        "would_close": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "would_escalate": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "left_for_person": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "agreed_with_people": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "made_no_call": 0,
+        "missed_threats": 0,
+        "right_calls": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "median_cost_usd": null,
+        "median_seconds": null
+      },
+      "disagreements": {
+        "paired": 0,
+        "same_verdict": 0,
+        "discordant": 0,
+        "classified": 0,
+        "trial_right": 0,
+        "normal_right": 0,
+        "waiting": 0,
+        "unlabelled": 0,
+        "reviews_requested": 0,
+        "trial_only_missed": [],
+        "work_off_people": 0,
+        "work_off_people_false_positive": 0,
+        "work_off_people_threat": 0
+      },
+      "test": {
+        "b": 0,
+        "c": 0,
+        "p_exact": null,
+        "chi2_corrected": null,
+        "alpha": 0.01,
+        "interim": true,
+        "significant": false
+      },
+      "people": {
+        "cases": 0,
+        "classified": 0,
+        "false_positive": 0,
+        "threat": 0,
+        "resolved": 0,
+        "median_resolve_seconds": null,
+        "trial_matched": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "normal_matched": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "note": "comparison, not cause"
+      },
+      "incumbents": [],
+      "per_rule": [],
+      "lookups": {
+        "records": 0,
+        "ok": 0,
+        "empty": 0,
+        "partial": 0,
+        "error": 0,
+        "not_applicable": 0
+      },
+      "separate": {
+        "identical_by_construction": 0,
+        "not_consulted": 0,
+        "pending": 0,
+        "excluded": {}
+      },
+      "previous": [],
+      "cost_withheld": false,
+      "spend_usd": 0.0,
+      "progress": {
+        "paired": 0,
+        "target_pairs": 100,
+        "days_running": 0,
+        "min_days": 14,
+        "max_days": 90,
+        "classified": 0,
+        "classified_needed": 10,
+        "discordant": 0,
+        "disagreement_rate": {
+          "count": 0,
+          "of": 0,
+          "minimum": 30,
+          "rate": null,
+          "interval": null
+        },
+        "paired_last_7_days": 0,
+        "window_days": 1,
+        "per_day": 0.0,
+        "remaining_pairs": 100,
+        "projected_target_day": null,
+        "projection": "no_recent_pairs",
+        "sampling_stopped_reason": null,
+        "projected_paired_at_end": null,
+        "min_days_day": "2026-12-30",
+        "sampling_ends_day": "2027-03-16",
+        "smallest_one_sided": 8,
+        "needed_c_for_ahead": 10,
+        "needed_b_for_behind": 8,
+        "alpha": 0.01,
+        "interim": true
+      },
+      "generated_at": "2026-12-16T13:41:32.541138+00:00"
+    }
+  }
+}

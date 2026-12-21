@@ -228,13 +228,22 @@ describe('MfaSetupCard — pendingToken (login-phase mandated enrollment)', () =
     expect(enrollSetupMock).not.toHaveBeenCalled();
 
     // Session-authed enrollment keeps its existing flow: no saved-codes ack gate
-    // (Cancel + re-setup remain available), and the code alone enables the submit.
+    // (Cancel + re-setup remain available), and the code alone is enough: a complete
+    // code is checked on its own (Round 17) through the session route.
+    confirmMock.mockResolvedValue({ ok: true });
     fireEvent.click(screen.getByRole('button', { name: /turn on two-factor/i }));
     await screen.findByText('PENDSECRET23456789');
     expect(screen.queryByLabelText(/saved my recovery codes/i)).toBeNull();
     fireEvent.change(screen.getByLabelText(/enter the 6-digit code/i), {
+      target: { value: '65432' },
+    });
+    expect(screen.getByRole('button', { name: 'Verify and turn on' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/enter the 6-digit code/i), {
       target: { value: '654321' },
     });
-    expect(screen.getByRole('button', { name: 'Verify and turn on' })).toBeEnabled();
+    await waitFor(() => expect(confirmMock).toHaveBeenCalledWith('654321'));
+    expect(enrollConfirmMock).not.toHaveBeenCalled();
+    // The enrollment closes once the confirm resolves.
+    await waitFor(() => expect(screen.queryByText('PENDSECRET23456789')).toBeNull());
   });
 });

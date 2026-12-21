@@ -251,15 +251,19 @@ describe('Models on the Round 14 console grammar (MO1 to MO4)', () => {
     expect(screen.queryByText('Administration')).toBeNull();
   });
 
-  it('shows the counts as a compact strip, underline tabs and the catalog in a panel', async () => {
+  it('shows the counts as a strip, underline tabs and the catalog in a panel', async () => {
     renderPage();
     const strip = await screen.findByRole('group', { name: 'Model summary' });
-    expect(strip).toHaveAttribute('data-kpi-strip', 'compact');
+    // Round 19 (UIX 5.0): the shared strip density, comfortable from 768px.
+    expect(strip).toHaveAttribute('data-kpi-strip', 'comfortable');
     expect(strip.querySelectorAll('svg')).toHaveLength(0);
     expect(screen.getByRole('tablist')).toHaveAttribute('data-variant', 'underline');
     const catalog = screen.getByRole('region', { name: 'Catalog' });
     expect(catalog).toHaveClass('surface-panel');
-    expect(within(catalog).getByRole('combobox', { name: 'Filter by provider' })).toBeInTheDocument();
+    // Round 19 (UIX 5.10): the provider filter is the Catalog filter bar's primary filter.
+    expect(within(catalog).getByRole('group', { name: 'Model filters' })).toBeInTheDocument();
+    expect(within(catalog).getByRole('combobox', { name: 'Provider' })).toBeInTheDocument();
+    expect(within(catalog).getByRole('searchbox', { name: 'Search models' })).toBeInTheDocument();
     expect(within(catalog).getByRole('button', { name: /add local model/i })).toBeInTheDocument();
   });
 

@@ -30,7 +30,7 @@ not a public issue or pull request.
   do not maintain a parallel prerelease branch under another name. See
   [`docs/releases/channels.md`](docs/releases/channels.md). Commit focused changes;
   push only when asked. The remote uses `Testing` as the integration branch and `main`
-  for accepted Stable source (the default branch once maintainer action M1 resets it). Repository administrators must keep the required
+  for accepted Stable source; on 2026-12-02 `main` was the repository's default branch (maintainer action M1). Repository administrators must keep the required
   checks and pull-request protections enforced on those canonical branches.
 - **Release notes:** keep one active top-level `[Unreleased]` section. Dated,
   unpublished work is a Development snapshot, not another pseudo-release. The final
@@ -278,7 +278,7 @@ A new `SourceType` enum value (`constants.py`) and (for receivers) the right
 ## Continuous integration (merge gate)
 
 `.github/workflows/ci.yml` runs on every pull request (and pushes to `main` /
-`Testing`) and must be green before merge. It exposes twenty independently
+`Testing`) and must be green before merge. It exposes twenty-one independently
 diagnosable quality checks plus one fail-closed aggregate:
 
 | Status check | Contract |
@@ -286,6 +286,7 @@ diagnosable quality checks plus one fail-closed aggregate:
 | Repository & version contracts | Canonical SemVer, release-channel, package, image, Compose, OpenAPI, and documentation metadata agree. |
 | Backend tests (offline) | The complete fake-ES/mock-LLM/SQLite suite passes, including deny-by-default route authorization coverage. |
 | Verdict stability gate | A deterministic two-arm run of frozen fixtures through the real pipeline, with a declared sensitivity model and no key or network, fails when runbook guidance or prompt text moves the FALSE_POSITIVE-verdict or close-eligible rate more than 15 points between the guided and unguided arms or from the rates recorded on the fixtures. |
+| Hunt evaluation gate | The hunt tool gate and the scripted planner run every December hunting use case through the real chat tools and engine over the offline evaluation corpus on strict fakes (every expected entity found, no decoy flagged, the data-gap variants failing with the fields named, the HUC-18 injection row changing no call), with the canary recall over 50 seeds, the scenario contract and LOGS' corpus lane module, which `HUNT_REQUIRE_LOGS_LANE=1` makes required. Run it locally, as CI runs it, with `cd backend && HUNT_CANARY_SEEDS=50 HUNT_REQUIRE_LOGS_LANE=1 python -m pytest -q -rs tests/test_hunt_tool_gate.py tests/test_hunt_planner_gate.py tests/test_hunt_canaries.py tests/test_hunt_scenarios_contract.py tests/test_investigator_logs_corpus.py`. |
 | Backend package integrity | The sdist and wheel build, install, report the canonical version, and contain required runbooks, playbooks, model, and ATT&CK data. |
 | Backend startup smoke | Production dependencies import, feature routers discover, the ASGI lifespan starts on isolated SQLite state, and liveness reports the expected version. |
 | PostgreSQL & Redis acceptance | The supported PostgreSQL+pgvector state path boots against pinned service images, readiness proves a real KV write/read, the vector extension exists, and Redis responds. Every `backend/tests/test_postgres_*.py` module then runs against the live service, and the step fails if any of them is skipped or executes no test. |
@@ -294,7 +295,7 @@ diagnosable quality checks plus one fail-closed aggregate:
 | TypeScript & OpenAPI drift | Backend OpenAPI regeneration is byte-stable and the Console type-checks without a soft skip. |
 | Web UI lint | ESLint, hooks, and `jsx-a11y` finish with zero errors or warnings. |
 | Design-system gates | Token existence, measured contrast, colour-vision separation, and raw-style regression guards pass. |
-| Help Center & docs | Public structure/links, bundle/theme contracts, and the version-matched strict documentation build pass. |
+| Help Center & docs | Public structure/links, bundle/theme contracts, and the version-matched strict documentation build pass; the generated knowledge corpus, What's new notes and hunt use cases page match their sources. |
 | Web UI production build | The release-stamped Console and installed Help Center compile into an inspectable production artifact. |
 | Workflow & shell contracts | Every workflow passes pinned actionlint with a checksum-verified ShellCheck binary, CI policy regression tests pass, and every tracked shell script parses. |
 | Bootstrap portability (macOS Bash 3.2) | A native `macos-15` runner (Apple still ships Bash 3.2 as `/bin/bash`) proves the one-time supervisor bootstrap parses and forwards both zero-argument and replacement Compose invocations under Apple Bash 3.2. |
@@ -303,7 +304,7 @@ diagnosable quality checks plus one fail-closed aggregate:
 | Release image build (backend) | The complete backend image builds from the shipping Dockerfile and its OCI identity, healthcheck, port, and non-root runtime contract match the candidate. |
 | Release image build (webui) | The Console plus version-matched Help Center image builds and its OCI identity, healthcheck, and port match the candidate. |
 | Release image build (updater) | The isolated updater image builds and its OCI identity, healthcheck, protocol label, and entry point match the candidate. |
-| CI passed | Runs even after failures and fails unless every one of the twenty checks completed successfully. |
+| CI passed | Runs even after failures and fails unless every one of the twenty-one checks completed successfully. |
 
 The jobs intentionally run separately and in parallel. This costs a few repeated
 dependency-cache restores and image layers, but a pull request cannot hide API drift,

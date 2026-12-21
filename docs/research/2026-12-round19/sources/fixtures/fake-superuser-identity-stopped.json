@@ -1,0 +1,78 @@
+{
+  "checks": [
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 0,
+          "method": "GET",
+          "path": "/_security/_authenticate",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 0,
+      "evidence": {
+        "api_key_name": null,
+        "authentication_type": "realm",
+        "d9": true,
+        "flavour": "elasticsearch",
+        "realm": null,
+        "roles": [
+          "superuser"
+        ],
+        "username": "elastic"
+      },
+      "fixes": [],
+      "group": "identity",
+      "id": "C3",
+      "remediation": "Create a read-only API key with the snippet under API key (read-only), then test again.",
+      "status": "fail",
+      "summary": "This credential is the elastic superuser.",
+      "title": "Identity"
+    },
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {},
+      "fixes": [],
+      "group": "identity",
+      "id": "C4",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: fix the key first.",
+      "title": "Privileges"
+    },
+    {
+      "calls": [],
+      "duration_ms": 0,
+      "evidence": {},
+      "fixes": [],
+      "group": "identity",
+      "id": "C5",
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: fix the key first.",
+      "title": "Cluster and version"
+    }
+  ],
+  "demo": false,
+  "draft": true,
+  "duration_ms": 7,
+  "endpoint": "https://elasticsearch:9200",
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:22:15.943269+00:00",
+  "group": "identity",
+  "run_id": "c20701ce2882d0fe01054e75ecc0ad88",
+  "source_id": null,
+  "source_name": "New source",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:22:15.942764+00:00",
+  "stop": true,
+  "stop_reason": "This key has more access than Agentic SOC allows. Replace it, then test again.",
+  "stored": false,
+  "suggestions": null
+}

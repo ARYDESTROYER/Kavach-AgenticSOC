@@ -1,6 +1,6 @@
 # Install Agentic SOC
 
-This guide installs **Agentic SOC 0.2.0** step by step: from a first look on a workstation,
+This guide installs **Agentic SOC 0.2.1** step by step: from a first look on a workstation,
 through the recommended Docker Compose stack and its setup wizard, to a hardened deployment.
 Every screenshot is a real capture of the Console. Numbered amber outlines mark the
 fields and buttons each step talks about, and the table under each screenshot explains them.
@@ -114,7 +114,8 @@ admitting sensitive or loss-intolerant data.
 The demo starts the API and the Console directly on your machine (no Docker), signs in a seeded
 demo administrator, completes setup and turns on the isolated **Demo Mode**. Synthetic stories
 from five simulated sources (Splunk HEC, QRadar, Wazuh, syslog and Microsoft Entra ID) pass
-through the real parsing, OCSF, correlation, investigation and decision pipeline. The model is a
+through the real parsing, OCSF, correlation, investigation and decision pipeline, beside a
+read-only Elasticsearch (ECS logs) source that the Logs explorer and chat search. The model is a
 deterministic `$0` mock, even if you have provider keys in your environment.
 
 1. Clone the repository and start the demo from its root:
@@ -144,12 +145,12 @@ Change the ports with `BACKEND_PORT` and `WEBUI_PORT`.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-overview-dark.webp">
-  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp">
+  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp">
 </picture>
 
 *The demo opens on the Cyber Defence Center with synthetic cases, the noise reduction flow and
 the Human vs AI split. The **Demo mode** badge in the header shows that triage runs in the
-isolated demo store. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.*
+isolated demo store. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.*
 
 > [!WARNING]
 > `Admin` / `Admin@123` is a demo credential. Never expose the demo on a network, never reuse
@@ -199,14 +200,14 @@ Then choose what to build:
 
 | You want | Run | When to use it |
 | --- | --- | --- |
-| **Stable 0.2.0** | `git checkout v0.2.0` | Only after the `v0.2.0` [GitHub Release](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases) exists with its signed plan. Git reports a detached HEAD, which is expected for a tag |
+| **Stable 0.2.1** | `git checkout v0.2.1` | Only after the `v0.2.1` [GitHub Release](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases) exists with its signed plan. Git reports a detached HEAD, which is expected for a tag |
 | **Testing** | `git checkout Testing` | The integration branch: the next candidate, for evaluation of unreleased work |
-| **Current Stable source** | `git checkout main` | The last accepted Stable tree. Check it out explicitly: on 2026-11-27 the repository's default branch was still `Testing` |
+| **Current Stable source** | `git checkout main` | The last accepted Stable tree. On 2026-12-02 it was also the repository's default branch (on 2026-11-27 the default was still `Testing`) |
 
 Keep a full clone (no `--depth 1`): a later updater bootstrap checks that the release tag is an
 annotated tag contained in `origin/main`. Never create or move a release tag locally. Tags
 `v0.1.4` to `v0.1.12` are historical publication records and are not installation sources; the
-[release notes](docs/releases/0.2.0.md) and [release channels](docs/releases/channels.md) explain
+[release notes](docs/releases/0.2.1.md) and [release channels](docs/releases/channels.md) explain
 the Stable and Testing contract.
 
 ### 5.3 Configure the environment file
@@ -248,8 +249,8 @@ Then add one provider key, for example `TLSOC_OPENAI_API_KEY=<your key>`.
 | `TLSOC_ANTHROPIC_API_KEY` | Optional | Alternative provider for Claude models. Assign models to roles in **Settings → General → Models** after launch |
 | `TLSOC_EMBEDDING_API_KEY` | Optional | Embeddings for knowledge retrieval. Falls back to the OpenAI key, then to local hashing embeddings |
 | `TLSOC_AUTH_COOKIE_SECURE` | Set `true` behind TLS | Makes the session cookie HTTPS-only. Required before **Remember me** is offered over the network |
-| `TLSOC_RELEASE_CHANNEL` | Leave `testing` | Set `stable` only when you build the exact `v0.2.0` tag. A Testing build must not report itself as Stable |
-| `TLSOC_ES_URL`, `TLSOC_ES_API_KEY`, `TLSOC_ES_CA_CERT`, `TLSOC_ES_VERIFY_CERTS` | Optional | Pre-seed one Elasticsearch, OpenSearch or Wazuh pull source at boot. This is the restart-safe alternative to typing the key in the wizard. `TLSOC_ES_CA_CERT` is a file path inside the backend container, not a host path: for a private CA, mount the certificate with an [override file](#use-an-override-file-for-local-changes) (under `tlsoc-backend`, `volumes:` `- /absolute/host/path/ca.crt:/certs/ca.crt:ro`, with an absolute host path to a file the container user can read) and set `TLSOC_ES_CA_CERT=/certs/ca.crt` |
+| `TLSOC_RELEASE_CHANNEL` | Leave `testing` | Set `stable` only when you build the exact `v0.2.1` tag. A Testing build must not report itself as Stable |
+| `TLSOC_ES_URL`, `TLSOC_ES_API_KEY`, `TLSOC_ES_CA_CERT`, `TLSOC_ES_VERIFY_CERTS` | Optional | Pre-seed one Elasticsearch pull source at boot. This is the restart-safe alternative to typing the key in the wizard. In 0.2.1 this backend reads Elasticsearch only: an OpenSearch or Wazuh indexer at this address reads Error, `this backend reads Elasticsearch only` (see [COMPATIBILITY.md](COMPATIBILITY.md)). `TLSOC_ES_CA_CERT` is a file path inside the backend container, not a host path: for a private CA, mount the certificate with an [override file](#use-an-override-file-for-local-changes) (under `tlsoc-backend`, `volumes:` `- /absolute/host/path/ca.crt:/certs/ca.crt:ro`, with an absolute host path to a file the container user can read) and set `TLSOC_ES_CA_CERT=/certs/ca.crt` |
 | `TLSOC_ABUSEIPDB_API_KEY`, `TLSOC_VIRUSTOTAL_API_KEY` | Optional | Keyed enrichment. Keyless providers run without keys. The base Compose file also forwards the Round 3 keys listed in `.env.example` (for example `TLSOC_GREYNOISE_API_KEY` and `TLSOC_SHODAN_API_KEY`); only the twelve Round 11 keys need `deploy/docker-compose.enrichment-keys.yml` (see below) |
 | `TLSOC_PG_USER`, `TLSOC_PG_DB` | Optional | Database user and name, both `tlsoc` by default. Like the password, they apply only when the `tlsoc-pgdata` volume is first created: set them before the first `up` and do not change them afterwards |
 | `TLSOC_AUTH_TOKEN_HOURS` | Optional | Token lifetime of a sign-in without Remember me (default 12; values above 144 are reduced to 144) |
@@ -366,23 +367,23 @@ curl --fail http://localhost:8080/api/health/ready
 curl --fail http://localhost:8080/api/health/build-info
 ```
 
-This is real output from a local run of the 0.2.0 **demo backend** (`127.0.0.1:8088`, with an
-in-memory state store), pretty-printed with `python3 -m json.tool` so you know the shape of each
-answer:
+This is output from a 0.2.1 backend, shown at the documented address (`127.0.0.1:8088`, with an
+in-memory state store) and pretty-printed with `python3 -m json.tool` so you know the shape of
+each answer. `commit_sha` and `build_time` differ for every build:
 
 ```console
 $ curl -s http://127.0.0.1:8088/api/health/live | python3 -m json.tool
 {
     "status": "ok",
     "service": "tlsoc-agentic-triage",
-    "version": "0.2.0"
+    "version": "0.2.1"
 }
 
 $ curl -s http://127.0.0.1:8088/api/health/ready | python3 -m json.tool
 {
     "status": "ready",
     "ready": true,
-    "version": "0.2.0",
+    "version": "0.2.1",
     "store_type": "InMemoryESClient",
     "checks": {
         "state_store": true
@@ -392,10 +393,10 @@ $ curl -s http://127.0.0.1:8088/api/health/ready | python3 -m json.tool
 $ curl -s http://127.0.0.1:8088/api/health/build-info | python3 -m json.tool
 {
     "service": "tlsoc-agentic-triage",
-    "version": "0.2.0",
+    "version": "0.2.1",
     "release_channel": "testing",
-    "commit_sha": "f82e5906f3d969ef23d01ffec1c3c67ca008baa1",
-    "build_time": "2026-11-25T07:28:10+00:00",
+    "commit_sha": "8b1a2d2c8a891ca5e701785c57d966a88460f5de",
+    "build_time": "2026-12-16T11:04:29+00:00",
     "state_backend": "elasticsearch",
     "ocsf_version": "1.4.0",
     "provenance_complete": true,
@@ -425,7 +426,7 @@ account yet, the first screen is **Create your admin account**.
 
 ### 5.9 Create the first administrator
 
-![First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below.](docs/assets/screenshots/install-01-create-admin.webp)
+![First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with numbered callouts on the admin username soc-admin, the display name SOC Administrator, the masked password rated Strong, the masked confirm password and the Create admin and sign in button below them.](docs/assets/screenshots/install-01-create-admin.webp)
 
 *Figure 1. Create your admin account, the first screen of a new installation.*
 
@@ -439,7 +440,7 @@ account yet, the first screen is **Create your admin account**.
 
 Agentic SOC then offers a second factor:
 
-![Secure your account screen offering an optional second factor, with a Turn on two-factor button and a Skip for now and continue link.](docs/assets/screenshots/install-01b-secure-account.webp)
+![Secure your account screen on the white sign-in panel offering an optional second factor, with a Turn on two-factor button and, at the foot of the panel, a Skip for now and continue button.](docs/assets/screenshots/install-01b-secure-account.webp)
 
 *Figure 2. Secure your account. **Turn on two-factor** enrols a TOTP authenticator app now with a
 QR code and recovery codes; **Skip for now & continue** goes straight to setup. You can enrol
@@ -462,7 +463,7 @@ on.*
 Creating the administrator signs you in, so you go straight to the setup wizard. The sign-in
 screen is what you and your team see on every later visit. It has two steps.
 
-![Sign-in screen titled Sign in to Agentic SOC with the username soc-admin entered and the Continue button.](docs/assets/screenshots/install-02a-sign-in-username.webp)
+![Sign-in screen titled Sign in to Agentic SOC on a white panel framed by soft grey tiles, with numbered callouts on the username field, soc-admin entered, and the dark teal Continue button.](docs/assets/screenshots/install-02a-sign-in-username.webp)
 
 *Figure 3. Sign-in, step 1.*
 
@@ -471,7 +472,7 @@ screen is what you and your team see on every later visit. It has two steps.
 | 1 | **Username** | Type your username |
 | 2 | **Continue** | Moves to the password step |
 
-![Sign-in password step for soc-admin with a masked password field, a Remember me checkbox and the Sign in button.](docs/assets/screenshots/install-02-sign-in.webp)
+![Sign-in password step for soc-admin with numbered callouts on the masked password field, the Remember me checkbox and the dark teal Sign in button.](docs/assets/screenshots/install-02-sign-in.webp)
 
 *Figure 4. Sign-in, step 2. **Back** returns to the username.*
 
@@ -491,17 +492,21 @@ screen is what you and your team see on every later visit. It has two steps.
 Until setup is complete, the Console shows the setup workspace instead of the operational pages.
 Every stage has the same frame: the four stages in a left rail (a check means ready, an amber
 triangle means it needs attention), `Step N of 4` at the top right, a **Back** button, and a
-primary button that reads **Continue**, **Skip for now** when the stage has nothing configured,
-or **Launch Agentic SOC** on the last stage. The note at the bottom of the rail is the rule for
+forward button that reads **Continue**, **Skip for now** when the stage has nothing configured,
+or **Launch Agentic SOC** on the last stage. Each stage has at most one filled primary action.
+On Data sources it is **Add your first source** before a source exists, the source flow's own
+button while the flow is open (none while you choose a connector, and **Testing** is disabled
+while the test runs), and the forward button **Continue** once a source is saved; while the
+flow is open the forward button is a secondary one beside it. The note at the bottom of the rail is the rule for
 every secret: provider and connector secrets are write-only, and the Console only reports whether
 each one is configured. Moving between stages changes nothing by itself. Choosing **Synthetic demo**
 turns Demo Mode on at once (choosing **Live environment** again asks before removing it), a source
-is saved when you choose **Add source**, a typed provider key when you leave stage 3, and setup is
+is saved when you choose **Save source**, a typed provider key when you leave stage 3, and setup is
 completed only by **Launch Agentic SOC**.
 
 #### Stage 1: Workspace
 
-![Setup wizard first stage, How do you want to start, with two options: Live environment, selected, and Synthetic demo, plus a Continue button.](docs/assets/screenshots/install-03-setup-workspace.webp)
+![Setup wizard first stage, How do you want to start, with numbered callouts on its two options, Live environment, selected, and Synthetic demo, and on the Continue button.](docs/assets/screenshots/install-03-setup-workspace.webp)
 
 *Figure 5. How do you want to start?*
 
@@ -513,98 +518,108 @@ completed only by **Launch Agentic SOC**.
 
 #### Stage 2: Data sources
 
-Choose **Add your first source** to open the connector catalog. To finish setup first and add
-sources later from the **Sources** page, choose **Skip for now** instead.
+Choose **Add your first source** to open the stepped **Add a source** flow, the same flow as
+the **Sources** page. To finish setup first and add sources later from **Sources**, choose
+**Skip for now** instead. While the flow is open it owns the step's primary action (**Test
+connection**, **Continue with warnings** or **Save source**), so the setup footer's **Skip for
+now** is a secondary button beside it. Once a connector is chosen, the flow lists its six
+steps on its left: Choose a connector, Connect, Test, Choose data, Map fields, and Review and
+save. The figures below were
+taken against a test cluster that serves synthetic ECS records at `https://elasticsearch:9200`.
 
-![Connector picker in the setup wizard with a connector search box and cards for Elasticsearch, OpenSearch and Wazuh, the Elasticsearch card outlined.](docs/assets/screenshots/install-04a-choose-connector.webp)
+![The Choose a connector step of the Add a source flow in the setup wizard, numbered callouts on the Search connectors box and the Elasticsearch / ELK card, above the SIEM and log stores group where OpenSearch and Wazuh read Not read by this backend yet, then Network transports and Message queues.](docs/assets/screenshots/install-04a-choose-connector.webp)
 
-*Figure 6. Choose and configure a connector. The catalog lists 19 connectors: SIEM and log stores
-(Elasticsearch / ELK, OpenSearch, Wazuh), transports and receivers (Generic Webhook, Splunk HEC,
-Syslog), queues and brokers (Kafka or Redpanda, Kinesis, SQS, Event Hubs, Pub/Sub, MQTT, NATS,
-RabbitMQ, Redis Streams), object stores (S3 or Security Lake, Azure Blob, Google Cloud Storage) and
-a local file tail. Each card's **?** button explains the connector.*
+*Figure 6. Step 1, Choose a connector. The catalogue groups 19 connectors: SIEM and log stores
+(Elasticsearch / ELK, OpenSearch, Wazuh), network transports (Generic Webhook, Splunk HEC,
+Syslog), message queues (Kafka or Redpanda, Kinesis, SQS, Event Hubs, Pub/Sub, MQTT, NATS,
+RabbitMQ, Redis Streams), object stores (S3 or Security Lake, Azure Blob, Google Cloud Storage)
+and a local file tail. Each card says how the connector ingests.*
 
 | # | Control | What to do |
 | --- | --- | --- |
-| 1 | **Search connectors…** | Filter the catalog by name |
-| 2 | **Elasticsearch / ELK** card | Select the connector. This walkthrough uses Elasticsearch; OpenSearch and Wazuh have the same shape |
+| 1 | **Search connectors** | Filter the catalogue by name. The arrow keys move between cards and Enter chooses |
+| 2 | **Elasticsearch / ELK** card | Choose the connector. OpenSearch and the Wazuh indexer can be saved, but this backend reads Elasticsearch only in 0.2.1, so their cards read **Not read by this backend yet** |
 
-The source editor is generated from the connector's manifest, so every connector shows only the
-fields it supports. It is taller than one screen; figures 7 to 9 follow it from top to bottom.
+![The Connect step for Elasticsearch / ELK, scrolled to its Connection section, with numbered callouts on the Elasticsearch URL https://elasticsearch:9200, the masked API key (read-only), the pasted CA certificate (PEM), the index pattern all-logs-* and the Test connection button.](docs/assets/screenshots/install-04b-connect.webp)
 
-![Elasticsearch source editor in the setup wizard with the display name Production SIEM, the Elasticsearch URL https://siem.example.internal:9200 and an empty read-only API key field.](docs/assets/screenshots/install-04-setup-sources.webp)
+*Figure 7. Step 2, Connect, below the **Display name** (`Production SIEM`) and the **Source
+ID** derived from it, which is used in links and the API and cannot be changed later.*
 
-*Figure 7. The top of the Elasticsearch / ELK source editor. **How to add Elasticsearch / ELK**
-expands a step-by-step guide. The **Enabled**, **Primary (the agent reads from this)** and
-**Auto-Correlate** switches are on for the first source.*
-
-| # | Field | What to do |
+| # | Field or button | What to do |
 | --- | --- | --- |
-| 1 | Selected connector | Confirms the connector. **Choose a different connector** returns to the catalog |
-| 2 | **Display name** | A recognisable name shown across the Console, for example `Production SIEM` |
-| 3 | **Elasticsearch URL** (required) | The cluster's HTTP API as the backend container reaches it, for example `https://elasticsearch:9200` on a shared Docker network. `localhost` here means the backend container itself |
-| 4 | **API key (read-only)** | Paste a key that can only read your log indices ([how to mint one](#mint-a-read-only-key)). Never `elastic` or `kibana_system`. It is stored in the secret tier and only ever shown as configured. The capture leaves it empty because the example host does not exist |
+| 1 | **Elasticsearch URL** (required) | The cluster's HTTP API as the backend container reaches it, for example `https://elasticsearch:9200` on a shared Docker network. `localhost` here means the backend container itself |
+| 2 | **API key (read-only)** | Paste a key that can only read your log indices ([how to mint one](#mint-a-read-only-key)). Never `elastic` or `kibana_system`. It is stored in the secret tier and only ever shown as configured |
+| 3 | **CA certificate (PEM)** | For a private CA, paste the CA's PEM text, choose a `.pem` or `.crt` file (it is read in the browser; only its text is kept), or give a path mounted into the backend container, such as `/certs/ca.crt` from the `TLSOC_ES_CA_CERT` row in [section 5.3](#53-configure-the-environment-file). Leave it blank for a public CA. Keep **Verify TLS certificates** on; turn it off only for a throwaway lab |
+| 4 | **Index pattern to test** | The indices the test reads, for example `all-logs-*`. You choose the feeds and their roles after the test |
+| 5 | **Test connection** | Runs the test on this draft. Nothing is saved yet |
 
-Below the key, **CA certificate (PEM)** is for a private CA. Leave it blank for a public CA.
-For a private CA, mount the certificate into the backend container as the `TLSOC_ES_CA_CERT` row
-in [section 5.3](#53-configure-the-environment-file) shows, and type its container path, for
-example `/certs/ca.crt`.
+When this deployment already has an Elasticsearch read key, **Where is the data?** also offers
+**This deployment's Elasticsearch connection**, which needs no URL or key of its own. **How to
+create a read-only key** shows the request that creates the key `agentic-soc-read`.
 
-> [!WARNING]
-> **Known issue in 0.2.0:** the field also offers to take pasted PEM text or a selected `.pem` or
-> `.crt` file, but the backend passes the value to the Elasticsearch client as a file path. Pasted
-> or uploaded certificate text is not a path, so the source cannot use it. Use a mounted path.
+![The Test step after a run: the summary Works, with 3 warnings and its counts, 14 passed, 3 warnings, 1 not permitted and 3 info, above the Connection group, with numbered callouts on the summary, the URL check reading 'elasticsearch' resolves to 172.18.0.4; port 9200, and the Reach and TLS check naming the certificate issued by Example internal CA (documentation).](docs/assets/screenshots/install-04c-test.webp)
 
-![Elasticsearch source editor scrolled to the Verify TLS certificates switch and the Field mapping fields, with the log index pattern all-logs-* outlined.](docs/assets/screenshots/install-04b-source-index-pattern.webp)
-
-*Figure 8. TLS verification and field mapping. The mapping defaults suit ECS-shaped data:
-`@timestamp`, `source.ip`, `user.name`, `host.name` and `event.module`.*
-
-| # | Field | What to do |
-| --- | --- | --- |
-| 1 | **Verify TLS certificates** | Keep it on. Turn it off only for a throwaway lab with self-signed certificates |
-| 2 | **Log index pattern** (required) | The index pattern or data view the agent reads, for example `all-logs-*`. Comma-separated patterns are allowed. Start with the narrowest pattern that holds your alerts |
-
-> [!WARNING]
-> **Known issue in 0.2.0:** the **Log index pattern** field shows `all-logs-*` before you type
-> anything, but that displayed default does not count as a value. If you leave it untouched,
-> **Add source** fails with `Please complete required fields: Log index pattern`. Clear the field
-> and type the pattern yourself. The same applies to the index pattern fields of the OpenSearch
-> and Wazuh connectors.
-
-Further down, the **Feeds** block describes what this source reads: the index pattern, a role
-(**Events**, **Alerts** or **Ignore**), a severity floor, an optional feed query with its own
-**Test**, and a poll schedule that inherits the source interval when left blank. Keep one narrow
-feed at first. **Correlation → Entity strategy** defaults to `Auto (IP → host → user → rule)`;
-pin Host, User or Rule for sources that carry no source IP, such as an audit log.
-
-![Bottom of the source editor with the Cancel, Test connection and Add source buttons, Test connection and Add source outlined.](docs/assets/screenshots/install-04c-source-save.webp)
-
-*Figure 9. The bottom of the source editor.*
-
-| # | Button | What to do |
-| --- | --- | --- |
-| 1 | **Test connection** | Tests the current draft without saving it. It runs a cheap read on your index pattern; a correctly scoped read-only key passes even without cluster monitor rights. Run it before saving |
-| 2 | **Add source** | Saves the source. Only the URL and the index pattern are required, so you can save first and add the key later |
-
-![Setup wizard data sources list showing one enabled source, Production SIEM, marked Primary, and the Continue button.](docs/assets/screenshots/install-04d-source-saved.webp)
-
-*Figure 10. The saved source.*
+*Figure 8. Step 3, Test. The test runs by itself, group by group: Connection, Identity and
+privileges, Indices and fields, Data and samples, and Poll preview. This figure shows the top of
+the list; the 21 checks run below it, and **Continue with warnings** is at the end of the list.*
 
 | # | Item | What it shows |
 | --- | --- | --- |
-| 1 | Source row | `Production SIEM`, marked **Primary**, `Elasticsearch · Pull`, with **Edit** and **Remove**. **Add source** adds more |
+| 1 | Summary | The result in words and the count of each status. A read-only key reads **Not permitted** on the cluster version check: that is expected |
+| 2 | **URL** | The address the backend resolved and the port. On a Compose network the name resolves to the container's address |
+| 3 | **Reach and TLS** | The connection time, the TLS version, and the certificate's name, issuer and expiry. A private CA you pasted is used here |
+
+Each check shows its result, what it found and what to do. All passing shows **Continue**,
+warnings **Continue with warnings**. A key with more access than Agentic SOC allows (an
+`elastic` or `kibana_system` credential, a superuser, or a key that can write, delete or manage
+the log indices) stops here: replace the key before continuing. Any other failure offers **Test
+again** and **Save without a passing test**, which saves the source turned off.
+
+![The Choose data step with Feed 1 for all-logs-*, numbered callouts on the Index pattern all-logs-*, which matches 21 open indices, the Check pattern button and the Role choice, where Events is selected and marked suggested because 0% of documents are event.kind: alert.](docs/assets/screenshots/install-04d-choose-data.webp)
+
+*Figure 9. Step 4, Choose data. The pattern you tested becomes the first feed.*
+
+| # | Field or button | What to do |
+| --- | --- | --- |
+| 1 | **Index pattern** | The feed's pattern. Comma-separated patterns are allowed. Start with the narrowest pattern that holds your data |
+| 2 | **Check pattern** | Counts the open indices and the events of the last 24 hours the pattern matches |
+| 3 | **Role** | **Alerts** (every cluster is investigated), **Events** (correlated, investigated on a signal) or **Ignore**. The role the test suggests is selected and says why |
+
+Below the role, each feed has **Polled**, **Correlate** and **Auto-investigate**, a severity
+floor, an optional feed query and a poll schedule that inherits the source interval when left
+blank. **Add feed** adds another pattern with its own role, for example an Alerts feed beside an
+Events feed. Step 5, **Map fields**, shows the time field and the Source IP, User, Host, Rule,
+Rule name, Severity and Message fields with the fields the test saw as choices; the defaults
+suit ECS-shaped data, and **Test again** re-runs the index and data checks.
+
+![The Review and save step listing the name Production SIEM, its source ID, the connector Elasticsearch / ELK, the address https://elasticsearch:9200, the feed all-logs-* as Events, the default field mapping, the test result Works, with warnings, and Saved turned on, with a numbered callout on Save source.](docs/assets/screenshots/install-04e-review.webp)
+
+*Figure 10. Step 6, Review and save.*
+
+| # | Button | What to do |
+| --- | --- | --- |
+| 1 | **Save source** | Saves the source and its key in one audited request |
+
+![The setup wizard's Data sources list after the save, reading 1 enabled, with numbered callouts on the source row, Production SIEM marked Primary with Elasticsearch, Pull and 1 secret configured, Edit and Remove, and on the Continue button.](docs/assets/screenshots/install-04f-source-saved.webp)
+
+*Figure 11. The saved source.*
+
+| # | Item | What it shows |
+| --- | --- | --- |
+| 1 | Source row | `Production SIEM`, marked **Primary**, `Elasticsearch · Pull · 1 secret configured`, with **Edit** and **Remove**. **Add source** adds more |
 | 2 | **Continue** | Replaces **Skip for now** once a source is enabled |
 
-For push sources (webhook, HEC, syslog, queues), save the receiver first and then send a synthetic
-event; a one-shot connection test is not meaningful for them. See
+For push sources (webhook, HEC, syslog, queues, object stores, file tail) the flow's steps are
+Choose a connector, Configure, Field mapping, Review and save, then **Check delivery**: the
+receiver checks, **Send a test event** (HTTP receivers: webhook and HEC), **Listen for the next
+event** and a parse preview of a pasted payload. A one-shot connection test is not meaningful for them. See
 [section 7](#7-connect-your-first-real-source-safely).
 
 #### Stage 3: AI runtime
 
-![Setup wizard AI runtime stage with the amber notice No usable AI provider yet, which says you can continue without a key but new cases wait for a person as Needs human review, above empty OpenAI, Anthropic and Embedding API key fields marked not set, and a Skip for now button.](docs/assets/screenshots/install-05-setup-ai-runtime.webp)
+![Setup wizard AI runtime stage with the amber notice No usable AI provider yet, which says you can continue without a key but new cases wait for a person as Needs human review, above empty OpenAI, Anthropic and Embedding API key fields marked not set, with numbered callouts on the OpenAI API key field and the Skip for now button.](docs/assets/screenshots/install-05-setup-ai-runtime.webp)
 
-*Figure 11. Connect the models that investigate cases, before any key is entered. The amber
+*Figure 12. Connect the models that investigate cases, before any key is entered. The amber
 notice says no provider can be called yet.*
 
 | # | Field or button | What to do |
@@ -633,15 +648,15 @@ key.
 
 #### Stage 4: Review and launch
 
-![Review and launch stage reading Ready with limited capabilities: the workspace and one data source are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default, above the Launch Agentic SOC button.](docs/assets/screenshots/install-06-setup-review.webp)
+![Review and launch stage reading Ready with limited capabilities, with numbered callouts on the readiness rows (the workspace and one data source, Production SIEM, are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default) and on the Launch Agentic SOC button.](docs/assets/screenshots/install-06-setup-review.webp)
 
-*Figure 12. Review & launch. This capture has a source but no usable provider, so it reads
+*Figure 13. Review & launch. This capture has a source but no usable provider, so it reads
 **Ready with limited capabilities**.*
 
 | # | Item | What it shows |
 | --- | --- | --- |
 | 1 | Readiness summary | One row per area with **Ready**, **Needs attention** or **Optional**: Workspace (`Live environment`), Data sources (`1 enabled source · primary: Production SIEM`), AI runtime (`No usable provider · cases wait for a person`; with a usable key it reads `Configured:` and the provider families that have a key), and Automation posture (**On by default**: it tunes investigation routing and groups related cases, while close and escalation decisions remain deterministic) |
-| 2 | **Launch Agentic SOC** | Completes setup and starts polling of enabled pull sources. Push, queue, object-store and file receivers do not wait for launch: each starts accepting events as soon as you save it with **Add source** |
+| 2 | **Launch Agentic SOC** | Completes setup and starts polling of enabled pull sources. Push, queue, object-store and file receivers do not wait for launch: each starts accepting events as soon as you save it with **Save source** |
 
 The heading tells you where you stand:
 
@@ -657,16 +672,18 @@ them.
 
 ### 5.12 What you see after launch
 
-![Cyber Defence Center right after setup with the empty state No triage activity yet and the buttons Connect a source and Start live demo.](docs/assets/screenshots/install-07-after-launch.webp)
+![Cyber Defence Center right after setup with the empty state No triage activity yet and the buttons Connect a source and Start live demo, below a header whose health pill reads In-memory store.](docs/assets/screenshots/install-07-after-launch.webp)
 
-*Figure 13. The Console after launch, before any data has been triaged.*
+*Figure 14. The Console after launch, before any data has been triaged.*
 
 - **Cyber Defence Center** is the landing dashboard. Until cases flow, it reads
   **No triage activity yet** with **Connect a source** and **Start live demo** (which turns on the
   reversible, isolated Demo Mode).
 - The header holds the search box (<kbd>Ctrl</kbd>+<kbd>K</kbd>), notifications, the theme
-  toggle, the release badge (`v0.2.0 · Testing` for a source build), the update control
-  (**Enable updates** here; see [section 8](#8-updates)), the health pill (**Healthy**) and your
+  toggle, the release badge (`v0.2.1 · Testing` for a source build), the update control where
+  this deployment can be updated (**Enable updates** before the one-time bootstrap; see
+  [section 8](#8-updates)), the health pill (**Healthy** on the Compose stack; Figure 14 was taken
+  on a backend whose state lives in memory, so its pill reads **In-memory store**) and your
   account menu.
 - The navigation rail groups Overview, Triage (Cases, Case Manager, Campaigns, Logs, Workspace,
   Approvals), Intelligence, Analytics, Communication (Inbox and What's new) and Platform
@@ -705,7 +722,7 @@ threat model is in [`SECURITY.md`](SECURITY.md) and
 
    ![Roles and permissions section of Settings with the Role-based access group at the top: its Enforcement row reads Off, every signed-in account is treated as Super admin, and the Turn on role-based access button is outlined, above the table of six built-in roles.](docs/assets/screenshots/users-rbac.webp)
 
-   *Figure 14. **Settings → Security & access → Roles & permissions** (captured on the demo
+   *Figure 15. **Settings → Security & access → Roles & permissions** (captured on the demo
    workspace, which is why the header shows **Demo mode**). **1** marks the **Enforcement** row,
    which shows the state; the group's caption lists the active accounts per role. **2** marks
    **Turn on role-based access**. The confirmation lists what changes: every account gets its
@@ -760,7 +777,7 @@ threat model is in [`SECURITY.md`](SECURITY.md) and
 
 ![Add user dialog with a username, full name, masked temporary password and the Analyst Tier 1 role with its permission summary.](docs/assets/screenshots/users-add-user.webp)
 
-*Figure 15. The Add user dialog. The new account must change its password at first sign-in.*
+*Figure 16. The Add user dialog. The new account must change its password at first sign-in.*
 
 | # | Field | What to do |
 | --- | --- | --- |
@@ -791,7 +808,7 @@ See [Users and RBAC](docs/administration/users-rbac.md) and
 | **Role-based access** | Off by default, so every signed-in account counts as Super admin. Turn it on as in [Accounts and roles](#accounts-and-roles) step 1, then check that **Settings → Security & access → Single sign-on & policy** shows **Role-based access** as **Enforced** |
 | **MFA** | Each person enrols in **Settings → Account → Security & two-factor**. Require it per account in the user dialog. The environment administrator can never enrol ([Accounts and roles](#accounts-and-roles) step 2) |
 | **Stable secrets** | Keep `TLSOC_AUTH_JWT_SECRET` (and `TLSOC_MFA_OBFUSCATION_KEY` if set) unchanged across restarts, outside Git, in a protected secret backup |
-| **TLS at a trusted ingress** | Put a TLS-terminating reverse proxy in front of port 8080 (example below). It must accept request bodies of at least 3 MiB for case screenshots. The Console itself serves plain HTTP |
+| **TLS at a trusted ingress** | Put a TLS-terminating reverse proxy in front of port 8080 (example below). It must accept request bodies of at least 5 MiB: a runbook draft save or import is one request of up to 5 MiB and a case screenshot one of up to 3 MiB. The Console itself serves plain HTTP |
 | **Secure cookies** | With TLS in place, set `TLSOC_AUTH_COOKIE_SECURE=true` in `.env` and run `./scripts/agentic-soc-compose.sh up --detach` (with your `-f` files, if any) |
 | **Restrict ports** | Allow port 8080 only from your ingress. Port 8088 is published for direct API access and HTTP push senders: firewall it to the hosts that need it, or block it. PostgreSQL and Redis are not published |
 | **Client addresses in the audit log** | The audit log trusts `X-Forwarded-For` only from proxies in `TRUSTED_PROXIES` (default `tlsoc-webui`). To record real client addresses behind your ingress, add it through an [override file](#use-an-override-file-for-local-changes) (see [`DEPLOY.md`](DEPLOY.md) section 3.2) |
@@ -806,9 +823,10 @@ See [Users and RBAC](docs/administration/users-rbac.md) and
 
 This mirrors the bundled proxy's settings: the live event stream (`/api/events`) and the chat
 stream (`/api/chat/stream`) must not be buffered, investigations can hold a request open for
-minutes, and a case screenshot is uploaded as one request of up to 3 MiB, above nginx's 1 MiB
-default body limit (without `client_max_body_size`, uploads fail with HTTP 413). Replace the
-host name and certificate paths with yours.
+minutes, a runbook draft save or import carries the whole runbook in one request of up to
+5 MiB, and a case screenshot is uploaded as one request of up to 3 MiB, both above nginx's
+1 MiB default body limit (without `client_max_body_size`, they fail with HTTP 413). Replace
+the host name and certificate paths with yours.
 
 ```nginx
 server {
@@ -816,7 +834,7 @@ server {
     server_name soc.example.com;
     ssl_certificate     /etc/ssl/soc.example.com/fullchain.pem;
     ssl_certificate_key /etc/ssl/soc.example.com/privkey.pem;
-    client_max_body_size 3m;        # case screenshot uploads (the bundled proxy allows 3 MiB)
+    client_max_body_size 5m;        # runbook saves and imports (up to 5 MiB) and case screenshots (up to 3 MiB), as the bundled proxy allows
 
     location / {
         proxy_pass http://127.0.0.1:8080;
@@ -835,7 +853,7 @@ server {
 </details>
 
 > [!WARNING]
-> **Single sign-on behind a TLS ingress, known issue in 0.2.0:** the backend builds the SSO
+> **Single sign-on behind a TLS ingress, known issue in 0.2.0 and 0.2.1:** the backend builds the SSO
 > callback address from the request it receives from `tlsoc-webui`, which reaches it over plain
 > HTTP. Behind the ingress above it therefore sends `http://soc.example.com/api/auth/sso/callback`
 > to the identity provider, although the provider editor's **Callback URL** field shows the
@@ -843,8 +861,9 @@ server {
 > redirect URI mismatch, and this ingress does not serve plain HTTP. To check, open
 > `https://soc.example.com/api/auth/sso/authorize?provider=<id>` and read the `redirect_uri`
 > parameter of the returned `auth_url`. The value is URL-encoded: if it starts with `http%3A%2F%2F`
-> (`http://`) rather than `https%3A%2F%2F`, SSO cannot complete behind this ingress in 0.2.0: use
-> password sign-in with MFA, and keep a local administrator account.
+> (`http://`) rather than `https%3A%2F%2F`, SSO cannot complete behind this ingress in 0.2.0 or
+> 0.2.1: use password sign-in with MFA, and keep a local administrator account. See
+> [Known limitations](docs/releases/known-limitations.md#single-sign-on-behind-a-tls-ingress).
 
 ### Back up and restore
 
@@ -921,17 +940,20 @@ Pass the file with `-f` on every command that creates or recreates containers, i
 Start narrow, prove the mapping with synthetic data, then widen.
 
 1. **Pick an implemented connector** from the [source support matrix](docs/sources/support-matrix.md).
-   Pull connectors in 0.2 are Elasticsearch, OpenSearch and Wazuh (through its indexer). Other
-   SIEM and EDR vendors can push to the webhook, HEC, syslog, queue or object-store receivers.
+   The pull connector this backend reads in 0.2.1 is Elasticsearch. OpenSearch and the Wazuh
+   indexer can be saved but are not read by this backend yet (see
+   [COMPATIBILITY.md](COMPATIBILITY.md)). Other SIEM and EDR vendors can push to the webhook,
+   HEC, syslog, queue or object-store receivers.
 2. **Use a least-privilege credential.** A pull key needs only `read` and `view_index_metadata` on
    the exact patterns. A queue or object-store credential should reach only its subscription,
    stream, bucket or prefix. Never a superuser, `kibana_system`, or an OpenSearch or Wazuh
    administrator.
 3. **Configure one narrow feed** and check its role, severity floor and field mapping.
 4. **Test, then save.** Use **Test connection** for pull sources. For push sources, save the
-   receiver and send one synthetic event. Once the source is saved, and when the data is not
-   ECS-shaped, paste a representative, non-sensitive record into **Paste a sample record
-   (optional)** and select **Suggest mappings**; the sample is not stored.
+   receiver and send one synthetic event from **Check delivery**. When the data is not
+   ECS-shaped, open the source's page, then **Configuration**, field mapping, **Suggest from a
+   sample record**, paste one representative, non-sensitive record and select **Suggest
+   mappings**; the record is read on the server and never kept.
 5. **Validate the result** in **Logs** and **Cases**: timestamp, native ID, rule, severity, user,
    host, address and source provenance.
 6. **Widen the scope** only when the normalised record and the resulting case are correct.
@@ -957,7 +979,7 @@ privileges**, and paste a role descriptor limited to your log patterns:
 }
 ```
 
-Copy the encoded key into the source editor's **API key (read-only)** field, or into
+Copy the encoded key into the Connect step's **API key (read-only)** field, or into
 `TLSOC_ES_API_KEY` in `.env` together with `TLSOC_ES_URL` to make it restart-safe. The role name
 inside the descriptor is a compatibility identifier.
 
@@ -967,7 +989,7 @@ inside the descriptor is a compatibility identifier.
 <summary>Send a synthetic event to an HTTP receiver</summary>
 
 Add a **Generic Webhook** or **Splunk HEC** source, choose bearer or HMAC authentication, and set
-its token in the source editor's write-only secret field. The receiver accepts JSON, NDJSON, CEF,
+its token in the source's write-only secret field. The receiver accepts JSON, NDJSON, CEF,
 LEEF, GELF, syslog and key-value payloads at `/api/ingest/<source-id>`.
 
 Find the source's ID in **Sources**: open **Columns**, tick **ID**, and read the new column (hover
@@ -1038,8 +1060,8 @@ before each upgrade, and follow the
 
 **The one-time bootstrap.** An installation made before the supervisor existed cannot grant itself
 host authority. For the supported transition from a running v0.1.1 reference PostgreSQL deployment
-to v0.2.0, an operator runs once, on the host, from a clean checkout of the exact annotated
-`v0.2.0` tag contained in `origin/main`. First set
+to v0.2.1, an operator runs once, on the host, from a clean checkout of the exact annotated
+`v0.2.1` tag contained in `origin/main`. First set
 `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env`: releases from 0.2.0 on
 are signed under that name, and the bootstrap refuses a missing line, the repository's former
 name in any letter case, or the new name in the wrong letter case. It prints the line to add and
@@ -1051,7 +1073,9 @@ never edits `.env` itself.
 
 It refuses a modified or untracked checkout, a lightweight or mismatched tag, an unsupported
 topology, missing durable secrets or an active update, and it never force-replaces work in
-progress. It cannot bootstrap a deployment that already runs 0.2.0. After a bootstrap, use
+progress. It cannot bootstrap a deployment that already runs 0.2.1. A deployment bootstrapped on
+0.2.0 needs no second bootstrap: once the release is published its release badge offers
+**Update v0.2.1**, which the built-in Super admin starts from the Console. After a bootstrap, use
 `./scripts/agentic-soc-compose.sh` for every lifecycle command: it layers the supervisor's
 digest pins, refuses `--build` while a signed release is active, and blocks changing commands
 while an update runs. The full contract is in [Upgrades and promotion](docs/operations/upgrades.md).
@@ -1113,7 +1137,7 @@ manually.
    ```bash
    cd /path/to/your-stack        # the directory that holds the stack's docker-compose.yml
    git clone https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git agentic-kibana
-   git -C agentic-kibana checkout v0.2.0   # only once the v0.2.0 GitHub Release exists (section 5.2); otherwise use Testing or stay on main
+   git -C agentic-kibana checkout v0.2.1   # only once the v0.2.1 GitHub Release exists (section 5.2); otherwise use Testing or stay on main
    ```
 
 2. **Mint two scoped API keys, once, with the superuser.** Never give Agentic SOC the `elastic`
@@ -1187,11 +1211,11 @@ manually.
          context: ./agentic-kibana
          dockerfile: webui/Dockerfile
          args:
-           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.0}
+           TLSOC_VERSION: ${TLSOC_VERSION:-0.2.1}
            TLSOC_RELEASE_CHANNEL: ${TLSOC_RELEASE_CHANNEL:-testing}
            TLSOC_BUILD_SHA: ${TLSOC_BUILD_SHA:-unknown}
            TLSOC_BUILD_DATE: ${TLSOC_BUILD_DATE:-unknown}
-       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.0}
+       image: tlsoc-agentic-triage-webui:${TLSOC_VERSION:-0.2.1}
        container_name: tlsoc-webui
        restart: unless-stopped
        depends_on:
@@ -1293,10 +1317,9 @@ the stack with ([section 9](#9-stop-restart-and-uninstall)).
 | Everyone is signed out after each restart | `TLSOC_AUTH_JWT_SECRET` is empty or changed | Set a stable value of at least 32 characters |
 | **Remember me** is greyed out: `Available when the console is served over HTTPS` | Secure cookies are off | Serve the Console over TLS and set `TLSOC_AUTH_COOKIE_SECURE=true` |
 | `Can't verify setup state` with **Retry** | `/api/setup/status` cannot be read through the proxy | Check `curl -fsS http://localhost:8080/api/setup/status`, fix the backend, then **Retry** |
-| **Add source** fails: `Please complete required fields: Log index pattern` | Known 0.2.0 issue: the displayed default is not counted | Clear the field and type the pattern |
-| **Test connection** fails | Wrong URL (for example `localhost`, which is the backend container itself), wrong or under-scoped key, or an untrusted private CA | Use a URL the backend container can reach, a read-only key scoped to the pattern and, for a private CA, the container path of a mounted CA file ([5.3](#53-configure-the-environment-file)) |
+| **Test connection** fails | Wrong URL (for example `localhost`, which is the backend container itself), wrong or under-scoped key, or an untrusted private CA | Use a URL the backend container can reach, a read-only key scoped to the pattern and, for a private CA, the CA's PEM text or the container path of a mounted CA file ([5.3](#53-configure-the-environment-file)). The failing check says which part failed |
 | Connection passes but no cases appear | Field mapping does not match the data, or the correlation threshold is not met | Check mapping against a real document; see [No cases appear](docs/TROUBLESHOOTING.md#h-no-cases-appear) |
-| A source stops after a backend restart | Its key was typed into the Console and lived in memory | Enter it again after each restart. For one Elasticsearch, OpenSearch or Wazuh pull source, `TLSOC_ES_URL` and `TLSOC_ES_API_KEY` in `.env` are the restart-safe alternative ([5.3](#53-configure-the-environment-file)). The shipped Compose files have no `.env` variable for other sources' secrets |
+| A source stops after a backend restart | Its key was typed into the Console and lived in memory | Enter it again after each restart. For one Elasticsearch pull source, `TLSOC_ES_URL` and `TLSOC_ES_API_KEY` in `.env` are the restart-safe alternative ([5.3](#53-configure-the-environment-file)); in 0.2.1 this backend reads Elasticsearch only, so OpenSearch and the Wazuh indexer are not read (see [COMPATIBILITY.md](COMPATIBILITY.md)). The shipped Compose files have no `.env` variable for other sources' secrets |
 | Setup will not leave **AI runtime** | A typed key could not be saved | Restore the backend connection and retry the same button |
 | New cases are **Needs human**, and their recommended action names a missing key (for example `OpenAI API key not configured`) | No provider key is configured. No investigation can call a model, so each cluster sent to investigation goes to a person and nothing is closed automatically. The `$0` mock model is used only by Demo Mode | Add `TLSOC_OPENAI_API_KEY` (or another provider) to `.env` and run `up --detach` |
 | The health pill reads **Degraded**, `Knowledge corpus empty` | The knowledge corpus is empty, often because the provider rejects the key | Fix the provider key first; see [Troubleshooting](docs/operations/troubleshooting.md#the-knowledge-corpus-is-empty-or-auto-close-has-stopped) |
@@ -1319,7 +1342,7 @@ the longer [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md).
 
 ![Bundled Help Center home page with the Matched to this app note, which names the documentation line and the running version, above a table of guides by goal.](docs/assets/screenshots/help-center.webp)
 
-*Figure 16. The bundled Help Center, served by the Console at `/docs/0.2/`.*
+*Figure 17. The bundled Help Center, served by the Console at `/docs/0.2/`.*
 
 - **Reference documents:** [`DEPLOY.md`](DEPLOY.md) (deployment reference),
   [`docs/USAGE.md`](docs/USAGE.md) (day-to-day use), [`SECURITY.md`](SECURITY.md) (threat model),

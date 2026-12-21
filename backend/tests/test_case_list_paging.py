@@ -95,6 +95,8 @@ def _corpus(now: datetime) -> list[Case]:
                 created_at=_iso(now - timedelta(seconds=(i // 2) * 60)),
                 updated_at=_iso(now - timedelta(seconds=i)),
                 risk_score=float((i // GROUP_SIZE) * 10),
+                # Round 19: ``member_count`` is a sort field, so the corpus gives it an order too.
+                member_count=(i * 7) % CORPUS + 1,
             )
         )
     return cases
@@ -341,7 +343,12 @@ def test_sql_order_by_always_ends_with_the_primary_key() -> None:
     for field in CASE_SORT_FIELDS:
         for order in CASE_SORT_ORDERS:
             terms = _case_order_by(field, order)
-            assert len(terms) == 2
+            # Round 19: ``member_count`` leads with its NULLS LAST term (a row that never
+            # stored the count sorts last in both directions, as Elasticsearch's
+            # ``missing: _last`` does); every field still ends with the primary key.
+            assert len(terms) == (3 if field == "member_count" else 2)
+            if field == "member_count":
+                assert "IS NULL" in str(terms[0])
             rendered = str(terms[-1])
             assert CASE_SORT_TIEBREAKER in rendered
             assert ("DESC" in rendered) is (order == "desc")

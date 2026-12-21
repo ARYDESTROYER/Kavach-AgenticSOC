@@ -19,7 +19,7 @@ from ..constants import (
     SourceSurface,
 )
 from ..es.base import BaseESClient
-from ..es.indices import cases_risk_inputs_storable
+from ..es.indices import cases_evidence_queries_storable, cases_risk_inputs_storable
 from ..models import Case
 from ..realtime import publish_case_changed
 from ..utils import relative_to_iso_utc_strict
@@ -84,6 +84,44 @@ _OPEN_STATUSES = list(OPEN_CASE_STATUSES)
 CASE_SORT_TIEBREAKER = "case_id"
 
 
+#: Round 19 (EVR, 4.10): the Event activity predicate as one Elasticsearch clause (fake-compatible:
+#: every keyword probe is paired with the bare field). ``activity=only`` adds it to ``filter``,
+#: ``exclude`` to ``must_not``. Mirrors :func:`app.engine.events_routing.is_event_activity`.
+EVENT_ACTIVITY_CLAUSE: dict[str, Any] = {"bool": {
+    "filter": [
+        {"terms": {"status": list(OPEN_CASE_STATUSES)}},
+        {"bool": {"should": [{"term": {"origin_role.keyword": "event"}}, {"term": {"origin_role": "event"}}],
+                  "minimum_should_match": 1}},
+        {"exists": {"field": "awaiting_reason"}},
+    ],
+    "must_not": [
+        {"exists": {"field": "verdict"}},
+        {"exists": {"field": "decision_by"}},
+        {"prefix": {"awaiting_reason.keyword": DEFERRED_REASON_PREFIX}},
+        {"prefix": {"awaiting_reason": DEFERRED_REASON_PREFIX}},
+        {"term": {"awaiting_reason.keyword": ""}},
+        {"term": {"awaiting_reason": ""}},
+        {"bool": {"filter": [{"exists": {"field": "assignee"}}],
+                  "must_not": [{"bool": {"should": [{"term": {"assignee.keyword": ""}}, {"term": {"assignee": ""}}],
+                                         "minimum_should_match": 1}}]}},
+    ],
+}}
+#: Round 19 (EVR, 4.4): stored event-born origin (keyword and bare field, fake-compatible).
+EVENT_ORIGIN_CLAUSE: dict[str, Any] = {"bool": {
+    "should": [{"term": {"origin_role.keyword": "event"}}, {"term": {"origin_role": "event"}}],
+    "minimum_should_match": 1,
+}}
+
+
+def _activity_filters(activity: str | None) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """``(filter, must_not)`` additions for an ``activity`` value (``only`` or ``exclude``)."""
+    if activity == "only":
+        return [EVENT_ACTIVITY_CLAUSE], []
+    if activity == "exclude":
+        return [], [EVENT_ACTIVITY_CLAUSE]
+    return [], []
+
+
 def case_sort_clause(sort_field: str, sort_order: str) -> list[dict[str, dict[str, str]]]:
     """The Elasticsearch ``sort`` array for a case listing: primary key, then tiebreaker.
 
@@ -94,7 +132,12 @@ def case_sort_clause(sort_field: str, sort_order: str) -> list[dict[str, dict[st
     same reason — the field becomes a query-document KEY, which no escaping can make
     safe after the fact.)"""
     order = "asc" if str(sort_order).lower() == "asc" else "desc"
-    clause = [{sort_field: {"order": order}}]
+    if sort_field == "member_count":
+        # Round 19 (EVR, 4.10): legacy rows (no member_count) sort last; an index that never
+        # held one reads it as a long instead of failing the listing.
+        clause = [{sort_field: {"order": order, "missing": "_last", "unmapped_type": "long"}}]
+    else:
+        clause = [{sort_field: {"order": order}}]
     if sort_field != CASE_SORT_TIEBREAKER:
         clause.append({CASE_SORT_TIEBREAKER: {"order": order}})
     return clause
@@ -107,10 +150,14 @@ class CaseStore(CaseRepository):
     #: own isolated bus, and the replay stack turns publishing off entirely.
     case_event_bus: Any = None
     publishes_case_events: bool = True
+    #: Round 19: :meth:`aggregate` applies :data:`EVENT_ACTIVITY_CLAUSE` to the open stock
+    #: when a spec sets ``open_now_excludes_event_activity`` (see ``CaseRepository``).
+    aggregate_open_now_excludes_event_activity: bool = True
 
     def __init__(self, es: BaseESClient) -> None:
         self._es = es
         self._inputs_omission_logged = False
+        self._queries_omission_logged = False
 
     def _storable_document(self, persisted: Case) -> dict[str, Any]:
         """The document written for ``persisted``. ``risk_breakdown.inputs`` holds
@@ -131,6 +178,23 @@ class CaseStore(CaseRepository):
                 logger.warning(
                     "Recorded risk inputs are left out of stored cases: the cases index "
                     "mapping could not be extended to hold them safely"
+                )
+        # Round 20 (LOGS-D1): ``evidence[].queries`` follows the same rule; the references
+        # (``event_refs``, ``read_refs``) are keywords and always stay.
+        evidence = doc.get("evidence")
+        if (
+            isinstance(evidence, list)
+            and any(isinstance(item, dict) and item.get("queries") for item in evidence)
+            and not cases_evidence_queries_storable(self._es)
+        ):
+            for item in evidence:
+                if isinstance(item, dict):
+                    item["queries"] = []
+            if not self._queries_omission_logged:
+                self._queries_omission_logged = True
+                logger.warning(
+                    "Evidence queries are left out of stored cases: the cases index mapping "
+                    "could not be extended to hold them safely"
                 )
         return doc
 
@@ -211,6 +275,7 @@ class CaseStore(CaseRepository):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int]:
         filters: list[dict[str, Any]] = []
         if status:
@@ -219,10 +284,16 @@ class CaseStore(CaseRepository):
             filters.append({"term": {"source_surface": source_surface}})
         if entity_value:
             filters.append({"term": {"entity.value": entity_value}})
+        # Round 19 (EVR, 4.10): only or exclude Event activity.
+        extra_filter, must_not = _activity_filters(activity)
+        filters.extend(extra_filter)
+        query: dict[str, Any] = {"match_all": {}}
+        if filters or must_not:
+            query = {"bool": {"filter": filters, **({"must_not": must_not} if must_not else {})}}
         body = {
             "size": limit,
             "from": offset,
-            "query": {"bool": {"filter": filters}} if filters else {"match_all": {}},
+            "query": query,
             "sort": case_sort_clause(sort_field, sort_order),
         }
         resp = await self._es.search(CASES_READ_PATTERN, body)
@@ -231,7 +302,7 @@ class CaseStore(CaseRepository):
         return cases, total
 
     async def list_deferred_candidates(
-        self, *, older_than: str, limit: int, after: Any = None,
+        self, *, older_than: str, limit: int, after: Any = None, exclude_origin: str | None = None,
     ) -> list[Case]:
         """The cap-deferred candidates, oldest created first, in ONE search (Round 16
         B11) instead of paging every OPEN case each tick, which also stopped at the
@@ -269,6 +340,8 @@ class CaseStore(CaseRepository):
                     "must_not": [
                         {"exists": {"field": "verdict"}},
                         {"term": {"decision_by": PERSON_DECIDER}},
+                        # Round 19 (EVR, C22): the first drain pass leaves event-born ones out.
+                        *([EVENT_ORIGIN_CLAUSE] if exclude_origin == "event" else []),
                     ],
                 }
             },
@@ -284,9 +357,60 @@ class CaseStore(CaseRepository):
         marker = raw_hits[-1].get("sort") if len(raw_hits) >= int(limit) else None
         next_after = list(marker) if isinstance(marker, (list, tuple)) and len(marker) == 2 else None
         return DeferredCandidates(
-            [case for case in cases if is_deferred_candidate(case, older_than=older_than)],
+            [
+                case for case in cases
+                if is_deferred_candidate(case, older_than=older_than)
+                and not (exclude_origin and case.origin_role == exclude_origin)
+            ],
             next_after=next_after,
         )
+
+    async def list_event_deferred_candidates(
+        self, *, older_than: str, decided_after_ms: int, limit: int,
+    ) -> list[Case]:
+        """Round 19 (EVR, C21): one page of event-born deferred candidates for the drain's second
+        pass: ``origin_role`` ``event``, the ``deferred:`` prefix, ``routing.decided_at_ms`` at or
+        after ``decided_after_ms`` (a day ago), sorted by ``routing.rank`` then
+        ``routing.decided_at_ms`` (both descending, missing last) then ``case_id``."""
+        if limit <= 0:
+            return []
+        body: dict[str, Any] = {
+            "size": int(limit),
+            "query": {
+                "bool": {
+                    "filter": [
+                        {"term": {"status": "open"}},
+                        {"range": {"updated_at": {"lt": older_than}}},
+                        EVENT_ORIGIN_CLAUSE,
+                        {
+                            "bool": {
+                                "should": [
+                                    {"prefix": {"awaiting_reason.keyword": DEFERRED_REASON_PREFIX}},
+                                    {"prefix": {"awaiting_reason": DEFERRED_REASON_PREFIX}},
+                                ],
+                                "minimum_should_match": 1,
+                            }
+                        },
+                        {"range": {"routing.decided_at_ms": {"gte": int(decided_after_ms)}}},
+                    ],
+                    "must_not": [
+                        {"exists": {"field": "verdict"}},
+                        {"term": {"decision_by": PERSON_DECIDER}},
+                    ],
+                }
+            },
+            "sort": [
+                {"routing.rank": {"order": "desc", "missing": "_last", "unmapped_type": "long"}},
+                {"routing.decided_at_ms": {"order": "desc", "missing": "_last", "unmapped_type": "long"}},
+                {CASE_SORT_TIEBREAKER: {"order": "asc"}},
+            ],
+        }
+        resp = await self._es.search(CASES_READ_PATTERN, body)
+        cases = [Case.model_validate(h["_source"]) for h in resp.get("hits", {}).get("hits", [])]
+        return [
+            c for c in cases
+            if is_deferred_candidate(c, older_than=older_than) and c.origin_role == "event"
+        ]
 
     async def list_window(
         self,
@@ -301,6 +425,7 @@ class CaseStore(CaseRepository):
         offset: int = 0,
         sort_field: str = "created_at",
         sort_order: str = "desc",
+        activity: str | None = None,
     ) -> tuple[list[Case], int, bool]:
         """Native ``created_at`` window push-down → (cases, total, exact).
 
@@ -350,6 +475,7 @@ class CaseStore(CaseRepository):
             cases, total = await self.list(
                 status=status, source_surface=source_surface, entity_value=entity_value,
                 limit=limit, offset=offset, sort_field=sort_field, sort_order=sort_order,
+                activity=activity,
             )
             return cases, total, proven
 
@@ -368,7 +494,10 @@ class CaseStore(CaseRepository):
         if hi is not None:
             outside.append({"range": {"created_at": {"gt": hi}}})
         filters.append({"bool": {"must_not": outside}})
-        query = {"bool": {"filter": filters}}
+        # Round 19 (EVR, 4.10): only or exclude Event activity.
+        extra_filter, must_not = _activity_filters(activity)
+        filters.extend(extra_filter)
+        query = {"bool": {"filter": filters, **({"must_not": must_not} if must_not else {})}}
 
         body = {
             "size": limit,
@@ -587,11 +716,14 @@ class CaseStore(CaseRepository):
         ``verdict``, ``decision_by``, ``source_surface``, ``rule_ids`` and
         ``entity.value``, bucketed by a ``date_histogram`` over the ``created_at`` date
         (``calendar_interval`` + ``time_zone``), for the metrics ``count`` and
-        ``open_now``. Everything else — derived bands, analyst-confirmed outcomes,
-        lifecycle percentiles, fields the bootstrap never mapped (``assignee``,
-        ``disposition``, ``source_id``) and case-insensitive filters — returns ``None``
-        and the engine folds. The bootstrap never remaps an existing index, so a field
-        is never assumed aggregatable.
+        ``open_now``, and the ``event_activity`` filter (:data:`EVENT_ACTIVITY_CLAUSE`). A
+        spec with ``open_now_excludes_event_activity`` leaves open Event activity out of
+        the open stock and of a bucket's open part by the same clause. Everything else
+        (derived bands, analyst-confirmed outcomes, lifecycle percentiles, fields the
+        bootstrap never mapped such as ``assignee``, ``disposition`` and ``source_id``,
+        and case-insensitive filters) returns ``None`` and the engine folds. The
+        bootstrap never remaps an existing index, so a field is never assumed
+        aggregatable.
 
         Consistency: every search (composite pages, total, missing-date count, edges,
         open stock) runs inside ONE state point-in-time, so the result is
@@ -744,7 +876,7 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
         filters = normalise_case_filters(spec.filters or {})
     except ValueError:
         return None  # the fold raises the visible error
-    if any(key not in _ES_FILTER_FIELDS for key in filters):
+    if any(key not in _ES_FILTER_FIELDS and key != "event_activity" for key in filters):
         return None
 
     clauses: list[dict[str, Any]] = []
@@ -752,6 +884,11 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
         if key == "status_group":
             statuses = sorted({s for v in values for s in CASE_STATUS_GROUPS.get(v, ())})
             clauses.append({"terms": {"status": statuses}})
+        elif key == "event_activity":
+            # Round 19: the case list's ``activity`` predicate (one value, validated).
+            only, excluded = _activity_filters(values[0])
+            clauses.extend(only)
+            clauses.extend({"bool": {"must_not": [clause]}} for clause in excluded)
         else:
             clauses.append({"terms": {_ES_FILTER_FIELDS[key]: list(values)}})
     window = spec.window
@@ -759,12 +896,14 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
 
     group_by = tuple(spec.group_by)
     want_open = "open_now" in metrics
+    # Round 19: Open now as the Case Manager Active scope counts it (open Event activity out).
+    open_excludes_activity = want_open and bool(getattr(spec, "open_now_excludes_event_activity", False))
     unit = spec.bucket
     sources: list[dict[str, Any]] = [
         {f"g{i}": {"terms": {"field": _ES_GROUP_FIELDS[name], "missing_bucket": True}}}
         for i, name in enumerate(group_by)
     ]
-    if want_open:
+    if want_open and not open_excludes_activity:
         sources.append({"st": {"terms": {"field": "status", "missing_bucket": True}}})
     if unit:
         sources.append({"cr": {"date_histogram": {
@@ -783,6 +922,18 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
             return "active" if text in active else "terminal" if text in terminal else None
         return text
 
+    def bucket_of(key: dict[str, Any]) -> Any:
+        if not unit:
+            return None
+        created = key.get("cr")
+        if created is None:
+            return MISSING_BUCKET
+        return datetime.fromtimestamp(float(created) / 1000.0, tz=timezone.utc)
+
+    # The open part: active now, and (Round 19) not open Event activity when the spec asks.
+    open_filter = clauses + [{"terms": {"status": sorted(active)}}]
+    open_must_not = [EVENT_ACTIVITY_CLAUSE] if open_excludes_activity else []
+
     pit_id = str(await es.open_state_pit(CASES_READ_PATTERN, "2m") or "")
     if not pit_id:
         return None
@@ -794,16 +945,20 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
                 key = bucket.get("key") or {}
                 count = int(bucket.get("doc_count", 0) or 0)
                 gkey = tuple(value(name, key.get(f"g{i}")) for i, name in enumerate(group_by))
-                if unit:
-                    created = key.get("cr")
-                    bkey: Any = (
-                        MISSING_BUCKET if created is None
-                        else datetime.fromtimestamp(float(created) / 1000.0, tz=timezone.utc)
-                    )
-                else:
-                    bkey = None
-                opened = count if want_open and str(key.get("st")) in active else 0
-                state.acc(gkey, bkey).add_counts(count, opened)
+                opened = (
+                    count if want_open and not open_excludes_activity and str(key.get("st")) in active
+                    else 0
+                )
+                state.acc(gkey, bucket_of(key)).add_counts(count, opened)
+        if open_excludes_activity and unit:
+            # A bucket's open part: the window's cases that are open now and not open
+            # Event activity, the fold's ``_facts`` reading, counted per group and period.
+            part_query = {"bool": {"filter": open_filter + window_clauses(window),
+                                   "must_not": open_must_not}}
+            for bucket in await _es_composite(snap, part_query, sources):
+                key = bucket.get("key") or {}
+                gkey = tuple(value(name, key.get(f"g{i}")) for i, name in enumerate(group_by))
+                state.acc(gkey, bucket_of(key)).add_counts(0, int(bucket.get("doc_count", 0) or 0))
         state.total = await _es_count(snap, query)
         state.totals.add_counts(state.total, 0)
         # Matching cases with no readable creation date: inside an all-time total,
@@ -815,7 +970,9 @@ async def _es_case_pushdown(es: BaseESClient, spec: Any) -> Any | None:
         state.earliest = await _es_edge_created(snap, query, "asc")
         state.latest = await _es_edge_created(snap, query, "desc")
         if want_open:
-            open_query = {"bool": {"filter": clauses + [{"terms": {"status": sorted(active)}}]}}
+            open_query: dict[str, Any] = {"bool": {"filter": open_filter}}
+            if open_must_not:
+                open_query["bool"]["must_not"] = open_must_not
             state.open_total = await _es_count(snap, open_query)
             if not unit and group_by:
                 group_sources = [

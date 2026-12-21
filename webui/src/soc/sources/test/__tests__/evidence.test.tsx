@@ -1,0 +1,103 @@
+/**
+ * Round 19 SRC (sources SPEC 5.3): evidence views found in the live Demo check. A
+ * reporting hosts check that did not run shows no "not known hosts" line, and an
+ * evidence table's scroll box contains its visually hidden labels, so a wide table never
+ * scrolls the whole page sideways on a phone.
+ */
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+
+import type { SourceTestCheck } from '@/lib/types-sources';
+
+import { C22View, C23View, CheckEvidence, EvidenceTable, roleWord } from '../evidence';
+import { classText, severityText } from '../SampleViewer';
+
+describe('C22View', () => {
+  it('renders nothing for a check that did not run', () => {
+    const { container } = render(<C22View ev={{ hosts_24h: null, hosts_7d: null, field: '' }} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('renders the counts when the check ran', () => {
+    render(<C22View ev={{ hosts_24h: 12, hosts_7d: 15, field: 'host.name', quiet: ['web-1'], new_24h: [] }} />);
+    expect(screen.getByText(/hosts in 24 hours/)).toBeInTheDocument();
+    expect(screen.getByText('web-1')).toBeInTheDocument();
+  });
+});
+
+describe('EvidenceTable', () => {
+  it('positions its scroll box so absolutely placed labels stay inside it', () => {
+    render(<EvidenceTable head={['Field', 'Type']} rows={[['source.ip', 'ip']]} caption="Fields" />);
+    const box = screen.getByRole('table').parentElement as HTMLElement;
+    expect(box.className).toMatch(/\brelative\b/);
+    expect(box.className).toMatch(/\boverflow-x-auto\b/);
+  });
+});
+
+describe('C23View (SRC-X10)', () => {
+  it('draws whichever of dataset, module, category and product a feed holds, with the field name', () => {
+    render(
+      <C23View
+        ev={{
+          feeds: [
+            {
+              feed_id: '',
+              total: 21,
+              dataset: [],
+              module: [
+                { value: 'dns', count: 6 },
+                { value: 'vpn', count: 4 },
+              ],
+              category: [{ value: 'network', count: 10 }],
+              product: [],
+            },
+          ],
+        }}
+      />,
+    );
+    expect(screen.getByText('event.module')).toBeInTheDocument();
+    expect(screen.getByText('event.category')).toBeInTheDocument();
+    expect(screen.getByText('dns')).toBeInTheDocument();
+    expect(screen.queryByText(/No event.dataset values/)).toBeNull();
+  });
+});
+
+describe('evidence words (SRC-X17)', () => {
+  const c1 = (evidence: Record<string, unknown>): SourceTestCheck => ({
+    id: 'C1', group: 'connection', title: 'URL', status: 'pass', summary: 'ok', remediation: null,
+    evidence, calls: [], fixes: [], duration_ms: 1,
+  });
+
+  it('shows C1 in words, drops false flags and says set ones as sentences', () => {
+    render(<CheckEvidence check={c1({ scheme: 'https', host: 'es.corp', port: 9200, port_defaulted: false, inherited: false, tls_ignored: true, addresses: [] })} />);
+    expect(screen.getByText('Scheme')).toBeInTheDocument();
+    expect(screen.queryByText(/port defaulted/i)).toBeNull();
+    expect(screen.queryByText(/inherited/i)).toBeNull();
+    expect(screen.queryByText('false')).toBeNull();
+    expect(screen.getByText('The CA certificate is not used on an http address.')).toBeInTheDocument();
+  });
+
+  it('names feed roles in C14 as words', () => {
+    expect(roleWord('legacy')).toBe('Not declared');
+    expect(roleWord('events')).toBe('Events');
+    expect(roleWord('alerts')).toBe('Alerts');
+    render(
+      <CheckEvidence
+        check={{ ...c1({ feeds: [{ feed_id: '', role: 'legacy', total: 21, kinds: { alert: 1 }, suggested_role: 'events' }] }), id: 'C14', group: 'data' }}
+      />,
+    );
+    expect(screen.getByText('Not declared')).toBeInTheDocument();
+    expect(screen.getByText('Events')).toBeInTheDocument();
+    expect(screen.queryByText('legacy')).toBeNull();
+  });
+});
+
+describe('the sample viewer Normalised words (SRC-X15)', () => {
+  it('reads the class and the severity the event carries', () => {
+    expect(classText({ class_uid: 2004, class_name: 'Detection Finding', severity_id: 4, severity: 'High', filled: [], unmapped_keys: [] }))
+      .toBe('Detection Finding (2004)');
+    expect(severityText({ class_uid: 2004, class_name: 'Detection Finding', severity_id: 4, severity: 'High', filled: [], unmapped_keys: [] }))
+      .toBe('High (4)');
+    expect(severityText({ class_name: null, severity: null, filled: [], unmapped_keys: [] })).toBe('not set');
+  });
+});

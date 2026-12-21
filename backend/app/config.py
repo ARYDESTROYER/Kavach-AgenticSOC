@@ -635,7 +635,8 @@ class CapsConfig(BaseModel):
     # ``max_tool_calls=0`` burns the ReAct loop with no evidence gathered. There is
     # deliberately NO UPPER bound: an upper bound would encode one vendor's hosted-API
     # latency/context envelope as product policy (§6 agnosticism) and would silently
-    # revert the stored configuration of any deployer already above it.
+    # revert the stored configuration of any deployer already above it. The exceptions are
+    # the two Round 20 log read caps at the end, which guard the SIEM, not a vendor envelope.
     #
     # An out-of-range value that is ALREADY STORED is REPAIRED (clamped up to the
     # floor) by ``Preferences._clamp_caps`` before this constraint is ever evaluated,
@@ -674,6 +675,14 @@ class CapsConfig(BaseModel):
     # human-throughput band). The ``autopilot_profile`` dial scales it (conservative 10 /
     # balanced 25 / aggressive 100). Never feeds #3.
     max_auto_investigations_per_tick: int = Field(default=25, ge=1)
+    # Round 20 (LOGS SPEC 4.1, LOGS-D18): two caps that guard the SIEM rather than a vendor
+    # envelope, so unlike the caps above they carry a maximum (``le``). A stored value above
+    # it is clamped down by ``Preferences._clamp_caps``; a settings write above it answers 422.
+    # Source reads one investigation may make with ``investigator_logs.mode = "v2"``: one tool
+    # call reading one source counts once, paging inside it included.
+    max_log_reads_per_investigation: int = Field(default=12, ge=1, le=100)
+    # The read limiter's refill per source per minute (``engine/source_read_limiter.py``).
+    max_log_reads_per_minute_per_source: int = Field(default=120, ge=10, le=6_000)
 
 
 def _caps_minimums() -> dict[str, int]:
@@ -693,6 +702,47 @@ def _caps_minimums() -> dict[str, int]:
 
 
 CAPS_MINIMUMS: dict[str, int] = _caps_minimums()
+
+
+def _caps_maximums() -> dict[str, int]:
+    """Round 20 (LOGS-D18): the ``le=`` ceiling declared on the :class:`CapsConfig` fields that
+    carry one, read back off the model the way :func:`_caps_minimums` reads the floors."""
+    out: dict[str, int] = {}
+    for name, field in CapsConfig.model_fields.items():
+        for meta in field.metadata:
+            le = getattr(meta, "le", None)
+            if le is not None:
+                out[name] = int(le)
+    return out
+
+
+CAPS_MAXIMUMS: dict[str, int] = _caps_maximums()
+
+
+def whole_cap_value(raw: Any) -> int | None:
+    """Round 20 (OPS-4): a stored or sent value of a cap that carries a maximum
+    (:data:`CAPS_MAXIMUMS`) read as a whole number, or ``None`` when it cannot be one: a
+    bool, ``None``, a non-numeric string, a non-finite float or a float with a fractional
+    part. An integer, a whole float and a string holding a whole number read as that number.
+    ``Preferences._clamp_caps`` repairs ``None`` to the field default and
+    ``api.routes._reject_out_of_range_caps`` answers 422 on it, so both read one rule."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, float):
+        return int(raw) if math.isfinite(raw) and raw.is_integer() else None
+    if isinstance(raw, str):
+        text = raw.strip()
+        try:
+            return int(text)
+        except ValueError:
+            try:
+                number = float(text)
+            except ValueError:
+                return None
+            return int(number) if math.isfinite(number) and number.is_integer() else None
+    return None
 
 
 class FpAutoCloseConfig(BaseModel):
@@ -1382,6 +1432,15 @@ CURRENT_RUNBOOKS_CONFIG_VERSION = 1
 RUNBOOK_REVIEW_DAYS_MIN = 30
 RUNBOOK_REVIEW_DAYS_MAX = 730
 RUNBOOK_REVIEW_DAYS_DEFAULT = 180
+#: Inclusive bounds and default of ``RunbookConfig.investigator_guidance_max_chars``
+#: (Round 17): how many characters of a Published runbook's investigator rendering the
+#: investigator may read. The floor is the Round 14 budget
+#: (``engine.runbook_model.MAX_RUNBOOK_PROMPT_CHARS``), which the one-shot migration and
+#: the built-in library keep; a version over the setting is published for people and
+#: never given to the investigator, neither whole nor cut.
+RUNBOOK_GUIDANCE_CHARS_MIN = 3_000
+RUNBOOK_GUIDANCE_CHARS_MAX = 30_000
+RUNBOOK_GUIDANCE_CHARS_DEFAULT = 6_000
 #: The boolean switches of :class:`RunbookConfig` and their defaults (D32, D33, D35).
 _RUNBOOK_SWITCH_DEFAULTS: dict[str, bool] = {
     "enabled": True,
@@ -1394,6 +1453,157 @@ _RUNBOOK_SWITCH_DEFAULTS: dict[str, bool] = {
     "require_distinct_approver": False,
     "step_approvals": False,
 }
+
+
+#: Round 17 runbook trials: the inclusive range of every numeric
+#: ``runbooks.trial`` field and whether it is a whole number, ``{name: (low, high,
+#: is_integer)}``. ``sample_rate`` may also be ``null`` (automatic).
+RUNBOOK_TRIAL_RATE_MIN = 0.0005
+
+
+class RunbookTrialConfig(BaseModel):
+    """Runbook trials (Round 17), under ``Preferences.runbooks.trial``.
+
+    A trial runs a version that is in review in a separate investigation beside the
+    normal one, on a sample of the new cases it would guide, and compares what Agentic
+    SOC would do; people then choose to publish it. Trials are opt-in per version:
+    nothing is spent until a publisher starts one. Every separate investigation goes
+    through the one gateway on the ``runbook_trial`` usage surface, inside the daily AI
+    budget (#6), and never writes the live case or feeds ``decide()`` (#3).
+
+    * ``enabled``: trials may run. Off pauses every trial (no new samples); the
+      evidence is kept.
+    * ``sample_rate``: ``None`` aims the sample at ``max_cases_per_trial_per_day``
+      from yesterday's matched cases (at least 0.0005); a number is a fixed share,
+      0.0005 to 1.
+    * ``max_cases_per_trial_per_day`` and ``max_shadow_runs_per_day``: the per-trial and
+      the global daily caps on separate investigations.
+    * ``daily_spend_usd``: the most all trials may spend in a UTC day (the budget's
+      day), measured on the ``runbook_trial`` surface.
+    * ``budget_headroom``: no separate investigation starts once the day's AI spend
+      reaches this share of ``budget.daily_usd`` (or the 30-day spend this share of
+      ``budget.monthly_usd``), so live investigations keep the rest. Without a
+      ceiling the trial cap still binds.
+    * ``max_active_trials``: trials running at once in the deployment.
+    * ``target_pairs_default`` and ``min_days_default``: what a new trial aims for
+      (a publisher may change them at start); ``max_days`` ends sampling.
+    * ``lookup_dry_run``: run the trial version's read-only lookups on sampled cases
+      the normal path sent to a person, keeping counts only.
+    * ``disagreement_review`` and ``max_disagreement_reviews_per_day``: ask a person,
+      blind, to classify a case the normal path closed automatically and the trial
+      would not have, within this daily cap (apart from the random review's caps).
+    * ``require_trial_before_publish``: an operator version can then be published only
+      from a trial (built-ins are unaffected). Off by default so an urgent fix can
+      still be published directly.
+
+    Stored values are REPAIRED on load (clamped, a malformed value takes its default),
+    never rejected; a live settings WRITE is checked strictly
+    (``routes._reject_out_of_range_runbooks``), with :data:`RUNBOOK_TRIAL_BOUNDS`."""
+
+    enabled: bool = Field(default=True, description="Runbook trials may run. Off pauses every trial.")
+    sample_rate: float | None = Field(
+        default=None, ge=RUNBOOK_TRIAL_RATE_MIN, le=1.0,
+        description="The share of matching new cases a trial samples; empty for automatic.",
+    )
+    max_cases_per_trial_per_day: int = Field(
+        default=20, ge=1, le=500,
+        description="The most cases one trial investigates separately in a day.",
+    )
+    max_shadow_runs_per_day: int = Field(
+        default=100, ge=1, le=2_000,
+        description="The most separate investigations all trials run in a day.",
+    )
+    daily_spend_usd: float = Field(
+        default=1.0, ge=0.01, le=1_000.0,
+        description="The most all trials may spend in a day, in US dollars.",
+    )
+    budget_headroom: float = Field(
+        default=0.8, ge=0.1, le=0.9,
+        description="Stop trials once the day's AI spend reaches this share of the daily budget.",
+    )
+    max_active_trials: int = Field(
+        default=5, ge=1, le=20, description="The most trials running at once.",
+    )
+    target_pairs_default: int = Field(
+        default=100, ge=30, le=2_000, description="The paired cases a new trial aims for.",
+    )
+    min_days_default: int = Field(
+        default=14, ge=1, le=90, description="The fewest days a new trial runs before a reading.",
+    )
+    max_days: int = Field(
+        default=90, ge=7, le=365, description="Days after which a trial stops sampling.",
+    )
+    lookup_dry_run: bool = Field(
+        default=True, description="Run the trial version's read-only lookups and keep counts only.",
+    )
+    disagreement_review: bool = Field(
+        default=True,
+        description="Ask a person to review, blind, a case closed automatically that the trial would not have closed.",
+    )
+    max_disagreement_reviews_per_day: int = Field(
+        default=5, ge=0, le=50, description="The most review requests trials make in a day.",
+    )
+    require_trial_before_publish: bool = Field(
+        default=False, description="Publish an operator runbook version only from a trial.",
+    )
+
+    #: ``(low, high, is_integer)`` per numeric field (``sample_rate`` also takes
+    #: ``None``); the one table the load repair and the write rejection both read.
+    _BOUNDS: ClassVar[dict[str, tuple[float, float, bool]]] = {
+        "sample_rate": (RUNBOOK_TRIAL_RATE_MIN, 1.0, False),
+        "max_cases_per_trial_per_day": (1, 500, True),
+        "max_shadow_runs_per_day": (1, 2_000, True),
+        "daily_spend_usd": (0.01, 1_000.0, False),
+        "budget_headroom": (0.1, 0.9, False),
+        "max_active_trials": (1, 20, True),
+        "target_pairs_default": (30, 2_000, True),
+        "min_days_default": (1, 90, True),
+        "max_days": (7, 365, True),
+        "max_disagreement_reviews_per_day": (0, 50, True),
+    }
+    _SWITCHES: ClassVar[dict[str, bool]] = {
+        "enabled": True,
+        "lookup_dry_run": True,
+        "disagreement_review": True,
+        "require_trial_before_publish": False,
+    }
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, RunbookTrialConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.runbooks.trial was %s; using defaults", type(data).__name__)
+            return {}
+        out: dict[str, Any] = dict(data)
+        for name, default in cls._SWITCHES.items():
+            if name in out:
+                out[name] = _remember_repair_bool(out[name], default)
+        for name, (lo, hi, integer) in cls._BOUNDS.items():
+            if name not in out:
+                continue
+            raw = out[name]
+            if name == "sample_rate" and raw is None:
+                continue
+            value = _repair_float(raw)
+            if value is None:
+                repaired: float | int | None = cls.model_fields[name].default
+            else:
+                clamped = min(max(value, float(lo)), float(hi))
+                repaired = int(clamped) if integer else clamped
+            if repaired != raw or isinstance(raw, (bool, str)):
+                logger.warning(
+                    "Preferences.runbooks.trial.%s=%r is invalid or outside %s..%s; repaired to %r",
+                    name, raw, lo, hi, repaired,
+                )
+            out[name] = repaired
+        return out
+
+
+#: The inclusive range of every numeric ``runbooks.trial`` field (Round 17).
+RUNBOOK_TRIAL_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookTrialConfig._BOUNDS)
 
 
 class RunbookConfig(BaseModel):
@@ -1414,6 +1624,11 @@ class RunbookConfig(BaseModel):
     * ``step_approvals``: honour a step's ``approval_role`` (D35).
     * ``review_every_days_default``: the review cadence of a new operator runbook
       (E6), 30 to 730 days.
+    * ``investigator_guidance_max_chars``: how many characters of a Published runbook's
+      investigator rendering the investigator may read (Round 17), 3,000 to 30,000,
+      default 6,000. A version over it is published for people and never given to the
+      investigator (``over_budget``); the editor's meter and the library say so. The
+      one-shot migration and the built-ins keep the 3,000 floor.
     * ``runbooks_config_version``: the migration marker of the retired keys.
 
     Retired keys are accepted on load and mapped ONCE by meaning, never by name
@@ -1439,15 +1654,25 @@ class RunbookConfig(BaseModel):
         ge=RUNBOOK_REVIEW_DAYS_MIN,
         le=RUNBOOK_REVIEW_DAYS_MAX,
     )
+    investigator_guidance_max_chars: int = Field(
+        default=RUNBOOK_GUIDANCE_CHARS_DEFAULT,
+        ge=RUNBOOK_GUIDANCE_CHARS_MIN,
+        le=RUNBOOK_GUIDANCE_CHARS_MAX,
+    )
     runbooks_config_version: int = Field(default=CURRENT_RUNBOOKS_CONFIG_VERSION, ge=0)
+    #: Round 17 runbook trials (:class:`RunbookTrialConfig`), repaired on load.
+    trial: RunbookTrialConfig = Field(default_factory=lambda: RunbookTrialConfig())
 
     @model_validator(mode="before")
     @classmethod
     def _repair(cls, data: Any) -> Any:
         """Repair a stored block: a switch that is not a boolean (or a common
         spelling of one) takes its default; the cadence is clamped into 30 to 730
-        days (its default when it is not a number); a malformed version reads as 0.
-        Never raises."""
+        days and the investigator guidance limit into 3,000 to 30,000 characters (each
+        its default when it is not a number); a malformed version reads as 0. Never
+        raises. A settings WRITE is checked before this repair runs: an out-of-range
+        guidance limit in a request body answers 422
+        (``api.routes._reject_out_of_range_runbooks``)."""
         if not isinstance(data, dict):
             return data
         out = dict(data)
@@ -1460,10 +1685,35 @@ class RunbookConfig(BaseModel):
                 RUNBOOK_REVIEW_DAYS_DEFAULT if days is None
                 else max(RUNBOOK_REVIEW_DAYS_MIN, min(RUNBOOK_REVIEW_DAYS_MAX, days))
             )
+        if "investigator_guidance_max_chars" in out:
+            chars = _remember_repair_int(out["investigator_guidance_max_chars"])
+            repaired = (
+                RUNBOOK_GUIDANCE_CHARS_DEFAULT if chars is None
+                else max(RUNBOOK_GUIDANCE_CHARS_MIN, min(RUNBOOK_GUIDANCE_CHARS_MAX, chars))
+            )
+            if repaired != out["investigator_guidance_max_chars"]:
+                logger.warning(
+                    "Preferences.runbooks.investigator_guidance_max_chars=%r is invalid or outside "
+                    "%s..%s; repaired to %r", out["investigator_guidance_max_chars"],
+                    RUNBOOK_GUIDANCE_CHARS_MIN, RUNBOOK_GUIDANCE_CHARS_MAX, repaired,
+                )
+            out["investigator_guidance_max_chars"] = repaired
         if "runbooks_config_version" in out:
             version = _remember_repair_int(out["runbooks_config_version"])
             out["runbooks_config_version"] = max(0, version) if version is not None else 0
         return out
+
+
+def runbook_guidance_budget(prefs: Any) -> int:
+    """The investigator guidance limit in force (``runbooks.investigator_guidance_max_chars``,
+    Round 17), read at run time from ``prefs`` (a ``Preferences``, its ``runbooks``
+    block, or ``None``) and kept within 3,000 to 30,000; the default when nothing says."""
+    block = getattr(prefs, "runbooks", prefs)
+    raw = getattr(block, "investigator_guidance_max_chars", None)
+    value = _remember_repair_int(raw) if raw is not None else None
+    if value is None:
+        return RUNBOOK_GUIDANCE_CHARS_DEFAULT
+    return max(RUNBOOK_GUIDANCE_CHARS_MIN, min(RUNBOOK_GUIDANCE_CHARS_MAX, value))
 
 
 def _stored_bool(value: Any) -> bool | None:
@@ -1494,7 +1744,8 @@ def _section_value(section: Any, key: str) -> Any:
 #: names any of them is written in the current vocabulary, stamped or not (the old
 #: block had only ``enabled``).
 _RUNBOOK_CURRENT_ONLY_KEYS: frozenset[str] = frozenset(
-    set(_RUNBOOK_SWITCH_DEFAULTS) - {"enabled"} | {"review_every_days_default"}
+    set(_RUNBOOK_SWITCH_DEFAULTS) - {"enabled"}
+    | {"review_every_days_default", "investigator_guidance_max_chars", "trial"}
 )
 
 #: The retired settings keys and the successor each one now mirrors (SPEC §4.10.19):
@@ -1762,7 +2013,63 @@ class BudgetConfig(BaseModel):
     daily_usd: float | None = 10.0
     monthly_usd: float | None = None
     soft_warn_pct: float = Field(default=0.8, ge=0.0, le=1.0)
+    # Round 19 (EVR, D15): investigations of event clusters stop once the AI spend (chat excluded,
+    # alert spend included) reaches this share of ``daily_usd`` (and of ``monthly_usd`` when set),
+    # so alerts keep the rest. Applies in ``warn`` mode too. 1.0 turns the share off; 0.0 stops
+    # them. Routing only (#3). Repaired on load (``Preferences._events_routing_on_load``).
+    events_share: float = Field(default=0.6, ge=0.0, le=1.0)
     on_exceed: Literal["warn", "block"] = "block"
+
+
+class EventsRoutingConfig(BaseModel):
+    """How a cluster from a feed declared as Events reaches a paid investigation (Round 19 EVR, D13).
+
+    Routing only: never read by ``decide()``, never changes ``compute_risk`` (#3). ``signal``: forward
+    on a signal (``engine/events_routing.py``). ``volume``: the Round 10 gate. Alerts-role clusters
+    and records whose feed declares no role are never affected. Every field is repaired on load
+    (``Preferences._events_routing_on_load``) and a settings write out of range answers 422
+    (``api/events_routing_settings.py``)."""
+
+    mode: Literal["signal", "volume"] = "signal"
+    severity_signal: Literal["high", "critical", "off"] = "high"
+    mitre_rule_signal: bool = True
+    asset_criticality_min: int = Field(default=70, ge=1, le=100)
+    asset_cooldown_hours: int = Field(default=24, ge=0, le=168)
+    attach_save_seconds: int = Field(default=120, ge=30, le=3600)
+    # Set by the load migration; cleared when an admin saves ``mode`` explicitly (C34).
+    changed_on_upgrade: bool = False
+
+
+#: Round 19 (EVR): the repair bounds of the numeric ``events_routing`` fields, read by the load
+#: repair and the 422 check so the two never drift: ``key -> (minimum, maximum, default)``.
+EVENTS_ROUTING_INT_BOUNDS: dict[str, tuple[int, int, int]] = {
+    "asset_criticality_min": (1, 100, 70),
+    "asset_cooldown_hours": (0, 168, 24),
+    "attach_save_seconds": (30, 3600, 120),
+}
+
+
+def _stored_feed_declares_events(source: Any) -> bool:
+    """Round 19 (EVR, 4.2): whether one stored source dict declares an Events role explicitly: an
+    enabled feed entry that is a dict with ``"role": "events"``, or a push source whose
+    ``config.role`` is ``events``. Pure over the raw stored document (the load migration)."""
+    if not isinstance(source, dict) or source.get("enabled", True) is False:
+        return False
+    cfg = source.get("config")
+    if not isinstance(cfg, dict):
+        return False
+    mode = str(source.get("ingest_mode") or "pull").strip().lower()
+    if mode != "pull" and str(cfg.get("role") or "").strip().lower() == "events":
+        return True
+    patterns = cfg.get("index_patterns")
+    if not isinstance(patterns, list):
+        return False
+    for entry in patterns:
+        if not isinstance(entry, dict) or entry.get("enabled", True) is False:
+            continue
+        if str(entry.get("role") or "").strip().lower() == "events":
+            return True
+    return False
 
 
 _DOMAIN_SUFFIX_RE = re.compile(r"^(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,62})(?:\.[a-z0-9_](?:[a-z0-9_-]{0,62}))*$")
@@ -1776,6 +2083,11 @@ _DOMAIN_SUFFIX_RE = re.compile(r"^(?=.{1,253}$)[a-z0-9_](?:[a-z0-9_-]{0,62})(?:\
 #   1. Round 12: ``limits_mode`` decided; stall timeout and concurrency raised.
 #   2. Round 14: the "Timeouts and capacity" defaults tripled.
 CURRENT_CHAT_LIMITS_VERSION = 2
+# Round 20 (LOGS-D2): the investigator log access migration marker. 0 in 0.2.1, so nothing
+# moves: v2 is opt-in. A later release that makes v2 the default sets it to 1 (and the model
+# default to ``"v2"``), and a stored ``mode: "v1"`` then moves to ``"v2"`` once
+# (:meth:`InvestigatorLogsConfig._repair`).
+CURRENT_INVESTIGATOR_LOGS_VERSION = 0
 # The per-question limit knobs and the values they shipped with before Round 12. A
 # stored configuration that still holds every one of them (or omits them) never chose
 # a limit, so it adopts ``unlimited``; one that changed any of them keeps ``bounded``
@@ -2016,6 +2328,13 @@ class ChatAgentConfig(BaseModel):
     max_indicator_lookups_per_conversation: int = Field(
         default=10, ge=0, le=50, description="Third-party indicator lookups per conversation.",
     )
+    # --- Round 18 (LOGQ SPEC §5). ---------------------------------------------------- #
+    max_log_reads_per_turn: int = Field(
+        default=40, ge=1, le=400,
+        description=("Log source reads one chat question may make (one lookup reading one source "
+                     "counts once), so a question in unlimited mode cannot overload your SIEM. "
+                     "Reaching it is stated in the answer."),
+    )
     default_stream_mode: Literal["steps", "text"] = Field(
         default="steps",
         description="Default live mode for viewers without a personal choice: steps only, or also type out answers.",
@@ -2220,6 +2539,165 @@ def _field_bounds(model: type[BaseModel]) -> dict[str, tuple[int, int]]:
 _CHAT_AGENT_BOUNDS: dict[str, tuple[int, int]] = _field_bounds(ChatAgentConfig)
 # Public alias: the settings UI and /api/chat/context render the same ranges.
 CHAT_AGENT_BOUNDS: dict[str, tuple[int, int]] = dict(_CHAT_AGENT_BOUNDS)
+
+
+def _current_investigator_logs_version() -> int:
+    """Read at construction (not import), so a test that patches the constant sees it."""
+    return CURRENT_INVESTIGATOR_LOGS_VERSION
+
+
+class InvestigatorLogsConfig(BaseModel):
+    """Round 20 (LOGS SPEC 4.1): how the automatic investigator reads your logs.
+
+    ``v1`` (the default in 0.2.1) is the log access investigations have had: ``es_query`` on
+    the case's own source, now with each row's record kind and an audit row written before
+    each read is sent (LOGS-D4). ``v2`` reads every eligible source with the chat log tools,
+    opens with a code read of the case's entity, host and user, anchors every window on the
+    case, caps the source reads and grounds every citation (LOGS-D2: opt-in because its own
+    caps below are well above v1's). Never feeds ``decide()`` (#3).
+
+    Repaired on load, never rejected (the ``ChatAgentConfig._repair`` rule): a non-dict block
+    becomes defaults, an int outside its range is clamped, a malformed int, enum or bool reads
+    the field default with one warning. A settings write with an out-of-range value answers
+    422 (``api/investigator_logs_settings.py``)."""
+
+    mode: Literal["v1", "v2"] = Field(
+        default="v1",
+        description=("v1: the case's own source, as before. v2: every log source, with an "
+                     "opening read of the case's entity, host and user."),
+    )
+    sources: Literal["all", "origin"] = Field(
+        default="all",
+        description="v2 reads every eligible source (the case's own first), or only the case's own.",
+    )
+    max_window: Literal["24h", "7d", "30d"] = Field(
+        default="30d",
+        description="No v2 read starts earlier than this before the case's last event.",
+    )
+    opening_read: bool = Field(
+        default=True, description="Read the case's entity, host and user in code before the first step.",
+    )
+    max_tool_calls: int = Field(
+        default=8, ge=2, le=20,
+        description="v2 tool calls per investigation; the opening read counts one.",
+    )
+    max_tokens: int = Field(
+        default=120_000, ge=1_000,
+        description="v2 cumulative tokens per investigation (prompt plus completion).",
+    )
+    timeout_seconds: int = Field(
+        default=300, ge=30, description="v2 time per investigation, in seconds.",
+    )
+    enrich_counterparts: bool = Field(
+        default=False,
+        description="Allow up to 3 lookups per run of addresses found in reads.",
+    )
+    mode_version: int = Field(
+        default_factory=_current_investigator_logs_version, ge=0,
+        description="Internal marker: the investigator log access migration this configuration has adopted.",
+    )
+
+    #: The enum fields, their accepted values (the repair reads them).
+    _ENUMS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "mode": ("v1", "v2"),
+        "sources": ("all", "origin"),
+        "max_window": ("24h", "7d", "30d"),
+    }
+    _BOOLS: ClassVar[tuple[str, ...]] = ("opening_read", "enrich_counterparts")
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        """REPAIR (never reject) a stored block, then run the mode migration (LOGS-D2)."""
+        if isinstance(data, InvestigatorLogsConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.investigator_logs was %s; using defaults", type(data).__name__)
+            return {}
+        out: dict[str, Any] = dict(data)
+        for name, (lo, hi) in INVESTIGATOR_LOGS_INT_BOUNDS.items():
+            if name not in out:
+                continue
+            raw = out[name]
+            default = cls.model_fields[name].default
+            value: int | None = None
+            if isinstance(raw, bool):
+                value = None
+            elif isinstance(raw, int):
+                value = raw
+            elif isinstance(raw, float) and math.isfinite(raw):
+                value = int(raw)
+            if value is None:
+                repaired: int = default
+            else:
+                repaired = max(value, lo) if hi is None else min(max(value, lo), hi)
+            if repaired != raw:
+                logger.warning(
+                    "Preferences.investigator_logs.%s=%r is invalid or out of range; repaired to %r "
+                    "(the rest of the stored configuration is preserved)", name, raw, repaired,
+                )
+            out[name] = repaired
+        for name, allowed in cls._ENUMS.items():
+            if name in out and out[name] not in allowed:
+                default = cls.model_fields[name].default
+                logger.warning(
+                    "Preferences.investigator_logs.%s=%r is not one of %s; repaired to %r",
+                    name, out[name], ", ".join(allowed), default,
+                )
+                out[name] = default
+        for name in cls._BOOLS:
+            if name in out and not isinstance(out[name], bool):
+                default = cls.model_fields[name].default
+                logger.warning(
+                    "Preferences.investigator_logs.%s=%r is not true or false; repaired to %r",
+                    name, out[name], default,
+                )
+                out[name] = default
+        return _migrate_investigator_logs(out)
+
+
+def _int_bounds_open(model: type[BaseModel]) -> dict[str, tuple[int, int | None]]:
+    """The inclusive ranges of ``model``'s integer fields; ``None`` means no upper bound (read
+    off the field metadata, so the repair can never drift from the constraints)."""
+    out: dict[str, tuple[int, int | None]] = {}
+    for name, field in model.model_fields.items():
+        if field.annotation is not int or name == "mode_version":
+            continue
+        lo: int | None = None
+        hi: int | None = None
+        for meta in field.metadata:
+            if getattr(meta, "ge", None) is not None:
+                lo = int(meta.ge)
+            if getattr(meta, "le", None) is not None:
+                hi = int(meta.le)
+        if lo is not None:
+            out[name] = (lo, hi)
+    return out
+
+
+INVESTIGATOR_LOGS_INT_BOUNDS: dict[str, tuple[int, int | None]] = _int_bounds_open(InvestigatorLogsConfig)
+
+
+def _migrate_investigator_logs(out: dict[str, Any]) -> dict[str, Any]:
+    """The once-only investigator log access migration (LOGS-D2), on a repaired block.
+
+    ``mode_version`` reads 0 when absent or malformed and is clamped to the current version.
+    When it is below :data:`CURRENT_INVESTIGATOR_LOGS_VERSION` and that constant is at least 1,
+    a stored ``mode: "v1"`` (or an absent mode, which read v1) becomes ``"v2"`` once; a stored
+    ``"v2"`` stays. The marker is then stamped. With the constant at 0 (0.2.1) nothing moves.
+    No audit row and no notice in 0.2.1 (LOGS-D32). Never raises."""
+    current = CURRENT_INVESTIGATOR_LOGS_VERSION
+    raw = out.get("mode_version")
+    stored = raw if isinstance(raw, int) and not isinstance(raw, bool) else 0
+    stored = max(0, min(stored, current))
+    if stored < current and current >= 1:
+        if out.get("mode", "v1") == "v1":
+            out["mode"] = "v2"
+            logger.info("Preferences.investigator_logs.mode moved from v1 to v2 (migration %d)", current)
+        stored = current
+    out["mode_version"] = stored
+    return out
 
 
 class RealtimeConfig(BaseModel):
@@ -3761,6 +4239,9 @@ class NotificationTriggers(BaseModel):
     on_true_positive: bool = True
     on_needs_human: bool = False
     on_closed: bool = False
+    # Round 20 (HUNT-D16): send the daily event review's one-line notice (counts, the
+    # reviewed date and a link, never a log value) to every enabled channel. Off by default.
+    on_daily_review: bool = False
     min_severity: float = Field(default=0.0, ge=0.0, le=100.0)
     min_risk: float = Field(default=0.0, ge=0.0, le=100.0)
 
@@ -3974,6 +4455,432 @@ AUTO_CLOSE_REVIEW_BOUNDS: dict[str, tuple[float, float, bool]] = dict(AutoCloseR
 
 
 # --------------------------------------------------------------------------- #
+# Round 20 (HUNT SPEC 4.1, HUNT-D4, HUNT-D39): the daily event review's plan.
+# --------------------------------------------------------------------------- #
+#: The local weekdays a review may fire on, in calendar order (``schedule.days``).
+HUNT_WEEKDAYS: tuple[str, ...] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
+#: The kinds a watchlist entry may hold (``connectors/entity_fields.py`` kinds).
+HUNT_WATCH_KINDS: tuple[str, ...] = ("ip", "user", "host", "domain", "hash", "url")
+HUNT_MAX_SOURCES = 8
+HUNT_MAX_WATCHLIST = 200
+HUNT_WATCH_NOTE_CHARS = 200
+#: The most leads one run may keep, the library cap counted once per library slot.
+HUNT_LEAD_CAP_SUM_MAX = 40
+_HUNT_LOCAL_TIME_RE = re.compile(r"^([01][0-9]|2[0-3]):([0-5][0-9])$")
+
+
+def _hunt_minutes(local_time: str) -> int | None:
+    """Minutes after midnight of an ``HH:MM`` text, or ``None`` when it is not one."""
+    match = _HUNT_LOCAL_TIME_RE.match(local_time) if isinstance(local_time, str) else None
+    return int(match.group(1)) * 60 + int(match.group(2)) if match else None
+
+
+def _hunt_zone_known(name: str) -> bool:
+    """Whether ``name`` is an IANA zone the standard library knows (an empty name is the
+    SLA policy's zone and always valid)."""
+    if name == "":
+        return True
+    if not isinstance(name, str) or len(name) > 64:
+        return False
+    try:
+        from zoneinfo import ZoneInfo
+
+        ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - an unknown or malformed name
+        return False
+    return True
+
+
+def hunt_watch_problem(entry: Any) -> str | None:
+    """Why a watchlist entry is not valid (``None`` when it is): ``kind`` one of
+    :data:`HUNT_WATCH_KINDS`, ``value`` valid for its kind (a CIDR allowed for ``ip``),
+    ``note`` at most 200 characters without ``<``."""
+    if not isinstance(entry, Mapping):
+        return "an entry is {kind, value, note}"
+    extra = sorted(set(entry) - {"kind", "value", "note"})
+    if extra:
+        return f"{extra[0]} is not a watchlist key"
+    kind = entry.get("kind")
+    if kind not in HUNT_WATCH_KINDS:
+        return f"{kind!r} is not one of {', '.join(HUNT_WATCH_KINDS)}"
+    note = entry.get("note", "")
+    if not isinstance(note, str) or len(note) > HUNT_WATCH_NOTE_CHARS or "<" in note:
+        return f"a note is at most {HUNT_WATCH_NOTE_CHARS} characters of plain text"
+    from .connectors.entity_fields import validate_entity
+
+    checked = validate_entity(kind, entry.get("value"))
+    if isinstance(checked, str):
+        return checked.removeprefix("Invalid input: ")
+    return None
+
+
+def _hunt_watch_value(entry: Mapping[str, Any]) -> str:
+    """The value of a valid watchlist entry as the entity rule normalises it."""
+    from .connectors.entity_fields import validate_entity
+
+    checked = validate_entity(entry.get("kind"), entry.get("value"))
+    return str(getattr(checked, "value", entry.get("value")))
+
+
+class HuntingSchedule(BaseModel):
+    """When the scheduled review fires, in its zone (HUNT SPEC 4.1)."""
+
+    local_time: str = Field(default="06:00", description="When the review fires, HH:MM in its zone.")
+    timezone: str = Field(default="", description="An IANA zone; empty uses the SLA policy's zone.")
+    days: list[str] = Field(default_factory=lambda: list(HUNT_WEEKDAYS),
+                            description="The local weekdays of the fire date on which it fires.")
+    catch_up_hours: int = Field(default=12, ge=0, le=23,
+                                description="How late a fire may still run after a pause in service.")
+    ingestion_delay_minutes: int = Field(default=15, ge=0, le=120,
+                                         description="The window ends no later than now minus this.")
+
+
+class HuntingLeadCaps(BaseModel):
+    """The most leads each method may keep in one run."""
+
+    indicators: int = Field(default=4, ge=0, le=10)
+    first_seen: int = Field(default=4, ge=0, le=10)
+    rare: int = Field(default=3, ge=0, le=10)
+    random: int = Field(default=5, ge=0, le=10)
+    library: int = Field(default=2, ge=0, le=5, description="Per library hunt.")
+
+
+class HuntingSlots(BaseModel):
+    """Which of the review's methods run (slots 1 to 7)."""
+
+    indicators: bool = True
+    first_seen: bool = True
+    rare: bool = True
+    random_review: bool = True
+    library: int = Field(default=2, ge=0, le=2, description="How many library hunts run (slots 5 and 6).")
+    lead_triage: bool = Field(default=False, description="Lead triage by the investigator (REV-08), off by default.")
+
+
+class HuntingWatchEntry(BaseModel):
+    """A value a person typed for the indicator sweep (slot 1)."""
+
+    kind: Literal["ip", "user", "host", "domain", "hash", "url"]
+    value: str = Field(max_length=2048)
+    note: str = Field(default="", max_length=HUNT_WATCH_NOTE_CHARS)
+
+
+class HuntingSpend(BaseModel):
+    """The lead triage spend (slot 7), inside the AI budget."""
+
+    per_run_usd: float = Field(default=0.50, ge=0.0, le=5.0)
+    daily_usd: float = Field(default=1.00, ge=0.0, le=20.0)
+    budget_headroom: float = Field(default=0.8, ge=0.1, le=0.9)
+
+
+class HuntingConfig(BaseModel):
+    """The daily event review's plan (Round 20, HUNT SPEC 4.1).
+
+    The plan only: whether the review is on, its owner, the seed salt and the day records
+    live in the ``hunts`` schedule document (HUNT-D4), so nothing here names a person. The
+    review ships off (Round 19 D22, R20-D3): a person turns it on from the Hunts page.
+
+    Every stored value is REPAIRED on load (HUNT-D39), cross-field rules included: a
+    malformed value reads its default, a number out of range is clamped, a bad zone reads
+    ``""``, a bad ``local_time`` reads ``"06:00"`` and one earlier than the ingestion delay
+    after midnight moves to it, an empty ``days`` reads all seven, an invalid watchlist entry
+    is dropped, more than 8 sources or 200 entries keep the first, and lead caps whose sum
+    passes 40 are scaled down. Nothing here can fail a stored ``Preferences`` (which would
+    reset ``auto_close`` and every other setting). Only ``PUT /api/hunts/schedule`` writes
+    it, strictly (:func:`hunting_write_problems`). It never feeds ``decide()`` (#3)."""
+
+    plan_revision: int = Field(default=0, ge=0, description="Bumped by every save of the plan.")
+    schedule: HuntingSchedule = Field(default_factory=HuntingSchedule)
+    sources: list[str] = Field(default_factory=list, description="The sources the review reads (at most 8).")
+    max_reads_per_run: int = Field(default=60, ge=10, le=400)
+    max_minutes_per_run: int = Field(default=30, ge=5, le=120)
+    read_deadline_seconds: int = Field(default=20, ge=2, le=60)
+    max_manual_runs_per_day: int = Field(default=2, ge=0, le=10)
+    sample_size: int = Field(default=200, ge=50, le=500)
+    history_days: int = Field(default=14, ge=3, le=30)
+    lead_caps: HuntingLeadCaps = Field(default_factory=HuntingLeadCaps)
+    lead_floor_points: int = Field(default=25, ge=10, le=100)
+    slots: HuntingSlots = Field(default_factory=HuntingSlots)
+    lead_triage_top_k: int = Field(default=3, ge=1, le=5)
+    watchlist: list[HuntingWatchEntry] = Field(default_factory=list)
+    spend: HuntingSpend = Field(default_factory=HuntingSpend)
+    suppression_default_days: int = Field(default=30, ge=1, le=180)
+
+    #: ``(low, high, is_integer)`` per numeric path, the one table the load repair and the
+    #: write check both read (kept equal to the field constraints by a test).
+    _BOUNDS: ClassVar[dict[str, tuple[float, float, bool]]] = {
+        "max_reads_per_run": (10, 400, True),
+        "max_minutes_per_run": (5, 120, True),
+        "read_deadline_seconds": (2, 60, True),
+        "max_manual_runs_per_day": (0, 10, True),
+        "sample_size": (50, 500, True),
+        "history_days": (3, 30, True),
+        "lead_floor_points": (10, 100, True),
+        "lead_triage_top_k": (1, 5, True),
+        "suppression_default_days": (1, 180, True),
+        "schedule.catch_up_hours": (0, 23, True),
+        "schedule.ingestion_delay_minutes": (0, 120, True),
+        "lead_caps.indicators": (0, 10, True),
+        "lead_caps.first_seen": (0, 10, True),
+        "lead_caps.rare": (0, 10, True),
+        "lead_caps.random": (0, 10, True),
+        "lead_caps.library": (0, 5, True),
+        "slots.library": (0, 2, True),
+        "spend.per_run_usd": (0.0, 5.0, False),
+        "spend.daily_usd": (0.0, 20.0, False),
+        "spend.budget_headroom": (0.1, 0.9, False),
+    }
+    #: The boolean paths (a malformed one reads its default).
+    _BOOLS: ClassVar[tuple[str, ...]] = ("slots.indicators", "slots.first_seen", "slots.rare",
+                                          "slots.random_review", "slots.lead_triage")
+
+    def lead_cap_sum(self) -> int:
+        """The sum of the lead caps, the library cap counted once per library slot."""
+        caps, slots = self.lead_caps, self.slots
+        return caps.indicators + caps.first_seen + caps.rare + caps.random + caps.library * slots.library
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, HuntingConfig):
+            return data
+        if not isinstance(data, Mapping):
+            if data is not None:
+                logger.warning("Preferences.hunting was %s; using defaults", type(data).__name__)
+            return {}
+        return repair_hunting(data)
+
+
+#: The inclusive range of every numeric ``hunting`` path, and whether it is a whole number.
+HUNTING_BOUNDS: dict[str, tuple[float, float, bool]] = dict(HuntingConfig._BOUNDS)
+_HUNTING_SECTIONS: dict[str, tuple[str, ...]] = {
+    "schedule": ("local_time", "timezone", "days", "catch_up_hours", "ingestion_delay_minutes"),
+    "lead_caps": ("indicators", "first_seen", "rare", "random", "library"),
+    "slots": ("indicators", "first_seen", "rare", "random_review", "library", "lead_triage"),
+    "spend": ("per_run_usd", "daily_usd", "budget_headroom"),
+}
+_HUNTING_TOP: tuple[str, ...] = (
+    "plan_revision", "schedule", "sources", "max_reads_per_run", "max_minutes_per_run", "read_deadline_seconds",
+    "max_manual_runs_per_day", "sample_size", "history_days", "lead_caps", "lead_floor_points", "slots",
+    "lead_triage_top_k", "watchlist", "spend", "suppression_default_days",
+)
+
+
+def _hunt_default(path: str) -> Any:
+    head, _, tail = path.partition(".")
+    if not tail:
+        return HuntingConfig.model_fields[head].default
+    section = {"schedule": HuntingSchedule, "lead_caps": HuntingLeadCaps, "slots": HuntingSlots,
+               "spend": HuntingSpend}[head]
+    return section.model_fields[tail].default
+
+
+def repair_hunting(data: Mapping[str, Any]) -> dict[str, Any]:
+    """A stored ``hunting`` block repaired so it always validates (HUNT-D39). Never raises."""
+    out: dict[str, Any] = {k: v for k, v in data.items() if k in _HUNTING_TOP}
+    for key in sorted(set(data) - set(_HUNTING_TOP)):
+        logger.warning("Preferences.hunting.%s is not a known key; dropped", key)
+    for section, keys in _HUNTING_SECTIONS.items():
+        raw = out.get(section)
+        if section in out and not isinstance(raw, Mapping):
+            logger.warning("Preferences.hunting.%s was %s; using defaults", section, type(raw).__name__)
+            out.pop(section)
+        elif isinstance(raw, Mapping):
+            out[section] = {k: v for k, v in raw.items() if k in keys}
+    revision = out.get("plan_revision")
+    if "plan_revision" in out:
+        fixed = _repair_int(revision, 0, 2**31 - 1, 0)
+        out["plan_revision"] = fixed
+    for path, (lo, hi, integer) in HUNTING_BOUNDS.items():
+        head, _, tail = path.partition(".")
+        holder = out.get(head) if tail else out
+        name = tail or head
+        if not isinstance(holder, dict) or name not in holder:
+            continue
+        raw = holder[name]
+        value = _repair_float(raw)
+        if value is None:
+            repaired: float | int = _hunt_default(path)
+        else:
+            clamped = min(max(value, float(lo)), float(hi))
+            repaired = int(clamped) if integer else clamped
+        if repaired != raw or isinstance(raw, (bool, str)):
+            logger.warning("Preferences.hunting.%s=%r is invalid or outside %s..%s; repaired to %r",
+                           path, raw, lo, hi, repaired)
+        holder[name] = repaired
+    for path in HuntingConfig._BOOLS:
+        head, _, tail = path.partition(".")
+        holder = out.get(head)
+        if isinstance(holder, dict) and tail in holder:
+            holder[tail] = _remember_repair_bool(holder[tail], bool(_hunt_default(path)))
+    schedule = out.get("schedule")
+    if isinstance(schedule, dict):
+        _repair_hunt_schedule(schedule)
+    if "sources" in out:
+        raw_sources = out["sources"]
+        ids = [s for s in raw_sources if isinstance(s, str) and s.strip()] if isinstance(raw_sources, list) else []
+        ids = list(dict.fromkeys(s.strip() for s in ids))
+        if len(ids) > HUNT_MAX_SOURCES or not isinstance(raw_sources, list):
+            logger.warning("Preferences.hunting.sources repaired to its first %d ids", HUNT_MAX_SOURCES)
+        out["sources"] = ids[:HUNT_MAX_SOURCES]
+    if "watchlist" in out:
+        raw_list = out["watchlist"] if isinstance(out["watchlist"], list) else []
+        kept: list[dict[str, Any]] = []
+        for entry in raw_list:
+            problem = hunt_watch_problem(entry)
+            if problem is not None:
+                logger.warning("Preferences.hunting.watchlist entry dropped: %s", problem)
+                continue
+            kept.append({"kind": entry["kind"], "value": _hunt_watch_value(entry), "note": entry.get("note", "")})
+        if len(kept) > HUNT_MAX_WATCHLIST:
+            logger.warning("Preferences.hunting.watchlist repaired to its first %d entries", HUNT_MAX_WATCHLIST)
+        out["watchlist"] = kept[:HUNT_MAX_WATCHLIST]
+    _repair_hunt_cap_sum(out)
+    return out
+
+
+def _repair_hunt_schedule(schedule: dict[str, Any]) -> None:
+    if "local_time" in schedule and _hunt_minutes(schedule["local_time"]) is None:
+        logger.warning("Preferences.hunting.schedule.local_time=%r is not HH:MM; repaired to 06:00",
+                       schedule["local_time"])
+        schedule["local_time"] = "06:00"
+    if "timezone" in schedule and not (isinstance(schedule["timezone"], str)
+                                       and _hunt_zone_known(schedule["timezone"].strip())):
+        logger.warning("Preferences.hunting.schedule.timezone=%r is not a known zone; repaired to ''",
+                       schedule["timezone"])
+        schedule["timezone"] = ""
+    elif isinstance(schedule.get("timezone"), str):
+        schedule["timezone"] = schedule["timezone"].strip()
+    if "days" in schedule:
+        raw = schedule["days"] if isinstance(schedule["days"], list) else []
+        wanted = {d.strip().lower() for d in raw if isinstance(d, str)}
+        days = [d for d in HUNT_WEEKDAYS if d in wanted]
+        if not days:
+            logger.warning("Preferences.hunting.schedule.days=%r is empty or invalid; repaired to every day",
+                           schedule["days"])
+        schedule["days"] = days or list(HUNT_WEEKDAYS)
+    delay = schedule.get("ingestion_delay_minutes", _hunt_default("schedule.ingestion_delay_minutes"))
+    minutes = _hunt_minutes(schedule.get("local_time", "06:00"))
+    if minutes is not None and isinstance(delay, int) and minutes < delay:
+        moved = f"{delay // 60:02d}:{delay % 60:02d}"
+        logger.warning("Preferences.hunting.schedule.local_time=%s is earlier than the %d minute ingestion delay "
+                       "after midnight; moved to %s", schedule.get("local_time"), delay, moved)
+        schedule["local_time"] = moved
+
+
+def _repair_hunt_cap_sum(out: dict[str, Any]) -> None:
+    """Lead caps whose sum passes 40 are each multiplied by ``40 / sum`` and rounded down."""
+    caps = dict(out.get("lead_caps") or {})
+    slots = out.get("slots") or {}
+    names = ("indicators", "first_seen", "rare", "random", "library")
+    values = {n: int(caps.get(n, _hunt_default(f"lead_caps.{n}"))) for n in names}
+    library_slots = int(slots.get("library", _hunt_default("slots.library")))
+    total = sum(values[n] for n in names[:4]) + values["library"] * library_slots
+    if total <= HUNT_LEAD_CAP_SUM_MAX:
+        return
+    factor = HUNT_LEAD_CAP_SUM_MAX / total
+    scaled = {n: int(math.floor(values[n] * factor)) for n in names}
+    logger.warning("Preferences.hunting.lead_caps add up to %d, over %d; scaled to %r", total,
+                   HUNT_LEAD_CAP_SUM_MAX, scaled)
+    out["lead_caps"] = {**caps, **scaled}
+
+
+def _hunt_number_problem(path: str, raw: Any) -> str | None:
+    lo, hi, integer = HUNTING_BOUNDS[path]
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or (integer and not float(raw).is_integer()):
+        return f"{raw!r} is not a {'whole ' if integer else ''}number"
+    if not math.isfinite(float(raw)) or not (lo <= raw <= hi):
+        low = int(lo) if integer else lo
+        high = int(hi) if integer else hi
+        return f"{raw!r} is outside {low} to {high}"
+    return None
+
+
+def hunting_write_problems(plan: Mapping[str, Any], *, source_ids: Sequence[str],
+                           merged: "HuntingConfig | None" = None) -> list[tuple[str, str]]:
+    """``[(field, reason)]`` of a ``PUT /api/hunts/schedule`` plan (HUNT SPEC 4.1, 4.6), empty
+    when it may be saved. ``plan`` is the request's (partial) plan, checked strictly key by
+    key; ``merged`` is the stored plan with it applied, checked for the cross-field rules (the
+    cap sum, ``local_time`` against the ingestion delay, every source a source)."""
+    problems: list[tuple[str, str]] = []
+    if not isinstance(plan, Mapping):
+        return [("plan", "the plan is an object")]
+    for key in plan:
+        if key not in _HUNTING_TOP:
+            problems.append((str(key), f"{key} is not a setting of the daily event review"))
+    if "plan_revision" in plan:
+        problems.append(("plan_revision", "plan_revision is set by the server"))
+    for section, keys in _HUNTING_SECTIONS.items():
+        raw = plan.get(section)
+        if section not in plan:
+            continue
+        if not isinstance(raw, Mapping):
+            problems.append((section, f"{section} is an object"))
+            continue
+        for key in raw:
+            if key not in keys:
+                problems.append((f"{section}.{key}", f"{key} is not a setting of {section}"))
+    for path in HUNTING_BOUNDS:
+        head, _, tail = path.partition(".")
+        holder = plan.get(head) if tail else plan
+        name = tail or head
+        if isinstance(holder, Mapping) and name in holder:
+            problem = _hunt_number_problem(path, holder[name])
+            if problem:
+                problems.append((path, problem))
+    for path in HuntingConfig._BOOLS:
+        head, _, tail = path.partition(".")
+        holder = plan.get(head)
+        if isinstance(holder, Mapping) and tail in holder and not isinstance(holder[tail], bool):
+            problems.append((path, f"{holder[tail]!r} is not true or false"))
+    schedule = plan.get("schedule")
+    if isinstance(schedule, Mapping):
+        if "local_time" in schedule and _hunt_minutes(schedule["local_time"]) is None:
+            problems.append(("schedule.local_time", f"{schedule['local_time']} is not a time of day"))
+        if "timezone" in schedule and not (isinstance(schedule["timezone"], str)
+                                           and _hunt_zone_known(schedule["timezone"].strip())):
+            problems.append(("schedule.timezone", f"{schedule['timezone']} is not a time zone"))
+        if "days" in schedule:
+            days = schedule["days"]
+            if not isinstance(days, list) or not days or any(d not in HUNT_WEEKDAYS for d in days):
+                problems.append(("schedule.days", "days is a non-empty list of " + ", ".join(HUNT_WEEKDAYS)))
+    if "sources" in plan:
+        raw = plan["sources"]
+        if not isinstance(raw, list) or any(not isinstance(s, str) or not s.strip() for s in raw):
+            problems.append(("sources", "sources is a list of source ids"))
+        elif len(raw) > HUNT_MAX_SOURCES:
+            problems.append(("sources", f"choose at most {HUNT_MAX_SOURCES} sources"))
+        else:
+            known = set(source_ids)
+            for sid in raw:
+                if sid not in known:
+                    problems.append(("sources", f"{sid} is not a source"))
+                    break
+    if "watchlist" in plan:
+        raw = plan["watchlist"]
+        if not isinstance(raw, list):
+            problems.append(("watchlist", "watchlist is a list"))
+        elif len(raw) > HUNT_MAX_WATCHLIST:
+            problems.append(("watchlist", f"the watchlist holds at most {HUNT_MAX_WATCHLIST} entries"))
+        else:
+            for i, entry in enumerate(raw):
+                problem = hunt_watch_problem(entry)
+                if problem:
+                    problems.append((f"watchlist[{i}]", problem))
+                    break
+    if problems or merged is None:
+        return problems
+    total = merged.lead_cap_sum()
+    if total > HUNT_LEAD_CAP_SUM_MAX:
+        problems.append(("lead_caps", f"The lead limits add up to {total}; the most is {HUNT_LEAD_CAP_SUM_MAX}."))
+    delay = merged.schedule.ingestion_delay_minutes
+    minutes = _hunt_minutes(merged.schedule.local_time)
+    if minutes is not None and minutes < delay:
+        problems.append(("schedule.local_time", f"{merged.schedule.local_time} is earlier than the {delay} minute "
+                         "ingestion delay after midnight"))
+    return problems
+
+
+# --------------------------------------------------------------------------- #
 # Autopilot posture (overhaul) — one sensitivity dial that scales the three cost/
 # aggression knobs. ``balanced`` is the concrete out-of-the-box default and its bounds
 # match the field-level defaults above (risk floor 70 / daily $10 / per-tick cap 25),
@@ -4014,6 +4921,54 @@ CURRENT_AUTOPILOT_CONFIG_VERSION = 1
 _PERSISTED_CONFIG_MARKERS = ("data_view_pattern", "poll_interval_seconds", "setup_complete")
 
 
+def _repair_int(raw: Any, lo: int, hi: int, default: int) -> int:
+    """Round 19 (EVR): a stored whole number repaired: a bool or non-number reads ``default``,
+    else ``int(round(x))`` clamped to ``lo..hi`` (NaN and infinity read ``default``)."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        return default
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        return default
+    if math.isnan(number) or math.isinf(number):
+        return default
+    return max(lo, min(hi, int(round(number))))
+
+
+def _repair_share(raw: Any) -> float:
+    """Round 19 (EVR): a stored ``budget.events_share`` repaired: a bool, non-number or NaN reads
+    0.6, else the number clamped to 0..1."""
+    if isinstance(raw, bool) or not isinstance(raw, (int, float, str)):
+        return 0.6
+    try:
+        number = float(raw)
+    except (TypeError, ValueError):
+        return 0.6
+    if math.isnan(number):
+        return 0.6
+    return max(0.0, min(1.0, number))
+
+
+def configured_hunting_sources(prefs: Any) -> list[str]:
+    """Round 20 (OPS-1): the daily event review's sources that are still configured sources,
+    in their order (the load repair's rule, HUNT-D39)."""
+    known = {s.id for s in getattr(prefs, "sources", None) or []}
+    return [sid for sid in getattr(getattr(prefs, "hunting", None), "sources", None) or [] if sid in known]
+
+
+def repair_hunting_sources(prefs: "Preferences") -> "Preferences":
+    """Round 20 (OPS-1): ``prefs`` with every id that is not a configured source dropped from
+    ``hunting.sources``, as the load repair drops it; ``prefs`` itself when nothing changes.
+    For write paths that build the document with ``model_copy`` (which skips the validators):
+    a deleted source, a sources reset, a source change. Never changes ``prefs`` in place."""
+    kept = configured_hunting_sources(prefs)
+    if kept == list(prefs.hunting.sources):
+        return prefs
+    logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
+                   len(prefs.hunting.sources) - len(kept))
+    return prefs.model_copy(update={"hunting": prefs.hunting.model_copy(update={"sources": kept})})
+
+
 class Preferences(BaseModel):
     """The complete UI-editable configuration. Every field has a working default."""
 
@@ -4041,8 +4996,12 @@ class Preferences(BaseModel):
         or an internal caller would hit the new hard failure.
 
         The floors are read back off ``CapsConfig`` (:data:`CAPS_MINIMUMS`) so this can never
-        drift from the constraints it repairs. There is no upper bound to clamp against.
-        A non-numeric value is left alone for normal field validation to report.
+        drift from the constraints it repairs. Round 20 (LOGS-D18): the caps that declare a
+        maximum (:data:`CAPS_MAXIMUMS`, the two log read caps) are clamped down to it the same
+        way, and (OPS-4) a malformed stored value of one of them (a bool, ``None``, a
+        non-numeric string, a non-finite or fractional float; :func:`whole_cap_value`) reads
+        its field default with one warning, so it never resets the whole document. For the
+        older caps a non-numeric value is still left alone for normal field validation.
 
         NOTE for the API path: because this ``before`` validator repairs first, the field
         constraint can never fire for a value that arrives in a REQUEST BODY either — a
@@ -4057,25 +5016,49 @@ class Preferences(BaseModel):
         if not isinstance(caps, dict):
             return data
         repaired: dict[str, Any] | None = None
-        for key, floor in CAPS_MINIMUMS.items():
+        for key in sorted(CAPS_MINIMUMS.keys() | CAPS_MAXIMUMS.keys()):
             if key not in caps:
                 continue
             raw = caps[key]
-            if isinstance(raw, bool):  # bools are ints in Python; never coerce one
+            if key in CAPS_MAXIMUMS:
+                whole = whole_cap_value(raw)
+                if whole is None:
+                    default = CapsConfig.model_fields[key].default
+                    if repaired is None:
+                        repaired = dict(caps)
+                    repaired[key] = default
+                    logger.warning(
+                        "Preferences.caps.%s=%r is not a whole number; repaired to its default %d "
+                        "(the rest of the stored configuration is preserved)", key, raw, default,
+                    )
+                    continue
+                value = whole
+                if type(raw) is not int:  # a whole float or numeric string: store the number
+                    if repaired is None:
+                        repaired = dict(caps)
+                    repaired[key] = whole
+            elif isinstance(raw, bool):  # bools are ints in Python; never coerce one
                 continue
-            try:
-                value = int(raw)
-            except (TypeError, ValueError):
-                continue  # not a number — let normal field validation report it
-            if value >= floor:
+            else:
+                try:
+                    value = int(raw)
+                except (TypeError, ValueError):
+                    continue  # not a number: let normal field validation report it
+            floor = CAPS_MINIMUMS.get(key)
+            ceiling = CAPS_MAXIMUMS.get(key)
+            if floor is not None and value < floor:
+                clamped, which = floor, "below the supported minimum"
+            elif ceiling is not None and value > ceiling:
+                clamped, which = ceiling, "above the supported maximum"
+            else:
                 continue
             if repaired is None:
                 repaired = dict(caps)
-            repaired[key] = floor
+            repaired[key] = clamped
             logger.warning(
-                "Preferences.caps.%s=%r is below the supported minimum; clamped %r -> %d "
+                "Preferences.caps.%s=%r is %s; clamped %r -> %d "
                 "(the rest of the stored configuration is preserved)",
-                key, raw, raw, floor,
+                key, raw, which, raw, clamped,
             )
         if repaired is None:
             return data
@@ -4175,6 +5158,99 @@ class Preferences(BaseModel):
         data["autopilot_config_version"] = CURRENT_AUTOPILOT_CONFIG_VERSION
         return data
 
+    @model_validator(mode="before")
+    @classmethod
+    def _events_routing_on_load(cls, data: Any) -> Any:
+        """Round 19 (EVR, 4.2): migrate and repair ``events_routing`` and ``budget.events_share``.
+
+        Never raises, never rejects. A persisted document (every ``_PERSISTED_CONFIG_MARKERS`` key)
+        without an ``events_routing`` key adopts ``{"mode": "signal", "changed_on_upgrade":
+        <declared>}``, where ``<declared>`` is true only when some enabled source declares an Events
+        feed explicitly: only then does the upgrade change any routing (records whose feed declares
+        no role keep the Round 10 gate whatever the mode). Then every field is repaired (a copy, one
+        warning per repaired key): an unknown ``mode`` or ``severity_signal`` reads ``signal`` and
+        ``high``; a non-bool switch its default; a numeric field a bool or non-number its default,
+        else rounded and clamped; a non-dict block the defaults; ``budget.events_share`` a bool,
+        non-number or NaN 0.6, else clamped to 0..1."""
+        if not isinstance(data, dict) or not data:
+            return data
+        out: dict[str, Any] | None = None
+
+        def _copy() -> dict[str, Any]:
+            nonlocal out
+            if out is None:
+                out = dict(data)
+            return out
+
+        if "events_routing" not in data and all(k in data for k in _PERSISTED_CONFIG_MARKERS):
+            sources = data.get("sources")
+            declared = isinstance(sources, list) and any(
+                _stored_feed_declares_events(src) for src in sources
+            )
+            _copy()["events_routing"] = {"mode": "signal", "changed_on_upgrade": bool(declared)}
+        current = (out or data).get("events_routing", None)
+        if "events_routing" in (out or data):
+            if not isinstance(current, dict):
+                logger.warning(
+                    "Preferences.events_routing=%r is not an object; repaired to the defaults", current,
+                )
+                _copy()["events_routing"] = {}
+            else:
+                block = dict(current)
+                changed = False
+                for key, allowed, default in (
+                    ("mode", ("signal", "volume"), "signal"),
+                    ("severity_signal", ("high", "critical", "off"), "high"),
+                ):
+                    if key not in block:
+                        continue
+                    raw = block[key]
+                    norm = str(raw).strip().lower() if isinstance(raw, str) else None
+                    value = norm if norm in allowed else default
+                    if value != raw:
+                        if norm != value:
+                            logger.warning(
+                                "Preferences.events_routing.%s=%r is not valid; repaired %r -> %r",
+                                key, raw, raw, value,
+                            )
+                        block[key] = value
+                        changed = True
+                for key, default in (("mitre_rule_signal", True), ("changed_on_upgrade", False)):
+                    if key in block and not isinstance(block[key], bool):
+                        logger.warning(
+                            "Preferences.events_routing.%s=%r is not true or false; repaired %r -> %r",
+                            key, block[key], block[key], default,
+                        )
+                        block[key] = default
+                        changed = True
+                for key, (lo, hi, default) in EVENTS_ROUTING_INT_BOUNDS.items():
+                    if key not in block:
+                        continue
+                    raw = block[key]
+                    value = _repair_int(raw, lo, hi, default)
+                    if value != raw or type(raw) is not int:
+                        logger.warning(
+                            "Preferences.events_routing.%s=%r is out of range; repaired %r -> %d",
+                            key, raw, raw, value,
+                        )
+                        block[key] = value
+                        changed = True
+                if changed:
+                    _copy()["events_routing"] = block
+        budget = (out or data).get("budget")
+        if isinstance(budget, dict) and "events_share" in budget:
+            raw = budget["events_share"]
+            value = _repair_share(raw)
+            if value != raw or isinstance(raw, bool):
+                logger.warning(
+                    "Preferences.budget.events_share=%r is out of range; repaired %r -> %r",
+                    raw, raw, value,
+                )
+                fixed = dict(budget)
+                fixed["events_share"] = value
+                _copy()["budget"] = fixed
+        return out if out is not None else data
+
     @staticmethod
     def autopilot_bounds(profile: str) -> dict[str, float]:
         """The (risk-floor, daily-$, per-tick-cap) bounds for an autopilot ``profile``.
@@ -4206,6 +5282,20 @@ class Preferences(BaseModel):
         if not isinstance(data, dict) or not data:
             return data
         return _map_retired_runbook_keys(data)
+
+    @model_validator(mode="after")
+    def _repair_hunting_sources(self) -> "Preferences":
+        """Drop from ``hunting.sources`` every id that is not a configured source (HUNT-D39):
+        only this level sees both lists. A warning, never a rejection, so a deleted source can
+        never fail the stored document; a schedule left with no source pauses at the next
+        tick. A copy is assigned, so a model the caller passed in is never changed in place.
+        The same rule is applied on every write path (OPS-1, :func:`repair_hunting_sources`)."""
+        kept = configured_hunting_sources(self)
+        if kept != list(self.hunting.sources):
+            logger.warning("Preferences.hunting.sources dropped %d id(s) that are not configured sources",
+                           len(self.hunting.sources) - len(kept))
+            self.hunting = self.hunting.model_copy(update={"sources": kept})
+        return self
 
     @model_validator(mode="after")
     def _mirror_retired_runbook_keys(self) -> "Preferences":
@@ -4442,6 +5532,9 @@ class Preferences(BaseModel):
 
     # --- Cost gate / caps (Section 6.3) ---
     caps: CapsConfig = Field(default_factory=CapsConfig)
+    # Round 20 (LOGS SPEC 4.1): how the automatic investigator reads your logs (``v1`` by
+    # default in 0.2.1; ``v2`` reads every source). Repaired on load, never rejected.
+    investigator_logs: InvestigatorLogsConfig = Field(default_factory=InvestigatorLogsConfig)
     suppression_rules: list[SuppressionRule] = Field(default_factory=list)
     # Operator declarations that a detection is benign in THIS estate. Honoured
     # deterministically with no LLM call, under the distinct ``analyst_policy`` decision
@@ -4465,6 +5558,9 @@ class Preferences(BaseModel):
     # STANDARDS.md). The ``autopilot_profile`` dial scales it (conservative 90 / balanced
     # 70 / aggressive 40). Advisory to routing only — NEVER feeds ``decide()`` (#3).
     auto_investigate_risk_floor: int = Field(default=70, ge=0, le=100)
+    # Round 19 (EVR, D13): how clusters from feeds declared as Events reach an investigation
+    # (signal by default; ``volume`` keeps the gate above). Routing only, never feeds ``decide()``.
+    events_routing: EventsRoutingConfig = Field(default_factory=EventsRoutingConfig)
 
     # --- Enrichment / RAG / standup (Surfaces 3-4, Section 6.5/6.6) ---
     enrichment: EnrichmentConfig = Field(default_factory=EnrichmentConfig)
@@ -4576,6 +5672,11 @@ class Preferences(BaseModel):
     team_activity: TeamActivityConfig = Field(default_factory=TeamActivityConfig)
     # The random, capped sample of automatic closes sent to a person for review.
     auto_close_review: AutoCloseReviewConfig = Field(default_factory=AutoCloseReviewConfig)
+    # --- Round 20 (HUNT SPEC 4.1): the daily event review's plan. The review itself ships
+    # OFF (HUNT-D4): whether it is on and who owns it live in the ``hunts`` schedule
+    # document. Repaired on load, written only by ``PUT /api/hunts/schedule`` (``PUT
+    # /api/settings`` answers ``409 hunting_moved``); never feeds ``decide()`` (#3). ---
+    hunting: HuntingConfig = Field(default_factory=HuntingConfig)
 
     # --- Autopilot posture (overhaul) ---
     # One sensitivity dial that scales the three cost/aggression knobs
@@ -4596,6 +5697,20 @@ class Preferences(BaseModel):
     # --- Misc ---
     setup_complete: bool = False
     read_only_settings_mode: bool = False
+
+    def investigation_caps(self) -> CapsConfig:
+        """Round 20 (LOGS-D14): the caps one investigation runs under. ``caps`` in ``v1``; in
+        ``v2`` a copy with ``max_tool_calls``, ``max_tokens`` and ``timeout_seconds`` taken from
+        ``investigator_logs``. Every reader of those three for an investigation calls this, so
+        v1's caps never change and a v2 run is never abandoned at v1's time."""
+        logs = self.investigator_logs
+        if logs.mode != "v2":
+            return self.caps
+        return self.caps.model_copy(update={
+            "max_tool_calls": logs.max_tool_calls,
+            "max_tokens": logs.max_tokens,
+            "timeout_seconds": logs.timeout_seconds,
+        })
 
     def correlation_for(self, rule_value: str) -> CorrelationRule:
         """Return the correlation rule for a given rule value, or the default."""
@@ -4920,6 +6035,11 @@ _MODSEC_SUBRULES: tuple[tuple[str, str, str], ...] = (
     ("modsec_rce", "932", "ModSecurity OWASP CRS RCE (rule.id 932xxx)"),
     ("modsec_scanner", "913", "ModSecurity OWASP CRS scanner detection (rule.id 913xxx)"),
 )
+
+
+#: Round 19 (EVR, 4.3): the bundled ModSecurity detection sub-rules, a routing ``rule`` signal for a
+#: cluster from a feed declared as Events (a statement that the rule is a detection).
+MODSEC_DETECTION_RULES: frozenset[str] = frozenset(name for name, _prefix, _desc in _MODSEC_SUBRULES)
 
 
 def default_rule_catalog() -> list[RuleDefinition]:

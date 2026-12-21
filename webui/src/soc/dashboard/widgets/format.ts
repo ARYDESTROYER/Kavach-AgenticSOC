@@ -4,6 +4,7 @@
  * and never claims less (or more) than the source said. Pure, no React.
  */
 import { DASH, fmtDuration, fmtMoney, fmtNumber } from '@/lib/format';
+import { currentViewerZone, formatClock, zoneLabel } from '@/lib/time';
 
 /**
  * A count with its noun, singular for exactly one: "1 case", "12 cases", "1 analyst
@@ -65,8 +66,12 @@ export function shareOf(part: number, whole: number): string {
   return whole > 0 && Number.isFinite(part) ? shareText(part / whole) : '';
 }
 
-/** A time of day for a freshness line ("14:02"), in the viewer's locale and zone. */
+/**
+ * A time of day for a freshness line ("14:02 UTC+1"), in the viewer's zone with the zone
+ * printed (`@/lib/time`, Round 19 UIX 5.14).
+ */
 export function clockText(ms: number): string {
-  const d = new Date(ms);
-  return Number.isFinite(d.getTime()) ? d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : '';
+  if (!Number.isFinite(ms)) return '';
+  const zone = currentViewerZone();
+  return `${formatClock(ms, { zone, seconds: false })} ${zoneLabel(zone, ms)}`;
 }

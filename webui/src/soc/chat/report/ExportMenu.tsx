@@ -104,7 +104,7 @@ export function ExportMenuItems({ onExport, defang, onDefangChange, formats, dis
   const groups = GROUPS.map((group) => group.filter((f) => !formats || formats.includes(f.format))).filter((g) => g.length);
   return (
     <>
-      <DropdownMenuLabel className="text-2xs font-semibold uppercase tracking-wide text-muted-foreground">Download as</DropdownMenuLabel>
+      <DropdownMenuLabel className="text-xs font-medium text-muted-foreground">Download as</DropdownMenuLabel>
       {groups.map((group, gi) => (
         <React.Fragment key={gi}>
           {gi > 0 ? <DropdownMenuSeparator /> : null}

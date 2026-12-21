@@ -46,11 +46,11 @@ afterEach(() => {
 });
 
 describe('reports route', () => {
-  it('is a routable PageId under Workspace: Chat · Investigate · Reports', () => {
+  it('is a routable PageId under Workspace: Chat · Investigate · Reports (then Hunts, Round 20)', () => {
     expect(isPageId('reports')).toBe(true);
     expect(navLabel('reports')).toBe('Reports');
     const workspace = FEATURES.find((f) => f.id === 'chat' && !f.hidden)!;
-    expect(workspace.children?.map((c) => c.label)).toEqual(['Chat', 'Entity investigation', 'Reports']);
+    expect(workspace.children?.map((c) => c.label)).toEqual(['Chat', 'Entity investigation', 'Reports', 'Hunts']);
     expect(navParentOf('reports')?.id).toBe('chat');
     expect(NAV_CHILDREN.some((c) => c.id === 'reports' && c.icon)).toBe(true);
   });
@@ -89,7 +89,8 @@ describe('reports route', () => {
     expect(registry).toContain("React.lazy(() => import('./pages/Reports'))");
   });
 
-  it.each(['soc/pages/Reports.tsx', 'soc/pages/UnifiedLogs.tsx'])('%s composes the shared page container and header', (file) => {
+  // Round 19 (EVT): the Logs page draws the explorer, which owns its container and header.
+  it.each(['soc/pages/Reports.tsx', 'soc/components/logs/explorer/LogsExplorer.tsx'])('%s composes the shared page container and header', (file) => {
     const text = readFileSync(path.join(SRC, file), 'utf8');
     expect(text).toContain('<PageContainer');
     expect(text).toContain('<PageHeader');

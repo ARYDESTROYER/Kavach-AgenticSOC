@@ -101,7 +101,7 @@ export interface HumanVsAiPoint {
   sentToHuman?: number | null;
   /** False-positive rate 0–100, or null when the bucket has no verdicted case. */
   fpRate?: number | null;
-  /** Raw alerts ingested (a different population), or null when not recorded. */
+  /** Raw records ingested (a different population), or null when not recorded. */
   alerts?: number | null;
   /** The newest bucket is still filling: drawn lighter, labelled "In progress". */
   inProgress?: boolean;
@@ -129,7 +129,7 @@ export interface HumanVsAiCardProps {
    * window's label — a mislabel is worse than a moment of em dashes.
    */
   stale?: boolean;
-  /** Raw alerts ingested in the window (labelled ingest tally), or null/undefined. */
+  /** Raw records ingested in the window (labelled ingest tally), or null/undefined. */
   alertsIngested?: number | null;
   /**
    * One quiet cross-reference line (Round 12): ties a band count to the page figure it
@@ -172,7 +172,7 @@ export const HUMAN_VS_AI_HELP =
   'Each column stacks one bucket’s closed cases by closer (AI agent at the base, then ' +
   'Human, then System); hover or focus a column to see its breakdown. ' +
   // Relocated from under the alerts numeral, which keeps only its population word.
-  'The alerts-ingested figure is an ingest-hour tally, not this case cohort. ' +
+  'The records-ingested figure is an ingest-hour tally, not this case cohort. ' +
   // POPOVER-ONLY since the operator asked (twice) for the face copy to go. This is the
   // AGENTS.md §3 separation of recommendation from the deterministic close authority, so
   // it must stay reachable by click/Enter/Space/tap — which is exactly what the
@@ -416,7 +416,7 @@ export function HumanVsAiCard({
           // case cohort would be read as part of it. The rest of the disclaimer — that this
           // is an ingest-hour tally rather than a slice of these cases — is in the help.
           <p className="text-xs text-muted-foreground" data-testid="human-vs-ai-alerts">
-            {fmtNumber(alertsIngested)} alerts ingested
+            {fmtNumber(alertsIngested)} records ingested
           </p>
         ) : null}
         {crossReference && shown ? (

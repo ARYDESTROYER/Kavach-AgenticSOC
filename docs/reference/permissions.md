@@ -56,6 +56,7 @@ The names describe defaults, not organizational job titles. Notably, the built-i
 | `users` | `manage` | `*` | `manage` | None | None | None | None |
 | `proposals` | `read`, `approve` | `*` | `*` | `read` | `read` | `read`, `approve` | `read` |
 | `runbooks` | `read`, `run`, `manage`, `publish` | `*` | `*` | `read`, `run` | `read`, `run` | `read`, `run` | `read` |
+| `hunts` | `read`, `run`, `manage` | `*` | `*` | `read`, `run` | `read`, `run` | `read`, `run` | `read` |
 | `rag` | `read`, `manage` | `*` | `*` | `read` | `read` | `read` | `read` |
 | `memory` | `read`, `manage` | `*` | `*` | `read` | `read` | `read` | `read` |
 | `cost` | `view` | `*` | `view` | `view` | `view` | `view` | `view` |
@@ -144,6 +145,41 @@ same rows in the Audit log or change its own role (an audited `user.role_changed
 Turn RBAC on to keep per-person work private. The page never shows an IP address, user
 agent, session or settings row; those stay in the audit log under `audit:view`. See
 [Team activity](../analyst/team-activity.md).
+
+## Hunts
+
+The `hunts` resource (Round 20) covers the [daily event review](../analyst/daily-event-review.md)
+on **Triage → Workspace → Hunts** and its API (`/api/hunts/*`):
+
+| Action | Allows |
+|---|---|
+| `hunts:read` | Reading the reports, leads, schedule, metrics, suppressions and the hunt library, the Standup line, the Inbox category, and chat's `hunt_reports` |
+| `hunts:run` | **Run now** (also `sources:read`), grading a lead, and Promote (with `cases:write`, and `cases:assign` to hold the case for someone else) and Investigate (with `cases:write` and `cases:reinvestigate`) |
+| `hunts:manage` | Changing the schedule and its plan, turning the review on (also `sources:read` and a fresh sign-in) or off, Mark benign and removing a suppression, and deleting the reports |
+
+Reading a lead's events, the queries in a report and the library's readiness and ES|QL also
+needs `sources:read`; a cost figure needs `cost:view`. Seeing the hours a time zone change
+left unreviewed needs `audit:view`. The chat hunt tools (`hunt_analyze`, `run_hunt`,
+`hunt_library`) need `sources:read` like every log lookup.
+
+The person who turns the review on becomes its **owner**: scheduled runs read as made on
+their behalf and run only while the owner holds `hunts:manage`, `hunts:run` and
+`sources:read`. When the owner loses one of them, or their account is turned off, the review
+pauses until someone turns it on again.
+
+While RBAC is off every signed-in account holds every grant, so the review applies role
+floors of its own, action by action as the default matrix grants them, and answers `403
+hunts_role_required` with an Access denied row to anyone else:
+
+| Floor | Stored roles | Used by |
+|---|---|---|
+| Manage | `super_admin`, `soc_manager` | Schedule changes, turning on and off, Mark benign, suppressions, deleting reports |
+| Run | the manage floor, `analyst_tier2`, `analyst_tier1`, `responder` | Run now, grading, Promote |
+| Investigate | `super_admin`, `soc_manager`, `analyst_tier2` | Investigate from a lead |
+| Read | the run floor and `auditor` | Every read |
+
+So turning RBAC on with the default matrix changes nothing for any of them. With sign-in off
+the floors do not apply, as for every page.
 
 ## Screenshots and reviews on a case
 
@@ -234,6 +270,53 @@ settings: the Enrichment section is their one editor.
 The API can still combine these resources with a case/source permission where the
 operation acts on both domains. Always test the exact route with the role rather than
 inferring access solely from whether a navigation item is visible.
+
+### Investigator log access
+
+**Settings → Advanced → Investigator log access** saves with the other preferences, so
+changing how investigations read logs needs `settings:manage` (the Advanced section needs it to
+open). Its four routes (Round 20):
+
+| Route | Grants |
+|---|---|
+| `GET /api/cases/{case_id}/investigation-reads` | `cases:read`; the reads' queries, Logs links and events also need `sources:read` |
+| `GET /api/investigator-logs/comparison` | `settings:read` and `cases:read`; its costs need `cost:view` |
+| `POST /api/investigator-logs/comparison/start` | `settings:manage` |
+| `POST /api/investigator-logs/comparison/stop` | `settings:manage` |
+
+Under row-level data scope the comparison routes answer `409
+investigator_logs_scope_unsupported`. The comparison's Inbox notices go to whoever started it,
+only while they hold `settings:read` and `cases:read`.
+
+## Health
+
+**Settings → Organization → Health** and its API (`GET /api/health/runtime` and
+`GET /api/health/runtime/support`) need `settings:read`, which every built-in role holds,
+so an analyst, a responder and an auditor can open Health even though the other
+Organization sections need `settings:manage`. Each part of the page follows the grant of
+the page that already shows the same figures:
+
+| Part of the page | Grant beyond `settings:read` |
+|---|---|
+| The verdict, every section state, the severity of every problem, the server, the state store, source counts and collection, AI readiness, the circuit breaker and model calls, jobs, chat, notifications, live updates and caches | none |
+| The interpreter and library versions under the server's Details | `settings:manage` |
+| Source names and rows, and the first failing source's reason | `sources:read` |
+| Provider rows, the provider named in a problem, the AI budget caps and the events share | `models:read` |
+| AI spend today and this month, the spend bar, and the budget problems | `models:read` and `cost:view` |
+| Investigation counts and the waiting investigations note | `cases:read` |
+| Background worker rows, their errors, and a failing worker's name | `automation:read` |
+| The audit trail group and the audit write problem's figures | `audit:view` |
+
+A part the viewer cannot read is left out and listed at the foot of the page as hidden
+for their role. A problem whose detail needs a grant the viewer lacks keeps its severity,
+so every reader learns that the deployment is unhealthy and where, but reads a neutral
+title ("Audit writes need attention", "A background worker needs attention", "The AI budget
+needs attention") without names or figures, and a link to the page that holds the detail
+when the viewer may open it. A note whose grant the viewer lacks is left out of their
+list. **Copy diagnostics** follows the same rules: nothing the viewer cannot read on the
+page reaches the copied summary. While role-based access is off, every signed-in account
+holds every grant and sees every part. See
+[The Health page](../operations/health-backup.md#the-health-page).
 
 ## Chat and reports
 

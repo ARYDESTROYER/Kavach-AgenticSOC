@@ -14,7 +14,7 @@ import * as React from 'react';
 import { ArrowRight, ChevronDown, GitBranch, Lock } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import { DASH, formatTimestamp, humanizeToken } from '@/lib/format';
+import { DASH, humanizeToken } from '@/lib/format';
 
 import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
@@ -34,6 +34,8 @@ import type {
 } from '@/soc/pages/CaseDetail.api';
 
 import { RiskDerivation } from './explain/RiskDerivation';
+import { useViewerZone } from '@/soc/appearance';
+import { formatClock, formatDayTime, zoneLabel, type ViewerZone } from '@/lib/time';
 
 /* --------------------------------------------------------------- state chips -- */
 
@@ -64,22 +66,15 @@ const StateChips: React.FC<{ state: StageState; omitRisk?: boolean }> = ({ state
 
 /* -------------------------------------------- Case Manager story treatment -- */
 
-/** Reference art uses a terse UTC clock instead of a full local date. */
-function storyTime(ts?: string | null): string {
+/**
+ * A terse clock instead of a full date: in the viewer's zone with the zone printed
+ * ("14:03:12 UTC+1"), a case record that follows Appearance (Round 19 UIX section 9).
+ */
+function storyTime(ts: string | null | undefined, zone: ViewerZone): string {
   if (!ts) return DASH;
   const ms = Date.parse(ts);
   if (Number.isNaN(ms)) return ts;
-  try {
-    return `${new Date(ms).toLocaleTimeString('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-      timeZone: 'UTC',
-    })} UTC`;
-  } catch {
-    return formatTimestamp(ts);
-  }
+  return `${formatClock(ms, { zone })} ${zoneLabel(zone, ms)}`;
 }
 
 // Colour carries VALUE, never the stage kind (CM-6): every stage marker is neutral except
@@ -225,6 +220,7 @@ const StoryStageRow: React.FC<{
   onOpenInvestigation?: () => void;
 }> = ({ stage, terminal, onOpenInvestigation }) => {
   const tone = storyTone(stage);
+  const zone = useViewerZone();
   const [detailsOpen, setDetailsOpen] = React.useState(stage.kind === 'input');
   const firstStep = stage.steps[0];
   const extraSteps = stage.steps.slice(1);
@@ -262,9 +258,9 @@ const StoryStageRow: React.FC<{
         <time
           className="w-24 shrink-0 font-mono text-xs text-muted-foreground"
           dateTime={stage.ts || undefined}
-          title={stage.ts ? formatTimestamp(stage.ts) : undefined}
+          title={stage.ts ? formatDayTime(stage.ts, { zone }) : undefined}
         >
-          {storyTime(stage.ts)}
+          {storyTime(stage.ts, zone)}
         </time>
         <h3 className={cn('text-sm font-semibold', tone.title)}>
           {storyStageTitle(stage)}

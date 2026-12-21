@@ -5,22 +5,23 @@ The product is a read-only triage layer that consumes alerts from
 **any** SIEM / EDR / XDR and turns raw alert volume into audited, cost-metered,
 human-reviewable cases.
 
-The current source version is `0.2.0` (documentation line `0.2`). Source builds
-default to `TLSOC_RELEASE_CHANNEL=testing`; set `stable` only while building the
-exact accepted `main` commit from its immutable `v0.2.0` tag. Version and channel
-are independent, so a Testing candidate cannot report itself as Stable merely
+The current release is `0.2.1` (documentation line `0.2`), the first patch of the 0.2 line.
+Source builds default to `TLSOC_RELEASE_CHANNEL=testing`; set `stable` only while
+building the exact accepted `main` commit from its immutable `v0.2.1` tag. Version and channel
+are independent, so a Testing build cannot report itself as Stable merely
 because it already carries the final SemVer.
 
 > **Release topology:** the remote uses `Testing` for integration and default
-> `main` for accepted Stable source. Version 0.2.0 is Stable only when its exact
-> verified `main` commit has the immutable `v0.2.0` tag and matching artifacts. Branch
+> `main` for accepted Stable source. Version 0.2.1 is Stable only when its exact
+> verified `main` commit has the immutable `v0.2.1` tag and matching artifacts; `v0.2.0` was
+> tagged and published on 2026-12-02 and its canonical runtime acceptance is still open. Branch
 > protections, required checks, and release-environment policies are repository
 > administration controls; verify them independently rather than inferring
 > acceptance from a branch or tag name.
 
 > **Do not deploy or bootstrap from `v0.1.4` or `v0.1.5`.** Those immutable
 > publication attempts did not produce a canonical signed plan and public GitHub
-> Release, so neither is an installation source. Use `v0.2.0` only when the complete
+> Release, so neither is an installation source. Use `v0.2.1` only when the complete
 > publication gate, canonical signed Release,
 > anonymous digest-pull evidence, and canonical PostgreSQL Compose runtime acceptance
 > verify; otherwise use a previously verified
@@ -46,9 +47,9 @@ because it already carries the final SemVer.
 > signed/public publication gate, including anonymous reads and Stable documentation,
 > but canonical v0.1.1 bootstrap failed closed before application mutation because
 > two matching missing legacy state-schema labels were normalized asymmetrically.
-> These historical attempts are superseded by the separately gated `v0.2.0`
-> release, which folds in the never-tagged 0.1.13 correction, and are not supported
-> installation sources.
+> These historical attempts are superseded by the separately gated 0.2 releases
+> (`v0.2.0`, which folds in the never-tagged 0.1.13 correction, then `v0.2.1`), and are not
+> supported installation sources.
 
 > **Repository identity.** The repository is `ARYDESTROYER/Kavach-AgenticSOC`, and
 > releases from 0.2.0 on are signed under that name. Set
@@ -423,7 +424,7 @@ organization deliberately publishes the `core` target under a site-specific imag
 name, add only the required clients in a derived image, for example:
 
 ```dockerfile
-FROM registry.example/tlsoc-backend-core:0.2.0
+FROM registry.example/tlsoc-backend-core:0.2.1
 RUN pip install --no-cache-dir confluent-kafka boto3   # only what you need
 ```
 
@@ -562,13 +563,13 @@ independently. Back up first and follow
 ```bash
 cd <repo-root>
 git fetch --tags origin
-git checkout v0.2.0   # replace with the exact accepted release tag
+git checkout v0.2.1   # replace with the exact accepted release tag
 ./scripts/agentic-soc-compose.sh up -d --build
 ```
 
-Once its immutable publication gate completes, version 0.2.0 is the supported
-bootstrap boundary for supervised updates. The supported v0.1.1 to v0.2.0 transition must run
-from the clean, exact annotated v0.2.0 tag whose commit remains contained in
+Once its immutable publication gate completes, version 0.2.1 is the supported
+bootstrap boundary for supervised updates. The supported v0.1.1 to v0.2.1 transition must run
+from the clean, exact annotated v0.2.1 tag whose commit remains contained in
 `origin/main`, while the reference v0.1.1 PostgreSQL stack is still running, with
 `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` already in `.env`:
 
@@ -577,11 +578,13 @@ from the clean, exact annotated v0.2.0 tag whose commit remains contained in
 ```
 
 That host-authorized step installs the private Unix-socket supervisor transport, then
-has it verify, preflight, and apply the signed, digest-pinned v0.2.0 release. The
+has it verify, preflight, and apply the signed, digest-pinned v0.2.1 release. The
 bootstrap transition therefore uses the same pull-first, quiesce, PostgreSQL backup,
 identity/readiness, receipt, and automatic rollback state machine as later Console
 updates. After bootstrap, a freshly authenticated built-in super administrator can
-install a later compatible Stable release from the top-bar **Update vX.Y.Z** action.
+install a later compatible Stable release from the top-bar **Update vX.Y.Z** action: a
+deployment bootstrapped on 0.2.0 reaches 0.2.1 through **Update v0.2.1**, which also replaces
+its installed supervisor, and needs no second bootstrap.
 Bootstrap restores a preserved override only before durable job submission. Before
 the `/v1/jobs` request it transfers ownership to the supervisor, so an interrupted
 client never races the accepted job by rewriting active pins. Its mode-0600,
@@ -593,11 +596,11 @@ publication attempts, the published-but-bootstrap-blocked `v0.1.6` through
 `v0.1.8` records, the failed-publication `v0.1.9` through `v0.1.11` records, and the
 fully published but bootstrap-blocked `v0.1.12` record cannot be relabeled Stable.
 If an earlier attempt left an inspectable idle supervisor
-while the application remained on v0.1.1, the 0.2.0
+while the application remained on v0.1.1, the 0.2.1
 bootstrap replaces that version-mismatched supervisor before signature verification.
-Reconcile other states only through the documented 0.2.0 path appropriate to their
+Reconcile other states only through the documented 0.2.1 path appropriate to their
 actual installed release. Bootstrap requires a strictly newer target, so an already
-running 0.2.0 deployment cannot bootstrap itself from the same plan.
+running 0.2.1 deployment cannot bootstrap itself from the same plan.
 
 The supported one-click profile is intentionally narrow: the reference standalone,
 single-replica Docker Compose deployment with the signed canonical base-file hash,
@@ -677,6 +680,41 @@ keeps threads and transcripts, with two losses:
 Before rolling back, ask users with more than 50 conversations to export the extra
 conversations they want to keep (history row menu → **Export**) and delete them, so
 the older build has nothing to evict.
+
+**Version 0.2.1 (Rounds 17 to 20).** No database migration, index or table is added. Three
+key-value namespaces are new: `runbook_trials` (runbook trials and their records, cleared by
+a cases reset), `source_tests` (each source's last Test connection report, cleared by the
+sources and factory resets) and `hunts` (the daily event review's schedule, reports, leads,
+metrics and suppressions: the cases and sources resets remove its reports, leads and metrics
+and keep the schedule and suppressions, and the factory reset clears it). The full list is in
+`docs/operations/upgrades.md` ("Changes made for 0.2.1") and the `CHANGELOG.md` upgrade notes.
+
+- **Elasticsearch state.** At start the backend adds `member_count` and the evidence
+  references (`evidence.event_refs`, `evidence.read_refs`, and `evidence.queries`, stored and
+  never indexed) to the cases template and each live cases index, and the eight `hunt_*_json`
+  fields (text, never indexed) to the config index; it only adds, and there is no operator
+  step.
+- **Source keys.** A source key is sent only to the address it was saved for; a source with
+  its own URL that relied on the deployment's read key reads **Error** until it gets its own
+  key, and changing a saved source's address needs the key for the new address. Run **Test
+  now** on each source after the upgrade.
+- **Defaults that stay off.** Investigations keep their original log access
+  (`investigator_logs.mode` `v1`), and the daily event review stays off until someone turns it
+  on from the Hunts page. Every investigation read now writes its `ES_QUERY` audit row before
+  it is sent, and chat, investigations and the review share
+  `caps.max_log_reads_per_minute_per_source` (120 a minute per source).
+- **Front proxy body size.** A runbook library request may be up to 5 MiB; the bundled Web UI
+  allows it on `/api/runbooks`, and a TLS proxy in front of the Console needs the same (§8).
+- **Rollback to 0.2.0.** The rollback lane (`scripts/rollback_lane.py`, pinned to `v0.2.0`
+  with its forward contract) proves that 0.2.0 boots healthy on 0.2.1's data. 0.2.0 keeps
+  preference keys it does not model, so the `hunting`, `investigator_logs` and
+  `events_routing` blocks and the raised runbook guidance limit survive its settings writes;
+  it leaves the `hunts`, `source_tests` and `runbook_trials` namespaces and the `hunt_run` job
+  rows as they are, and back on 0.2.1 the review's reports and plan read back unchanged. A case
+  0.2.0 saves loses its Event activity fields (`member_count`, the origin and the routing
+  record) and its findings' evidence references. While 0.2.0 runs no daily event review runs;
+  turn the review off before a planned rollback so no run starts during it. See
+  `docs/releases/known-limitations.md` ("Rolling back to 0.2.0").
 
 **Round 16 (0.2.0).** No database migration, index, table or key-value namespace is added;
 the new fields are additive and defaulted. The full list is in `docs/operations/upgrades.md`
@@ -882,9 +920,12 @@ per-case caps (`caps.max_tokens`, `caps.max_tool_calls`, `caps.timeout_seconds`,
 and the `kill_switch`). LLM investigations can run for a while; the web-UI nginx
 proxy is configured with 300s read/send timeouts for that reason. It also accepts
 request bodies of up to 3 MiB on the case screenshot upload path
-(`location ~ ^/api/cases/[^/]+/files$`, `client_max_body_size 3m`, with the same proxy
-headers and timeouts as `/api/`); every other path keeps nginx's 1 MiB default. The
-backend refuses a larger upload body itself (`413 case_files_body_too_large`).
+(`location ~ ^/api/cases/[^/]+/files$`, `client_max_body_size 3m`) and of up to 5 MiB on
+the runbook library paths (`location ~ ^/api/runbooks(/|$)`, `client_max_body_size 5m`: a
+draft save, an import or a check carries a whole runbook), each with the same proxy
+headers and timeouts as `/api/`; every other path keeps nginx's 1 MiB default. The
+backend refuses a larger body itself (`413 case_files_body_too_large`,
+`413 runbook_body_too_large`).
 
 ---
 
@@ -933,6 +974,33 @@ descriptors are documented in `.env.example`:
 { "tlsoc_agent_readonly": {
     "indices": [ { "names": ["all-logs-*"], "privileges": ["read","view_index_metadata"] } ] } }
 ```
+
+**Check the entity fields once (read-only).** Chat's "investigate all logs from <IP>"
+searches every role field of a value's kind (`source.ip`, `destination.ip`, `client.ip`,
+`server.ip`, `host.ip`, `related.ip`, and the user, host, domain, hash and URL fields) and
+types each clause by the field's mapping. The project CI has no Elasticsearch, so confirm
+your own data view with the read-only key (one `_field_caps` request; it reads no document
+and writes nothing):
+
+```bash
+ES_URL=https://elasticsearch:9200 ES_API_KEY=<read-only key> \
+  python3 scripts/probe_entity_fields.py --index 'all-logs-*'   # add --ca <pem> for a private CA
+```
+
+or by hand:
+
+```bash
+curl -sS -H "Authorization: ApiKey $ES_API_KEY" \
+  "$ES_URL/all-logs-*/_field_caps?fields=source.ip,destination.ip,client.ip,server.ip,host.ip,related.ip&ignore_unavailable=true"
+```
+
+Each field the answer lists is searched; a field missing from it is left out of the
+query. An `ip` type is matched with `term`, a `keyword` field (or a `text` field's
+`.keyword` twin) by exact value. When `related.ip` is absent, an address that appears only
+in a field outside the list is not found: fill `related.ip` in your ingest pipeline (the
+ECS `related` fields), or name the extra field on the source (`config.entity_fields`, for
+example `{"ip": [{"field": "observer.ip", "role": "host"}]}`). See
+`docs/TROUBLESHOOTING.md` §D3.
 
 **Management key** → `TLSOC_ES_MGMT_API_KEY` (`ES_MGMT_API_KEY`): scoped to the
 suite's own indices only. The cluster privileges are required only for the explicit
@@ -1026,9 +1094,10 @@ plugin part of the supported release.
   (e.g. nginx, Caddy, Traefik). The suite now ships **built-in API auth + RBAC +
   MFA + SSO** (default OFF — enable per §9); enable it (and set
   `TLSOC_AUTH_COOKIE_SECURE=true` behind TLS), and/or add proxy-level auth in
-  front. The front proxy must accept request bodies of at least 3 MiB (nginx:
-  `client_max_body_size 3m;`), because a case screenshot is uploaded as one JSON
-  request of up to 3 MiB; with nginx's 1 MiB default the upload fails with HTTP 413.
+  front. The front proxy must accept request bodies of at least 5 MiB (nginx:
+  `client_max_body_size 5m;`), because a runbook draft save or import carries the whole
+  runbook in one request of up to 5 MiB and a case screenshot is uploaded as one JSON
+  request of up to 3 MiB; with nginx's 1 MiB default they fail with HTTP 413.
   [`INSTALL.md`](INSTALL.md#hardening-checklist) has a complete nginx example.
   A site that revives the unsupported archived Kibana plugin must assess
   and own that plugin's separate session/proxy boundary; it is not part of the

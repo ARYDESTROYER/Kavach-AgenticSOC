@@ -52,7 +52,7 @@ describe('Cost window-switch race', () => {
 
     // Switch the range to the last 24 hours: a second request is issued.
     await userEvent.click(screen.getByRole('button', { name: 'Last 7d, time range' }));
-    const ranges = await screen.findByRole('group', { name: 'Relative time ranges' });
+    const ranges = await screen.findByRole('group', { name: 'Quick ranges' });
     await userEvent.click(within(ranges).getByRole('button', { name: /^Last 24 hours/ }));
     await waitFor(() => expect(pending.has(24)).toBe(true));
 

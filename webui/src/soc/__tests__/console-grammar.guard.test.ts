@@ -10,7 +10,8 @@
  *   header-removed-prop    a page's `<PageHeader>` passing `icon`, `description` (unless
  *                          `embedded`) or `variant="hero"` (`back=` is the one sanctioned
  *                          extra and is never flagged)
- *   uppercase-tracking     a class string with tracked capitals in a page file
+ *   uppercase-tracking     a class string with tracked capitals in a page file, and since
+ *                          Round 19 (UIF) in any product file under `soc/` or `ui/`
  *   arbitrary-radius       an arbitrary `rounded-[...]` radius in a page file
  *   card-in-panel          a card (`<Card>`, `<StatCard>`, a `chrome="framed"` KpiTile)
  *                          inside a panel (`<Panel>`, `<ChartCard>`, `<KpiStrip>`): no
@@ -25,6 +26,15 @@
  *                          dialog (red only on hover, focus and in the confirm dialog)
  *   tiny-text              an arbitrary text size below 11px (`text-[10px]`,
  *                          `text-[0.65rem]`, ...) outside the badge primitive
+ *   arbitrary-text-size    Round 19 (UIF): any numeric arbitrary text size (`text-[11px]`,
+ *                          `text-[0.8125rem]`) in a product file under `soc/` or `ui/`
+ *                          outside the badge primitive: the type scale has a step for it
+ *   direct-date-format     Round 19 (UIF): `toLocaleDateString(`, `toLocaleTimeString(`,
+ *                          `Intl.DateTimeFormat(`, or a `toLocaleString(` that formats a date
+ *                          (options naming a date or time part, or a `new Date(...)`
+ *                          receiver), in a product file under `soc/` or in `lib/format.ts`:
+ *                          times go through `@/lib/time` (one order, the viewer's zone, the
+ *                          zone printed)
  *   prototype-leftover     a prototype preview folder or a prototype data attribute, in
  *                          any file under `src` (styles and data included)
  *
@@ -38,7 +48,9 @@
  * fails until it does, so a fixed violation can never come back unnoticed. A package
  * empties its own file as it migrates its pages (SPEC §7.10). `backlog.json` lists files
  * no package owns, for the orchestrator to assign. Prototype leftovers can never be
- * allowed.
+ * allowed. Round 19 (UIF) added `UIF`, `UIX`, `EVT`, `SRC`, `TRIAL` and `EVR` files, one
+ * per Round 19 package by file ownership, holding today's offenders of the three rules it
+ * widened or added (the ratchet only goes down).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
@@ -61,6 +73,8 @@ const GUARD_RULES = [
   'info-alert',
   'critical-icon-button',
   'tiny-text',
+  'arbitrary-text-size',
+  'direct-date-format',
   'prototype-leftover',
 ] as const;
 type Rule = (typeof GUARD_RULES)[number];
@@ -332,6 +346,54 @@ function tinyTextCount(code: string): number {
   return n;
 }
 
+/** Round 19 (UIF): every numeric arbitrary text size (`text-[11px]`, `text-[0.8125rem]`). */
+function arbitraryTextSizeCount(code: string): number {
+  return [...code.matchAll(TINY_TEXT)].length;
+}
+
+/** Round 19 (UIF): a date formatted outside `@/lib/time`. */
+const DIRECT_DATE_FORMAT = /\.toLocale(?:Date|Time)String\(|\bIntl\.DateTimeFormat\(/g;
+
+/**
+ * A date part named in a `toLocaleString` options object (UIF-D8): `Date#toLocaleString` with
+ * options is the commonest direct date format, while a number's `toLocaleString` (grouping
+ * digits) names none of these.
+ */
+const DATE_PART_OPTION = /\b(?:dateStyle|timeStyle|year|month|day|weekday|hour|minute|second|hour12|timeZone|timeZoneName)\s*:/;
+/** A `new Date(...)` receiver ending right before a `.toLocaleString(` call. */
+const NEW_DATE_RECEIVER = /\bnew Date\((?:[^()]|\([^()]*\))*\)\s*$/;
+
+/** The text between the `(` that ends at `open` and its matching `)`. */
+function callArguments(code: string, open: number): string {
+  let depth = 1;
+  let at = open;
+  while (at < code.length && depth > 0) {
+    if (code[at] === '(') depth += 1;
+    else if (code[at] === ')') depth -= 1;
+    at += 1;
+  }
+  return code.slice(open, at - 1);
+}
+
+/**
+ * Direct date formats in one file: `toLocaleDateString(`, `toLocaleTimeString(`,
+ * `Intl.DateTimeFormat(`, and a `toLocaleString(` that formats a date (its options name a
+ * date or time part, or its receiver is `new Date(...)`).
+ */
+function directDateFormatCount(code: string): number {
+  let n = count(code, DIRECT_DATE_FORMAT);
+  for (const match of code.matchAll(/\.toLocaleString\(/g)) {
+    const at = match.index ?? 0;
+    const args = callArguments(code, at + match[0].length);
+    const receiver = code.slice(Math.max(0, at - 240), at);
+    if (DATE_PART_OPTION.test(args) || NEW_DATE_RECEIVER.test(receiver)) n += 1;
+  }
+  return n;
+}
+
+/** Product files under `soc/` or `ui/` (Round 19: the shared components, not only pages). */
+const SOC_UI_FILES = PRODUCT_FILES.filter((rel) => rel.startsWith('soc/') || rel.startsWith('ui/'));
+
 /** `type="number"` (or `type={'number'}`): the attribute a raw number input carries. */
 const NUMBER_TYPE = /\btype=(?:["']number["']|\{\s*["']number["']\s*\})/g;
 /**
@@ -383,7 +445,7 @@ const CHECKS: Record<Exclude<Rule, 'prototype-leftover'>, { files: () => string[
       }, 0),
   },
   'uppercase-tracking': {
-    files: () => PAGE_FILES,
+    files: () => [...new Set([...PAGE_FILES, ...SOC_UI_FILES])],
     count: (rel) => lexed(rel).strings.filter((s) => /\buppercase\b/.test(s) && /\btracking-/.test(s)).length,
   },
   'arbitrary-radius': {
@@ -427,6 +489,15 @@ const CHECKS: Record<Exclude<Rule, 'prototype-leftover'>, { files: () => string[
     files: () => PRODUCT_FILES.filter((rel) => rel !== 'ui/badge.tsx'),
     count: (rel) => tinyTextCount(lexed(rel).code),
   },
+  'arbitrary-text-size': {
+    files: () => SOC_UI_FILES.filter((rel) => rel !== 'ui/badge.tsx'),
+    count: (rel) => arbitraryTextSizeCount(lexed(rel).code),
+  },
+  'direct-date-format': {
+    // `lib/format.ts` too: its old `formatTimestamp` formatted a date without a zone.
+    files: () => PRODUCT_FILES.filter((rel) => rel.startsWith('soc/') || rel === 'lib/format.ts'),
+    count: (rel) => directDateFormatCount(lexed(rel).code),
+  },
 };
 
 // ---------------------------------------------------------------------------------------
@@ -454,6 +525,13 @@ const KNOWN_PACKAGES = [
   'W8b',
   'W9a',
   'W9b',
+  // Round 19 (UIF): one file per Round 19 package, by file ownership.
+  'UIF',
+  'UIX',
+  'EVT',
+  'SRC',
+  'TRIAL',
+  'EVR',
   'backlog',
 ] as const;
 
@@ -625,6 +703,51 @@ describe('console grammar guard: the detectors themselves', () => {
     expect(rawNumberInputs(lex('<XAxis tick={<input type="number" />} />').code)).toBe(1);
   });
 
+  it('counts every numeric arbitrary text size, and finds a direct date format but not toLocaleString', () => {
+    expect(arbitraryTextSizeCount("'text-[11px] text-[0.8125rem] text-[13px]'")).toBe(3);
+    expect(arbitraryTextSizeCount("'text-xs text-[var(--x)] text-[length:12px] top-[11px]'")).toBe(0);
+    const dates = lex(
+      [
+        'd.toLocaleDateString("en-GB");',
+        'd.toLocaleTimeString();',
+        'new Intl.DateTimeFormat(undefined, {});',
+        'n.toLocaleString();',
+        '// d.toLocaleDateString() in a comment',
+      ].join('\n'),
+    ).code;
+    expect(count(dates, DIRECT_DATE_FORMAT)).toBe(3);
+    expect(directDateFormatCount(dates)).toBe(3);
+  });
+
+  it('finds Date#toLocaleString with date options or a new Date receiver, never a number (UIF-D8)', () => {
+    const code = lex(
+      [
+        "new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });",
+        "new Date(ms).toLocaleString('en-US', {",
+        "  month: 'short',",
+        "  hour: '2-digit',",
+        '});',
+        'title={new Date(p.last_active).toLocaleString()}',
+        "stamp.toLocaleString(undefined, { year: 'numeric', day: 'numeric' });",
+        'new Date(Date.parse(iso)).toLocaleString();',
+        'count.toLocaleString();',
+        "total.toLocaleString('en-US');",
+        'v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });',
+        '// new Date(x).toLocaleString() in a comment',
+      ].join('\n'),
+    ).code;
+    expect(directDateFormatCount(code)).toBe(5);
+    expect(CHECKS['direct-date-format'].files()).toContain('lib/format.ts');
+    expect(CHECKS['direct-date-format'].files()).not.toContain('lib/time.ts');
+  });
+
+  it('reads the shared components under soc/ and ui/, not only pages (Round 19)', () => {
+    expect(SOC_UI_FILES).toContain('soc/components/KpiTile.tsx');
+    expect(SOC_UI_FILES).toContain('ui/typography.tsx');
+    expect(SOC_UI_FILES).not.toContain('lib/time.ts');
+    expect(CHECKS['uppercase-tracking'].files()).toContain('soc/components/RiskGauge.tsx');
+  });
+
   it('flags every arbitrary text size below 11px, in px, rem or em', () => {
     expect(tinyTextCount("'text-[10px] text-[9px]'")).toBe(2);
     expect(tinyTextCount("'text-[0.65rem]'")).toBe(1);
@@ -653,7 +776,7 @@ describe('console grammar guard: the detectors themselves', () => {
   });
 
   it('holds a routed page header outside soc/pages to the page rules, but not an embedded one', () => {
-    expect(PAGE_FILES).toContain('soc/components/UnifiedLogsSheet.tsx');
+    expect(PAGE_FILES).toContain('soc/components/logs/explorer/LogsExplorer.tsx');
     expect(PAGE_FILES).toContain('soc/chat/report/ReportsLibrary.tsx');
     expect(isEmbeddedTag(' embedded title="x"')).toBe(true);
     expect(isEmbeddedTag(' title="x" embedded={true}')).toBe(true);

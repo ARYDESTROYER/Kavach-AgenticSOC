@@ -15,7 +15,12 @@ import { caseOutcome } from '@/soc/components/outcome';
 import { FactsRail, INSPECTOR_SECTIONS_KEY } from '../FactsRail';
 
 // The records kit is WP14's: the stubs are mounted here, and their props pinned.
-const recordProps = vi.hoisted(() => ({ usage: null as null | Record<string, unknown>, sheet: null as null | Record<string, unknown>, awaiting: 0 }));
+const recordProps = vi.hoisted(() => ({
+  usage: null as null | Record<string, unknown>,
+  sheet: null as null | Record<string, unknown>,
+  awaiting: 0,
+  awaitingProps: null as null | Record<string, unknown>,
+}));
 vi.mock('../records/CaseUsageButton', () => ({
   CaseUsageButton: (props: Record<string, unknown>) => {
     recordProps.usage = props;
@@ -29,8 +34,9 @@ vi.mock('../records/AllFieldsSheet', () => ({
   },
 }));
 vi.mock('../records/AwaitingReason', () => ({
-  AwaitingReason: () => {
+  AwaitingReason: (props: Record<string, unknown>) => {
     recordProps.awaiting += 1;
+    recordProps.awaitingProps = props;
     return <p data-testid="awaiting-reason-stub" />;
   },
 }));
@@ -40,6 +46,7 @@ beforeEach(() => {
   recordProps.usage = null;
   recordProps.sheet = null;
   recordProps.awaiting = 0;
+  recordProps.awaitingProps = null;
 });
 
 /** Record starts closed: open it. */
@@ -118,6 +125,28 @@ function renderRail(c: Case = FULL, extra: Partial<React.ComponentProps<typeof F
 }
 
 describe('FactsRail', () => {
+  it('labels module values as a module and tells the waiting card (Round 19, DEMO-2)', () => {
+    const c = { ...FULL, rule_ids: ['endpoint'], source_name: 'Demo Elastic' } as Case;
+    const { unmount } = renderRail(c, { ruleKind: 'module' });
+    const source = screen.getByTestId('facts-source');
+    expect(source).toHaveTextContent('Module');
+    expect(source).not.toHaveTextContent('Detection rule');
+    expect(screen.getByTestId('facts-entity')).toHaveTextContent('Logged by module endpoint on Demo Elastic');
+    expect(recordProps.awaitingProps?.ruleIsModule).toBe(true);
+    unmount();
+    renderRail(c, { ruleKind: 'rule' });
+    expect(screen.getByTestId('facts-source')).toHaveTextContent('Detection rule');
+    expect(screen.getByTestId('facts-entity')).toHaveTextContent('Seen by endpoint on Demo Elastic');
+    expect(recordProps.awaitingProps?.ruleIsModule).toBe(false);
+    expect(recordProps.awaitingProps?.ruleKindPending).toBe(false);
+  });
+
+  it('tells the waiting card while the triage read is pending (leftover L4)', () => {
+    renderRail({ ...FULL, rule_ids: ['endpoint'] } as Case, { ruleKind: null, ruleKindPending: true });
+    expect(recordProps.awaitingProps?.ruleKindPending).toBe(true);
+    expect(recordProps.awaitingProps?.ruleIsModule).toBe(false);
+  });
+
   it('carries every fact the earlier Overview and header showed', () => {
     renderRail();
     const rail = screen.getByRole('region', { name: 'Case facts' });
@@ -378,14 +407,11 @@ describe('FactsRail', () => {
     expect(screen.queryByTestId('facts-auto-close-bar')).toBeNull();
   });
 
-  it('keeps the risk factors one click away behind a disclosure', () => {
+  it('keeps the Signal a digest: the Summary draws the risk factors, so the rail has no disclosure (D3)', () => {
     renderRail({ ...FULL, risk_breakdown: { volume: 40, velocity: 10 } } as unknown as Case);
-    const toggle = screen.getByRole('button', { name: 'Show risk factors' });
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: /risk factors/i })).toBeNull();
     expect(screen.queryByTestId('risk-factor-grid')).toBeNull();
-    fireEvent.click(toggle);
-    expect(screen.getByRole('button', { name: 'Hide risk factors' })).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByTestId('risk-factor-grid')).toBeInTheDocument();
+    expect(screen.getByTestId('case-signal-profile')).toBeInTheDocument();
   });
 
   it('carries the tags, the campaign, the case number with Ask AI and the Sample mark', () => {
@@ -459,12 +485,12 @@ describe('FactsRail: the auto-close review in Outcome (Round 15, D8.4; WP7)', ()
     cleanup();
     renderRail(AGENT, { review: { state: state(), bandShown: false } });
     expect(screen.getByTestId('facts-review')).toHaveTextContent(
-      'Picked at random for auto-close review. Waiting for a person.',
+      'Picked for auto-close review. Waiting for a person.',
     );
     cleanup();
     renderRail(AGENT, { review: { state: state({ state: 'expired', expires_at: iso(-86_400_000) }), bandShown: false } });
     expect(screen.getByTestId('facts-review')).toHaveTextContent(
-      /^Picked at random for auto-close review\. The review expired .+ ago\.$/,
+      /^Picked for auto-close review\. The review expired .+ ago\.$/,
     );
   });
 

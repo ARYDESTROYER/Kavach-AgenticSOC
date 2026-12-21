@@ -25,7 +25,7 @@
  *    denominator is above 0.
  * 5. Stage reduction. See {@link KpiStageReductionSource}.
  */
-import type { BreakdownField, BreakdownStatusGroup } from '@/lib/types-dashboards';
+import type { BreakdownActivity, BreakdownField, BreakdownStatusGroup } from '@/lib/types-dashboards';
 
 export type KpiStripPreset = 'operations' | 'detection' | 'executive';
 
@@ -105,7 +105,14 @@ export interface KpiFieldSource {
 export interface KpiBreakdownGroupSource {
   type: 'breakdown_group';
   /** `top` (1 to 50, default 10) is set wherever the group could otherwise be cut. */
-  query: { by: BreakdownField; status_group?: BreakdownStatusGroup; window: KpiWindow; top?: number };
+  query: {
+    by: BreakdownField;
+    status_group?: BreakdownStatusGroup;
+    /** Round 19: `exclude` keeps open Event activity out, as the posture's Open now does. */
+    activity?: BreakdownActivity;
+    window: KpiWindow;
+    top?: number;
+  };
   /** The group key; `null` is the empty group (the unassigned cases). */
   group: string | null;
   metric: 'count';
@@ -188,7 +195,7 @@ const COST_VIEW: KpiGrant = { resource: 'cost', action: 'view' };
 const POSTURE_WINDOW_PARTIAL: readonly KpiFlag[] = [
   { field: 'window_covered', when: false, reasonField: 'window_coverage_reason' },
 ];
-/** The durable alert counters cover only part of W (the Overview's "Partial coverage"). */
+/** The durable record counters cover only part of W (the Overview's "Partial coverage"). */
 const COUNTERS_PARTIAL: readonly KpiFlag[] = [{ field: 'counters.incomplete', when: true }];
 
 /**
@@ -205,7 +212,7 @@ export const KPI_STRIP_BINDINGS: readonly KpiStripBinding[] = [
     group: 'operations',
     cell: 'open_now',
     label: 'Open now',
-    definition: 'Cases not closed or resolved right now.',
+    definition: 'Cases not closed or resolved right now, open Event activity left out as in the Case Manager Active scope.',
     provider: 'posture',
     window: 'all',
     source: {
@@ -241,14 +248,16 @@ export const KPI_STRIP_BINDINGS: readonly KpiStripBinding[] = [
     group: 'operations',
     cell: 'unassigned',
     label: 'Unassigned',
-    definition: 'Open cases with no assignee.',
+    definition: 'Open cases with no assignee, open Event activity left out as in Open now.',
     provider: 'breakdown',
     window: 'all',
     source: {
       type: 'breakdown_group',
       // Fifty groups, so the unassigned group is not cut by the default ten when many
       // analysts each hold more open cases (rule 4 still covers a cut beyond fifty).
-      query: { by: 'assignee', status_group: 'open', window: 'all', top: 50 },
+      // Round 19 (the integration review): open Event activity is always unassigned and is
+      // not in Open now, so it is left out here too and this cell stays a part of Open now.
+      query: { by: 'assignee', status_group: 'open', activity: 'exclude', window: 'all', top: 50 },
       group: null,
       metric: 'count',
     },
@@ -348,8 +357,8 @@ export const KPI_STRIP_BINDINGS: readonly KpiStripBinding[] = [
   {
     group: 'detection',
     cell: 'alerts_ingested',
-    label: 'Alerts ingested',
-    definition: 'Raw alerts counted in the window.',
+    label: 'Records ingested',
+    definition: 'Raw records counted in the window, from every feed.',
     provider: 'noise',
     window: 'board',
     source: {

@@ -17,6 +17,7 @@ import {
   CircleCheck,
   Clock,
   Eye,
+  FlaskConical,
   GitBranch,
   Hand,
   Lock,
@@ -36,6 +37,7 @@ import {
   KIND_HELP,
   KIND_LABEL,
   ORIGIN_LABEL,
+  RUNBOOK_STATE_LABEL,
   STEP_STATUS_LABEL,
   VERSION_STATE_LABEL,
   type StepDisplayStatus,
@@ -148,9 +150,11 @@ export function StatusMark({
   }
 }
 
-const GOVERNANCE: Readonly<Record<RunbookVersionState, { icon: LucideIcon; tone: string }>> = {
+const GOVERNANCE: Readonly<Record<RunbookState | RunbookVersionState, { icon: LucideIcon; tone: string }>> = {
   published: { icon: CircleCheck, tone: 'border-success/25 bg-success/10 text-success-text' },
   in_review: { icon: Eye, tone: 'border-info/25 bg-info/10 text-info-text' },
+  // Round 17: a trial is under evaluation, never a success (the info status token).
+  trial: { icon: FlaskConical, tone: 'border-info/25 bg-info/10 text-info-text' },
   draft: { icon: PencilLine, tone: 'border-border bg-muted text-secondary-foreground' },
   superseded: { icon: Archive, tone: 'border-border bg-transparent text-muted-foreground' },
   retired: { icon: Archive, tone: 'border-border bg-transparent text-muted-foreground' },
@@ -178,7 +182,7 @@ export function GovernanceBadge({
       )}
     >
       <Icon className="size-3 shrink-0" aria-hidden />
-      {VERSION_STATE_LABEL[state]}
+      {state === 'trial' ? RUNBOOK_STATE_LABEL.trial : VERSION_STATE_LABEL[state]}
       {version != null ? <span className="tabular-nums">v{version.toLocaleString()}</span> : null}
     </span>
   );

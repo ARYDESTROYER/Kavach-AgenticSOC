@@ -27,7 +27,7 @@ import {
   isSafeCaseResultStatus,
   isSafeCaseResultTag,
 } from './case-result-route';
-import { CASE_SECTION_TABS, isCaseTab, LEGACY_CASE_TABS } from './case-tabs';
+import { CASE_SECTION_TABS, CASE_TAB_ALIASES, isCaseTab, LEGACY_CASE_TABS } from './case-tabs';
 
 export type { PageId } from './nav';
 
@@ -141,8 +141,9 @@ const NAV_ID = /^[\w.:-]{1,128}$/;
 const navId = re(NAV_ID);
 // No space: a hand-typed `+05:00` reaches URLSearchParams as a space and must fail
 // closed (pageHash writes `+` as `%2B`, which round-trips).
-const navTime = re(/^(now(-\d{1,5}[mhdw])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
+const navTime = re(/^(now(-\d{1,5}[smhdwM])?(\/[smhdwM])?|\d{4}-\d\d-\d\d[\dTt:.Zz+-]{0,24})$/);
 const severity = re(/^(info|low|medium|high|critical)$/);
+const logText = text(512);
 /** "Rule is": the exact rule value, 256 characters, spaces and any letters allowed. */
 const ruleValue = text(256);
 /** An IPv4 dotted quad, or an IPv6 address the URL parser accepts. */
@@ -161,21 +162,39 @@ const DEEP_LINK_KEYS: Readonly<Record<string, Readonly<Record<string, Check>>>> 
   chat: { conversationId: navId, messageId: navId },
   reports: { reportId: navId },
   logs: {
-    logQuery: text(512),
+    logQuery: logText,
+    // Round 18: a chat entity answer's filter (LOGQ SPEC §6). Its kind and role are
+    // plain ids here; the page reads only the ones it knows (parseLogsDeepLink).
+    logEntity: logText,
+    logEntityKind: navId,
+    logEntityRole: navId,
+    // Review of the Round 20 integration (NP-4): an alerts breakdown's role filter.
+    logRole: re(/^alerts$/),
     from: navTime,
     to: navTime,
     sourceId: navId,
     rule: ruleValue,
     severity,
     severity_gte: severity,
+    // Round 19 (EVT SPEC 5.10): the explorer's query, copied view and open event.
+    q: text(2000),
+    view: logText,
+    ev: text(1024),
   },
   // `builtin:<id>`, a personal board id, `u:<sha8>` or `new` (SPEC §2.2 item 4).
   dashboards: { board: navId },
   // `new` is reserved, so no runbook can carry it (SPEC §4.10.2).
   runbooks: { id: re(/^[a-z0-9][a-z0-9_-]{0,63}$/) },
+  // Round 19: a source's page and tab (sources SPEC 5.2; the page checks the tab word).
+  sources: { sourceId: navId, tab: navId },
   // Round 16 (SPEC §4.4 WP07): a release (`v`) and one of its highlights (`h`); the page
   // uses only values that name a release and a highlight it ships.
   whats_new: { v: navId, h: navId },
+  // Round 19 (UIX 6): Team activity's range, a server window token (a preset or `A..B` days).
+  team: { range: re(/^(today|yesterday|now-(7|30)d|\d{4}-\d\d-\d\d\.\.\d{4}-\d\d-\d\d)$/) },
+  // Round 20 (HUNT SPEC 6.1): the Hunts tab, a report's run id and a lead's key (16 hex).
+  // The page reads an unknown tab as Reports and finds a lead only by its key in the report.
+  hunts: { tab: navId, run: navId, lead: navId },
   audit: {
     scope: re(/^(people|agent|all)$/),
     from: navTime,
@@ -227,12 +246,16 @@ function hashKeys(page: PageId): Readonly<Record<string, Check>> {
   // `tab` opens one of the case detail's tabs, validated against the same CASE_TABS the
   // page renders (./case-tabs): the audit log's "Open case trace" opens `investigation`,
   // a case-chat toast `chat`. A retired tab id (`timeline`, `threat`) is accepted too and
-  // rewritten by {@link redirectRoute} to Evidence. `review` is the auto-close review queue (Round 15).
+  // rewritten by {@link redirectRoute} to Evidence, and `summary` to `overview` (Round 17).
+  // `section` asks the case to scroll to one section of a closed set (`entities`,
+  // `threat-context`, ...): the tab it is on opens (Round 17). `review` is the auto-close
+  // review queue (Round 15).
   if (page === 'case_manager') {
     return {
       caseId: isSafeCaseId,
       closedBy: re(/^(agent|analyst|analyst_policy|system)$/),
-      tab: (value) => isCaseTab(value) || hasOwn(LEGACY_CASE_TABS, value),
+      tab: (value) => isCaseTab(value) || hasOwn(LEGACY_CASE_TABS, value) || hasOwn(CASE_TAB_ALIASES, value),
+      section: (value) => hasOwn(CASE_SECTION_TABS, value),
       review: re(/^(pending|completed|disagreed|expired)$/),
     };
   }
@@ -320,6 +343,10 @@ export function redirectRoute(page: PageId, opts?: NavOpts): { page: PageId; opt
     const [tab, section] = LEGACY_CASE_TABS[opts.tab];
     return { page, opts: { ...opts, tab, section }, redirected: true };
   }
+  // A tab named by its label (Round 17: `tab=summary`) opens the tab by its id.
+  if (page === 'case_manager' && opts?.tab && hasOwn(CASE_TAB_ALIASES, opts.tab)) {
+    return { ...redirectRoute(page, { ...opts, tab: CASE_TAB_ALIASES[opts.tab] }), redirected: true };
+  }
   // A section that moved to another tab (Round 16, D8: Threat context and Related cases
   // are on Evidence now) opens the tab it is on, whatever tab the request still names.
   if (page === 'case_manager' && opts?.section && hasOwn(CASE_SECTION_TABS, opts.section)) {
@@ -402,7 +429,7 @@ function replaceHash(hash: string): void {
  * page and changes only these replaces the history entry, so tab clicks never stack Back
  * steps: Back leaves the page.
  */
-const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'] };
+const VIEW_KEYS: Readonly<Partial<Record<PageId, readonly string[]>>> = { metrics: ['tab'], sources: ['tab'], team: ['range'], hunts: ['tab'] };
 
 /** True when `to` is `from` with only a {@link VIEW_KEYS} value changed, on `page`. */
 function changesOnlyView(page: PageId, from: string, to: string): boolean {

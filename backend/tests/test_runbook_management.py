@@ -242,7 +242,10 @@ def test_without_shape_the_new_shape_answers_and_is_not_deprecated(box) -> None:
     response = box["client"].get("/api/runbooks")
     assert "deprecation" not in response.headers
     # Round 14 FX3b2: the list also maps each migrated legacy procedure to its runbook.
-    assert set(response.json()) == {"runbooks", "migration", "migrated_procedures"}
+    # Round 17: the investigator guidance limit in force and the Published runbooks
+    # over it (each row says whether it is one).
+    assert set(response.json()) == {"runbooks", "migration", "migrated_procedures", "prompt_budget",
+                                    "over_guidance_budget"}
     assert box["client"].get("/api/runbooks", params={"shape": "v2"}).status_code == 422
 
 

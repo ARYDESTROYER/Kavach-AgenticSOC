@@ -14,14 +14,15 @@ re-exported here. This module owns what can be decided from a definition alone:
   publish all call it). A draft may hold invalid content; only a version with no
   issues can be published, and only Published text is ever trusted (#9).
 * :func:`render_runbook_prompt`: the investigator's rendering of a Published version,
-  held to :data:`MAX_RUNBOOK_PROMPT_CHARS` (E10). The prompt never truncates: an
-  over-budget operator version cannot be published, and a test holds every bundled
-  runbook within the budget.
+  held to :data:`MAX_RUNBOOK_PROMPT_CHARS` (E10). The prompt never truncates. Since
+  Round 17 an over-budget operator version can be published (people run it), but the
+  investigator is never given it, neither whole nor cut (``agents.investigator``
+  records ``over_budget``); a test holds every bundled runbook within the budget.
 * The native Markdown format (§4.10.13): :func:`parse_runbook_markdown` and
   :func:`export_runbook_markdown`, dependency-free (a strict subset of YAML front
   matter: scalars, flow lists, block lists and one level of nested mapping). Export
   then parse gives back an equal definition. Parsing and validation are linear and
-  bounded: a source over 64 KiB is refused unread and at most
+  bounded: a source over 640 KiB is refused unread and at most
   :data:`RUNBOOK_MAX_ISSUES` issues are reported.
 * :func:`parse_frontmatter`, which moved here from the retired
   ``engine/runbooks.py``, reads legacy documents (the migration): the same strict
@@ -116,8 +117,15 @@ logger = logging.getLogger("tlsoc.engine.runbook_model")
 # --------------------------------------------------------------------------- #
 # Vocabulary and limits
 # --------------------------------------------------------------------------- #
-#: The investigator rendering's budget (E10). One constant for publish validation,
-#: the editor's meter and the prompt itself, which never truncates.
+#: The investigator rendering's Round 14 budget (E10), which Round 17 made the FLOOR of
+#: a setting: the investigator reads at most ``runbooks.investigator_guidance_max_chars``
+#: characters (3,000 to 30,000, default 6,000; ``config.runbook_guidance_budget``), read
+#: at run time by the investigator, the Demo investigator, validation and the library.
+#: This floor stays the budget of the one-shot migration (:func:`prompt_budget_issue`)
+#: and of the built-in library (a test), so both guide the investigator whatever the
+#: setting. A bound on what one investigation reads, never a field limit: a Published
+#: version over the limit in force is a checklist for people that the investigator is
+#: not given (``agents.investigator``, ``over_budget``); the prompt never truncates.
 MAX_RUNBOOK_PROMPT_CHARS = 3_000
 
 #: Console labels of the five step kinds.
@@ -149,7 +157,9 @@ PROMPT_DETAILED_PHASES: frozenset[str] = frozenset({"triage", "investigate"})
 GUIDANCE_PAIR_KINDS: frozenset[str] = frozenset({"check", "decision"})
 APPROVAL_KINDS: frozenset[str] = frozenset({"action", "record"})
 
-RUNBOOK_OWNER_MAX_CHARS = 120
+#: The owner is free text (Round 17: tenfold). A role names a built-in or custom role,
+#: an identifier the approval and the role label compare, so it keeps its limit.
+RUNBOOK_OWNER_MAX_CHARS = 1_200
 RUNBOOK_ROLE_MAX_CHARS = 64
 RUNBOOK_MITRE_MAX = RUNBOOK_APPLIES_MAX_MITRE
 _REACT_RE = re.compile(r"^RA\d{4}$")
@@ -179,12 +189,15 @@ RunbookOriginKind = Literal["builtin", "operator", "imported"]
 
 # Issue codes. A route answers ``422 runbook_id_reserved`` for ``reserved`` (one of
 # the fixed reserved ids, RUNBOOK_RESERVED_IDS) and for ``builtin_id`` (an operator or
-# imported runbook with one of the 12 built-in ids), ``422 runbook_prompt_budget`` when
-# the budget is the only problem, and ``422 runbook_invalid`` otherwise
-# (:func:`blocking_error_code`). The two id codes are separate so an import can tell
-# them apart: an exported built-in imports back as a Draft under a new id (SPEC
-# §4.10.13), while a reserved route name is simply refused. The editor hides
-# ``required`` issues until the author leaves the field or tries to save (F17).
+# imported runbook with one of the 12 built-in ids), and ``422 runbook_invalid``
+# otherwise (:func:`blocking_error_code`). Since Round 17 ``prompt_budget`` is not a
+# validation issue (the budget bounds what the investigator reads, not what a person can
+# publish), so no write answers ``422 runbook_prompt_budget`` any more; only the one-shot
+# migration still reports it (:func:`prompt_budget_issue`). The two id codes are
+# separate so an import can tell them apart: an exported built-in imports back as a
+# Draft under a new id (SPEC §4.10.13), while a reserved route name is simply refused.
+# The editor hides ``required`` issues until the author leaves the field or tries to
+# save (F17).
 ISSUE_REQUIRED = "required"
 ISSUE_TOO_LONG = "too_long"
 ISSUE_TOO_MANY = "too_many"
@@ -616,7 +629,8 @@ def render_runbook_prompt(runbook: RunbookDefinition | RunbookVersionDoc, versio
     later phase listing its step titles. Instructions are for people and are never
     included, which is why the migration moves legacy guidance into ``focus``. The
     caller (``agents/prompts.py``) puts this inside the ``<<<RUNBOOK>>>`` block; it is
-    never truncated (:data:`MAX_RUNBOOK_PROMPT_CHARS` is enforced at publish).
+    never truncated: a version over :data:`MAX_RUNBOOK_PROMPT_CHARS` is not given to
+    the investigator at all (``agents.investigator``, ``over_budget``).
 
     It renders the normalised definition (:func:`normalise_definition`), whatever form
     it is given, so the text the investigator receives is exactly the text
@@ -763,7 +777,7 @@ _MD_DEST_ANGLE_RE = re.compile(r"<[^<>\n]{0,%d}>?" % _MD_DEST_READ)
 _MD_DEST_INLINE_RE = re.compile(r"[^\s)]{0,%d}" % _MD_DEST_READ)
 _MD_DEST_DEFINITION_RE = re.compile(r"\S{0,%d}" % _MD_DEST_READ)
 #: :func:`markdown_problems` refuses longer text without scanning it (instructions are
-#: at most 2,000 characters, and :func:`validate_runbook` scans only text within its
+#: at most 20,000 characters, and :func:`validate_runbook` scans only text within its
 #: limit).
 MARKDOWN_CHECK_MAX_CHARS = 65_536
 
@@ -1003,7 +1017,6 @@ def validate_runbook(
     origin: RunbookOriginKind = "operator",
     source: str | None = None,
     version: int | None = None,
-    check_prompt_budget: bool = True,
 ) -> list[RunbookIssue]:
     """Every content problem with ``defn``, as plain-sentence issues (empty when the
     runbook can be published). The rules of SPEC §4.10.2:
@@ -1014,17 +1027,20 @@ def validate_runbook(
     * titles, summaries, guidance lines, list sizes and lengths within their limits,
       one line where the Markdown form needs one, no hidden characters and no
       ``<<<`` / ``>>>`` (the prompt markers);
-    * phases: 1 to 6, in the fixed order, each used by a step; steps: 1 to 40 with
+    * phases: 1 to 6, in the fixed order, each used by a step; steps: 1 to 400 with
       unique stable ids, in phase order;
     * per kind: a Lookup has a valid lookup template (``runbook_lookup``) and nothing
-      else has one; a Decision has 2 to 6 options that skip only later steps; the
+      else has one; a Decision has 2 to 60 options that skip only later steps; the
       escalate / benign pair only on Checks and Decisions; an approval role only on
       Actions and Records;
     * every ``{{value}}`` from the closed set; instructions in restricted Markdown;
       references https only;
-    * the investigator rendering within :data:`MAX_RUNBOOK_PROMPT_CHARS` and the
-      Markdown source within 64 KiB (``source`` when given, else the export at
+    * the Markdown source within 640 KiB (``source`` when given, else the export at
       ``version``, or at the widest version label when no version is given).
+
+    The investigator rendering's length is not an issue (Round 17): a version over
+    :data:`MAX_RUNBOOK_PROMPT_CHARS` can be published for people, and the investigator
+    is not given it (:func:`prompt_chars` measures it for the editor's meter).
 
     The checks read ``defn`` as given; a store persists
     :func:`normalise_definition` of an accepted definition, which is what
@@ -1085,7 +1101,8 @@ def validate_runbook(
                            max_items=RUNBOOK_MAX_RETRIEVAL_QUERIES,
                            max_chars=RUNBOOK_MAX_RETRIEVAL_QUERY_CHARS)
     issues += _list_issues("references", defn.references, owner="The runbook", noun="reference",
-                           plural="references", max_items=RUNBOOK_MAX_REFERENCES, max_chars=500,
+                           plural="references", max_items=RUNBOOK_MAX_REFERENCES,
+                           max_chars=RUNBOOK_EVIDENCE_MAX_URL_CHARS,
                            check=lambda v: https_url(v) is not None,
                            expected="an https link")
     if len(issues) > RUNBOOK_MAX_ISSUES:
@@ -1260,13 +1277,6 @@ def validate_runbook(
     # Budgets -------------------------------------------------------------------
     if len(issues) > RUNBOOK_MAX_ISSUES:
         return _capped(issues)
-    if check_prompt_budget:
-        length = prompt_chars(defn, version)
-        if length > MAX_RUNBOOK_PROMPT_CHARS:
-            issues.append(_issue("prompt", ISSUE_PROMPT_BUDGET,
-                                 f"The investigator guidance is {length:,} characters; the limit is "
-                                 f"{MAX_RUNBOOK_PROMPT_CHARS:,}. Shorten focus, escalate and benign lines "
-                                 f"or Triage and Investigate step titles."))
     if source is not None:
         size = _utf8_bytes(source)
     else:
@@ -1280,11 +1290,27 @@ def validate_runbook(
     return _capped(issues)
 
 
+def prompt_budget_issue(defn: RunbookDefinition, version: int | None = None) -> RunbookIssue | None:
+    """The ``prompt_budget`` issue when the investigator rendering of ``defn`` is over
+    :data:`MAX_RUNBOOK_PROMPT_CHARS` (the 3,000 floor, whatever the setting), else
+    ``None``. :func:`validate_runbook` no longer reports it (Round 17: a person may
+    publish such a version for people, and the investigator is not given it). The
+    one-shot migration, which publishes without a person, still does: it publishes a
+    migrated runbook only when the investigator is given it whole at ANY setting, so it
+    measures against the floor, never the configured limit (``engine.runbook_migration``)."""
+    length = prompt_chars(defn, version)
+    if length <= MAX_RUNBOOK_PROMPT_CHARS:
+        return None
+    return _issue("prompt", ISSUE_PROMPT_BUDGET,
+                  f"The investigator guidance is {length:,} characters; the limit is "
+                  f"{MAX_RUNBOOK_PROMPT_CHARS:,}. Shorten focus, escalate and benign lines "
+                  f"or Triage and Investigate step titles.")
+
+
 def blocking_error_code(issues: Iterable[RunbookIssue]) -> str | None:
     """The error a write answers for ``issues``: ``runbook_id_reserved`` when the id is
     reserved or belongs to a built-in (``reserved``, ``builtin_id``),
-    ``runbook_prompt_budget`` when the budget is the only problem, ``runbook_invalid``
-    otherwise, and ``None`` when there is nothing to refuse.
+    ``runbook_invalid`` otherwise, and ``None`` when there is nothing to refuse.
 
     An import resolves a ``builtin_id`` issue before asking: it gives the runbook a
     new id with :func:`copy_runbook_id` (recording that it ``replaces`` the built-in)
@@ -1295,8 +1321,6 @@ def blocking_error_code(issues: Iterable[RunbookIssue]) -> str | None:
     codes = {i.code for i in items}
     if ISSUE_RESERVED in codes or ISSUE_BUILTIN_ID in codes:
         return "runbook_id_reserved"
-    if codes == {ISSUE_PROMPT_BUDGET}:
-        return "runbook_prompt_budget"
     return "runbook_invalid"
 
 
@@ -2171,7 +2195,7 @@ def parse_runbook_markdown(text: str) -> ParsedRunbook:
     template; the rest is the instructions. ``version`` in the front matter is
     metadata outside the definition and is returned separately. Never raises.
 
-    A source over :data:`RUNBOOK_MAX_SOURCE_BYTES` (64 KiB) is refused with one
+    A source over :data:`RUNBOOK_MAX_SOURCE_BYTES` (640 KiB) is refused with one
     ``source_too_large`` issue before any of it is read."""
     sink = _Collector()
     size_issue = _source_size_issue(text)
@@ -2316,7 +2340,7 @@ def parse_and_validate(
 ) -> tuple[RunbookDefinition | None, int | None, list[RunbookIssue]]:
     """Parse ``text`` and validate the result against the source's own size:
     ``(definition, version, parse issues + validation issues)``, at most
-    :data:`RUNBOOK_MAX_ISSUES` of them. A source over 64 KiB gets only its size
+    :data:`RUNBOOK_MAX_ISSUES` of them. A source over 640 KiB gets only its size
     issue: it is never parsed."""
     parsed = parse_runbook_markdown(text)
     issues = [i for i in parsed.issues if i.code != ISSUE_MORE]
@@ -2631,6 +2655,7 @@ __all__ = [
     "load_builtin_library",
     "load_builtin_runbooks",
     "markdown_problems",
+    "prompt_budget_issue",
     "normalise_definition",
     "parse_and_validate",
     "parse_frontmatter",

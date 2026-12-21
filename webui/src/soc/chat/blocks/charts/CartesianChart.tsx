@@ -77,7 +77,7 @@ import {
 } from '../format';
 import type { ChartBlock } from '../schema';
 import { isRuleRef } from '../schema';
-import { ChartControlsContext, usePublishChartView } from './export-context';
+import { ChartControlsContext, ChartLegendTotalsContext, usePublishChartView } from './export-context';
 import { HatchPattern, MARK_FORCED, ChartShell, useSvgId } from './ChartShell';
 import type { AnchorRect } from './ChartTooltipPortal';
 import { TooltipBody, type TooltipRow } from './ChartTooltipPortal';
@@ -102,7 +102,7 @@ import {
   stackSegments,
   stackTotals,
 } from './geometry';
-import { Legend, useSeriesVisibility } from './Legend';
+import { Legend, legendSeverities, legendTotals, useSeriesVisibility } from './Legend';
 import { categoryStyles, seriesStyles } from './series';
 import { useChartNavigator, type ChartCursor } from './useChartNavigator';
 import { useChartSize } from './useChartSize';
@@ -228,6 +228,7 @@ export function CartesianChart({
   const catStyles = React.useMemo(() => (kind === 'bar' ? categoryStyles(block, false) : null), [block, kind]);
   const [hidden, toggle] = useSeriesVisibility(block.series.length);
   const controls = React.useContext(ChartControlsContext);
+  const countTotals = React.useContext(ChartLegendTotalsContext);
   // The card's image download draws what is shown: this zoom, these series — and says so.
   const zoomView = range
     ? {
@@ -377,7 +378,7 @@ export function CartesianChart({
       nav.moveTo({ i: i - a, j: cur.j });
       if (nav.focusRing) point = ` ${summarize({ i, j: cur.j })}`;
     }
-    announce(`Zoomed to ${fullX(a)} – ${fullX(b)}, ${b - a + 1} of ${full.x.values.length} points.${point}`);
+    announce(`Zoomed to ${fullX(a)} to ${fullX(b)}, ${b - a + 1} of ${full.x.values.length} points.${point}`);
   };
   const drillAt = (i: number) => block.drill?.[i] ?? null;
   const nav = useChartNavigator({
@@ -717,6 +718,11 @@ export function CartesianChart({
         onToggle={staticMode ? undefined : toggle}
         shape={isLine ? 'line' : 'rect'}
         untrusted={block.untrusted}
+        // D36: severity series read as their words, and every series counts its total
+        // from the whole block (the zoom never changes a legend figure).
+        severities={styles.some((st) => st.icon) ? legendSeverities(full.series) : undefined}
+        totals={countTotals ? legendTotals(full.series, full.unit) : undefined}
+        totalValues={countTotals ? full.series.map((s) => s.values) : undefined}
         className="mt-1.5"
       />
     ) : null;
@@ -731,7 +737,7 @@ export function CartesianChart({
     announce(`Zoom reset: showing all ${full.x.values.length} points.`);
     plotRef.current?.focus({ preventScroll: true });
   };
-  const zoomText = range ? `Zoomed to ${fullX(0)} – ${fullX(n - 1)} (${n} of ${full.x.values.length} points)` : '';
+  const zoomText = range ? `Zoomed to ${fullX(0)} to ${fullX(n - 1)} (${n} of ${full.x.values.length} points)` : '';
   const zoomRange = range ? xRangeLabel(block.x, 0, n - 1) : '';
 
   return (

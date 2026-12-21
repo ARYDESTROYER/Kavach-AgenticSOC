@@ -1,0 +1,170 @@
+{
+  "checks": [
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 0,
+          "method": "GET",
+          "path": "/_security/_authenticate",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 0,
+      "evidence": {
+        "api_key_name": "agentic-soc-read",
+        "authentication_type": "api_key",
+        "flavour": "elasticsearch",
+        "realm": "_es_api_key",
+        "roles": [],
+        "username": "agentic-soc-reader"
+      },
+      "fixes": [],
+      "group": "identity",
+      "id": "C3",
+      "remediation": null,
+      "status": "pass",
+      "summary": "An API key named 'agentic-soc-read', created by 'agentic-soc-reader'.",
+      "title": "Identity"
+    },
+    {
+      "calls": [
+        {
+          "body": {
+            "cluster": [
+              "monitor",
+              "all",
+              "manage",
+              "manage_security",
+              "manage_api_key",
+              "manage_own_api_key",
+              "grant_api_key",
+              "manage_ingest_pipelines",
+              "manage_index_templates",
+              "manage_ilm",
+              "manage_transform",
+              "manage_watcher"
+            ],
+            "index": [
+              {
+                "names": [
+                  "logs-demo-ecs-*"
+                ],
+                "privileges": [
+                  "read",
+                  "view_index_metadata",
+                  "all",
+                  "write",
+                  "index",
+                  "create",
+                  "create_doc",
+                  "create_index",
+                  "delete",
+                  "delete_index",
+                  "manage",
+                  "manage_ilm",
+                  "manage_follow_index",
+                  "manage_leader_index",
+                  "manage_data_stream_lifecycle",
+                  "auto_configure"
+                ]
+              }
+            ]
+          },
+          "duration_ms": 0,
+          "method": "GET",
+          "path": "/_security/user/_has_privileges",
+          "status": 200,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 0,
+      "evidence": {
+        "cluster": {
+          "all": false,
+          "grant_api_key": false,
+          "manage": false,
+          "manage_api_key": false,
+          "manage_ilm": false,
+          "manage_index_templates": false,
+          "manage_ingest_pipelines": false,
+          "manage_own_api_key": false,
+          "manage_security": false,
+          "manage_transform": false,
+          "manage_watcher": false,
+          "monitor": false
+        },
+        "index": {
+          "logs-demo-ecs-*": {
+            "all": false,
+            "auto_configure": false,
+            "create": false,
+            "create_doc": false,
+            "create_index": false,
+            "delete": false,
+            "delete_index": false,
+            "index": false,
+            "manage": false,
+            "manage_data_stream_lifecycle": false,
+            "manage_follow_index": false,
+            "manage_ilm": false,
+            "manage_leader_index": false,
+            "read": true,
+            "view_index_metadata": true,
+            "write": false
+          }
+        },
+        "notes": [],
+        "unknown": []
+      },
+      "fixes": [],
+      "group": "identity",
+      "id": "C4",
+      "remediation": null,
+      "status": "pass",
+      "summary": "Read only: the key can read every feed pattern and cannot write, delete or manage anything.",
+      "title": "Privileges"
+    },
+    {
+      "calls": [
+        {
+          "body": null,
+          "duration_ms": 0,
+          "method": "GET",
+          "path": "/",
+          "status": 403,
+          "timed_out": false
+        }
+      ],
+      "duration_ms": 0,
+      "evidence": {},
+      "fixes": [],
+      "group": "identity",
+      "id": "C5",
+      "remediation": null,
+      "status": "not_permitted",
+      "summary": "The version is not visible to a read-only key. That is expected.",
+      "title": "Cluster and version"
+    }
+  ],
+  "demo": true,
+  "draft": false,
+  "duration_ms": 1,
+  "endpoint": null,
+  "feeds_more": 0,
+  "feeds_tested": [
+    ""
+  ],
+  "finished_at": "2026-12-13T03:20:46.186956+00:00",
+  "group": "identity",
+  "run_id": "dddddddddddddddddddddddddddddddd",
+  "source_id": "demo-elastic",
+  "source_name": "Elasticsearch (ECS logs)",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:20:46.186376+00:00",
+  "stop": false,
+  "stop_reason": null,
+  "stored": false,
+  "suggestions": null
+}

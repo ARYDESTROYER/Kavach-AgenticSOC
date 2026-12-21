@@ -14,7 +14,7 @@
  * narrow pane: the review chip below 44rem, the SLA below 52rem, the AI verdict below
  * 40rem (below 48rem while the AI run chip shows) and the Risk chip below 30rem. The owner control never hides (only its name,
  * below 44rem): it is the owner's editable home and the anchor of the M shortcut. A hidden
- * SLA stays in the inspector's Signal section; the review sentence is the Brief's first
+ * SLA stays in the inspector's Signal section; the review sentence is the Summary's first
  * block. Tags, the campaign, Ask AI and the Sample mark live in the inspector.
  *
  * On a short line the status words (or the outcome) give way last (WP16): the owner's name
@@ -46,7 +46,7 @@
  * verdict or disposition.
  */
 import * as React from 'react';
-import { Check, ClipboardCheck, Copy, UserRound } from 'lucide-react';
+import { Bot, Check, Circle, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -79,7 +79,9 @@ import { caseDisplayId, riskValue, statusWords } from './caseFacts';
 import { DecisionExplain } from './explain/DecisionExplain';
 import { FactExplain } from './explain/FactExplain';
 import { RiskExplain } from './explain/RiskExplain';
-import { caseSlaReading } from './triageReads';
+import { NO_SLA_EVENT_ACTIVITY, caseSlaReading } from './triageReads';
+import { isEventActivity } from '@/lib/case-members';
+import { explainNoSla } from '@/lib/explain/events';
 import { REVIEW_BAND_TEXT } from './review/review-plan';
 
 const SLA_TONE: Record<string, string> = {
@@ -208,7 +210,28 @@ export const META_OUTCOME = {
   tag: 'hidden shrink-0 @[36rem]/case:inline-flex group-has-[[data-meta-item=ai-run]]/meta:hidden @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline-flex',
   tagWord:
     'sr-only @[36rem]/case:hidden @[36rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:hidden',
+  /** Below a 30rem pane the badge is read, not seen (its short word shows instead). */
+  phoneRead: 'sr-only min-w-0 max-w-full @[30rem]/case:not-sr-only @[30rem]/case:flex @[30rem]/case:overflow-hidden',
+  /** The short word a phone-width strip shows in the badge's place. */
+  phoneWord:
+    'inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 font-medium text-foreground @[30rem]/case:hidden',
 } as const;
+
+/**
+ * The outcome's short word on a phone-width strip (Round 18): a classification's initials
+ * ("TP", "FP") or its one word, "Auto-closed", "Reviewed". Never cut; the whole outcome is
+ * the badge's, which assistive technology reads.
+ */
+export function outcomePhoneWord(outcome: CaseOutcome): string {
+  if (outcome.source === 'agent_auto') return 'Auto-closed';
+  if (outcome.source === 'review') return 'Reviewed';
+  if (outcome.source === 'analyst_policy') return 'Benign';
+  if (outcome.source === 'analyst_unrecorded') return 'Not recorded';
+  const d = String(outcome.disposition ?? '').toLowerCase();
+  if (d === 'true_positive') return 'TP';
+  if (d === 'false_positive') return 'FP';
+  return outcome.shortLabel;
+}
 
 /**
  * Who makes room for the run chip while it is on the strip (a run under way, or the few
@@ -218,7 +241,7 @@ export const META_OUTCOME = {
  * longest status words, the verdict would be squeezed to its floor; the verdict the run
  * replaces stays in the decision card), the owner's name below a 56rem pane (the monogram, the button's name
  * and the M popover stay), and the SLA and the review chip below 64rem (the SLA stays in
- * the inspector's Signal section, the review sentence in the Brief). Keyed on the chip
+ * the inspector's Signal section, the review sentence in the Summary). Keyed on the chip
  * itself (`group-has-[[data-meta-item=ai-run]]/meta`, CSS `:has`), so these follow it
  * exactly. The strip carries `META_RUN_ROOM.strip`. Each class is written out whole:
  * Tailwind generates only the class names it finds whole in the source, never one put
@@ -280,6 +303,69 @@ function useWidth(ref: React.RefObject<HTMLElement | null>, active: boolean): nu
     return () => observer.disconnect();
   }, [ref, active]);
   return width;
+}
+
+/**
+ * Whether the owner's name gives way whole (Round 18, UI/UX item 18): true once the name
+ * would show cut (its text wider than its box), so the strip shows the owner's disk alone
+ * rather than a cut word. It comes back when the strip has grown by the name's width since
+ * it went (a wider pane, the queue folded), and on an owner change. In a layout that does
+ * not measure (no boxes) the name always shows.
+ */
+export function useNameGivesWay(
+  nameRef: React.RefObject<HTMLElement | null>,
+  stripRef: React.RefObject<HTMLElement | null>,
+  owner: string,
+): boolean {
+  const [hidden, setHidden] = React.useState(false);
+  const hiddenAt = React.useRef<number | null>(null);
+  const natural = React.useRef(0);
+
+  // A shown name that is cut gives way; a hidden one comes back once the strip has grown
+  // by the name's width (at most 160px) since it went. Reads the boxes, never renders.
+  const measure = React.useCallback(() => {
+    const name = nameRef.current;
+    const strip = stripRef.current;
+    if (!name || !strip) return;
+    const at = hiddenAt.current;
+    if (at !== null) {
+      if (strip.clientWidth >= at + Math.min(natural.current, 160)) {
+        hiddenAt.current = null;
+        setHidden(false);
+      }
+      return;
+    }
+    if (name.clientWidth <= 0) return;
+    natural.current = name.scrollWidth;
+    if (name.scrollWidth > name.clientWidth + 1) {
+      hiddenAt.current = strip.clientWidth;
+      setHidden(true);
+    }
+  }, [nameRef, stripRef]);
+
+  // A new owner starts with its name shown, and is measured again.
+  React.useLayoutEffect(() => {
+    hiddenAt.current = null;
+    setHidden(false);
+  }, [owner]);
+
+  // Measure once the name is shown (first paint, a new owner, a name that came back).
+  React.useLayoutEffect(() => {
+    if (!hidden) measure();
+  }, [hidden, owner, measure]);
+
+  // And whenever the strip or the name's box changes size (a narrower pane, the queue
+  // folded or unfolded, a chip that came or went beside the name).
+  React.useEffect(() => {
+    const strip = stripRef.current;
+    if (!strip || typeof ResizeObserver !== 'function') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(strip);
+    if (nameRef.current) observer.observe(nameRef.current);
+    return () => observer.disconnect();
+  }, [nameRef, stripRef, measure]);
+
+  return hidden;
 }
 
 /** Copy the case's display id; confirms in place and via a toast. */
@@ -370,7 +456,10 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const caseNumber = splitCaseNumber(displayId);
   const severity = severityBand(c.severity_band) ?? severityBand(c.risk_score);
   const status = String(c.status || '').toLowerCase();
-  const StatusGlyph = semanticIcon(status === 'reopened' ? 'investigating' : status);
+  // A status with no glyph of its own (the live `open` of every Event activity case, a value
+  // the Console does not know) draws the neutral circle, as `CaseStatus` does: glyph plus
+  // words, always (CON-10).
+  const StatusGlyph = status ? (semanticIcon(status === 'reopened' ? 'investigating' : status) ?? Circle) : undefined;
   const owner = (c.assignee || '').trim();
   const risk = riskValue(c.risk_score);
   // Once the case ended, its outcome of record replaces the status (never both).
@@ -379,6 +468,8 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const classified = outcome.source === 'analyst' || outcome.source === 'analyst_policy';
   const outcomeFit = classified ? META_OUTCOME.wrapped : META_OUTCOME.badge;
   const sla = outcome.terminal ? null : caseSlaReading(c, slaPolicy, serverSla);
+  // Round 19 (EVR, C11): Event activity has no SLA until someone picks it up.
+  const noSla = !outcome.terminal && sla === null && isEventActivity(c);
   // The SLA's priority is the matrix lookup the triage read explains only when the two
   // name the same level (a case can carry a stored level of its own).
   const priorityExplanation = explainPriority(triage);
@@ -397,6 +488,9 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const ended = useAiRunFinished(c.case_id);
   const stripRef = React.useRef<HTMLDivElement | null>(null);
   const runFit = runChipFit(useWidth(stripRef, aiRunning || Boolean(ended?.shown)));
+  // Round 18 (UI/UX item 18): the owner's name never shows as a cut word ("Unassi...").
+  const ownerNameRef = React.useRef<HTMLSpanElement | null>(null);
+  const ownerNameHidden = useNameGivesWay(ownerNameRef, stripRef, owner);
 
   const assignToMe = React.useCallback(async () => {
     if (!currentUser) return;
@@ -479,7 +573,16 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
           data-meta-item="outcome"
           title={outcomeCellText(outcome)?.full}
         >
-          <OutcomeBadge outcome={outcome} showProvenance={false} className={outcomeFit} />
+          {/* Round 18 (phone header): below a 30rem pane the badge's words would be cut
+              ("True posit..."), so a glyph and a short word show instead ("TP",
+              "Auto-closed"), and the whole badge stays for assistive technology. */}
+          <span aria-hidden className={META_OUTCOME.phoneWord} data-testid="case-outcome-short">
+            {outcome.source === 'agent_auto' ? <Bot className="size-3 shrink-0" /> : <UserCheck className="size-3 shrink-0" />}
+            {outcomePhoneWord(outcome)}
+          </span>
+          <span className={META_OUTCOME.phoneRead}>
+            <OutcomeBadge outcome={outcome} showProvenance={false} className={outcomeFit} />
+          </span>
           {classified ? (
             <>
               <ProvenanceTag kind="analyst" className={META_OUTCOME.tag} />
@@ -553,6 +656,7 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
             data-meta-item="owner"
             aria-keyshortcuts="M"
             aria-label={owner ? `${assignedToLabel(owner)}. Change owner` : 'Unassigned. Choose an owner'}
+            title={ownerNameHidden ? owner || 'Unassigned' : undefined}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-sm text-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               META_SHRINK.owner,
@@ -565,11 +669,16 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
               <UserRound className="size-3.5 text-muted-foreground" aria-hidden />
             )}
             <span
+              ref={ownerNameRef}
               data-testid="case-detail-owner-name"
+              data-name-hidden={ownerNameHidden ? '' : undefined}
               className={cn(
                 'min-w-0 max-w-[10rem] truncate',
                 META_HIDE.ownerName,
                 META_RUN_ROOM.ownerName,
+                // Short of room, the name goes whole and the disk stays (its name is the
+                // button's accessible name and its hover title).
+                ownerNameHidden && '!hidden',
                 !owner && 'text-muted-foreground',
               )}
             >
@@ -627,6 +736,17 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
           <span aria-hidden>·</span>
           <FactExplain explanation={explainSla(sla.wire)}>
             <span data-testid="case-detail-sla-text">{sla.text}</span>
+          </FactExplain>
+        </span>
+      ) : noSla ? (
+        <span
+          className={cn('shrink-0 items-center gap-1 font-medium text-muted-foreground', META_HIDE.sla, META_RUN_ROOM.sla)}
+          data-meta-item="sla"
+          data-testid="case-detail-sla"
+          data-sla-state="not_tracked"
+        >
+          <FactExplain explanation={explainNoSla()}>
+            <span data-testid="case-detail-sla-text">{NO_SLA_EVENT_ACTIVITY}</span>
           </FactExplain>
         </span>
       ) : null}

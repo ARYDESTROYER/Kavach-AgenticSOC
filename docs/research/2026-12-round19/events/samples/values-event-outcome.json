@@ -1,0 +1,16 @@
+{
+  "status": 200,
+  "body": {
+    "values": [
+      {
+        "value": "success",
+        "count": 299
+      },
+      {
+        "value": "failure",
+        "count": 9
+      }
+    ],
+    "basis": "exact"
+  }
+}

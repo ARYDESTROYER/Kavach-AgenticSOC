@@ -1,7 +1,7 @@
 /**
  * The Branding editor's login preview draws a wide logo the way the sign-in page does
- * (Round 16 FXF): 40px tall and as wide as it needs, up to 12rem, aligned left, never
- * squeezed into a 40px square.
+ * (Round 16 FXF; 56px since Round 17 restored the identity slab): as tall as the mark
+ * slot and as wide as it needs, up to 12rem, aligned left, never squeezed into a square.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -67,7 +67,7 @@ describe('BrandingEditor login preview logo', () => {
     const logo = container.querySelector('[data-login-preview-content] img') as HTMLImageElement;
     expect(logo).not.toBeNull();
     // Login.tsx draws the organization logo with exactly these classes.
-    expect(logo).toHaveClass('h-10', 'w-auto', 'max-w-48', 'object-contain', 'object-left');
-    expect(logo).not.toHaveClass('w-10');
+    expect(logo).toHaveClass('h-14', 'w-auto', 'max-w-48', 'object-contain', 'object-left');
+    expect(logo).not.toHaveClass('w-14');
   });
 });

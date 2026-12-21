@@ -228,6 +228,36 @@ async def test_sla_breached_and_close_and_disabled(app_state, as_alice) -> None:
     assert "sla" not in _ids(await _build(app_state, now=now))
 
 
+async def test_sla_card_leaves_event_activity_out_as_its_answer_does(app_state, as_alice) -> None:
+    """Round 19 integration (EVR 4.11): open Event activity has no SLA, and a case that left it
+    starts its clocks when it left. The card counts exactly what its answer's shift report
+    counts, though the population read projects the history out."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    now = datetime.now(UTC)
+    entered = (now - timedelta(hours=5)).isoformat()
+
+    def event_case(cid: str, **kw: Any) -> Case:
+        case = _case(cid, created=now - timedelta(hours=5))
+        return case.model_copy(update={"origin_role": "event", "awaiting_reason": NO_SIGNAL_REASON,
+                                       "history": [{"ts": entered, "event": "event_activity",
+                                                    "state": "entered"}], **kw})
+
+    picked_at = (now - timedelta(minutes=30)).isoformat()
+    await _seed(app_state,
+                _case("s1", created=now - timedelta(hours=5)),
+                _case("s2", created=now - timedelta(hours=4)),
+                event_case("ea1"), event_case("ea2"),
+                # Assigned 30 minutes ago: it left Event activity then, well inside its target.
+                event_case("left", assignee="alice", history=[
+                    {"ts": entered, "event": "event_activity", "state": "entered"},
+                    {"ts": picked_at, "event": "assigned", "assignee": "alice"}]))
+    card = _card(await _build(app_state, now=now), "sla")
+    assert card is not None and card.template == "sla_breached"
+    parsed = text.parse_starter_question(card.prompt)
+    assert parsed is not None and parsed[1]["n"] == 2 == await _shift_report_breached(app_state)
+
+
 async def test_one_close_case_is_named(app_state, as_alice) -> None:
     now = datetime.now(UTC)
     await _seed(app_state, _case("s3", created=now - timedelta(minutes=100), number="CASE-77"))
@@ -1112,6 +1142,7 @@ def test_state_stays_bounded() -> None:
 # --------------------------------------------------------------------------- #
 # Failure isolation, object scope, case chips, thread line
 # --------------------------------------------------------------------------- #
+@pytest.mark.real_starter_budgets
 async def test_a_family_that_raises_or_sleeps_is_skipped(app_state, as_alice, established, monkeypatch, caplog) -> None:
     now = datetime.now(UTC)
 
@@ -1299,6 +1330,7 @@ async def test_a_context_failure_still_answers_with_the_static_set(app_state, mo
 # --------------------------------------------------------------------------- #
 # Review A-1 / A-2 regressions
 # --------------------------------------------------------------------------- #
+@pytest.mark.real_starter_budgets
 async def test_a_slow_population_read_does_not_drop_the_population_families(
         app_state, as_alice, monkeypatch) -> None:
     # The shared read is not part of a family's own 0.8 s (§3.13 "after the shared
@@ -1324,6 +1356,7 @@ async def test_a_slow_population_read_does_not_drop_the_population_families(
     assert status.degraded is False
 
 
+@pytest.mark.real_starter_budgets
 async def test_a_population_read_past_the_build_bound_skips_only_its_families(
         app_state, as_alice, established, monkeypatch) -> None:
     now = datetime.now(UTC)

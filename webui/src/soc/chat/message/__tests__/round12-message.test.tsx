@@ -238,41 +238,41 @@ describe('zero-result chips', () => {
     const before = Array.from(article.children);
     const shown = within(followUps).getAllByRole('button').map((b) => b.textContent);
     expect(shown).toEqual(['Show the same for all time', 'Compare with last month']);
+    expect(within(followUps).getByText('Follow-ups')).toHaveAttribute('data-testid', 'follow-ups-label');
     // The suggestions arrive after the answer rendered.
     await act(async () => {
       release(OBSERVATION);
     });
-    const group = await screen.findByRole('group', { name: 'Ways to widen the search' });
     expect(mocks.getStepObservation).toHaveBeenCalledWith(CONV, 'm-assistant-1', 2);
-    expect(group).toHaveTextContent(/^Widen the search:/);
-    // Nothing on screen moved or disappeared: the chips were APPENDED last, in the SAME
-    // row as the follow-ups (Round 13 §4.2).
+    // Round 20 D9: ONE list. The widening rows are APPENDED after the follow-ups in the
+    // same group, each behind "Widen the search:"; nothing on screen moved or disappeared.
+    const widen = await within(followUps).findAllByRole('button', { name: /^Widen the search:/ });
     expect(Array.from(article.children).slice(0, before.length)).toEqual(before);
     const row = screen.getByTestId('answer-suggestions');
     expect(article.lastElementChild).toBe(row);
-    expect(row.firstElementChild).toBe(followUps);
-    expect(row.lastElementChild).toBe(group);
-    expect(within(followUps).getAllByRole('button').map((b) => b.textContent)).toEqual(shown);
-    // The chip a follow-up already offers is the one left out.
-    expect(within(group).queryByRole('button', { name: 'All time' })).toBeNull();
-    fireEvent.click(within(group).getByRole('button', { name: 'Without the verdict filter' }));
+    expect(row).toBe(followUps);
+    const rows = within(followUps).getAllByRole('button');
+    expect(rows.slice(0, shown.length).map((b) => b.textContent)).toEqual(shown);
+    expect(rows.slice(shown.length)).toEqual(widen);
+    // The suggestion a follow-up already offers is the one left out.
+    expect(within(followUps).queryByRole('button', { name: 'Widen the search: All time' })).toBeNull();
+    fireEvent.click(within(followUps).getByRole('button', { name: 'Widen the search: Without the verdict filter' }));
     expect(engine.send).toHaveBeenCalledWith('Show the same without the verdict filter', { origin: 'follow_up' });
   });
 
-  it('reads "Widen the search:" whether or not another lookup returned data, as ghost chips', async () => {
+  it('reads "Widen the search:" whether or not another lookup returned data, as rows of the one list (Round 20 D9)', async () => {
     renderMessage({ item: assistantItem({ response: response({ steps: [step(1, { rows: 12 }), zeroStep()] }) }) });
+    // Without follow-ups the group is named for what it holds; no "Follow-ups" label.
     const group = await screen.findByRole('group', { name: 'Ways to widen the search' });
-    expect(group).toHaveTextContent(/^Widen the search:/);
-    // The label, then ONE wrapping block holding every chip: on a phone the block moves
-    // under the label as a whole instead of leaving one chip beside it.
-    const list = within(group).getByTestId('zero-result-chip-list');
-    expect(Array.from(group.children)).toEqual([group.firstElementChild, list]);
-    expect(group.firstElementChild).toHaveTextContent(/^Widen the search:$/);
-    expect(within(list).getAllByRole('button')).toEqual(within(group).getAllByRole('button'));
-    expect(list).toHaveClass('flex', 'flex-wrap', 'min-w-0', 'max-w-full');
-    for (const chip of within(group).getAllByRole('button')) {
-      expect(chip).not.toHaveClass('border');
-      expect(chip).toHaveClass('rounded-sm', 'hover:bg-hover');
+    expect(within(group).queryByTestId('follow-ups-label')).toBeNull();
+    const rows = within(group).getAllByRole('button');
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) {
+      expect(row).toHaveTextContent(/^Widen the search:/);
+      expect(row).toHaveAttribute('data-answer-row', 'widen');
+      // A 44px row whose hover wash reaches 8px past the column (D9).
+      expect(row).toHaveClass('min-h-11', '-mx-2', 'px-2', 'hover:bg-hover');
+      expect(row).not.toHaveClass('border');
     }
   });
 
@@ -317,7 +317,7 @@ describe('limits, notes and notices (Round 12)', () => {
     // A quiet line, never a callout.
     expect(screen.queryByRole('note', { name: /summarised/ })).toBeNull();
     expect(screen.getByTestId('answer-compacted')).toHaveTextContent('Earlier messages were summarised to keep going');
-    const disclosure = within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ });
+    const disclosure = screen.getByTestId('process-lead');
     fireEvent.click(disclosure);
     const log = document.getElementById(disclosure.getAttribute('aria-controls') ?? '') as HTMLElement;
     expect(log.querySelector('[data-run-note="compacted"]')).toHaveTextContent('Earlier messages were summarised to keep going');
@@ -341,7 +341,7 @@ describe('limits, notes and notices (Round 12)', () => {
     const note = screen.getByRole('note', { name: 'Stopped repeating the same lookup' });
     expect(note).toHaveTextContent('The answer uses the results gathered so far.');
     expect(document.querySelector('[data-run-note="repeat"]')).toHaveTextContent('Stopped repeating the same lookup');
-    expect(screen.getByTestId('meta-row')).not.toHaveTextContent(/Partial/);
+    expect(screen.getByTestId('process-line')).not.toHaveTextContent(/Partial/);
   });
 
   it('reads a limited answer as an answer, and an unsupported one names a page only when it resolved (D9)', () => {
@@ -386,7 +386,7 @@ describe('limits, notes and notices (Round 12)', () => {
     });
     const note = screen.getByRole('note', { name: 'Chat spending limit reached' });
     expect(note).toHaveTextContent('so this answer stops here');
-    expect(screen.getByTestId('meta-row')).not.toHaveTextContent(/Failed/);
+    expect(screen.getByTestId('process-line')).not.toHaveTextContent(/Failed/);
   });
 
   it('hides "Product help" when the answer read SOC data (D9)', () => {
@@ -425,7 +425,7 @@ describe('step inspector', () => {
     const { engine } = renderMessage({
       item: assistantItem({ response: response({ steps: [zeroStep(2, { untrusted_params: { query: 'brute force' } })] }) }),
     });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     const inspect = screen.getByRole('button', { name: 'Inspect step 2: Counted cases' });
     await user.click(inspect);
     const sheet = await screen.findByTestId('step-inspector');
@@ -452,7 +452,7 @@ describe('step inspector', () => {
         response: response({ steps: [step(1, { status: 'timeout', observation_ref: null, summary: 'The source timed out' })] }),
       }),
     });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     const inspect = screen.getByRole('button', { name: 'Inspect step 1: Searched logs' });
     await user.click(inspect);
     const sheet = await screen.findByTestId('step-inspector');
@@ -473,7 +473,7 @@ describe('step inspector', () => {
   it('opens on the step’s title, never on an action that sends a turn', async () => {
     const user = userEvent.setup();
     const { engine } = renderMessage({ item: assistantItem({ response: response({ steps: [zeroStep(2)] }) }) });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
     const sheet = await screen.findByTestId('step-inspector');
     await waitFor(() => expect(within(sheet).getByTestId('step-inspector-title')).toHaveFocus());
@@ -489,7 +489,7 @@ describe('step inspector', () => {
         response: response({ steps: [zeroStep(2, { params: { text: 'brute force', window: 'this_week' }, untrusted_params: { text: 'brute force' } })] }),
       }),
     });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
     const sheet = await screen.findByTestId('step-inspector');
     expect(within(sheet).getAllByText('brute force')).toHaveLength(1);
@@ -504,7 +504,7 @@ describe('step inspector', () => {
     });
     const user = userEvent.setup();
     renderMessage({ item: assistantItem({ response: response({ steps: [zeroStep(2, { rows: 4 })] }) }) });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
     const sheet = await screen.findByTestId('step-inspector');
     const observation = await within(sheet).findByTestId('step-inspector-observation');
@@ -535,7 +535,7 @@ describe('step inspector', () => {
         }),
       }),
     });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
     const sheet = await screen.findByTestId('step-inspector');
     expect(within(sheet).getAllByTestId('step-inspector-untrusted').map((node) => node.textContent)).toEqual([
@@ -560,7 +560,7 @@ describe('step inspector', () => {
     );
     const asked: string[] = [];
     for (const article of screen.getAllByRole('article')) {
-      await user.click(within(within(article).getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+      await user.click(within(article).getByTestId('process-lead'));
       await user.click(within(article).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
       const sheet = await screen.findByTestId('step-inspector');
       await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
@@ -596,7 +596,7 @@ describe('step inspector', () => {
     const asked: string[] = [];
     for (const row of screen.getAllByTestId('meta-row')) {
       const article = row.closest('article') as HTMLElement;
-      await user.click(within(row).getByRole('button', { name: /1 lookup/ }));
+      await user.click(within(article).getByTestId('process-lead'));
       await user.click(within(article).getByRole('button', { name: 'Inspect step 2: Counted cases' }));
       const sheet = await screen.findByTestId('step-inspector');
       await user.click(within(sheet).getByRole('button', { name: 'Explain this step' }));
@@ -617,7 +617,7 @@ describe('step inspector', () => {
     mocks.getStepObservation.mockRejectedValue(new ApiError(404, 'gone', { detail: { code: 'step_observation_expired' } }));
     const user = userEvent.setup();
     renderMessage({ item: assistantItem({ response: response({ steps: [zeroStep(2, { rows: 4 })] }) }) });
-    await user.click(within(screen.getByTestId('meta-row')).getByRole('button', { name: /1 lookup/ }));
+    await user.click(screen.getByTestId('process-lead'));
     await user.click(screen.getByRole('button', { name: 'Inspect step 2: Counted cases' }));
     const sheet = await screen.findByTestId('step-inspector');
     expect(await within(sheet).findByText(/no longer stored/)).toBeInTheDocument();
@@ -1035,7 +1035,7 @@ describe('long answers', () => {
     // Only its words are for screen readers.
     expect(end.querySelector('.sr-only')).toHaveTextContent('End of answer');
     // It is the article's last flow element before the meta column.
-    const meta = screen.getByTestId('meta-row').closest('article > *');
+    const meta = screen.getByTestId('meta-row').parentElement;
     expect(meta?.previousElementSibling).toBe(end);
   });
 
@@ -1098,7 +1098,7 @@ describe('long answers', () => {
   });
 });
 
-describe('narrow meta row menu', () => {
+describe('the answer ⋯ menu (one menu at every width, Round 20 D40)', () => {
   it('keeps a full report’s "Add answer to report" reachable by keyboard, with its reason', async () => {
     const onToggleAnswer = vi.fn();
     const user = userEvent.setup();
@@ -1113,15 +1113,14 @@ describe('narrow meta row menu', () => {
         onToggleBlock: vi.fn(),
       },
     });
-    await user.click(screen.getByTestId('answer-more-actions-narrow'));
+    await user.click(screen.getByTestId('answer-more-actions'));
     const menu = await screen.findByRole('menu');
     const item = within(menu).getByTestId('more-actions-report');
     // Not Radix-disabled (roving focus would skip it and its reason): aria-disabled.
     expect(item).not.toHaveAttribute('data-disabled');
     expect(item).toHaveAttribute('aria-disabled', 'true');
     expect(item).toHaveTextContent('Report is full (60 items)');
-    // Arrow keys reach it: Copy answer → Add answer to report.
-    await user.keyboard('{ArrowDown}');
+    // Arrow keys reach it: it is the menu's first item (Copy stays on the row, D40).
     await user.keyboard('{ArrowDown}');
     expect(item).toHaveFocus();
     // Choosing it is answered with the reason by the binding (it refuses the add).

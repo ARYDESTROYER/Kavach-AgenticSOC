@@ -20,6 +20,7 @@ import { KpiStripContext, KpiTile, KpiTileGrid, type KpiDelta, type KpiStripCont
 import type { MttrByDecider } from '@/lib/types-metrics-explain';
 import { TimingExplain } from '@/soc/components/metrics-explain/TimingExplain';
 import type { StatBlock } from '@/soc/pages/Metrics.posture.api';
+import { EVENT_ACTIVITY_CLOCK_HELP } from '@/soc/pages/posture.format';
 
 import { isAvailable, statNumber, useDashboardData, useDashboardRequest } from '../DashboardDataProvider';
 import type { DashboardRequest } from './requests';
@@ -63,20 +64,19 @@ export const TIMINGS: ReadonlyArray<{ key: TimingCell['key']; field: 'mttd_minut
     key: 'mtta',
     field: 'mtta_minutes',
     label: 'Time to acknowledge',
-    help: 'Median time from case creation, or detection when known, to the first acknowledgement by a person.',
+    help: `Median time from case creation, or detection when known, to the first acknowledgement by a person. ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
   {
     key: 'mttr',
     field: 'mttr_minutes',
     label: 'Time to resolve',
-    help: 'Median time from case creation, or detection when known, to the case first being resolved or closed.',
+    help: `Median time from case creation, or detection when known, to the case first being resolved or closed. ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
   {
     key: 'dwell',
     field: 'dwell_minutes',
     label: 'Dwell time',
-    help:
-      'Median time from case creation, or detection when known, to the first response by a person (investigating, escalated, on hold, resolved or closed). Automatic closes are not counted. This is time to first response, not time to detect.',
+    help: `Median time from case creation, or detection when known, to the first response by a person (investigating, escalated, on hold, resolved or closed). Automatic closes are not counted. This is time to first response, not time to detect. ${EVENT_ACTIVITY_CLOCK_HELP}`,
   },
 ];
 

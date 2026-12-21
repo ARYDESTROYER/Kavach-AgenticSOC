@@ -6,8 +6,8 @@
 cost-metered cases a person can review.**<br>
 The model recommends a verdict. Deterministic code makes the close or escalate decision.
 
-[![CI](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml/badge.svg?branch=Testing)](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml?query=branch%3ATesting)
-[![Version 0.2.0](https://img.shields.io/badge/version-0.2.0-2f81f7)](docs/releases/0.2.0.md)
+[![CI](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ARYDESTROYER/Kavach-AgenticSOC/actions/workflows/ci.yml?query=branch%3Amain)
+[![Version 0.2.1](https://img.shields.io/badge/version-0.2.1-2f81f7)](docs/releases/0.2.1.md)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-2f81f7)](LICENSE)
 [![Docs: Help Center](https://img.shields.io/badge/docs-Help%20Center-0a7ea4)](docs/index.md)
 
@@ -15,10 +15,10 @@ The model recommends a verdict. Deterministic code makes the close or escalate d
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/screenshots/hero-overview-dark.webp">
-  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp" width="960">
+  <img alt="Agentic SOC Cyber Defence Center dashboard with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart." src="docs/assets/screenshots/hero-overview-light.webp" width="960">
 </picture>
 
-<p align="center"><sub>The Cyber Defence Center, the landing dashboard, showing synthetic Demo Mode data. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.</sub></p>
+<p align="center"><sub>The Cyber Defence Center, the landing dashboard, showing synthetic Demo Mode data. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.</sub></p>
 
 ## Contents
 
@@ -72,7 +72,9 @@ What it is not:
 ### Ingest and normalise
 
 - **19 built-in connectors:** 3 pull connectors (Elasticsearch, OpenSearch, Wazuh indexer)
-  and 16 push, queue, object-store and file receivers. See [supported sources](#supported-sources).
+  and 16 push, queue, object-store and file receivers. OpenSearch and the Wazuh indexer can be
+  saved but are not read yet (see [COMPATIBILITY.md](COMPATIBILITY.md)). See
+  [supported sources](#supported-sources).
 - **One canonical schema:** every record becomes an OCSF 1.4 event that keeps its source
   provenance. Per-source field mapping, with a mapping suggestion from a pasted sample.
 - **No skips, no duplicates on pull sources:** a durable cursor per pull source and feed,
@@ -89,6 +91,19 @@ What it is not:
 - **Two-tier AI investigation:** a router does a cheap first triage, an investigator runs a
   ReAct loop over read-only tools, and a formatter returns a verdict, a confidence and
   compact evidence.
+- **Investigations that can read your log sources (opt-in):** by default the investigator
+  reads the case's own source; turned on in Settings, it reads every log source you can
+  browse from the case's window, within a per-investigation read cap, and cites only events
+  it saw. Every read is audited before it is sent and listed on the case's AI investigation
+  tab with its query, and one read limit per source keeps chat ahead.
+- **Alerts and event logs told apart:** every row and count in chat, investigations, hunts
+  and the Logs page says whether a record is an alert, an event log or from a feed with no
+  declared role, and an undeclared record is never called either.
+- **Threat hunting and a daily event review:** chat runs code-built hunts (distinct values,
+  sequences, first seen, rare values, samples and six library hunts). The daily event review
+  (off until you turn it on) reads the previous day's event logs at 06:00, finds leads by
+  code and writes a report with the exact queries; leads can be graded, promoted to a case
+  for a person, investigated or marked benign on the Hunts page.
 - **Threat context:** 38 built-in enrichment providers (quota-safe keyless providers are on
   by default, keyed providers are opt-in), cached in Redis, plus a bundled MITRE ATT&CK map of 697
   techniques with coverage and Navigator layer export.
@@ -120,7 +135,7 @@ What it is not:
 ### Work as a team
 
 - **Case Manager:** an Active, Mine, Review and All queue beside the full case, with a
-  compact header, Brief, Evidence, AI investigation, Response, Activity and Chat tabs, the
+  compact header, Summary, Evidence, AI investigation, Response, Activity and Chat tabs, the
   case facts beside every tab, a close dialog that records the disposition and the actions
   taken, screenshots on the case, and bulk actions that run as background jobs. While the AI
   investigates a case, the header, the queue row and the navigation show it, and the close
@@ -156,6 +171,10 @@ What it is not:
 - **Durable background jobs:** exports, bulk case work, knowledge maintenance, resets and
   storage lifecycle continue server-side with progress, cancellation and verified
   artifacts.
+- **A Health page:** **Settings → Organization → Health** gives a Healthy, Degraded or
+  Unhealthy verdict with its reasons, then the server, state store, sources, AI and models,
+  background work, live updates, caches and audit trail, with short trends, and copies a
+  secret-free summary for support.
 - **Supervised updates:** a reference PostgreSQL Compose deployment that runs signed
   Stable release images can, after a one-time bootstrap, install a newer signed,
   digest-pinned Stable release from the Console. It makes a verified backup, runs
@@ -167,7 +186,7 @@ What it is not:
 
 ## Screenshots
 
-All images are real captures of the Console. The product views show version 0.2.0 with
+All images are real captures of the Console. The product views show version 0.2.1 with
 synthetic Demo Mode data; the setup screens in [Installation](#installation) come from a
 fresh install. The captures use the light theme except where noted; a new Console opens in the
 dark theme by default. Select a thumbnail to open it full size.
@@ -175,16 +194,16 @@ dark theme by default. Select a thumbnail to open it full size.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with a false-positive case the AI closed automatically, open on its Brief tab: the Evidence lane, the Assessment lane, labelled AI, with the model's reading, and the Decision lane, labelled Code, which records that the case policy closed it."></a><br>
-      <sub><b>Case Manager.</b> On the Brief tab, the AI's advisory reading (AI) sits above the code's decision (Code).</sub>
+      <a href="docs/assets/screenshots/case-manager.webp"><img src="docs/assets/screenshots/case-manager.webp" width="280" alt="Case Manager with an escalated case open on its Summary tab beside the queue: the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, the risk score 20 drawn as its factors, and the SLA clocks; below them the AI summary, labelled AI, with its recommended action, the logs it queried and a key finding citing 3 events."></a><br>
+      <sub><b>Case Manager.</b> The Summary tab draws the situation and the code's decision (Code) above the AI's advisory reading (AI).</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat at the end of an answer about new cases, showing a new-cases-by-severity table with top rules, the answer's lookups, time and simulated cost, and three suggested follow-up questions."></a><br>
-      <sub><b>Workspace Chat.</b> A read-only answer with a severity breakdown, its cost and suggested follow-ups.</sub>
+      <a href="docs/assets/screenshots/workspace-chat.webp"><img src="docs/assets/screenshots/workspace-chat.webp" width="280" alt="Workspace Chat with the start screen's New cases suggestion asked and answered on one centred column: the question on the right, a first line reading Counted cases, searched cases with 4 lookups, the answer that 40 cases opened since 00:29 today, 5 of them are still open and 3 more wait in Event activity, the three open cases that need attention first with their case numbers, rules and risk, and a New cases by risk list on a tinted panel."></a><br>
+      <sub><b>Workspace Chat.</b> A read-only answer that opens with what the assistant did, then the cases to look at first.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing five connected demo sources, all ready and enabled, with source counts and alert totals above."></a><br>
-      <sub><b>Sources.</b> The demo's five synthetic sources, which arrive over push transports.</sub>
+      <a href="docs/assets/screenshots/sources.webp"><img src="docs/assets/screenshots/sources.webp" width="280" alt="Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 617 events in 24 hours, 41 cases opened and 0 needing attention."></a><br>
+      <sub><b>Sources.</b> The demo's six synthetic sources, each with its status, its last 24 hours and its last test.</sub>
     </td>
   </tr>
   <tr>
@@ -193,8 +212,8 @@ dark theme by default. Select a thumbnail to open it full size.
       <sub><b>Dashboards.</b> Four built-in boards and your own.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics and a table of twelve published built-in runbooks such as Brute force and password spray."></a><br>
-      <sub><b>Runbooks.</b> The governed library with run statistics.</sub>
+      <a href="docs/assets/screenshots/runbooks.webp"><img src="docs/assets/screenshots/runbooks.webp" width="280" alt="Runbooks library with run statistics, 14 published runbooks of which 12 are built-in, and Needs attention counting one in trial; the Trials panel with that trial at 31 of 100 paired cases; and a library of 15 runbooks with Completed and Median to complete columns, starting with Brute force and password spray."></a><br>
+      <sub><b>Runbooks.</b> The governed library with run statistics and the running trials.</sub>
     </td>
     <td width="33%" valign="top">
       <a href="docs/assets/screenshots/audit-log.webp"><img src="docs/assets/screenshots/audit-log.webp" width="280" alt="Audit log page with time range, scope tabs, search and filters above a table of audited events with time, outcome, event, actor, target and summary."></a><br>
@@ -307,7 +326,7 @@ instructions. They are the project's
 
 | # | Guarantee | What it means | Where |
 | --- | --- | --- | --- |
-| 1 | Read-only source access | Pull connectors only read and search, and the application's own state uses a separate client. You supply the key: scope it to your log patterns with read access only (on Elasticsearch, the `read` and `view_index_metadata` index privileges), and never use `kibana_system`, an admin role or a superuser. The connection test does not reject an over-privileged key. | `backend/app/es/client.py`, `backend/app/connectors/elastic.py` |
+| 1 | Read-only source access | Pull connectors only read and search, and the application's own state uses a separate client. You supply the key: scope it to your log patterns with read access only (on Elasticsearch, the `read` and `view_index_metadata` index privileges), and never use `kibana_system`, an admin role or a superuser. Saving a new or changed connection refuses a key that Test connection's identity and privilege checks show is `elastic`, `kibana_system`, a superuser or a service account token, can write, delete or manage on a feed's pattern, or can administer the cluster; a key whose access it may not check is saved with a warning. Each key is sent only to the address it was saved for. | `backend/app/es/client.py`, `backend/app/es/source_connection.py`, `backend/app/connectors/elastic.py` |
 | 2 | Append-only audit | Every agent and human action is recorded in an append-only audit log. | `backend/app/audit/` |
 | 3 | Deterministic decisions | `decide()` is a pure function of verdict, confidence, risk score and policy. | `backend/app/engine/case_manager.py` |
 | 4 | No skips, no duplicates | Durable polling cursors for pull sources, and cases idempotent by cluster signature. | `backend/app/engine/poller.py`, `signatures.py` |
@@ -332,7 +351,7 @@ every client they need; the lean `core` image omits the optional queue and cloud
 
 | Family | Connectors | Mode |
 | --- | --- | --- |
-| SIEM and log stores | Elasticsearch, OpenSearch, Wazuh indexer | Pull, read-only key |
+| SIEM and log stores | Elasticsearch, OpenSearch, Wazuh indexer (OpenSearch and the Wazuh indexer can be saved but are not read yet, see [COMPATIBILITY.md](COMPATIBILITY.md)) | Pull, read-only key |
 | HTTP and listeners | Generic webhook (JSON, NDJSON, CEF, LEEF, GELF, key/value), Splunk HEC-compatible receiver, Syslog (UDP, TCP or TLS; RFC 3164, 5424, 6587) | Push |
 | Queues and streams | Apache Kafka or Redpanda, AWS SQS, AWS Kinesis, Azure Event Hubs, Google Cloud Pub/Sub, RabbitMQ, NATS JetStream, MQTT, Redis Streams | Queue consumer |
 | Object stores and files | AWS S3, Azure Blob Storage, Google Cloud Storage, local file or directory tail | Object or file reader |
@@ -395,11 +414,12 @@ internet access and takes a few minutes.
 > deployment that turns on authentication without setting `TLSOC_AUTH_ADMIN_PASSWORD`
 > seeds this same account, so always set it (see [Installation](#installation)).
 
-Check the API from a second terminal. This is the real output from a demo run of 0.2.0:
+Check the API from a second terminal. This is output from a 0.2.1 backend, shown at the
+documented address:
 
 ```console
 $ curl -s http://127.0.0.1:8088/api/health/live
-{"status":"ok","service":"tlsoc-agentic-triage","version":"0.2.0"}
+{"status":"ok","service":"tlsoc-agentic-triage","version":"0.2.1"}
 ```
 
 The `service` value is a compatibility identifier, not a product name.
@@ -465,15 +485,15 @@ wizard: **Workspace**, **Data sources**, **AI runtime** and **Review & launch**.
 <table>
   <tr>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account, with the admin username, display name, password and confirm password fields filled and the Create admin and sign in button below."></a><br>
+      <a href="docs/assets/screenshots/install-01-create-admin.webp"><img src="docs/assets/screenshots/install-01-create-admin.webp" width="280" alt="First-run screen titled Create your admin account on a white panel framed by soft grey tiles, with numbered callouts on the admin username soc-admin, the display name SOC Administrator, the masked password rated Strong, the masked confirm password and the Create admin and sign in button below them."></a><br>
       <sub><b>1. Create your admin account.</b> At least 12 characters, not the username or a common password.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-03-setup-workspace.webp"><img src="docs/assets/screenshots/install-03-setup-workspace.webp" width="280" alt="Setup wizard first stage, How do you want to start, with two options: Live environment, selected, and Synthetic demo, plus a Continue button."></a><br>
+      <a href="docs/assets/screenshots/install-03-setup-workspace.webp"><img src="docs/assets/screenshots/install-03-setup-workspace.webp" width="280" alt="Setup wizard first stage, How do you want to start, with numbered callouts on its two options, Live environment, selected, and Synthetic demo, and on the Continue button."></a><br>
       <sub><b>2. Choose a workspace.</b> Live environment, or an isolated synthetic demo.</sub>
     </td>
     <td width="33%" valign="top">
-      <a href="docs/assets/screenshots/install-06-setup-review.webp"><img src="docs/assets/screenshots/install-06-setup-review.webp" width="280" alt="Review and launch stage reading Ready with limited capabilities: the workspace and one data source are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default, above the Launch Agentic SOC button."></a><br>
+      <a href="docs/assets/screenshots/install-06-setup-review.webp"><img src="docs/assets/screenshots/install-06-setup-review.webp" width="280" alt="Review and launch stage reading Ready with limited capabilities, with numbered callouts on the readiness rows (the workspace and one data source, Production SIEM, are ready, the AI runtime row needs attention and reads No usable provider, cases wait for a person, and automation posture is on by default) and on the Launch Agentic SOC button."></a><br>
       <sub><b>3. Review and launch.</b> A readiness summary before you start. Without a usable provider key, new cases wait for a person.</sub>
     </td>
   </tr>
@@ -496,8 +516,9 @@ Use `./scripts/agentic-soc-compose.sh` for every lifecycle command. After a supe
 update it preserves the digest-pinned release override that raw `docker compose` commands
 would bypass. For TLS, backups, SSO, notifications and hardening, read [DEPLOY.md](DEPLOY.md)
 and the [upgrade contract](docs/operations/upgrades.md). A TLS proxy you put in front of the
-Console must accept request bodies of at least 3 MiB (`client_max_body_size 3m` in nginx),
-because a case screenshot is uploaded as one request of up to 3 MiB.
+Console must accept request bodies of at least 5 MiB (`client_max_body_size 5m` in nginx),
+because a runbook draft save or import is one request of up to 5 MiB and a case screenshot
+one of up to 3 MiB.
 
 ## Configuration
 
@@ -507,13 +528,13 @@ else has a working default.
 | Layer | Where it lives | Survives a restart | Examples |
 | --- | --- | --- | --- |
 | Environment secrets | `.env`, which Compose maps from `TLSOC_*` names into the backend | Yes | Database password, JWT secret, model provider keys, enrichment keys, SSO and notification secrets |
-| Runtime secret tier | Backend process memory, set from the setup wizard, **Settings** or a source editor | **No** | A provider key typed during setup, a source's read-only API key, a webhook bearer token or HMAC secret |
+| Runtime secret tier | Backend process memory, set from the setup wizard, **Settings**, the **Add a source** flow or a source's **Configuration** tab | **No** | A provider key typed during setup, a source's read-only API key, a webhook bearer token or HMAC secret |
 | Operator settings | The state store | Yes | Sources and feeds, field mapping, models per role, `AutoClosePolicy`, budgets, automation, enrichment, notifications, users and roles, branding, retention |
 
 > [!WARNING]
 > **In version 0.2, secrets you type in the Console are kept in backend memory only.** A
-> provider key entered in the setup wizard or a source credential saved in a source editor
-> is lost when the backend restarts and must be entered again. Put every secret you need to
+> provider key entered in the setup wizard or a source credential saved in the **Add a source**
+> flow or on a source's **Configuration** tab is lost when the backend restarts and must be entered again. Put every secret you need to
 > keep in `.env`.
 
 References:
@@ -609,9 +630,9 @@ python3 scripts/check_docs.py
 python3 scripts/check_version.py
 ```
 
-Every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): twenty
+Every pull request runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml): twenty-one
 independent quality checks plus the fail-closed `CI passed` aggregate, covering backend
-tests, PostgreSQL and Redis acceptance, rollback, the Console suite, API drift, design
+tests, the hunt evaluation gate, PostgreSQL and Redis acceptance, rollback, the Console suite, API drift, design
 gates, the Help Center build, workflow contracts, the updater and all three release images.
 See [Continuous integration](CONTRIBUTING.md#continuous-integration-merge-gate) for every
 check and how to run it locally.
@@ -623,11 +644,16 @@ check and how to run it locally.
 | **Testing** | `Testing` | Integrated candidates for acceptance testing. May contain changes that have not passed release acceptance. |
 | **Stable** | `main`, plus an immutable annotated `vX.Y.Z` tag | Accepted releases with signed, digest-pinned images and versioned documentation. |
 
-- The current source version is **0.2.0** (documentation line 0.2). The Console header
-  always shows the running version and channel, for example `v0.2.0 · Testing`.
+- The current release is **0.2.1** (documentation line 0.2), the first patch of the 0.2
+  line: Stable from the exact accepted `main` commit that carries the annotated tag `v0.2.1`.
+  `v0.2.0` was tagged and published on 2026-12-02. The Console header always shows the
+  running version and channel, for example `v0.2.1 · Stable` on a build of the accepted
+  `main` commit or its `v0.2.1` tag stamped Stable, and `v0.2.1 · Testing` on any other
+  build.
 - A tag is installable only when its signed GitHub Release, public digest-pinned images and
-  canonical runtime acceptance all exist. Until 0.2.0 passes that gate, `v0.1.1` remains
-  the last Stable tag verified as installable.
+  canonical runtime acceptance all exist. The canonical acceptance of 0.2.0 and of 0.2.1 (the
+  v0.1.1 bootstrap, the Console update from 0.2.0 and the rollback to it) is still open, so
+  `v0.1.1` remains the last Stable tag verified as installable.
 - The repository is `ARYDESTROYER/Kavach-AgenticSOC`, and releases from 0.2.0 on are signed
   under that name. Before you bootstrap supervised updates, set
   `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env`.
@@ -637,7 +663,7 @@ check and how to run it locally.
 Known limits of 0.2: one backend replica; HTTP push has no durable receipt inbox, so senders
 must retry; secrets entered in the Console are held in memory; several queue connectors
 still need transport-level validation. See [Release channels](docs/releases/channels.md),
-the [0.2.0 release notes](docs/releases/0.2.0.md), [Known limitations](docs/releases/known-limitations.md)
+the [0.2.1 release record](docs/releases/0.2.1.md), the [0.2.0 release notes](docs/releases/0.2.0.md), [Known limitations](docs/releases/known-limitations.md)
 and [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap
@@ -668,7 +694,8 @@ at `/usr/share/doc/agentic-soc/LICENSE` and the label
 Some bundled material keeps its own license:
 
 - The Console bundles the Inter and JetBrains Mono fonts (`@fontsource-variable/inter`,
-  `@fontsource/jetbrains-mono`) under the SIL Open Font License 1.1.
+  `@fontsource/jetbrains-mono`) under the SIL Open Font License 1.1. The Help Center ships
+  copies of the same files in `docs/stylesheets/fonts/`, beside their licence texts.
 - `backend/app/agents/chat_role_lookalikes.py` holds data derived from the Unicode
   `confusables.txt` of UTS #39. Unicode data is © Unicode, Inc. and used under the
   [Unicode License](https://www.unicode.org/terms_of_use.html).

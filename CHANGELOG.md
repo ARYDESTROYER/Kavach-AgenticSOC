@@ -14,6 +14,1595 @@ History is reconstructed from `git log`.
 
 No changes yet.
 
+## [0.2.1] - 2026-12-21
+
+The first patch of the 0.2 line, carrying Rounds 17 to 20 as built on `Testing` after the
+`v0.2.0` tag. It brings, from Round 20, investigations that can read every log source (opt-in,
+`investigator_logs.mode` `v2`; `v1`, the original access, stays the default) with an audit row
+written before every agent log read and one read limit per source, alerts, event logs and
+undeclared records told apart everywhere chat and the investigator look, threat hunting in chat
+and a daily event review at 06:00 (off by default) with the Hunts page, a rebuilt chat page and
+a Health page in Settings; from Round 19, event logs beside alerts sent to an investigation on a
+signal, with Event activity in Case Manager and an events share of the AI budget, a Logs
+explorer with one query language, a page and a fuller Test connection for each source with
+every saved key bound to its own address, runbook trial telemetry, Move back to trial and a
+Performance view; from Round 18, chat log querying on Elasticsearch with View event and a
+visual case Summary; and from Round 17, runbook trials, the case Summary, larger runbook fields
+and the restored sign-in page with an Enter your code step. Compatibility changes: a source key
+is sent only to the address it was saved for (`422 source_key_required`, `422
+source_secret_in_settings`, `422 deployment_key_required`); `PUT /api/settings` answers `409
+hunting_moved` for the daily event review's plan, which `PUT /api/hunts/schedule` edits;
+`POST /api/jobs` refuses the `hunt_run` kind (`422 hunt_run_not_submittable`); `POST
+/api/auth/reauth` needs the code of an account with two-factor sign-in; `POST
+/api/connectors/test` is deprecated; event clusters from a feed declared as Events go to an
+investigation on a signal unless `events_routing.mode` is `volume`; and three key-value
+namespaces are added (`runbook_trials`, `source_tests`, `hunts`) beside additive cases and
+config mapping fields on Elasticsearch, with no SQL migration and no new index or table.
+Upgrade from 0.2.0: a deployment bootstrapped on 0.2.0 updates from the Console's **Update
+v0.2.1**, and one still on v0.1.1 bootstraps once from the exact `v0.2.1` tag with
+`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env`; after it, run **Test
+now** on each source. Rollback boundary: the N to N-1 rollback lane pins `v0.2.0` with its
+forward contract and passes both scenarios on PostgreSQL 16, which proves that 0.2.0 boots on
+0.2.1's data, keeps preference keys it does not model and reads back the stored Test connection
+and daily event review documents unchanged, while its full save of a case drops the Event
+activity fields (`member_count` then reads the retained list); from 0.2.0's code, not the
+lane, such a save also loses the findings' evidence references. The image-level rehearsal on a
+Docker host is maintainer action M5. Updater protocol 1, signed-plan schema 1, state schema 1
+and the frozen Compose base are unchanged; the updater's own version moves to 0.2.1, so the
+Console update replaces the installed supervisor.
+
+### Added
+
+- **Investigations can read your log sources** (Round 20, LOGS; off by default). **Settings →
+  Advanced → Investigator log access** chooses how the automatic investigator reads logs:
+  `investigator_logs.mode` `v1`, the default, is the original access (`es_query` on the case's
+  own source over the last 24 hours), and `v2` reads every log source you can browse, the
+  case's own first, with the chat lookups `investigate_entity`, `log_stats`, `search_logs`,
+  `log_fields`, `surrounding_events` and `es_query` narrowed to event ids. Before its first step
+  code makes an **opening read** of the case's entity, host and user (at most half of the read
+  cap); every read starts from the case window (one hour before the case's first event to 15
+  minutes after its last) and widens to 24 hours, 7 days or 30 days only with a written reason,
+  never past `investigator_logs.max_window` (30 days). One investigation makes at most
+  `caps.max_log_reads_per_investigation` source reads (12, 1 to 100) and has its own caps
+  (`max_tool_calls` 8, `max_tokens` 120,000, `timeout_seconds` 300); at most five sample rows
+  of a read reach the model, fenced, with the record kind of each. A finding cites events by
+  reference (a case member, a sample row such as `R2.3`, or a whole read), and code keeps only
+  references to events the investigation saw: the rest are removed and counted, and when
+  removed citations are at least as many as the kept ones the verdict goes to a person with
+  confidence 0 (the investigator's own fail-safe; `decide()` still makes the close or escalate
+  decision). `enrich_counterparts` (off) sends up to 3 addresses an investigation to your
+  enrichment providers. In Demo Mode investigations always read all sources. The setting is
+  repaired on load and refused with 422 when a write is out of range. See
+  [What the investigator reads](docs/analyst/investigation.md#what-the-investigator-reads).
+
+- **Compare before you switch** (Round 20, LOGS). **Compare with your analysts'
+  classifications** runs a separate investigation that reads all sources beside the original
+  access on sampled new cases (100 classified pairs and 14 days by default, at most 20 cases a
+  day), on the runbook trial machinery, inside the daily AI budget on the `runbook_trial`
+  usage surface, and compares both with how your analysts classify the cases: **Reading all
+  sources ahead**, **No clear difference**, **Reading all sources behind** or **Not enough
+  evidence yet**, with a People column that is a comparison, not a cause. It needs runbook
+  trials on, never runs in Demo Mode or under row-level data scope, never writes the live case
+  and ends by itself when investigations start reading all sources. New routes `GET
+  /api/investigator-logs/comparison` (`settings:read` and `cases:read`; costs need `cost:view`)
+  and `POST /api/investigator-logs/comparison/start` and `/stop` (`settings:manage`), in the new
+  feature router `api/routes_investigator_logs.py`; new audit actions
+  `investigator_logs.comparison_started` and `investigator_logs.comparison_stopped` with their
+  `_failed` rows.
+
+- **What the investigator read** (Round 20, LOGS). The case's **AI investigation** tab lists
+  every log read of a run under **What the investigator read**: its id (`R1`, `R2`), what it did,
+  the entity, the source, the kinds asked for, the window, the result and the counts by kind,
+  with **Cited**, **Open in Logs**, **Query** and **View events**, an **Investigation run**
+  picker and one keyboard grid. A finding names the events it cites by source ("Events: 3 on
+  Corporate Elastic, 1 on Firewall") as chips that open the event sheet, and each cited read's
+  query. New `GET /api/cases/{case_id}/investigation-reads?run_id=` (`cases:read`; queries, Logs
+  links and event references need `sources:read`), read from the case's audit rows and never
+  audited itself. Evidence items add `event_refs`, `read_refs` and `queries`. A case
+  investigated before this release lists its event lookups with their recorded counts, as
+  lower bounds.
+
+- **Every agent log read is audited before it is sent, and one limit per source** (Round 20,
+  LOGS). Chat, investigations (the original access included), the daily event review and trial
+  investigations write each read's `ES_QUERY` audit row before the read leaves Agentic SOC and
+  an outcome after it. They share one read limit per source,
+  `caps.max_log_reads_per_minute_per_source` (120 a minute, 10 to 6,000), that keeps chat ahead
+  of investigations, the review and trial investigations, in that order; a read over it is not
+  sent and reports "Not read: the source is busy." The limit is counted in each backend process
+  (`engine/source_read_limiter.py`), and the Health page shows each source's reads granted,
+  waited and refused.
+
+- **Alerts, event logs and undeclared records** (Round 20, LOGS, CHATUI and the integration).
+  Every log row and count that chat, investigations, hunts and the Logs page read carries its
+  record kind from its feed's declared role: `alert`, `event` or `undeclared` (a feed that
+  declares no role), and an undeclared record is never called an alert or an event
+  (`engine/record_kind.py`; records on data streams are matched to their feed by stream name).
+  `search_logs`, `log_stats` and `investigate_entity` take a `record_kind` filter, and
+  `log_stats` groups by it ("Records by kind"). The Logs page offers a **Kind** column under
+  **Columns**, the event sheet a kind line ("Event, ECS event logs feed"), and one glyph per kind across the Console
+  (Alert, Event, Undeclared; `webui/src/lib/record-kind.ts`). Chat tables of log records show
+  the kind with its glyph, **Rows shown** to narrow a table to one kind, a **Records by kind**
+  panel with the exact split, and a list that leads with the kind on a phone. A count over more
+  than one kind reads "records"; "alerts" or "events" only when every record counted is of that
+  kind. An answer or an investigation read filtered to alerts offers **Open in Logs** with the
+  alerts role (the new `logRole` link key, `@role:alerts` in the query language, which never
+  includes undeclared records), unless it read a push source's in-memory events or, on the AI
+  investigation tab, was recorded without a stored query; an event or undeclared filter keeps
+  **Copy query**, and so does a read with a `where` condition. The Logs volume chart splits by
+  **Kind** (Alerts, Events, Undeclared); under that split the chart reads **Records over time**
+  and the status line counts records, and its legend leaves out a kind with no records in range.
+  Log rows of `/api/logs`, a case's events and `GET /api/logs/event` add `rule_name`.
+
+- **The daily event review** (Round 20, HUNT; off by default). Every morning at 06:00 in the
+  review's time zone (the SLA policy's by default), one background run (`hunt_run`, a new job
+  kind submitted only by the schedule and `POST /api/hunts/runs`) reads the previous day's event
+  logs, not the alerts, on the Elasticsearch and push sources you choose, finds leads by code
+  (an indicator sweep, first-seen pairs, rare values, a seeded random sample and two library
+  hunts) and writes a report with the exact query of each method, an Inbox notice and a Standup
+  line. A SOC manager turns it on from the Hunts page after a passing source test and becomes its
+  owner; the plan (`Preferences.hunting`: schedule, sources, read and time limits, lead caps,
+  methods, lead triage, watchlist, spend, suppression days) is repaired on load and edited only
+  through `PUT /api/hunts/schedule` (`PUT /api/settings` answers `409 hunting_moved`). A run
+  reads at most `max_reads_per_run` (60) in `max_minutes_per_run` (30), each read audited before
+  it is sent. Reports, leads, the schedule, metrics months and suppressions live in the new
+  key-value namespace `hunts`. See [Daily event review](docs/analyst/daily-event-review.md).
+
+- **The Hunts page** (Round 20, HUNT). **Triage → Workspace → Hunts** (`hunts:read`): the
+  reports by reviewed date with each method's outcome and query, leads with a score you can
+  explain and their events read when you ask, grades (Useful, Benign, Not enough information;
+  keys 1, 2 and 3 in the Leads table), **Promote** to a case held for a person, **Investigate**,
+  **Mark benign** for a number of days, the schedule with the expected reads and the hunt
+  library, and metrics over 90 days with lead precision and its Wilson interval from 30 graded
+  sample leads. The enable dialog shows the plan, each source's readiness and **Run once now**.
+  New permission `hunts` (`read`, `run`, `manage`), 21 routes under `/api/hunts`
+  (`api/routes_hunts.py`), the realtime topic `hunts`, and the audit actions `hunt.*` (the
+  schedule, runs, reports, leads and suppressions) with the service actor
+  `daily_event_review`.
+
+- **Lead triage by the investigator** (Round 20, HUNT; off by default). The top leads of a run
+  (3 by default) each get a short investigation in lead mode that writes a note on the lead,
+  inside the run's read limit, its own spend limits and the AI budget; it never opens or decides
+  a case (`engine/hunt_triage.py`).
+
+- **The daily event review in the rest of the Console** (Round 20, HUNT). A Daily event review
+  group in **Settings → Automation**; an Inbox category and a Notifications trigger **Daily
+  event review finished** (`NotificationTriggers.on_daily_review`) with a sixth built-in
+  template, `daily_review`: the trigger is off by default, and so is the Inbox category for other
+  readers, while the review's owner (for a scheduled run) and whoever starts a run get its Inbox
+  notice unless they turn the category off; a Daily event review row on the Jobs page that opens
+  its report; a Standup line with **Open the report**; the Health page's daily event review row,
+  which opens Hunts; an audit record about a hunt opens the Hunts page; and chat suggests "Walk
+  me through this morning's daily event review" when a review finished in the last 36 hours with
+  a lead.
+
+- **Threat hunting in chat** (Round 20, HUNT). Four read-only lookups whose queries code builds:
+  `hunt_analyze` (`distinct`, `sequence`, `first_seen`, `rare` and `sample` over your event logs,
+  with conditions in the Logs query language), `run_hunt` and `hunt_library` (six built-in hunts,
+  with the ES|QL of each for copy), and `hunt_reports` (the daily event review's reports and
+  leads, from Agentic SOC's own store; `hunts:read`). A hunt answer opens with its outcome,
+  marked as the assistant's reading and checked against the hunt's own; every hunt says whether
+  it read alerts, events or undeclared records, and "no candidates" is never "no threat". The
+  prompt library gains six hunt promptbooks, and `search_logs` and `log_stats` take a `where`
+  condition for one Elasticsearch source. See [Threat hunting](docs/analyst/threat-hunting.md).
+
+- **Hunt use cases and an evaluation gate** (Round 20, HUNT). 18 hunt use cases
+  (`backend/app/hunts/usecases/`, 9 tested in the gate and 9 drafts) with a generated Help
+  Center page (`scripts/build_hunt_usecases.py --check`), an evaluation corpus with canary
+  storylines, and a new CI lane, **Hunt evaluation gate** (the tool gate, the scripted planner,
+  50 canary seeds, the scenario contract and the investigator's corpus lane), in the fail-closed
+  `CI passed` aggregate. `scripts/probe_hunt_sampling.py` checks the review's sampling reads
+  against a real cluster, read only.
+
+- **A Health page in Settings** (Round 20, HEALTH). **Settings → Organization → Health**, first
+  in Organization (`settings:read`): a Healthy, Degraded or Unhealthy verdict with its reasons and
+  since when, a state for each part, then the server (with the API it serves), state store, log
+  sources, AI and models, background work (with notification delivery), live updates, caches and
+  audit trail, with one hour and 24 hour trends, from a 45-check catalogue
+  (`engine/runtime_health.py`, `engine/health_assess.py`). Every figure explains itself: hover or
+  select the verdict, a part's state word or a figure for its window, its threshold and its
+  rounding. New `GET /api/health/runtime?history=none|hour|day` and `GET
+  /api/health/runtime/support` (`settings:read`; each group, field and check also needs its own
+  grant) in the new feature router `api/routes_health.py`. **Copy diagnostics** gives support a
+  secret-free JSON summary with no keys, addresses or names and is recorded as **Health
+  diagnostics copied** (`health.support_copied`, one row per person every ten minutes). Reading
+  the page writes nothing and calls no network. See
+  [The Health page](docs/operations/health-backup.md#the-health-page).
+
+- **Documentation screenshots from one pipeline** (Round 20, REL; development only, never
+  shipped). `scripts/screenshots/` retakes the README, INSTALL, Help Center and What's new
+  screenshots from a fresh install (a read-only Elasticsearch stand-in over TLS) and from the
+  seeded Demo, with a privacy scan of everything a capture shows, a canvas rule, a callout fit
+  check, focused What's new crops and WebP files under 250,000 bytes;
+  `backend/tests/test_round20_rel_screenshots.py` checks the manifest and every reference. See
+  [Documentation screenshots](docs/development/screenshots.md).
+
+- **The Logs explorer and its query language** (Round 19, EVT). **Triage → Logs** searches
+  every enabled source that can be browsed with one query language close to KQL
+  (`field:value`, quoted phrases, value lists, `AND`, `OR`, `NOT`, comparisons, ranges,
+  patterns, `field:*` and free text, plus the keywords `@source`, `@feed`, `@role`, `@level`,
+  `@rule` and the entity keywords `@ip`, `@user`, `@host`, `@domain`, `@hash` and `@url`). The
+  grammar is one pure module, `connectors/filter_grammar.py` (ROADMAP HUNT-04, built here for
+  Logs and kept for hunting): it parses with positions, checks each field against the
+  source's field capabilities, binds every value (never concatenated) and compiles to the
+  Query DSL on Elasticsearch (the OpenSearch and Wazuh connectors share it, but this backend
+  cannot read them yet), and to a Python match for the push
+  rings and the Demo simulators. One value-to-text rule (`webui/src/lib/query-text.ts`, held
+  to the golden table `query-text.contract.json` by pytest and Vitest) writes every filter a
+  person adds from a row, a field or the sheet. The page has a query bar that underlines a
+  problem as you type (a 300 ms parse) with suggestions and a cheat sheet, field and value
+  autocomplete, a source strip with **Queries sent** (each source's KQL and Query DSL), a
+  status line with Explain, a volume chart split by Level, Role or Source with click, drag
+  and keyboard zoom, a field sidebar with shares, top values and distinct counts, an entity
+  band with **Matched as**, **Live** every 5 seconds (it pauses while a row has focus and
+  counts the events waiting), keyboard shortcuts (`/`, `g`, `j`, `k`, Enter or `o`, `[` and
+  `]`, Shift+L and a `?` list) and a list layout on a phone. It reads at most 90 days and 2,000 rows a query,
+  200 rows at a time (**Load 200 more**), and keeps its query, window, view and open event
+  in the address; Round 14 and Round 18 links are rewritten once into the query language.
+  Seven new routes under `/api/logs/explore` (`sources:read`): `POST parse`, `search`,
+  `histogram`, `fields` and `values`, and `GET catalog` and `context`
+  (`api/routes_logs_explore.py`, engine `engine/log_explore.py`), with a signed cursor, a
+  newer search on the same page superseding the one in flight (`409 logs_superseded`) and
+  at most 12 calls in flight per viewer and 32 per process (`429 logs_busy`). Every search,
+  chart, field and value read writes one coalesced `logs.searched` audit row per viewer,
+  query and set of sources every ten minutes (new audit target type `logs`), and
+  Surrounding events writes `logs.event_viewed` instead; nothing reaches a model. See
+  [Logs and search](docs/analyst/logs-search.md).
+
+- **One event table and one event sheet** (Round 19, EVT). `EventTable`
+  (`webui/src/soc/components/logs/`) draws the events of Logs, of case Evidence and of a
+  source's **Events** tab, and `EventSheet` opens an event from those and from the chat
+  answers. The table has a column registry and a **Columns** menu
+  that follows you to other devices, day rows, fixed-height rows windowed above 400 rows,
+  one tab stop with roving keys, and a level badge (`LogLevelBadge`, drawn with
+  `SeverityWord`). The sheet reads an event as a table of fields or as JSON, filters from any
+  field through the one value-to-text rule, steps through rows with **Previous** and
+  **Next** while the current event stays on screen, dimmed, and shows **Surrounding
+  events** by source, host or user (opened in place where there is no list behind it). Log
+  rows carry `role` and `feed_id` and, on a case's events and `GET /api/logs/event`, the level
+  on the source's own severity scale; Logs rows (and so a source's Events tab) also carry
+  `rule_kind`, so there an events row's `event.module` reads as **Module**, not as a rule,
+  and `rule_id`, the rule identity cases are counted by when it differs from the rule name
+  shown (case Evidence rows carry no `rule_kind` and still show a module as the rule). A
+  case's **Evidence** adds **Search in Logs**
+  beside its primary entity (the last 7 days with every event that holds the value in any role, for a
+  holder of `sources:read`).
+
+- **A Demo events corpus** (Round 19, EVT). The Demo's **Elasticsearch (ECS logs)** source
+  now holds about 5,000 synthetic ECS documents over 14 days (`engine/demo_event_logs.py`,
+  deterministic for a seed and a start time and static once built; 5,059 for the default seed
+  at the tests' fixed start time, since the count follows the start time) with five
+  storylines, every 5-minute slot of the last 24 hours holding at least one event, in two
+  declared feeds: the 42 detections in `logs-demo-ecs-alerts-*` (the 37 of Round 18, ids and
+  content unchanged, and 5 new) and the event logs. `@timestamp` is typed as a date and the
+  client knows its date fields, so Test connection runs its data checks in Demo Mode. It is
+  still never polled; the three seeded **Event activity** cases are built from its declared
+  event records. `scripts/probe_log_explore.py` is a read-only operator check of a real data
+  view that prints no document value.
+
+- **Event clusters go to an investigation on a signal** (Round 19, EVR). A cluster from a
+  feed declared as **Events** now reaches a paid investigation only when one of six signals
+  fires (`engine/events_routing.py`): a rule on the auto-forward allowlist, a detection rule
+  mapped to ATT&CK or a bundled ModSecurity detection, a high or critical event on the
+  source's own scale, a known bad address in the reputation cache (read only, never a new
+  provider call), a warm baseline anomaly for the hour of the week, or a busy critical asset
+  with a sign beyond volume. Volume alone never starts one. A cluster no signal sent stays a
+  candidate case (never dropped, #4) and waits as **Event activity**: open, outside Active,
+  the SLA tiles, aging and the attention queue, and outside the response clock until it gets
+  a verdict, an assignee or a person's decision, when its SLA clock starts (MTTA, dwell and
+  MTTR start there too). A close made while a case was Event activity gives no
+  false-positive label to the analyst-confirmed outcomes the tuner and Agent effectiveness
+  learn from (C13); a true positive classified or graded on it still counts. Alert feeds, and
+  feeds that declare no role, keep the Round 10 behaviour (D41). Each routing decision is
+  recorded on the case (`Case.routing`, with `held` when the events share or the per-poll
+  cap kept a sent cluster waiting), and a case keeps its newest 1,000 member references with
+  a `member_count` of every event attached (`engine/case_members.py`, an attach buffer that
+  counts a re-read event once and saves a quiet case on time). New case fields:
+  `origin_role` (`alert`, `event` or `mixed`), `member_count`, `member_event_millis`,
+  `member_floor_millis` and `routing`. Routing only: `compute_risk()`, `decide()` and the
+  signatures are untouched (#3). New audit actions `routing.forwarded` (written before a
+  run, only for feeds declared as Events) and `routing.events_share_reached` (once per UTC
+  day). See [Automation](docs/automation/index.md#event-routing).
+
+- **Event activity in Case Manager** (Round 19, EVR). A fifth queue scope, **Event
+  activity**, with its count, an intro, an explained footer and a **Most events** sort;
+  rows show a dashed circle and the event count, and a held row reads "Budget wait" or
+  "Slot wait". A case shows "No SLA: event activity", says why it waits, and **Why is this
+  waiting?** shows the decision as recorded (**At the time**) beside a reading with today's
+  settings. On a case built from event records whose rule clusters every occurrence, the
+  Summary's Activity reads "Every occurrence is clustered", not "investigated", since a
+  signal, not the rule's mode, sends it to an investigation. From an Event activity case with one rule a person can **Suppress similar**
+  (a pending suppression proposal from a sample of the case's own events, read from its own
+  source), **Send this rule's event clusters to an investigation** (the auto-forward
+  allowlist; not offered when the case's value is a module, see the integration review
+  fixes below) or **Set asset criticality**; bulk Reinvestigate of Event activity is limited to
+  25 and says where the events share stands. New routes in `api/routes_event_activity.py`:
+  `GET /api/events-routing` (`cases:read`: the mode, the upgrade note, the sources whose
+  feeds declare no role and the open Event activity count), `POST
+  /api/cases/{case_id}/event-activity/suppression` (`cases:write`) and `POST
+  /api/cases/{case_id}/event-activity/allowlist` (`settings:manage`), each audited before it
+  is saved. Both actions need an open Event activity case whose events come from one rule
+  (`409 event_activity_required`, `409 single_rule_required`), the allowlist refuses a
+  module value (`409 rule_is_module`), and the suppression answers
+  `422 suppression_not_derivable` when no safe field and value covers most of the case's
+  events. A `case.changed` frame for an Event activity case carries `activity: true`.
+
+- **The events share of the AI budget** (Round 19, EVR). `budget.events_share` (default
+  0.6, 0 to 1, repaired on load, 422 on a write out of range): investigations of event
+  clusters stop once the day's AI spend, chat excluded, reaches that share of the daily
+  budget (or of the 30-day budget), so alerts keep the rest. A cluster held this way stays
+  in Active as "Waiting for budget room" and drains when the share frees, never as
+  `NEEDS_HUMAN`; deferred candidates drain in two passes, event-born ones second by their
+  signal's rank. The Budget card on Models gains **Stop event investigations at** and a
+  line with its Explain, and `GET /api/budget/status` an `events_share` block with
+  `reached_at`.
+
+- **Event routing in Settings and on Metrics** (Round 19, EVR). **Settings → Advanced →
+  Event routing** chooses **On a signal** (the default) or **On the routing score** (the
+  Round 10 gate), the severity that fires, the ATT&CK signal, the asset criticality bar and
+  cooldown and how often busy Event activity is saved (`events_routing`), names the sources
+  whose feeds declare no role and links to Event activity. **Metrics → Operational** gains
+  an **Event routing** panel (forwards by signal, and new Event activity on its own scale
+  below them); the noise flow gains a split line and an Event activity lane. The forwarding
+  explainer (`GET /api/cases/{id}/forwarding`) walks nine gates and returns the routing keys,
+  `recorded`, `held` and, for a push source, `unknown_reason`; the triage SLA reading adds
+  `start_source`.
+
+- **Case list additions** (Round 19, EVR and the integration). `GET /api/cases` takes
+  `activity=only|exclude`, `compact=true` (every row without its member id lists) and
+  `sort_field=member_count`, all pushed down to the Elasticsearch and SQL stores. The answer
+  echoes `activity_applied` and `events_routing` when `activity` was sent and
+  `compact_applied` with `compact=true`; `member_count` is in `sortable_fields`, and rows
+  that never stored it sort last in both directions on every store and on the queue scan.
+  The full case model stays the default this release; `compact=true` is the path forward,
+  and the Console reads with it.
+
+- **A page for each source** (Round 19, SRC). **Platform → Sources** opens a source at
+  `#/sources?sourceId=&tab=` with seven tabs for a pull source and five for a push source:
+  **Overview** (status and reason, findings, six figures, volume against its usual band,
+  polls, cases, the receiver and the last test), **Feeds** (per feed, its cursor and lag,
+  **Preview next poll** and **Split into feeds**), **Fields**, **Events** (the newest events
+  of the last 24 hours in the one event table, read through the Logs explorer's search, each
+  opening the event sheet, and **Open in Logs**), **Test**,
+  **Configuration** (sections with a sticky **Save**, **Test changes** in a side sheet, a
+  guard on unsaved changes, and a read-only summary in Demo Mode) and **History**
+  (configuration changes, tests, key checks and polls). The Sources list is rewritten: a
+  status word and its reason (Error, Silent, Listening, Active, Ready, Idle or Disabled),
+  **Last test**, a 24-hour sparkline on each row, four figures with Explain above the rows
+  (sources enabled, events in 24 hours, cases opened in the last 24 hours and those needing
+  attention), key banners, "Role not declared" for sources whose feeds declare no role, phone
+  rows and keyboard row menus. New `GET /api/sources/{id}/insights` (`sources:read`; its
+  cases block also needs `cases:read`, `engine/source_insights.py`); health rows add
+  findings, `poll_error_kind`, `status_reason`, `secret_lost`, the key posture, the last
+  test, `config_hash`, the receiver state, `events_24h` and `volume_24h`, and coverage adds
+  `events_24h` and `cases_opened_24h`.
+
+- **A fuller Test connection** (Round 19, SRC). The test runs in five groups, one request
+  each, under one `run_id`, and draws each group as it lands: connection (C1, C2), identity
+  and privileges (C3 to C5), indices and fields (C6, C7, C11 to C13), data and samples (C8 to
+  C10, C14, C15, C18, C22, C23) and preview (C16, C17, C21), 21 checks in all
+  (`engine/source_test.py`). Every row shows its evidence, what to do, any fix, the requests
+  it sent and **Re-run this check**; **Options** (window, sample size, scope filters, feed)
+  re-run only the checks they affect; a lazy sample viewer shows Fields, Raw, Normalised and
+  Excluded; **Copy report** writes Markdown. Push sources get the receiver group (R1 to R6:
+  endpoint, authentication, signed request, listener, consumer, recent deliveries) and a
+  parse preview that never ingests (`POST /api/sources/parse-preview`, at most 20 events).
+  New routes in `api/routes_source_test.py`: `POST /api/sources/test` (`sources:manage`),
+  `GET /api/sources/{id}/test` (`sources:read`, the last stored report) and the parse
+  preview. The last report and key check per source, secret-free and at most 48 KiB, are kept
+  in the new key-value namespace `source_tests` (`stores/source_tests.py`), which the sources
+  reset and the factory reset clear. One `source.tested` audit row per request (pattern
+  checks coalesced per person, source, endpoint and configuration hash).
+  `scripts/probe_source_test.py` runs the five groups against a real cluster without saving
+  or auditing anything.
+
+- **Add a source, step by step** (Round 19, SRC). **Add source** opens a stepped flow in a side
+  sheet: for a pull source Choose a connector (the new grouped connector picker), Connect (with
+  **This deployment's Elasticsearch connection** and how to create a read-only key), Test (a
+  too-powerful key stops the flow; **Save without a passing test** saves the source turned off),
+  Choose data, Map fields and Review and save; for a push source Choose a connector, Configure,
+  Field mapping and Review and save, then **Check delivery** (the address, a `curl` example, the
+  receiver checks, **Send a test event**, **Listen for the next event**, the parse preview and
+  **Use these mappings**). An enabled feed's role is a required choice with the suggested
+  role pre-selected and its reason, and the Events help follows the routing mode. The
+  first-run wizard embeds the same flow.
+
+- **Move back to trial** (Round 19, TRIAL). A publisher can withdraw the live version of an
+  operator runbook and trial it again: its text is copied to the next version number, in
+  review and in trial (published text never changes in place), and meanwhile either the
+  previous published version is live again or no version of the runbook is live. It needs
+  `runbooks:publish` and a reason, no distinct approver and no fresh sign-in; the library is
+  written first, then the trial starts, and a trial that cannot start is reverted in the
+  same request and audited. New route `POST /api/runbooks/{id}/return-to-trial` and four
+  audit actions: `runbook.returned_to_trial`, `runbook.return_to_trial_failed`,
+  `runbook.return_to_trial_reverted` and `runbook.return_to_trial_revert_failed`. A run on
+  the withdrawn version is not offered the identical copy, and History and the governance
+  strip show what was withdrawn, reinstated and copied. Start trial now refuses a version
+  whose text is the live version's (`same_as_live`).
+
+- **Trial telemetry** (Round 19, TRIAL). A trial's view has six sections in a sticky band
+  (a select on a phone): **Overview** with a progress card (three meters, the projection and
+  how many more paired cases a reading needs), **Outcomes** (accuracy with intervals, the
+  outcome and agreement grids whose cells open their cases, distributions of time, cost,
+  confidence, risk, calls, tokens and tool steps, and calibration), **Breakdowns** (severity,
+  source, entity kind, tier, guidance, step use and lookups by step, 25 rows at a time),
+  **Over time** (cases per day, the paired test by day and the days the reading changed),
+  **Sample and spend** (the funnel with its reasons, limits, spend by model and role, blind
+  reviews and people's resolve time) and **Cases** (the Recorded cases panel: filters from
+  the telemetry, a
+  sort, a keyset cursor, a CSV of at most 2,000 rows and a side-by-side case inspector).
+  Every figure has an Explain, and answers stay hidden while a case can still be
+  classified. New `GET /api/runbooks/{id}/trial/telemetry`; the records add filters,
+  `filtered_total` and `hidden_by_blinding`; the preview adds `mode=start|return`,
+  `meanwhile` and estimates; new records carry severity, source and entity kind, and the
+  live investigation's calls and tokens from the ledger. The starter gets an Inbox notice
+  when the reading moves into Trial ahead, Trial behind or No clear difference.
+
+- **All trials, and a Performance view** (Round 19, TRIAL). The Runbooks library has a
+  **Trials** panel (running trials and up to 25 ended in the last 90 days, `GET
+  /api/runbook-trials`, which needs `cases:read` beside the runbooks read grant), a trial
+  line and a row menu on each row, and sortable **Completed** and **Median to complete**
+  columns with Explains; Agent effectiveness gains a **Runbook trials** link row. A
+  published runbook has a **Performance** view (`GET /api/runbooks/{id}/performance`,
+  `engine/runbook_performance.py`): its runs with p50 and p90, by version, how they were
+  attached, phase and step medians, the cases it guided and the with and without cohorts,
+  labelled "comparison, not cause". See [Runbooks](docs/intelligence/runbooks.md#trials).
+
+- **Appearance: table density and time zone** (Round 19, UIF). **Settings → Account →
+  Appearance** adds **Table density** (Default or Compact) and **Time zone** (Local, the
+  default, or UTC), stored per person in `UserPrefs.misc` (an unknown value reads as the
+  default). One time module, `@/lib/time`, prints Console times with the zone named (the
+  other zone in the tooltip), and `TimeText` carries the exact instant for screen readers
+  and, where a page asks for it, in the shared tooltip. Audit times now follow this zone instead of Audit's own UTC choice, which is
+  offered back once. See [Customization](docs/administration/customization.md).
+
+- **One range picker with calendar and custom ranges** (Round 19, UIF and UIX). The shared
+  `TimeRangePicker` has quick ranges, **Calendar ranges** (Today, Yesterday, This week, Last
+  week, This month, in your time zone) and a **Custom range** that names the zone, with
+  auto-refresh led by its icon. Logs, the Audit log (where it replaces its own custom range),
+  Team activity (whole days, ranges over 92 days cut to their last 92), Entity
+  investigation's lookback and the rule sheet use it; a calendar range is resolved in your
+  zone. Range menus read in plain words; a page can opt in to show the range codes.
+
+- **An Approvals count on the navigation rail** (Round 19, UIX). New `GET /api/nav/counts`
+  (`proposals:read`, never audited, 0 when the store cannot be read) feeds the count,
+  polled every 60 seconds while the tab is visible and refreshed after an approval or
+  rejection, a proposal drafted from a case or Auto-tuning, and each Approvals list load.
+
+- **Smaller additions from the sweep** (Round 19, UIX). Knowledge labels resolved cases by
+  their number ("Resolved case CASE-000048"; `case_label` and `case_closed_at` on `GET
+  /api/rag/documents`) with a Resolved cases tile; Roles says what each built-in role is for
+  and marks a changed built-in **Modified** (`modified_builtin_roles` on `GET /api/roles`);
+  persona labels are in sentence case; the stock Demo's Inbox starts with three items per
+  person with sign-in on and two with it off (see the integration review fixes below);
+  Models and Auto-tuning gain filter bars, What's new a filter bar and a **Welcome screen**
+  panel, and the Help Center page a **Browse all guides** link.
+
+- **Measurement scripts** (Round 19). `docs/research/2026-12-round19/ui/measure-smoothness.mjs`
+  (route change time, interaction to next paint, layout shift, long tasks, reduced motion and
+  axe on every page, over the seeded Demo and a 2,000-case scale mode), and the per-package
+  `measure-explorer.mjs`, `measure-sources.mjs` and `measure-phone-fit.mjs`, each with its
+  budgets and results in its folder.
+
+- **Investigate an IP, user, host, domain, hash or URL from chat** (Round 18, LOGQ). Ask
+  "Investigate all logs from 198.51.100.77", "everything about appsrv02" or "show the raw
+  events for this IP", and chat answers from your log sources with every event that holds
+  the value. A new read-only lookup, `investigate_entity` (**Investigated an entity**),
+  profiles the value in one call: how many events hold it and in which sources, first and
+  last seen in the window, how it matched (Source, Destination, Client, Server, Host, User,
+  or only in the related fields; one event can match in two roles, so these counts
+  overlap), what it touched (the top destination and source addresses, destination ports,
+  hosts, users, domains, URL paths, processes and outcomes, without the value itself),
+  events over time by role, the newest matching events and the related cases. The value is
+  searched in every field where that kind of value appears (`connectors/entity_fields.py`),
+  not only the source IP field: for an IP `source.ip`, `destination.ip`, `client.ip`,
+  `server.ip`, `host.ip` and `related.ip`, plus each source's own mapped fields and an
+  optional per-source `config.entity_fields` overlay. On Elasticsearch, OpenSearch and
+  Wazuh the clause is typed per field from `_field_caps` on the read-only key (cached ten
+  minutes per source and data view): a `term` on ip and keyword fields, the `.keyword` twin
+  of a text field, a network (CIDR) only on ip fields, and never a non-IP value on an ip
+  field. A source that cannot search the value at all is "not searched" with the reason,
+  never an exact zero; other sources match the value in their newest events and say "at
+  least". An entity question reads the last 7 days unless a window is named, widens once to
+  30 days when nothing matched, and says so. `search_logs` and `log_stats` take the same
+  `entity`, `entity_kind` and `entity_role` (the single-field `ip`, `user` and `host`
+  filters keep their meaning), and `log_stats` groups by new fixed fields: `dest_ip`,
+  `src_ip_any`, `dest_port`, `domain`, `dns`, `url_path`, `process`, `parent_process`,
+  `hash`, `outcome`, `category`, `country`, `user_agent` and, for an entity, `matched_as`;
+  a field a source does not record reads "not available in this source", never an empty
+  list. The model receives the counts, the top values and at most five sample rows of nine
+  identity fields, all fenced as untrusted data (chat-revamp SPEC amendment A74), and never
+  the table, the messages, the Query DSL or a raw event. The Demo planner routes these
+  questions, and back references such as "this IP", to the lookup. Case Manager chat offers
+  the same lookups. See
+  [Workspace Chat](docs/analyst/chat.md#investigate-an-ip-user-or-host-in-your-logs).
+
+- **`log_fields`: what a log source records** (Round 18, LOGQ). A chat lookup that lists a
+  source's field names, their type family and whether each is searchable and aggregatable,
+  from the cached field capabilities (at most 200 names), and with `exists` the event count
+  of up to 20 fields in the window, so "no hits" can be told apart from "no such field".
+  Other sources answer from their newest 200 events. Field names are fenced as untrusted
+  data.
+
+- **The exact query per source, and one audit row per read** (Round 18, LOGQ). An entity
+  answer carries one **Query** block per source whose own query searched the value: the
+  readable KQL and, new, the **Query DSL** body the source ran, with Copy query and **Open
+  in Logs** (BLOCKS amendment 40: query blocks gain `dsl` and `source_id`, table blocks
+  `event_refs`). Every log source a chat lookup reads writes its own `ES_QUERY` audit row
+  with `source_id`, the query text sent, the window read (`read_window`, `read_from`,
+  `read_to`) and how that read ended. The row is recorded before the read is sent, so a
+  source that times out or fails is audited with its query too, and a widened question
+  writes a row per window; up to 400 rows per lookup, and past that the last row names the
+  further sources in `more_source_ids`. Before, a fan-out wrote one row with neither the
+  source nor the query.
+
+- **View event** (Round 18, LOGQ). A row of matching events opens the whole event in a side
+  sheet, read again from its source: every field as a searchable tree, with **Copy JSON**
+  and **Download**, and a sentence when the source no longer holds it. The sheet reads the
+  new `GET /api/logs/event?source_id=&id=&index=` (`sources:read`), which re-reads one event
+  on the read-only client by index and id together (#1), answers `available`, `reason`
+  (`not_found`, `source_unavailable`, `aged_out`), the Logs row and the document as
+  untrusted text, reads the Demo sources only while Demo Mode is on, writes one coalesced
+  `logs.event_viewed` audit row per viewer and source every ten minutes, and never reaches a
+  model. Event tables gain the Matched as, Dest IP, Port, Outcome and Message columns.
+
+- **Open in Logs keeps the entity** (Round 18, LOGQ). `GET /api/logs` takes `entity`,
+  `entity_kind` and `entity_role`, and **Open in Logs** from an entity answer opens the Logs
+  page on exactly the population chat counted, in the window it counted (7 days, or 30 when
+  widened), with a removable chip such as "IP is 198.51.100.77, any role". The Logs Message
+  column reads on two lines and Source takes 10rem.
+
+- **A per-question limit on log reads** (Round 18, LOGQ).
+  `chat_agent.max_log_reads_per_turn` (**Settings → General → Chat assistant → Log reads**,
+  "Source reads per question"): 40 by default, 1 to 400, repaired and clamped on load. One
+  lookup reading one source for one window counts once, `explain_decision`'s forwarding
+  re-read included, so a question in unlimited mode cannot overload your SIEM. A lookup past
+  the limit is not run, and the answer says "Not read: this question reached its limit of N
+  log source reads". Each ad hoc read also carries a server `timeout`, and an answer cut
+  short reads "at least".
+
+- **A Demo Elasticsearch source** (Round 18, LOGQ). Demo Mode lists six sources, among them
+  **Elasticsearch (ECS logs)** (`engine/demo_elastic.py`): about 200 synthetic ECS events
+  read through the real Elasticsearch connector over the in-memory client, the storylines in
+  their ECS roles (the address 198.51.100.77 is the destination of appsrv02's beacons, the
+  source of blocked inbound connections and of web requests, and only in `related.ip` of a
+  DNS answer) beside a week of routine traffic. It is never polled into cases; chat entity
+  questions, Logs and View event read it, so the Demo shows the Query DSL. The seeded case
+  data is unchanged.
+
+- **A read-only probe for entity fields** (Round 18, LOGQ). `ES_URL=... ES_API_KEY=<read-only
+  key> python3 scripts/probe_entity_fields.py --index 'all-logs-*'` makes one `_field_caps`
+  request and prints, per kind, which fields the data view maps, their type and the clause
+  chat would send (a network sample included). See DEPLOY.md and the Help Center
+  troubleshooting entry "Chat finds nothing for an IP, user or host that is in your logs".
+
+- **The triage read lists related cases** (Round 18, SUM). `GET
+  /api/cases/{case_id}/triage` adds `related`: at most five cases from the case store, those
+  correlation linked to the case first, then cases with the same entity, each with
+  `case_id`, `case_number`, `title`, `verdict`, `status`, `created_at` and `relationship`
+  (the tokens `correlated`, `same_entity`, `same_rule`). No enrichment, log read or model
+  call; `[]` on the not-found shell and on any store failure.
+
+- **Runbook trials: "In trial", then Published** (Round 17, R17-TRIAL). A publisher can
+  run a runbook version that is in review beside the normal investigation on the same new
+  cases, read over weeks whether it does better than the AI as it runs today and than
+  people, and then publish it. Trials are opt-in per version: nothing runs or is spent until
+  a publisher starts one.
+  - **How it runs.** After a case's first investigation is saved and decided, a sampled
+    case of a running trial gets a separate investigation with the trial version's
+    guidance, on an isolated stack: its own case store, audit trail and event bus, a
+    retrieval view that leaves out the trialled runbook, and the live connector anchored to
+    the live run's start. It never writes the live case, its trace, usage or history, and
+    never changes a decision (`decide()` and `engine/risk.py` unchanged). A live run that
+    did not reach its verdict through the investigation (the kill switch, the time cap,
+    including the investigator's own stop on its time budget, a model failure or a budget
+    block) is never sampled. Cases the router closes on its benign shortcut never read a
+    runbook: they are counted as the same by construction, at no cost, and never stored as
+    records, so they cannot fill a trial's record bound. Sampling decisions are serialised,
+    so the per-trial and global daily caps hold when live runs finish together, and a later
+    trial loses a case only to a trial that sampled it.
+  - **Cost and audit.** Every model call goes through the one gateway on its own
+    `runbook_trial` usage surface, counts inside the daily AI budget, stops at 80% of it
+    (the next call's estimate included) and at the trials' own daily cap and global daily
+    cap, and is refused before the call once a cap is reached. The separate investigation,
+    each of its tool steps and each lookup of the read-only Lookup dry run are audited
+    append-only (a query by its hash, never its text or results). A cases reset cancels
+    queued work; a restart leaves an in-flight case out as lost. Real trials pause while
+    Demo Mode is on, and a real separate investigation that was running when Demo Mode
+    turned on is left out as `demo_paused` with its spend still audited.
+  - **Starting, ending and publishing.** `POST /api/runbooks/{id}/trial` (Start trial) and
+    `POST /api/runbooks/{id}/trial/stop` (Stop trial), under `runbooks:publish`. A version
+    the investigator would never be given (over the guidance limit, a fallback, or one that
+    can only match after the verdict) answers `422 runbook_trial_ineligible` with the
+    reason, and the Console says why before the click. While a version is in trial it
+    cannot be edited (`409 runbook_trial_active`); publishing it from a reading that does
+    not support it needs a reason (`422 runbook_trial_reason_required`) and records the
+    evidence; sending it back or retiring the runbook ends the trial, and retiring one in
+    trial needs `runbooks:publish`. An optional policy requires a trial before publishing
+    (`409 runbook_trial_required`).
+  - **The reading.** `GET /api/runbooks/{id}/trial` leads with one reading (Trial ahead, No
+    clear difference, Trial behind, Not enough evidence yet), then the paired comparison of
+    the normal investigation and the trial, where they differ (an exact McNemar test with a
+    stricter threshold until the target; one trial-only missed threat reads Trial behind at
+    once), a People column labelled "Comparison, not cause", the breakdowns by the guidance
+    the normal investigation had (none, an earlier version, another runbook) and by rule,
+    and what is not in the comparison. Costs need `cost:view`.
+    `GET /api/runbooks/{id}/trial/records` pages the sampled cases, 50 at a time; both
+    answers, their costs and whether a review was asked stay hidden while the case is open
+    or a review of it is pending (or the review ledger or the case itself cannot be read,
+    when the view answers `503` rather than a reading built without it, and nothing is
+    stored on the trial). Under row-level data scope both answer
+    `409 runbook_scope_unsupported` and the Start trial preview says `scoped` instead of
+    counting cases. The trial's Inbox notices name no figure to a starter the trial view
+    would refuse now (row-level scope, a lost permission, or an unknown or disabled
+    account): the missed-threat notice is not sent, and the complete notice does not
+    invite a read; when that cannot be checked, the notice waits for the next read of the
+    trial. When the trial would not close a case Agentic SOC closed
+    automatically, a blind review is requested in the auto-close review queue.
+  - **The Console.** The runbook editor gains **Start trial**, **Stop trial** (with **Stop
+    trial and edit**) and **Publish vN** from a trial, each in its own dialog, and a lazily
+    loaded **Trial** view. Every figure in the reading, the comparison, the disagreements,
+    the People column, the breakdowns and the cases set apart explains itself: a share
+    names its measure, its column and both numbers, and shows only its counts below 30
+    cases. The library has
+    an **In trial** state and filter, a "vN in trial" line under a published runbook and the
+    running trials in **Needs attention**; the governance strip an **In trial** stage with
+    the stored paired count and reading; History a Trials section and the In trial badge on
+    the version in trial; **Settings → Integrations → Runbooks** a **Trials** group that
+    says which settings a trial copies when it starts and which apply at once.
+  - **Records.** One new KV namespace, `runbook_trials`, cleared by the cases reset (no new
+    index, table, migration or dependency); the data export lists the trials and their
+    records. The two McNemar functions moved to `engine/stats.py` (a replay result is
+    byte-identical) and the exact test no longer overflows past 1,023 disagreements; the
+    Explain contract gains a `mcnemar` section. The audit catalog names the trial actions
+    and the `runbook_trial` actor, an agent that Team activity never counts. A seeded Demo
+    starts with one runbook in trial (a Demo-only copy of Scanning and reconnaissance),
+    held beside the real library, which is never written.
+
+- **An "Enter your code" step for two-factor sign-in** (Round 17, R17-SIGN). The
+  authenticator code is one field drawn as two joined groups of boxes (three and three for
+  the default six digits) with a small square between them (`OtpCodeInput`): `autocomplete="one-time-code"` and a numeric
+  keyboard, a pasted code with a space or a dash fills every box, the code is checked
+  once as soon as the last digit is in (six, or the `mfa.digits` setting's 7 or 8, which the
+  sign-in challenge carries as `mfa_digits`), and a wrong code is announced under the boxes,
+  which empty for the next try, with the focus box back on the first one. The box for
+  the next digit shows the focus as soon as the step opens; the caret blinks five times,
+  then holds; under forced colours the boxes give way to a plain bordered field.
+  **Verify and continue** sends only a whole code or a recovery code in the form
+  `XXXX-XXXX`, so a code that cannot be right spends no attempt. The step's chunk loads
+  with the sign-in request, and a code step that ends in a forced password change shows
+  **Set a new password**. Under it: **Use a recovery code instead** (and back), a thin
+  rule, "Signing in as" the account, and **Change account**, which discards the pending
+  sign-in. No "resend", since an authenticator code cannot be sent again. The MFA setup
+  card (in Settings and in the required setup at sign-in) confirms with the same boxes,
+  as many as the enrollment asks for; at sign-in a complete code waits for "I have saved
+  my recovery codes". Typing again clears a refused code's sentence there, and the field
+  that turns two-factor off takes a recovery code with a text keyboard ("123456 or
+  XXXX-XXXX").
+
+### Changed
+
+- **Version 0.2.1, documentation line 0.2** (Rounds 17 to 20). A Testing candidate for the
+  first 0.2 patch, with its release page ([Agentic SOC 0.2.1](docs/releases/0.2.1.md)) and its
+  What's new notes: four updates, one a round. The Round 20 update (`0.2.1.2026-12-r20`,
+  undated until the release is cut) features the rebuilt chat page, the investigator's reads,
+  the daily event review and the Health page, beside alerts and event logs told apart, hunting
+  from chat and investigator log access; the Round 19 update (dated 14 December 2026) has Event
+  activity, the Logs explorer, runbook trial telemetry, Test connection, source keys bound to
+  their address and a steadier Console; the Round 18 update (9 December) has investigations of
+  a value from chat, the visual case Summary and interface fixes; the Round 17 update (3
+  December) has runbook trials, the sign-in code step and longer runbooks. The earlier updates
+  are dated by the day their round merged into `Testing`, in UTC; the Round 20 update takes the
+  release date. The featured highlights carry light and dark screenshots of the 0.2.1 Console
+  from the seeded Demo, and every README, INSTALL and Help Center screenshot of the Console and
+  every 0.2.1 What's new figure (61 images, 18 of them new: the Round 20 notes figures, the chat
+  start screen, the investigator's evidence, four of the Hunts page, the review's Turn on dialog
+  and Health on a fresh install) is retaken from the same Console in one run of
+  `scripts/screenshots/`; the 0.2.0 notes figures stay as published.
+  Rounds 18, 19 and 20 fold into the same untagged
+  candidate: no version change. The upgrade from 0.2.0 is additive: three new key-value
+  namespaces, `runbook_trials` (Round 17), `source_tests` (Round 19) and `hunts` (Round 20),
+  additive Elasticsearch mapping properties on the cases index (`member_count`,
+  `evidence.event_refs`, `evidence.read_refs` and `evidence.queries`) and the config index (the
+  eight `hunt_*_json` fields), and no SQL migration, index, table, updater protocol, signed
+  plan schema or frozen Compose base change. Its settings are repaired on load
+  (`events_routing` is adopted, and marked changed on upgrade where a feed is declared as
+  Events; `budget.events_share`, `investigator_logs` and `hunting` are repaired), the daily
+  event review and reading all log sources stay off, and two behaviours change, source keys
+  bound to their address and event routing on a signal (see the upgrade notes below).
+
+- **The chat page, rebuilt** (Round 20, CHATUI). Workspace Chat is one centred column that
+  every part of an answer lines up with; a new chat puts the message box in the middle of the
+  page where there is room (docked on phones and short screens) with the suggestions under it;
+  every answer opens with one process line that says what the assistant did ("Counted cases,
+  searched logs and more", the lookups and the time) and keeps the live state while it runs,
+  and a short first paragraph is set larger as the answer's lead. Charts and tables sit on
+  panels like the dashboards', legends carry each series' total, follow-ups and the widening
+  rows are one short list, the message box is lighter, and the action row keeps Sources, the
+  cost, Copy and the rating in sight on a phone. On a phone the conversation's title shows
+  what a question searches. The lookup inspector is one panel for the whole conversation,
+  beside it on wide screens. Chat says when the browser reports you are offline; a question
+  sent then may fail and offers Retry. The conversation width setting now controls how wide
+  charts and tables may grow (Comfortable 48rem, Wide 72rem); Full width stays the default.
+  Case Manager chat draws the same answer at its own 42rem column. The report panel has a
+  48 px header row with the template and count under it. See
+  [Workspace Chat](docs/analyst/chat.md).
+
+- **Chart dates read day first** (Round 20, the integration review). Chart labels in chat, the
+  dashboards and the Cyber Defence Center's Human vs AI card write days day first ("9 Dec")
+  and ranges with "to", as the rest of the Console does.
+
+- **The top bar's platform health popover** (Round 20, HEALTH) says it covers the state store
+  and knowledge corpus only, and links to the Health page for a reader of Settings. Health names
+  model providers by their display names (OpenAI), on the page and in the support summary, and
+  its Demo notice says the AI budget and spend figures are the real server's (the Demo's
+  simulated spend is on Cost).
+
+- **The Demo computes its review reports in the background** (Round 20, HUNT and the
+  integration review). Turning Demo Mode on computes the seven daily event review reports in the
+  background (a few seconds, starting two seconds after the switch), so a fresh Demo's Standup
+  shows the review line and chat suggests asking about it without anyone opening Hunts first.
+
+- **The setup wizard shows one filled primary action** (Round 20, REL). On Data sources it is
+  **Add your first source** before a source exists, the Add a source flow's own button while it
+  is open, and **Continue** once a source is saved; the footer's forward button and the list's
+  **Add source** are outlined beside them. The Data sources copy reads "normalises".
+
+- **The install guide and First-run setup walk the Add a source flow** (Round 20, REL). Six
+  new figures retaken from a fresh 0.2.1 install (Choose a connector, Connect, Test, Choose
+  data, Review and save, and the saved source) replace the four retired source editor figures;
+  the README and INSTALL say OpenSearch and the Wazuh indexer can be saved but are not read in
+  0.2.1, the pasted CA certificate and index pattern default are no longer listed as known
+  issues (both were fixed with the new source flow), and the health answers quoted are
+  0.2.1's.
+
+- **The N to N-1 rollback lane boots v0.2.0** (Round 20, REL). `scripts/rollback_previous_release.json`
+  pins `v0.2.0` (`57eab676`) with `"forward_contract": true`, and the lane plants the Round 19
+  data (an Event activity case counting more members than it keeps, changed `events_routing`
+  choices and a stored Test connection report) and the Round 20 daily event review plan, a
+  report and its `hunt_run` job row.
+
+- **"Records ingested"** (Round 19, EVR). The first stage of the noise flow, the KPI strip
+  and the chat noise answers count every record ingested, alerts and event logs alike, as
+  "Records ingested"; the Alert reduction basis comes from the server (`alert_feeds` once the
+  hours hold event-feed records), and `GET /api/metrics/noise-reduction` adds `role_split`,
+  `alert_reduction`, `event_lane` and `routing_by_day` from sparse per-source counters.
+
+- **Event activity is left out of open-case figures** (Round 19, EVR, the integration and
+  its review). The Case Manager's Active scope, the Cases page's Active tile and filter, the
+  Overview **Open cases** figure, its windowed snapshot and its drill-down, **Metrics →
+  Operational** ("12 active and 3 in Event activity"), the SOC operations board's **Open
+  now** and **Unassigned**, every dashboard case breakdown chart over the open cases (the
+  board's **Open cases by status** among them), a source page's **Open cases**, the Active
+  Risk Index (the dashboard and chat's posture answers; its explanation says how many it
+  left out), the SLA and aging figures, the attention queue, chat's home-card SLA counts,
+  chat's open filter (`case_stats` and `search_cases`: the open case list's rows and every
+  figure, so one answer's open count and its open list agree; the chat prompt names it the
+  Case Manager Active scope) and `open_now` leave open Event activity out; a case that
+  leaves Event activity counts again. A source page's Cases panel reports open Event
+  activity on its own line. Chat's open-and-closed split, the **Top detection rules**
+  table's **Open now**, the rule sheet's **Still open** and chat's open filter asked for
+  `event_activity_open` still count it (see the known limitations).
+
+- **The Sources editor dialog is retired** (Round 19, SRC). Adding a source is the stepped
+  Add flow and editing one is its page's **Configuration** tab; the first-run wizard's source
+  step embeds the same flow. The connector picker is rewritten: grouped, searchable, one tab
+  stop with arrow keys, one-line descriptions, and "Not read by this backend yet" on
+  OpenSearch and Wazuh. A source's row menu offers **Open**, **Test now**, **Open in Logs**,
+  **Make primary**, **Edit configuration** and **Remove**.
+
+- **The trial control is always there** (Round 19, TRIAL). To a publisher, a runbook always
+  shows **Start trial** or **Trial a change** while no trial runs; when it cannot be used, a
+  line under the governance strip says why (a built-in, with **Duplicate to customise**;
+  retired; unsaved edits; an ineligible version). A person who can manage but not publish
+  sees no control and the line "A publisher can start a trial of this version.", and in Demo
+  Mode the dialogs open with their submit held back. **Trial a change** offers **Trial
+  an edit**, **Move back to trial** and **Trial an earlier version**, each listed with its
+  reason when it is not available; the More menu gains **Move back to trial**, and Retire
+  waits while no version is live. The Round 17 `per_rule` and `incumbents` rows of `GET
+  /api/runbooks/{id}/trial` count only cases that can be shown and carry `blinded`, the
+  incumbents' waiting count reads 0 for one release, and the Console column is **Hidden**.
+  The Settings **Trials** group is split into **Each trial** and **All trials**, with
+  **Daily trial spend cap (UTC day)**; the sampled cases are **Recorded cases**, and the
+  funnel, the Overview and the Breakdowns all say **Differed**.
+
+- **A calmer top bar and route change** (Round 19, UIX and the integration). The release
+  chip is neutral, and the **Source available** notice and **Updates unavailable**, with its
+  reason, sit in the release badge's popover (a lazy chunk), marked by a dot on the badge;
+  the breadcrumb ends on the page; a route change only enters (no exit wait), and under
+  reduced motion starts still from its first frame. The header no longer shifts when the
+  Demo status arrives: each browser remembers the last answer for layout only.
+
+- **One grammar for status, severity and the Demo notice** (Round 19, UIF, UIX and the
+  integration). `CaseStatus` (a glyph and sentence-case words) draws a case's status on
+  Cases, Standup, the Overview drill-down, Entity investigation, chat tables and the AI
+  assessment's evidence; `SeverityWord` draws severity in rows on Cases, Logs, case Evidence and
+  chat; one `DemoNotice` line ("Demo mode: ...") replaces the page notices. Shared pieces
+  gain a small badge size, a neutral disabled primary button, a solid bar fill, one KPI
+  numeral size per strip and two side sheet kinds: an **inspector** beside the page from
+  1280px and a modal **task** sheet. The Audit inspector, the Team person sheet and the
+  trial case inspector use the inspector kind, and record tables (Audit, the Case Manager
+  queue, Logs) follow the table density.
+
+- **Loading holds its place** (Round 19, UIX). The Cases strip always shows its tiles, with
+  a quiet numeral while loading and a dash on a failed load, and its header reads "Loading
+  cases" until the first page; the Overview and Metrics show no page-wide loading ring (a
+  loader appears only after 200 ms); Agent effectiveness, Roles and the auto-close review
+  hold their height while they load; the Cases "newest N of M" note sits in the queue's
+  title row; a 500-row Audit page is added in steps. The Overview on a phone shows four
+  figures with **Show all figures (6)**.
+
+- **Pages tidied in the sweep** (Round 19, UIX and the integration). The Inbox's **By
+  category** is one Notifications panel with a section per category and keeps focus after
+  Mark read or Dismiss; Inbox and Approvals have a labelled **Group** select; Standup's
+  **Show all** buttons have a chevron; Entity investigation's empty press names the type
+  ("Enter an IP address to investigate."); a rule name standing alone in a row is a 24px
+  link; Models opens the tab a link names (Settings' Event routing opens **Cost & budget**);
+  Team activity keeps its range in the address (`#/team?range=`), and a range change adds
+  no Back step; the Budget card's **Live spend** heading is in sentence case; **Search in
+  Logs** matches the chips beside it on a case's entity row.
+
+- **British spelling in interface copy** (Round 19). Console copy uses British spelling
+  ("normalised", "authorised", "customise"); proper names such as "Cyber Defence Center"
+  are unchanged. The audit label "Demo Mode action" reads "Demo mode action" in both
+  catalogs, and a spelling guard checks the sweep's files.
+
+- **The console grammar guard reads every shared component** (Round 19, UIF). It checks
+  tracked capitals and arbitrary text sizes across `webui/src/soc/` and `webui/src/ui/` and
+  counts direct date formatting in `soc/`; today's exceptions sit in one allow file per
+  package, which may only shrink.
+
+- **The seeded Demo's Event activity** (Round 19, the integration). Three Event activity
+  cases are built from the Demo corpus's declared event records at seeding (the busy web
+  server, the file server and the workstation with the most process starts), created and
+  numbered after the other seeded cases, each with the trigger reason correlation records,
+  so their severity reads as source-asserted, and the seed writes the role split and routing
+  counters that match them, so the noise flow shows its Event activity lane and Metrics
+  Event routing counts the three clusters held with no signal. Demo Mode lists no source as
+  undeclared.
+
+- **The case Summary is a visual incident overview** (Round 18, SUM). It replaces the Round 17
+  layout (the AI summary, Next step, Decision, Detection, Context and Timeline modules, which
+  read as text): each module but the AI summary now draws one small graphic from what the
+  case recorded, in the manner of Microsoft Sentinel, Cortex XSIAM and CrowdStrike Falcon.
+  In order:
+  - **Situation**, a band of three instruments before everything else: the AI verdict and
+    its confidence on a meter against the auto-close bar of today's policy, with a one-line
+    caption ("Meets bar 85% and ceiling 30 · today's policy", "Auto-close off for true
+    positives", "Never auto-closes"; the whole sentence on hover), the decision row ("Sent
+    to an analyst by the case policy", "Closed automatically by the case policy", or a
+    person's close, with "agrees with AI" when the classification agrees) and **View
+    record**; the risk score as a stacked bar of the factors recorded at scoring, ending
+    exactly at the score, with the auto-close ceiling as a tick (a case scored before the
+    weights were recorded says so and lists its stored factor values); and the response and
+    resolution SLA clocks, the time used against each target, an overrun hatched.
+  - **AI summary**: the model's reading in at most three sentences, the recommended action
+    while the case is open, the logs the investigation queried, and up to four **Key
+    findings** (Found, Finding or Clear) whose event chips open those events on Evidence.
+  - **Response**: the runbook run as a phase strip, one cell per step, with the next step
+    and **Open step**.
+  - **Attack chain**: the MITRE ATT&CK techniques on the fifteen tactics in kill-chain
+    order, counting techniques, never tactics (a technique ATT&CK lists under four tactics is
+    drawn once, at its first, with "+3 tactics"): compact chips over a position strip up to
+    three techniques, the full row from four.
+  - **Activity**: two lanes with their own scales, so a ten-minute burst beside a four-day
+    hold reads right: the detection window (the events as ticks by severity, or a histogram
+    past 40, with "first 50 shown" when the case holds more) and the case clock (opened,
+    decided, acknowledged, closed, at their real times in UTC, with the time to detect, to
+    first response and to resolve in words).
+  - **Scope**: who touched what, a small flow from the events' sources to their targets and
+    the other values they name, each with **Copy** and **Ask AI**, bars only when the counts
+    differ.
+  - **Related cases**: up to five cases linked by correlation or with the same entity (the
+    new triage `related`), one verdict dot per case up to three and a verdict bar from four,
+    and the campaign; **All related** opens them on Evidence, whose Related cases now lists
+    every case the Summary counts.
+
+  The modules sit in one column on a narrow pane, two from about 36rem and three from about
+  64rem, packed so no column is left with a gap. After first paint a viewer who holds
+  `sources:read` reads the case's first 50 events (`GET /api/cases/{case_id}/events?limit=50`,
+  its coalesced audit row as before) for the Activity and the Scope; without it the Scope
+  shows the primary entity and the rule's values and says why. The Summary never reads threat
+  context (which can call enrichment providers) and never calls a model. The detection
+  window ends at the last event read, or at the first event plus the span recorded at
+  scoring, labelled "at scoring" (the case records no last-seen time, so the Round 17 span
+  always read "first seen"). Every graphic is hand-built (no new dependency, the Summary stays
+  a lazy chunk), is an image with a name that states the whole reading and a hidden list,
+  never relies on colour alone, keeps its marks under forced colours, and has its fills and
+  outlines in the contrast gate. The Summary tab keeps its id (`overview`, `tab=summary` in a
+  link), the Decision record and build story sheets, and the triage `mitre` and
+  `mitre_total` fields of Round 17. The UI standard's one-home rule now lets the Summary
+  draw the instruments behind the header's value chips. Its measurement script is
+  `docs/research/2026-12-round18/case-summary/measure-case-summary.mjs`.
+
+- **The case facts inspector no longer lists the risk factors** (Round 18, SUM). Its Signal
+  section keeps the risk meter and the event count; the factors are drawn on the Summary.
+
+- **The case header on a phone and a long owner name** (Round 18, SUM). Below a 40rem pane
+  the primary action keeps a short visible word ("Close", "Resolve", "Reopen") and the case
+  link actions move into **Take action**, so the header has one overflow menu; the title may
+  take two lines and the outcome shows a short word ("TP", "Auto-closed") while assistive
+  technology reads the whole badge. An owner name that would be cut gives way whole, and the
+  monogram stays, with the name in its tooltip and accessible name.
+
+- **Seeded Demo findings cite their events** (Round 18). Each finding of a seeded Demo case
+  cites its first three member events, so the Summary's Key findings show their event chips.
+  No other seeded value changed.
+
+- **The highlighted row in menus, selects and the command palette is visible** (Round 18,
+  UIX). The highlight was only a background wash (1.27:1 in light, 1.09:1 in dark), which
+  likely fails WCAG 1.4.11 focus indicator contrast; the row now also carries a 2px leading
+  rule in the focus colour (`.menu-highlight`), at least 3:1 in both themes, the same for the
+  keyboard and the pointer and kept under forced colours. The contrast gate checks the pair.
+
+- **Disposition colours tell the six classifications apart** (Round 18, UIX). The Metrics
+  disposition donut drew four of its six slices in two near-identical greys. True positive,
+  Suspicious and False positive keep their semantic colours (False positive matches the
+  Verdict mix donut beside it), and Benign, Duplicate and Undetermined take colours from the
+  colour-blind-safe chart ramp; the colour-vision gate checks the set.
+
+- **Trend charts have a scale** (Round 18, UIX). The Cost page's spend chart draws a Y axis,
+  names its series ("Spend", not "Value") and joins its buckets with straight lines, with a
+  point on each bucket up to 14 buckets, instead of a smooth curve between days.
+
+- **The Settings section "Detection" is now "Correlation, risk, auto-close"** (Round 18,
+  UIX). It sat beside "Detection & rules" and hid the auto-close policy behind a name that
+  did not say so. The id stays `detection`, so every `#/settings?s=detection` link keeps
+  working, and the Case Manager Review lane and the Agent effectiveness module name the new
+  path.
+
+- **Sign-in demo hint** (Round 18, UIX): the button says **Use these** (its accessible name
+  "Use these demo credentials").
+
+- **Selection targets of at least 24px** (Round 18, UIX). In Cases and Sources tables the
+  whole leading cell selects its row (the header cell selects every row), and the Case
+  Manager's checkboxes have 26px targets; the boxes keep their 16px look (WCAG 2.5.8).
+
+- **One grammar for panel links** (Round 18, UIX). A link in a panel's title row is a
+  `PanelLink` (`@/design-system/panel-link`): primary words, an arrow icon that is not part
+  of its name, underlined on hover, a 24px target. The Overview's panel links and the
+  Summary's module links use it.
+
+- **The auto-close review keeps a reason, and its request row is blind** (Round 17).
+  Each ledger entry records why the case is in the queue (`random`, or `runbook_trial`
+  for a later blind request when a trial disagrees with an automatic close); the reason
+  stays in the ledger. A trial's requests are counted apart, so they never use up the
+  random sample's daily and per-rule caps, and every sample figure (agreement, missed
+  threats, by rule, by day, times) counts only random entries; the metrics response gains
+  an additive `trial_requested` (`count` and `reviewed`), and the Agent effectiveness module
+  says "N reviews requested by runbook trials are not counted here". The reviewer's summary
+  does not carry it. The `case.review_requested` row now names the review, the day, the
+  rule and the configured caps for every pick, and no longer the case's sample score or the
+  day's counts, and the band on a picked case reads "Picked for auto-close review" (no
+  longer "at random"), true for both, so a reviewer cannot tell why a case was picked. An
+  earlier build that re-saves the ledger drops the reason.
+
+- **The sign-in page is back to its Round 15 design** (Round 17, R17-SIGN), at the
+  operator's ask: one white slab on a warm neutral canvas (near-black on charcoal in the
+  dark theme), four soft tiles drifting around it with an occasional warm trail, the
+  48px fields and the shine primary button. The tiles load as their own chunk with the
+  page's startup checks and drift for 30 seconds, then fade and leave the still guide grid
+  (WCAG 2.2.2). Under reduced motion the tiles are removed and the guide grid stays still;
+  phones show no backdrop, only the full-screen slab. The canvas clips the tiles, so they
+  never add a scroll range, and the backdrop frame is exactly as tall as the slab. A theme
+  change snaps the tiles, the fields and the appearance buttons together. The boot spinner
+  sits on the same canvas, so a boot that ends on the sign-in page never changes colour.
+  "Welcome back" no longer greets a remembered device after **Change account**, and the
+  required setup's heading keeps "two-factor" on one line. The Round 16 appearance
+  group stays in the corner, and every Round 16 behaviour stays: Remember me without a
+  duration, the fixed failure and single sign-on sentences, errors under their field,
+  the forced password change, the second-factor lock messages and the 44px phone targets.
+  The slab's top is anchored where a centred slab would sit, so an error or a step change
+  grows it downward. The field edges were strengthened to clear 3:1 (WCAG 1.4.11), and the
+  `login accents` design gate returns as step 6 of `npm run gates` for the shine button
+  and the field edge; the contrast gate measures the sign-in text, edges and ring on the
+  identity canvas. The Branding editor's login preview shows the slab again. The
+  first-run screenshots in the install guide, the README and First run show the restored
+  page, and First run shows the code step.
+
+- **The case Summary tab replaces the Brief** (Round 17; Round 18 redrew its modules, see
+  "The case Summary is a visual incident overview" above). The first case tab is the
+  **Summary** again, drawn as calm modules in the manner of an incident overview: the **AI
+  summary** leads (the model's reading in at most three sentences and the recommended action
+  while the case is open), then the runbook's **Next step**, the **Decision** (the decision
+  line and the auto-close reading in one explainer, the authority sentence, and **View
+  record**, which opens the policy inputs and the automation applied beside the case), the
+  **Detection** (the trigger, the primary entity with Copy and Ask AI, and the events), the
+  **Context** (MITRE ATT&CK techniques and related cases, when there are any) and a five-row
+  **Timeline** whose **How this case was built** opens the six-stage story beside the case.
+  The modules sit in one, two or three columns by the width of the case pane (from about
+  64rem the Next step sits beside the AI summary and no module spans a wide, sparse band),
+  and the Summary never shows the header's current verdict, confidence, risk, status,
+  outcome or owner: what happened appears as Timeline events, and the Decision says who
+  settled the case. The decision line never says the AI closed a case ("Closed
+  automatically by the case policy."); on a person's close it names the person ("Closed by
+  meera.pillai."), with what the policy did before them under it, and a decision row on the
+  Timeline uses the same words. The Detection leads with how the detection fired ("Every
+  occurrence is investigated · severity 90"), never the rule or the entity again. The
+  Decision record is a flat list on the sheet, its record-time state labelled "At decision
+  time". Focus goes back to a sheet's opener only when that sheet is dismissed; a module's
+  tab link gives the selected tab focus; the case's keyboard (Alt+1 to Alt+6, J and K)
+  works while a sheet is open; and a click in a sheet never dismisses a case opened from the
+  Overview or Investigate. `tab=summary` opens it in a link (the id stays `overview`), and
+  `section=entities` (in a pasted link too) opens Evidence on Entities. `GET
+  /api/cases/{case_id}/triage` adds `mitre` and `mitre_total` from the bundled corpus (read
+  only). The AI investigation tab shows the recommended action ("Recommended at triage" once
+  the case ended), and its advisory line points at the Decision on the Summary. The seeded
+  Demo's AI readings are plain sentences that no longer end with the verdict.
+
+- **Runbook fields hold ten times as much text** (Round 17, R17-LIM), and a runbook ten
+  times as many of each item: a summary takes 2,800 characters, use when and
+  prerequisites 5,000 each, a step's instructions 20,000, its focus, escalate and benign
+  lines 3,000 each, a runbook up to 400 steps, a decision up to 60 options, Applies when
+  up to 500 rules, 500 techniques, 200 sources and 200 tags, up to 50 search phrases and
+  100 references, and the Markdown file 640 KiB. On a case, a step's note takes 40,000
+  characters and a reason 5,000. Storage bounds grew with the content (20 MiB per
+  runbook's history, 10 MiB per case's runs, 5 MiB per library request, which the
+  bundled Web UI proxy allows on the runbook paths). See
+  [Runbooks](docs/intelligence/runbooks.md#limits).
+
+- What did not grow tenfold, and why: the runbook's title and a step's title (a title
+  names the runbook in lists, chips and the investigator's first line); identifiers and
+  match values with a fixed grammar or vocabulary (runbook and case ids, the case statuses
+  Applies when can name); the six phases (the incident response model, each once); what one
+  lookup asks of a log source and the library's capacity (bounds on work and storage, not
+  on text); and the investigator's guidance limit, which is now a setting instead.
+
+- **The investigator guidance limit is a setting**,
+  `runbooks.investigator_guidance_max_chars` (Settings → Integrations → Runbooks →
+  Investigator guidance limit): 6,000 characters by default, 3,000 to 30,000, repaired
+  on load and refused with `422` on an out-of-range write. A Published version over it
+  guides people only (publishing it is no longer refused with `422
+  runbook_prompt_budget`): the investigator is not given it (never part of it), and the
+  editor's meter, the library row (on a phone too) and the runbook's page say so ("Too
+  long for the AI investigator: people only"); a fallback runbook, which the
+  investigator is never given at any length, is never flagged for it. Settings counts
+  the Published runbooks over the value entered (`GET /api/runbooks?guidance_budget=`);
+  the library and each runbook carry `prompt_budget`, and each library row
+  `prompt_chars` and `over_guidance_budget`. Every 1,000 characters adds about 250
+  tokens to each investigation step: raise `caps.max_tokens` with a higher limit. The
+  one-shot migration and the built-in runbooks keep the 3,000-character floor.
+
+- The case queue's runbook progress reads a small per-case summary (`progress:<case_id>`
+  beside the case's runs, same namespace) instead of each case's whole run document, and a
+  runbook's knowledge projection holds at most 24 passages with each distinct text
+  embedded once. Long instructions in a run show about twelve lines with **Show all
+  instructions**, the Next step card's focus line three lines with **Show more**, long chips
+  are cut on screen, and each runbook counter names its limit to a screen reader and
+  announces the count from nine tenths of it once typing stops.
+
+- **The entry chunk stays inside its budget** (Round 17). On the candidate it measures
+  318,805 B unstamped with `npm run build`, 843 B over the recorded 317,962 B baseline and
+  181 B inside the 1,024 B allowance; the baseline is not raised.
+
+### Fixed
+
+- **Package review fixes** (Round 20, LOGS, HUNT, CHATUI and HEALTH; problems in this round's
+  new code, found in each package's two reviews and fixed before release).
+  - **Investigator reads.** A read on several sources is marked **Cited** only on the sources
+    whose events the evidence holds; a search's kind counts end in "returned" when they cover
+    fewer events than its total; the View event and case events rows carry the feed's name, so
+    a Demo simulator's record reads its kind there too; the comparison panel's figures and the
+    read list's figures each explain themselves.
+  - **Hunts.** A report's source chip lists the Events feeds the review read, not every feed of
+    the source; a tier 1 analyst no longer sees the review's manage actions while role-based
+    access is off; the zone change warning shows; a first-seen pair's **Open in Logs** shows the
+    pair's events; a lead's AI note is shown only once its audit row is written; Health reads the
+    review paused while Demo Mode is on.
+  - **Chat.** The inspector beside the conversation no longer covers the column; the fan-out
+    table fits before it scrolls; the entity card, the case list and the Brief's tiles are
+    compact; Pin and Delete in a history row keep keyboard focus; the narrow action row's
+    keyboard order follows what is seen; a failed send no longer moves the message box; a
+    seven-bucket chart stays in the column.
+  - **Health.** The hour trend leaves out the running investigations for a viewer without
+    `cases:read`; keyboard focus survives Refresh, Copy diagnostics and Try again; peak memory
+    is never below the current figure; every windowed counter counts from the start-up minute.
+
+- **Chat tells alerts from event logs in every answer** (Round 20, the integration review;
+  problems in this round's new code, fixed before release). Chat's alert counts and breakdowns
+  keep the record kind, including alert counts about a user or host, "alerts for" a host, a
+  split by kind and cases "opened from" alerts or event logs; a question that names alerts with
+  events splits by kind; "from" before a day is read as the window. Seeded Demo cases carry
+  their origin, and the Demo's noise funnel counts every case opened from event logs in the
+  event split. An alert answer, and chat's log rows, name the detection rule, not the
+  `event.module` value, on Elasticsearch sources with the default rule field, and the rule
+  sheet counts a rule by its rule name on the Demo Elasticsearch source. A severity level of an
+  alerts breakdown opens that level's alerts in Logs (`@role:"alerts"`); an event-logs breakdown
+  opens no level view. A cited ring read (a Demo simulator or a push source) stores a ring
+  evidence query on its finding, and a Demo simulator's read is recorded as an in-memory ring
+  read, so the read list never shows an unfiltered JSON window. Scrolling code blocks are no
+  longer landmarks, so two hunt answers in one conversation pass the accessibility check. The
+  runbook settings help answer finds **Settings → Integrations → Runbooks**, and the Help
+  Center's Severity breakdowns table matches the answer.
+
+- **The Demo's New cases answer leaves open Event activity out of the work to do** (Round 20,
+  REL; found while retaking the README chat figure). Asked which of the cases opened since a
+  time need attention first, the Demo listed an Event activity cluster nobody had picked up and
+  counted it as still open. The answer now reads the open ones in the Case Manager's Active
+  scope (chat's open filter), as the open cases to triage do: its still open count and its
+  list leave open Event activity out, and the lead says how many of the new cases wait in
+  Event activity.
+
+- **The daily event review in chat and in the Demo** (Round 20, the integration review;
+  problems in this round's new code, fixed before release). Chat's review answer uses the Hunts
+  page's words for methods and kinds, names the reviewed day and its window, and links the
+  report on the Hunts page; a morning with one lead reads "1 lead"; the Demo's simulated push
+  sources answer a hunt with their own sentence, and the Demo keeps the indicator hunt for
+  "alerts for" an address, domain or hash and "logs from" an address. The Demo's review reports
+  are never stamped after the Demo started: a Demo started before 06:00 UTC shows its newest
+  report as run just before it started, and grades never come after the start; the schedule's
+  day records carry the same claim and finish times as the reports, and the review shows as
+  turned on an hour before its first seeded morning, so Metrics' 0 missed days is true.
+
+- **Daily event review fixes** (Round 20, the integration review; problems in this round's new
+  code, fixed before release). The review's channel sends (email, Slack, Teams, webhook,
+  Telegram) count in the Health page's notification figures. A cases or sources reset during a
+  scheduled run ends that day as Failed (cancelled), with its row. Promote onto an open case
+  someone already owns keeps that owner, and the lead joins their case ("The lead joined case
+  {n}, which stays with {owner}."); a second Promote, or one made while another is in progress,
+  answers "This lead is already case {n}." (the response adds `assignee` and `assignee_kept`).
+  The Schedule tab's zone warning also follows an SLA policy zone change made in Settings when
+  the review has no zone of its own, and `PUT /api/settings` then writes `hunt.schedule_changed`.
+  Deleting the review's last source or a sources reset pauses the review at its next tick
+  (`no_sources`), and Run now answers `422 hunt_no_sources`. Report, lead day and metrics
+  documents older than the report list's 90 days are removed with the index, and metrics months
+  older than four. Run now's refusal reads "Run now is off: Manual runs a day is set to 0." or
+  "You have used today's manual run." Every lead triage audit row names its outcome. The Leads
+  tab's Reviewed column and the Standup line name the review's zone, and the Settings Daily
+  event review row shows "Reading the schedule" while it loads.
+
+- **A daily event review that resumes after a restart keeps its finished report** (Round 20,
+  a review of the pull request into Testing; a problem in this round's new code, fixed before
+  release). A backend that stopped after the review saved its finished report, and before the
+  day was ended, resumed into the final step again: the report lost its leads, the day's lead
+  rows were removed, and the lead index and the Metrics tab could count the run twice. A stop
+  just after the day ended failed the job as `hunt_superseded`. A run that stopped (Demo Mode,
+  its owner check, the store) and saved its failed report had the same gap: resumed once the
+  cause had gone, it ran the remaining methods, kept only their leads and read Succeeded. The
+  finished or stopped report is now saved once and never computed again, and a resumed job runs
+  no more methods; the lead rows, the lead index and the metrics month each record the runs they
+  hold, so a run counts once; a lead graded, promoted or suppressed before the resume keeps its
+  row; the notice is sent once (a stop in the moment between sending it and noting it sends it
+  again); the job ends with the report's own state and code; and the Intelligence export leaves
+  out the metrics months' record of the runs they hold.
+
+- **Settings repair and the Help Center** (Round 20, the integration review). A malformed
+  stored `caps.max_log_reads_per_investigation` or `caps.max_log_reads_per_minute_per_source`
+  reads its default instead of resetting every setting, and a write answers 422 ("must be a
+  whole number from {min} to {max}"). The Help Center says Run now needs `sources:read`, every
+  reader sees the Suppressions list, lead triage sits outside `budget.events_share`, and the
+  Health check catalogue's failing worker links name Hunts. CI checks that the hunt use cases
+  page is current. After the first question from the new chat start screen, the conversation
+  waits for the message box's glide before it fades in (an ambiguous build class had dropped
+  the delay).
+
+- **The setup wizard draws one rule above the Add a source flow** (Round 20, REL); a second
+  rule framed an empty band above "New source" (and "Edit source").
+
+- **A demo started with `scripts/run-demo.sh` keeps its cache in memory** (Round 20, REL)
+  unless you set `TLSOC_REDIS_URL` or `REDIS_URL` (in the environment or `backend/.env`), so
+  **Settings → Organization → Health** reads "No cache server is configured" instead of
+  reporting the Compose-only cache address as a cache server that is not answering. The startup
+  banner says where the cache lives. A Compose deployment is unchanged.
+
+- **The Help Center draws the Console's own fonts** (Round 20, REL). It ships the Console's
+  self-hosted JetBrains Mono and Inter beside its stylesheet with their SIL Open Font License
+  texts, instead of naming Space Mono and Unbounded, which it fetched from Google Fonts; it asks
+  no font host, so an offline install looks the same as an online one.
+
+- **Sources read what they say** (Round 19, SRC, the sources SPEC's S1 to S22). A failure on
+  a feed's first poll page now fails the feed and leaves its cursor unchanged (a broken
+  source read Active). A test with a blank URL tested the deployment's cluster, and a source
+  client that could not be built (a pasted PEM CA certificate, an http address with a CA)
+  quietly became the deployment's client for polling, browsing and testing: a PEM CA now
+  works, a CA on an http address is ignored, and a client that cannot be built reads Error.
+  Zero matching events is no longer a pass, the event count is real, and no source reads
+  "ingesting successfully" with no events. "Full access" and the cluster privilege no
+  longer come from the management key. Push receivers no longer read "Connection failed".
+  A missing key no longer reads as a network or TLS failure. Test connection works in Demo
+  Mode on the Demo copy. The syslog listener stays bound (it was closed right after binding
+  and rebound with backoff), and the UDP self-check datagram never reaches ingest.
+  Connection tests are audited. A source's raw poll error is redacted before any viewer
+  sees it. Deleting a source clears only that source's volume counters, not every
+  source's. A key lost at a restart reads as lost instead of silently becoming the
+  deployment's key. OpenSearch and the Wazuh indexer read "this backend reads Elasticsearch
+  only" instead of a key or network failure.
+
+- **Source review fixes** (Round 19, SRC; problems in this round's new code, found in review
+  before release). A rotated secret is recorded in the audit row by
+  name; the Test panel lays a re-run check over the stored report and recounts; the Add
+  flow tests the draft as it is now; the bundled driver's refused connection is classified
+  as refused; the Demo push sources' insights, health figures and delivery check count the
+  same held events, and their parse preview works; the Cases panel counts one aligned window
+  of seven whole days; singular counts read "1 check".
+
+- **Event activity review fixes** (Round 19, EVR; problems in this round's new code, found in
+  review before release). On PostgreSQL and SQLite, Active no
+  longer drops legacy or undeclared open candidates (the Event activity predicate read
+  NULL for a case without an origin). An event's re-read in a later poll is counted once,
+  and a quiet case saves the events it gathered on time. The Budget card names the right
+  stop time. In Demo Mode the share follows the Demo budget and the bulk job reads the Demo
+  stack. **Suppress similar** samples the case's own source (a push source's live-tail ring
+  included) and answers `422 events_not_readable` when nothing can be read back.
+  `routing.forwarded` is written only for feeds declared as Events. A save of an Event
+  activity case's waiting event references that fails or is cancelled puts them back for
+  the next save, instead of losing events the poll cursor had already passed, and a save
+  that may have landed before it failed is counted once; an attach whose read of the case
+  fails stops the poll tick before its cursor moves, so the tick comes again, and a server
+  that stops saves the references once more after cancelling running investigations.
+
+- **Logs review fixes** (Round 19, EVT; problems in this round's new code, found in review
+  before release). Each explorer lane carries its page's own id, so a
+  second tab never supersedes the first, and a `409` the page did not cause is retried. A
+  source that is turned off is searched when the query names it with `@source`, and its
+  context and single events read. The event sheet opens a surrounding event in place on
+  hosts without a list. Case Evidence rows name their source and level. The Level column
+  fits every level, and the open row is marked by its leading rule.
+
+- **Trial review fixes** (Round 19, TRIAL; problems in this round's new code, found in review
+  before release). A trial's days (the Cases day column and
+  filter, the inspector, the projection and Over time) print as the calendar dates they
+  name in any time zone; Over time names its zone (`day_zone` on the telemetry) and draws
+  whole-number ticks; moving back from a library row, or History from the chooser, returns
+  focus to the chooser; the governance strip names the version moved back most recently;
+  the Trials panel says where a moved-back trial came from (`returned_from_version`). A
+  trial view near its 2,000-record bound no longer holds the server for seconds (about 40
+  seconds in a test with 2,000 classified disagreements on one side): the progress card's
+  needed counts are found by binary search over the same window, and the exact McNemar
+  test builds each term from the one before, both giving the same figures as before, and
+  the view's and the telemetry's figures are computed off the event loop.
+
+- **Event activity in the figures, and module values** (Round 19, the integration review;
+  problems in this round's new code, fixed before release).
+  - **Open figures.** The Overview's **Open cases** figure (the posture's `open_now`) and its
+    windowed snapshot leave open Event activity out, as the Active scope does, and the
+    explanation says so. `GET /api/metrics` carries `event_activity_open`, and **Metrics →
+    Operational** reads "12 active and 3 in Event activity". The noise flow's **Open Event
+    activity** is the store's count now, not the part created in the window (a dash when it
+    cannot be counted). `GET /api/metrics/breakdown` takes `activity=exclude|only` for
+    `kind=cases`, so the SOC operations board's **Unassigned** is a part of its **Open now**.
+    An open stock that could not be counted says "could not tell open Event activity apart"
+    when that is the cause.
+  - **Clocks.** MTTA, dwell and MTTR start when a case left Event activity, as its SLA does,
+    and a close made while a case was Event activity gives them no sample; the Mean time to
+    respond trend and Team activity's time to acknowledge follow the same rule. The
+    Operational MTTR tile reads the same samples, its explanation names the start "Left Event
+    activity", and it reads "8 of 10 resolved or closed timed" when such closes were not
+    timed.
+  - **Outcomes.** A true positive classified on a case in Event activity, or graded so later,
+    stays analyst ground truth; only false-positive labels of closes made while a case was
+    Event activity are left out (C13 amended). Chat's `case_stats`, the dashboards' breakdown
+    and the rule sheet count those outcomes as the metrics engine does.
+  - **Module values.** The triage read carries `rule_kind`: `module` when the case's rule
+    values come from the default rule field `event.module` of an Elasticsearch-family
+    source, else `rule`. The case facts label such a value **Module** ("Logged by module
+    nginx"); the Event activity tools do not offer **Send this rule's event clusters to an
+    investigation** for it and say why, and the route refuses it (`409 rule_is_module`: "These
+    events carry no detection rule: their rule value is the module that logged them, so
+    allowlisting it here would send every event cluster of that module, from every source, to
+    an investigation. Add it in Settings if that is what you want."). The allowlist confirm
+    names the value and says it reaches every source; **Suppress similar**'s confirm and the
+    drafted proposal's rationale name the module.
+
+- **Demo seams, the trial preview and record wording** (Round 19, the integration review;
+  problems in this round's new code, fixed before release). The seeded Demo writes the role
+  split and the routing counters with its Event activity cases. In Demo Mode, **Why is this
+  waiting?** and the case list's routing mode read the Demo settings. The Start trial and
+  Move back to trial preview leaves Event activity out of its read, its population, its pace
+  and its median cost. A sources or factory reset forgets the cleared sources' receiver
+  states. Chat's trends chart, its note and the noise funnel say records and record counters
+  where the counter counts records. An Event activity case's Evidence says "Events received",
+  "53 events" and "Input events" (records, for a case built from both kinds). The Demo inbox
+  follows what the product sends: an item in the Assignments category ("A case was assigned
+  to you"; a live case assignment writes no Inbox item) only for the account that owns the
+  case it names (none in the stock Demo), a mention that is a real thread message by a
+  teammate with its activity entry and delivery rows (never mentioning its author, and
+  absent with sign-in off), and the escalation dated when it happened. The stock Demo's
+  inbox therefore holds three items with sign-in on and two with it off, one of them the
+  system line, which names no case.
+
+- **Logs on push sources, source figures and Demo data** (Round 19, the integration review;
+  problems in this round's new code, fixed before release). Search in Logs and the entity
+  keywords (`@ip`, `@user`, `@host`, `@domain`, `@hash`, `@url`) read push and Demo sources,
+  so a push-source case's own events are found, and `@role` matches each row's role there, as
+  the Role split counts it. A Logs rule name opens the rule its cases are counted by (the
+  compact row's additive `rule_id`), and its accessible name holds both the shown name and
+  that rule. A source's **Open cases** counts every case open now, whenever it was opened,
+  less the Event activity waiting. The Demo Elasticsearch source's **Feeds** tab lists its
+  two declared feeds. A held Demo source's **Events in 24 hours** is the rolling 24 hours
+  that Logs reads, also for a Demo push source whose counters hold it. On a source with
+  several feeds, a test's volume warning names the feed it is about. The Settings Demo panel
+  says its counts are what each simulated source sent since Demo mode started. A Demo trial
+  record is never sampled before its case existed; its skips and its cap day fall on days
+  with records, and the Demo trial's cases a day equal its capped day's separate
+  investigations.
+
+- **Console seams, one event table and time zones** (Round 19, the integration review;
+  problems in this round's new code, fixed before release). A source page's **Events** tab
+  is drawn by the one event table over the Logs explorer's search, so a module is never shown
+  as a rule, and it does not read a source that cannot list its events ("This source cannot
+  list its events.", with nothing to try again); the unused Browse logs sheet is removed.
+  Case Evidence names each day of its events, the first one too, and when the events span
+  days each row's name says its day; the event sheet's **Surrounding events** do the same.
+  The event table's time header wraps a zone with minutes (UTC+5:30) instead of cutting it.
+  The case Summary's **Activity** follows the viewer's time zone and names it. The
+  navigation's Approvals count refreshes after a proposal drafted from a case or Auto-tuning
+  and on each Approvals list load. The case header draws `open` with the neutral circle.
+  Logs shows why a source was not searched behind a focusable **(?)** and links a source that
+  failed or was not searched to its page on **Test**. Saving a source no longer declares a
+  disabled feed with no role as Events. The Active Risk Index explanation says how many open
+  Event activity cases it left out, and the KPI glossary and its help say they are left out.
+
+- **The integration review's leftovers** (Round 19; problems in this round's new code, fixed
+  before release).
+  - **Open figures.** The SOC operations board's **Open cases by status** chart leaves open
+    Event activity out, as the **Open now** figure beside it does, so the board shows one
+    Open now. Chat's open figures follow Open now: `case_stats` with the open filter counts
+    the Case Manager Active scope, and `open_now` (in `case_stats` and in the posture answer)
+    leaves open Event activity out. Asked for `event_activity_open`, the open filter counts
+    every open case, open Event activity included, and chat is told that this count minus
+    `event_activity_open` is the Active scope. Without the open filter, the window's own
+    case count still counts every case.
+  - **Timing help.** The MTTA, MTTR and dwell help on the Overview, **Metrics →
+    Performance** and the dashboards' **Response timing** says that a case that left Event
+    activity is timed from when it left, and a close made while a case was Event activity is
+    not timed.
+  - **The allowlist action waits.** On an Event activity case, **Send this rule's event
+    clusters to an investigation** stays disabled until the case's triage read says whether
+    its rule value names a module.
+  - **Demo and source figures.** The Settings Demo panel reads the Demo Elasticsearch
+    source's figure as the events it holds ("N events held"), not as sent. A Demo push
+    source's 24-hour bars and its **Events in 24 hours** come from the same held events. A
+    source page's **Events** tab no longer offers **Open in Logs** when the source cannot
+    list its events. A real source that could list its events but is read while Demo mode
+    is on says that the Demo view reads only the Demo sources; a source without the browse
+    capability keeps "This source cannot list its events."
+  - **Words.** A rule link in a chat answer whose text is not the rule value is named "Open
+    rule <shown> (<value>)", so its accessible name holds what it shows (WCAG 2.5.3). The
+    events per minute, noise and Agent improvement reasons say record counters, as chat and
+    the Console do. The rule sheet words a rule's matched records by what they are: alerts
+    when every counted record comes from an alert feed, events when every one comes from a
+    feed that declares the events role, and records when they are mixed or not known (a
+    source without feeds, a feed without a declared role, or a push source without a
+    declared role). `GET /api/rules/summary` carries the additive `alerts.record_kind`.
+  - **Clustering.** **How this case was clustered** counts every member of an Event activity
+    case beyond the 1,000 references it keeps (`input_count` uses `member_count`; additive
+    `input_listed`). It says "The case lists its newest N of M events; every one is
+    counted.", and every figure on the card uses the same thousands separators. The Noise
+    lineage row says the same and calls the inputs persisted only when the case lists every
+    one.
+
+- **An open dropdown list no longer leaves focusable controls behind it** (Round 19, the
+  integration). While a select's list is open the rest of the page is inert, so the
+  accessibility checker reads no focusable control behind the list; the page is restored
+  before focus returns. The source page's sticky save bars are opaque, and the Test options
+  popover is named.
+
+- **Enter in the command palette opens the first row on screen** (Round 18, UIX). Typing
+  "case" left the selection on a Settings row below the case hits, "audit" on Storage &
+  retention above the Audit log, and "000046" on a chat row below the case. Pages whose name
+  is the query, starts with it or has a word that starts with it now lead (at most five),
+  the selection follows the first row on screen when the search results arrive unless you
+  moved it, and each opening of the palette starts afresh.
+
+- **Case Manager on a phone opens the queue** (Round 18, UIX). Below the 1280px desktop
+  split the page opened the first case on arrival, so the queue never showed; it now opens
+  the queue, a link that names a case still opens it, and the split still opens the first
+  case.
+
+- **Queue rows show the status whole** (Round 18, UIX). The case number sat before the status
+  and never gave way, so most rows read "Investigat..."; the second line now reads severity,
+  risk, status, then the number, which shows only its trailing digits below a 26rem queue
+  when every loaded number shares the same prefix. The whole number stays in the row's
+  accessible name and title.
+
+- **The Metrics Operational range controls what it says** (Round 18, UIX). The header's "Last
+  7d" picker changed only LLM spend while every other figure read all time; on the
+  Operational tab the picker now sits on the LLM spend module (still the one Analytics range,
+  shared with Cost and the other tabs, where it stays in the header).
+
+- **The readable query of a read by event id is escaped** (Round 18). The Elasticsearch
+  connector rendered each id (and a qualified read's index) into `_id in ("...")` unescaped,
+  so an id holding a quote read as an extra clause in the Query view and in the audited
+  `query_text`, while the request matched one literal id. Every id and index is now escaped
+  as the other renderings are.
+
+- **A fresh sign-in checks the second factor** (Round 17, R17-SIGN review). For an
+  account with two-factor sign-in, `POST /api/auth/reauth` now needs a current
+  authenticator code (whose time step is spent) or a single-use recovery code (which is
+  spent) beside the password, as sign-in does: no code answers `401 reauth_required` with
+  `reason: code_required`, a wrong one `reason: bad_code`, counted toward the same lock as
+  sign-in, which then answers `429 mfa_locked`. Before, the route checked only the
+  password, so a session with the password alone passed every fresh-sign-in gate of such
+  an account. The **Confirm your identity** dialog shows the code boxes, as many as the
+  `mfa.digits` setting asks for (and **Use a recovery code instead**), only for such an
+  account, and a fixed sentence for each refusal. An account without two-factor signs in
+  again with the password alone, as before. The request takes an optional `code` field,
+  and the signed-in `GET /api/auth/me` user carries `mfa_digits`, the code length.
+
+### Deprecated
+
+- **`POST /api/connectors/test`** (Round 19, SRC). The route keeps its answer shape
+  (`{ok, message, detail?}`) and now builds its client from the one connection it resolves,
+  like a saved source's, audited as
+  `source.tested` with the group `legacy`, refused with `409 source_demo_active` while Demo
+  Mode is on, and marked deprecated in OpenAPI. Use `POST /api/sources/test`.
+
+### Removed
+
+- **Retired Console pieces** (Round 19). The `SourceEditor` dialog, the `UnifiedLogsSheet`,
+  the Round 18 `LogEventSheet` (the View event sheet; the one `EventSheet` replaces it), the
+  Sources list's **Browse logs** row action and the unused `SourceLogsSheet` it opened
+  (**Open in Logs** and the source page's **Events** tab replace them), `lib/connectors.ts` (its
+  unused save path could write the deployment's own Elasticsearch secrets for a primary
+  source), `lib/log-row-keys.ts`, the Audit page's own custom range and the Team range
+  control (both replaced by the shared picker), the unused `Eyebrow` primitive and the
+  unused top side of the sheet.
+
+### Security
+
+- **Agent log reads are audited before they leave** (Round 20, LOGS, #2). Every log read by
+  chat, an investigation, the daily event review or a trial investigation writes its `ES_QUERY`
+  row before it is sent; a read whose row cannot be written is not sent ("Not read: the audit log
+  could not be written"), and no more than five sample rows of a read reach a model, fenced
+  (#9).
+
+- **Lead triage and report reads keep the read rules** (Round 20, the integration review, SEC-1
+  and SEC-3). `GET /api/hunts/reports/{run_id}` empties the event references of a lead's AI
+  note, as it does every other event reference, for a caller without `sources:read`. Lead
+  triage tells the investigator about the whole re-read of a lead (up to 50 events: how many,
+  over what time, which kinds) and shows it at most five of them as sample rows, the earliest
+  five, as every case cluster is sampled.
+
+- **A key goes only to its own address** (Round 19, SRC, D38, #1). One connection resolver
+  (`es/source_connection.py`) decides, for every source client, which address it talks to
+  and which key it may send: a saved key, or the deployment's read key, is sent only to the
+  address it was saved for (an environment-provided per-source key, `CONNECTOR_SECRETS`, is
+  bound to a source id instead; see the known limitations), and a client that cannot be
+  built never falls back to the shared one. Before, a draft could send a saved key, or the
+  deployment's read key, to any address it named, so anyone with `sources:manage` could read
+  a write-only secret.
+  Changing a keyed source's address needs the key for the new address (`422
+  source_key_required`, nothing written), and a settings write cannot move a keyed source;
+  choosing the deployment's connection clears the source's own key. A source save never
+  re-points the deployment's own Elasticsearch connection. A link-local address (the range
+  cloud metadata services use) is never contacted, however it is written (see the
+  integration review fixes below).
+
+- **Too-powerful keys are refused** (Round 19, SRC, D9). A source key that is `elastic`,
+  `kibana_system`, a superuser (or OpenSearch `all_access`), or that can write, delete or
+  manage on a feed's pattern, is refused when a new or changed connection is saved (`422
+  source_key_too_powerful` after one `source.key_refused` audit row; nothing is written),
+  but only on positive evidence from the identity and privilege checks: "not permitted to
+  check" is a warning, and so is the cluster `monitor` privilege alone. A saved source with
+  such a key keeps polling, with an Error finding and a banner. A refresher re-checks a
+  saved key once its last check is older than six hours (started by the health read, a minute
+  after startup and after a source is rebuilt; at most once per source per six hours)
+  (`source.key_checked` rows, never in Demo Mode). The save itself is
+  atomic: `POST /api/sources` takes `secrets` and `expected_updated_at` (`409
+  source_changed` when someone saved since) and answers `key_check`.
+
+- **The key-address rule holds on every path** (Round 19, the integration review, SEC-1 to
+  SEC-6; found in the merged tree and fixed before release).
+  - **One address for the check and the connection.** A source URL that parsers read
+    differently (a backslash, a space or a control character, or a percent-encoded or
+    non-ASCII host the driver would rewrite) is refused: "The URL cannot be used: its address
+    can be read more than one way. Remove any backslash, space or unusual character from
+    it." A source client is built from the address the checks compared, never from the URL
+    as typed, and no userinfo reaches the driver.
+  - **Link-local however it is written.** A link-local address written as IPv4-mapped IPv6
+    (`https://[::ffff:169.254.169.254]`) is refused like the plain form. An IPv4 address
+    written as one number, in hex or octal, in a short form or with a trailing dot
+    (`http://2852039166`, `http://0xa9fea9fe`, `http://169.254.43518`) is refused: "The URL
+    cannot be used: its address is a number in an unusual form. Write an IPv4 address as four
+    numbers separated by dots, for example 10.0.0.5."
+  - **The legacy test.** The deprecated `POST /api/connectors/test` builds its client from
+    the connection it resolved, so a draft that names a new address is read with the draft's
+    key only, and a rotated key is tested with the new key.
+  - **Type changes, settings writes and resets.** A source's saved key cannot follow its
+    address through a type change, on `POST /api/sources` or `PUT /api/settings`. A settings
+    write that removes a source clears its in-memory credentials, as Delete does. A sources
+    reset restores the in-memory source credentials to a copy of the environment's values, so
+    a key set later under an environment-provided id never survives the next reset.
+  - **No key in a source's config.** A new or changed source key (`es_api_key`) sent in any
+    source's config goes to the in-memory secret tier, never the stored document, and `PUT
+    /api/settings` refuses one (`422 source_secret_in_settings`: "Source 'corp' carries a key in its
+    settings. Enter a source's key on its source page."). Every response that lists sources
+    (`GET /api/sources`, the save and delete answers, `GET` and `PUT /api/settings`, `GET
+    /api/settings/sources`) leaves out the source key and every config field the connector
+    marks secret, as the audit rows do. A type change never carries a secret field of the old
+    type into a config the new type would show, and a secret field stored in a config is
+    cleared only with `secrets: {"<field>": null}` on `POST /api/sources`.
+  - **The deployment's keys stay at its address.** `POST /api/setup/secrets` refuses to move
+    the deployment's Elasticsearch URL to another endpoint (`422 deployment_key_required`,
+    "Enter the Elasticsearch keys for this address, or clear them, in the same request. A key
+    is never sent to a new address.") unless the same request names the read and management
+    keys (a value or `null`) for each key held, and no source uses the deployment's address
+    with a key of its own.
+
+- **Log pattern matching runs in linear time** (Round 19, EVT). The Python match the Logs
+  explorer uses for push rings and the Demo simulators turned a `*` pattern into a
+  backtracking regular expression, so a crafted query over sender-controlled log text could
+  stall the backend for a minute. It now finds each segment in order, in linear time.
+
+### Upgrade notes
+
+- **Investigator log access** (Round 20, LOGS). Investigations keep the original access
+  (`investigator_logs.mode` `v1`) after the upgrade; reading all sources is opt-in. Two things
+  change on the default path too: every investigation read now writes an `ES_QUERY` audit row
+  before it is sent and an outcome after it, so the audit log grows by about one row a read,
+  and chat, investigations, the daily event review and trial investigations share
+  `caps.max_log_reads_per_minute_per_source` (120 a minute per source in each backend process),
+  so a read over it reports "Not read: the source is busy." instead of being sent.
+
+- **The daily event review** (Round 20, HUNT) stays off until someone with `hunts:manage`
+  turns it on from the Hunts page after a passing source test. The built-in roles hold the new
+  `hunts` grants (SOC manager all three; tier 1 and tier 2 analysts and responders `read` and
+  `run`; auditors `read`); while role-based access is off the review applies role floors of its
+  own (`403 hunts_role_required`). `PUT /api/settings` refuses a change to `hunting` (`409
+  hunting_moved`); use `PUT /api/hunts/schedule`. `POST /api/jobs` refuses the `hunt_run` kind
+  (`422 hunt_run_not_submittable`).
+
+- **Storage** (Round 20). One new key-value namespace, `hunts` (the review's schedule, reports,
+  lead index, lead day documents, metrics months and suppressions): the cases and sources resets
+  remove its reports, leads and metrics and keep the schedule and suppressions, and the factory
+  reset clears it. No SQL migration and no new index or table. On Elasticsearch the existing
+  additive cases mapping extension adds `evidence.event_refs` (an object of keyword fields),
+  `evidence.read_refs` (`keyword`) and `evidence.queries` (stored, never indexed; left out of a
+  case when the mapping cannot be proven), and the config mapping extension now adds every
+  missing property of the config mapping, among them the eight opaque `hunt_*_json` fields as
+  text that is never indexed. A property that exists is never changed, and
+  `deploy/mappings/tlsoc-agent-cases.template.json` matches.
+
+- **Source keys and addresses** (Round 19, D38). A key is sent only to its own address, so:
+  a source with its own URL that relied on the deployment's read key reads **Error** until
+  it gets its own key; a source whose connection settings could not be used, which was
+  silently reading the deployment's cluster, now reads **Error** with the reason; a CA
+  certificate on an http address is ignored; a key lost at a restart shows as lost on the
+  source until it is entered again; changing a saved source's address needs the key for the
+  new address. A saved source whose key is too powerful keeps polling with an Error finding.
+  Saving the primary source no longer rewrites the deployment's own Elasticsearch connection
+  (the retired `SourceEditor` did), and choosing the deployment's connection on a source
+  clears that source's own key. For scripts and API clients:
+  - a client that changes `es_url` to another endpoint through `POST /api/setup/secrets`
+    must now send, for each read or management key the deployment holds, the key for the
+    new address or a null to clear it, and no source may use the deployment's address with
+    a key of its own; otherwise it answers `422 deployment_key_required` and nothing
+    changes;
+  - a new or changed source key (`es_api_key`) sent in a source's config goes to the
+    in-memory secret tier at that save, so it is entered again after a restart like every
+    other source key, and `PUT /api/settings` refuses one (`422 source_secret_in_settings`);
+    a key stored in a config before the upgrade keeps working, unseen, until it is replaced
+    or cleared;
+  - a secret field stored in a source's config (a RabbitMQ URL, a webhook token) is no
+    longer cleared by sending it empty or leaving it out; clear it with `secrets:
+    {"<field>": null}` on `POST /api/sources`;
+  - a webhook that holds a source key in its config and is turned into a pull type needs
+    the key for its address, or `secrets: {"es_api_key": null}`, in the same save;
+  - an IPv4 source address is written as four decimal numbers.
+
+- **Event routing** (Round 19, EVR). Only deployments with a feed explicitly declared as
+  **Events** change: their event clusters now go to an investigation on a signal instead of
+  on the routing score, and the rest wait as Event activity. The upgrade sets
+  `events_routing.mode` to `signal`, and Settings → Advanced → Event routing says "Changed on
+  upgrade" until an admin changes the mode or chooses **Keep On a signal**. To restore the
+  Round 10 behaviour choose **On the routing score**. Feeds that declare no role keep the
+  routing score in both modes; the same group lists their sources (with
+  **Role not declared** on the Sources list), so you can set each feed's role. Event
+  investigations stop at 60% of the AI budget by default (`budget.events_share`; 1.0 turns
+  the share off). Noise counters from before the upgrade have no alert and event split, and
+  an open candidate from before the upgrade gains its origin on its next event-born attach.
+
+- **Times follow your time zone** (Round 19, UIF and UIX). Audit times, once UTC by
+  default, follow the Appearance time zone (Local by default); the Audit log offers an
+  earlier UTC choice back once.
+
+- **Storage** (Round 19). One new key-value namespace, `source_tests` (each source's last
+  test report and key check), which the sources reset and the factory reset clear; no SQL
+  migration and no new index or table. On Elasticsearch the cases index gains
+  `member_count` (`long`) through the existing additive cases mapping extension (a property
+  that exists is never changed), and `deploy/mappings/tlsoc-agent-cases.template.json`
+  matches it.
+
 ## [0.2.0] - 2026-12-02
 
 The first release of the 0.2 line, and the first since v0.1.1 to carry the work built on

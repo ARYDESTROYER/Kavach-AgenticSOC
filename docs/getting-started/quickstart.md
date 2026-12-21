@@ -12,8 +12,9 @@ real source with persistent application state.
 !!! info "Choose the matching channel"
 
     `Testing` contains integrated candidates. Under the release contract, `main`
-    holds only accepted Stable source and immutable `v0.2.0` identifies this candidate.
-    The remote has both canonical branches. Use `v0.2.0` only when its signed GitHub
+    holds only accepted Stable source and immutable `v0.2.1` identifies the first 0.2
+    patch release, after `v0.2.0`.
+    The remote has both canonical branches. Use `v0.2.1` only when its signed GitHub
     Release and public digest-pinned images verify and canonical PostgreSQL Compose
     runtime acceptance completes, and use `Testing` only for an unreleased preview.
     Repository administrators must verify branch protections and required checks
@@ -52,15 +53,15 @@ real source with persistent application state.
     cd Kavach-AgenticSOC
     ```
 
-=== "Stable 0.2.0 (after acceptance)"
+=== "Stable 0.2.1 (after acceptance)"
 
     ```bash
     git clone https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git
     cd Kavach-AgenticSOC
-    git checkout v0.2.0
+    git checkout v0.2.1
     ```
 
-    The `v0.2.0` tag is absent before publication and immutable afterward; do not
+    The `v0.2.1` tag is absent before publication and immutable afterward; do not
     create, move, or replace it locally. Users pulling `main` receive the current
     accepted Stable source, while candidate work remains isolated on `Testing`. A branch
     name alone is not acceptance evidence, so repository administrators must verify
@@ -107,9 +108,9 @@ activity. A badge in the header marks the workspace as a demo. Select a screensh
 open it full size.
 
 <figure markdown="span">
-[![Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from alerts to cases, and a human versus AI chart.](../assets/screenshots/hero-overview-light.webp#only-light) ](../assets/screenshots/hero-overview-light.webp)
+[![Agentic SOC Cyber Defence Center dashboard in light mode with case KPIs, a noise reduction flow from ingested records to cases, and a human versus AI chart.](../assets/screenshots/hero-overview-light.webp#only-light) ](../assets/screenshots/hero-overview-light.webp)
 [![Agentic SOC Cyber Defence Center dashboard in dark mode with case KPIs, a noise reduction flow and a human versus AI chart.](../assets/screenshots/hero-overview-dark.webp#only-dark) ](../assets/screenshots/hero-overview-dark.webp)
-<figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable alert counters started less than 24 hours before the capture.</figcaption>
+<figcaption>The Cyber Defence Center with synthetic activity. Partial coverage appears because the demo's durable record counters started less than 24 hours before the capture.</figcaption>
 </figure>
 
 Continue with [Demo Mode](demo.md) for story generation, seeded mode, and reset
@@ -206,11 +207,15 @@ for topology, production ingress, and provider options.
 
 1. Open **Sources**, choose **Add source**, and select a connector.
 2. For a pull source, use a credential limited to read and metadata access on one
-   test index or feed. Never use a superuser or service-system account.
-3. Set a narrow data scope and map the source fields.
-4. Use **Test connection** where the connector supports it, then save. Once the source
-   is saved, you can paste a representative non-sensitive record into **Paste a sample
-   record (optional)** and select **Suggest mappings**; the sample is not persisted.
+   test index or feed. Never use a superuser or service-system account: Agentic SOC
+   refuses a key with more access than it allows.
+3. Select **Test connection**. The test checks the connection, the key's identity and
+   privileges, the indices and fields, the data and samples, and what the next poll
+   would read, and says what to do about anything that fails.
+4. Choose a role for the feed (the suggested role is selected), map the source fields
+   (each choice shows how often the field is set and a sample value), then save.
+   **Field mapping** also offers **Suggest from a sample record**, which fills empty
+   mappings from a pasted record; the sample is not persisted.
 5. Send or expose one synthetic alert and confirm its timestamp, rule, severity,
    entities, source identity, and raw provenance in **Logs** and **Cases**.
 6. Widen the scope only after the normalized record and resulting case are correct.
@@ -237,25 +242,29 @@ backend restart; environment secrets remain the durable deployment tier.
 - **Audit log** records state-changing analyst and agent actions.
 
 The screenshots below come from the demo. On **Sources**, each connected source shows
-its type, status, enabled switch, last event, and protocol.
+its type, status, enabled switch, last event, its last 24 hours and its last test.
 
 <figure markdown="span">
-[![Sources page listing five connected demo sources, all ready and enabled, with source counts and alert totals above.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
-<figcaption>Sources in the demo: five connected sources, all ready.</figcaption>
+[![Sources page listing six connected demo sources, all ready and enabled, each with its type, its last event, a chart of its last 24 hours and Not tested under Last test, below the figures 6 of 6 sources enabled, 617 events in 24 hours, 41 cases opened and 0 needing attention.](../assets/screenshots/sources.webp) ](../assets/screenshots/sources.webp)
+<figcaption>Sources in the demo: six connected sources, all ready.</figcaption>
 </figure>
 
-In **Case Manager**, a case's Brief tab shows the **Assessment** lane, labelled **AI**, and
-then the **Decision** lane, labelled **Code**. The AI investigation tab holds the advisory
-**AI assessment** and the trace; the decision's policy inputs are one click away in the
-Decision lane. The close or escalate decision is made by deterministic code against the
+In **Case Manager**, a case's Summary tab opens with the **Situation** band: the AI
+verdict and its confidence against the auto-close bar, the risk drawn as the factors that
+make it up, and the SLA clock, with the decision line, labelled **Code**, under the
+verdict. The **AI summary**, labelled **AI**, follows, then the runbook's progress, the
+attack chain (counted in techniques), the case's activity, its scope (who touched what)
+and related cases, each drawn as a small graphic. The AI investigation tab holds the advisory **AI assessment** and the trace; the
+decision's policy inputs are one click away, under **View record** beside the decision
+line. The close or escalate decision is made by deterministic code against the
 operator policy, never by the model. Point at the case's risk score to see its formula
 with the real numbers, and select it for the whole calculation (see
 [Explainable numbers](../analyst/explainable-numbers.md)). While the AI investigates a
 case, its header shows **AI working**.
 
 <figure markdown="span">
-[![Case Manager with a false-positive case the AI closed automatically, open on its Brief tab: the Evidence lane, the Assessment lane, labelled AI, with the model's reading, and the Decision lane, labelled Code, which records that the case policy closed it.](../assets/screenshots/case-manager.webp) ](../assets/screenshots/case-manager.webp)
-<figcaption>Case Manager, Brief tab: the AI's advisory reading, then the code's decision.</figcaption>
+[![Case Manager with an escalated case open on its Summary tab beside the queue: the AI verdict, True positive at 99% confidence, on a meter against the auto-close bar, with the Decision, labelled Code, recording that the case policy sent it to an analyst, the risk score 20 drawn as its factors, and the SLA clocks; below them the AI summary, labelled AI, with its recommended action, the logs it queried and a key finding citing 3 events.](../assets/screenshots/case-manager.webp) ](../assets/screenshots/case-manager.webp)
+<figcaption>Case Manager, Summary tab: the situation and the code's decision at a glance, then the AI's advisory reading.</figcaption>
 </figure>
 
 ## Stop

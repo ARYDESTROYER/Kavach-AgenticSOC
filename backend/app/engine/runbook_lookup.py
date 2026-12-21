@@ -214,8 +214,10 @@ assert set(TOOL_RULES) == set(LOOKUP_TOOLS)
 LOOKUP_TIMEOUT_S = 45
 LOOKUP_MAX_CONCURRENT_PER_RUN = 2
 
-#: The largest literal a filter may compare against.
-LOOKUP_LITERAL_MAX_CHARS = 256
+#: The largest literal a filter may compare against (Round 17: tenfold, a field the
+#: author writes; the filter count, the window and the rows a lookup reads are what one
+#: lookup asks of a log source and stay as they were).
+LOOKUP_LITERAL_MAX_CHARS = 2_560
 #: The names a lookup uses for its own settings. A log tool's filter key is a field
 #: name, and the resolved parameters (``LookupBinding.params``, stored on
 #: ``LookupResult.params`` and shown and audited as what ran) hold the filters and the

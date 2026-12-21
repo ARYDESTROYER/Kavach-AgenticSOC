@@ -25,18 +25,68 @@ import { cn } from '@/lib/cn';
 import { Alert, AlertDescription, AlertTitle } from '@/ui/alert';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { Markdown } from '@/soc/components/Markdown';
+import { SegmentedControl } from '@/soc/components/SegmentedControl';
 
 import { RefLink, citationAnchorId, useBlocks } from '../context';
 import { plainDocTitle } from '../format';
-import { CITATION_KIND_LABEL, queryCaption } from '../labels';
+import { CITATION_KIND_LABEL, QUERY_LANGUAGE_LABEL, queryCaption } from '../labels';
 import { calloutTitle } from '../report-headings';
 import type { CalloutBlock, CitationsBlock, GuideBlock, MarkdownBlock, QueryBlock, ToneKey } from '../schema';
 import { EXPIRED_TEXT, FALLBACK_TEXT, isDocRef } from '../schema';
 
+/**
+ * The native request body as the analyst reads it: indented JSON when it parses, else the
+ * exact text (Round 18, BLOCKS amendment 40). Never interpreted: it is shown and copied.
+ */
+export function readableDsl(dsl: string): string {
+  try {
+    const parsed: unknown = JSON.parse(dsl);
+    return parsed !== null && typeof parsed === 'object' ? JSON.stringify(parsed, null, 2) : dsl;
+  } catch {
+    return dsl;
+  }
+}
+
+type QueryShown = 'query' | 'dsl';
+
 // The caption ("ES|QL · Elastic · 12 hits") is the pure `queryCaption` in `labels.ts`,
-// shared with the report exports, which must not import a renderer.
-export function QueryView({ block }: { block: QueryBlock }) {
-  return <CodeBlock value={block.query} caption={queryCaption(block)} wrap maxHeightClassName="max-h-64" data-testid="block-query" />;
+// shared with the report exports, which must not import a renderer. A query that ran as
+// a native request (Round 18) offers its Query DSL beside the readable rendering: one
+// code block, switched in place, with the copy button taking what is shown. Print and
+// the static exports draw the readable query only.
+export function QueryView({ block, staticMode = false }: { block: QueryBlock; staticMode?: boolean }) {
+  const [shown, setShown] = React.useState<QueryShown>('query');
+  const dsl = !staticMode && block.dsl ? readableDsl(block.dsl) : null;
+  if (!dsl) {
+    return <CodeBlock value={block.query} caption={queryCaption(block)} wrap maxHeightClassName="max-h-64" data-testid="block-query" />;
+  }
+  const language = QUERY_LANGUAGE_LABEL[block.language];
+  return (
+    <div className="flex min-w-0 flex-col gap-2" data-testid="block-query-switch">
+      <SegmentedControl<QueryShown>
+        size="sm"
+        aria-label="Query view"
+        value={shown}
+        onValueChange={setShown}
+        options={[
+          { value: 'query', label: language },
+          { value: 'dsl', label: 'Query DSL' },
+        ]}
+        className="self-start"
+      />
+      {shown === 'dsl' ? (
+        <CodeBlock
+          value={dsl}
+          copyValue={dsl}
+          caption={queryCaption({ ...block, language: 'dsl' })}
+          maxHeightClassName="max-h-80"
+          data-testid="block-query-dsl"
+        />
+      ) : (
+        <CodeBlock value={block.query} caption={queryCaption(block)} wrap maxHeightClassName="max-h-64" data-testid="block-query" />
+      )}
+    </div>
+  );
 }
 
 const TONE: Record<ToneKey, { variant: 'info' | 'success' | 'warning' | 'destructive'; icon: React.ReactNode }> = {
@@ -94,7 +144,7 @@ export function CitationsView({ block, anchored = true }: { block: CitationsBloc
           <li key={`${it.n}-${i}`} id={anchor ? citationAnchorId(domId, it.n) : undefined} className="flex min-w-0 gap-2 scroll-mt-16">
             <span className="w-6 shrink-0 text-right tabular-nums text-muted-foreground">[{it.n}]</span>
             <div className="min-w-0 flex-1">
-              <span className="mr-1.5 text-2xs font-semibold uppercase tracking-wide text-muted-foreground">{CITATION_KIND_LABEL[it.kind]}</span>
+              <span className="mr-1.5 text-xs font-medium text-muted-foreground">{CITATION_KIND_LABEL[it.kind]}</span>
               {it.ref && !fenced ? (
                 <RefLink refValue={it.ref}>{it.label}</RefLink>
               ) : (

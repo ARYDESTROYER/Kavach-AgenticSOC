@@ -225,8 +225,8 @@ export function explainVolumeOutcome(
     summary: `${count(cur.after_clustering_alerts ?? 0)} alerts after clustering over ${count(days.current ?? 0)} days = ${plain(cur.after_clustering_per_day, 2)} per day; ${priorClause(shown, base.after_clustering_per_day)}.`,
     formula: 'alerts left after clustering / days in the window; change = (now - prior) / prior',
     inputs: [
-      { key: 'current', label: 'After clustering, this window', value: count(cur.after_clustering_alerts ?? 0), source: `of ${count(cur.ingested_alerts ?? 0)} ingested alerts` },
-      { key: 'prior', label: 'After clustering, prior', value: count(base.after_clustering_alerts ?? 0), source: `of ${count(base.ingested_alerts ?? 0)} ingested alerts` },
+      { key: 'current', label: 'After clustering, this window', value: count(cur.after_clustering_alerts ?? 0), source: `of ${count(cur.ingested_alerts ?? 0)} ingested records` },
+      { key: 'prior', label: 'After clustering, prior', value: count(base.after_clustering_alerts ?? 0), source: `of ${count(base.ingested_alerts ?? 0)} ingested records` },
       ...windowInputs(shown),
     ],
     steps,

@@ -12,7 +12,8 @@
  * caller to render as text (#9).
  */
 import type { AssetRangeReading, SlaClockWire, SlaReadingWire } from '@/lib/explain/builders';
-import type { Case, SlaPolicy } from '@/lib/types';
+import { isEventActivity } from '@/lib/case-members';
+import type { Case, SlaPolicy, TriageRelatedCase, TriageRelationship } from '@/lib/types';
 
 import { serverSlaReading, slaReading, type SlaReading } from './caseFacts';
 import type { FpPolicy } from './shared';
@@ -62,6 +63,7 @@ export function triageSla(response: unknown): SlaReadingWire | null {
   return {
     clock: typeof sla.clock === 'string' ? sla.clock : 'response',
     start_at: str(sla.start_at),
+    start_source: str(sla.start_source),
     anchor: typeof sla.anchor === 'string' ? sla.anchor : 'created',
     responded_at: str(sla.responded_at),
     target_minutes: num(sla.target_minutes) ?? null,
@@ -88,6 +90,96 @@ export function triageAssetCidr(response: unknown): AssetRangeReading | null {
   const cidr = str(entry?.cidr);
   if (!entry || !cidr) return null;
   return { cidr: cidr.trim(), criticality: num(entry.criticality) ?? null, matchesRecorded: bool(entry.matches_recorded) };
+}
+
+/** One MITRE ATT&CK technique as the triage read names it (the bundled corpus's words). */
+export interface TriageTechnique {
+  id: string;
+  name: string;
+  tactics: string[];
+}
+
+/** The Summary's Attack chain reads these techniques and how many there are in all. */
+export interface TriageMitre {
+  techniques: TriageTechnique[];
+  /** How many the threat context lists; at least `techniques.length`. */
+  total: number;
+}
+
+/** A technique id: `T` and four digits, optionally a three-digit sub-technique. */
+const TECHNIQUE_ID = /^T\d{4}(\.\d{3})?$/;
+
+/**
+ * The triage read's `mitre` and `mitre_total` (Round 17), or null when the read carries
+ * none (an older server, or a value of the wrong shape). Every entry needs a technique id;
+ * the name and tactics are strings or are left empty. A total below the list's length reads
+ * as the list's length.
+ */
+export function readTriageMitre(response: unknown): TriageMitre | null {
+  const raw = record(response)?.mitre;
+  if (!Array.isArray(raw)) return null;
+  const techniques: TriageTechnique[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const entry = record(item);
+    const id = typeof entry?.id === 'string' ? entry.id.trim() : '';
+    if (!entry || !TECHNIQUE_ID.test(id) || seen.has(id)) continue;
+    seen.add(id);
+    const tactics = Array.isArray(entry.tactics)
+      ? entry.tactics.filter((t): t is string => typeof t === 'string' && Boolean(t.trim()))
+      : [];
+    techniques.push({ id, name: typeof entry.name === 'string' ? entry.name.trim() : '', tactics });
+  }
+  const total = num(record(response)?.mitre_total);
+  return { techniques, total: Math.max(techniques.length, total !== undefined ? Math.floor(total) : 0) };
+}
+
+const RELATIONSHIPS: ReadonlySet<string> = new Set(['correlated', 'same_entity', 'same_rule']);
+
+/**
+ * The triage read's `related` (Round 18), or null when the read carries none (an older
+ * server, or a value of the wrong shape). Every entry needs a case id; the case itself and
+ * a repeated id are dropped; an unknown relationship token is dropped; at most five. Every
+ * string stays plain data for the caller to render as text (#9).
+ */
+export function readTriageRelated(response: unknown, selfId?: string | null): TriageRelatedCase[] | null {
+  const raw = record(response)?.related;
+  if (!Array.isArray(raw)) return null;
+  const out: TriageRelatedCase[] = [];
+  const seen = new Set<string>(selfId ? [selfId] : []);
+  for (const item of raw) {
+    const entry = record(item);
+    const id = typeof entry?.case_id === 'string' ? entry.case_id.trim() : '';
+    if (!entry || !id || seen.has(id)) continue;
+    seen.add(id);
+    const relationship = Array.isArray(entry.relationship)
+      ? (entry.relationship.filter((t): t is TriageRelationship => typeof t === 'string' && RELATIONSHIPS.has(t)))
+      : [];
+    out.push({
+      case_id: id,
+      case_number: str(entry.case_number)?.trim() ?? '',
+      title: str(entry.title)?.trim() ?? '',
+      verdict: str(entry.verdict),
+      status: str(entry.status),
+      created_at: str(entry.created_at),
+      relationship: [...new Set(relationship)],
+    });
+    if (out.length >= 5) break;
+  }
+  return out;
+}
+
+/** What the case's rule values name: a detection rule, or the module that logged the events. */
+export type TriageRuleKind = 'module' | 'rule';
+
+/**
+ * The triage read's `rule_kind` (Round 19, the integration review BE-SEAM-1 and DEMO-2): `module`
+ * when the case's rule values name the module that logged the events (the default rule field,
+ * event.module), `rule` otherwise, or null when the read does not say (an older server).
+ */
+export function triageRuleKind(response: unknown): TriageRuleKind | null {
+  const value = record(response)?.rule_kind;
+  return value === 'module' || value === 'rule' ? value : null;
 }
 
 /**
@@ -117,5 +209,11 @@ export function caseSlaReading(
 ): SlaReading | null {
   const server = slaFromServer(serverSla, now);
   if (server || terminal) return server;
+  // Round 19 (EVR, C11): Event activity has no SLA (the triage read says
+  // `sla_not_tracked`), so the policy is not read for it either.
+  if (isEventActivity(c)) return null;
   return slaPolicy ? slaReading(c, slaPolicy, now) : null;
 }
+
+/** Round 19 (EVR, SPEC 5.3): the words where an Event activity case's SLA would be. */
+export const NO_SLA_EVENT_ACTIVITY = 'No SLA: event activity';

@@ -31,10 +31,9 @@ vi.mock('@/lib/download-blob', () => ({ downloadBlob: h.downloadBlob }));
 
 import type { Case, CaseEventRow, CaseEventsPage, CaseUsagePage, CaseUsageRow } from '@/lib/types';
 import { searchJson } from '@/soc/components/JsonTree';
-import { CaseEvents, flattenRecord, logsHrefFor, timeParts } from '../CaseEvents';
+import { CaseEvents, logsHrefFor } from '../CaseEvents';
 import { CaseUsageButton, tierWords } from '../CaseUsageButton';
 import { optsFromHash } from '@/soc/router';
-import { parseLogsDeepLink } from '@/soc/pages/UnifiedLogs';
 import { AllFieldsSheet } from '../AllFieldsSheet';
 import { FindingsList } from '../FindingsList';
 import { AwaitingReason, awaitingWords } from '../AwaitingReason';
@@ -91,7 +90,7 @@ describe('CaseEvents', () => {
   it('lists the events with every value as text', async () => {
     const load = vi.fn(async () => page([event('e1', { message: HOSTILE, user: HOSTILE }), event('e2')]));
     render(<CaseEvents caseId="case-1" load={load} />);
-    const rows = await screen.findAllByTestId('case-event-row');
+    const rows = await screen.findAllByTestId('event-row');
     expect(rows).toHaveLength(2);
     expect(screen.getAllByText(HOSTILE).length).toBeGreaterThan(0);
     expect(document.querySelector('img')).toBeNull();
@@ -103,11 +102,10 @@ describe('CaseEvents', () => {
     const load = vi.fn(async () => page([event('e1'), event('e2', { in_evidence: [0] }), event('e3')]));
     const onClear = vi.fn();
     render(<CaseEvents caseId="case-1" load={load} filterEventIds={['e2', 'e9']} onClearFilter={onClear} />);
-    const rows = await screen.findAllByTestId('case-event-row');
+    const rows = await screen.findAllByTestId('event-row');
     expect(rows).toHaveLength(1);
-    // One mark for a wide pane (the Rule column) and one for a narrow pane (the message
-    // cell); a container query shows one of them.
-    expect(within(rows[0]).getAllByText('Cited by finding 1').length).toBeGreaterThan(0);
+    // The marker before the message (Round 19: the one event table).
+    expect(within(rows[0]).getByText('Cited by finding 1')).toBeInTheDocument();
     expect(screen.getByTestId('case-events-filter')).toHaveTextContent(
       'Showing the 2 events one finding cites. 1 could not be read from the source.',
     );
@@ -128,7 +126,7 @@ describe('CaseEvents', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Load more events' }));
     });
     expect(load).toHaveBeenLastCalledWith('case-1', expect.objectContaining({ cursor: '50' }));
-    expect(await screen.findAllByTestId('case-event-row')).toHaveLength(1);
+    expect(await screen.findAllByTestId('event-row')).toHaveLength(1);
     expect(screen.getByTestId('case-events-count')).toHaveTextContent('1 of 120 events shown');
   });
 
@@ -152,11 +150,13 @@ describe('CaseEvents', () => {
   it('opens one event with a Table view and a JSON view that copies the exact record', async () => {
     const row = event('e1', { _raw: { message: HOSTILE, deep: { list: [1, 'two'] } } });
     render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([row]))} />);
-    fireEvent.click(await screen.findByRole('button', { name: /^Open event 2026-11-20 10:00:05 UTC$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Open event at \d\d:\d\d:05 from src-1$/ }));
     const sheet = await screen.findByRole('dialog');
-    const fields = within(sheet).getByTestId('case-event-fields');
+    // The record the case holds shows at once (no read), with the option to read it again.
+    expect(within(sheet).getByRole('button', { name: 'Read again from the source' })).toBeInTheDocument();
+    const fields = within(sheet).getByTestId('event-fields');
     expect(within(fields).getByText('deep.list[1]')).toBeInTheDocument();
-    expect(within(fields).getByText(JSON.stringify(HOSTILE))).toBeInTheDocument();
+    expect(within(fields).getByText(HOSTILE)).toBeInTheDocument();
     fireEvent.click(within(sheet).getByRole('radio', { name: 'JSON' }));
     fireEvent.click(within(sheet).getByRole('button', { name: 'Copy JSON' }));
     await waitFor(() => expect(h.copyText).toHaveBeenCalled());
@@ -166,8 +166,8 @@ describe('CaseEvents', () => {
 
   it('returns focus to the row it opened from when the event sheet closes', async () => {
     render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1'), event('e2', { ts: '2026-11-20T10:00:09+00:00' })]))} />);
-    const second = await screen.findByRole('button', { name: /^Open event 2026-11-20 10:00:09 UTC$/ });
-    second.focus();
+    const second = await screen.findByRole('button', { name: /^Open event at \d\d:\d\d:09 from src-1$/ });
+    act(() => second.focus());
     fireEvent.click(second);
     const sheet = await screen.findByRole('dialog');
     fireEvent.keyDown(sheet, { key: 'Escape' });
@@ -175,9 +175,27 @@ describe('CaseEvents', () => {
     await waitFor(() => expect(document.activeElement).toBe(second));
   });
 
+  it('names each day of the events, the first one too, and puts the day in a row name when they span days (CON-3)', async () => {
+    // Noon UTC keeps each event on its own day in any test zone.
+    const rows = [event('e1', { ts: '2026-12-12T12:00:05+00:00' }), event('e2', { ts: '2026-12-13T12:00:09+00:00' })];
+    render(<CaseEvents caseId="case-1" load={vi.fn(async () => page(rows))} />);
+    await screen.findAllByTestId('event-row');
+    const days = Array.from(document.querySelectorAll('tr[data-day-row]')).map((tr) => tr.textContent);
+    expect(days).toEqual(['12 Dec 2026', '13 Dec 2026']);
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:05 on 12 Dec 2026 from src-1$/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:09 on 13 Dec 2026 from src-1$/ })).toBeInTheDocument();
+  });
+
+  it('labels the one day of events that share a day, and keeps the short row name', async () => {
+    render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1'), event('e2', { ts: '2026-11-20T10:00:09+00:00' })]))} />);
+    await screen.findAllByTestId('event-row');
+    expect(document.querySelectorAll('tr[data-day-row]')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Open event at \d\d:\d\d:05 from src-1$/ })).toBeInTheDocument();
+  });
+
   it('downloads the shown events as NDJSON and links them to Logs', async () => {
     render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1'), event('e2')]))} />);
-    await screen.findAllByTestId('case-event-row');
+    await screen.findAllByTestId('event-row');
     fireEvent.click(screen.getByRole('button', { name: 'Download these events (NDJSON)' }));
     const [name, blob] = h.downloadBlob.mock.calls[0];
     expect(name).toBe('case-1-events.ndjson');
@@ -190,44 +208,57 @@ describe('CaseEvents', () => {
     expect(lines.map((line) => JSON.parse(line).id)).toEqual(['e1', 'e2']);
     const link = screen.getByRole('link', { name: 'Open in Logs' });
     expect(link.getAttribute('href')).toBe(logsHrefFor([event('e1'), event('e2')]));
-    expect(link.getAttribute('href')).toContain('sourceId=src-1');
-    expect(link.getAttribute('href')).toContain('rule=ssh-brute');
+    window.location.hash = link.getAttribute('href') ?? '';
+    // Round 19: the sources and rules as a query, written by the one serialiser.
+    expect(optsFromHash()).toMatchObject({ q: '@source:"src-1" AND @rule:"ssh-brute"' });
+    window.location.hash = '';
   });
 
-  it('leaves out a rule the Logs page would refuse, so the link still opens the window', () => {
-    // Logs ignores a link whole when one part breaks its grammar (a control character,
-    // more than 256 characters); the source and the window must still reach it.
-    for (const rule of ['ssh\u0007brute', 'x'.repeat(257), '   ']) {
-      const href = logsHrefFor([event('e1', { rule })]) ?? '';
-      window.location.hash = href;
-      const link = parseLogsDeepLink(optsFromHash());
-      expect(link).not.toBeNull();
-      expect(link?.sourceId).toBe('src-1');
-      expect(link?.from).toBeTruthy();
-      expect(link?.rule).toBeUndefined();
-    }
-    window.location.hash = logsHrefFor([event('e1')]) ?? '';
-    expect(parseLogsDeepLink(optsFromHash())?.rule).toBe('ssh-brute');
-    window.location.hash = '';
+  it('writes sources and rules as value lists, leaving out a part it cannot write', () => {
+    const at = (href: string | null) => {
+      window.location.hash = href ?? '';
+      const opts = optsFromHash();
+      window.location.hash = '';
+      return opts;
+    };
+    // Several sources and rules: OR-ed value lists over the rows' window, a minute either side.
+    expect(
+      at(logsHrefFor([event('e1'), event('e2', { source_id: 'src-2', rule: 'x "quoted" rule', ts: '2026-11-20T10:05:00+00:00' })])),
+    ).toEqual({
+      q: '@source:("src-1" OR "src-2") AND @rule:("ssh-brute" OR "x \\"quoted\\" rule")',
+      from: '2026-11-20T09:59:05Z',
+      to: '2026-11-20T10:06:00Z',
+    });
+    // A rule the serialiser refuses (a control character) leaves the rule part out; the
+    // source and the window still open.
+    expect(at(logsHrefFor([event('e1', { rule: 'ssh\u0007brute' })]))?.q).toBe('@source:"src-1"');
+    // More than 20 rules leaves that part out.
+    const many = Array.from({ length: 21 }, (_, i) => event(`e${i}`, { rule: `rule-${i}` }));
+    expect(at(logsHrefFor(many))?.q).toBe('@source:"src-1"');
+  });
+
+  it('says how many events the case keeps when it keeps only the newest', async () => {
+    // The wording is EVR's one `memberRetentionText` (lib/case-members.ts, its own unit test).
+    const load = vi.fn(async () => ({ ...page([event('e1')], { expected: 1 }), member_total: 7 }) as CaseEventsPage);
+    render(<CaseEvents caseId="case-1" load={load} />);
+    expect(await screen.findByTestId('case-events-retention')).toHaveTextContent('The case keeps its newest 1 of 7 events.');
+  });
+
+  it('says nothing about retention when the case kept every event or the total is absent', async () => {
+    const kept = vi.fn(async () => ({ ...page([event('e1')], { expected: 1 }), member_total: 1 }) as CaseEventsPage);
+    const { unmount } = render(<CaseEvents caseId="case-1" load={kept} />);
+    await screen.findAllByTestId('event-row');
+    expect(screen.queryByTestId('case-events-retention')).toBeNull();
+    unmount();
+    render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1')], { expected: 1 }))} />);
+    await screen.findAllByTestId('event-row');
+    expect(screen.queryByTestId('case-events-retention')).toBeNull();
   });
 
   it('has no accessibility violations', async () => {
     const { container } = render(<CaseEvents caseId="case-1" load={vi.fn(async () => page([event('e1')]))} />);
-    await screen.findAllByTestId('case-event-row');
+    await screen.findAllByTestId('event-row');
     expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('splits a time into its date and clock for a narrow pane, and keeps other text whole', () => {
-    expect(timeParts('2026-11-20 10:00:05 UTC')).toEqual(['2026-11-20', '10:00:05 UTC']);
-    expect(timeParts('Time not recorded')).toEqual(['Time not recorded']);
-  });
-
-  it('flattens a record to paths and values', () => {
-    expect(flattenRecord({ a: { b: [1, 'x'] }, c: {} }).fields).toEqual([
-      { path: 'a.b[0]', text: '1' },
-      { path: 'a.b[1]', text: '"x"' },
-      { path: 'c', text: '{}' },
-    ]);
   });
 });
 
@@ -484,7 +515,7 @@ describe('FindingsList', () => {
     const onShowEvents = vi.fn();
     render(<FindingsList findings={[{ summary: 'Burst.', event_ids: ['e1', 'e2', 'e1'] }]} onShowEvents={onShowEvents} />);
     fireEvent.click(screen.getByRole('button', { name: 'Cites 2 events' }));
-    expect(onShowEvents).toHaveBeenCalledWith(['e1', 'e2']);
+    expect(onShowEvents).toHaveBeenCalledWith(['e1', 'e2'], 0);
   });
 
   it('lists the cited ids as text with Copy when there is no table to open', async () => {

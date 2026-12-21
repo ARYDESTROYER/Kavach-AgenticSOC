@@ -48,14 +48,14 @@ rule. The image/build pipeline passes these names directly:
 
 | Variable | Meaning |
 |---|---|
-| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.0`) |
+| `TLSOC_VERSION` | Compose image tag/build argument; must match the code's Semantic Version (`0.2.1`) |
 | `TLSOC_RELEASE_CHANNEL` | `testing` by default; set to `stable` only for the accepted `main`/tag build |
 | `TLSOC_BUILD_SHA` | Exact source commit embedded in `/api/health/build-info`, image metadata, and newly produced operational records. The shipped Compose and demo wrappers derive it from the checkout via `scripts/lib/build-identity.sh`; a value supplied by the supervised bootstrap, or pinned to a non-empty, non-`unknown` value in `.env`, is used unchanged. Only when every source is absent does it remain the literal `unknown` |
 | `TLSOC_BUILD_DATE` | Build timestamp embedded in `/api/health/build-info` and image metadata, derived on the same terms as `TLSOC_BUILD_SHA`. Supply BOTH or neither: a half-stamped pair identifies no reproducible build |
 | `TLSOC_SOURCE_URL` | Dockerfile build argument for the canonical source URL embedded in OCI image metadata; the reference Compose files currently use the Dockerfile's repository default |
 
 The release channel is independent of SemVer: both the accepted Testing candidate and
-its Stable promotion are application `0.2.0`. Promotion changes provenance/channel,
+its Stable promotion are application `0.2.1`. Promotion changes provenance/channel,
 not the source version.
 
 `GET /api/health/build-info` answers two deliberately different questions about the
@@ -305,6 +305,7 @@ widen what chat may do; the assistant is read-only by construction.
 | `max_concurrent_turns_global` | 48 | 1–100 | Both | Questions one backend process runs at once |
 | `max_indicator_lookups` | 3 | 0–10 | Both | Third-party indicator lookups per question; 0 turns the lookup off |
 | `max_indicator_lookups_per_conversation` | 10 | 0–50 | Both | Third-party indicator lookups per conversation |
+| `max_log_reads_per_turn` | 40 | 1 to 400 | Both | Log source reads one question may make (one lookup reading one source counts once); a lookup past it is not run, and the answer says "Not read: this question reached its limit of N log source reads". Repaired and clamped on load |
 | `chat_daily_cap_usd` | `null` | ≥ 0 | Both | Optional daily chat spending limit in US dollars (UTC day); `null` or 0 is off |
 | `default_stream_mode` | `steps` | `steps`, `text` | Both | Live mode for viewers who have not chosen one |
 | `allow_text_streaming` | `true` | `true`, `false` | Both | Allow answers to be typed out word by word |
@@ -371,10 +372,44 @@ it which cases the policy closes automatically.
 | `require_distinct_approver` | `false` | Nobody who wrote or edited a version may publish it |
 | `step_approvals` | `false` | Honour the approver role an Action or Record step names |
 | `review_every_days_default` | 180 | Review cadence of a new operator runbook, 30 to 730 days |
+| `investigator_guidance_max_chars` | 6,000 | How many characters of a Published runbook's investigator guidance the investigator may read, 3,000 to 30,000. A version over it is published for people only and never given to the investigator (a fallback never is, at any length). Each 1,000 characters adds about 250 tokens to every investigation step, so raise `caps.max_tokens` with it. The one-shot migration and the built-ins keep the 3,000 floor |
 | `runbooks_config_version` | 1 | Internal marker of the one-time mapping below |
 
-Stored values are repaired, never rejected: a malformed switch takes its default and an
-out-of-range cadence is clamped.
+Stored values are repaired, never rejected: a malformed switch takes its default, and an
+out-of-range cadence or guidance limit is clamped. A settings write with a guidance limit
+outside 3,000 to 30,000 answers `422`.
+
+**Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
+Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a
+separate investigation beside the normal one and compares what Agentic SOC would do. It
+never changes a case or a decision. `sample_rate`, `max_cases_per_trial_per_day`,
+`target_pairs_default`, `min_days_default`, `max_days`, `lookup_dry_run` and
+`disagreement_review` are copied onto a trial when it starts, so a change to them applies to
+new trials. Every other key applies at once: the switch pauses every running trial, and the
+daily caps, the spend cap, the headroom and the review count bind running trials too.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `enabled` | `true` | Runbook trials may run. Off pauses every trial; nothing is sampled or spent |
+| `sample_rate` | empty | The share of matching new cases a trial samples, 0.0005 to 1. Empty is automatic: aimed at the per-trial daily cap from yesterday's matching cases |
+| `max_cases_per_trial_per_day` | 20 | The most cases one trial investigates separately in a day, 1 to 500 |
+| `max_shadow_runs_per_day` | 100 | The most separate investigations all trials run in a day, 1 to 2,000 |
+| `daily_spend_usd` | 1.00 | The most all trials may spend in a UTC day, 0.01 to 1,000, inside the daily AI budget |
+| `budget_headroom` | 0.8 | No separate investigation starts once the day's AI spend, the next call included, would reach this share of the daily (or monthly) budget, stored as a fraction from 10% to 90%; with no budget limit set, only `daily_spend_usd` applies |
+| `max_active_trials` | 5 | The most trials running at once, 1 to 20 |
+| `target_pairs_default` | 100 | The paired cases a new trial aims for, 30 to 2,000; the publisher can change it when starting |
+| `min_days_default` | 14 | The fewest days a new trial runs before a reading other than Trial behind, 1 to 90 |
+| `max_days` | 90 | Days after which a trial stops sampling, 7 to 365 |
+| `lookup_dry_run` | `true` | Run the version's read-only lookups on sampled cases the normal investigation sent to a person, and keep only the counts |
+| `disagreement_review` | `true` | Ask a person, blind, to review a case closed automatically that the trial would not have closed |
+| `max_disagreement_reviews_per_day` | 5 | The most review requests all trials make in a day, 0 to 50, apart from the random sample's caps |
+| `require_trial_before_publish` | `false` | Publish an operator runbook version only from a trial |
+
+Stored trial values are repaired the same way: a malformed switch takes its default, and an
+out-of-range number is clamped (a whole-number field is cut to a whole number). A settings
+write with a trial value outside its range answers `422`. Every separate investigation's
+model call goes through the one gateway on its own `runbook_trial` usage surface and counts
+inside the daily AI budget.
 
 **Keys accepted from earlier versions.** A stored configuration from before Round 14 is
 mapped once, by meaning, when it is read, and then stamped:
@@ -480,7 +515,7 @@ repaired to `true`, never rejected. See [Team activity](../analyst/team-activity
 ### Auto-close review
 
 `auto_close_review` controls the random review of automatic closes, edited in the
-**Auto-close review** group of **Settings → General → Detection**:
+**Auto-close review** group of **Settings → General → Correlation, risk, auto-close**:
 
 | Key | Default | Range | Meaning |
 |---|---|---|---|
@@ -495,6 +530,111 @@ its default), but a settings write with an out-of-range or malformed value is re
 with HTTP 422, so an administrator never gets a value they did not type. None of these
 values is read by the close or escalate decision, and a review never changes a case's
 status, decider or disposition. See [Auto-close review](../automation/auto-close-review.md).
+
+### Event routing
+
+`events_routing` decides how a cluster from a feed explicitly declared as Events reaches a
+paid investigation (Round 19), edited under **Settings → Advanced → Event routing**;
+`budget.events_share` is edited on the Budget card on **Models** (**Stop event
+investigations at**) and through `PUT /api/budget`:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `events_routing.mode` | `signal` | `signal`, `volume` | `signal`: a cluster goes to an investigation only when a signal fires; `volume`: the Round 10 routing score gate. Records whose feed declares no role keep the routing score gate in both modes |
+| `events_routing.severity_signal` | `high` | `high`, `critical`, `off` | The severity signal fires on high or critical events, on critical only, or never, on the source's own scale |
+| `events_routing.mitre_rule_signal` | `true` | `true`, `false` | A detection rule mapped to ATT&CK, or a bundled ModSecurity detection, is a signal |
+| `events_routing.asset_criticality_min` | 70 | 1 to 100 | The asset criticality from which a busy asset with a sign beyond volume is a signal |
+| `events_routing.asset_cooldown_hours` | 24 | 0 to 168 | Hours before the asset signal can send the same cluster signature again |
+| `events_routing.attach_save_seconds` | 120 | 30 to 3,600 | How often a busy Event activity case saves the events it gathered |
+| `events_routing.changed_on_upgrade` | `false` | `true`, `false` | Set by the upgrade when a feed is declared as Events; cleared when an administrator changes the mode or keeps it |
+| `budget.events_share` | 0.6 | 0 to 1 | Investigations of event clusters stop once the day's AI spend, chat excluded, reaches this share of the daily budget (or of the 30-day budget), so alerts keep the rest; 1.0 turns the share off |
+
+A preferences document stored before Round 19 adopts `{"mode": "signal"}` on load, marked
+`changed_on_upgrade` only when an enabled source declares an Events feed. Stored values are
+repaired on load (an unknown mode reads `signal`, a number out of range is clamped, a
+malformed share reads 0.6), but a settings write with an out-of-range or malformed value is
+refused with HTTP 422. Routing never changes the risk score or the close or escalate
+decision. See [Automation](../automation/index.md#event-routing).
+
+### Investigator log access
+
+`investigator_logs` decides how the automatic investigator reads your logs (Round 20), edited
+under **Settings → Advanced → Investigator log access**; the two log read caps sit in
+**Per-case caps** on the same page:
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `investigator_logs.mode` | `v1` | `v1`, `v2` | `v1`: the original access, `es_query` on the case's own source over the last 24 hours. `v2`: every eligible log source, an opening read, a case window, a read cap and grounded citations. Off (`v1`) by default in 0.2.1 |
+| `investigator_logs.sources` | `all` | `all`, `origin` | v2 reads every log source you can browse (the case's own first), or only the case's own |
+| `investigator_logs.max_window` | `30d` | `24h`, `7d`, `30d` | No v2 read starts earlier than this before the case's last event |
+| `investigator_logs.opening_read` | `true` | `true`, `false` | Read the case's entity, host and user in code before the first step (at most half of the read cap) |
+| `investigator_logs.max_tool_calls` | 8 | 2 to 20 | v2 tool calls per investigation; the opening read counts one |
+| `investigator_logs.max_tokens` | 120,000 | at least 1,000 | v2 tokens per investigation, prompt and completion together (the original access uses `caps.max_tokens`) |
+| `investigator_logs.timeout_seconds` | 300 | at least 30 | v2 time per investigation, in seconds (an estimate: model latency decides it) |
+| `investigator_logs.enrich_counterparts` | `false` | `true`, `false` | Send up to 3 addresses read in logs per investigation to your enrichment providers |
+| `caps.max_log_reads_per_investigation` | 12 | 1 to 100 | Source reads one v2 investigation may make; one lookup on one source counts once |
+| `caps.max_log_reads_per_minute_per_source` | 120 | 10 to 6,000 | The read limiter's refill per source per minute, shared by chat, investigations, the daily event review and trial investigations in that order of priority; counted in each backend process |
+
+`investigator_logs.mode_version` is a migration marker the server keeps (a settings write
+never changes it). Stored values are repaired on load (a non-object block reads the defaults,
+a number out of range is clamped, a malformed value reads its default), but a settings write
+with an out-of-range or malformed value is refused with HTTP 422 naming the key, shown at its
+field in Settings. The two log read caps have a maximum because they protect your SIEM; the
+other per-case caps have none. Replay runs stay on `v1`. Nothing here changes the risk score
+or the close or escalate decision. See
+[Investigation](../analyst/investigation.md#what-the-investigator-reads).
+
+### Daily event review
+
+`hunting` holds the daily event review's plan (Round 20). It holds no on or off switch and no
+owner: those live with the review's schedule, and the review is off until a person turns it on
+(see [Daily event review](../analyst/daily-event-review.md)). The plan is edited only on
+**Triage → Workspace → Hunts → Schedule** (`PUT /api/hunts/schedule`); `PUT /api/settings`
+that changes it answers `409 hunting_moved`.
+
+| Key | Default | Range | Meaning |
+|---|---|---|---|
+| `hunting.schedule.local_time` | `06:00` | `HH:MM`, from the ingestion delay after midnight to 23:59 | When the review runs, in its zone |
+| `hunting.schedule.timezone` | empty | empty or an IANA zone name | Empty uses the SLA policy's zone (UTC when it has none) |
+| `hunting.schedule.days` | all seven | a non-empty set of `mon` to `sun` | Weekdays of the run (the fire date); a skipped day is never reviewed later |
+| `hunting.schedule.catch_up_hours` | 12 | 0 to 23 | How late a run may still start after the backend was down, setup was unfinished, its owner could not be checked or a manual run was running |
+| `hunting.schedule.ingestion_delay_minutes` | 15 | 0 to 120 | The reviewed window ends no later than now minus this |
+| `hunting.sources` | empty | at most 8 source ids | The sources the review reads; turning it on needs at least one |
+| `hunting.max_reads_per_run` | 60 | 10 to 400 | Source reads one run may make (one method on one source counts once) |
+| `hunting.max_minutes_per_run` | 30 | 5 to 120 | The run's time limit |
+| `hunting.read_deadline_seconds` | 20 | 2 to 60 | One read's limit, its wait for the source's read limit included |
+| `hunting.max_manual_runs_per_day` | 2 | 0 to 10 | Run now per UTC day, for everyone together |
+| `hunting.sample_size` | 200 | 50 to 500 | Events the random review samples |
+| `hunting.history_days` | 14 | 3 to 30 | The history first-seen and rare values compare against |
+| `hunting.lead_caps.indicators`, `.first_seen`, `.rare`, `.random` | 4, 4, 3, 5 | 0 to 10 | The most leads each method keeps |
+| `hunting.lead_caps.library` | 2 | 0 to 5 | The most leads each library hunt keeps; all the caps together, the library's once per library slot, at most 40 |
+| `hunting.lead_floor_points` | 25 | 10 to 100 | The score a random review lead needs |
+| `hunting.slots.indicators`, `.first_seen`, `.rare`, `.random_review` | `true` | `true`, `false` | Methods 1 to 4 |
+| `hunting.slots.library` | 2 | 0 to 2 | Library hunts a run |
+| `hunting.slots.lead_triage` | `false` | `true`, `false` | Lead triage by the investigator, off by default |
+| `hunting.lead_triage_top_k` | 3 | 1 to 5 | Leads the investigator reads |
+| `hunting.watchlist` | empty | at most 200 entries `{kind, value, note}` | Values swept every day: `ip` (an address or range), `user`, `host`, `domain`, `hash` or `url`; a note of at most 200 characters |
+| `hunting.spend.per_run_usd` | 0.50 | 0 to 5 | Lead triage spend per run |
+| `hunting.spend.daily_usd` | 1.00 | 0 to 20 | Lead triage spend per budget day |
+| `hunting.spend.budget_headroom` | 0.8 | 0.10 to 0.90 | No lead triage call once the day's AI spend would reach this share of the daily budget, or the 30-day spend this share of the monthly budget |
+| `hunting.suppression_default_days` | 30 | 1 to 180 | Mark benign's default length |
+| `hunting.plan_revision` | 0 | 0 or more | Bumped by every save; a save sends the revision it read |
+| `notifications.triggers.on_daily_review` | `false` | `true`, `false` | Send each scheduled review's one-line notice and report link to every enabled notification channel (the switch **Daily event review finished** under **Settings → Integrations → Alerting & notifications**) |
+
+Stored values are repaired on load: a malformed value reads its default, a number out of range
+is clamped, an unknown zone reads empty, a time earlier than the ingestion delay after midnight
+moves to it, an empty day set reads all seven, a watchlist entry that is not valid for its kind
+is dropped, lead caps adding up to more than 40 are scaled down, and a source that no longer
+exists is dropped from `hunting.sources` (deleting a source, or a sources reset, drops it at
+once, not only on the next load). Nothing in `hunting` can make the stored settings fail to
+load. With `hunting.schedule.timezone` empty, a change of `sla.timezone` moves the review too;
+made while the review is on, it writes a `hunt.schedule_changed` audit row naming any hours it
+leaves unreviewed, and the Schedule tab warns about them. A write through the Schedule tab with
+an out-of-range or malformed value is refused with `422 hunt_schedule_invalid` naming the field
+("06:75 is not a time of day", "The lead limits add up to 44; the most is 40.").
+
+The read limiter's `caps.max_log_reads_per_minute_per_source` (above) is shared: the review reads
+at the lowest priority, at most a fifth of each source's refill.
 
 ### Discounted alert inference
 

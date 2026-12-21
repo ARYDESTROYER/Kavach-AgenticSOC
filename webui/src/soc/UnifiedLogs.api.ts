@@ -19,6 +19,7 @@
  * grant no trust. Secrets are never returned by the endpoint.
  */
 import { api } from '@/lib/api';
+import type { LogEntityKind, LogEntityRole } from '@/soc/chat/blocks/schema';
 
 /**
  * One merged log row from `GET /api/logs`.
@@ -39,6 +40,12 @@ export interface UnifiedLogRow {
   rule: string | null;
   severity: number;
   message: string;
+  /** Round 18: the index a pull source's event came from (absent for a push source). */
+  index?: string;
+  /** Round 19: the role of the feed the event came from (absent on an older backend). */
+  role?: 'events' | 'alerts';
+  /** Round 19: the id of that feed (`''` for a source without feeds). */
+  feed_id?: string;
   _raw: Record<string, unknown>;
 }
 
@@ -93,6 +100,10 @@ export interface UnifiedLogsFilters {
   rule: string | null;
   severity: LogSeverityLevel | null;
   severity_gte: LogSeverityLevel | null;
+  /** Round 18: present only when an entity filter was applied. */
+  entity?: string;
+  entity_kind?: LogEntityKind;
+  entity_role?: LogEntityRole;
 }
 
 /**
@@ -141,6 +152,15 @@ export interface UnifiedLogsQuery {
   severity?: LogSeverityLevel;
   /** Round 14: this named level or above. */
   severity_gte?: LogSeverityLevel;
+  /**
+   * Round 18 (LOGQ SPEC §2.2): one entity (an IP or network, a user, a host, a domain, a
+   * hash, a URL) on every role field of its kind: the population a chat entity answer
+   * counted. `entity_kind` is inferred for an IP, CIDR, hash or URL; `entity_role`
+   * keeps one direction. The server echoes them in `filters` when applied.
+   */
+  entity?: string;
+  entity_kind?: LogEntityKind;
+  entity_role?: LogEntityRole;
 }
 
 /**

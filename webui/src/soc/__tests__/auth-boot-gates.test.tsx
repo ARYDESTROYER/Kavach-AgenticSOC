@@ -111,14 +111,21 @@ describe('Boot gate — must-change-password on reload (finding 0)', () => {
 });
 
 describe('Boot gate: the hand-off spinner reveals late (sign-in hand-off)', () => {
-  it('marks the boot spinner for the 300ms delayed reveal, on the canvas', async () => {
+  it('marks the boot spinner for the 300ms delayed reveal, on the sign-in canvas', async () => {
     // A pending session check holds the boot gate on its spinner.
     meMock.mockImplementation(() => new Promise(() => undefined));
     render(<App />);
     const spinner = await screen.findByRole('status', { name: 'Starting console…' });
     // `login-delayed-reveal` (theme.css) keeps a fast load from flashing a spinner
-    // between the sign-in page and the Console; the shared canvas avoids a colour jump.
-    expect(spinner).toHaveClass('login-delayed-reveal', 'bg-canvas', 'min-h-dvh');
+    // between the sign-in page and the Console. Round 17: the sign-in page paints the
+    // identity canvas, so the spinner sits on that canvas, painted at once (only the
+    // spinner itself waits), and neither the boot nor the hand-off changes colour around
+    // the sign-in page.
+    expect(spinner).toHaveClass('login-delayed-reveal', 'min-h-dvh');
+    const canvas = spinner.closest('.login-auth-canvas') as HTMLElement;
+    expect(canvas).not.toBeNull();
+    expect(canvas).toHaveClass('min-h-dvh');
+    expect(canvas).not.toHaveClass('login-delayed-reveal');
   });
 });
 

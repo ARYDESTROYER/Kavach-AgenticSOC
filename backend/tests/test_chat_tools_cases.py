@@ -291,6 +291,35 @@ async def test_explain_decision_forwarding_needs_sources_read(store: CaseStore) 
     assert out.observation["recorded"]["last_decision_reason"] == "FALSE_POSITIVE auto-closed"
 
 
+async def test_explain_decision_forwarding_counts_against_the_log_read_limit(store: CaseStore) -> None:
+    # Round 18 (LOGQ SPEC §5): the forwarding explanation re-reads the case's source
+    # events, so it holds its reads on the question's log read limit: the member events
+    # by id and each widening window, at most. Past the limit it is not read, with the
+    # same notice the log tools give, and the summary claims no re-read.
+    from app.agents.chat_tools.common import ToolCall, call_scope
+    from app.engine.case_cluster import widen_windows
+
+    seen: list[str] = []
+
+    async def cluster_for_case(case):
+        seen.append(case.case_id)
+        return None
+
+    ctx = make_ctx(cases=store, cluster_for_case=cluster_for_case)
+    case = await store.get("case-0002")
+    worst = (1 if case.member_event_ids else 0) + len(widen_windows(ctx.prefs.investigate_lookback))
+    ledger = TaintLedger(max_log_reads=worst)
+    with call_scope(ToolCall(turn_id="t", taint=ledger)):
+        out = await ExplainDecisionTool().run(ctx, case_id="case-0002", include=["forwarding"])
+        assert "forwarding" in out.observation and seen == ["case-0002"]
+        assert ledger.log_reads == worst
+        out = await ExplainDecisionTool().run(ctx, case_id="case-0003", include=["forwarding"])
+    assert "forwarding" not in out.observation and seen == ["case-0002"]
+    assert out.observation["notes"] == [
+        f"forwarding not read: this question reached its limit of {worst} log source reads"]
+    assert "case events re-read" not in out.summary and not out.query
+
+
 async def test_shift_report_uses_the_snapshot_only() -> None:
     class Standup:
         def __init__(self) -> None:

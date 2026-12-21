@@ -156,10 +156,20 @@ def test_console_close_with_reason_records_it(client: TestClient) -> None:
     assert info["via"] == "console" and info["reason"] == "Handled by the vendor."
 
 
-def test_reason_longer_than_500_characters_is_422(client: TestClient) -> None:
+def test_reason_longer_than_5000_characters_is_422(client: TestClient) -> None:
+    # Round 17: the reason holds 5,000 characters (it held 500).
     _seed_with_run(client, "case-c04")
-    r = client.post("/api/cases/case-c04/action", json={"action": "close", "open_steps_reason": "x" * 501})
+    r = client.post("/api/cases/case-c04/action", json={"action": "close", "open_steps_reason": "x" * 5_001})
     assert r.status_code == 422
+
+
+def test_a_reason_of_5000_characters_is_kept_whole(client: TestClient) -> None:
+    _seed_with_run(client, "case-c04b")
+    reason = "y" * 5_000
+    r = client.post("/api/cases/case-c04b/action", json={"action": "close", "open_steps_reason": reason})
+    assert r.status_code == 200, r.text
+    rows = _rows(client, "case-c04b")
+    assert len(rows) == 1 and rows[0]["tool_input"]["reason"] == reason
 
 
 @pytest.mark.parametrize("body", [

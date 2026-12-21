@@ -2,6 +2,7 @@ import * as React from 'react';
 import { Command as CommandPrimitive } from 'cmdk';
 import { Search } from 'lucide-react';
 import { cn } from '@/lib/cn';
+import { menuHighlight } from '@/lib/ui-recipes';
 
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
@@ -111,6 +112,8 @@ const CommandItem = React.forwardRef<
       'relative flex cursor-default select-none items-center gap-2 rounded-sm px-2.5 py-2 text-sm outline-none transition-colors',
       'focus:bg-accent focus:text-accent-foreground',
       'data-[selected=true]:bg-accent data-[selected=true]:text-accent-foreground',
+      // The 3:1 leading rule beside the wash (the wash alone is 1.27:1 light, 1.09:1 dark).
+      menuHighlight,
       'data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50',
       '[&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 [&_svg]:text-muted-foreground',
       className,

@@ -329,7 +329,7 @@ describe('HumanVsAiCard', () => {
     //    bare count beside a case cohort reads as part of it; the clause that says which
     //    population moved to the help.
     const alerts = within(card).getByTestId('human-vs-ai-alerts');
-    expect(alerts).toHaveTextContent('125 alerts ingested');
+    expect(alerts).toHaveTextContent('125 records ingested');
     expect(alerts).not.toHaveTextContent(/ingest-hour tally/i);
     expect(HUMAN_VS_AI_HELP).toMatch(/ingest-hour tally, not this case cohort/i);
 
@@ -550,7 +550,7 @@ describe('CloseAttributionChart — stacked columns', () => {
     // than the caller's bare-clock label: the first names its day, later ones on that day
     // read the time alone.
     expect(screen.getAllByTestId('human-vs-ai-x-tick').map((t) => t.textContent)).toEqual([
-      'Jul 1 05:00',
+      '1 Jul 05:00',
       '06:00',
       '07:00',
       '08:00',
@@ -591,7 +591,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     expect(screen.getByTestId('human-vs-ai-focus-ring')).toBeInTheDocument();
 
     // Header: the full UTC range + "In progress"; then the closed total.
-    expect(tipText('range')).toBe('Jul 1, 08:00–09:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 08:00 to 09:00 UTC');
     expect(tipText('progress')).toBe('In progress');
     expect(tipText('closed-value')).toBe('3');
     // One row per closer TOP→BOTTOM in stack order — zero rows INCLUDED.
@@ -608,7 +608,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     expect(tipText('fp-value')).toBe('33%');
     expect(tipText('fp-label')).toBe('false positive rate');
     expect(tipText('alerts-value')).toBe('55');
-    expect(tipText('alerts-label')).toBe('alerts ingested (not cases)');
+    expect(tipText('alerts-label')).toBe('records ingested (not cases)');
     // A bounded window makes every count a lower bound, and the tooltip says so.
     expect(tipText('bound')).toMatch(/lower bounds/i);
 
@@ -624,7 +624,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     await user.tab();
     await user.tab();
     await user.keyboard('{Home}');
-    expect(tipText('range')).toBe('Jul 1, 05:00–06:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 05:00 to 06:00 UTC');
     expect(within(tip()).queryByTestId('human-vs-ai-tooltip-progress')).toBeNull();
     const values = Array.from(
       tip().querySelectorAll('[data-testid$="-value"]'),
@@ -653,15 +653,15 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     await user.tab();
     const fig = figure();
     expect(fig).toHaveFocus();
-    expect(tipText('range')).toBe('Jul 1, 08:00–09:00 UTC'); // starts at the newest
+    expect(tipText('range')).toBe('1 Jul, 08:00 to 09:00 UTC'); // starts at the newest
 
     await user.keyboard('{Home}');
-    expect(tipText('range')).toBe('Jul 1, 05:00–06:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 05:00 to 06:00 UTC');
     await user.keyboard('{ArrowLeft}'); // clamps at the first bucket
-    expect(tipText('range')).toBe('Jul 1, 05:00–06:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 05:00 to 06:00 UTC');
 
     await user.keyboard('{ArrowRight}');
-    expect(tipText('range')).toBe('Jul 1, 06:00–07:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 06:00 to 07:00 UTC');
     // The unmeasured bucket says so — never "0 closed".
     expect(tipText('closed-value')).toBe('—');
     expect(tipText('closed-label')).toBe('closed, not measured');
@@ -670,15 +670,15 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     expect(tipText('alerts-reason')).toBe('not recorded');
 
     await user.keyboard('{ArrowRight}');
-    expect(tipText('range')).toBe('Jul 1, 07:00–08:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 07:00 to 08:00 UTC');
     // A measured zero IS a zero, with no share invented for an empty denominator.
     expect(tipText('closed-value')).toBe('0');
     expect([tipText('system-share'), tipText('human-share'), tipText('ai-share')]).toEqual(['', '', '']);
 
     await user.keyboard('{End}');
-    expect(tipText('range')).toBe('Jul 1, 08:00–09:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 08:00 to 09:00 UTC');
     await user.keyboard('{ArrowRight}'); // clamps at the last bucket
-    expect(tipText('range')).toBe('Jul 1, 08:00–09:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 08:00 to 09:00 UTC');
 
     // The focus ring follows the active slot.
     const ring = screen.getByTestId('human-vs-ai-focus-ring');
@@ -698,7 +698,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     expect(screen.queryByTestId('human-vs-ai-tooltip')).toBeNull();
     expect(fig).toHaveFocus();
     await user.keyboard('{ArrowLeft}');
-    expect(tipText('range')).toBe('Jul 1, 07:00–08:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 07:00 to 08:00 UTC');
   });
 
   it('announces each keyboard move through a polite live region', async () => {
@@ -711,12 +711,12 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     await user.tab();
     await user.keyboard('{Home}');
     expect(live).toHaveTextContent(
-      'Jul 1, 05:00–06:00 UTC: 4 closed. AI agent 2, Human 1, System 1.',
+      '1 Jul, 05:00 to 06:00 UTC: 4 closed. AI agent 2, Human 1, System 1.',
     );
     await user.keyboard('{ArrowRight}');
-    expect(live).toHaveTextContent('Jul 1, 06:00–07:00 UTC: close attribution not measured.');
+    expect(live).toHaveTextContent('1 Jul, 06:00 to 07:00 UTC: close attribution not measured.');
     await user.keyboard('{End}');
-    expect(live).toHaveTextContent(/^Jul 1, 08:00–09:00 UTC, in progress: 3 closed\./);
+    expect(live).toHaveTextContent(/^1 Jul, 08:00 to 09:00 UTC, in progress: 3 closed\./);
   });
 
   it('opens on hover over the WHOLE slot, highlights it, and stays dismissible', async () => {
@@ -731,13 +731,13 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
 
     // High in the plot, far above the short bar, still opens slot 0.
     fireEvent.mouseMove(fig, { clientX: gutter + slot * 0.5, clientY: 10 });
-    expect(tipText('range')).toBe('Jul 1, 05:00–06:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 05:00 to 06:00 UTC');
     expect(firstSlotBand()).toBeInTheDocument();
     // Hover is not keyboard focus: no focus ring.
     expect(screen.queryByTestId('human-vs-ai-focus-ring')).toBeNull();
 
     fireEvent.mouseMove(fig, { clientX: gutter + slot * 2.9, clientY: 150 });
-    expect(tipText('range')).toBe('Jul 1, 07:00–08:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 07:00 to 08:00 UTC');
 
     // Esc dismisses a hover tooltip without moving the pointer (WCAG 1.4.13)…
     fireEvent.keyDown(document, { key: 'Escape' });
@@ -747,7 +747,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
     expect(screen.queryByTestId('human-vs-ai-tooltip')).toBeNull();
     // …and a new slot brings it back.
     fireEvent.mouseMove(fig, { clientX: gutter + slot * 1.5, clientY: 120 });
-    expect(tipText('range')).toBe('Jul 1, 06:00–07:00 UTC');
+    expect(tipText('range')).toBe('1 Jul, 06:00 to 07:00 UTC');
 
     // Hovering the tooltip itself keeps it open (WCAG 1.4.13 hoverable)…
     fireEvent.mouseLeave(fig);
@@ -773,16 +773,16 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
       'Arrived, incl. policy-closed',
       'Sent to human',
       'False positive rate',
-      'Alerts ingested (not cases)',
+      'Records ingested (not cases)',
     ]);
     const rows = within(table).getAllByRole('row').slice(1);
     expect(rows).toHaveLength(RICH.length);
     const cells = rows.map((r) =>
       Array.from(r.querySelectorAll('th, td')).map((c) => c.textContent),
     );
-    expect(cells[0]).toEqual(['Jul 1, 05:00–06:00 UTC', '4', '1', '1', '2', '6', '1', '50%', '40']);
+    expect(cells[0]).toEqual(['1 Jul, 05:00 to 06:00 UTC', '4', '1', '1', '2', '6', '1', '50%', '40']);
     expect(cells[1]).toEqual([
-      'Jul 1, 06:00–07:00 UTC',
+      '1 Jul, 06:00 to 07:00 UTC',
       'not measured',
       '0',
       '0',
@@ -792,7 +792,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
       'no verdicted case',
       'not recorded',
     ]);
-    expect(cells[3][0]).toBe('Jul 1, 08:00–09:00 UTC (in progress)');
+    expect(cells[3][0]).toBe('1 Jul, 08:00 to 09:00 UTC (in progress)');
   });
 
   it('states a cross-reference line only while it has counts to refer to', () => {
@@ -827,7 +827,7 @@ describe('CloseAttributionChart — hover/focus breakdown and keyboard', () => {
   it('names a bucket that ends at midnight on its own day', () => {
     expect(
       bucketRangeLabel({ x: '18:00', start: '2026-07-01T18:00:00.000Z', end: '2026-07-02T00:00:00.000Z' }),
-    ).toBe('Jul 1, 18:00–24:00 UTC');
+    ).toBe('1 Jul, 18:00 to 24:00 UTC');
     // No parseable start: the caller's short UTC label, said to be UTC.
     expect(bucketRangeLabel({ x: '18:00' })).toBe('18:00 UTC');
   });

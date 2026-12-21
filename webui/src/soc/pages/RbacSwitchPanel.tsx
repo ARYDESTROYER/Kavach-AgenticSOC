@@ -114,7 +114,9 @@ export function RbacSwitchPanel({ onChanged }: RbacSwitchPanelProps) {
     <SettingsGroup
       id="rbac-switch"
       title="Role-based access"
-      caption={caption ?? undefined}
+      // Until the state is read, a one-line caption holds the place the account counts
+      // take (Round 19 UIX), so the section below does not move when they land.
+      caption={caption ?? (status || loadFailed ? undefined : 'Counting active accounts')}
       action={
         loadFailed ? (
           <Button variant="outline" size="sm" onClick={() => void load()}>
@@ -155,7 +157,17 @@ export function RbacSwitchPanel({ onChanged }: RbacSwitchPanelProps) {
               {enabled ? RBAC_STATE_ON : RBAC_STATE_OFF}
             </StatusDot>
           ) : loadFailed ? null : (
-            <span className="text-sm text-muted-foreground">Checking</span>
+            // "Checking" holds the width of the Off sentence (the default state), so the
+            // help beside it wraps as it will once the state lands and the row keeps its
+            // height (Round 19 UIX).
+            <span className="relative inline-block text-sm text-muted-foreground">
+              <span className="invisible" aria-hidden>
+                <StatusDot wrap tone="warning">
+                  {RBAC_STATE_OFF}
+                </StatusDot>
+              </span>
+              <span className="absolute inset-y-0 left-0 flex items-center">Checking</span>
+            </span>
           )
         }
       />

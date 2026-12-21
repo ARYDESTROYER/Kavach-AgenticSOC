@@ -1,36 +1,39 @@
 /**
- * RunLog — the per-turn record of lookups (chat revamp SPEC §10.3, §10.9).
+ * RunLog: the per-turn record of lookups (chat revamp SPEC §10.3, §10.9; Round 20 CHATUI
+ * 6.7, D29, D39).
  *
- * One row per tool call, or one framed row per parallel batch (steps sharing a
- * `group`). A row reads (Round 13, SPEC-chat T20): a leading 16 px status icon, the
- * engine label, then the muted duration ("· 61 ms"); a status WORD only when the lookup
- * did not simply finish (Failed, Timed out, Denied, Skipped, Stopped), while Done is the
- * check icon with an sr-only "Done" (status is never colour alone). Under it the
- * whitelisted parameter chips (verdicts, statuses and kinds in the console's words; a
- * chip naming several sources reads "3 sources" with the names in its tooltip, T14), the
- * engine summary, rows / basis / coverage, and the exact query behind an expandable
- * "Query" disclosure rendered as untrusted code.
+ * A timeline that hangs from the assistant mark: a 1px line at the mark's centre, its top
+ * tinted while the turn runs, and one row per tool call (or one row per parallel batch,
+ * steps sharing a `group`) whose 18px status node sits on the line: done a muted check
+ * (an sr-only "Done"), running the small arc in primary, and Failed, Timed out, Denied,
+ * Skipped or Stopped their icon in the status colour with the word written (status is
+ * never colour alone). A row reads the engine label (500), the muted duration and, once
+ * settled, "Inspect" at its end; under it the whitelisted parameters as DATA tokens
+ * (verdicts, statuses and kinds in the console's words; several sources read "3 sources"
+ * with the names in its tooltip, T14), the engine summary, rows / basis / coverage, and
+ * the exact query behind an expandable "Query" disclosure rendered as untrusted code.
  *
  * Before any lookup has run the live log says what is happening instead of "No lookups
  * yet." (which read like an empty result): "Reading your question…", then "Choosing
  * lookups…" while the first model call decides.
  *
- * Model steps add no rows of their own (their tokens tick on the header). The
- * exceptions are the step the turn is waiting on — "Thinking", or "Writing the answer"
- * for the final-only step — a failed model call, which must stay visible, and the quiet
- * Round 12 notes (SPEC D2-D4): "Continued the answer (part 2)", "Earlier messages were
- * summarised to keep going", "Wrapped up after a very long investigation", plus the
- * notes a host adds (`notes`, e.g. "Stopped repeating the same lookup"). A long lookup
- * that reports progress (`step.progress`) reads "Counted 42,000 of 118,402 cases…"
- * while it runs. A settled lookup offers "Inspect" (the step inspector).
+ * Model steps add no rows of their own (their tokens tick on the process line). The
+ * exceptions are the step the turn is waiting on ("Thinking", or "Writing the answer"
+ * for the final-only step: a muted row with a 6px dot), a failed model call, which must
+ * stay visible, and the quiet Round 12 notes (SPEC D2-D4): "Continued the answer (part
+ * 2)", "Earlier messages were summarised to keep going", "Wrapped up after a very long
+ * investigation", plus the notes a host adds (`notes`, e.g. "Stopped repeating the same
+ * lookup"). A lookup draws progress ONLY when it reports it (`step.progress`, today the
+ * exact case and usage aggregates): "Counted 42,000 of 118,402 cases…" and a 2px bar at
+ * most 240px wide; a log search draws none (D39).
  *
  * #9: every string here was display-sanitised by `stream-events.ts` and is rendered as
  * a React text node; the query renders through `CodeBlock` (text children only).
  */
 import * as React from 'react';
 import {
+  Check,
   ChevronRight,
-  CircleCheck,
   CircleMinus,
   CircleSlash,
   CircleX,
@@ -44,16 +47,16 @@ import {
 } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { focusRing } from '@/lib/ui-recipes';
 import type { ChatStep, ChatStepProgress } from '@/lib/types';
 import { LoadingGlyph } from '@/design-system';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import type { ChatLiveTurn } from '../useChatEngine';
 import { sourcesChip } from '../display';
+import { ProcessLine } from './ProcessLine';
 import {
   BASIS_LABEL,
   STEP_STATUS_LABEL,
-  compactTokens,
-  formatCost,
   formatDuration,
   lookupsLabel,
   paramKeyLabel,
@@ -181,8 +184,7 @@ export function buildRunRows(steps: readonly RunLogStep[]): Row[] {
   return rows;
 }
 
-const STATUS_ICON: Record<Exclude<RunStepStatus, 'running'>, { icon: React.ComponentType<{ className?: string }>; tone: string }> = {
-  ok: { icon: CircleCheck, tone: 'text-success-text' },
+const STATUS_ICON: Record<Exclude<RunStepStatus, 'running' | 'ok'>, { icon: React.ComponentType<{ className?: string }>; tone: string }> = {
   error: { icon: CircleX, tone: 'text-critical-text' },
   timeout: { icon: Clock3, tone: 'text-warning-text' },
   denied: { icon: CircleSlash, tone: 'text-warning-text' },
@@ -190,23 +192,66 @@ const STATUS_ICON: Record<Exclude<RunStepStatus, 'running'>, { icon: React.Compo
   cancelled: { icon: Square, tone: 'text-muted-foreground' },
 };
 
-function StatusIcon({ status }: { status: RunStepStatus }) {
+/**
+ * A step's 18px node on the timeline (Round 20 CHATUI 6.7): done a muted check, running
+ * the small arc in primary on a primary ring, the other states their icon in the status
+ * colour (the word is written beside the label). A 4px background halo breaks the line
+ * around the node.
+ */
+const NODE =
+  'absolute -left-[29px] top-px flex size-[18px] items-center justify-center rounded-full bg-background ring-1 shadow-[0_0_0_4px_hsl(var(--background))] forced-colors:ring-[CanvasText]';
+
+function StepNode({ status }: { status: RunStepStatus }) {
   if (status === 'running') {
-    return <LoadingGlyph size="sm" className="size-4" aria-hidden />;
+    return (
+      <span className={cn(NODE, 'ring-primary/45 text-primary')} data-step-node="running" aria-hidden>
+        <LoadingGlyph size="sm" className="size-3" />
+      </span>
+    );
+  }
+  if (status === 'ok') {
+    return (
+      <span className={cn(NODE, 'ring-border text-muted-foreground')} data-step-node="ok" aria-hidden>
+        <Check className="size-[11px]" />
+      </span>
+    );
   }
   const { icon: Icon, tone } = STATUS_ICON[status];
-  return <Icon className={cn('size-4 shrink-0', tone)} aria-hidden />;
+  return (
+    <span className={cn(NODE, 'ring-border', tone)} data-step-node={status} aria-hidden>
+      <Icon className="size-3" />
+    </span>
+  );
 }
 
-/** Statuses whose word shows beside the label; Done and Running are the icon (sr-only word). */
+/** A quiet 6px dot node (model waits, the engine's notes, the pending line, a batch). */
+function DotNode() {
+  return (
+    <span
+      className="absolute -left-[26px] top-1 flex size-3 items-center justify-center rounded-full bg-background"
+      data-step-node="dot"
+      aria-hidden
+    >
+      <span className="size-1.5 rounded-full bg-muted-foreground/70 forced-colors:bg-[GrayText]" />
+    </span>
+  );
+}
+
+/** Statuses whose word shows beside the label; Done and Running are the node (sr-only word). */
 const SPOKEN_ONLY: ReadonlySet<RunStepStatus> = new Set<RunStepStatus>(['ok', 'running']);
 
-function Chip({ name, value, mono = false, title }: { name: string; value: string; mono?: boolean; title?: string }) {
+/**
+ * The DATA token (Round 20 CHATUI D29): a read-only value in the run log, the name muted
+ * and the value in the foreground, no border; mono for untrusted text (an address, a hash).
+ */
+export const DATA_TOKEN = 'inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-sm bg-muted px-1.5 text-2xs forced-colors:border forced-colors:border-[CanvasText]';
+
+function Token({ name, value, mono = false, title }: { name: string; value: string; mono?: boolean; title?: string }) {
   return (
-    <span className="inline-flex h-5 max-w-full min-w-0 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 text-2xs">
+    <span className={DATA_TOKEN} data-token="">
       <span className="shrink-0 text-muted-foreground">{name}</span>
       {/* The whole value is the tooltip: a long one may be cut on a narrow row. */}
-      <span className={cn('min-w-0 truncate text-foreground', mono && 'font-mono')} title={title ?? value}>
+      <span className={cn('min-w-0 truncate font-medium text-foreground', mono && 'font-mono')} title={title ?? value}>
         {value}
       </span>
     </span>
@@ -214,14 +259,14 @@ function Chip({ name, value, mono = false, title }: { name: string; value: strin
 }
 
 /**
- * The sources a lookup read (SPEC-chat T14): one source is a plain chip ("Source Wazuh");
+ * The sources a lookup read (SPEC-chat T14): one source is a plain token ("Source Wazuh");
  * several read "3 sources", a disclosure button whose names show inline when pressed (and
  * in its tooltip for a pointer), so a keyboard or touch reader can see them too.
  */
-function SourcesChip({ names, id }: { names: readonly string[]; id: string }) {
+function SourcesToken({ names, id }: { names: readonly string[]; id: string }) {
   const [open, setOpen] = React.useState(false);
   const chip = sourcesChip(names);
-  if (names.length <= 1 || chip.title === chip.text) return <Chip name="Source" value={chip.text} />;
+  if (names.length <= 1 || chip.title === chip.text) return <Token name="Source" value={chip.text} />;
   return (
     <>
       <button
@@ -230,7 +275,7 @@ function SourcesChip({ names, id }: { names: readonly string[]; id: string }) {
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
         title={chip.title}
-        className="inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-border bg-surface px-1.5 text-2xs text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(DATA_TOKEN, 'shrink-0 font-medium text-foreground hover:bg-hover', focusRing)}
         data-testid="run-log-sources"
       >
         {chip.text}
@@ -247,10 +292,10 @@ function SourcesChip({ names, id }: { names: readonly string[]; id: string }) {
 function QueryDisclosure({ query, id }: { query: string; id: string }) {
   const [open, setOpen] = React.useState(false);
   return (
-    <div className="mt-1">
+    <div className="mt-2">
       <button
         type="button"
-        className="inline-flex items-center gap-1 rounded-sm text-2xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn('inline-flex items-center gap-1 rounded-sm text-2xs text-muted-foreground hover:text-foreground', focusRing)}
         aria-expanded={open}
         aria-controls={id}
         onClick={() => setOpen((value) => !value)}
@@ -282,25 +327,25 @@ function InspectButton({ step, onInspect }: { step: RunLogStep; onInspect: (step
       onClick={(event) => onInspect(step, event.currentTarget)}
       aria-label={`Inspect step ${step.index}: ${step.label}`}
       title="Inspect this lookup"
-      className="inline-flex h-5 shrink-0 items-center gap-1 rounded-sm px-1 text-2xs text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className={cn('-my-0.5 inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-hover hover:text-foreground', focusRing)}
       data-testid="run-log-inspect"
     >
-      <ScanSearch className="size-3" aria-hidden />
+      <ScanSearch className="size-[13px]" aria-hidden />
       Inspect
     </button>
   );
 }
 
-/** One parameter chip of a step: plain, or untrusted text (mono). */
+/** One parameter token of a step: plain, or untrusted text (mono). */
 export type StepParamChip =
   | { key: string; untrusted: true; value: string }
   | { key: string; untrusted: false; value: ChatStep['params'][string] };
 
 /**
- * A step's parameter chips in ONE order that holds while it runs and after it ends (Round
+ * A step's parameter tokens in ONE order that holds while it runs and after it ends (Round
  * 13 polish): the order the step started with (`step.params`), then keys only its result
  * names, then untrusted-only keys. Most tools put an input in both maps: a key shown as
- * untrusted text (mono) is shown once, never also as a plain chip (it read as if applied
+ * untrusted text (mono) is shown once, never also as a plain token (it read as if applied
  * twice). Before, an ended step listed its plain chips first and its untrusted ones last,
  * so "Indicator 203.0.113.77 · Kind IP" turned into "Kind IP · Indicator 203.0.113.77".
  */
@@ -321,6 +366,22 @@ export function stepParamChips(step: Pick<RunLogStep, 'params' | 'result'>): Ste
   return chips;
 }
 
+/**
+ * A progress line's bar: 2px, primary, at most 240px wide (D39). Drawn only when the step
+ * sends a total: a count whose total is unknown keeps its words and draws no track, which
+ * would read as 0% done (review C5).
+ */
+function ProgressBar({ progress }: { progress: ChatStepProgress }) {
+  const total = typeof progress.total === 'number' && progress.total > 0 ? progress.total : null;
+  if (total === null) return null;
+  const share = Math.max(0, Math.min(1, progress.done / total));
+  return (
+    <span className="mt-1.5 block h-0.5 w-full max-w-60 overflow-hidden rounded-full bg-muted" aria-hidden data-testid="run-log-progress-bar">
+      <span className="block h-full rounded-full bg-primary" style={{ width: `${share * 100}%` }} />
+    </span>
+  );
+}
+
 interface StepRowProps {
   step: RunLogStep;
   idPrefix: string;
@@ -337,63 +398,63 @@ function StepRow({ step, idPrefix, onInspect = null }: StepRowProps) {
   const sourceInParams = paramChips.some(({ key }) => key === 'source' || key === 'sources' || key === 'source_id');
   const sourceChip = !sourceInParams && sources.length ? sources : null;
   const duration = result && step.status !== 'running' ? formatDuration(result.duration_ms) : null;
-  // A long lookup's count while it runs ("Counted 42,000 of 118,402 cases…").
-  const progress = step.status === 'running' && step.progress ? progressLine(step.progress) : null;
+  // D39: progress only where the step reports it (the exact case and usage aggregates);
+  // a log search never draws one.
+  const progress = step.status === 'running' && step.progress ? step.progress : null;
   const inspectable = !!onInspect && step.kind === 'tool' && step.status !== 'running' && !!result;
   const word = STEP_STATUS_LABEL[step.status];
   const chips = paramChips.length || sourceChip;
+  // A model wait ("Thinking", "Writing the answer") is a quiet row with a dot node.
+  const modelWait = step.kind === 'model' && (step.status === 'running' || step.status === 'ok');
   return (
-    <div className="flex min-w-0 items-start gap-2" data-step-status={step.status}>
-      <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center">
-        <StatusIcon status={step.status} />
-      </span>
-      <div className="min-w-0 flex-1">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-          <span className="text-sm text-foreground">{step.label}</span>
-          {SPOKEN_ONLY.has(step.status) ? (
-            <span className="sr-only">{word}</span>
-          ) : (
-            <span className="text-xs font-medium text-foreground" data-testid="run-log-status">
-              {word}
-            </span>
-          )}
-          {duration ? (
-            <span className="text-xs tabular-nums text-muted-foreground" data-testid="run-log-duration">
-              · {duration}
-            </span>
-          ) : null}
-          {inspectable && onInspect ? (
-            <span className="ml-auto self-center">
-              <InspectButton step={step} onInspect={onInspect} />
-            </span>
-          ) : null}
-        </div>
-        {chips ? (
-          <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1" data-testid="run-log-chips">
-            {paramChips.map((chip) =>
-              chip.untrusted ? (
-                <Chip key={`u-${chip.key}`} name={paramKeyLabel(chip.key)} value={chip.value} mono />
-              ) : (
-                <Chip key={chip.key} name={paramKeyLabel(chip.key)} value={paramValue(chip.value, chip.key)} />
-              ),
-            )}
-            {sourceChip ? <SourcesChip names={sourceChip} id={`${idPrefix}-s${step.index}-sources`} /> : null}
-          </div>
+    <div className="relative min-w-0" data-step-status={step.status}>
+      {modelWait ? <DotNode /> : <StepNode status={step.status} />}
+      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <span className={cn('text-sm', modelWait ? 'text-muted-foreground' : 'font-medium text-foreground')}>{step.label}</span>
+        {SPOKEN_ONLY.has(step.status) ? (
+          <span className="sr-only">{word}</span>
+        ) : (
+          <span className="text-xs font-medium text-foreground" data-testid="run-log-status">
+            {word}
+          </span>
+        )}
+        {duration ? (
+          <span className="text-xs tabular-nums text-muted-foreground" data-testid="run-log-duration">
+            {duration}
+          </span>
         ) : null}
-        {progress ? (
-          <p className="mt-0.5 text-xs tabular-nums text-muted-foreground" data-testid="run-log-progress">
-            {progress}
-          </p>
+        {inspectable && onInspect ? (
+          <span className="ml-auto self-center">
+            <InspectButton step={step} onInspect={onInspect} />
+          </span>
         ) : null}
-        {summary || scope ? (
-          <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-            {summary}
-            {summary && scope ? ' · ' : ''}
-            {scope}
-          </p>
-        ) : null}
-        {result?.query ? <QueryDisclosure query={result.query} id={`${idPrefix}-q${step.index}`} /> : null}
       </div>
+      {chips ? (
+        <div className="mt-2 flex min-w-0 flex-wrap items-center gap-1" data-testid="run-log-chips">
+          {paramChips.map((chip) =>
+            chip.untrusted ? (
+              <Token key={`u-${chip.key}`} name={paramKeyLabel(chip.key)} value={chip.value} mono />
+            ) : (
+              <Token key={chip.key} name={paramKeyLabel(chip.key)} value={paramValue(chip.value, chip.key)} />
+            ),
+          )}
+          {sourceChip ? <SourcesToken names={sourceChip} id={`${idPrefix}-s${step.index}-sources`} /> : null}
+        </div>
+      ) : null}
+      {progress ? (
+        <div className="mt-2" data-testid="run-log-progress">
+          <p className="text-xs tabular-nums text-muted-foreground">{progressLine(progress)}</p>
+          <ProgressBar progress={progress} />
+        </div>
+      ) : null}
+      {summary || scope ? (
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {summary}
+          {summary && scope ? ' · ' : ''}
+          {scope}
+        </p>
+      ) : null}
+      {result?.query ? <QueryDisclosure query={result.query} id={`${idPrefix}-q${step.index}`} /> : null}
     </div>
   );
 }
@@ -411,10 +472,9 @@ function NoteRow({ note, step }: { note: RunLogNote; step: RunLogStep | null }) 
   const running = step?.status === 'running';
   const duration = step?.result && !running ? formatDuration(step.result.duration_ms) : null;
   return (
-    <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground" data-run-note={note.kind}>
-      <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-        {running ? <LoadingGlyph size="sm" className="size-3.5" aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
-      </span>
+    <div className="relative flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground" data-run-note={note.kind}>
+      <DotNode />
+      {running ? <LoadingGlyph size="sm" className="size-3.5" aria-hidden /> : <Icon className="size-3.5 shrink-0" aria-hidden />}
       <span className="min-w-0">{note.text}</span>
       {duration ? <span className="ml-auto shrink-0 text-2xs tabular-nums">{duration}</span> : null}
     </div>
@@ -430,6 +490,8 @@ export interface RunLogListProps {
   notes?: readonly RunLogNote[];
   /** Open the step inspector for a settled lookup (Round 12, P1-1). */
   onInspect?: ((step: RunLogStep, opener: HTMLElement) => void) | null;
+  /** The turn is running: the line's top carries the live tint. */
+  live?: boolean;
   className?: string;
 }
 
@@ -457,18 +519,27 @@ export function pendingLine(steps: readonly RunLogStep[], notes: readonly RunLog
   return null;
 }
 
+/**
+ * The timeline under the mark (Round 20 CHATUI 6.7): a 1px line at the mark's centre,
+ * starting 4px under it, its top tinted while the turn runs; each step a row whose node
+ * sits on the line, 16px apart. The host owns the disclosure that shows or hides it.
+ */
+const TIMELINE =
+  'relative mt-4 grid gap-4 pl-8 before:absolute before:-top-3 before:bottom-1.5 before:left-[11.5px] before:w-px before:bg-border forced-colors:before:bg-[GrayText]';
+const TIMELINE_LIVE = 'before:bg-gradient-to-b before:from-primary/50 before:to-border before:to-75%';
+
 /** The rows themselves; the host owns the disclosure that shows or hides them. */
-export function RunLogList({ steps, id, hidden = false, notes = [], onInspect = null, className }: RunLogListProps) {
+export function RunLogList({ steps, id, hidden = false, notes = [], onInspect = null, live = false, className }: RunLogListProps) {
   const rows = React.useMemo(() => buildRunRows(steps), [steps]);
   const pending = pendingLine(steps, notes);
   const empty = pending !== null || (!rows.length && !notes.length);
   return (
     <div id={id} hidden={hidden} className={className}>
       {!empty ? (
-        <ol className="space-y-2 border-l border-border pl-3" aria-label="Lookups">
+        <ol className={cn(TIMELINE, live && TIMELINE_LIVE)} aria-label="Lookups" data-run-log-live={live || undefined}>
           {rows.map((row) =>
             row.kind === 'step' ? (
-              <li key={`s${row.step.index}`}>
+              <li key={`s${row.step.index}`} className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-150">
                 <StepRow step={row.step} idPrefix={id} onInspect={onInspect} />
               </li>
             ) : row.kind === 'note' ? (
@@ -476,9 +547,10 @@ export function RunLogList({ steps, id, hidden = false, notes = [], onInspect = 
                 <NoteRow note={row.note} step={row.step} />
               </li>
             ) : (
-              <li key={`g${row.group}-${row.steps[0].index}`}>
-                <p className="mb-1 text-2xs text-muted-foreground">In parallel · {lookupsLabel(row.steps.length)}</p>
-                <ol className="space-y-2 rounded-md border border-border/70 px-2 py-1.5">
+              <li key={`g${row.group}-${row.steps[0].index}`} className="relative">
+                <DotNode />
+                <p className="text-xs text-muted-foreground">In parallel · {lookupsLabel(row.steps.length)}</p>
+                <ol className="mt-3 grid gap-4">
                   {row.steps.map((step) => (
                     <li key={`s${step.index}`}>
                       <StepRow step={step} idPrefix={id} onInspect={onInspect} />
@@ -495,10 +567,12 @@ export function RunLogList({ steps, id, hidden = false, notes = [], onInspect = 
           ))}
         </ol>
       ) : (
-        <p className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="run-log-pending">
-          <LoadingGlyph size="sm" className="size-4" aria-hidden />
-          {pending ?? PENDING_TEXT.reading}
-        </p>
+        <ol className={cn(TIMELINE, live && TIMELINE_LIVE)} aria-label="Lookups">
+          <li className="relative text-sm text-muted-foreground" data-testid="run-log-pending">
+            <DotNode />
+            {pending ?? PENDING_TEXT.reading}
+          </li>
+        </ol>
       )}
     </div>
   );
@@ -513,66 +587,10 @@ export interface RunLogHeaderProps {
 }
 
 /**
- * The live header (Round 13, SPEC-chat T20): "Working · 3 lookups" on the left, the live
- * usage "1.2k tokens · $0.002" on the right, muted and `tabular-nums` (the live cost stays,
- * Round 12 D5), plus an output estimate (≈) while answer text streams. The left part is
- * the run log's disclosure button (`aria-expanded` / `aria-controls`).
+ * The live header as its own element (kept for the callers and contract tests that render
+ * it alone). Since Round 20 (CHATUI D5) it IS the process line's running form: the mark,
+ * the state, the lookup count and the running totals, words unchanged.
  */
 export function RunLogHeader({ live, open, onToggle, controls }: RunLogHeaderProps) {
-  const lookups = live.steps.filter((step) => step.kind === 'tool').length;
-  const state =
-    live.connection === 'recovering'
-      ? 'Connection lost. Checking whether the answer was saved'
-      : live.stopping
-        ? 'Stopping after the current step'
-        : live.waiting
-          ? 'Waiting for another answer to finish'
-          : 'Working';
-  const counts = lookups ? [lookupsLabel(lookups)] : [];
-  const usage: string[] = [];
-  if (live.usage) {
-    const approx = live.usage.estimated ? '≈ ' : '';
-    usage.push(`${approx}${compactTokens(live.usage.total_tokens)} tokens`);
-    usage.push(`${approx}${formatCost(live.usage.cost)}`);
-    if (live.usage.simulated) usage.push('simulated');
-  }
-  if (live.text) usage.push(`≈ ${compactTokens(Math.ceil(live.text.length / 4))} output tokens`);
-  // Each figure group stays whole ("· 4 lookups", "≈ 1.2k tokens", "· $0.04"): a line
-  // breaks only BETWEEN groups, so a count is never split from its unit. The state is a
-  // sentence and wraps between its words like any prose ("Connection lost. Checking
-  // whether the answer was saved" is wider than a phone's header row). The row wraps
-  // too, so on a narrow column the usage drops under the progress instead of squeezing it.
-  const groups = (parts: readonly string[], after = false) =>
-    parts.map((part, i) => (
-      <React.Fragment key={`${i}-${part}`}>
-        {i || after ? ' ' : null}
-        <span className="whitespace-nowrap" data-figure-group="">
-          {i || after ? `· ${part}` : part}
-        </span>
-      </React.Fragment>
-    ));
-  return (
-    <div className="flex min-h-7 min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground" data-testid="run-log-header-row">
-      <button
-        type="button"
-        className="inline-flex min-h-7 min-w-0 items-center gap-2 rounded-sm text-left hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        aria-expanded={open}
-        aria-controls={controls}
-        onClick={onToggle}
-        data-testid="run-log-header"
-      >
-        <LoadingGlyph size="sm" className="size-4" aria-hidden />
-        <span className="min-w-0 tabular-nums" data-testid="run-log-progress-label">
-          <span data-run-state="">{state}</span>
-          {groups(counts, true)}
-        </span>
-        <ChevronRight className={cn('size-3.5 shrink-0 transition-transform motion-reduce:transition-none', open && 'rotate-90')} aria-hidden />
-      </button>
-      {usage.length ? (
-        <span className="ml-auto min-w-0 text-right tabular-nums" data-testid="run-log-usage">
-          {groups(usage)}
-        </span>
-      ) : null}
-    </div>
-  );
+  return <ProcessLine live={live} steps={stepsFromLive(live)} log={{ open, onToggle, controls }} />;
 }

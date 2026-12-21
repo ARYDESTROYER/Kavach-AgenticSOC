@@ -19,14 +19,15 @@
  * Use `comfortable` for the strip that heads a page (fluid numerals that grow with the
  * tile, 24 to 44px) and `compact` for a denser strip (24px numerals). A tile that filters
  * the page below is a toggle (`pressed`); a second split of the same total starts with
- * `breakBefore`.
+ * `breakBefore`. Round 19 (UIF): every numeral in a strip shares one size, the smallest any
+ * tile needs, so a long figure never leaves the headline smaller than its neighbours.
  */
 import * as React from 'react';
 
 import { Panel } from '@/design-system/panel';
 import { cn } from '@/lib/cn';
 
-import { KpiStripContext, KpiTileGrid, type KpiStripContextValue } from './KpiTile';
+import { createKpiStepStore, KpiStripContext, KpiTileGrid, type KpiStripContextValue } from './KpiTile';
 
 export type KpiStripDensity = KpiStripContextValue['density'];
 
@@ -57,7 +58,11 @@ export function KpiStrip({
   'data-testid': testId,
 }: KpiStripProps) {
   const tiles = React.Children.toArray(children).filter(Boolean);
-  const context = React.useMemo<KpiStripContextValue>(() => ({ density }), [density]);
+  // Round 19 (UIF): one numeral size per strip. Each tile reports the step it needs to a
+  // store the strip owns; a tile shows the largest step (the smallest size) reported for its
+  // scale, so the headline never reads smaller than its neighbours.
+  const [steps] = React.useState(createKpiStepStore);
+  const context = React.useMemo<KpiStripContextValue>(() => ({ density, steps }), [density, steps]);
   return (
     <KpiStripContext.Provider value={context}>
       <Panel

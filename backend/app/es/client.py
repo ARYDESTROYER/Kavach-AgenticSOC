@@ -44,6 +44,12 @@ def _elastic_status(exc: Exception) -> int | None:
         return None
 
 
+def _body(resp: Any) -> dict[str, Any]:
+    """The JSON body of a driver response (an ``ObjectApiResponse`` or a mapping)."""
+    body = resp.body if hasattr(resp, "body") else resp
+    return dict(body) if isinstance(body, dict) else {"value": body}
+
+
 def _is_not_found(exc: Exception) -> bool:
     return bool(
         (es_exceptions and isinstance(exc, es_exceptions.NotFoundError))
@@ -58,6 +64,132 @@ def _is_conflict(exc: Exception) -> bool:
     )
 
 
+_PEM_MARKER = "-----BEGIN CERTIFICATE-----"
+
+
+def _tls_options(secrets: Secrets) -> dict[str, Any]:
+    """The driver's TLS keyword arguments for ``secrets`` (Round 19 S16, S21).
+
+    An ``http`` address takes none (the driver refuses them there). A pasted PEM CA
+    becomes an ``ssl_context`` built from it (the driver reads ``ca_certs`` only as a
+    path); with verification off the context drops hostname checking BEFORE it stops
+    verifying, the only order Python allows. A path is passed as before."""
+    url = str(secrets.es_url or "").strip().lower()
+    if url.startswith("http://"):
+        return {}
+    ca = str(secrets.es_ca_cert or "")
+    if _PEM_MARKER in ca:
+        import ssl
+
+        try:
+            ctx = ssl.create_default_context(cadata=ca.strip())
+        except (ssl.SSLError, ValueError) as exc:
+            raise ValueError(f"The CA certificate could not be loaded: {exc}") from exc
+        if not secrets.es_verify_certs:
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+        return {"ssl_context": ctx}
+    options: dict[str, Any] = {"verify_certs": secrets.es_verify_certs}
+    if ca:
+        options["ca_certs"] = ca
+    return options
+
+
+class SourceConnectionError(RuntimeError):
+    """A source's reads cannot be sent (Round 19 SPEC 4.1): no key for its address, a
+    key lost at restart, settings the driver refuses. ``kind`` is the classifier's word
+    and ``sentence`` the fixed sentence the health row and the checks show."""
+
+    def __init__(self, kind: str, sentence: str) -> None:
+        super().__init__(sentence)
+        self.kind = kind
+        self.sentence = sentence
+
+
+class UnbuildableLogClient(BaseESClient):
+    """The log client of a source whose connection is refused or cannot be built.
+
+    It stands where the shared client used to be silently substituted (S3, S17, S20):
+    every read raises :class:`SourceConnectionError`, so the poller records Error with
+    the reason and browse, chat and case events answer ``source_unavailable``. It holds
+    no credential and contacts nothing."""
+
+    storage_lifecycle_backend = "unsupported"
+
+    def __init__(self, kind: str, sentence: str) -> None:
+        self.kind = kind
+        self.sentence = sentence
+
+    def _refuse(self) -> SourceConnectionError:
+        return SourceConnectionError(self.kind, self.sentence)
+
+    async def ping(self) -> bool:
+        return False
+
+    async def search_logs(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
+        raise self._refuse()
+
+    async def open_log_pit(self, index: str, keep_alive: str = "1m") -> str | None:
+        raise self._refuse()
+
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None,
+                              include_unmapped: bool = False) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def info_logs(self) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def authenticate_logs(self) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def authinfo_logs(self) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def has_privileges_logs(self, cluster: list[str], index: list[dict[str, Any]]) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def resolve_index_logs(self, pattern: str) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def index_settings_logs(self, pattern: str, names: list[str]) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    def log_identity(self) -> str:
+        return f"unbuildable:{self.kind}"
+
+    async def index_template_exists(self, name: str) -> bool:
+        raise self._refuse()
+
+    async def put_index_template(self, name: str, body: dict[str, Any]) -> None:
+        raise self._refuse()
+
+    async def index_exists(self, name: str) -> bool:
+        raise self._refuse()
+
+    async def create_index(self, name: str, body: dict[str, Any] | None = None) -> None:
+        raise self._refuse()
+
+    async def index_doc(self, index: str, doc: dict[str, Any], doc_id: str | None = None,
+                        refresh: bool = False) -> str:
+        raise self._refuse()
+
+    async def get_doc(self, index: str, doc_id: str) -> dict[str, Any] | None:
+        raise self._refuse()
+
+    async def update_doc(self, index: str, doc_id: str, doc: dict[str, Any],
+                         refresh: bool = False) -> None:
+        raise self._refuse()
+
+    async def search(self, index: str, body: dict[str, Any]) -> dict[str, Any]:
+        raise self._refuse()
+
+    async def count(self, index: str, body: dict[str, Any]) -> int:
+        raise self._refuse()
+
+    async def close(self) -> None:
+        return None
+
+
 class RealESClient(BaseESClient):
     storage_lifecycle_backend = "elasticsearch"
     _LIFECYCLE_INDEX_PATTERNS = (f"{AUDIT_INDEX}-*", f"{USAGE_INDEX}-*")
@@ -68,10 +200,8 @@ class RealESClient(BaseESClient):
         self._secrets = secrets
         common: dict[str, Any] = {
             "request_timeout": secrets.es_request_timeout,
-            "verify_certs": secrets.es_verify_certs,
+            **_tls_options(secrets),
         }
-        if secrets.es_ca_cert:
-            common["ca_certs"] = secrets.es_ca_cert
 
         self._ro: AsyncElasticsearch | None = None
         self._mgmt: AsyncElasticsearch | None = None
@@ -137,6 +267,57 @@ class RealESClient(BaseESClient):
         else:
             resp = await client.search(index=index, body=body)
         return resp.body if hasattr(resp, "body") else dict(resp)
+
+    async def field_caps_logs(self, index: str, fields: list[str] | None = None,
+                              include_unmapped: bool = False) -> dict[str, Any] | None:
+        """``_field_caps`` over the log pattern on the READ-ONLY client (#1). Missing
+        indices are ignored, so a data view with no index yet answers an empty map.
+        ``include_unmapped`` (Round 19 C7) names the indices where a field is absent."""
+        client = self._require_ro()
+        kwargs: dict[str, Any] = {}
+        if include_unmapped:
+            kwargs["include_unmapped"] = True
+        resp = await client.field_caps(
+            index=index, fields=",".join(fields) if fields else "*",
+            ignore_unavailable=True, allow_no_indices=True, **kwargs,
+        )
+        return _body(resp)
+
+    # --- Round 19 (SRC SPEC 4.2): read-only checks a source test runs, on ``_ro`` only.
+    async def info_logs(self) -> dict[str, Any] | None:
+        """``GET /`` on the read-only client (needs cluster ``monitor``)."""
+        return _body(await self._require_ro().info())
+
+    async def authenticate_logs(self) -> dict[str, Any] | None:
+        """``GET /_security/_authenticate``: who the read-only key is."""
+        return _body(await self._require_ro().security.authenticate())
+
+    async def authinfo_logs(self) -> dict[str, Any] | None:
+        """``GET /_plugins/_security/authinfo`` (OpenSearch's form of the identity)."""
+        return _body(await self._require_ro().perform_request(
+            "GET", "/_plugins/_security/authinfo", headers={"accept": "application/json"}))
+
+    async def has_privileges_logs(self, cluster: list[str], index: list[dict[str, Any]]) -> dict[str, Any] | None:
+        """``GET /_security/user/_has_privileges``: the key's own privileges, never a
+        write probe."""
+        return _body(await self._require_ro().security.has_privileges(cluster=cluster, index=index))
+
+    async def resolve_index_logs(self, pattern: str) -> dict[str, Any] | None:
+        """``GET /_resolve/index/<pattern>?expand_wildcards=all`` (``view_index_metadata``)."""
+        return _body(await self._require_ro().indices.resolve_index(name=pattern, expand_wildcards="all"))
+
+    async def index_settings_logs(self, pattern: str, names: list[str]) -> dict[str, Any] | None:
+        """``GET /<pattern>/_settings/<names>`` with defaults (``view_index_metadata``)."""
+        return _body(await self._require_ro().indices.get_settings(
+            index=pattern, name=",".join(names), include_defaults=True,
+            ignore_unavailable=True, allow_no_indices=True))
+
+    def log_identity(self) -> str:
+        """A digest of the log cluster URL and the read-only key (a cache key only)."""
+        import hashlib
+
+        material = f"{self._secrets.es_url}|{self._secrets.es_api_key or ''}"
+        return "es:" + hashlib.sha256(material.encode("utf-8")).hexdigest()[:24]
 
     async def open_log_pit(self, index: str, keep_alive: str = "1m") -> str | None:
         client = self._require_ro()

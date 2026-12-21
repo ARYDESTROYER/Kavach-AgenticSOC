@@ -1,0 +1,111 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/hunts/reports"
+  },
+  "status": 200,
+  "seconds": 0.01,
+  "body": {
+    "items": [
+      {
+        "run_id": "hunt-5f6fae835d6f",
+        "kind": "demo",
+        "reviewed_date": "2026-12-15",
+        "fire_date": "2026-12-16",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 10,
+        "new_leads": 6,
+        "data_problems": 0,
+        "started_at": "2026-12-16T06:00:04Z",
+        "finished_at": "2026-12-16T06:00:05.810000Z",
+        "failure_code": null
+      },
+      {
+        "run_id": "hunt-2549c7f0892f",
+        "kind": "demo",
+        "reviewed_date": "2026-12-14",
+        "fire_date": "2026-12-15",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 13,
+        "new_leads": 10,
+        "data_problems": 0,
+        "started_at": "2026-12-15T06:00:04Z",
+        "finished_at": "2026-12-15T06:00:05.790000Z",
+        "failure_code": null
+      },
+      {
+        "run_id": "hunt-b1dafa4885fc",
+        "kind": "demo",
+        "reviewed_date": "2026-12-13",
+        "fire_date": "2026-12-14",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 10,
+        "new_leads": 10,
+        "data_problems": 0,
+        "started_at": "2026-12-14T06:00:04Z",
+        "finished_at": "2026-12-14T06:00:05.050000Z",
+        "failure_code": null
+      },
+      {
+        "run_id": "hunt-07b1f7bdf48d",
+        "kind": "demo",
+        "reviewed_date": "2026-12-12",
+        "fire_date": "2026-12-13",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 5,
+        "new_leads": 4,
+        "data_problems": 0,
+        "started_at": "2026-12-13T06:00:04Z",
+        "finished_at": "2026-12-13T06:00:05Z",
+        "failure_code": null
+      },
+      {
+        "run_id": "hunt-bbbfaa018e96",
+        "kind": "demo",
+        "reviewed_date": "2026-12-11",
+        "fire_date": "2026-12-12",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 8,
+        "new_leads": 7,
+        "data_problems": 0,
+        "started_at": "2026-12-12T06:00:04Z",
+        "finished_at": "2026-12-12T06:00:05.190000Z",
+        "failure_code": null
+      },
+      {
+        "run_id": "hunt-7824c2681cec",
+        "kind": "demo",
+        "reviewed_date": "2026-12-10",
+        "fire_date": "2026-12-11",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 8,
+        "new_leads": 8,
+        "data_problems": 0,
+        "started_at": "2026-12-11T06:00:04Z",
+        "finished_at": "2026-12-11T06:00:05.240000Z",
+        "failure_code": null
+      },
+      {
+        "run_id": "hunt-48040b3747e1",
+        "kind": "demo",
+        "reviewed_date": "2026-12-09",
+        "fire_date": "2026-12-10",
+        "zone": "UTC",
+        "state": "succeeded",
+        "leads": 11,
+        "new_leads": 11,
+        "data_problems": 0,
+        "started_at": "2026-12-10T06:00:04Z",
+        "finished_at": "2026-12-10T06:00:07.010000Z",
+        "failure_code": null
+      }
+    ],
+    "next": null
+  }
+}

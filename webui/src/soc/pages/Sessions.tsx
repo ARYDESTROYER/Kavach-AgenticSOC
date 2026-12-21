@@ -55,6 +55,7 @@ import {
 } from '@/ui/alert-dialog';
 import { SettingsPageSection } from '@/soc/pages/settings/primitives';
 import { SECTION_META_BY_ID } from '@/soc/pages/settings/settings-sections-meta';
+import { currentViewerZone, formatClock, formatDay, zoneLabel } from '@/lib/time';
 
 /** The section's help tip: the registry's `sessions` help, the one source. */
 const SESSIONS_HELP = SECTION_META_BY_ID.sessions?.help;
@@ -86,21 +87,16 @@ export function sessionLocation(s: Pick<Session, 'location' | 'ip_city' | 'ip_co
   return parts.length ? parts.join(', ') : '';
 }
 
-/** "Oct 11, 10:00": the compact local end time used in the Remembered badge. */
+/**
+ * "11 Oct, 10:00 UTC+1": the compact end time used in the Remembered badge, in the viewer's
+ * zone with the zone printed (`@/lib/time`, Round 19).
+ */
 export function sessionUntilLabel(iso?: string | null): string {
   if (!iso) return '';
   const ms = Date.parse(iso);
   if (Number.isNaN(ms)) return '';
-  try {
-    return new Date(ms).toLocaleString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '';
-  }
+  const zone = currentViewerZone();
+  return `${formatDay(ms, { zone, year: 'auto' })}, ${formatClock(ms, { zone, seconds: false })} ${zoneLabel(zone, ms)}`;
 }
 
 /**

@@ -1,0 +1,10 @@
+{
+  "detail": {
+    "code": "source_key_too_powerful",
+    "findings": [
+      "This credential is the elastic superuser."
+    ],
+    "message": "This key has more access than Agentic SOC allows.",
+    "remediation": "Set TLSOC_ES_API_KEY in the deployment's .env file to a read-only key and restart the backend."
+  }
+}

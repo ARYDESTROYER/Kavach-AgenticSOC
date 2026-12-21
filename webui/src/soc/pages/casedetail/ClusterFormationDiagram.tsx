@@ -11,7 +11,7 @@ import type { LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/cn';
 import { middleEllipsis } from './caseFacts';
 import { triggerSentenceText } from '@/soc/components/caseActivityText';
-import { DASH, caseLabel, humanizeToken } from '@/lib/format';
+import { DASH, caseLabel, fmtNumber, humanizeToken } from '@/lib/format';
 import { isSafeCaseId } from '@/soc/case-result-route';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 import { pageHash } from '@/soc/router';
@@ -40,8 +40,16 @@ type RelatedClusterCase = {
 
 export type ClusterExplanation = {
   available?: boolean;
+  /** What the inputs were (Round 19): `event` for feeds declared as Events, `mixed` for both
+   * kinds, `alert` or null (a case from before the roles) for alerts. */
+  origin_role?: 'alert' | 'event' | 'mixed' | null;
   cluster_id?: string;
   input_count?: number;
+  /**
+   * How many of `input_count` members the case still lists (Round 19): an Event activity case
+   * keeps the newest references and counts every member, so it can list fewer than it counts.
+   */
+  input_listed?: number;
   input_refs?: string[];
   input_refs_truncated?: number;
   source_count?: number;
@@ -90,8 +98,8 @@ function RelatedCaseLink({ row }: { row: RelatedClusterCase }) {
 
 function secondsLabel(seconds: number): string {
   if (seconds <= 0) return 'No persisted window';
-  if (seconds % 60 === 0) return `${seconds / 60} min window`;
-  return `${seconds} sec window`;
+  if (seconds % 60 === 0) return `${fmtNumber(seconds / 60)} min window`;
+  return `${fmtNumber(seconds)} sec window`;
 }
 
 function NodeCard({
@@ -163,9 +171,17 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   if (!data?.available) return null;
 
   const correlation = data.correlation || {};
+  // The inputs' noun by the case's origin, so the story reads like the events table's Role column.
+  const noun = data.origin_role === 'event' ? 'event' : data.origin_role === 'mixed' ? 'record' : 'alert';
   const inputs = (data.input_refs || []).filter(Boolean);
   const inputCount = Math.max(0, Number(data.input_count || 0));
   const observed = Math.max(0, Number(correlation.observed_count || 0));
+  // The case counts every member and lists only the newest (Round 19 leftover L14): say so
+  // when it lists fewer than it counts, none at all for an older case without member
+  // identities. An older server that does not say (no `input_listed`) keeps the old card.
+  const listed = typeof data.input_listed === 'number' ? Math.max(0, data.input_listed) : null;
+  const counted = inputCount || observed;
+  const partlyListed = listed !== null && listed < counted ? listed : null;
   const threshold = Math.max(0, Number(correlation.threshold || 0));
   const sources = Object.entries(data.source_breakdown || {}).filter(([, count]) => count > 0);
   const related = (data.related_cases || []).filter((row) => row.case_id);
@@ -174,8 +190,9 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
   // Middle-ellipsis keeps the distinguishing tail of a long id visible (CM-8); the full
   // id stays in the hover detail.
   const caseLabel = caseFullLabel ? middleEllipsis(caseFullLabel, 12, 6) : 'Opened case';
-  // The stored trigger sentence, as the Brief and Evidence show it (equal severity ends
-  // read as one value).
+  // The stored trigger sentence, verbatim as the Summary and Evidence show it (equal severity
+  // ends read as one value). It is a record, so its figures stay as stored (a threshold
+  // case's raw count, seconds and N) while the card's own figures use thousands separators.
   const correlationSummary = triggerSentenceText(correlation.reason) || [
     correlation.group_by ? `Grouped by ${humanizeToken(correlation.group_by)}` : '',
     correlation.window_seconds ? secondsLabel(correlation.window_seconds) : '',
@@ -195,20 +212,20 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
             How this case was clustered
           </h3>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-muted-foreground">
-            A redacted view of the persisted alert inputs, deterministic correlation rule, and case created from the cluster.
+            A redacted view of the persisted {noun} inputs, deterministic correlation rule, and case created from the cluster.
           </p>
         </div>
         <Badge variant="outline" className="font-mono">
-          {inputCount} input{inputCount === 1 ? '' : 's'}
+          {fmtNumber(inputCount)} input{inputCount === 1 ? '' : 's'}
         </Badge>
       </div>
 
       <div className="grid min-w-0 items-center gap-3 lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1.1fr)_auto_minmax(0,1fr)]">
         <NodeCard
           icon={Bell}
-          label="Input alerts"
-          title={`${inputCount || observed} matched signal${(inputCount || observed) === 1 ? '' : 's'}`}
-          summary={sources.length ? `${sources.length} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
+          label={`Input ${noun}s`}
+          title={`${fmtNumber(counted)} matched signal${counted === 1 ? '' : 's'}`}
+          summary={sources.length ? `${fmtNumber(sources.length)} contributing source${sources.length === 1 ? '' : 's'}` : 'Source detail was not persisted for this case.'}
           hover={(
             <>
               <p className="text-sm font-semibold text-foreground">Persisted cluster inputs</p>
@@ -220,7 +237,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
                   {sources.map(([source, count]) => (
                     <li key={source} className="flex justify-between gap-3">
                       <span className="min-w-0 truncate font-mono text-muted-foreground">{source}</span>
-                      <span className="font-mono text-foreground">{count}</span>
+                      <span className="font-mono text-foreground">{fmtNumber(count)}</span>
                     </li>
                   ))}
                 </ul>
@@ -235,8 +252,15 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
                   {ref}
                 </Badge>
               ))}
-              {inputCount > 3 ? <Badge variant="outline">+{inputCount - 3}</Badge> : null}
+              {inputCount > Math.min(3, inputs.length) ? <Badge variant="outline">+{fmtNumber(inputCount - Math.min(3, inputs.length))}</Badge> : null}
             </div>
+          ) : null}
+          {partlyListed !== null ? (
+            <p className="mt-2 text-xs text-muted-foreground" data-testid="cluster-inputs-partly-listed">
+              {partlyListed === 0
+                ? `The case lists none of its ${fmtNumber(counted)} ${noun}s; every one is counted.`
+                : `The case lists its newest ${fmtNumber(partlyListed)} of ${fmtNumber(counted)} ${noun}s; every one is counted.`}
+            </p>
           ) : null}
         </NodeCard>
 
@@ -250,10 +274,10 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
           tone="primary"
           hover={(
             <>
-              <p className="text-sm font-semibold text-foreground">Why these alerts clustered</p>
+              <p className="text-sm font-semibold text-foreground">Why these {noun}s clustered</p>
               <dl className="space-y-1.5 border-t border-border pt-2 text-xs">
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Mode</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.mode || 'Unavailable')}</dd></div>
-                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{observed || inputCount} / {threshold || DASH}</dd></div>
+                <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Observed / threshold</dt><dd className="font-mono text-foreground">{fmtNumber(observed || inputCount)} / {threshold ? fmtNumber(threshold) : DASH}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Window</dt><dd className="font-mono text-foreground">{secondsLabel(Number(correlation.window_seconds || 0))}</dd></div>
                 <div className="flex justify-between gap-3"><dt className="text-muted-foreground">Group</dt><dd className="font-mono text-foreground">{humanizeToken(correlation.group_by || 'Unavailable')}</dd></div>
               </dl>
@@ -267,7 +291,7 @@ export function ClusterFormationDiagram({ data }: { data: ClusterExplanation | n
         >
           <div className="mt-3 flex flex-wrap gap-1.5">
             {correlation.window_seconds ? <Badge variant="outline">{secondsLabel(correlation.window_seconds)}</Badge> : null}
-            {threshold ? <Badge variant="outline">threshold {threshold}</Badge> : null}
+            {threshold ? <Badge variant="outline">threshold {fmtNumber(threshold)}</Badge> : null}
           </div>
         </NodeCard>
 

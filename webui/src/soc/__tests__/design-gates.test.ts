@@ -20,14 +20,18 @@ import { describe, it, expect } from 'vitest';
 import { checkTokenExistence } from '../../../scripts/gate-tokens.mjs';
 import {
   checkContrast,
+  MENU_HIGHLIGHT_AXES,
   SELECTED_FILLS,
   SELECTED_TEXT_AXES,
   SEMANTIC_FILL_AXES,
   SIGN_IN_NON_TEXT_AXES,
+  SIGN_IN_SURFACES,
   SIGN_IN_TEXT_AXES,
   TEXT_WASH_AXES,
 } from '../../../scripts/gate-contrast.mjs';
-import { checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { CATEGORICAL_SETS, checkCvd, CHART_TOKENS, SEMANTIC_AXES } from '../../../scripts/gate-cvd.mjs';
+import { DISPOSITION_DONUT_TOKEN } from '../pages/Metrics';
+import { checkLoginAccents, NON_TEXT_BAR, TEXT_BAR } from '../../../scripts/gate-login-accents.mjs';
 import { checkGrepGuards, loadBaseline, PATTERNS } from '../../../scripts/lib/grep-guard.mjs';
 
 describe('design gate: token existence (theme.css ⇄ ALLOWED_TOKENS ⇄ palette)', () => {
@@ -92,10 +96,28 @@ describe('design gate: CVD safety of the chart ramp + semantic axes', () => {
     // derived from the SAME constants the checker uses, so adding an axis token forces a
     // deliberate re-review rather than silently shrinking coverage.
     const semanticTokens = Object.values(SEMANTIC_AXES).reduce((n, toks) => n + toks.length, 0);
-    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens) * 2); // × 2 themes
+    const categoricalTokens = Object.values(CATEGORICAL_SETS).reduce((n, toks) => n + toks.length, 0);
+    expect(resolved).toBe((CHART_TOKENS.length + semanticTokens + categoricalTokens) * 2); // × 2 themes
     expect(resolved).toBeGreaterThan(16); // strictly more than the pre-Round-7 chart-only gate
     expect(problems, JSON.stringify(problems, null, 2)).toEqual([]);
     expect(ok).toBe(true);
+  });
+});
+
+describe('design gate: the disposition donut stays in lockstep with its CVD group (Round 18)', () => {
+  // The Metrics disposition donut gave four of six slices two near-identical greys. Its
+  // colours now come from DISPOSITION_DONUT_TOKEN, and the gate measures the same six.
+  it('measures exactly the tokens the donut paints, in its order', () => {
+    const order = ['true_positive', 'suspicious', 'false_positive', 'benign', 'duplicate', 'undetermined'];
+    expect(Object.keys(DISPOSITION_DONUT_TOKEN).sort()).toEqual([...order].sort());
+    expect(order.map((k) => `--${DISPOSITION_DONUT_TOKEN[k]}`)).toEqual(CATEGORICAL_SETS.disposition);
+    // Six distinct colours: no two outcomes share a token any more.
+    expect(new Set(Object.values(DISPOSITION_DONUT_TOKEN)).size).toBe(6);
+    // True positive, Suspicious and False positive keep their semantic hues (the Verdict
+    // mix donut beside it draws True positive and False positive in the same colours).
+    expect(DISPOSITION_DONUT_TOKEN.true_positive).toBe('critical');
+    expect(DISPOSITION_DONUT_TOKEN.suspicious).toBe('high');
+    expect(DISPOSITION_DONUT_TOKEN.false_positive).toBe('info');
   });
 });
 
@@ -180,16 +202,46 @@ describe('design gate: text on a selected fill', () => {
   });
 });
 
-describe('design gate: the sign-in page measures on the canvas (Round 16 D9)', () => {
-  // The sign-in page paints Console tokens straight on `--canvas`. These pairs replace the
-  // retired login-accents gate, whose subject (the gradient button and pill) was deleted.
+describe('design gate: the highlighted menu row (Round 18)', () => {
+  // The wash alone (`--accent` on `--popover`) is 1.27:1 in light and 1.09:1 in dark, so the
+  // highlighted row of a menu, a select list and the palette carries a 2px leading rule in
+  // `--ring`, measured at 3:1 against both colours it touches.
+  it('measures the rule on the row wash and on the popover, 3:1, in both themes', () => {
+    const { results } = checkContrast();
+    const rows = results.filter((r) => r.kind === 'menu-highlight');
+    expect(rows.length).toBe(MENU_HIGHLIGHT_AXES.length * 2);
+    for (const theme of ['light', 'dark']) {
+      for (const { name } of MENU_HIGHLIGHT_AXES) {
+        const hit = rows.find((r) => r.name === name && r.theme === theme);
+        expect(hit, `${theme} ${name}`).toBeDefined();
+        expect(hit!.bar).toBe(3);
+        expect(hit!.pass, `${theme} ${name} ${hit!.ratio}`).toBe(true);
+      }
+    }
+    expect(MENU_HIGHLIGHT_AXES.map((a) => `${a.fg} on ${a.bg}`)).toEqual(['--ring on --accent', '--ring on --popover']);
+  });
+});
+
+describe('design gate: the sign-in page measures on its identity canvas (Round 16 D9, Round 17)', () => {
+  // The sign-in page's identity canvas re-points the Console tokens, so its pairs are
+  // measured with that block laid over each theme: text on the slab and on the canvas,
+  // the field edge and the focus ring on both.
   it('measures body, secondary and error text, the field edge and the ring, in both themes', () => {
     const { results } = checkContrast();
     const signIn = results.filter((r) => r.kind === 'sign-in-text' || r.kind === 'sign-in-nontext');
-    expect(signIn.length).toBe((SIGN_IN_TEXT_AXES.length + SIGN_IN_NON_TEXT_AXES.length) * 2);
+    expect(signIn.length).toBe(
+      (SIGN_IN_TEXT_AXES.length * SIGN_IN_SURFACES.length + SIGN_IN_NON_TEXT_AXES.length) * 2,
+    );
     const failures = signIn.filter((r) => !r.pass);
     expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
-    for (const name of ['input on canvas (sign-in)', 'input on background (sign-in field fill)', 'muted-foreground on canvas (sign-in)']) {
+    for (const name of [
+      'input on canvas (sign-in)',
+      'input on background (sign-in field fill)',
+      'ring on background (sign-in slab)',
+      'muted-foreground on slab (sign-in)',
+      'login-text-subtle on canvas (sign-in)',
+      'critical-text on slab (sign-in)',
+    ]) {
       for (const theme of ['light', 'dark']) {
         const hit = signIn.find((r) => r.name === name && r.theme === theme);
         expect(hit, `${theme} ${name}`).toBeDefined();
@@ -198,5 +250,86 @@ describe('design gate: the sign-in page measures on the canvas (Round 16 D9)', (
     }
     // Text is held to 4.5:1 and the edges to 3:1, never the other way round.
     for (const r of signIn) expect(r.bar).toBe(r.kind === 'sign-in-text' ? 4.5 : 3);
+  });
+
+  it('reads the identity canvas values, not the Console ones', () => {
+    // The canvas field edge is a neutral grey (0 0% 56% in light), the Console's a blue
+    // grey; the two measure differently on white, so a gate that read :root would show it.
+    const { results } = checkContrast();
+    const light = results.find((r) => r.name === 'input on background (sign-in field fill)' && r.theme === 'light');
+    const console = results.find((r) => r.name === 'input on card' && r.theme === 'light');
+    expect(light?.ratio).not.toBe(console?.ratio);
+  });
+});
+
+describe('design gate: the sign-in identity accents (raw values, Round 17)', () => {
+  // The shine button paints its label on a raw gradient and the canvas draws its field
+  // edge as a translucent value, so the token gate above is structurally blind to both.
+  // This is their enforcement point: the palettes were derived by measurement, and this
+  // keeps that claim true.
+  it('every shine composite clears 4.5:1 and the field edge 3:1, in both themes', () => {
+    const { ok, results } = checkLoginAccents();
+    const failures = results.filter((r) => !r.pass);
+    expect(failures, JSON.stringify(failures, null, 2)).toEqual([]);
+    expect(ok).toBe(true);
+    const edges = results.filter((r) => /^field edge on its fill/.test(r.name));
+    expect(edges).toHaveLength(4);
+    for (const edge of edges) expect(edge.ratio).toBeGreaterThanOrEqual(NON_TEXT_BAR);
+  });
+
+  it('measures the sweep and tint layers, not just the bare gradient', () => {
+    // Comparing `sweep+tint` against `bare` alone would NOT prove both layers are
+    // applied: dropping either one still leaves the combined figure lower than bare. So
+    // compare it against each single-layer minimum separately.
+    const { results } = checkLoginAccents();
+    const minOf = (re: RegExp) => {
+      const hits = results.filter((r) => re.test(r.name));
+      expect(hits.length, `no composites matched ${re}`).toBeGreaterThan(0);
+      return Math.min(...hits.map((r) => r.ratio ?? Infinity));
+    };
+    const bare = minOf(/\/bare\]/);
+    const bareTint = minOf(/\/bare\+tint\]/);
+    const sweep = minOf(/\/sweep\]/);
+    const sweepTint = minOf(/\/sweep\+tint\]/);
+    expect(sweepTint).toBeLessThan(bare);
+    expect(sweepTint).toBeLessThan(sweep); // the tint is contributing
+    expect(sweepTint).toBeLessThan(bareTint); // the sweep is contributing
+    expect(sweepTint).toBeGreaterThanOrEqual(TEXT_BAR);
+  });
+
+  it('populates every layer of the compositing model with a non-zero value', () => {
+    // The ratios cannot reveal a zeroed layer on their own: a dropped layer just makes
+    // the numbers look better. Assert the two extraction points that can silently fail.
+    const { layers } = checkLoginAccents();
+    expect(layers).toBeDefined();
+    expect(layers!.sweepPeak).toBeGreaterThan(0);
+    expect(layers!.sweepCoreAlpha).toBeGreaterThan(0);
+    expect(layers!.tintLight).toBeGreaterThan(0);
+    expect(layers!.tintDark).toBeGreaterThan(0);
+    // The dark tint is the heavier of the two; if that inverts, the lookup has gone stale.
+    expect(layers!.tintDark).toBeGreaterThan(layers!.tintLight);
+  });
+
+  it('verifies the layering premise its own exclusion rests on', () => {
+    // The model excludes the halo because it paints behind the opaque face. An explicit
+    // z-index beats DOM order, so the gate reads the declarations and fails if it inverts.
+    const { results } = checkLoginAccents();
+    const layering = results.filter((r) => /paints below the opaque/.test(r.name));
+    expect(layering).toHaveLength(1);
+    expect(layering[0].pass, layering[0].name).toBe(true);
+  });
+
+  it('fails loudly rather than silently measuring fewer layers', () => {
+    // A missing tint opacity once defaulted to 0 and the gate kept passing with HIGHER
+    // ratios. It now refuses to report at all if a layer cannot be read.
+    const { results } = checkLoginAccents();
+    expect(results.some((r) => /unreadable/.test(r.name))).toBe(false);
+    const dark = results.filter((r) => /shine face .*\[dark\/sweep\+tint\]/.test(r.name));
+    const light = results.filter((r) => /shine face .*\[light\/sweep\+tint\]/.test(r.name));
+    expect(dark.length).toBeGreaterThan(0);
+    expect(light.length).toBe(dark.length);
+    expect(Math.min(...dark.map((r) => r.ratio ?? Infinity))).toBeLessThan(
+      Math.min(...light.map((r) => r.ratio ?? Infinity)),
+    );
   });
 });

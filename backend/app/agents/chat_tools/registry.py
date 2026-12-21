@@ -32,18 +32,21 @@ WP-E's ``app_help``/``app_status`` when present), so adding a tool is adding a c
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import importlib
 import inspect
 import logging
 import re
+import secrets
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from ...config import ChatAgentConfig
-from ...constants import ActionType
+from ...connectors.base import AuditWriteFailed, before_send_scope
+from ...constants import PRE_SEND_STATUS, READ_CLASS_CHAT, ActionType
 from ...models import ChatToolInfo
 from ...stored_text import audit_actor_key
 from .base import ChatTool, ChatToolContext, Grant, ToolOutcome, render_tool_signatures
@@ -54,18 +57,29 @@ logger = logging.getLogger("tlsoc.agents.chat_tools")
 
 # Display / prompt order (SPEC §5.3 table order). Unknown names follow, sorted.
 TOOL_ORDER: tuple[str, ...] = (
-    "search_logs", "log_stats", "search_cases", "case_stats", "get_case", "soc_metrics",
+    "search_logs", "log_stats", "investigate_entity", "log_fields",
+    # Round 20 (HUNT SPEC 4.10.1): the hunting tools (``hunt_reports`` arrives with HUNT part 2).
+    "hunt_analyze", "run_hunt", "hunt_library", "hunt_reports",
+    "search_cases", "case_stats", "get_case", "soc_metrics",
     "shift_report", "list_campaigns", "lookup_indicator", "mitre_lookup",
     "search_knowledge", "cost_usage", "source_health", "automation_status",
     "explain_decision", "audit_search", "app_help", "app_status",
 )
 # Tools whose execution audit row is ``ES_QUERY`` (a read of the log surface).
-LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats"})
+LOG_TOOLS: frozenset[str] = frozenset({"search_logs", "log_stats", "investigate_entity", "log_fields",
+                                       # Round 20 (HUNT-D2): one pre-send row and one end row per source read.
+                                       "hunt_analyze", "run_hunt"})
+#: Round 18 (LOGQ SPEC §7): one ``ES_QUERY`` row per source read. A chat question can
+#: make at most ``chat_agent.max_log_reads_per_turn`` reads (400 at most), so this bound
+#: never cuts a turn's reads; a call outside a turn that reads more names every further
+#: source in the last row's ``tool_input`` (``more_source_ids``).
+MAX_READ_AUDIT_ROWS = 400
+_AUDIT_QUERY_CHARS = 4_000
 # Tools that consume the taint ledger's third-party lookup budget.
 BUDGETED_TOOLS: frozenset[str] = frozenset({"lookup_indicator"})
 # Modules holding the data tools (this package) and the optional app-knowledge tools
 # (WP-E). A missing optional module is not an error: the catalogue simply lacks it.
-DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "cases", "stats", "metrics", "intel", "ops")
+DATA_TOOL_MODULES: tuple[str, ...] = ("logs", "log_entity", "hunt", "cases", "stats", "metrics", "intel", "ops")
 OPTIONAL_TOOL_MODULES: tuple[str, ...] = ("app_help", "app_status")
 
 _TOKEN_RE = re.compile(r"[^A-Za-z0-9_.:\-]")
@@ -375,8 +389,11 @@ class ChatToolbox:
         # The instant the call started: its "Open in Logs" link names the window the
         # tool resolved now, as absolute instants (common.logs_console_view).
         called_at = datetime.now(timezone.utc)
+        # Round 18: a step inside the lookup (an exact recount) bounds itself by the
+        # time this call has left.
+        call = replace(call, deadline=started + limit)
         try:
-            with call_scope(call):
+            with call_scope(call), self._read_scopes(tool, call):
                 outcome = await asyncio.wait_for(tool.run(self.ctx, **clean), timeout=limit)
             if not isinstance(outcome, ToolOutcome):
                 raise TypeError("tool returned a non-ToolOutcome")
@@ -410,6 +427,66 @@ class ChatToolbox:
         await self._record_execution(tool, clean, outcome, call, duration_ms)
         return outcome
 
+    @contextlib.contextmanager
+    def _read_scopes(self, tool: ChatTool, call: ToolCall):
+        """Round 20 (LOGS-D7, SPEC 5.14): every chat tool call runs under the ``chat`` read
+        class (each metered source read takes a limiter permit in ``read_scope``) and, when the
+        context has an audit handle, under the chat pre-send callback: one durable ``ES_QUERY``
+        row per source read, written BEFORE the read is sent."""
+        from ...engine.source_read_limiter import read_class_scope
+
+        with read_class_scope(READ_CLASS_CHAT, deadline=call.deadline):
+            if self.ctx.audit is None:
+                yield
+                return
+            with before_send_scope(self._chat_before_send(tool, call)):
+                yield
+
+    def _chat_before_send(self, tool: ChatTool, call: ToolCall):
+        """The chat pre-send callback (SPEC 5.14): ``record_strict`` of one ``ES_QUERY`` row
+        (``tool_input.status`` ``"sent"``, ``read_id`` ``c-`` and 12 hex characters, outcome
+        ``unknown``). A failed write raises ``AuditWriteFailed``: the read is not sent. The read
+        id is stored on the read record, so the end-of-call row names it too."""
+        audit = self.ctx.audit
+        ctx = self.ctx
+
+        async def callback(source_id: str | None, record: dict[str, Any], query: str | None,
+                           language: str) -> None:
+            read_id = f"c-{secrets.token_hex(6)}"
+            row_input: dict[str, Any] = {"read_id": read_id, "status": PRE_SEND_STATUS,
+                                         "read_class": READ_CLASS_CHAT}
+            if record.get("window"):
+                row_input["read_window"] = str(record["window"])[:80]
+            for key, name in (("time_from", "read_from"), ("time_to", "read_to")):
+                if record.get(key):
+                    row_input[name] = str(record[key])[:40]
+            name = str(record.get("source_name") or source_id or "a source")[:120]
+            prefix = audit_prefix(call)
+            write = getattr(audit, "record_strict", None)
+            if not callable(write):
+                write = audit.record
+            try:
+                await write(
+                    action_type=ActionType.ES_QUERY,
+                    surface="chat",
+                    actor=_actor(ctx),
+                    case_id=ctx.case_id,
+                    outcome="unknown",
+                    actor_type="agent",
+                    query_text=str(query)[:_AUDIT_QUERY_CHARS] if query else None,
+                    tool_name=tool.name,
+                    tool_input=row_input,
+                    result_summary=f"{prefix} chat read sent to {name}".strip()[:_AUDIT_SUMMARY_CHARS],
+                    source_id=str(source_id) if source_id else None,
+                )
+            except Exception as exc:  # noqa: BLE001 - nothing is sent without its row
+                logger.error("chat pre-send audit write failed (tool=%s): %s", tool.name, exc)
+                record["status"] = "audit_failed"
+                raise AuditWriteFailed(AuditWriteFailed.sentence) from exc
+            record["read_id"] = read_id
+
+        return callback
+
     async def _record_denial(self, tool: ChatTool, missing: tuple[str, ...], call: ToolCall) -> None:
         # Lazy: app.api.deps imports app.state, which imports the chat engine.
         from ...api.deps import record_chat_tool_denial
@@ -439,6 +516,16 @@ class ChatToolbox:
             params = tool.display_params(inp)
         except Exception:  # noqa: BLE001 — the row is still written without chips
             params = {}
+        reads = [r for r in (outcome.reads or []) if isinstance(r, dict)] if tool.name in LOG_TOOLS else []
+        if not reads and tool.name in LOG_TOOLS:
+            # A lookup that ended without saying what it read (its time ran out, an
+            # internal error): the reads it SENT, recorded before each send.
+            reads = [r for r in call.sent_reads if isinstance(r, dict)]
+        if reads:
+            # Round 18 (LOGQ SPEC §7): one ES_QUERY row per source read, on every path
+            # (single source included), each naming its source and the query it ran.
+            await self._record_reads(tool, params, outcome, summary, reads)
+            return
         try:
             await audit.record(
                 action_type=ActionType.ES_QUERY if tool.name in LOG_TOOLS else ActionType.TOOL_CALL,
@@ -454,9 +541,100 @@ class ChatToolbox:
                 tool_input=params,
                 tool_output_summary=outcome.summary or None,
                 result_summary=summary[:_AUDIT_SUMMARY_CHARS],
+                **({"source_id": self.ctx.source_id} if tool.name in LOG_TOOLS and self.ctx.source_id else {}),
             )
         except Exception as exc:  # noqa: BLE001 — an audit hiccup never fails a turn
             logger.error("chat tool audit write failed (tool=%s): %s", tool.name, exc)
+
+    async def _record_reads(
+        self, tool: ChatTool, params: dict[str, Any], outcome: ToolOutcome, summary: str,
+        reads: list[dict[str, Any]],
+    ) -> None:
+        """One ``ES_QUERY`` row per source read, answered or not (Round 18, LOGQ SPEC
+        §7): each names its source, the query it sent (when the connector produced
+        one), the window it read and how that read ended."""
+        audit = self.ctx.audit
+        shown = reads[:MAX_READ_AUDIT_ROWS]
+        more = [str(r.get("source_id")) for r in reads[MAX_READ_AUDIT_ROWS:] if r.get("source_id")]
+        for index, read in enumerate(shown, start=1):
+            detail = f"read {index} of {len(reads)}: {read_detail(read, outcome.status)}"
+            if index == len(shown) and len(reads) > len(shown):
+                detail += f"; and {len(reads) - len(shown)} more reads"
+            query = read.get("query")
+            row_input = dict(params) if isinstance(params, dict) else {}
+            if read.get("window"):
+                row_input["read_window"] = str(read["window"])[:80]
+            for key, name in (("time_from", "read_from"), ("time_to", "read_to")):
+                if read.get(key):
+                    row_input[name] = str(read[key])[:40]
+            if index == len(shown) and more:
+                row_input["more_source_ids"] = more[:MAX_READ_AUDIT_ROWS]
+            if read.get("read_id"):
+                # Round 20 (LOGS-D7): pairs this row with the read's pre-send row.
+                row_input["read_id"] = str(read["read_id"])[:32]
+            try:
+                await audit.record(
+                    action_type=ActionType.ES_QUERY,
+                    surface="chat",
+                    actor=_actor(self.ctx),
+                    case_id=self.ctx.case_id,
+                    outcome=tool_audit_outcome(read_status(read, outcome.status)),
+                    actor_type="agent",
+                    query_text=str(query)[:_AUDIT_QUERY_CHARS] if query else None,
+                    tool_name=tool.name,
+                    tool_input=row_input,
+                    tool_output_summary=outcome.summary or None,
+                    result_summary=f"{summary} [{detail}]"[:_AUDIT_SUMMARY_CHARS],
+                    source_id=str(read["source_id"]) if read.get("source_id") else None,
+                )
+            except Exception as exc:  # noqa: BLE001 (an audit hiccup never fails a turn)
+                logger.error("chat tool audit write failed (tool=%s): %s", tool.name, exc)
+
+
+#: How one source read ended, in the audit row's words.
+_READ_ENDINGS: dict[str, str] = {
+    "timeout": "timed out", "error": "failed", "skipped": "not run", "cancelled": "stopped",
+    "not_searchable": "not searchable for this value",
+    # Round 20 (LOGS SPEC 5.14): reads refused before any send (no pre-send row).
+    "busy": "not read: the source was busy",
+    "audit_failed": "not read: the audit log could not be written",
+}
+
+
+def read_status(read: dict[str, Any], call_status: Any) -> str:
+    """The run-log status of one source read: its own, or, for a read that was sent
+    but never finished (``sent``), how the call itself ended."""
+    status = str(read.get("status") or "ok")
+    if status == "sent":
+        ended = str(call_status or "error")
+        return "error" if ended == "ok" else ended
+    if status == "not_searchable":
+        return "ok"  # the source answered; it holds no field this value can be in
+    if status in ("busy", "audit_failed"):
+        return "skipped"  # refused before the send: nothing reached the source
+    return status
+
+
+def read_detail(read: dict[str, Any], call_status: Any) -> str:
+    """``<source>, <window>[, widened]: <how it ended>`` for one read's audit row, so
+    two reads of one source (a widened window) are told apart."""
+    name = str(read.get("source_name") or read.get("source_id") or "a source")[:120]
+    where = name
+    if read.get("window"):
+        where += f", {str(read['window'])[:80]}"
+    if read.get("widened"):
+        where += " (widened)"
+    status = str(read.get("status") or "ok")
+    if status == "sent":
+        ended = _READ_ENDINGS.get(read_status(read, call_status), "failed")
+        return f"{where}: sent, {ended} before it answered"
+    if status != "ok":
+        return f"{where}: {_READ_ENDINGS.get(status, status)}"
+    hits = read.get("hits")
+    if isinstance(hits, int) and not isinstance(hits, bool):
+        bound = "" if read.get("exact", True) else "at least "
+        return f"{where}: {bound}{hits:,} event{'' if hits == 1 else 's'}"
+    return f"{where}: read"
 
 
 def _attach_logs_view(
@@ -472,9 +650,10 @@ def _attach_logs_view(
     already set ``open_in`` keeps its own. Best-effort: a failure here never touches
     the outcome."""
     try:
-        from . import logs  # lazy: the log tools import this module's siblings
+        from . import log_entity, logs  # lazy: the log tools import this module's siblings
 
-        model = {"search_logs": logs.SearchLogsInput, "log_stats": logs.LogStatsInput}.get(name)
+        model = {"search_logs": logs.SearchLogsInput, "log_stats": logs.LogStatsInput,
+                 "investigate_entity": log_entity.InvestigateEntityInput}.get(name)
         if model is None or not outcome.artifacts:
             return
         args, error = parse_input(model, inp)
@@ -485,7 +664,12 @@ def _attach_logs_view(
             return
         for artifact in outcome.artifacts:
             if isinstance(artifact.data, dict) and "open_in" not in artifact.data:
-                artifact.data["open_in"] = {"page": view["page"], "opts": dict(view["opts"])}
+                opts = dict(view["opts"])
+                source = artifact.data.get("source_id") if artifact.kind == "query" else None
+                if isinstance(source, str) and source and "sourceId" not in opts:
+                    # Round 18: one source's query block opens that source's Logs view.
+                    opts["sourceId"] = source
+                artifact.data["open_in"] = {"page": view["page"], "opts": opts}
     except Exception:  # noqa: BLE001 — a convenience link never fails a lookup
         logger.debug("logs view not attached for %s", name, exc_info=True)
 

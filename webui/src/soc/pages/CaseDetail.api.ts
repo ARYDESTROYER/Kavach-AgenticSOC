@@ -18,7 +18,7 @@
  * case's status/verdict/disposition (the backend enforces this).
  */
 import { api } from '@/lib/api';
-import type { TraceSpanCostBasis, TraceSpanDetail } from '@/lib/types';
+import type { TraceSpanCostBasis, TraceSpanDetail, TriageRelatedCase } from '@/lib/types';
 
 /* ------------------------------------------------------------- triage chips -- */
 
@@ -92,6 +92,26 @@ export interface TriageResponse {
   auto_close_policy?: Record<string, unknown> | null;
   sla?: Record<string, unknown> | null;
   asset_cidr?: Record<string, unknown> | null;
+  /**
+   * Round 17 (the case Summary): the case's MITRE ATT&CK techniques as the threat
+   * context lists them (bundled corpus only, at most eight), and how many it lists in all.
+   * Read defensively (`casedetail/triageReads.ts` `readTriageMitre`).
+   */
+  mitre?: Array<{ id: string; name?: string; tactics?: string[] }> | null;
+  mitre_total?: number | null;
+  /**
+   * Round 18 (the visual case Summary): at most five related cases from the case store,
+   * correlation linked first, then the same entity. Read defensively
+   * (`casedetail/triageReads.ts` `readTriageRelated`).
+   */
+  related?: TriageRelatedCase[] | null;
+  /**
+   * Round 19 (the integration review BE-SEAM-1, DEMO-2): `module` when the case's rule values
+   * were read from the default rule field (event.module) of an Elasticsearch-family source, so
+   * they name the module that logged the events, else `rule`; null on the not-found shell. Read
+   * defensively (`casedetail/triageReads.ts` `triageRuleKind`).
+   */
+  rule_kind?: 'module' | 'rule' | null;
 }
 
 /** GET /api/cases/{id}/triage — the four honest advisory chips. */

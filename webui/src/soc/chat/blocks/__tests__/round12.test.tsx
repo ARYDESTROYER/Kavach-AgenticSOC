@@ -77,7 +77,8 @@ describe('grouped columns (a period comparison)', () => {
     // Two periods × four metrics, one of them zero (no column, never a stub).
     expect(container.querySelectorAll('[data-testid="chart-grouped_bar"] path[data-series]')).toHaveLength(7);
     const legend = screen.getByRole('list', { name: 'Series' });
-    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sep 2026', 'Oct 2026']);
+    // Round 20 D36: each item names its series, then its total from the block's own data.
+    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual(['Sep 20262,201', 'Oct 20262,377']);
     const table = screen.getByTestId('chart-data-table');
     expect(table).toHaveClass('sr-only');
     expect(within(table).getAllByRole('row')).toHaveLength(5);
@@ -242,7 +243,7 @@ describe('Group by (client-side re-bin)', () => {
     await user.click(within(group).getByRole('radio', { name: 'Week' }));
     // A week names the day it starts, its ISO week and the window's cut, in one day format (Round 14 review).
     expect(within(screen.getByTestId('chart-data-table')).getAllByRole('rowheader')[0]).toHaveTextContent(
-      'Week of Jul 27 (W31 2026) (from Aug 1)',
+      'Week of 27 Jul (W31 2026) (from 1 Aug)',
     );
     await user.click(within(group).getByRole('radio', { name: 'Day' }));
     expect(within(screen.getByTestId('chart-data-table')).getAllByRole('rowheader')).toHaveLength(70);
@@ -269,8 +270,8 @@ describe('brush zoom (line and area)', () => {
     fireEvent.keyDown(plot, { key: 'Enter' });
     // A year both ends share is said once on screen; the tooltip keeps the full labels.
     const bar = screen.getByTestId('chart-zoom-bar');
-    expect(bar).toHaveTextContent('Zoomed to Jul – Oct 2026 (4 of 12 points)');
-    expect(bar).toHaveAttribute('title', 'Zoomed to Jul 2026 – Oct 2026 (4 of 12 points)');
+    expect(bar).toHaveTextContent('Zoomed to Jul to Oct 2026 (4 of 12 points)');
+    expect(bar).toHaveAttribute('title', 'Zoomed to Jul 2026 to Oct 2026 (4 of 12 points)');
     expect(within(screen.getByTestId('chart-data-table')).getAllByRole('rowheader')).toHaveLength(4);
     fireEvent.click(screen.getByTestId('chart-zoom-reset'));
     expect(screen.queryByTestId('chart-zoom-bar')).toBeNull();
@@ -294,7 +295,7 @@ describe('brush zoom (line and area)', () => {
     fireEvent.keyDown(plot, { key: 'Enter' });
     // The same row (not a new one above the plot) now holds the range and Reset.
     expect(screen.getByTestId('chart-zoom-row')).toBe(row);
-    expect(within(row).getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Sep – Oct 2026 (2 of 12 points)');
+    expect(within(row).getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Sep to Oct 2026 (2 of 12 points)');
     expect(within(row).queryByTestId('chart-zoom-hint')).toBeNull();
   });
 
@@ -324,7 +325,7 @@ describe('brush zoom (line and area)', () => {
     // The row is the size container the phone-width rules below query.
     expect(row).toHaveClass('@container', 'h-6');
     const bar = within(row).getByTestId('chart-zoom-bar');
-    expect(bar).toHaveTextContent('Zoomed to Nov 2025 – Feb 2026 (4 of 12 points)');
+    expect(bar).toHaveTextContent('Zoomed to Nov 2025 to Feb 2026 (4 of 12 points)');
     expect(bar).not.toHaveClass('truncate');
     const range = within(bar).getByTestId('chart-zoom-range');
     const count = within(bar).getByTestId('chart-zoom-count');
@@ -350,11 +351,11 @@ describe('brush zoom (line and area)', () => {
     fireEvent.keyDown(plot, { key: 'ArrowRight', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'ArrowRight', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'Enter' });
-    expect(screen.getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Dec 2025 – Feb 2026 (3 of 12 points)');
+    expect(screen.getByTestId('chart-zoom-bar')).toHaveTextContent('Zoomed to Dec 2025 to Feb 2026 (3 of 12 points)');
     // The cursor ended the selection on Feb 2026: it is still there, and still drawn.
     expect(tip()).toHaveTextContent('Feb 2026');
     expect(screen.getByTestId('chart-focus-ring')).toBeInTheDocument();
-    expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^Zoomed to Dec 2025 – Feb 2026, 3 of 12 points\. Feb 2026: /));
+    expect(announce).toHaveBeenLastCalledWith(expect.stringMatching(/^Zoomed to Dec 2025 to Feb 2026, 3 of 12 points\. Feb 2026: /));
     fireEvent.keyDown(plot, { key: 'ArrowLeft' });
     expect(tip()).toHaveTextContent('Jan 2026');
     fireEvent.click(screen.getByTestId('chart-zoom-reset'));
@@ -477,6 +478,8 @@ describe('Download PNG and SVG', () => {
     for (let i = 0; i < 3; i += 1) fireEvent.keyDown(plot, { key: 'ArrowLeft', shiftKey: true });
     fireEvent.keyDown(plot, { key: 'Enter' });
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download SVG' }));
+    // The image drawing loads on the first download (it is not in the blocks chunk).
+    await waitFor(() => expect(names).toHaveLength(1));
     expect(names[0]).toMatch(/^agentic-soc-chart-alerts-by-month-\d{8}-\d{4}Z\.svg$/);
     expect(blobs[0].type).toBe('image/svg+xml;charset=utf-8');
     const svg = await readBlob(blobs[0]);
@@ -486,7 +489,7 @@ describe('Download PNG and SVG', () => {
     // The image says what the screen's legend and zoom bar said: a hidden series stays
     // named as hidden, and the slice is a zoom of a longer series.
     expect(svg).toContain('Wazuh (hidden)');
-    expect(svg).toContain('Zoomed to Jul 2026 – Oct 2026 (4 of 12 points) · Showing 1 of 2 series');
+    expect(svg).toContain('Zoomed to Jul 2026 to Oct 2026 (4 of 12 points) · Showing 1 of 2 series');
     expect(svg).toContain('Last 12 months');
     expect(svg).toContain('Oct 2026');
     expect(svg).not.toContain('Nov 2025');
@@ -504,6 +507,7 @@ describe('Download PNG and SVG', () => {
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download CSV' }));
     expect(names[0]).toMatch(/^agentic-soc-cases-opened-per-day-by-month-\d{8}-\d{4}Z\.csv$/);
     await user.click(within(await openMenu(user)).getByRole('menuitem', { name: 'Download SVG' }));
+    await waitFor(() => expect(names).toHaveLength(2));
     expect(names[1]).toMatch(/^agentic-soc-chart-cases-opened-per-day-by-month-\d{8}-\d{4}Z\.svg$/);
     const svg = await readBlob(blobs[1]);
     expect(svg).toContain('1 Aug – 9 Oct 2026 · Asia/Kolkata · grouped by month');
@@ -796,7 +800,8 @@ describe('line legend vs end labels (Round 13 T16, review F2/F13)', () => {
     const user = userEvent.setup();
     show([twoGateways(['Authentication failures on vpn-gw-1', 'Authentication failures on vpn-gw-2'])]);
     const legend = screen.getByRole('list', { name: 'Series' });
-    expect(within(legend).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    // The label (its whole text in its title), before the series total (Round 20 D36).
+    expect(within(legend).getAllByRole('button').map((b) => b.querySelector('[title]')?.textContent)).toEqual([
       'Authentication failures on vpn-gw-1',
       'Authentication failures on vpn-gw-2',
     ]);

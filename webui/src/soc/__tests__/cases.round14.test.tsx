@@ -74,6 +74,7 @@ import { DemoProvider } from '../demo';
 import { RouterProvider } from '../router';
 import { TooltipProvider } from '@/ui/tooltip';
 import Cases from '../pages/Cases';
+import { DASH } from '@/lib/format';
 
 const CASES = [
   { case_id: 'c-1', case_number: 'CASE-000001', title: 'Brute force on vpn', status: 'investigating', risk_score: 90, assignee: 'dsingh', updated_at: '2026-06-29T03:00:00Z', tags: [], comments: [] },
@@ -251,7 +252,7 @@ describe('Cases: the Case queue panel', () => {
     expect(screen.queryByRole('button', { name: /^Remove filter/ })).toBeNull();
   });
 
-  it('says Demo once beside the panel title, never SAMPLE on every row', async () => {
+  it('says Demo once in the queue, as one Demo line, never SAMPLE on every row', async () => {
     demoState.active = true;
     listCasesMock.mockResolvedValue({
       cases: CASES.map((c) => ({ ...c, case_id: `demo-${c.case_id}`, tags: ['demo'] })),
@@ -262,21 +263,29 @@ describe('Cases: the Case queue panel', () => {
     const queue = screen.getByRole('region', { name: 'Case queue' });
     const title = within(queue).getByRole('heading', { level: 2, name: 'Case queue' });
     const row = title.closest('[data-panel-title-row]') as HTMLElement;
-    expect(within(row).getByText('Demo')).toHaveAttribute('title', expect.stringMatching(/^Demo data/));
-    expect(within(queue).getAllByText('Demo')).toHaveLength(1);
+    // Round 19 (UIX SPEC 5.3, sweep 11): no amber badge on the panel title any more.
+    expect(within(row).queryByText('Demo')).toBeNull();
+    const notes = within(queue).getAllByText(/These cases are synthetic/);
+    expect(notes).toHaveLength(1);
+    expect(notes[0].closest('[data-demo-notice]')).toHaveTextContent(
+      'Demo mode: These cases are synthetic, not from a real environment.',
+    );
     expect(screen.queryByText('SAMPLE')).toBeNull();
   });
 
-  it('says when only the newest cases are loaded, in a warning', async () => {
+  it('says when only the newest cases are loaded, in the queue title row', async () => {
     listCasesMock.mockImplementation(async (query: Record<string, unknown> = {}) =>
       query.limit === 1 ? { cases: [], total: 10 } : { cases: CASES, total: 300 },
     );
     renderCases();
     await screen.findByText('Brute force on vpn');
     expect(screen.getByTestId('cases-count-total')).toHaveTextContent('Newest 3 of 300 cases');
-    // A live condition: the warning callout (a polite status), not a permanent box.
-    const title = screen.getByText('Showing the newest 3 of 300 cases');
-    expect(title.closest('[role="status"]')).toHaveTextContent('Filters work on the loaded cases.');
+    // A live condition, said in the queue's title row (a polite status), so it never
+    // arrives above the queue with the first page and moves it (Round 19 UIX (i)).
+    const note = screen.getByTestId('cases-truncated-note');
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note).toHaveTextContent('Filters work on the loaded cases.');
+    expect(screen.getByTestId('cases-queue')).toContainElement(note);
   });
 
   it('keeps the Ask AI chip clear of the case number, the row\'s open target', async () => {
@@ -356,11 +365,13 @@ describe('Cases: closing a case with runbook steps open (D34)', () => {
 });
 
 describe('Cases: load states', () => {
-  it('a failed load says so with Retry and no strip', async () => {
+  it('a failed load says so with Retry, and the strip keeps its place with the dash', async () => {
     listCasesMock.mockRejectedValue(new Error('down'));
     renderCases();
-    expect(await screen.findByText('Could not load cases')).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Case summary' })).toBeNull();
+    expect(await screen.findByText("Couldn't load cases")).toBeInTheDocument();
+    // Round 19 (UIX SPEC 5.3): the strip keeps its geometry; each tile reads the dash.
+    const strip = screen.getByRole('group', { name: 'Case summary' });
+    expect(within(strip).getByTestId('cases-summary-open')).toHaveTextContent(DASH);
     expect(screen.queryByRole('region', { name: 'Case queue' })).toBeNull();
     expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
   });

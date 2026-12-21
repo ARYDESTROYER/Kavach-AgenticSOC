@@ -1,0 +1,252 @@
+{
+  "actor": "Admin",
+  "checks": [
+    {
+      "duration_ms": 0,
+      "group": "connection",
+      "id": "C1",
+      "metrics": {
+        "endpoint": null,
+        "inherited": false
+      },
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode reads an in-memory copy, so there is no address to check.",
+      "title": "URL"
+    },
+    {
+      "duration_ms": 0,
+      "group": "connection",
+      "id": "C2",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode reads an in-memory copy, so there is no network to reach.",
+      "title": "Reach and TLS"
+    },
+    {
+      "duration_ms": 0,
+      "group": "identity",
+      "id": "C3",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "An API key named 'agentic-soc-read', created by 'agentic-soc-reader'.",
+      "title": "Identity"
+    },
+    {
+      "duration_ms": 0,
+      "group": "identity",
+      "id": "C4",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "Read only: the key can read every feed pattern and cannot write, delete or manage anything.",
+      "title": "Privileges"
+    },
+    {
+      "duration_ms": 0,
+      "group": "identity",
+      "id": "C5",
+      "metrics": {},
+      "remediation": null,
+      "status": "not_permitted",
+      "summary": "The version is not visible to a read-only key. That is expected.",
+      "title": "Cluster and version"
+    },
+    {
+      "duration_ms": 5,
+      "group": "indices",
+      "id": "C11",
+      "metrics": {
+        "conflicts_more": 0,
+        "mapped_conflicts": 0,
+        "total": 43
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "43 fields: 32 keyword, 0 text, 6 ip, 5 number, 0 date, 0 other. No conflicts on mapped fields.",
+      "title": "Field capabilities"
+    },
+    {
+      "duration_ms": 5,
+      "group": "indices",
+      "id": "C7",
+      "metrics": {
+        "indices_total": 8,
+        "indices_with": 0
+      },
+      "remediation": "Choose a time field that every index maps as a date.",
+      "status": "fail",
+      "summary": "'@timestamp' is 'keyword', not a date.",
+      "title": "Time field"
+    },
+    {
+      "duration_ms": 3,
+      "group": "indices",
+      "id": "C6",
+      "metrics": {},
+      "remediation": null,
+      "status": "pass",
+      "summary": "'logs-demo-ecs-*' matches 8 open indices; 201 events (the time field is not a date, so no window applies).",
+      "title": "Index resolution"
+    },
+    {
+      "duration_ms": 3,
+      "group": "indices",
+      "id": "C12",
+      "metrics": {
+        "window_total": 201
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "Chat can search IP, user and host values in this source.",
+      "title": "Entity coverage"
+    },
+    {
+      "duration_ms": 3,
+      "group": "indices",
+      "id": "C13",
+      "metrics": {},
+      "remediation": "Events without it are not searched by address.",
+      "status": "warn",
+      "summary": "'source.ip' is set on 79% of events in 'logs-demo-ecs-*'.",
+      "title": "Mapping coverage"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C8",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Freshness"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C9",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Ingestion lag"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C10",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Volume"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C14",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Alerts versus events"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C15",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Scope filters"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C18",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Sample events"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C22",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run.",
+      "title": "Reporting hosts"
+    },
+    {
+      "duration_ms": 6,
+      "group": "data",
+      "id": "C23",
+      "metrics": {},
+      "remediation": null,
+      "status": "skipped",
+      "summary": "Not run: '@timestamp' is not a date in these indices. Fix the time field first.",
+      "title": "Datasets"
+    },
+    {
+      "duration_ms": 1,
+      "group": "preview",
+      "id": "C16",
+      "metrics": {},
+      "remediation": null,
+      "status": "info",
+      "summary": "Demo mode never polls this source into cases.",
+      "title": "Poll preview"
+    },
+    {
+      "duration_ms": 0,
+      "group": "preview",
+      "id": "C17",
+      "metrics": {
+        "error_kind": null,
+        "max_result_window": 10000,
+        "pit": true
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "Point in time works, so busy feeds drain consistently.",
+      "title": "Point in time and window"
+    },
+    {
+      "duration_ms": 0,
+      "group": "preview",
+      "id": "C21",
+      "metrics": {
+        "partial_run": false
+      },
+      "remediation": null,
+      "status": "pass",
+      "summary": "Every call answered within 2 seconds (slowest: field capabilities, 5 ms).",
+      "title": "Latency"
+    }
+  ],
+  "complete": true,
+  "config_hash": "384fc86de1a6aed8",
+  "counts": {
+    "fail": 1,
+    "info": 3,
+    "not_permitted": 1,
+    "pass": 7,
+    "skipped": 8,
+    "warn": 1
+  },
+  "endpoint": null,
+  "finished_at": "2026-12-13T03:20:46.227033+00:00",
+  "last_rerun": null,
+  "overall": "problems",
+  "run_id": "dddddddddddddddddddddddddddddddd",
+  "schema_version": 1,
+  "source_id": "demo-elastic",
+  "source_type": "elasticsearch",
+  "started_at": "2026-12-13T03:20:46.181026+00:00"
+}

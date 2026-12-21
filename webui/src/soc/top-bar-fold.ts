@@ -22,10 +22,11 @@ import * as React from 'react';
 
 /**
  * Least important first: the product name (the rail carries the logo), the account
- * name (the avatar stays), the source notice, the update action's words, the platform
- * health words, and last the demo chip's words (a safety state).
+ * name (the avatar stays), the update action's words, the platform health words, and
+ * last the demo chip's words (a safety state). The source notice left the bar in Round
+ * 19 (a section of the release badge's popover, marked by a dot on the badge).
  */
-export const TOP_BAR_FOLD_ORDER = ['product', 'account', 'source', 'update', 'health', 'demo'] as const;
+export const TOP_BAR_FOLD_ORDER = ['product', 'account', 'update', 'health', 'demo'] as const;
 
 export type TopBarFoldItem = (typeof TOP_BAR_FOLD_ORDER)[number];
 
@@ -43,7 +44,6 @@ export const TOP_BAR_FOLD_ATTRIBUTE = 'data-fold';
 export const TOP_BAR_FOLD_HIDDEN: Record<TopBarFoldItem, string> = {
   product: 'group-data-[fold~=product]/topbar:hidden',
   account: 'group-data-[fold~=account]/topbar:hidden',
-  source: 'group-data-[fold~=source]/topbar:hidden',
   update: 'group-data-[fold~=update]/topbar:hidden',
   health: 'group-data-[fold~=health]/topbar:hidden',
   demo: 'group-data-[fold~=demo]/topbar:hidden',

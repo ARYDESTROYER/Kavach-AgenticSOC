@@ -230,7 +230,7 @@ describe('Team activity', () => {
     renderPage();
     await screen.findByTestId('team-kpis');
     fireEvent.click(screen.getByRole('button', { name: 'Today, time range' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Last 7 days' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Last 7 days/ }));
     await waitFor(() => expect(h.activity).toHaveBeenLastCalledWith('now-7d', expect.anything()));
   });
 
@@ -241,7 +241,7 @@ describe('Team activity', () => {
     let resolveWeek: (value: TeamActivity) => void = () => undefined;
     h.activity.mockReturnValue(new Promise<TeamActivity>((resolve) => { resolveWeek = resolve; }));
     fireEvent.click(screen.getByRole('button', { name: 'Today, time range' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Last 7 days' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Last 7 days/ }));
     // While the week loads, the page shows the loading state, not today's figures under
     // "Last 7 days".
     await waitFor(() => expect(screen.queryByTestId('team-kpis')).toBeNull());
@@ -530,7 +530,7 @@ describe('Team activity', () => {
     const kpis = within(screen.getByTestId('team-kpis'));
     expect(kpis.getByText('Not measured')).toBeInTheDocument();
     expect(kpis.getByText('not measured from a partial read')).toBeInTheDocument();
-    expect(screen.getByTestId('team-demo-note')).toHaveTextContent('Demo Mode: showing Demo work.');
+    expect(screen.getByTestId('team-demo-note')).toHaveTextContent('Demo mode: Showing Demo work.');
     expect(screen.getByText('No case work in this window')).toBeInTheDocument();
     // No closes and no acknowledgements: their tiles name the range, never "one at a time".
     expect(within(screen.getByTestId('team-kpis')).queryByText('one at a time')).toBeNull();

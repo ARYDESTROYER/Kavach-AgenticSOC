@@ -70,6 +70,10 @@ class CaseBudget:
         self.tool_calls = 0
         self.tokens = 0
         self.capped_reason: str | None = None
+        #: True once the case time budget stopped the run: the budget ran out, or one
+        #: model request outran its slice of it. A fact about the run (a runbook trial
+        #: leaves such a run out of its comparison); nothing decides on it.
+        self.time_capped = False
         # --- TIME axis (opt-in; see ``start()``). Unstamped == every time accessor
         # returns None and this budget behaves EXACTLY as it did before. A monotonic
         # clock (never the wall clock) so an NTP step cannot move a live deadline; it
@@ -86,6 +90,18 @@ class CaseBudget:
     @property
     def kill_switch(self) -> bool:
         return self._caps.kill_switch
+
+    @property
+    def max_tool_calls(self) -> int:
+        """The tool call cap this budget was built with (Round 20, LOGS-D14): the
+        investigator's ``max_steps`` reads it, so a v2 run (``Preferences.investigation_caps``)
+        steps by its own cap and v1 by ``caps.max_tool_calls`` as before."""
+        return int(self._caps.max_tool_calls)
+
+    @property
+    def max_tokens(self) -> int:
+        """The token cap this budget was built with (the v2 digest rule reads it, 5.2 step 5)."""
+        return int(self._caps.max_tokens)
 
     def can_call_tool(self) -> bool:
         if self._caps.kill_switch:
@@ -219,6 +235,7 @@ class CaseBudget:
                 f"{round(self._reserve, 3)}s of it is held back to finish the case on "
                 f"the normal path)"
             )
+            self.time_capped = True
             return True
         viable = self._min_viable_slice()
         if usable < viable:
@@ -227,8 +244,14 @@ class CaseBudget:
                 f"less than the {round(viable, 3)}s the longest model request in this "
                 f"case took, so another request would be abandoned rather than answered)"
             )
+            self.time_capped = True
             return True
         return False
+
+    def note_request_timeout(self) -> None:
+        """One model request outran its slice of the case time budget and the loop
+        stopped on it (the investigator's cooperative time cap)."""
+        self.time_capped = True
 
     def request_timeout(self) -> float | None:
         """The bound for ONE model request: the configured per-request timeout, further

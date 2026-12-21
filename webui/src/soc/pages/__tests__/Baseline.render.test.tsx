@@ -170,7 +170,7 @@ describe('Baseline on the Round 14 console grammar (BL1 to BL4)', () => {
   it('shows the counts as a KpiStrip and the overall warm-up in a panel, seasonality as text', async () => {
     renderPage();
     const strip = await screen.findByRole('group', { name: 'Baseline summary' });
-    expect(strip).toHaveAttribute('data-kpi-strip', 'compact');
+    expect(strip).toHaveAttribute('data-kpi-strip', 'comfortable');
     expect(strip.querySelectorAll('svg')).toHaveLength(0);
     expect(within(strip).queryByText('Seasonality')).toBeNull();
     const warmup = screen.getByRole('region', { name: 'Overall warm-up' });

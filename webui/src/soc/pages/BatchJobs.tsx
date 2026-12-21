@@ -60,6 +60,7 @@ import {
   JOBS_CHANGED_EVENT,
   jobSummary,
 } from '@/soc/jobs/jobs';
+import { jobKindLabel } from '@/soc/jobs/job-kind';
 import { auditExportView } from '@/soc/jobs/audit-export-view';
 
 const JOB_POLL_MS = 15_000;
@@ -278,7 +279,7 @@ export function BatchJobsInner() {
         cell: (job) => (
           <span className="space-y-0.5">
             <span className="block text-sm font-medium text-foreground">
-              {humanizeToken(job.kind)}
+              {jobKindLabel(job.kind)}
             </span>
             <InlineCode>{job.job_id}</InlineCode>
           </span>
@@ -312,7 +313,7 @@ export function BatchJobsInner() {
         header: 'Result',
         cell: (job) => (
           <span className="block max-w-80 text-xs text-muted-foreground">
-            {jobSummary(job)}
+            {jobSummary(job, jobKindLabel(job.kind))}
             {job.failures_truncated > 0
               ? ` ${job.failures_truncated.toLocaleString()} additional failures omitted.`
               : ''}
@@ -337,7 +338,7 @@ export function BatchJobsInner() {
           // SPEC §4.5.8: a finished audit export links into the audit log, in the view it
           // holds. The row's own name tells this job's controls from the next row's.
           const view = auditExportView(job);
-          const name = `${humanizeToken(job.kind)} ${job.job_id}`;
+          const name = `${jobKindLabel(job.kind)} ${job.job_id}`;
           // Download stays in place but is off, with its reason under it, once the
           // viewer's role no longer holds a grant the file needs (the server refuses it).
           // While the grants are unknown nothing is known to be missing, so it stays on

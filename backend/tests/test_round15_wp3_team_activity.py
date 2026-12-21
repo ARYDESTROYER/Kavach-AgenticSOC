@@ -1775,11 +1775,21 @@ def test_demo_mode_reads_case_work_from_the_demo_audit_and_sign_ins_from_control
 # --------------------------------------------------------------------------- #
 # The Demo seed's rows
 # --------------------------------------------------------------------------- #
-def test_the_demo_rows_match_the_seeded_cases() -> None:
+#: A whole-millisecond instant at which the Demo seed stamps a close at exactly ``now_ms``
+#: (Round 19 leftover L6): a fold whose window ended at ``now`` dropped it, about 1 run in
+#: 1000 on the real clock.
+_WHOLE_MS_NOW = datetime(2026, 12, 13, 16, 20, 57, 735000, tzinfo=timezone.utc)
+
+
+@pytest.mark.parametrize("frozen", [None, _WHOLE_MS_NOW], ids=["clock", "whole-ms"])
+def test_the_demo_rows_match_the_seeded_cases(frozen: datetime | None) -> None:
     from app.engine import demo_generator as gen
     from app.utils import to_millis
 
-    now = datetime.now(timezone.utc)
+    # ``now`` is a whole millisecond (the seed works in milliseconds), and the fold's window
+    # ends one millisecond after it, so a move the seed stamps at exactly ``now`` is inside.
+    clock = frozen or datetime.now(timezone.utc)
+    now = clock.replace(microsecond=clock.microsecond // 1000 * 1000)
     now_ms = to_millis(now)
     org = gen.build_org(1337)
     cases = gen.generate_historical_cases(1337, org, history_days=14, run_id="r", now_millis=now_ms)
@@ -1800,7 +1810,7 @@ def test_the_demo_rows_match_the_seeded_cases() -> None:
         for r in rows if r["action_type"].value == "status"
     }
     assert moves == written
-    fold = ta.TeamActivityFold(ta.resolve_team_window("now-30d", tz="UTC", now=now))
+    fold = ta.TeamActivityFold(ta.resolve_team_window("now-30d", tz="UTC", now=now + timedelta(milliseconds=1)))
     for row in rows:
         doc = dict(row)
         doc["action_type"] = row["action_type"].value

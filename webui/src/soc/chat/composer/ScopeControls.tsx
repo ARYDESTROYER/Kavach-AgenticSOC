@@ -17,6 +17,12 @@
  * disclosure below them. The popover is the full editor, so at narrow widths nothing
  * becomes unreachable when the chips merge. Source names are operator-configured
  * text (#9) and render as text nodes.
+ *
+ * Round 20 (CHATUI D35): the phone toolbar's scope line says what a question searches
+ * in these chips' own words and opens this same editor. The controls publish their words
+ * ({@link useScopeWords}) and listen for {@link openScopeEditor}; the editor opens
+ * anchored to the Scope chip, as always, and closed after the line opened it, hands focus
+ * back to the line, never to the chip. Nothing else changes.
  */
 import * as React from 'react';
 import { ChevronDown, ChevronRight, Database, X } from 'lucide-react';
@@ -66,6 +72,57 @@ export interface ScopeControlsProps {
 }
 
 const ALL_SOURCES = '__all__';
+
+/* -------------------------------------------------------------------------- */
+/* The scope words and the editor's opener, for the phone scope line (D35).    */
+/* -------------------------------------------------------------------------- */
+
+/** What a question searches, in the composer's scope chips' own words. */
+export interface ScopeWords {
+  /** "All sources" or the source's name. */
+  source: string;
+  /** "Auto" or the time range. */
+  time: string;
+  /** How many @-scopes limit the answers. */
+  scopes: number;
+}
+
+const DEFAULT_SCOPE_WORDS: ScopeWords = { source: 'All sources', time: timeRangeShortLabel(null), scopes: 0 };
+let scopeWords: ScopeWords = DEFAULT_SCOPE_WORDS;
+const scopeWordListeners = new Set<() => void>();
+
+function publishScopeWords(next: ScopeWords): void {
+  if (next.source === scopeWords.source && next.time === scopeWords.time && next.scopes === scopeWords.scopes) return;
+  scopeWords = next;
+  scopeWordListeners.forEach((listener) => listener());
+}
+
+function subscribeScopeWords(listener: () => void): () => void {
+  scopeWordListeners.add(listener);
+  return () => scopeWordListeners.delete(listener);
+}
+
+/** The composer's current scope words (the defaults before a composer mounts). */
+export function useScopeWords(): ScopeWords {
+  return React.useSyncExternalStore(subscribeScopeWords, () => scopeWords, () => DEFAULT_SCOPE_WORDS);
+}
+
+/** Test seam: back to the defaults. */
+export function resetScopeWordsForTests(): void {
+  scopeWords = DEFAULT_SCOPE_WORDS;
+}
+
+const editorOpeners = new Set<(returnTo: HTMLElement | null) => void>();
+
+/**
+ * Open the composer's scope editor (anchored to its Scope chip). Closed, it hands focus
+ * back to `returnTo` (the scope line), never to the chip. False when no composer listens.
+ */
+export function openScopeEditor(returnTo: HTMLElement | null): boolean {
+  if (!editorOpeners.size) return false;
+  editorOpeners.forEach((open) => open(returnTo));
+  return true;
+}
 
 /** How many scope settings differ from the defaults (the merged chip's n). */
 export function activeScopeCount(target: Pick<ScopeTarget, 'sourceId' | 'timeRange' | 'scopes'>): number {
@@ -264,6 +321,24 @@ export function ScopeControls({ target, context, sources, sourcesState, merged, 
   const timeLabel = timeRangeShortLabel(target.timeRange);
   const timePreset = presetForRange(target.timeRange);
   const count = activeScopeCount(target);
+  const scopeCount = target.scopes.length;
+
+  // The phone scope line reads these words and asks for this editor (D35).
+  React.useEffect(() => {
+    publishScopeWords({ source: sourceLabel, time: timeLabel, scopes: scopeCount });
+  }, [scopeCount, sourceLabel, timeLabel]);
+  /** The scope line that opened the editor: focus goes back to it on close. */
+  const returnTo = React.useRef<HTMLElement | null>(null);
+  React.useEffect(() => {
+    const opener = (line: HTMLElement | null) => {
+      returnTo.current = line;
+      setOpen(true);
+    };
+    editorOpeners.add(opener);
+    return () => {
+      editorOpeners.delete(opener);
+    };
+  }, []);
 
   const chipText = merged ? (count ? `Scope · ${count}` : 'Scope') : `${sourceLabel} · ${timeLabel}`;
   const accessibleName = merged
@@ -272,7 +347,14 @@ export function ScopeControls({ target, context, sources, sourcesState, merged, 
 
   return (
     <>
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          // Opened from the chip itself: focus returns to the chip as usual.
+          if (next) returnTo.current = null;
+          setOpen(next);
+        }}
+      >
         <PopoverTrigger asChild>
           <button type="button" className={cn(chipButton, 'max-w-[14rem] shrink')} aria-label={accessibleName}>
             {/* The narrow "Scope · n" chip names itself; without the icon it fits the row
@@ -299,6 +381,14 @@ export function ScopeControls({ target, context, sources, sourcesState, merged, 
           // Never taller than the room it has: it scrolls instead (a short phone).
           className="max-h-[var(--radix-popover-content-available-height)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto p-3"
           aria-label="Scope"
+          onCloseAutoFocus={(event) => {
+            const back = returnTo.current;
+            returnTo.current = null;
+            if (back?.isConnected) {
+              event.preventDefault();
+              back.focus();
+            }
+          }}
           onOpenAutoFocus={(event) => {
             const content = contentRef.current;
             const radio = content ? scopeOpenFocusTarget(content) : null;

@@ -1,0 +1,28 @@
+{
+  "status": 200,
+  "body": {
+    "values": [
+      {
+        "value": "info",
+        "count": 0
+      },
+      {
+        "value": "low",
+        "count": 0
+      },
+      {
+        "value": "medium",
+        "count": 0
+      },
+      {
+        "value": "high",
+        "count": 0
+      },
+      {
+        "value": "critical",
+        "count": 0
+      }
+    ],
+    "basis": "fixed"
+  }
+}

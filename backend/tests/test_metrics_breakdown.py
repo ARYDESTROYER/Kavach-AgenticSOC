@@ -281,6 +281,139 @@ async def test_open_stock_by_verdict_counts_needs_human_and_the_unassigned(app_s
     assert closed["total"] == 3 and all(g["open_now"] == 0 for g in closed["groups"])
 
 
+async def test_activity_keeps_open_event_activity_out_of_the_open_stock(app_state) -> None:
+    """Round 19 integration review: the SOC operations board's Unassigned is a part of its Open
+    now, which leaves open Event activity out as the Case Manager's Active scope does, so the
+    breakdown takes ``activity`` (``exclude`` or ``only``) by the same predicate. Without it the
+    open stock still counts Event activity, as before."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    every = _rows(await _breakdown(app_state, by="assignee", status_group="open", window="all", top=50))
+    assert every[None]["count"] == 4               # c3, c6, c7 and the Event activity case
+    active = await _breakdown(app_state, by="assignee", status_group="open", window="all", top=50,
+                              activity="exclude")
+    assert _rows(active)[None]["count"] == 3 and active["total"] == 4   # c2 is bob's
+    only = await _breakdown(app_state, by="assignee", status_group="open", window="all", activity="only")
+    assert only["total"] == 1 and _rows(only)[None]["count"] == 1
+    # The window-exempt open stock of a windowed read follows the filter too.
+    windowed = _rows(await _breakdown(app_state, by="assignee", window="now-7d", top=50, activity="exclude"))
+    assert windowed[None]["open_now"] == 3                # c3, c6 and c7
+    assert windowed[None]["count"] == 3                   # c3, c4 and c7 created in the window
+    plain = _rows(await _breakdown(app_state, by="assignee", window="now-7d", top=50))
+    assert (plain[None]["open_now"], plain[None]["count"]) == (4, 4)
+
+
+async def test_chat_case_stats_open_figures_leave_open_event_activity_out(app_state) -> None:
+    """Round 19 leftovers (L2): chat's open figures are Open now as the Overview and the Case
+    Manager Active scope count it. ``status_group`` active and ``open_now`` leave open Event
+    activity out; the window's own count still holds every case created in it."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    ctx = make_ctx(cases=app_state.cases, prefs=app_state.execution_prefs)
+    # The open filter: c2, c3, c6 and c7 (the Case Manager Active scope), never evt1.
+    active = await CaseStatsTool().run(ctx, status_group="open", window="all")
+    assert active.ok, active.error
+    assert active.observation["total"] == 4
+    assert "Event activity" in active.observation["status_group_note"]
+    # open_now on the window: evt1 counts in the window's cases, not in the open stock.
+    windowed = await CaseStatsTool().run(ctx, metrics=["open_now"], window="now-7d")
+    assert windowed.ok, windowed.error
+    assert windowed.observation["total"] == 7          # c1 to c4, c7 and evt1 (c5 and c6 are older)
+    assert windowed.observation["totals"]["open_now"] == 4
+    assert "Event activity" in windowed.observation["open_now_note"]
+    # Grouped, each row's open stock leaves it out too; bucketed, each period's open part.
+    grouped = await CaseStatsTool().run(ctx, group_by=["assignee"], metrics=["open_now"], window="now-7d", top_n=50)
+    assert grouped.ok, grouped.error
+    unassigned = next(g for g in grouped.observation["groups"] if g["key"].get("assignee") == "Unassigned")
+    assert unassigned["metrics"]["open_now"] == 3     # c3, c6 and c7
+    bucketed = await CaseStatsTool().run(ctx, group_by=["day"], metrics=["open_now"], window="now-7d")
+    assert bucketed.ok, bucketed.error
+    assert bucketed.observation["totals"]["open_now"] == 4
+    # Chat's posture Open now is the same figure as the Overview's.
+    from app.agents.chat_tools.metrics import SocMetricsTool
+
+    posture = await SocMetricsTool().run(ctx, kind="posture", window="all")
+    assert posture.ok, posture.error
+    assert posture.observation["open_now"]["count"] == 4
+    # The breakdown endpoint keeps its own reading: no activity filter counts it, exclude does not.
+    plain = await _breakdown(app_state, by="status", status_group="open", window="all")
+    assert plain["total"] == 5
+    assert (await _breakdown(app_state, by="status", status_group="open", window="all",
+                             activity="exclude"))["total"] == 4
+
+
+async def test_chat_case_stats_open_filter_still_counts_open_event_activity_when_asked(app_state) -> None:
+    """Round 19 leftovers (L2 repair): asked for ``event_activity_open`` with the open
+    filter, case_stats counts every open case, open Event activity included, so that
+    figure is the open Event activity among them (never a forced 0), and the note says
+    how to read the Active scope from the two. ``open_now`` still leaves it out."""
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    ctx = make_ctx(cases=app_state.cases, prefs=app_state.execution_prefs)
+    asked = await CaseStatsTool().run(ctx, status_group="open", window="all",
+                                      metrics=["event_activity_open", "open_now"])
+    assert asked.ok, asked.error
+    totals = asked.observation["totals"]
+    assert asked.observation["total"] == 5 and totals["count"] == 5   # c2, c3, c6, c7 and evt1
+    assert totals["event_activity_open"] == 1
+    assert totals["open_now"] == 4                                      # Open now leaves it out
+    note = asked.observation["status_group_note"]
+    assert "event_activity_open" in note and "count minus event_activity_open" in note
+    # Without that figure, the open filter is the Active scope and says so.
+    plain = await CaseStatsTool().run(ctx, status_group="open", window="all")
+    assert plain.ok and plain.observation["total"] == 4
+    assert "left out" in plain.observation["status_group_note"]
+    assert "(open event clusters" not in plain.observation["status_group_note"]
+
+
+async def test_chat_case_stats_status_group_rows_say_the_active_row_keeps_event_activity(app_state) -> None:
+    """Round 19 (the verifiers' last code points, P2): grouped by ``status_group`` with no
+    filter, the active row counts every open case, open Event activity included, while
+    ``open_now`` leaves it out. The observation says so, so the model never reads the two
+    open figures as one."""
+    from app.agents.chat_tools.stats import ACTIVE_ROW_NOTE
+    from app.engine.events_routing import NO_SIGNAL_REASON
+
+    await _seed(app_state, corpus())
+    await app_state.cases.save(_case(
+        "evt1", hours_ago=3, rule_ids=["endpoint"], verdict=None, status=CaseStatus.OPEN,
+        origin_role="event", awaiting_reason=NO_SIGNAL_REASON, severity_band="low",
+    ))
+    ctx = make_ctx(cases=app_state.cases, prefs=app_state.execution_prefs)
+    grouped = await CaseStatsTool().run(ctx, group_by=["status_group"], metrics=["open_now"], window="all")
+    assert grouped.ok, grouped.error
+    note = grouped.observation["status_group_note"]
+    assert note == ACTIVE_ROW_NOTE
+    assert "open Event activity included" in note and "open_now" in note
+    rows = {g["key"]["status_group"]: g["metrics"] for g in grouped.observation["groups"]}
+    assert rows["Open"]["count"] == 5                      # c2, c3, c6, c7 and evt1
+    assert grouped.observation["totals"]["open_now"] == 4  # Open now leaves evt1 out
+    # With the open filter the Active scope note stands instead; with the closed filter
+    # there is no active row to explain.
+    active = await CaseStatsTool().run(ctx, group_by=["status_group"], status_group="open", window="all")
+    assert active.ok and active.observation["status_group_note"] != ACTIVE_ROW_NOTE
+    closed = await CaseStatsTool().run(ctx, group_by=["status_group"], status_group="closed", window="all")
+    assert closed.ok and "status_group_note" not in closed.observation
+    # Not grouped by it: no note.
+    flat = await CaseStatsTool().run(ctx, metrics=["open_now"], window="all")
+    assert flat.ok and "status_group_note" not in flat.observation
+
+
 async def test_then_cross_tab_is_exact_and_sums_to_its_first_field(app_state) -> None:
     await _seed(app_state, corpus())
     cross = await _breakdown(app_state, by="severity", then="verdict", window="all", top=50)
@@ -394,6 +527,7 @@ async def test_usage_breakdown_sums_the_ledger_and_ranks_by_spend(app_state) -> 
     {"by": "rule", "top": 0},
     {"by": "rule", "top": 51},
     {"by": "rule", "status_group": "pending"},
+    {"by": "rule", "activity": "all"},
     {"by": "rule", "filter_rule": "r-ssh\nx"},
     {"by": "rule", "filter_rule": "r" * 257},
     {"by": "rule", "filter_rule": ""},                # present but empty: never "no filter"
@@ -408,6 +542,7 @@ async def test_usage_breakdown_sums_the_ledger_and_ranks_by_spend(app_state) -> 
     {"by": "rule", "bucket": "hour", "window": "now-90d", "top": 50},
     {"by": "surface", "kind": "usage", "status_group": "open"},
     {"by": "surface", "kind": "usage", "filter_rule": "r-ssh"},
+    {"by": "surface", "kind": "usage", "activity": "exclude"},
     {"by": "rule", "kind": "usage"},
     # More buckets than one answer holds (the advice names a unit this endpoint offers).
     {"by": "severity", "bucket": "hour", "window": "2010-01-01..2026-01-01"},
@@ -657,11 +792,16 @@ async def _case_stats(ctx: Any, by: str, window: str, metrics: tuple[str, ...], 
 
 async def _assert_parity(state: Any, store: Any, by: str, window: str, **filters: Any) -> None:
     """The endpoint and ``case_stats`` agree on the total and on every group's every
-    metric for one (by, window, filters) question."""
+    metric for one (by, window, filters) question. Chat's open figures are the Case Manager
+    Active scope (Round 19 L2): its open filter and its ``open_now`` leave open Event activity
+    out, which the endpoint says with ``activity=exclude``."""
     params: dict[str, Any] = {"by": by, "window": window, "top": 50}
     if filters.get("status_group") == "active":
         params["status_group"] = "open"
+        params["activity"] = "exclude"
     body = await _breakdown(state, **params)
+    open_now = {group_label(by, g["key"]): g["open_now"]
+                for g in (await _breakdown(state, **{**params, "activity": "exclude"}))["groups"]}
     ctx = make_ctx(cases=store, prefs=state.execution_prefs)
     first = await _case_stats(ctx, by, window, NEW_METRICS, **filters)
     second = await _case_stats(ctx, by, window, ("analyst_fp", "open_now"), **filters)
@@ -673,15 +813,17 @@ async def _assert_parity(state: Any, store: Any, by: str, window: str, **filters
             chat_rows.setdefault(group["key"][by], {}).update(group["metrics"])
     endpoint_rows = {group_label(by, g["key"]): g for g in body["groups"]}
     for label, group in endpoint_rows.items():
-        chat = chat_rows[label]
+        chat = chat_rows.get(label, {})
         for metric in (*NEW_METRICS, "analyst_fp", "open_now", "count"):
+            expected = open_now.get(label, 0) if metric == "open_now" else group[metric]
             if group["count"] == 0 and metric not in chat:
                 # An open-stock-only row (no case in the window, open cases outside it):
                 # only the call that asked for open_now lists it, and nothing in the
-                # window can be verdicted or graded.
-                assert group[metric] == 0, (by, window, label, metric)
+                # window can be verdicted or graded. A row whose only open cases are Event
+                # activity is in no chat row.
+                assert expected == 0, (by, window, label, metric)
                 continue
-            assert group[metric] == chat[metric], (by, window, label, metric)
+            assert expected == chat[metric], (by, window, label, metric)
     assert {k for k, v in chat_rows.items() if v.get("count")} == {
         k for k, g in endpoint_rows.items() if g["count"]
     }
@@ -1354,7 +1496,8 @@ def _damaged_docs() -> list[dict[str, Any]]:
     by_id = {doc["case_id"]: doc for doc in healthy}
     # A damaged field the analyst outcome never reads: the projection does not carry it.
     by_id["a1"]["trigger_reason"] = "not an object"
-    by_id["c5"]["status_history"] = 17
+    # (Round 19: not ``status_history`` any more, which the Event activity check reads.)
+    by_id["c5"]["comments"] = 17
     # A damaged field it does read: that case cannot be graded on any store.
     by_id["c2"]["feedback"] = "not a list"
     return healthy
@@ -1376,7 +1519,7 @@ async def test_a_store_that_ignores_the_projection_folds_exactly_like_one_that_h
 
 
 async def test_a_damaged_field_the_analyst_outcome_never_reads_does_not_hide_it() -> None:
-    """a1's ``trigger_reason`` and c5's ``status_history`` are damaged: neither is read
+    """a1's ``trigger_reason`` and c5's ``comments`` are damaged: neither is read
     by the analyst outcome, so both are graded and nothing is flagged for them. c2's
     ``feedback`` is damaged: it still counts (its raw fields are readable) but cannot be
     graded, so it lands in ``analyst_ungraded`` and the answer says it is not exact."""

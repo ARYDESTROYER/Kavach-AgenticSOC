@@ -26,6 +26,7 @@ from .agents.standup import StandupService
 from .audit.audit_log import AuditLogger
 from .cache import Cache
 from .config import EnrichmentConfig, Preferences, Secrets
+from .engine import runtime_health
 from .engine.ingest import IngestService
 from .engine.mutation_gate import MutationAdmissionGate
 from .engine.release_discovery import ReleaseDiscoveryService
@@ -72,6 +73,13 @@ class _ChatTurnAwareMutationGate(MutationAdmissionGate):
             await self._on_close()
         except Exception as exc:  # noqa: BLE001 -- the drain still bounds the reset
             logger.warning("cancelling chat turns on reset failed (%s)", type(exc).__name__)
+
+
+def _limiter_health(source_id: str) -> dict:
+    """Round 20 (LOGS SPEC 4.4): one source's read limiter health entry (process-local)."""
+    from .engine.source_read_limiter import LIMITER
+
+    return LIMITER.health_entry(source_id)
 
 
 class AppState:
@@ -167,6 +175,8 @@ class AppState:
                 "campaign_correlation",
                 "baseline_producer",
                 "batch_jobs",
+                # Round 20 (HUNT SPEC 4.9.3): the daily event review's schedule loop.
+                "daily_event_review",
             )
         }
         # The single, long-lived streaming baseline model behind the EVENT-feed detection
@@ -657,6 +667,14 @@ class AppState:
         return self._kv
 
     @property
+    def hunt_store(self):
+        """Round 20 (HUNT SPEC 4.8): the daily event review's ``hunts`` documents, always
+        over the REAL KV (the review never runs on the Demo stack)."""
+        from .stores.hunts import hunt_store_for
+
+        return hunt_store_for(self._kv)
+
+    @property
     def oidc_state(self):
         """The single-use OIDC ``state``-token store (Round 5 / Coupling-F) — the
         public seam the SSO routes use to stash/consume the Authorization-Code state
@@ -688,6 +706,21 @@ class AppState:
             store = RunbookLibraryStore(kv, read_only=lambda: self._demo is not None)
             self._runbook_library_store = store
         return store
+
+    @property
+    def runbook_library_view(self):
+        """The runbook library as the library and detail routes read it: the real
+        library, plus the Demo-only runbooks the active Demo stack holds in memory (Round
+        17, critique 5: the Demo trial's runbook, never written to the library). Reads
+        only; every write goes to :attr:`runbook_library`, which refuses it in Demo Mode."""
+        real = self.runbook_library
+        demo = self._demo
+        extra = getattr(demo, "demo_runbooks", None) if demo is not None else None
+        if not extra:
+            return real
+        from .engine.demo_runbook_trial import DemoRunbookLibraryView
+
+        return DemoRunbookLibraryView(real, extra)
 
     @property
     def real_runbook_runs(self):
@@ -758,6 +791,385 @@ class AppState:
         store = AutoCloseReviewStore(demo.kv)
         self._demo_auto_close_review = (demo, store)
         return store
+
+    # ------------------------------------------------------------------ #
+    # Round 17 runbook trials. The store is built lazily over the shared KV and
+    # rebound when ``_wire()`` swaps the KV; Demo Mode has its own store on the Demo
+    # stack's KV (the real trials are never swapped out or written while Demo is on).
+    # ------------------------------------------------------------------ #
+    @property
+    def real_runbook_trials(self):
+        """The REAL runbook trial store (``stores.runbook_trials``), whatever Demo Mode
+        shows (the cases reset clears it)."""
+        store = getattr(self, "_real_runbook_trials_store", None)
+        kv = getattr(self, "_kv", None)
+        if store is None or store.kv is not kv:
+            from .stores.runbook_trials import RunbookTrialStore
+
+            store = RunbookTrialStore(kv)
+            self._real_runbook_trials_store = store
+        return store
+
+    @property
+    def runbook_trials(self):
+        """The runbook trial store for the active real/Demo boundary: Demo trials live
+        on the Demo stack's own KV and are gone when Demo Mode ends."""
+        demo = self._demo
+        if demo is None:
+            return self.real_runbook_trials
+        store = getattr(demo, "runbook_trials", None)
+        if store is not None:
+            return store
+        cached = getattr(self, "_demo_runbook_trials", None)
+        if cached is not None and cached[0] is demo:
+            return cached[1]
+        from .stores.runbook_trials import RunbookTrialStore
+
+        store = RunbookTrialStore(demo.kv)
+        self._demo_runbook_trials = (demo, store)
+        return store
+
+    @property
+    def trial_shadows(self):
+        """The runbook trial service of the active real/Demo boundary (the routes tell it
+        when a trial starts or ends)."""
+        demo = self._demo
+        if demo is not None:
+            service = getattr(demo, "trial_shadows", None)
+            if service is not None:
+                return service
+        return self.real_trial_shadows
+
+    @property
+    def real_trial_shadows(self):
+        """The REAL runbook trial service (``engine.runbook_trial_shadow``), built once:
+        its collaborators are read when used, so a ``_wire()`` rebuild is followed. It
+        pauses while Demo Mode is on (critique 5): a real separate investigation never
+        runs, and nothing real is sampled, while the Console shows Demo data."""
+        service = getattr(self, "_real_trial_shadows", None)
+        if service is None:
+            from .engine.runbook_trial_shadow import TrialEnv, TrialShadowService
+
+            service = TrialShadowService(TrialEnv(
+                store=lambda: self.real_runbook_trials,
+                library=lambda: self.runbook_library,
+                catalog=self._runbook_catalog,
+                audit=lambda: self._real_audit,
+                usage=lambda: self._real_usage_store,
+                cases=lambda: self._real_cases,
+                review_store=lambda: self.real_auto_close_review,
+                bus=self._process_bus,
+                inbox=lambda: self._real_inbox,
+                secrets=lambda: self.secrets,
+                cache=lambda: self.cache,
+                rag=lambda: self.rag,
+                budget_gate=lambda: self.budget_gate,
+                investigation_gate=lambda: self.investigation_gate,
+                spawn=self.spawn_mutation_task,
+                current=lambda: self._demo is None,
+                gateway_factory=self._trial_gateway,
+                lookup=self._trial_lookup,
+                demo=False,
+                recipient_access=self._trial_recipient_access,
+                log_tool_context=self.tenant_log_tool_context,
+                # Round 20 (LOGS SPEC 5.9): the live settings (the mode comparison's end) and
+                # its notice recipient check.
+                prefs=lambda: self.prefs,
+                mode_recipient_access=self._mode_trial_recipient_access,
+            ))
+            self._real_trial_shadows = service
+        return service
+
+    async def _mode_trial_recipient_access(self, username: str) -> str:
+        """Round 20 (LOGS SPEC 5.9): what ``username`` could read of the investigator log access
+        comparison now, for its Inbox notices: the checks of ``GET
+        /api/investigator-logs/comparison`` (``settings:read`` and ``cases:read``, then
+        row-level data scope), in that order, as :meth:`_trial_recipient_access` reads them.
+        Answers ``reads``, ``no_access`` or ``scoped``; raises when the account or its grants
+        cannot be read (the notice then waits for the next read)."""
+        from .api.deps import access_view_for
+        from .api.routes import _object_scoped_for
+
+        auth = self.auth
+        if not auth.is_enabled:
+            return "reads"
+        user = auth.principal(username)
+        if user is None:
+            return "no_access"
+        view = await access_view_for(self, user)
+        if not (view.allows("settings", "read") and view.allows("cases", "read")):
+            return "no_access"
+        return "scoped" if _object_scoped_for(self, user) else "reads"
+
+    async def _trial_recipient_access(self, username: str, has_public_version: bool) -> str:
+        """What ``username`` could read of a runbook trial now, for the trial's Inbox
+        notices (``engine.runbook_trial_shadow``): the authorization checks ``GET
+        /api/runbooks/{id}/trial`` applies (its grants, the never-published rule and
+        row-level data scope), in that order, so a notice and the Trial view agree on
+        who may read the figures. A pending forced password change, which the route also
+        enforces, is not checked: it withholds no grant. The account is read as a signed-in request reads it, from the sign-in
+        service's view of every account (the accounts set in the environment, such as
+        the single admin, and the stored ones). Its grants come from the effective
+        permission matrix with custom roles and their denies (``api.deps.access_view_for``,
+        the core of every ``require_permission``): ``runbooks:read`` and ``cases:read``,
+        and ``runbooks:manage`` or ``runbooks:publish`` for a runbook never published
+        (``has_public_version`` false). Last, row-level data scope, with the rule ``GET
+        /api/auth/me`` uses.
+
+        Answers ``reads``; ``no_access`` for an account that cannot be resolved (unknown
+        or disabled: fail closed) or that lacks those grants; ``scoped`` when row-level
+        data scope applies. With sign-in off everyone reads, as the route allows. Raises
+        when the account or its grants cannot be read: the notice then waits for the
+        next read of the trial."""
+        from .api.deps import access_view_for
+        from .api.routes import _object_scoped_for
+        from .engine.runbook_trial import trial_routes_visible
+
+        auth = self.auth
+        if not auth.is_enabled:
+            return "reads"
+        user = auth.principal(username)
+        if user is None:
+            return "no_access"
+        view = await access_view_for(self, user)
+        if not (view.allows("runbooks", "read") and view.allows("cases", "read")):
+            return "no_access"
+        can_see_unpublished = view.allows("runbooks", "manage") or view.allows("runbooks", "publish")
+        if not trial_routes_visible(can_see_unpublished=can_see_unpublished,
+                                    has_public_version=bool(has_public_version)):
+            return "no_access"
+        return "scoped" if _object_scoped_for(self, user) else "reads"
+
+    @staticmethod
+    def _process_bus():
+        from .realtime import get_event_bus
+
+        return get_event_bus()
+
+    def _trial_gateway(self, usage, guard, tenant_gate):
+        """The gateway of one real separate investigation: the real providers and
+        prices, every row on the ``runbook_trial`` surface (``usage``), the tenant
+        budget then the trial guard before every call. No provider health: a trial's
+        failures never trip the live breaker (the replay rule)."""
+        from .engine.runbook_trial_shadow import TrialBudgetGate, TrialGateway
+
+        return TrialGateway(
+            self.secrets, usage, self._provider_overrides, guard=guard,
+            price_overlay=self.price_overlay,
+            budget_gate=TrialBudgetGate(tenant_gate, guard) if guard is not None else tenant_gate,
+            custom_models=self.custom_models,
+            discounted_policy=lambda: self.prefs.batch,
+        )
+
+    async def _trial_lookup(self, case, template, events):
+        """One read-only lookup of a trial's dry run (``runbook_runs.execute_lookup`` as
+        the system runner, the case's own events): counts are kept, never results."""
+        from .engine.runbook_runs import execute_lookup
+        from .models import RUNBOOK_SYSTEM_RUNNER
+
+        return await execute_lookup(self, case, template, ran_by=RUNBOOK_SYSTEM_RUNNER,
+                                    events=events, load_events=False)
+
+    def _demo_trial_shadows(self, demo_stack):
+        """The Demo stack's runbook trial service (critique 5): the Demo store, Demo
+        audit, ledger, Inbox and bus, the deterministic mock model ($0) and no lookups;
+        it stops the moment the stack is no longer the active one, and the real
+        library is only read."""
+        from .engine.runbook_trial_shadow import TrialEnv, TrialGateway, TrialShadowService
+        from .stores.runbook_trials import RunbookTrialStore
+
+        if getattr(demo_stack, "runbook_trials", None) is None:
+            demo_stack.runbook_trials = RunbookTrialStore(demo_stack.kv)
+
+        def gateway(usage, guard, tenant_gate):  # noqa: ARG001 - Demo is $0, never gated
+            provider = getattr(demo_stack, "_provider", None)
+            overrides = {
+                name: provider for name in (
+                    "anthropic", "openai", "mock", "azure", "bedrock", "vertex", "openai_compatible",
+                )
+            } if provider is not None else {}
+            return TrialGateway(self.secrets, usage, overrides, demo=True)
+
+        return TrialShadowService(TrialEnv(
+            store=lambda: demo_stack.runbook_trials,
+            # The real library plus the Demo trial's runbook (critique 5), read only.
+            library=lambda: self._demo_library_view(demo_stack),
+            catalog=demo_stack.runbook_catalog,
+            audit=lambda: demo_stack.audit,
+            usage=lambda: demo_stack.usage_store,
+            cases=lambda: demo_stack.cases,
+            review_store=lambda: demo_stack.auto_close_review,
+            bus=lambda: demo_stack.event_bus,
+            inbox=lambda: demo_stack.inbox,
+            secrets=lambda: self.secrets,
+            cache=lambda: demo_stack._cache,  # noqa: SLF001 - same module owner
+            rag=lambda: demo_stack.rag_service,
+            budget_gate=lambda: None,
+            investigation_gate=lambda: None,
+            spawn=self.spawn_mutation_task,
+            current=lambda: self._demo is demo_stack,
+            gateway_factory=gateway,
+            lookup=None,
+            demo=True,
+            recipient_access=self._trial_recipient_access,
+            # Round 20 (LOGS-D24): the Demo stack's own factory (its sources only).
+            log_tool_context=getattr(demo_stack, "log_tool_context", None),
+        ))
+
+    def _demo_library_view(self, demo_stack):
+        """The runbook library ``demo_stack`` reads: the real library plus its Demo-only
+        runbooks (the Demo trial's runbook), read only."""
+        from .engine.demo_runbook_trial import DemoRunbookLibraryView
+
+        return DemoRunbookLibraryView(self.runbook_library, getattr(demo_stack, "demo_runbooks", None) or {})
+
+    async def _seed_demo_event_activity(self, demo_stack, now_ms: int) -> list:
+        """Round 19 (EVR, SPEC section 6): the Demo Event activity cases, built directly from the Demo
+        Elasticsearch source's records from feeds declared as Events (read only, through the
+        connector's own poll read), numbered after the other seeded cases and saved in the Demo
+        store. A corpus without such records seeds none. Never raises."""
+        try:
+            from .engine.demo_event_activity import (
+                DemoRoutingContext,
+                build_demo_event_activity,
+                connector_reader,
+            )
+
+            elastic = getattr(demo_stack, "elastic", None)
+            if elastic is None:
+                return []
+            dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
+            context = getattr(demo_stack.pipeline, "routing_signals", None) or DemoRoutingContext()
+            cases = await build_demo_event_activity(connector_reader(elastic.connector, dprefs), now_ms,
+                                                    dprefs, context=context)
+            if not cases:
+                return []
+            await demo_stack.number_seeded_cases(cases)
+            for case in cases:
+                self._write_guard(case, demo=True)
+                await demo_stack.cases.save(case)
+            return cases
+        except Exception as exc:  # noqa: BLE001 - Demo Event activity never blocks enable
+            logger.warning("demo event activity seeding failed: %s", exc)
+            return []
+
+    async def _seed_demo_runbook_trial(self, demo_stack, cases, seed: int, now_ms: int) -> int:
+        """Seed the Demo runbook trial (Round 17, critique 5): the Demo copy of the
+        scanning runbook held in memory on ``demo_stack``, and its trial and records in
+        the Demo stack's own trial store, with a blind review asked through the Demo
+        auto-close review for the disagreement it holds. Real trials are never read or
+        written. Never raises."""
+        try:
+            from datetime import datetime as _dt
+            from datetime import timezone as _tz
+
+            from .engine.auto_close_review import request_trial_review
+            from .engine.demo_runbook_trial import (
+                DEMO_TRIAL_RUNBOOK_ID,
+                demo_runbooks,
+                seed_demo_runbook_trial,
+            )
+
+            dprefs = demo_stack._demo_prefs()  # noqa: SLF001 - same module owner
+            now = _dt.fromtimestamp(now_ms / 1000, tz=_tz.utc)
+            # Round 19: the runbook in trial and the two display-only runbooks (left out
+            # of the Demo's published catalog by ``DemoRunbookLibraryView``).
+            demo_stack.demo_runbooks = demo_runbooks(now)
+            record = demo_stack.demo_runbooks[DEMO_TRIAL_RUNBOOK_ID]
+            if getattr(demo_stack, "runbook_trials", None) is None:
+                from .stores.runbook_trials import RunbookTrialStore
+
+                demo_stack.runbook_trials = RunbookTrialStore(demo_stack.kv)
+
+            async def review(case, when):
+                return await request_trial_review(
+                    store=demo_stack.auto_close_review, audit=demo_stack.audit, bus=None, case=case,
+                    prefs=dprefs, cap=int(dprefs.runbooks.trial.max_disagreement_reviews_per_day), now=when,
+                )
+
+            return await seed_demo_runbook_trial(
+                demo_stack.runbook_trials, cases, record=record, seed=seed, now_millis=now_ms,
+                prefs=dprefs, review=review,
+            )
+        except Exception as exc:  # noqa: BLE001 - a seeded trial never blocks enable
+            logger.warning("demo runbook trial seeding failed: %s", exc)
+            return 0
+
+    async def _seed_demo_inbox(self, demo_stack, cases, seed: int, now_ms: int) -> int:
+        """Seed the Demo inbox (Round 19 UIX SPEC 4.4): up to four notifications per
+        recipient (a system line, an assignment, a mention and an escalation on seeded
+        cases) in the Demo stack's own inbox, never the real one. Recipients are the
+        accounts (sorted by user name, at most 50) with auth on, else the shared
+        ``default`` bucket. The mention is a real message on the case's thread, written
+        first with what the thread route writes beside it (the post's audit row and the
+        case's "commented" activity entry); without the message there is no mention
+        notification. One ``fanout`` call writes the notifications, then one delivery
+        row per mention notice written, as the route's mention fan-out audits them.
+        Returns the number of notifications written. Never raises."""
+        try:
+            from .constants import ActionType, AuthorType, NotificationCategory
+            from .engine.demo_inbox import build_demo_notifications, demo_mention_message
+            from .models import CaseActivity
+            from .utils import truncate
+
+            if self.secrets.auth_enabled:
+                users = await self.users.list()
+                recipients = sorted({
+                    str(u.username).strip().lower() for u in users if str(u.username).strip()
+                })[:50]
+            else:
+                recipients = ["default"]
+            if not recipients:
+                return 0
+            notes = build_demo_notifications(seed, now_ms, list(cases), recipients)
+            message = demo_mention_message(seed, now_ms, list(cases), recipients)
+            if message is not None:
+                try:
+                    await demo_stack.case_threads.append(message)
+                except Exception as exc:  # noqa: BLE001 - no message, no mention
+                    logger.warning("demo inbox mention message not written: %s", exc)
+                    notes = [n for n in notes if n.category != NotificationCategory.MENTION.value]
+                else:
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.THREAD_POST, ts=message.created_at, surface="case",
+                            actor=message.author, actor_type="human", outcome="success",
+                            case_id=message.case_id,
+                            result_summary=f"thread post (human) mentions={len(message.mentions)}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention audit row not written: %s", exc)
+                    try:
+                        await demo_stack.case_activity.append(CaseActivity(
+                            case_id=message.case_id, kind="commented", actor=message.author,
+                            ts=message.created_at, summary=truncate(message.body, 200),
+                            ref={"message_id": message.id, "author_type": AuthorType.HUMAN.value},
+                        ))
+                    except Exception as exc:  # noqa: BLE001 - the entry is best effort, as on the route
+                        logger.warning("demo inbox mention activity entry not written: %s", exc)
+            if not notes:
+                return 0
+            pending = iter(notes)
+            written = await demo_stack.inbox.fanout(
+                [note.recipient for note in notes], lambda _recipient: next(pending),
+            )
+            if message is not None:
+                # Each mention delivery is the system's, made for the poster, as on the route.
+                for note in written:
+                    if note.category != NotificationCategory.MENTION.value:
+                        continue
+                    try:
+                        await demo_stack.audit.record_strict(
+                            action_type=ActionType.INAPP_NOTIFY, ts=note.created_at, surface="case",
+                            actor=message.author, actor_type="system", outcome="success",
+                            case_id=message.case_id, result_summary=f"mention -> {note.recipient}",
+                        )
+                    except Exception as exc:  # noqa: BLE001 - the row is best effort, as on the route
+                        logger.warning("demo inbox mention delivery row not written: %s", exc)
+            return len(written)
+        except Exception as exc:  # noqa: BLE001 - a seeded inbox never blocks enable
+            logger.warning("demo inbox seeding failed: %s", exc)
+            return 0
 
     async def _seed_demo_auto_close_reviews(self, demo_stack, cases, seed: int, now_ms: int) -> int:
         """Seed the Demo auto-close review sample (SPEC D6.13) into ``demo_stack``'s
@@ -1138,6 +1550,40 @@ class AppState:
             return None
         return ReportStore(kv)
 
+    @property
+    def source_read_limiter(self):
+        """Round 20 (LOGS SPEC 4.4): the process's per-source read limiter
+        (``engine.source_read_limiter.LIMITER``), configured from the live settings: the refill is
+        ``caps.max_log_reads_per_minute_per_source`` and the capacity floor
+        ``chat_agent.max_log_reads_per_turn``, both read at each acquire. HUNT and HEALTH read it
+        here."""
+        from .engine.source_read_limiter import LIMITER, configure
+
+        if not getattr(self, "_source_read_limiter_configured", False):
+            configure(self._limiter_rate, self._limiter_floor)
+            self._source_read_limiter_configured = True
+        return LIMITER
+
+    @property
+    def tenant_log_tool_context(self):
+        """Round 20 (LOGS-D24, SPEC 4.10): the tenant tool-context factory of the investigator's log
+        access v2 (``agents.investigator_logs.tenant_log_tool_context_factory``), built once. It
+        reads the tenant objects (``prefs.sources``, ``_real_ingest_service``, ``_real_cases``,
+        ``es_client_for_source``) when called, never ``demo_active``. HUNT's lead mode uses it."""
+        factory = getattr(self, "_tenant_log_tool_context", None)
+        if factory is None:
+            from .agents.investigator_logs import tenant_log_tool_context_factory
+
+            factory = tenant_log_tool_context_factory(self)
+            self._tenant_log_tool_context = factory
+        return factory
+
+    def _limiter_rate(self) -> int:
+        return int(self.prefs.caps.max_log_reads_per_minute_per_source)
+
+    def _limiter_floor(self) -> int:
+        return int(self.prefs.chat_agent.max_log_reads_per_turn)
+
     def chat_source_connector(self, source_id: str | None):
         """Resolve the chat request's selected source: ``(connector, owned_client,
         effective_id, effective_name)``. ``None`` connector = the default (primary)
@@ -1319,6 +1765,8 @@ class AppState:
             "runbooks": self.runbook_library,
             "runbook_runs": self.runbook_runs,
             "rule_versions": getattr(self, "rule_versions", None),
+            # Round 20 (HUNT-D14): the daily event review's store of the ACTIVE view.
+            "hunts": self.active_hunt_store,
             # Round 12 (P1-4): the caller's chat answer ratings, over the ACTIVE chat
             # KV (the demo stack's in Demo Mode), read as aggregates only.
             "chat_feedback": self._chat_feedback_store(),
@@ -1330,6 +1778,23 @@ class AppState:
                 prefs=prefs, query_source_for=self.active_source_for_id,
             ))
         return ChatToolContext(**fields)
+
+    async def active_hunt_store(self, wait: bool = True):
+        """The daily event review's store of the ACTIVE view (Round 20, HUNT-D14): the Demo's
+        seven computed reports while Demo Mode is on (``engine/demo_hunts.py``), else the real
+        ``hunts`` store. ``wait=False`` never waits for the Demo's computation: ``None`` until it
+        is done (the starters read it so), and it starts the computation in the background when
+        Demo Mode's enable has not (DEMO-6)."""
+        if self._demo is not None:
+            from .engine import demo_hunts
+
+            if wait:
+                return await demo_hunts.demo_store(self)
+            store = demo_hunts.computed_store(self)
+            if store is None:
+                demo_hunts.start_in_background(self)
+            return store
+        return self.hunt_store
 
     def _chat_feedback_store(self):
         """The chat feedback store over the ACTIVE chat KV (Round 12, P1-4), or None
@@ -1514,6 +1979,19 @@ class AppState:
             # attachment of the matching runbook to a case that needs a person.
             runbook_catalog=self._runbook_catalog,
             runbook_attacher=self._attach_runbook_to_real_case,
+            # Round 20 (LOGS-D24): the investigator's tool context, bound to the TENANT objects
+            # (never to the Demo switch): a real alert pushed while Demo Mode is on is
+            # investigated against tenant sources and the real case store only.
+            log_tool_context=self.tenant_log_tool_context,
+        )
+        # Round 19 (EVR, 4.4): what the events routing gate reads (the realtime baseline when
+        # learning is on, the enrichment cache, the budget gate for the events share, the audit
+        # for its once-a-day row). Read only; never a provider or model call.
+        from .engine.events_routing import EventRoutingContext
+
+        self._real_pipeline.routing_signals = EventRoutingContext(
+            baseline=self._routing_baseline, cache=self.cache,
+            budget_gate=lambda: self.budget_gate, audit=self._real_audit,
         )
         self._real_chat_engine = ChatEngine(
             es, self.gateway, self._real_audit, self._real_cases, self.rag,
@@ -1567,6 +2045,9 @@ class AppState:
         # Round 15 (SPEC D6.3): the auto-close review sample, after every other
         # post-decision hook. Real cases, the real ledger and the control audit.
         self._real_pipeline.review_sampler = self._real_review_sampler()
+        # Round 17: the runbook trials, after every other post-decision hook (a
+        # snapshot of the decided run, handed to a tracked background task; #3).
+        self._real_pipeline.trial_shadow = self.real_trial_shadows
         # (The realtime EventBus is now injected at pipeline CONSTRUCTION above — Round 5
         # Coupling-F — instead of this post-hoc setter. The bus is the module-global
         # singleton, best-effort + #3/#11-safe, and a no-op when realtime is off.)
@@ -1845,6 +2326,8 @@ class AppState:
             self._kv = kv  # shared KV (also backs the operator MEMORY store)
             self._real_usage_store = SqlUsageRepository(engine)
             self._real_audit = SqlAuditRepository(engine)
+            # Round 20 (HEALTH-D12): the Health page counts the real writer's rows only.
+            self._real_audit.health_counter = runtime_health.AUDIT_COUNTER
             self._real_cases = SqlCaseRepository(engine)
             self.cursor_store = SqlCursorStore(kv)
             self.config_store = SqlConfigStore(kv)
@@ -1858,6 +2341,7 @@ class AppState:
         self._kv = EsKVStore(es)
         self._real_usage_store = UsageStore(es)
         self._real_audit = AuditLogger(es)
+        self._real_audit.health_counter = runtime_health.AUDIT_COUNTER
         self._real_cases = CaseStore(es)
         self.cursor_store = CursorStore(es)
         self.config_store = ConfigStore(es)
@@ -2352,6 +2836,13 @@ class AppState:
             self._realtime_baseline = engine
         return self._realtime_baseline
 
+    async def _routing_baseline(self):
+        """Round 19 (EVR): the realtime baseline engine for the events routing anomaly signal, or
+        None when baseline learning is off (or Demo data is shown). Read only: routing never folds."""
+        if not self._baseline_learning_on():
+            return None
+        return await self._ensure_realtime_baseline()
+
     def _baseline_learning_on(self) -> bool:
         """Whether the baseline PRODUCER should observe this tick: baseline learning is
         enabled AND we are not running against isolated demo data."""
@@ -2564,7 +3055,8 @@ class AppState:
         """Start the gated Wave-4 background schedulers (idempotent).
 
         Three loops modelled on the poller lifecycle: a nightly threshold-tuner pass, a
-        daily campaign-correlation pass, and a batch-jobs poller loop. Each is a
+        daily campaign-correlation pass, and a batch-jobs poller loop; since Round 20 a
+        fourth, the daily event review's wall-clock loop (HUNT SPEC 5.1). Each is a
         long-running task that, per tick, re-checks its gate flags (feature enabled +
         polling context + not kill_switch + not demo-active) and NO-OPs when its config is
         disabled. Fresh installations enable tuning and campaign correlation through the
@@ -2577,6 +3069,9 @@ class AppState:
             asyncio.create_task(self._tuner_scheduler_loop()),
             asyncio.create_task(self._campaign_scheduler_loop()),
             asyncio.create_task(self._batch_scheduler_loop()),
+            # Round 20 (HUNT SPEC 5.1): the daily event review's wall-clock loop. It runs
+            # whatever the shared gate says, so a gated fire date is recorded as missed.
+            asyncio.create_task(self._hunt_scheduler_loop()),
         ]
         logger.info("Background schedulers started; runtime feature gates apply per tick")
 
@@ -2729,6 +3224,17 @@ class AppState:
             except Exception:  # noqa: BLE001
                 pass
         workers: dict[str, Any] = {}
+        # Round 20 (HUNT SPEC 4.9.3, HEALTH-D25): the daily event review's row, in the shape
+        # the Health page reads (cadence ``daily``, ``local_time``, ``zone``, ``next_run_at``
+        # and a closed ``paused_reason``).
+        try:
+            from .engine.hunt_health import health_row
+
+            workers["daily_event_review"] = await health_row(
+                self, dict(self._scheduler_health["daily_event_review"]), gated=gated,
+            )
+        except Exception as exc:  # noqa: BLE001 - health stays explicit, never raises
+            logger.debug("daily event review health row unavailable: %s", exc)
         for name, cfg in configs.items():
             if name == "baseline_producer":
                 enabled = bool(cfg is not None and getattr(cfg, "enabled", False))
@@ -2755,6 +3261,28 @@ class AppState:
                 **dict(self._scheduler_health[name]),
             }
         return {"scheduler_runtime_running": self._scheduler_running, "workers": workers}
+
+    async def _hunt_scheduler_loop(self) -> None:
+        """Round 20 (HUNT SPEC 5.1): the daily event review's schedule loop. Every 60 seconds
+        (and once at startup) one :func:`app.engine.hunt_schedule.tick` reads the schedule
+        document strictly, repairs it, records missed days and claims a due fire date with
+        one compare-and-set write. Its health row records each pass; it never reads a log
+        itself (the run is a ``hunt_run`` job) and never calls ``decide()``."""
+        from .engine.hunt_schedule import TICK_SECONDS, tick
+
+        name = "daily_event_review"
+        while self._scheduler_running:
+            try:
+                self._scheduler_attempt(name)
+                outcome = await tick(self)
+                if outcome.error:
+                    self._scheduler_failure(name, outcome.error)
+                else:
+                    self._scheduler_success(name, processed=self._scheduler_health[name].get("processed", 0))
+            except Exception as exc:  # noqa: BLE001 - the loop must never die
+                self._scheduler_failure(name, exc)
+                logger.warning("daily event review scheduler tick failed: %s", exc)
+            await asyncio.sleep(TICK_SECONDS)
 
     async def _tuner_scheduler_loop(self) -> None:
         """Nightly threshold-tuning pass. Gated on ``prefs.threshold_tuning.enabled``;
@@ -3090,19 +3618,37 @@ class AppState:
     def es_client_for_source(self, src) -> tuple[BaseESClient, bool]:
         """Return (es_client, owned) honoring the source's per-source ES connection +
         TLS settings. `owned=True` means a fresh client the CALLER must close; `False`
-        means the shared global `self.es`. Falls back to the shared client when the
-        source has no connection overrides or a real client can't be built."""
-        merged = {**(src.config or {}), **self.secrets.source_secrets(src.id)}
-        overrides = _source_es_overrides(merged)
-        if not overrides:
+        means the shared global `self.es`.
+
+        Round 19 (SRC SPEC 4.1): the one resolver (:mod:`app.es.source_connection`)
+        decides the address and the key, so a key only goes to the address it was saved
+        for (S17), a key lost at restart is never replaced by another (S20), and a
+        source whose settings cannot be used is never silently read from the shared
+        cluster (S3, S16): it gets an :class:`UnbuildableLogClient` whose every read
+        raises with the reason, so the poller records Error and browse answers
+        ``source_unavailable``."""
+        from .es.client import UnbuildableLogClient
+        from .es.source_connection import resolve_source_connection
+
+        conn = resolve_source_connection(
+            deployment=self.secrets, saved=src,
+            saved_secrets=self.secrets.source_secrets(src.id),
+        )
+        if conn.problem is not None:
+            return UnbuildableLogClient(*conn.problem), True
+        if conn.kind == "deployment":
             return self.es, False
-        overrides["es_mgmt_api_key"] = None  # never point a global mgmt key at a source URL
         try:
             from .es.client import RealESClient
-            return RealESClient(self.secrets.model_copy(update=overrides)), True
+            return RealESClient(self.secrets.model_copy(update=conn.overrides)), True
         except Exception as exc:  # noqa: BLE001
-            logger.warning("per-source ES client build failed (%s); using shared client", exc)
-            return self.es, False
+            from .audit.changes import redact_text
+
+            reason, _removed = redact_text(str(exc))
+            logger.warning("per-source ES client build failed for %s (%s)", src.id, reason)
+            return UnbuildableLogClient(
+                "settings_unusable",
+                f"The connection settings cannot be used: {reason[:200]}."), True
 
     def _set_owned_log_client(self, client) -> None:
         prev = getattr(self, "_owned_log_client", None)
@@ -3233,6 +3779,13 @@ class AppState:
             self.poller._primary._event_funnel = self._route_event_feed
         except Exception as exc:  # noqa: BLE001
             logger.debug("re-attaching event-funnel hook after rebuild failed (%s)", exc)
+        # Round 19 (SRC SPEC 4.6): a source change re-checks keys that are due.
+        try:
+            from .engine import source_posture
+
+            source_posture.schedule(self)
+        except Exception as exc:  # noqa: BLE001 (advisory)
+            logger.debug("source key check after rebuild did not start (%s)", exc)
 
     def get_prefs(self) -> Preferences:
         return self.prefs
@@ -3250,8 +3803,13 @@ class AppState:
         return cls(secrets, es, provider_overrides)
 
     async def startup(self, *, start_poller: bool = True) -> None:
+        # Round 20 (HEALTH SPEC 4.10 item 7): this process's start, for the Health page's
+        # uptime, even when its sampler never starts.
+        runtime_health.mark_started()
         await self.cache.connect()
         await self._bootstrap_state_backend()
+        # Round 20 (LOGS SPEC 4.4): point the process read limiter at the live settings.
+        _ = self.source_read_limiter
         # Cache keys are namespaced by the latest sanitized factory receipt. An
         # unavailable Jobs registry chooses a unique fail-safe namespace rather than
         # risking reuse of prior-tenant Redis evidence.
@@ -3305,6 +3863,14 @@ class AppState:
             await self.run_runbook_migration(project_in_background=True)
         except Exception as exc:  # noqa: BLE001 - resumed at the next start
             logger.error("Runbook migration did not finish (%s); it resumes at the next start", exc)
+        # Round 17: a runbook trial's queue is process-local, so the records a restart
+        # left waiting are excluded as lost (counted, never silently dropped).
+        try:
+            lost = await self.real_trial_shadows.sweep_lost()
+            if lost:
+                logger.info("Runbook trials: %d separate investigations were lost on restart", lost)
+        except Exception as exc:  # noqa: BLE001 - never block startup on this
+            logger.warning("Runbook trial restart sweep skipped (%s)", exc)
         # Round 4: now that the PERSISTED prefs (incl. configured sources) are loaded,
         # re-point the primary log surface + (re)build the PollerManager fan-out so a
         # deployment that boots WITH multiple persisted PULL sources polls ALL of them,
@@ -3375,6 +3941,14 @@ class AppState:
             self.poller.start()
             self._receivers_enabled = True
             await self._start_receivers()
+            # Round 19 (SRC SPEC 4.6): the saved sources' key check, 60 s after startup
+            # (single flight; at most once per source per six hours).
+            try:
+                from .engine import source_posture
+
+                source_posture.schedule(self, delay_s=source_posture.POSTURE_STARTUP_DELAY_S)
+            except Exception as exc:  # noqa: BLE001 (advisory)
+                logger.warning("Source key check did not start (%s); continuing", exc)
             # Round-4 Wave-4: start the gated background schedulers alongside the poller.
             # Each loop independently honours its feature gate; setup, demo, and the kill
             # switch gate all work, while PULL polling may be disabled for a push-only
@@ -3390,6 +3964,11 @@ class AppState:
                 start_loop_lag_monitor(self)
             except Exception as exc:  # noqa: BLE001 (a gauge never blocks startup)
                 logger.warning("Event-loop lag monitor did not start (%s); continuing", exc)
+            # Round 20 (HEALTH-D6): the Health page's sampler, beside the lag monitor.
+            try:
+                runtime_health.start_sampler(self)
+            except Exception as exc:  # noqa: BLE001 (a gauge never blocks startup)
+                logger.warning("Health sampler did not start (%s); continuing", exc)
         logger.info(
             "AppState started (es=%s, setup_complete=%s, polling_enabled=%s)",
             type(self.es).__name__, self.prefs.setup_complete, self.prefs.polling_enabled,
@@ -3475,16 +4054,24 @@ class AppState:
         behavior permanently stopped the consumer. Restart the same configured
         receiver until reconciliation/shutdown cancels the task.
         """
+        from .engine import receiver_status
+
         delay = 1.0
         while self._receivers_enabled:
             try:
+                # Round 19 (SRC SPEC 4.5): the receiver's state for its source page and
+                # its test (running, listening, retrying with the redacted error, stopped).
+                receiver_status.mark_running(source_id)
                 await receiver.start(emit, self.prefs)
+                receiver_status.mark_stopped(source_id)
                 if not self._receivers_enabled:
                     return
                 logger.warning("Push receiver %s stopped; restarting", source_id)
             except asyncio.CancelledError:
+                receiver_status.mark_stopped(source_id)
                 raise
             except Exception as exc:  # noqa: BLE001 — supervised transport boundary
+                receiver_status.mark_retrying(source_id, exc)
                 logger.error(
                     "Push receiver %s failed; retrying in %.0fs: %s",
                     source_id,
@@ -3574,6 +4161,12 @@ class AppState:
     async def _apply_prefs_locked(self, prefs: Preferences) -> Preferences:
         """Persist ``prefs`` + refresh the live components that cache it. MUST be called
         with ``self._prefs_lock`` held (via :meth:`update_prefs` / :meth:`mutate_prefs`)."""
+        # Round 20 (OPS-1): a writer that built the document with ``model_copy`` skipped the
+        # validators, so the daily event review's sources are repaired here as on load: a
+        # deleted source never stays in ``hunting.sources`` until the next restart.
+        from .config import repair_hunting_sources
+
+        prefs = repair_hunting_sources(prefs)
         await self.config_store.save(prefs)
         self.prefs = prefs
         # Keep the long-lived RagService pointed at the latest prefs so a settings
@@ -3768,6 +4361,14 @@ class AppState:
                 handle, demo=demo_stack,
             ),
         )
+        # Round 17 (critique 5): the Demo stack's own runbook trials, on its own KV and
+        # mock model; the real service pauses while this stack is the active one.
+        demo_stack.trial_shadows = self._demo_trial_shadows(demo_stack)
+        demo_stack.pipeline.trial_shadow = demo_stack.trial_shadows
+        # Round 19 (EVR, C38): deterministic $0 routing readings on the Demo pipeline.
+        from .engine.demo_event_activity import DemoRoutingContext
+
+        demo_stack.pipeline.routing_signals = DemoRoutingContext()
 
         # Pre-generate the backdated historical spread so "old" cases exist instantly.
         # Round 16 (B62): each seeded case's risk is computed from its own inputs, with
@@ -3821,6 +4422,16 @@ class AppState:
             )
         except Exception as exc:  # noqa: BLE001 - seeded rows never block enable
             logger.warning("demo seeded case rows not kept: %s", exc)
+        # Round 20 (ruling LOGS1-R9 (1)): a few event documents on the Demo Elasticsearch
+        # source name one seeded case's user or host in its window, so investigating that
+        # case reads evidence on a source other than its own. Never blocks enable.
+        try:
+            from .engine.demo_event_logs import add_cross_source_storyline
+
+            add_cross_source_storyline(
+                demo_stack.elastic, [*cases, *recent_cases, *hitl_cases, *tuner_cases])
+        except Exception as exc:  # noqa: BLE001 - the storyline never blocks enable
+            logger.warning("demo cross-source storyline not added: %s", exc)
         # Round 14 (SPEC §4.10.9, §4.10.18, D45): the seeded cases never pass through the
         # pipeline, so each investigated one is stamped, before it is saved, with the
         # runbook the investigator would have read (the same match as the seeded runs
@@ -3900,6 +4511,16 @@ class AppState:
         # grades, history events and Demo audit rows. Never blocks enable.
         await self._seed_demo_auto_close_reviews(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
 
+        # Round 17 (critique 5): the Demo runbook trial, on the Demo stack's own trial
+        # store, after the review sample (its blind review joins the same queue).
+        await self._seed_demo_runbook_trial(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+        # Round 19 (UIX SPEC 4.4): the Demo inbox, four notifications per recipient.
+        await self._seed_demo_inbox(demo_stack, list(seeded_counter_cases), new_demo.seed, now_ms)
+
+        # Round 19 (EVR, SPEC section 6): the Demo Event activity cases, after every other seeded
+        # case (their numbers follow), counted in the funnel below like any other seeded case.
+        event_activity_cases = await self._seed_demo_event_activity(demo_stack, now_ms)
+
         # Seed one coherent, deterministic 24h funnel delta. The transient benign batch
         # contributes inbound volume only. Every seeded case in the current dashboard
         # window contributes one correlated cluster plus at least one source event (or
@@ -3915,12 +4536,19 @@ class AppState:
             ingested = nc.count_events_by_band(preseed_raws, "ocsf_0_100")
             clustered = nc.zero_bands()
             case_events = nc.zero_bands()
+            # Round 19 (EVR, 4.8): the role split the pipeline writes with every tick. The Event
+            # activity cases' members are the records from feeds declared as Events, each case one
+            # event cluster, each held with no signal, so the noise flow's Event activity lane, the
+            # alert reduction's basis and the Event routing panel agree with Case Manager.
+            events_ingested = nc.zero_bands()
+            events_clustered = nc.zero_bands()
+            no_signal = 0
             cutoff_ms = now_ms - 24 * 60 * 60 * 1000
             try:
                 band_prefs = demo_stack._demo_prefs()  # noqa: SLF001 — same module owner
             except Exception:  # noqa: BLE001 — banding degrades, never blocks demo enable
                 band_prefs = None
-            for case in seeded_counter_cases:
+            for case in (*seeded_counter_cases, *event_activity_cases):
                 created = parse_es_timestamp(case.created_at)
                 if created is None or to_millis(created) < cutoff_ms:
                     continue
@@ -3930,13 +4558,29 @@ class AppState:
                 band = band_of_case(case, band_prefs)
                 clustered[band] += 1
                 members = case.member_event_keys or case.member_event_ids
-                case_events[band] += max(1, len(members))
+                # Round 19 (EVR): an Event activity case counts every member it attached. Review of
+                # the Round 20 integration (NP-5): every case opened from event logs counts in the
+                # role split, the seeded history cases (``origin_role`` from their own rows, BS-2)
+                # as well as the Event activity cases, as the pipeline counts every record from a
+                # feed declared as Events. The alert reduction leaves those cases out of its cases
+                # (``noise_counters``), so its records leave their members out too: one population.
+                event_born = case.origin_role == "event"
+                count = int(case.member_count or 0) if event_born else 0
+                case_events[band] += max(1, len(members), count)
+                if event_born:
+                    events_ingested[band] += max(1, len(members), count)
+                    events_clustered[band] += 1
+                    if getattr(case.routing, "gate", None) == "no_signal":
+                        no_signal += 1
             ingested = nc.merge_bands(ingested, case_events)
             await demo_stack.noise_counters.record({
                 "ingested": ingested,
                 "clustered": clustered,
                 "suppressed": 0,
                 "ignored": 0,
+                "events_ingested": events_ingested,
+                "events_clustered": events_clustered,
+                "routing": {"no_signal": no_signal},
             })
         except Exception as exc:  # noqa: BLE001 — metrics never block demo enable
             logger.warning("demo coherent funnel seed failed: %s", exc)
@@ -4005,6 +4649,15 @@ class AppState:
             schedule_demo_runbook_lookups(self, list(seeded_counter_cases), seed=new_demo.seed)
         except Exception as exc:  # noqa: BLE001 - seeded lookups never block enable
             logger.warning("demo runbook lookups not started: %s", exc)
+        # Round 20 (DEMO-6): the Demo's seven daily event review reports are computed in the
+        # background, shortly after the stack is the active one, so a fresh Demo's Standup line
+        # and chat starter appear without anyone opening Hunts first. Never blocks enable.
+        try:
+            from .engine import demo_hunts
+
+            demo_hunts.start_in_background(self, delay=demo_hunts.BACKGROUND_DELAY_S)
+        except Exception as exc:  # noqa: BLE001 - the seeded reports never block enable
+            logger.warning("demo daily event review reports not started: %s", exc)
         # Start the live simulator only after the complete stack is publicly visible.
         if new_demo.mode == "live":
             self._demo_sim = DemoSimulator(demo_stack, self.get_prefs, seed=new_demo.seed)
@@ -4189,7 +4842,7 @@ class AppState:
         }
 
     def demo_sources_overlay(self) -> list[dict]:
-        """The four native demo sources shaped like a ``SourceInstance.model_dump`` for the
+        """The Demo sources (the native simulators and, since Round 18, the Demo Elasticsearch store) shaped like a ``SourceInstance.model_dump`` for the
         read-time-only active source view on GET /api/sources + /sources/health. Built from
         the live ``DemoStack`` — NEVER written into ``Preferences.sources`` (so the real
         PollerManager / PUT /api/settings / the wizard never see them). Returns ``[]``
@@ -4197,37 +4850,9 @@ class AppState:
         Demo Mode is disabled."""
         if self._demo is None:
             return []
-        from .engine.demo_sources import DEMO_SOURCE_SPECS
-
-        rows: list[dict] = []
-        for spec in DEMO_SOURCE_SPECS.values():
-            source_type = (
-                spec.source_type.value
-                if hasattr(spec.source_type, "value") else str(spec.source_type)
-            )
-            ingest_mode = (
-                spec.ingest_mode.value
-                if hasattr(spec.ingest_mode, "value") else str(spec.ingest_mode)
-            )
-            rows.append({
-                "id": spec.source_id,
-                "display_name": spec.display_name,
-                "source_type": source_type,
-                "category": spec.category,
-                "enabled": True,
-                "is_primary": False,
-                "ingest_mode": ingest_mode,
-                "protocol": spec.protocol,
-                "format": spec.wire_format,
-                "can_browse": True,
-                "demo": True,
-                "config": {
-                    "protocol": spec.protocol,
-                    "format": spec.wire_format,
-                },
-                "configured_secrets": [],
-            })
-        return rows
+        # Round 20 (LOGS-D24): the rows are the stack's own (``DemoStack.overlay_rows``), so the
+        # investigator's Demo factory reads the same list bound to its stack.
+        return self._demo.overlay_rows()
 
     def demo_source_connector(self, source_id: str):
         """Return one isolated native demo adapter by public source id.
@@ -4238,17 +4863,8 @@ class AppState:
         """
         if self._demo is None:
             return None
-        try:
-            from .engine.demo_sources import DEMO_SOURCE_SPECS
-
-            key = next(
-                (key for key, spec in DEMO_SOURCE_SPECS.items()
-                 if spec.source_id == source_id),
-                None,
-            )
-            return self._demo.sources.get(key) if key else None
-        except Exception:  # noqa: BLE001 — browse degrades to a normal not-found
-            return None
+        # Round 20 (LOGS-D24): the stack-bound form (``DemoStack.source_connector``).
+        return self._demo.source_connector(source_id)
 
     def demo_source_health_overlay(self) -> list[dict]:
         """Truthful, non-secret runtime health rows for the four demo adapters.
@@ -4297,7 +4913,7 @@ class AppState:
                 "enabled": True,
                 "is_primary": False,
                 "ingest_mode": source.get("ingest_mode"),
-                "kind": "push",
+                "kind": activity.get("kind") or "push",
                 "protocol": source.get("protocol"),
                 "format": source.get("format"),
                 "can_browse": True,
@@ -4319,6 +4935,9 @@ class AppState:
                 "state": activity.get("state") or "ready",
                 "last_error": activity.get("last_error"),
                 "demo": True,
+                # Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source, as the real
+                # rows carry it (a simulator's memory reads take no permit, so it reads zeros).
+                "read_limiter": _limiter_health(sid),
             })
         return rows
 
@@ -4336,6 +4955,17 @@ class AppState:
             raise AssertionError("write-guard: a demo store write must carry a demo-tagged row")
         if not demo and is_demo_row:
             raise AssertionError("write-guard: a real store write must NOT carry a demo row")
+
+    async def _flush_event_attach_buffer(self) -> None:
+        """Save the event activity references the real pipeline's attach buffer still holds (Round 19
+        EVR, C05), at shutdown. Never raises: shutdown goes on."""
+        try:
+            pipeline = getattr(self, "_real_pipeline", None)
+            buffer = getattr(pipeline, "event_attach_buffer", None)
+            if buffer is not None:
+                await buffer.flush_all(self._real_cases, pipeline)
+        except Exception:  # noqa: BLE001
+            pass
 
     async def shutdown(self) -> None:
         try:
@@ -4374,12 +5004,29 @@ class AppState:
         except Exception:  # noqa: BLE001
             pass
         try:
+            await runtime_health.stop_sampler(self)
+        except Exception:  # noqa: BLE001
+            pass
+        try:
             await self.poller.stop()
         except Exception:  # noqa: BLE001
             pass
         self._receivers_enabled = False
+        # Round 19 (SRC SPEC 4.6): the key check refresher stops with the server, before
+        # its loop closes, so no pending check outlives the loop it runs on.
+        try:
+            from .engine import source_posture
+
+            await source_posture.stop(self)
+        except Exception:  # noqa: BLE001
+            pass
         await self._stop_receivers()
+        # Round 19 (EVR, C05): save the event activity references still buffered.
+        await self._flush_event_attach_buffer()
         await self.cancel_mutation_tasks()
+        # An investigation cancelled just now put back the references its build held (its case lock
+        # release returns them to the buffer), after the flush above: save those too.
+        await self._flush_event_attach_buffer()
         await self.gateway.aclose()
         await self.cache.aclose()
         owned = getattr(self, "_owned_log_client", None)

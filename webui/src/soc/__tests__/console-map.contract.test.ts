@@ -119,6 +119,8 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   logs: ['log search', 'events', 'telemetry', 'unified logs', 'open all in logs'],
   chat: ['assistant', 'ask', 'question', 'conversation', 'reports', 'prompt library', 'saved prompts', 'promptbook', 'suggestions', 'suggested questions', 'follow-ups', 'catch-up'],
   investigate: ['entity', 'hunt', 'ip', 'host', 'user'],
+  // Round 20 (HUNT SPEC 6.1): the daily event review's page; Reports is its first tab.
+  hunts: ['hunts', 'threat hunting', 'morning review', 'hunt report', 'review report'],
   approvals: ['proposals', 'pending', 'approve', 'human in the loop'],
   intelligence: ['knowledge', 'runbooks', 'memory'],
   knowledge: ['rag', 'corpus', 'documents', 'import'],
@@ -147,10 +149,30 @@ const PAGE_KEYWORDS: Record<string, string[]> = {
   // export job") names Jobs or Data export, and a bare 'csv' or 'json lines' would send
   // "How do I ingest CSV logs?" or a chart's CSV download here. The Exporting section's
   // breadcrumb carries the formats.
-  audit: ['audit log', 'activity', 'who did what', 'audit events', 'audit record'],
+  // Round 20 (HUNT part 3): 'audit event history' keeps "How do I export audit events to
+  // CSV?" on the audit log once the daily event review's anchor adds another 'event' to
+  // the index (the label search's margin over Data export was 0.08 of a point).
+  audit: ['audit log', 'activity', 'who did what', 'audit events', 'audit record', 'audit event history'],
   tuning: ['auto-tuning', 'threshold', 'false positives', 'rule tuning'],
   settings: ['preferences', 'configuration'],
   docs: ['help', 'documentation', 'help center', 'manual'],
+};
+
+/**
+ * Tabs of a page that chat may name as their own destinations (`page:<id>.<tab>`, opening
+ * `#/<id>?tab=<tab>`), each with its words. Round 20 (HUNT SPEC 6.1): the Hunts page's
+ * Leads, Schedule and Metrics tabs. Keys must be real page ids.
+ */
+const PAGE_TABS: Record<string, readonly { tab: string; label: string; keywords: string[] }[]> = {
+  hunts: [
+    { tab: 'leads', label: 'Leads', keywords: ['leads', 'hunt leads', 'grade a lead', 'promote a lead', 'mark benign'] },
+    {
+      tab: 'schedule',
+      label: 'Schedule',
+      keywords: ['06:00', 'turn on the review', 'random sample', 'first seen', 'rare values', 'watchlist', 'expected reads', 'hunt library'],
+    },
+    { tab: 'metrics', label: 'Metrics', keywords: ['lead precision', 'hunt metrics'] },
+  ],
 };
 
 /**
@@ -242,6 +264,22 @@ function pageTargets(): ConsoleTarget[] {
       // A child is named by the page it opens: "Overview > Cyber Defence Center" opens
       // the landing page `overview` (SPEC §2.2 item 13), as the navigation does.
       add(pageOf(child), child.label, [group, feature.label, child.label], child.perm ?? feature.perm);
+      for (const tab of PAGE_TABS[pageOf(child)] ?? []) {
+        const id = `page:${pageOf(child)}.${tab.tab}`;
+        if (out.has(id)) continue;
+        out.set(id, {
+          id,
+          kind: 'page',
+          label: `${child.label}: ${tab.label}`,
+          crumb: crumb([group, feature.label, child.label, tab.label]),
+          page: pageOf(child),
+          opts: { tab: tab.tab },
+          requires: permText(child.perm ?? feature.perm),
+          blurb: '',
+          keywords: tab.keywords,
+          owned_keys: [],
+        });
+      }
     }
   }
   return [...out.values()];
@@ -284,14 +322,34 @@ function settingsTargets(): ConsoleTarget[] {
   return [...sections, ...cards];
 }
 
+/**
+ * A section whose "Ask about this" question is not the template's (Round 20, HEALTH-D34):
+ * Health controls nothing and chat does not read its live figures this release, so its
+ * question asks what the page shows and what each check means.
+ */
+const SETTINGS_QUESTION_OVERRIDES: Record<string, string> = {
+  health: 'What does Settings › Organization › Health show, and what does each check mean?',
+};
+
+/**
+ * Help Center sections a Settings topic's "Ask about this" leads with (pinned before the
+ * search results, as a KPI topic's glossary anchor is). Health's question asks what each
+ * check means, so its check list and its page section lead whatever the chat searches for.
+ */
+const SETTINGS_TOPIC_DOCS: Record<string, readonly string[]> = {
+  health: ['operations/health-backup/#what-each-check-means', 'operations/health-backup/#the-health-page'],
+};
+
 function settingsTopics(): Topic[] {
   const groupLabel = new Map(SECTION_GROUP_ORDER.map((g) => [g.id, g.label]));
   return SETTINGS_SECTIONS_META.map((s) => ({
     id: `settings:${s.id}`,
     kind: 'settings',
     label: s.title,
-    question: `What does Settings › ${groupLabel.get(s.group) ?? s.group} › ${s.title} control, and who can change it?`,
-    docs: [],
+    question:
+      SETTINGS_QUESTION_OVERRIDES[s.id] ??
+      `What does Settings › ${groupLabel.get(s.group) ?? s.group} › ${s.title} control, and who can change it?`,
+    docs: [...(SETTINGS_TOPIC_DOCS[s.id] ?? [])],
     console: `settings:${s.id}`,
   }));
 }
@@ -383,6 +441,16 @@ describe('console map contract (SPEC §5.4)', () => {
     expect(expected.targets.find((t) => t.id === 'page:chat')?.crumb).toEqual(['Triage', 'Workspace', 'Chat']);
   });
 
+  it('names the Hunts page and its tabs as destinations (Round 20, HUNT SPEC 6.1)', () => {
+    const byId = new Map(expected.targets.map((t) => [t.id, t]));
+    expect(byId.get('page:hunts')).toMatchObject({ label: 'Hunts', page: 'hunts', opts: {}, requires: 'hunts:read' });
+    for (const tab of ['leads', 'schedule', 'metrics']) {
+      expect(byId.get(`page:hunts.${tab}`)).toMatchObject({ page: 'hunts', opts: { tab }, requires: 'hunts:read' });
+    }
+    expect(byId.get('page:hunts.schedule')?.keywords).toEqual(expect.arrayContaining(['06:00', 'random sample', 'first seen']));
+    expect(byId.get('settings:automation.automation-daily-event-review')?.opts).toEqual({ section: 'automation', anchor: 'automation-daily-event-review' });
+  });
+
   it('names the destinations the navigation actually opens (Round 14, SPEC §2.2 item 13)', () => {
     const byId = new Map(expected.targets.map((t) => [t.id, t]));
     // The landing page is "Overview > Cyber Defence Center"; the library is "Overview > Dashboards".
@@ -440,6 +508,7 @@ describe('console map contract (SPEC §5.4)', () => {
   it('curated overlays reference real ids', () => {
     const pages = new Set(expected.targets.filter((t) => t.kind === 'page').map((t) => t.page));
     expect(Object.keys(PAGE_KEYWORDS).filter((id) => !pages.has(id))).toEqual([]);
+    expect(Object.keys(SETTINGS_TOPIC_DOCS).filter((id) => !SETTINGS_SECTIONS_META.some((s) => s.id === id))).toEqual([]);
     const targetIds = new Set(expected.targets.map((t) => t.id));
     const topicIds = expected.topics.map((t) => t.id);
     expect(new Set(topicIds).size).toBe(topicIds.length);

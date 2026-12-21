@@ -13943,3 +13943,1783 @@
 - Tests: browserslist prints nothing after the update; npm run build clean (3,622 modules, entry 317.87 kB, no browserslist line).
 - Status: in progress: the local strict run and CI on #153.
 - Next: when #153 is green, ask the user to merge; then the promotion, main's push run, the focused What's new check and the tag.
+
+### 2026-12-02 08:05Z - orchestrator - #153 and #154 merged; main green for 0.2.0
+- Context: the last steps before the 0.2.0 tag, after the strict Console lane fix (#153).
+- Did: with the user's approval, squash-merged #153 into `Testing` (`2e5f1835`), opened the tree-replacement promotion #154 (tree equal to `Testing`), and squash-merged it into `main` (`57eab676`) once its CI was green.
+- Tests: main's push run passed the fail-closed `CI passed` aggregate and every lane on `57eab676`.
+- Status: done.
+- Next: the focused What's new check on main's Stable build, then the tag.
+
+### 2026-12-02 08:20Z - orchestrator - What's new check on main and the tag hand-off
+- Context: the release page's pre-tag check that the welcome and the What's new page read the 2 Dec 2026 date on a Stable-stamped build of `main`.
+- Did: built `57eab676` stamped Stable and ran the focused What's new check: 24 of 24 checks passed (welcome once per update, new accounts marked seen, the page and the Communication group, the date "Released 2 Dec 2026"). With the user's approval tried to push the annotated `v0.2.0` tag from `57eab676`; the session's git proxy refused tag pushes (HTTP 403), so the user was given the three commands to create and push the tag themselves. Not retried and not routed around.
+- Tests: the What's new check above; no source change.
+- Status: blocked on the maintainer: the `v0.2.0` tag (M4), then M2 (GHCR packages Public during the first release run), M5 (the canonical v0.1.1 bootstrap) and M1 (the default branch back to `main`). If the tag slips past 2026-12-02, re-date first.
+- Next: Round 17 on `claude/round17`.
+
+### 2026-12-02 08:30Z - orchestrator - Round 17 start: four packages
+- Context: the operator asked for the earlier sign-in look with an aesthetic code entry step, a premium case Summary in place of the cluttered Brief (in the manner of Microsoft Sentinel and Cortex), runbook trials that measure a runbook against the AI and people before it goes live, and runbook field limits ten times larger except the title.
+- Did: wrote a spec and an independent critique for each package, then built them as separate packages from `2e5f1835`, each in its own worktree and independently reviewed: R17-SIGN (sign-in and the code step), R17-SUM (case Summary), R17-LIM (runbook limits) and R17-TRIAL (runbook trials, in three parts). Decisions from the user: the trial words are "In trial", then "Published"; the release is 0.2.1 (documentation line 0.2).
+- Tests: per package, in each package's entries.
+- Status: in progress.
+- Next: merge each package after its review, then the full gates and the 0.2.1 records.
+
+### 2026-12-02 08:45Z - R17-SIGN agent - Restored sign-in look and the code step
+  - Context: Round 17 package R17-SIGN. The operator asked for the earlier sign-in page back (keeping the new top-right theme selector) and an aesthetic one-time-code page.
+  - Did:
+    - Restored the Round 15 identity canvas: slab, `LoginAuthBackdrop` as a lazy chunk waited on for first paint, the shine button, 48px fields, and the canvas CSS. Kept the Round 16 theme group and every Round 16 behaviour.
+    - Field edges raised to at least 3:1. The canvas clips its tiles. The slab top is anchored where a centred slab would sit.
+    - Restored the `login accents` gate as step 6 (shine button plus field edge). The contrast gate's sign-in pairs are now measured on the identity canvas (`ruleTokens`). Restored the canvas increased-contrast block and its foundations test.
+    - Added `OtpCodeInput` (one field drawn as 3+3 boxes) and the `CodeStep` chunk (Enter your code, Use a recovery code instead, Signing in as, Change account; no resend).
+    - `MfaSetupCard` confirms with the same boxes.
+    - The Branding login preview shows the slab again.
+    - Docs: ui-standard "Identity surfaces", "One-time code entry" and "Identity accents"; USAGE, first-run, authentication, testing and known-limitations updated. CHANGELOG `[Unreleased]` entry added and the knowledge corpus regenerated.
+    - No backend or API change.
+  - Tests:
+    - `npm run test:strict`: 10,008 passed, 20 skipped, 792 files, zero stderr.
+    - gates 6/6; tsc and eslint clean.
+    - Entry chunk 317,034 B with `build:app` (317,080 stamped), 928 B under the unchanged 317,962 B baseline.
+    - Backend docs/records/knowledge selection: 1,363 passed, 2 skipped. `check_docs`, `check_version`, `check_ci_contract` and the knowledge check pass.
+  - Status: done, committed `0191a788` on `worktree-agent-a3300a47031a9b82a` (from `claude/round17` `2e5f1835`), not pushed.
+  - Next:
+    - The orchestrator merges, refreshes the `AGENTS.md` and `HANDOFF.md` sign-in sentences, and lowers `PRE_REVAMP_ENTRY_BYTES` in the round records if wanted.
+    - Decide on the reauth code field (the server ignores it) and on exposing `mfa.digits` to the sign-in page.
+    - Add a What's new entry with these screenshots when the round releases.
+
+### 2026-12-02 08:50Z - R17-LIM agent - Runbook field limits tenfold
+  - Context: The operator asked for ten times the character limits of every runbook field except the title. Work package R17-LIM, on `claude/round17` (2e5f183).
+  - Did: Raised every runbook text field and content count tenfold in `models.py`, `runbook_model`, `runbook_lookup` and the Console mirrors. The runbook title (120) and step title (160) are unchanged. Also unchanged, with reasons: phases, minimum options, statuses, identifier grammars and roles, numeric ranges, lookup execution bounds, library and per-case capacity, and the ledger month. Storage grew with the content: runbook document 20 MiB, case runs 10 MiB with 5 MiB of evidence, library body 5 MiB, transport bounds tenfold, nginx 5m on `/api/runbooks`. The investigator's 3,000-character budget stays; validation no longer reports it, so an over-budget version publishes for people and the investigator never gets it, whole or cut (`over_budget`). The editor meter says so. The migration keeps its Round 14 shapes and its within-budget publish rule (`prompt_budget_issue`). The draft and suggest prompts mark cuts ("… [cut]"), and the draft prompt carries guidance whole. Docs Limits section, CHANGELOG, OpenAPI and types regenerated, knowledge corpus regenerated. New `tests/test_round17_runbook_limits.py`.
+  - Tests: Full backend suite 14,165 passed, 29 skipped, 3 knowledge-ranking failures caused by the docs wording; fixed by rewording, and `test_app_knowledge` now passes 222/222 (full suite not rerun). Selections: `runbook or playbook` 2,036 passed; docs/records/knowledge selection 1,220 passed. Console runbooks and pages 2,504 passed; tsc, eslint, `check:types`, `check_docs`, `check_version`, knowledge `--check` and the CI ruff gate all clean. Revert proofs: new tests fail on the 2e5f183 code.
+  - Status: done, committed 47467a8c on `worktree-agent-a61afa6f8e7faa068`, not pushed.
+  - Next: The orchestrator should review the contract change (no more 422 `runbook_prompt_budget`; over-budget versions publish but are not given to the investigator) and decide whether to raise the 3,000 budget modestly. Add a What's new entry with screenshots when 0.2.x notes are cut. A 400-step run cannot hold a full note and reason on every step within 10 MiB (refused with 409 after about 228 steps); this is documented as the bound.
+
+### 2026-12-02 09:00Z - reviewer (R17-SIGN) - adversarial review of 0191a788
+  - Context: Independent review of the restored Round 15 sign-in and the new Enter your code step.
+  - Did: Read the diff; ran 12 mutation spot-checks (11 caught, 1 survived: code step to forced password change); live check with an MFA account at 1440x900 and 390x844, both themes, forced colours, theme switch, load timing, Settings and mandated MFA setup; axe on 20 states; checked the docs.
+  - Tests: gates pass; tsc 0; eslint 0/0; build:app entry 317,034 B; bundle-first-paint 31/31; 46 focused Vitest files 482 passed, 1 skipped, zero stderr; backend records selection 1157 passed, 2 skipped.
+  - Status: changes requested. Must-fix: no drawn focus on arriving at the code step (autoFocus fires before the ref is attached); after an error the focus box sits on the last box. Should-fix: lattice frame stretches past the slab (fix: items-start); forced-colours digits draw over the boxes; code step to forced change untested; boot and hand-off colour jump; stale sign-in screenshots; unbounded ambient motion (WCAG 2.2.2).
+  - Next: Builder fixes OtpCodeInput selection (proposed regression test in the review scratchpad), adds items-start, the forced-colours rule and the forced-change test, then re-runs gates and the live check.
+
+### 2026-12-02 09:10Z - R17-SUM agent - Case Summary tab replaces the Brief
+- Context: The operator found the Brief cluttered and asked for a premium, calm summary page in each case, in the manner of Palo Alto and Microsoft Sentinel. This is Round 17 package R17-SUM (spec S-B, S-C, S-D plus the critique fixes, decisions D1 to D5).
+- Did: Built `webui/src/soc/pages/casedetail/summary/**`: model, SummaryPanel, six modules, DecisionRecordSheet and BuildStorySheet, on the Panel surface with container-query columns. The first tab is renamed Summary (id `overview`, `tab=summary` alias). OverviewPanel, DecisionLane and lastHumanAction are removed, and the signal profile moved to Evidence. Triage gained `mitre` and `mitre_total` (openapi and generated types regenerated). The contrast gate gained panel icon and pane pairs. InvestigationPanel shows Recommended action, or Recommended at triage on closed cases. Updated the docs, Help Center, README alt text, the case-manager screenshot, the knowledge corpus, the CHANGELOG [Unreleased] entry, the AGENTS and HANDOFF Round 17 entries, and the records tests. The 0.2.0 notes keep "Brief" and their test pins it. Added a measurement script under `docs/research/2026-12-round17/case-summary/`.
+- Tests: Backend selection 1,314 passed, 1 skipped. Webui `test:strict` 10,005 passed, 19 skipped, 794 files. tsc, lint, gates (200 axes), check:types, docs:check, check_version, check_docs and the knowledge check all pass. Entry 318,122 B against a 318,986 B budget. A2 to A4 measured in light and dark.
+- Status: done (commit 8ab3715f, not pushed).
+
+### 2026-12-02 10:45Z - R17-SIGN agent - Review fixes: code entry focus, sign-in details, reauth checks the code
+  - Context: independent review of 0191a788 (items 1 to 17 and the reauth ask).
+  - Did: OtpCodeInput reads the caret from the event field (autoFocus focus visible) and limits the drawn caret to the digits typed (first box after a wrong code); forced-colours fallback; caret blinks 5 times then holds. Login: section items-start (frame equals slab), Welcome back ends after Change account, Verify sends only whole codes (checks in the CodeStep chunk), the CodeStep chunk loads with the sign-in request, a nowrap span keeps "two-factor" on one line. Backdrop stops after 30 s (WCAG 2.2.2). Boot spinner sits on the identity canvas. Theme snap covers fields and appearance buttons. MfaSetupCard: typing clears the refusal; the turn-off field takes a recovery code with a text keyboard. POST /api/auth/reauth checks TOTP or recovery codes for MFA accounts under the sign-in rules (code_required, bad_code, shared lock, 429 mfa_locked); ReauthDialog shows the code entry only for such accounts (lazy ReauthCode chunk). Docs: 4 first-run screenshots recaptured plus a code-step screenshot; ui-standard, USAGE, authentication, api, testing and CHANGELOG updated; the reauth known limitation removed; knowledge regenerated; openapi and generated types refreshed.
+  - Tests: gates 6/6, tsc, eslint 0/0, check:types no drift; build:app entry 318,449 B (318,495 B stamped) inside the 318,986 B budget, bundle test 31/31; test:strict 10,051 passed, 1 skipped, 796 files, zero stderr; backend selection 1,470 passed, 2 skipped; new test_round17_reauth_mfa.py 11 tests (8 fail on the old route); knowledge --check 1,139 chunks; check_docs 90 pages; check_version and check_ci_contract pass; ruff fatal clean.
+  - Status: done, commit c1d93197 on worktree-agent-a3300a47031a9b82a, not pushed.
+  - Next: merge with the R17 branch; decide whether to keep the scrolled create-admin capture.
+
+### 2026-12-02 11:40Z - R17-SUM fix agent - case Summary review findings fixed
+- Context: Fix the 39 review findings on R17-SUM (builder 8ab3715f) under orchestrator decisions D1 to D5. Worktree wf_50c4c9c4-925-1, branch worktree-wf_50c4c9c4-925-1.
+- Did:
+  - Sheet focus handoff with close reasons. A data-case-sheet marker (casedetail/caseSheet.ts) so clicks, wheel and keys inside case sheets never dismiss or block the case.
+  - Pasted section= links accepted. Timeline folds placed per gap. Decision words never credit the AI with a close; a person's close leads with the person.
+  - Detection lead from trigger_reason (D1). The AI summary as the one headline. Bento spans with the Next step beside the hero.
+  - A flat Decision record measured for contrast on the sheet surface (gate-contrast sheet-text). Quiet links and accessible names.
+  - Demo seeded readings and investigator reasoning that never restate the verdict.
+  - Docs, records, AGENTS and HANDOFF aligned; knowledge corpus regenerated.
+  - The What's new proposal is returned in the report; the harness refused the file write. No notes file, no VERSION bump (D4). case-manager.webp left as is, since the records tests do not require a recapture.
+- Tests: backend 14,087 passed / 29 skipped / 0 failed. test:strict 10,069 passed / 1 skipped / 797 files, no stderr. tsc and eslint clean. gates pass (206 contrast axes). Entry 318,142 B within the 318,986 B budget; bundle-first-paint 30/30. check:types no drift. check_version, notes, check_docs and knowledge --check pass. Live axe on the Decision record and build story: 0 violations in light and dark. Each code fix was proved by mutation.
+- Status: done. Commit bb111dd3, not pushed.
+- Next:
+  - K7 (the known-limitations version sentence) and the Round 17 What's new entry and screenshots wait on the version decision.
+  - Recapture docs/assets/screenshots/case-manager.webp with the release screenshots.
+  - The build story's "Escalated by policy" headline (routes_triage.py) could adopt the Decision words.
+  - Tab changes do not rewrite tab= in the Case Manager hash (seen live, pre-existing).
+
+### 2026-12-02 12:00Z - R17-TRIAL builder part 1 - runbook trial contracts, store and reading
+- Context: Round 17 R17-TRIAL, spec T1 and T2 plus the critique fixes that land there (1, 2, 3, 6, 7, 8, 9, 10, 14, 15, 16, 17, 19, 21, 22, 23a, 23d).
+- Did: trial models and settings, the `runbook_trials` namespace and store, pure `engine/runbook_trial.py` and `engine/runbook_trial_stats.py`, McNemar moved to `engine/stats.py`, audit catalog and actor, blind auto-close review reason, cost withholding, reset clearing, Console types/stubs/label/chip, regenerated OpenAPI types (commit `eece230e`, branch `r17-trial-part1`).
+- Tests: 119 new backend tests pass; related suites 467 pass; docs records 178 pass; Console tsc, lint, gates and check:types clean; vitest 327 pass.
+- Status: done (part 1 of 3).
+
+### 2026-12-02 12:40Z - R17-LIM agent - Runbook guidance limit becomes a setting (follow-up round)
+  - Context: orchestrator review of 47467a8c (R17-LIM); 11 follow-up items.
+  - Did: runbooks.investigator_guidance_max_chars (default 6,000, 3,000 to 30,000, repaired on load, 422 on write) read at run time by the investigator, seeded/live Demo, validation, library; migration and built-ins keep the 3,000 floor. prompt_budget on library/detail, prompt_chars and over_guidance_budget on rows, GET /api/runbooks?guidance_budget= count; Console reads only the server limit; "Too long for the AI investigator: people only" on the library row and runbook page; Settings field with server count. Token-safety tests (default makes the same steps as 3,000; 30,000 needs caps.max_tokens raised; trade-off documented). Progress summary progress:<case_id> (same KV namespace) for the queue's progress read. RAG projection capped at 24 chunks/version with deduplicated embedding texts (one gateway call). Console: clamped instructions ("Show all instructions"), 3-line focus clamp ("Show more"), truncated long chips, accessible counters (hint plus debounced polite announcement). Docs and comments corrected plus a records grep test; known limitations for rollback to 0.2.0 and ES dynamic text mapping; rollback lane plants a long Published runbook and the setting. CHANGELOG [Unreleased] updated. Commit 227a078e.
+  - Tests: backend 14,225 passed, 29 skipped, 0 failed; Console test:strict 9,992 passed, 19 skipped / 791 files, zero stderr; tsc, eslint, gates, check:types, knowledge --check (1,144 chunks), check_docs, check_version, ruff fatal and rollback lane offline (39) all clean; 24 revert proofs fail as expected.
+  - Status: done (not pushed).
+  - Next: orchestrator review. Pinned 45a4c31 drops the new key at graceful stop (no preferences_roundtrip; the lane expects that). At default caps (20,000 tokens) five-step runs over 20 RAG chunks cap even at 3,000; consider whether caps.max_tokens should scale with the guidance limit.
+
+### 2026-12-02 13:30Z - R17-TRIAL builder part 2 - separate investigation and trial routes
+- Context: Round 17 runbook trials, T3 (isolated separate investigation after a first investigation) and T4 (routes, governance, catalog overlay), with critique fixes 1-4, 9-14, 17-19, 22, 23c and the E3 refusal.
+- Did: engine/runbook_trial_shadow.py (isolated stack, spend guard, gateway on surface runbook_trial, durable step and run audit rows, reset cancel, restart sweep, Demo pause, blind review request); pipeline post-decision hook with per-run ERROR counter; state wiring (real and Demo); replay stack surface/tag parameters; api/routes_runbook_trials.py (view, records, preview, start, stop; 422 runbook_trial_ineligible); routes_runbooks.py (draft guard, publish evidence and reason, send back/retire end the trial, retire needs publish, trial-before-publish policy); catalog trial overlay; export group; Console types, client and pins; OpenAPI/types; Help Center, API reference, CHANGELOG, AGENTS, HANDOFF; knowledge corpus.
+- Tests: 57 new trial tests; targeted run 2768 passed, 1 pre-existing knowledge failure (also on the base 11f05580); 8 revert proofs fail as expected; tsc, lint, gates, check:types, docs, knowledge, version and ruff gates pass.
+- Status: done (commit 5d109352 on r17-trial-part1).
+- Next: part 3: Console dialogs and Trial view, settings group, Demo seed and overlay, Help Center expansion, AGENTS Round 17 bullet, ROADMAP, full gates.
+
+### 2026-12-02 15:30Z - R17-TRIAL builder part 3 - Runbook trials: Console, Demo trial, records
+- Context: Round 17 R17-TRIAL part 3 of 3 (T5 Console, T6 Demo fixture/docs/records/screenshots) on branch r17-trial-part1, after part 1 (eece230e) and part 2 (5d109352).
+- Did:
+  - Console:
+    - A lazy Trial view (webui/src/soc/runbooks/trial/**): reading first, then progress, paired comparison with the exact McNemar test, People column ("Comparison, not cause"), incumbent and rule breakdowns, blinded sampled cases, and Explain on every figure.
+    - Start trial, Stop trial and Publish-from-trial dialogs. An ineligible version is explained before the click; Publish asks for a reason when evidence is weak or behind.
+    - The library "In trial" state and filter, an In trial stage on the governance strip, a Trials section in History, and a Settings Trials group.
+  - Backend:
+    - A Demo-only trial fixture (engine/demo_runbook_trial.py) behind a Demo library view, with real trials paused.
+    - The McNemar exact tail no longer overflows past 1,023 disagreements.
+    - trial_requested on the review metrics response.
+    - The review band now reads "Picked for auto-close review".
+  - Docs: runbooks/auto-close-review/case-manager/configuration/known-limitations, plus CHANGELOG, AGENTS and HANDOFF. Corpus and OpenAPI types regenerated. What's new proposal written to the scratchpad (no VERSION or notes change).
+- Tests:
+  - Backend full suite 14452 passed / 29 skipped / 4 failed. Three fixed; one is the pre-existing knowledge ranking failure since 11f05580.
+  - test:strict 10220 passed / 1 skipped / 1 failed (fixed).
+  - Entry chunk 318,629 B, within the budget. bundle-first-paint REQUIRE_DIST_BUILD=1 33 passed. ruff and the docs/version/knowledge checks pass.
+  - 48 Demo screenshots inspected and fixed.
+- Status: done (commit 3e0ec422).
+- Next:
+  - Fix the pre-existing "How do reports work?" knowledge ranking test.
+  - Fold the What's new proposal into release notes at release prep.
+
+### 2026-12-02 16:10Z - R17-LIM agent - Review fixes: nine confirmed findings on the guidance limit
+  - Context: independent review of 227a078e; 9 findings confirmed by a skeptic.
+  - Did: monotonic progress summaries (own _rev, put_if, a lower doc_rev never replaces a higher one, result beats pending at an equal rev, pending mark strict before the case CAS in mutate and delete_case); Demo sandbox reads the live runbooks block, and the library reads execution_prefs; Counter resets per controlId (no announcement on a step switch); the guidance limit field rounds to a whole number; fallback (always) runbooks never flagged or counted as too long; people-only flag on the phone ListRow; INSTALL.md nginx example and table at 5 MiB; configuration.md and api.md document the setting, guidance_budget and the new fields (knowledge regenerated); AppliesWhen and RunbookDefinition docstrings state the limits in force (openapi and api types regenerated). New regression and records tests for each. Commit e5772af6.
+  - Tests: backend selection 2,579 passed; Console focused 1,212 passed / 83 files; tsc, eslint, gates, check:types, knowledge --check, check_docs, check_version, ruff fatal and rollback lane offline all clean; 15 revert proofs fail as expected.
+  - Status: done (not pushed, not merged).
+  - Next: orchestrator runs the full gates on the integrated claude/round17 tree. Note that a pending mark from a case write that never landed now makes reads fall back to the case document until the next write.
+
+### 2026-12-02 16:55Z - R17-TRIAL fix agent - Runbook trials review fixes
+- Context: fix the 24 review findings on R17-TRIAL (runbook trials), on `r17-trial-part1` after part 3 (`3e0ec422`).
+- Did:
+  - Backend: closed cases awaiting a blind review stay blinded (shared `read_labels`); the sample decision is serialised so the daily caps hold; identical pairs are counted, never recorded; a lower-ranked trial loses a case only to a trial that sampled it.
+  - Backend: the lookup dry run now runs and audits each lookup; Demo Mode turning on mid-run keeps the spend row and excludes the record as `demo_paused`; time-capped live runs are no longer sampled (`CaseBudget.time_capped`, provenance `time_capped`); headroom counts the next call's estimate; finished runs refresh the stored reading and the Demo seed stores it; preview `headroom_daily` / `headroom_monthly`.
+  - Console: breakdown scroll regions and a phone list; Stop trial and edit returns focus to its own button; every number in the reading and its tables is explained; one verdict vocabulary; the reading explanation checks each rule; Settings timing copy; Start trial spend sentence; Publish handles a 422 that requires a reason.
+  - Console: incumbent names, In trial in History, the lookup sentence, the library Needs attention count, and Show more pages kept across refresh.
+  - Docs and records: runbooks.md, configuration.md, api.md, the folded CHANGELOG entry, AGENTS.md, the knowledge corpus and the OpenAPI types.
+  - Commit: `ac2ac382`.
+- Tests: backend 14,468 passed, 29 skipped, 1 failed (`test_app_knowledge` "How do reports work?", also failing at base `11f05580`); `test:strict` 10,236 passed, 1 skipped / 812 files; tsc, lint, gates, check:types, check_docs, knowledge, check_version and release notes all pass; entry 318,629 B (budget 318,986 B); each fix revert-proven.
+- Status: done.
+
+### 2026-12-02 17:40Z - orchestrator - Round 17 integration: four packages merged, full gates green
+- Context: merge the four reviewed Round 17 packages into `claude/round17` and run the full gates.
+- Did: merged R17-SIGN (fast-forward), R17-SUM (`00938716`), R17-LIM (`11f05580`) and R17-TRIAL (`d4c01945`), resolving the CHANGELOG and generated corpus conflicts by regenerating the corpus. Fixed the one full-gate failure of the integrated tree: the Help Center answer to "How do reports work?" was a near tie that the docs merge flipped, so the Reports section now answers it directly (`ba96a883`). Checked the trial package against the spine: `decide()`, `engine/risk.py`, `engine/signatures.py` and the gateway are unchanged, and the trial hook runs after the live case is decided and saved, on deep copies.
+- Tests: on `d4c01945`, backend 14,469 passed, 29 skipped, 0 failed (proxy and AWS variables unset); ruff fatal clean; webui test:strict 10,236 passed, 1 skipped / 812 files; build 3,650 modules, entry 318,629 B unstamped against the 318,986 B budget; bundle-first-paint 33 of 33; eslint 0 errors, 0 warnings; design gates, check:types (no drift), docs:check, check_docs (90 pages), knowledge (1,161 chunks), check_version, release notes and the CI contract pass.
+- Status: done.
+- Next: the 0.2.1 records package, then the pull request into `Testing`.
+
+### 2026-12-02 19:30Z - orchestrator - v0.2.0 published after one re-run of the release and documentation workflows
+- Context: the maintainer pushed the annotated `v0.2.0` tag on `57eab676` at 17:29Z (M4).
+- Did: CI on the tag passed (the `CI passed` aggregate at 17:54Z). The "Stable release images and update plan" and "Documentation" workflows both failed at their first gate, "Require the exact tag CI run", after the full 40 minute wait: the loop lists the CI workflow's runs filtered by the tag, and GitHub's run listing lagged behind (at the same time the run listing showed no run for PR #155's head while its 23 check runs were current). Nothing had been published. With the maintainer's approval, re-ran the failed jobs of both runs: the release passed on attempt 2 (19:22Z: the three images built, pushed by digest and attested, the signed upgrade plan and its sigstore bundle on the GitHub Release, anonymous pulls of all three packages) and the Documentation run assembled and deployed the Stable Help Center (19:23Z). The tag was not moved.
+- Tests: tag CI green; release and documentation attempt 2 green.
+- Status: done for publication. Still the maintainer's: M5 (the canonical v0.1.1 bootstrap on PostgreSQL Compose with `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set first) and M1 (the default branch back to `main`).
+- Next: a hardening for the wait step (read the tag commit's `CI passed` check run instead of the workflow run listing), proposed to the maintainer as its own reviewed change.
+
+### 2026-12-02 19:49Z - R17-REC builder - 0.2.1 records for Round 17
+- Context: the Round 17 records package on `r17-records` (from `d4c01945`, the head of `claude/round17`), resumed after a container restart from the saved draft `3ba974bd`, which was checked item by item against the brief and the code.
+- Did: version 0.2.1 as a Testing candidate (documentation line 0.2): every stamp `check_version.py` names, the tests that pin the current version, the `[0.2.1] - 2026-12-09` placeholder above `[0.2.0]` and a version bullet in `[Unreleased]`, and the testing-candidate page `docs/releases/0.2.1.md` in the nav. What's new notes `docs/releases/notes/0.2.1.json` (one update, `0.2.1.2026-12`, four highlights: runbook trials, the case Summary, the sign-in code step, longer runbooks) with six screenshots from the seeded Demo under `docs/assets/releases/0.2.1/`, inspected one by one (the Summary alt text now says two sentences, as the image shows); regenerated Console notes, the backend's newest update id and the What's new page. Recaptured `case-manager.webp` and `runbooks.webp`. Known limitations gained a Version 0.2.1 section (rollback to 0.2.0 including trials and the review reason, the token cap at the guidance limit, the trial's retrieval, the Demo trial's simulated costs, the records table without explanations, the 10 MiB run bound, the tab in the address, "Escalated by policy"). CHANGELOG `[Unreleased]` tidied into Added, Changed and Fixed. AGENTS.md and HANDOFF.md section 10, the layout lines for the sign-in files and the baselines moved to this tree; testing.md, quickstart and the HANDOFF badge example no longer call 0.2.0 the current candidate. The Console test that pinned the 0.2.0 welcome now checks the 0.2.1 welcome, the 0.2.0-to-0.2.1 update and the 0.2.0 notes as shipped. Appended the orchestrator, package and integration entries. Knowledge corpus regenerated: 1,145 chunks, because the corpus carries the current release page only (0.2.1 in, 0.2.0 out). No product behaviour changed.
+- Tests: backend 14,469 passed, 29 skipped, 0 failed (proxy and AWS variables unset); ruff fatal clean; webui test:strict 10,238 passed, 1 skipped / 812 files; build 3,650 modules, entry 318,629 B unstamped against the 318,986 B budget (`PRE_REVAMP_ENTRY_BYTES` unchanged); bundle-first-paint 33 of 33; eslint 0 errors, 0 warnings; gates pass (218 contrast axes, 365 login accent composites); check:types no drift; docs:check, check_docs (91 pages), knowledge `--check` (1,145 chunks), check_version (also with `GITHUB_REF=refs/heads/Testing`), release notes `--check` and the CI contract pass. No em or en dash and no model name in added lines (one em dash in a regenerated corpus chunk comes from the existing `docs/index.md`).
+- Status: done (one commit on `r17-records`, not pushed).
+- Next: the orchestrator merges `r17-records` into `claude/round17` and opens the pull request into `Testing`. The CHANGELOG placeholder date and the notes date are set by the frozen release preparation; `v0.2.0` was tagged and its signed release published on 2026-12-02, and the canonical v0.1.1 bootstrap (M5) is still with the maintainer.
+
+### 2026-12-02 20:28Z - R17-REC fix agent - 0.2.1 records review findings
+- Context: two reviews of the R17-REC commit `2d883d93` returned six findings (REC-T1 to REC-T5, IMG-1); checked each against the code, the seeded Demo, git and GitHub.
+- Did: REC-T1 partly refuted: in the seeded Demo (seed 1337) 4 of the 30 unblinded trial records carry a normal-arm cost from their seeded case (CASE-000038, 32, 13 and 7), so "the normal investigation keeps each seeded case's simulated cost" is true and the proposed "nothing in either column" would be false; added that most paired cases carry no recorded cost, so both medians read $0.0000, as the screenshot shows. REC-T2: the R17-REC Next line now says `v0.2.0` was tagged and its signed release published on 2026-12-02, with M5 still open, and the orchestrator's 19:30Z release entry sits before it. REC-T3: GitHub's default branch was `main` on 2026-12-02, so known-limitations, channels, documentation-versions, HANDOFF, AGENTS.md, INSTALL.md and CONTRIBUTING.md now record that (the 2026-11-27 note kept as history), and AGENTS.md, HANDOFF and ROADMAP record the published `v0.2.0` tag with M5 open. REC-T4: the runbook limits claim narrowed in the notes, 0.2.1.md, AGENTS.md, HANDOFF and ROADMAP (titles, identifiers, phases, lookups and the library's size keep their limits). REC-T5: testing.md step 6 names the `vX.Y.Z` tag that matches `VERSION`. IMG-1: the Summary highlight and the 0.2.1 page link to `#the-six-tabs`. Regenerated the release notes outputs and the knowledge corpus (1,145 chunks). No image needed a recapture; no product code or test changed.
+- Tests: records and docs backend subset 1,298 passed, 1 skipped; the 22 knowledge and chat test files 2,378 passed; scripts/test_build_release_notes.py 17 passed; ruff fatal clean; build 3,650 modules, entry 318,629 B unstamped; bundle-first-paint 33 of 33 with REQUIRE_DIST_BUILD=1; test:strict 10,238 passed, 1 skipped / 812 files; eslint clean; docs:check, check_docs (91 pages), knowledge `--check`, check_version (also with `GITHUB_REF=refs/heads/Testing`), release notes `--check` and the CI contract pass.
+- Status: done (one commit on `r17-records`, not pushed).
+- Next: `test_no_help_center_page_says_main_is_already_the_default_branch` in `backend/tests/test_round16_wp19_records.py` still guards a premise M1 has since made false; it passes because the new sentences avoid its phrasings, and a later records change can retire or invert it.
+
+### 2026-12-02 22:53Z - orchestrator (Codex review fixes on PR #155) - three review findings and their follow-ups
+- Context: the automated review of PR #155 (Round 17, 0.2.1) raised three findings; an independent verifier confirmed the first fixes and found five follow-ups, a second check of those follow-ups found two more items, and a third check found two missing tests and three wording notes. The four rounds are on `r17-codex-fixes`, one commit each, on top of the PR head `5a67684f`.
+- Did: first commit (`98173540`). F1: the trial view and its records answer `409 runbook_scope_unsupported` for a caller under row-level data scope, a scoped publisher always gives a reason, and the reason refusal no longer names the reading. F2: when the auto-close review ledger cannot be read, a case's review state is unknown (blinded and waiting), the view answers `503 runbook_trial_unavailable`, the publish and stop evidence fall back and no reading is stored. F3: the sign-in challenge and the signed-in user carry `mfa_digits`, so the code step and the fresh sign-in dialog draw and check codes of 7 or 8 digits. Second commit: A, a case-store outage no longer reads as "no case": the cases of a chunk whose read failed get an unknown label, so the view answers 503, the records stay blinded and nothing is stored on the trial chip, as the docs already said. B, a starter under row-level scope never gets the missed-threat notice (marked handled, never retried), and the trial complete notice for such a starter says only that sampling stopped and that the figures are hidden; an account that cannot be found counts as scoped. C, the trial preview carries `scoped`, and the Start trial dialog says the figures are hidden instead of "No case in the last 30 days". D, the trials route docstring and every text that said the code is always six boxes in two groups of three now give six as the default. E, CHANGELOG, the runbooks page and the API reference describe A to C; the release notes, the knowledge corpus and the generated API types are regenerated; the baselines here and in HANDOFF moved to this tree. Third commit: the notice check read the starter's role from the stored accounts only, so the administrator set in the environment counted as scoped and never got the missed-threat notice. Both notices now follow the checks the Trial view applies to that person, with the account read as signing in reads it: `runbooks:read` and `cases:read` from the effective permission matrix with custom roles and denies, `runbooks:manage` or `runbooks:publish` for a runbook never published, then row-level data scope. A starter the view would refuse (scoped, a lost permission, or an unknown or disabled account) gets no missed-threat notice, marked handled, and a complete notice without an invitation. When the account, its permissions or the runbook cannot be read, nothing is sent or marked, and the next read of the trial tries again. Known limitations gain the Audit log rows that show a trial's reading under row-level scope, and a sampled case the store no longer holds, which counts as waiting. The runbooks page, the API reference and the CHANGELOG state the notice rule once each; the knowledge corpus is regenerated. `decide()`, `engine/risk.py` and `engine/signatures.py` are unchanged. Fourth commit: two tests the third check asked for (an ordinary stored publisher who is not a super admin gets both notices; a publish right that comes only from a custom role counts for them), the recipient check's docstring names the checks it shares with the Trial view, the runbooks page says the scoped complete notice names no figure, and a known limitation records that a custom-role store outage can drop a notice.
+- Tests: each fix has a regression test that failed with the fix reverted and passes with it. Backend 14,486 passed, 29 skipped, 0 failed (proxy and AWS variables unset); ruff fatal clean; webui test:strict 10,247 passed, 1 skipped / 813 files; build 3,650 modules, entry 318,805 B unstamped against the 318,986 B budget; bundle-first-paint 33 of 33; eslint 0 errors, 0 warnings; design gates pass (218 contrast axes, 365 login accent composites); check:types no drift; docs:check, check_docs (91 pages), knowledge `--check` (1,147 chunks), check_version, release notes `--check` and the CI contract pass. Third commit: the environment administrator, the lookup that fails once, and the three lost-permission cases each failed with the fix reverted (no notice for the environment administrator; the missed-threat notice marked handled after the failed lookup; a missed-threat notice sent to a starter without `cases:read`, without `runbooks:read`, or without `runbooks:manage` and `runbooks:publish` on a never-published runbook) and pass with it. Backend 14,491 passed, 29 skipped, 0 failed; ruff fatal clean; test:strict 10,247 passed, 1 skipped / 813 files; build 3,650 modules, entry 318,805 B; bundle-first-paint 33 of 33; eslint clean; design gates, check:types, docs:check, check_docs (91 pages), knowledge `--check` (1,149 chunks), check_version, release notes `--check` and the CI contract pass. Fourth commit: the custom-role test failed with the check limited to the base role, and the ordinary-publisher test failed with every role but the super admin read as scoped. Backend 14,493 passed, 29 skipped, 0 failed; knowledge `--check` (1,150 chunks) and check_docs (91 pages) pass; no Console code changed, so the Console figures stand.
+- Status: done (four commits on `r17-codex-fixes`, brought into `claude/round17` for PR #155).
+- Next: CI on the new head of PR #155; the maintainer decides on the case-scope review thread and on the merge into `Testing`.
+
+### 2026-12-08 18:40Z, orchestrator, Round 18 start: chat log querying, a visual case Summary, UI/UX and a hunting plan
+- Context: three operator asks and two team requirements. The operator asked that the agent investigate "all logs from this IP" through chat on the main SIEM (mostly Elasticsearch), said the case Summary "still sucks and is just text" and must be fixed soon, and asked for UI/UX improvements to other elements by global best standards. The team asked for threat hunting through chat and for tested, documented hunting use cases.
+- Did: opened branch `claude/round18` from `d1533adc` (Round 17's merge into `Testing`, PR #155). Ran five research agents (chat log querying in code and in the market, hunting, the Summary, a Console UI/UX heuristic sweep) and a critic, whose corrections are binding: chat audit rows never carried the source, the in-memory client hides ip-type errors and CI has no Elasticsearch, and the Demo stored the C2 address as `source.ip`. Wrote the hunting plan and its research (`docs/research/2026-12-round18/hunting/`, commit `797f42fe`). Recorded the build decisions: package LOGQ (16 decisions: the entity filter over every role field typed by `_field_caps`, `investigate_entity`, fixed group fields, `log_fields`, a 7-day default with one widen, a per-question read cap, one audit row per source read, the analyst's event view, a Demo Elasticsearch source, no new CI lane but golden bodies and an operator probe), package SUM (D1 amend the one-home rule, D2 a lazy `/events` read only, D3 drop the inspector's factor disclosure, D4 defer `event_digest`, D5 the Situation band first; the triage `related` read; the critique's five Summary fixes) and package UIX (sweep items 1, 2, 4, 7, 8, 9, 10, 13, 20, 25 and 17). House rules for every package: no em or en dashes, no new dependency, index, table or KV namespace, `decide()`, `engine/risk.py` and `engine/signatures.py` byte-identical.
+- Tests: none yet (research and decisions).
+- Status: in progress.
+- Next: build the three packages in parallel worktrees, each with independent reviewers and a fixer, then merge, run an integration review and the records package.
+
+### 2026-12-08 19:00Z, research sub-agent, chat log querying on Elasticsearch: the code
+- Context: Round 18 ask "the agent queries logs through chat, for example investigate all logs from this IP, mostly Elasticsearch".
+- Did: read-only map of the chat log tools, the registry, taint, fencing, the connector SPI, the Elastic connector, the read-only client, evidence fields, `es_query`, `log_rows`, the Demo sources and planner; ran the seeded Demo and asked 8 investigation questions; probed the real Elastic connector on the in-memory client.
+- Findings: the ip filter was a term on `source.ip` only (1 of 3 events found in the probe); group-by was limited to 7 fields; 9 identity keys only; the fan-out dropped the query (audit `query_text` and `source_id` null); no Open in Logs for IP answers; a 200-row cap; no field capabilities or ES|QL; the Demo mishandled free-typed back references.
+- Recommendation: an entity filter over the ECS role fields with cached `_field_caps` on the read-only key, fixed new group-by fields including `matched_as`, per-source query artifacts and audit rows, an analyst event side sheet, an exact Logs deep link; model event details only after a SPEC decision; stay on Query DSL.
+- Tests: none run (research only).
+- Status: done. Copy: `docs/research/2026-12-round18/research/chatlogs-code.md`.
+- Next: spec and build per its section 4.12.
+
+### 2026-12-08 19:01Z, research sub-agent, chat log querying: market and ES|QL research
+- Context: Round 18 discovery for chat log querying on Elasticsearch (operator ask 2). The package entry gave no time; the header's time is when the report was finished.
+- Did: surveyed Elastic AI Assistant, Attack Discovery, Agent Builder and MCP, Microsoft Security Copilot, Splunk, Google SecOps, CrowdStrike, Cortex XSIAM, Sumo Logic and open source; covered ES|QL 8.19 limits, API, privileges and validation, and mapped the current chat log tools. Recommendation: structured pivot tools first, an optional validated `run_esql` second.
+- Tests: none (research only, repository read only).
+- Status: done. Copy: `docs/research/2026-12-round18/research/chatlogs-market.md`.
+- Next: spec the Phase 1 tools; decide the ES|QL default and the real-cluster test lane.
+
+### 2026-12-08 19:30Z, research sub-agent, visual case Summary
+- Context: the operator says the case Summary "is just text". The task was to audit it live, inventory the data and components, research industry patterns and propose a redesign.
+- Did:
+  - Ran the seeded Demo and screenshotted five case kinds at pane widths of 687, 1096 and 1460px, in light and dark.
+  - Measured the Summary DOM: 126 to 168 words and zero data graphics.
+  - Inventoried the triage, case, events, stages and threat-context fields, and the reusable components.
+  - Researched Sentinel, Defender XDR, XSIAM, Google SecOps, Splunk ES 8, Elastic Attack Discovery, CrowdStrike, Datadog and NN/g.
+  - Proposed a Situation band (confidence gate, risk composition, SLA) plus Attack chain, Activity axis, Scope, Response strip and Related, with a no-backend Phase 1, an existing-read Phase 1b and an additive `event_digest` Phase 2.
+  - Found two defects: `last_seen_millis` is never on the Case, so the span always read "first seen"; and the Summary's Context ignored the related cases that Evidence shows.
+- Tests: none (research only, no code change).
+- Status: done; decisions D1 to D5 open. Copy: `docs/research/2026-12-round18/research/summary.md`.
+- Next: the orchestrator decides D1 to D5, then the spec and build go to Phase 1.
+
+### 2026-12-08 19:45Z, research sub-agent, Console UI/UX heuristic review
+- Context: Round 18 discovery, a Console UI/UX sweep (the case Summary tab and chat log querying excluded).
+- Did: walked the seeded Demo at 1440 and 390px in both themes, ran axe-core on 14 pages per theme and the DOM probes, and wrote a prioritised list of 25 improvements (4 P1, 13 P2, 8 P3). Repository untouched.
+- Tests: axe 0 violations in light and dark; no page overflow at 390px; no console errors.
+- Status: done. Copy: `docs/research/2026-12-round18/research/uiux.md`.
+- Next: build the P1 items as one small package.
+
+### 2026-12-08 20:15Z, research critic, Round 18 research review
+- Context: completeness check of the five Round 18 research reports (chat logs code and market, hunting, Summary, UI/UX).
+- Did: re-checked the key code claims and three external claims. Found: chat audit rows never carry `source_id`; the in-memory client hides ip-type errors and CI has no Elasticsearch; Demo beacons store the C2 address as `source.ip`; the update label is deliberate and super-admin only; rule drafts cannot express most hunts; destination-role findings cannot open an investigation. Listed the cross-report contradictions (filter API, discovery tool, taint relabel) and 11 decisions.
+- Tests: none (read-only review).
+- Status: done. Copy: `docs/research/2026-12-round18/research/critique.md`.
+- Next: the orchestrator decides its section 9; then LOGQ before hunting; the Summary's Phase 1 plus `/events` with an operator screenshot review.
+
+### 2026-12-08 21:05Z, LOGQ part 1 implementer (backend), entity log queries for chat, field capabilities, the raw event route
+- Context: Round 18 package LOGQ part 1 of 2 (chat log querying on Elasticsearch), from the decisions for LOGQ and the research (critique sections 2 to 4, the code report's section 4), in its own worktree from `d1533adc`.
+- Did: added the spec `docs/research/2026-12-round18/chat-log-query/SPEC.md`. Added the pure `backend/app/connectors/entity_fields.py` (entity validation and kind inference, role fields, clauses typed by field capabilities, a Python matcher). `LogFilterQuery.entity_any` is compiled in `_log_filter_clauses` (Elastic, OpenSearch, Wazuh) from `_field_caps` on the read-only client, with a 10-minute cache and a safe fallback. `aggregate()` gains the matched-as split, the new group fields reading "not in this source", and first and last seen. `GET /api/logs` takes `entity`, `entity_kind` and `entity_role`. Chat: `search_logs` and `log_stats` take the entity parameters; new `investigate_entity` and `log_fields` lookups (scope logs, `sources:read`); a 7-day default with one widen to 30 days; `chat_agent.max_log_reads_per_turn` (default 40); per-read timeouts and lower-bound counts; per-source query blocks with `dsl` and `source_id`; table `event_refs`; one `ES_QUERY` audit row per source read with `source_id` and `query_text`; prompt guidance. New router `routes_log_event.py` (`GET /api/logs/event`, a coalesced `logs.event_viewed` audit row, Demo-aware, never sent to a model) and the `LogEventView` model. Webui types and OpenAPI regenerated. `scripts/probe_entity_fields.py`. Chat SPEC A74 and BLOCKS amendment 40. `HANDOFF-part2.md` written. `decide()`, `engine/risk.py` and `engine/signatures.py` untouched; no new dependency, index, table or KV namespace.
+- Tests: targeted backend set of 79 files: 5,166 passed, 3 failed (`test_docs_round13_records.py`, which needs the AGENTS.md and HANDOFF.md router count of 48 and Round 18 as newest; records scope). New tests 45, 4, 22 and 7 pass. Ruff fatal clean. Webui: `check:types` no drift, tsc clean, vitest audit and chat blocks 791 passed in 32 files.
+- Status: done (part 1), commits `23180ed9` to `01c8f6bd`, not pushed.
+- Next: part 2 per `docs/research/2026-12-round18/chat-log-query/HANDOFF-part2.md`: the block validator, the Query DSL view, the View event sheet, the Logs entity filter, the settings field, the Demo Elasticsearch source and planner routing, and docs.
+
+### 2026-12-08 21:20Z, UIX implementer, Round 18 UI/UX fixes from the sweep
+- Context: Round 18 package UIX, sweep items 1, 2, 4, 7, 8, 9, 10, 13, 20, 25, and 17 if cheap, on base `d1533adc`.
+- Did, one focused commit per item:
+  - Item 1: a 3:1 leading rule in `--ring` on the highlighted menu, select and palette row (the `.menu-highlight` class), and bar 7 in `gate-contrast.mjs`.
+  - Item 2: palette page leads (exact, prefix and word-prefix matches, at most five) and a controlled cmdk selection that returns to the first row when the remote hits arrive.
+  - Item 4: Case Manager opens a case on arrival only in the xl split.
+  - Item 10: queue rows read severity, risk, status, then the number, whose prefix gives way below a 26rem queue (`splitCaseNumber`).
+  - Item 7: the Metrics Operational range sits on the LLM spend module.
+  - Item 8: disposition donut colours from the chart ramp (`DISPOSITION_DONUT_TOKEN`), plus a `CATEGORICAL_SETS` CVD group.
+  - Item 9: `TrendArea` gets a Y axis, a series name, linear lines and points up to 14 buckets.
+  - Item 13: the Settings "Detection" section renamed (id kept); console map and knowledge corpus regenerated; 8 docs updated.
+  - Item 20: the sign-in "Use these" label.
+  - Item 25: DataTable leading cells toggle selection, and the Case Manager checkboxes get 26px targets.
+  - Item 17: `PanelLink` (`@/design-system/panel-link`) for the Overview's panel links.
+  - ui-standard.md and design-system.md updated. Record: `docs/research/2026-12-round18/ui-ux/FIXES.md`.
+- Tests: `test:strict` 10,283 passed, 1 skipped / 817 files; tsc clean; lint 0 errors, 0 warnings; `check:types` no drift; gates pass (contrast 222 axes); `build:app` clean; entry 318,867 B (+62 B, inside the 318,986 B budget); bundle-first-paint 33 of 33; `check_docs` 91 pages; knowledge `--check` current (1,151 chunks); backend knowledge and chat contract tests 371 passed.
+- Status: done.
+- Next: review and merge into `claude/round18`. Follow-ups are in FIXES.md under "Seen and left for later".
+
+### 2026-12-08 21:40Z, SUM implementer, visual case Summary
+- Context: Round 18 package SUM (the decisions for SUM, the Summary research and the critique sections 2 and 6). The operator found the case Summary to be just text with half of a wide pane empty. Asked for: a premium visual incident overview, the triage `related` read, the last-seen fix, D3, and UI/UX items 11 and 18.
+- Did:
+  - Triage read: `GET /api/cases/{id}/triage` gains `related` (`routes_triage.py`, case store only, at most 5, tokens `correlated`, `same_entity`, `same_rule`). Types synced and OpenAPI regenerated.
+  - The Summary redrawn (`casedetail/summary/**`): a Situation band (the gate meter against today's policy with the combined result, the risk composition from the recorded factors, SLA clocks with a broken bar), then the AI summary with key findings, the Response phase strip, the Attack chain (compact chips or the full 15-tactic strip; tactic order in `lib/attack-tactics.ts`), Activity on two lanes with their own scales, Scope (a lazy `/events` read only with `sources:read`) and Related cases.
+  - Every graphic is a hand-built image with a hidden list; `summarySpans` packs rows with no hole.
+  - The last-seen fix: `lastSeenAtScoring`, labelled "at scoring".
+  - The inspector Signal factor disclosure removed (D3).
+  - Header item 11: a short visible word on the primary action and one overflow menu below 40rem. Item 18: the owner name gives way whole.
+  - Docs: the ui-standard Summary contract and the amended one-home rule (D1); Help Center pages and the API reference; the knowledge corpus regenerated. The records tests of Rounds 15 to 17 repinned, and `test_round18_case_summary_records.py` is new.
+  - The SPEC and `measure-case-summary.mjs` are under `docs/research/2026-12-round18/case-summary/`.
+- Tests: webui vitest 3,694 passed / 285 files (pages, runbooks, dashboard, lib, design-system); tsc clean, lint clean, `check:types` no drift, gates pass. `build:app` ok, entry 318,852 B (budget 318,986 B), bundle-first-paint 32 passed and 1 skipped. Backend targeted triage and records suites green (144 plus 269); the only failure is the expected newest-round check in `test_docs_round13_records.py`, pending AGENTS and HANDOFF. Ruff fatal clean. Measurement: 40 of 40 layouts pass in the seeded Demo, light and dark, at panes of 687, 1096 and 1460px and a 390px phone. `decide()`, `engine/risk.py` and `engine/signatures.py` untouched.
+- Status: done (5 commits, head `fbec6cdb`).
+- Next: name Round 18 in AGENTS.md and HANDOFF.md; a records package recaptures `case-manager.webp` and its alt texts; decide on the +47 B entry growth from the shared attack-tactics chunk; design critic and reviewer passes.
+
+### 2026-12-08 21:55Z, LOGQ implementer (parts 1 and 2), chat log querying on Elasticsearch
+- Context: Round 18 package LOGQ. "Investigate all logs from <IP>" (and user, host, domain, hash, URL) should answer from Elasticsearch with every event holding the value, its role, what it touched, when, and the exact query per source, with each event one click away. LOGQ decisions 1 to 16; critique sections 2 to 4.
+- Did:
+  - Part 1 (backend, 6 commits from `d1533adc`): the pure `connectors/entity_fields.py` (validation, kind inference, role field lists, one clause per field typed by `_field_caps`: a term on ip and keyword fields, the `.keyword` twin of a text field, CIDR only on ip fields, never a non-IP value on an ip field, absent fields dropped); `LogFilterQuery.entity_any` for Elastic, OpenSearch and Wazuh; `aggregate()` with the matched-as split, the Round 18 group fields and first and last seen; `StructuredQuery.timeout_ms`; KQL values escaped; `GET /api/logs` with the entity; chat `search_logs` and `log_stats` with the entity, new `investigate_entity` and `log_fields`, a 7-day default with one widen to 30 days, `chat_agent.max_log_reads_per_turn` (default 40); one `ES_QUERY` row per source read with `source_id` and `query_text`; query blocks with `dsl` and `source_id`, tables with `event_refs`; the router `routes_log_event.py` (`GET /api/logs/event`, `sources:read`, read-only client, a coalesced `logs.event_viewed` row); webui types, OpenAPI and `scripts/probe_entity_fields.py`; chat SPEC A74 and BLOCKS amendment 40.
+  - Part 2 (commit `ff3038d1`), Demo: `engine/demo_elastic.py`, a Demo "Elasticsearch (ECS logs)" source, the real Elastic connector over the in-memory client, seeded with the storylines in their ECS roles (the C2 address 198.51.100.77 a destination for appsrv02's beacons, a source and client inbound, and related-only in a DNS answer), listed with the Demo sources, read as a pull source and never polled into cases. The Demo planner routes entity requests and back references to `investigate_entity`, and "which hosts did it touch" to `log_stats` with the entity. Five-source Demo tests repinned to six.
+  - Part 2, Console: the block validator keeps `dsl`, `source_id`, `event_refs` and the `logEntity*` opts; the query block switches between KQL and Query DSL; a pinned "View event" opens a lazy `LogEventSheet` (JsonViewer; loading, error, aged out, not found and source unavailable states); the Logs deep link and a removable entity chip; the Message column on two lines with Source at 10rem (UI/UX item 15); Settings, Chat assistant, Log reads.
+  - Part 2, fixes from the live check: an entity answer's Open in Logs opens the counted window (7 or 30 days), not 24 hours; no false "more exist" when the cardinality shows every value is listed.
+  - Part 2, docs: chat.md, logs-search.md, USAGE.md, api.md, the DEPLOY.md `_field_caps` probe, TROUBLESHOOTING D3; knowledge corpus regenerated (1,155 chunks).
+- Tests: backend `test_demo_entity_logs` 13 passed; targeted Demo, chat, log and knowledge suites (111 files) 5,817 passed; the 3 knowledge-retrieval failures they found were fixed and rerun (`test_app_knowledge` 222 passed, golden set 590 passed); entity and log suites 39 and 651 passed; ruff fatal clean. Webui: a broad vitest run (724 files) 9,078 passed and 21 skipped; after the final edits the affected specs 1,245 passed; tsc clean; lint 0 errors, 0 warnings; `check:types` no drift; `build:app` entry 318,858 B (base 318,805 B, budget 318,986 B); bundle-first-paint passed. Docs: `check_docs` 91 pages; knowledge `--check` current. Live seeded Demo: four questions answered, View event and Open in Logs confirmed, audit rows carry `source_id` and `query_text`; screenshots light and dark.
+- Status: done (parts 1 and 2); reviews pending.
+- Next: reviewers check the Demo planner entity routing, the LogEventSheet accessibility and the 53 B entry growth from the router keys. The records package: AGENTS.md and HANDOFF.md (48 routers, Round 18 newest, `demo_elastic`); known limitations (no real Elasticsearch in CI, the newest 200 rows in the table, the 7-day default and widen, the per-question read cap, the process-local field capabilities cache, ring-only matching for push sources and simulators, a static Demo store); a What's new entry with screenshots.
+
+### 2026-12-08 22:20Z, UIX package (implementer and fixer), UI/UX fixes from the sweep, with review fixes
+- Context: Round 18 package UIX, sweep items 1, 2, 4, 7, 8, 9, 10, 13, 17, 20 and 25, then the five findings of the package review, UIX-R1 to UIX-R5.
+- Did: Item 1: menus, selects and the command palette mark the highlighted row with a 2px `--ring` leading rule (`.menu-highlight`), and the contrast gate gained a 3:1 check for that row in both themes. Item 2: in the palette, pages whose name matches or starts with the query lead the list, and the selected row (what Enter opens) is controlled so Enter always opens the first row on screen; review fix: the selection also resets each time the palette opens. Item 4: on phones and below 1280px, Case Manager opens on the queue instead of case 1. Item 10: queue rows put the status before the case number, and below a 26rem queue the number shows only its trailing digits; review fix: only when every loaded number shares the prefix (`sharedCaseNumberPrefix`). Item 7: on Metrics Operational the range picker sits on the LLM spend module, the only figure it changes. Item 8: the disposition donut has six distinct colours; review fix: False positive is `info` as in the Verdict mix donut, and Undetermined is `chart-7`; the colour-vision gate checks the set. Item 9: `TrendArea` draws a Y axis, straight lines with a point per bucket, and a named series ("Spend"). Item 13: the Settings section "Detection" is now "Correlation, risk, auto-close" (id unchanged); review fixes: the title names Correlation and fits the rail, and the Case Manager Review lane and the Effectiveness module build their pointer from the title (`settingsPathText`). Item 20: the sign-in demo button says "Use these". Item 25: selection checkboxes have targets of at least 24px. Item 17: one `PanelLink` style for panel header links. The console map and knowledge corpus were regenerated, and the docs, ui-standard.md and `docs/research/2026-12-round18/ui-ux/FIXES.md` updated. No new dependency, token, index or KV namespace; `decide()`, `engine/risk.py` and `engine/signatures.py` untouched.
+- Tests: `npm run test:strict` 10,287 passed, 1 skipped / 817 files, no stderr; tsc clean; lint 0 errors, 0 warnings; `npm run gates` pass (contrast 222 axes, CVD including the disposition set); `check:types` no drift; `build:app` clean, entry 318,865 B (budget 318,986 B); bundle-first-paint 33 of 33; `check_docs` 91 pages; knowledge corpus current (1,151 chunks); backend knowledge and chat contract tests 371 passed.
+- Status: done (commits `4c8298fb` to `35cd9d89` plus the review fixes `8aec1c9d`), not pushed.
+- Next: merge into `claude/round18` and run the full gates. Follow-ups in FIXES.md "Seen and left for later": forced-colour outlines on menu rows, the palette's stale-hit window, a case Recent row that opens the Cases list, the Analytics router links, and Undetermined beside Needs human in dark.
+
+### 2026-12-08 23:00Z, LOGQ fixer, review fixes (audit, honest counts, the Demo in every role)
+- Context: Round 18 package LOGQ part 3: fix the 13 findings of the independent reviews (LOGQ-SAFE-1 to 5, LOGQ-R2-1 to 8) on top of part 2 (`ff3038d1`).
+- Did, audit (#2): every source a chat log tool sends a read to is one `ES_QUERY` row, answered or not. A read is recorded before it is sent (`logs.source_read` on `ToolCall.sent_reads`), and the Elastic connector notes the query it is about to send (`connectors.base.note_sent_query`), so fan-out timeouts, single-source failures and lookups that run out of time are audited with their source and query. A widened `investigate_entity` writes a row per window; rows carry `read_window`, `read_from` and `read_to`, a "read i of n: source, window (widened): N events" detail and their own outcome. `log_fields` records its `_field_caps` request. The 16-row cut is replaced by 400 rows (the read cap's maximum), then `more_source_ids`.
+- Did, counts: a source that can search no field for the value is `not_searchable` with a reason, never an exact zero, and is not widened (a network on keyword or text address fields, a field type that cannot hold the value, no such field); the probe script prints a network sample. The `search_logs` recount is bounded by the time its lookup has left (`ToolCall.deadline`), so a busy address answers "at least" instead of timing out. First seen is reported only from reads that counted every matching event. Group fields keep the connector's reason ("not available in this source", or "no value in the matching events, although the field exists"). Domains and hashes match with `case_insensitive` on keyword fields. The aggregate's server deadline leaves room for the table search.
+- Did, Demo: the in-depth plan and the hunt search an IP in every role field, and the in-depth plan starts with `investigate_entity`, so "Investigate everything about 198.51.100.77" counts 12 events and names appsrv02. The Demo adapters match an entity over their whole in-memory window (`search_matching`), so their counts stay exact. Golden, planner and entity-chip pins repinned, and the C2 hunt test restored.
+- Did, docs and tests: chat.md, USAGE, TROUBLESHOOTING and the LOGQ SPEC (section 7 and the new 9.2); knowledge corpus regenerated (1,156 chunks); new `backend/tests/test_chat_tools_entity_review.py` (18 tests); commit `17bb4aee`.
+- Tests: backend 172 targeted files green after the repins, apart from the 3 records failures in `test_docs_round13_records.py` (the same on the base commit; records scope); knowledge and Demo source tests 187 passed; ruff fatal clean. Webui: tsc, lint and `check:types` clean; vitest for chat, Logs and Settings 2,275 passed in 138 files; `build:app` clean, entry 318.77 kB; bundle-first-paint 32 passed, 1 skipped. Docs: `check_docs` 91 pages; knowledge `--check` current. The seeded Demo check passed in light and dark.
+- Status: done.
+- Next: the records package updates AGENTS.md and HANDOFF.md (router count, Round 18); the orchestrator runs the full gates after merging.
+
+### 2026-12-08 23:45Z, SUM fixer, design review fixes on the visual case Summary
+- Context: an independent design critic reviewed package SUM at `fbec6cdb` and reported 22 findings (1 blocker, 10 majors, 11 minors). The task was to verify each against the seeded Demo and the code, fix them, measure again and reshoot.
+- Did:
+  - The Attack chain counts techniques, not tactics: each technique is drawn once at its home tactic with "+N tactics", one bracket over the tactics it is also listed under, arrows only between different home tactics, the form picked by technique count, chips over their home tactic in a wide module, and the chain on its own row.
+  - The case clock prints the recorded close time: instant closes get one combined marker; markers sit at their real times and merge ("1-2"); a person's acknowledgement and status moves are markers; SLA due ticks and the overdue hatch are on the clock; a dashed connector runs from the detection window to the opening ("16m to detect").
+  - Single-event cases show one point with words; the span is a bracket; the trigger says "source severity".
+  - The verdict cell is one caption line plus one decision row; the gate fill is solid with only the remainder hatched; the band is three up from 48rem; the SLA target is named in the row.
+  - Scope shows a who-to-what flow, the recorded reputation meter, counts said once when uniform, bars only when counts differ; a short Scope pairs with Related cases, and a tall one takes the row at two columns.
+  - Related cases show a named campaign chip and one dot per case up to three.
+  - The recommended action wraps; findings use a verdict-aware mark and a single finding sits inline.
+  - Response steps are equal width with fitted 12px phase labels.
+  - Tracks and to-do steps have 3:1 outlines, now in the contrast gate (226 axes).
+  - On phones the case title wraps and the outcome shows a short word.
+  - The measurement script counts only marked graphics, runs A3 at 1100 and 1460px and in the fallback, and checks internal gaps.
+  - Vite's `server.fs.allow` covers a worktree's linked `node_modules`, so screenshots use the real fonts.
+  - Updated ui-standard.md, first-case.md, quickstart.md and the SPEC section 11; regenerated the knowledge corpus.
+- Tests: targeted vitest sets all pass (1,643, 1,997 with 1 skipped, 2,384 and 771 specs); tsc clean; lint 0 errors, 0 warnings; gates pass; `check:types` no drift; `build:app` clean (entry 318.77 kB); bundle-first-paint 32 passed; backend docs and records tests 362 passed, plus the 1 known HANDOFF failure; measurement 40 of 40 layouts, plus 40 of 40 with the fallback, plus 6 of 6 after the last change.
+- Status: done (commit `dd4231f9`); the Demo stopped.
+- Next: the reviewer checks the screenshots. The records package retakes `case-manager.webp` and the What's new figures with real fonts and moves HANDOFF to Round 18.
+
+### 2026-12-09 05:30Z, SUM package (implementer, design critic, reviewers, fixer), a visual case Summary
+- Context: Round 18 package SUM. The operator found the text Summary "super bad and just text". The goal was a premium visual incident overview (Sentinel and XSIAM class) per the Summary research sections 5 to 7, the critique section 6 and decisions D1 to D5.
+- Did: built the Summary as modules on Panels, each with a hand-built data graphic, adding no dependency and keeping the entry chunk inside its budget: the Situation band (the gate meter against today's auto-close bar with one combined sentence, the stacked risk composition with its ceiling tick, the SLA clocks); the AI summary with Key findings; Response as a runbook phase strip; the Attack chain counting techniques, never tactics; Activity as two lanes with their own scales (the detection window and the case clock); Scope as a who-to-what flow from the lazy events read under `sources:read`; Related cases from the triage read's new `related` (case store only, at most 5); the case header owner and phone fixes. The design review (1 blocker, 10 majors) was fixed in `dd4231f9`. A code review and an accessibility review reported 11 findings (4 majors, 7 minors), all confirmed and fixed in `96fc9015`:
+  - SUM-R1: the risk fill is laid out by offsets, so it ends exactly at the score.
+  - SUM-R2: a sampled events read says "first 50 shown", the window runs to the last event at scoring, and the histogram starts past 40.
+  - SUM-R3: the events read is held with its case id, so no stale rows show after a case switch.
+  - SUM-R4: unresolved links are "not read", never "not assessed"; at most 5 rows plus "+N more".
+  - SUM-R5: a case without recorded weights lists its stored factor values.
+  - A11Y-1: the Scope flow is a group and only its connector is the image.
+  - A11Y-2: forced-colours markers and a theme block for them.
+  - A11Y-3: full-ink ticks and panel text steps; the contrast gate measures every Summary fill (246 axes).
+  - A11Y-4: no one-letter phase labels; rows on a phone; a state key; a 3:1 hatch.
+  - A11Y-5: the band has a hidden h3 and h4 instruments.
+  - A11Y-6: Copy buttons name the value.
+  - Docs: ui-standard.md, analyst/case-manager.md with the regenerated knowledge corpus, and the SPEC section 12. The measurement script gains A6 (the risk fill ends at the score) and A7 (`--forced-colors`).
+- Tests: Summary specs 124 passed; casedetail and CaseDetail specs 918 passed (88 files); theme.css specs 420 passed; tsc clean; eslint 0 errors, 0 warnings; `npm run gates` passed (246 contrast axes); `check:types` no drift; `build:app` clean with the entry chunk at 318,858 B (budget 318,986 B); bundle-first-paint 32 passed, 1 skipped; `build_app_knowledge --check` current (1,154 chunks); `check_docs` 91 pages; targeted backend pytest 282 passed; ruff fatal clean. Demo measurement 144 of 144 layouts pass (6 cases, light and dark, events, fallback and forced colours); axe clean on 4 Demo cases.
+- Status: done (head `96fc9015`).
+- Next: the orchestrator merges into `claude/round18` and runs the full suites; the records package carries the Summary into the CHANGELOG, the release notes and the What's new entry. The Phase 2 `event_digest` stays deferred (D4).
+
+### 2026-12-09 06:45Z, integration fixer, Round 18 seam, security, docs and live fixes
+- Context: the integration review of `claude/round18` (LOGQ, SUM and UIX merged) confirmed 24 of 25 candidate findings (SEAM-1 to 7, SEC-1 and 2, DOCS-1 to 9, LIVE-1 to 6; SEC-3, the related lists under row-level scope, was rejected as not a defect and recorded as a known limitation); fix them.
+- Did: the entry chunk back inside the first-paint budget (stamped entry 318,686 B, 300 B spare; it was 319,016 B, 30 B over, once the three packages met) by carrying the dropdown rows' shared classes once (`18140b39`); KQL id renderings escaped in `fetch_by_ids` and `fetch_by_keys` (`76c03c22`); `explain_decision`'s forwarding re-read counted against `max_log_reads_per_turn` (`ce77567a`); `investigate_entity` rows from browse-read sources carry their source and event refs, entity answers show query blocks only for sources whose native clause searched the value, and counterparts leave out the entity itself (`86bd9837`); seeded Demo findings cite their first member events (`4e1eb50d`); Evidence's Related cases lists the triage read's related cases, "All related" shows only when there are some, and section links fall back to the tab panel for focus (`515b11db`); the Summary's title-row links use `PanelLink` (`594c6b64`); a Help Center troubleshooting entry for entity searches, and the API reference, chat SPEC A74, the configuration reference, the Settings page, USAGE, case-manager, investigation, demo and ui-standard records corrected, with the knowledge corpus regenerated (1,166 chunks) and the new `test_round18_integration_records.py` (`209804dd`). SEAM-2 (two arbitrary radii) was already fixed at `b7007f4f`.
+- Tests: targeted backend suites 2,552, 1,559, 1,149 and 1,456 passed; the docs-reading suites 2,109 passed and 3 failed (SEAM-3, left to the records package); ruff fatal clean; `check_docs` 91 pages; knowledge corpus current; webui tsc, lint, `check:types` and gates pass; vitest over pages, ui, design-system and the soc tests 4,334 passed and 21 skipped; bundle-first-paint 33 of 33 on the stamped build.
+- Status: done except the items left to the records package.
+- Next: the records package updates AGENTS.md section 4 (48 routers, `routes_log_event`) and HANDOFF (48 in total, the list, Round 18 newest) to clear SEAM-3, recaptures `case-manager.webp` and `sources.webp` and rewrites their alt text and captions. Follow-up: the wrapped breadcrumbs from before this round and a warning for unmatched breadcrumbs in `build_app_knowledge.py`. Then the full gates.
+
+### 2026-12-09 08:50Z, orchestrator (records writer), Round 18 records and closing gates
+- Context: the Round 18 records package and the full gates on the final tree of `claude/round18`. Round 18 folds into the untagged 0.2.1 Testing candidate: `VERSION` stays 0.2.1, with no state schema, updater protocol or signed-plan change and no new KV namespace, index or table.
+- Did: What's new (`c7384f2f`): the update `0.2.1.2026-12-r18`, newest and undated, with investigating an IP, user, host, domain, hash or URL from chat (featured, chat, `sources:read`), the visual case Summary (featured, cases, `cases:read`) and the interface fixes (improved), each featured highlight with light and dark WebP captures from the seeded Demo; the first update's case-summary highlight described the retired Round 17 layout, so it and its two images are gone and that update is retitled "Runbook trials and the sign-in code step"; the Console notes, the backend's newest update id and the Help Center page regenerated. Docs screenshots (`a70ccebd`): `case-manager.webp` on the visual Summary and `sources.webp` with the six Demo sources, with their alt text and captions in README.md and the quickstart. Records (`7508c336`): the Round 18 entries in CHANGELOG `[Unreleased]` (the Summary replaces the Round 17 layout), the 0.2.1 page (what is new, and what changes for scripts and operators: `investigate_entity`, `log_fields`, the entity fields on `search_logs` and `log_stats`, `GET /api/logs/event`, one `ES_QUERY` row per source read, `chat_agent.max_log_reads_per_turn`, `_field_caps` on the read-only key, the triage `related` field, the Settings section "Correlation, risk, auto-close") and known limitations (no real Elasticsearch in CI with the probe script, the newest 200 rows beside exact counts, other sources matching in their newest events, the ten-minute field capabilities cache, the read limit, the static Demo Elasticsearch source, the Summary's first 50 events, related lists outside row-level scope, Demo cases investigated live citing no events, the palette's stale hits and Recent row, forced-colours outlines, the two warm yellows in dark). Research copies (`19f65a11`): the five pre-build reports, each marked as research with the specs and as-built notes authoritative. AGENTS.md, HANDOFF and ROADMAP (`ee20e98d`): 48 feature routers with `routes_log_event`, the new modules, Round 18 as the newest work, backlog L (the hunting December MVP HUNT-01 to HUNT-09, its January backlog and the round's follow-ups). The Journal entries above (`54d9e30f`). The full backend run then failed 3 cases of `test_a_release_ref_refuses_the_testing_skeleton`, which expected one undated update while the unpublished 0.2.1 notes now hold two; the test now expects one line per undated update, newest first, and `check_version.py` is unchanged (`ef624ae7`). The closing figures went into AGENTS.md sections 7, 8 and 10, HANDOFF and the testing page (`e9883591`).
+- Tests: backend full suite with the proxy and AWS variables unset: first run 14,628 passed, 3 failed (the guard above), 29 skipped; after the fix 14,631 passed, 29 skipped, 0 failed (14,660 collected). Ruff fatal set clean. webui `npm run test:strict`: 10,340 passed, 21 skipped / 822 files, zero stderr and no captured console output (the 21 skipped are the first-paint cases that need a built `dist/`, as in CI's test lane). eslint 0 errors, 0 warnings. `npm run gates`: 37 tokens, contrast on 250 axes in both themes, no new arbitrary text sizes or raw hex, chart ramps colour-vision separable, 365 login accent composites. `check:types`: no drift. Full `npm run build` (Help Center and app): 3,662 modules, no warnings; entry chunk 318,690 B built stamped as CI builds it (318,644 B unstamped), 296 B inside the 318,986 B budget and under the 400,000 B ceiling; bundle-first-paint with `REQUIRE_DIST_BUILD=1` 33 of 33. `docs:check`, `check_docs` (91 pages), `build_app_knowledge --check` (1,185 chunks; two partial breadcrumb warnings for the Chat assistant section's Log reads group, like four earlier group breadcrumbs), `check_version` (also as `Testing`), `check_ci_contract` (3 workflows, 3 shipping Dockerfiles) and `build_release_notes --check` (3 releases, newest update `0.2.1.2026-12-r18`) pass. The build output was removed afterwards.
+- Status: done (records committed on `claude/round18`, not pushed).
+- Next: the orchestrator opens the pull request from `claude/round18` into `Testing` and watches CI, the first real check of the stamped entry chunk's 296 B margin; the 0.2.1 frozen release preparation dates both 0.2.1 updates, the notes and the CHANGELOG heading; ROADMAP section L carries the hunting MVP and the round's follow-ups.
+
+### 2026-12-09 09:10Z, records fixer, Round 18 records review findings
+- Context: a review of the Round 18 records reported four findings (R18-REC-1 to 4); verify each and fix the real ones.
+- Did: R18-REC-1 fixed: the CHANGELOG no longer says the Demo Elasticsearch source is listed first ("six sources, among them"), matching the Demo page and the Sources screenshot, where it sorts last by Last event. R18-REC-2 fixed: the interface-polish highlight of the 0.2.1 notes now says the Cost spend chart has a point on each day when it charts 14 days or fewer (points stop past 14 buckets, and ranges up to 48 hours chart by hour); the Console notes, the What's new page and the knowledge corpus were regenerated, and the newest update id is unchanged. R18-REC-3 fixed: the critique copy notes that `summary.md` was written out later and sits beside it, and the critique and `summary.md` copies both say their `summary-work/` evidence folder was a scratch folder that was not kept. R18-REC-4 checked: the market research entry's 19:01Z is the time its report was finished, not an invented time; its Context line now says so, and no other entry changed.
+- Tests: `build_release_notes --check` current (newest update `0.2.1.2026-12-r18`); knowledge corpus current (1,185 chunks); `check_version` and `check_docs` (91 pages) pass; targeted backend suites for the knowledge corpus, release notes and version guards pass; webui `npm run test:strict` 10,340 passed, 21 skipped / 822 files, zero stderr; full docs+app build clean (3,662 modules, entry chunk 318,644 B unstamped), `docs:check` passes, bundle-first-paint 33 of 33 with `REQUIRE_DIST_BUILD=1`. The recorded figures in AGENTS.md, HANDOFF.md and the testing guide still hold; no backend code changed, so the full backend suite was not rerun.
+- Status: done (committed on `claude/round18`, not pushed).
+- Next: the orchestrator opens the pull request from `claude/round18` into `Testing`.
+
+### 2026-12-09 10:30Z, orchestrator, Round 18 pull request and its CI fixes
+- Context: open the pull request from `claude/round18` into `Testing` (#157) once the three packages, the integration fixes and the records passed the full gates, and drive it to green.
+- Did: opened #157 on `20938e43` with the template's sections, the Demo captures, the known limitations and the ROADMAP section L follow-ups. The automated code review found one real defect: the case Summary hid the Scope module when the events named only a source address and a destination, because every value went into the who-to-what flow and left no rows; the module now shows with rows or a flow, with a regression test that fails without the fix (`02f1577d`). CI then failed one backend test from Round 17, `test_a_close_the_trial_would_not_make_gets_a_blind_review_request`: the live case's id is random and the random auto-close review sample picks a case by a hash of its id, so about one run in twenty the sample had queued the case before the trial asked, and the trial correctly asked for nothing more (its requests are counted apart from the random sample). Forcing the sample to pick the case reproduced CI's failure. The test now pins the sample's choice as the Round 15 review tests do, and a new test covers the other branch: the sample already picked the case, the trial requests no second review and the one entry stays a random pick (`46dd81ec`). The Copilot reviewer did not review (its requester's quota).
+- Tests: CI on `46dd81ec` green, 22 checks passed and the two Stable documentation jobs skipped as on every Testing ref, the `CI passed` aggregate included; Vitest 10,341 passed, 21 skipped / 822 files; the backend suite gained one test. Locally the Summary specs 126 passed, the three runbook trial suites 128 passed, and the two blind review tests 15 runs of 15.
+- Status: done; #157 is green and mergeable, waiting on the maintainer.
+- Next: merge #157 into `Testing` on the maintainer's word; then the 0.2.1 frozen release preparation (date both 0.2.1 updates, the notes and the CHANGELOG heading), promotion to `main` and the `v0.2.1` tag, each on the maintainer's word; the hunting MVP (ROADMAP section L).
+
+### 2026-12-12 09:00Z, orchestrator, Round 19 start
+- Context: Round 18 merged into `Testing` as `b35d7587` (PR #157). The operator asked for Round 19: a visible way to start a runbook trial (there was no button where they looked) and a way to move a Published runbook back to trial; detailed effectiveness telemetry for runbook trials; a much more detailed Sources experience with a Test connection that checks everything and shows exactly what the suite sees, with options; continued interface, theming and consistency work; an excellent events experience, because event logs (not only forwarded alerts) are about to flow in; and research on letting the investigator browse a source's logs and on a scheduled daily review of raw events (sampling, random review, threat hunting).
+- Did: branch `claude/round19` from `b35d7587`. Answered the two trial questions from the code: Start trial shows only in the runbook editor, on an operator runbook's draft or in-review version, for a publisher, and never in Demo Mode (the Demo library is read-only), on a built-in, a Published or a Retired version; a Published version cannot return to trial because a trial compares a candidate with what runs today, and a Published version is what runs today. Started the discovery and research workflow (trials, sources, events, research, interface sweep, then a completeness critic).
+- Tests: none yet (discovery).
+- Status: in progress.
+- Next: decisions and specs from the discovery reports, then the build packages in separate worktrees, each independently reviewed, an integration review, the records and a pull request into `Testing`.
+
+### 2026-12-13 02:40Z, orchestrator, Round 19 decisions, UI foundations and specifications
+- Context: turn the discovery reports into decisions, build the shared UI foundations first, and write one specification per build package so the Wave 1 packages (runbook trials, sources, events explorer, events routing, interface sweep) build in parallel from the same base.
+- Did: decisions D1 to D27 from the completeness critic, then D28 to D46 resolving the specifications' open questions (among them: Move back to trial copies the published text to a new version in review and trial; feeds that declare no role keep the Round 10 routing, so an undeclared alert feed works as before; sources bind each key to its own address; OpenSearch and Wazuh get an honest "not Elasticsearch" test result; one severity grammar for rows). UIF built in its own worktree, reviewed twice (design and accessibility, correctness) and fixed (19 findings, all fixed): `@/lib/time` with the viewer's zone always printed, the Appearance group (table density, time zone), TimeRangePicker v2 with calendar and custom ranges, sheet kinds (inspector and task), Badge size sm, a neutral disabled primary button, a solid BarList fill, one KPI numeral rung per strip, CaseStatus, DemoNotice, and the console grammar guard extended with a per-package ratchet. Then `SeverityWord` for rows. Six specifications written, critiqued independently and revised (TRIAL 30 findings, SRC 39, EVT 30, EVR 41, UIX 35, the hunting plan 43), committed with their critiques under `docs/research/2026-12-round19/`.
+- Tests: UIF on its branch: Vitest 10,506 passed in the full run before its last two fixes, then the touched suites green; tsc clean; eslint 0 errors, 0 warnings; `npm run gates` pass; `check:types` no drift; the stamped entry chunk 318,103 B (318,986 B budget, 883 B margin); bundle-first-paint 33 of 33; `check_docs` 91 pages; knowledge corpus 1,186 chunks; 249 targeted backend tests. `SeverityWord`: 11 tests, the console grammar guard 30 tests.
+- Status: in progress; `claude/round19` at `c7088cbd` pushed; the Wave 1 builds started in two parallel lanes.
+- Next: each Wave 1 package builds part 1 and part 2 from its specification, gets two independent reviews and a fix pass; then the integration merge in the order EVR, SRC, EVT, TRIAL, UIX, an integration review, the full gates, the records and a pull request into `Testing`.
+
+### 2026-12-13 03:40Z, SRC part 1 implementer (backend), sources and Test connection
+- Context: Round 19 package SRC, part 1 of 2 (sources SPEC section 4, the 7.1 tests, the probe script, fixtures and the backend side of D40), on `r19/src` from `c7088cbd`.
+- Did: one connection resolver (`es/source_connection.py`) that sends a key only to the address it was saved for and never falls back to the shared client (S2, S3, S16, S17, S20, S21); the first-page poll failure fix and `last_poll_window_truncated` (S1); read-only client methods on `_ro` and a richer fake; the stepped test (`engine/source_test.py`, `models_sources.py`: C1 to C18 and C21 to C23 in five groups, the classifier, stop rules, deadlines, the run registry); receiver checks R1 to R6 and the parse preview, with the syslog listener kept bound (S14); the D9 key check at save with an atomic save (`secrets`, `expected_updated_at`, `409 source_changed`) and a six-hour posture refresher; the KV namespace `source_tests`; audit rows `source.tested`, `source.key_refused`, `source.key_checked`; routers `routes_source_test` and `routes_source_insights`; health findings, redacted errors (S18) and volume; `scripts/probe_source_test.py`; fixtures and the part 2 hand-off.
+- Tests: 906 and 1,898 passed in two targeted batches; ruff fatal clean; `check:types` no drift; `decide()`, `risk.py` and `signatures.py` byte-identical.
+- Status: done (part 1).
+- Next: part 2 builds the Console; INT adds the Demo date fields (D34) and the audit catalog comment.
+
+### 2026-12-13 03:45Z, EVT part 1 implementer (backend), the Logs explorer backend
+- Context: Round 19 package EVT, part 1 of 2 (events SPEC section 10 part 1), on `r19/evt` from `c7088cbd`.
+- Did: the HUNT-04 filter grammar (`connectors/filter_grammar.py`, pure, with the golden value-to-text table `webui/src/lib/query-text.contract.json`); the explorer engine (`engine/log_explore.py`: targets, merged paging with a signed cursor, compact rows, the histogram, field statistics, catalog, values, context); seven routes in `api/routes_logs_explore.py` (`sources:read`) with supersede per viewer, route and lane and bounds of 12 calls per viewer and 32 per process; the coalesced `logs.searched` audit row and the audit target type `logs`; `role` and `feed_id` on log rows; the Demo events corpus (`engine/demo_event_logs.py`, 5,059 documents over 14 days at the tests' fixed start time, five storylines, 42 detections in `logs-demo-ecs-alerts-*` with the Round 18 ids unchanged, two feeds, `@timestamp` as a date, `log_date_fields`); `scripts/probe_log_explore.py`; samples and the hand-off.
+- Tests: 2,449 passed across the EVT files, the re-pinned files, every importer and the Demo suites; ruff fatal clean; `check:types` no drift; a 200-row Demo first page measured 95,512 B.
+- Status: done (part 1).
+- Next: part 2 builds the Console, the Help Center page and the measurement.
+
+### 2026-12-13 03:58Z, EVR part 1 implementer (backend), events routing, Event activity, events share
+- Context: Round 19 package EVR, part 1 of 2 (events-routing SPEC sections 4.1 to 4.15, the volume test, section 6), on `r19/evr` from `c7088cbd`.
+- Did: signal routing for feeds declared as Events (`engine/events_routing.py`, six signals), with undeclared feeds on the Round 10 gate (D41) and `RawEvent.role_declared`; the events share (`budget.events_share`, 0.6) with `routing.events_share_reached` once per UTC day and `routing.forwarded` before a run; bounded case members (`engine/case_members.py`, newest 1,000, `member_count`, the attach buffer) and the Case fields `origin_role`, `member_count`, `member_event_millis`, `member_floor_millis`, `routing`; Event activity left out of SLA, aging, attention, lifecycle and outcomes; the nine-gate forwarding explainer; the two-pass drain; `GET /api/cases` `activity`, `compact` and the `member_count` sort pushed down to the stores; noise counters with the role split, routing counters and `clear_source`, and the "Records ingested" label; the router `routes_event_activity` (`GET /api/events-routing`, the suppression draft and the allowlist action, audit first); the Demo builder and `DemoRoutingContext`; `docs/automation/index.md`.
+- Tests: 8,254 passed, 17 skipped and 1 failed (import purity, then fixed) over 199 affected files; the Demo files 1,401 and 2,811 passed; ruff fatal clean; `check:types` no drift; `decide()`, `risk.py` and `signatures.py` byte-identical.
+- Status: done (part 1); the seeded Demo had no Event activity until EVT's corpus merged.
+- Next: part 2 builds the Console; INT pins the Demo Event activity and the `member_count` mapping.
+
+### 2026-12-13 04:00Z, TRIAL part 1 implementer (backend), Move back to trial, telemetry, Performance
+- Context: Round 19 package TRIAL, part 1 of 2 (runbook-trials SPEC section 10 part 1, decisions D28 to D31), on `r19/trial` from `c7088cbd`.
+- Did: `same_as_live` on Start trial and a return eligibility; Move back to trial (`POST /api/runbooks/{id}/return-to-trial`: the live text copied to the next version in review and trial, D28; the library written first, then the trial, with an audited revert) and four audit actions; runs on the old version not offered the identical copy (D30); blinding and cost withholding, with the Round 17 `per_rule` and `incumbents` rows counting only cases that can be shown (D31); new record fields, the live arm's calls and tokens from a ledger join by surface, roles and time window (D29); records filters with a keyset cursor; `GET .../trial/telemetry`; preview estimates; `GET /api/runbook-trials` with a one-time backfill; `GET /api/runbooks/{id}/performance` (`engine/runbook_performance.py`); Demo trial data with two display-only runbooks; types and samples.
+- Tests: 534, 914 and 200 passed in three targeted batches; ruff fatal clean; `check:types` no drift.
+- Status: done (part 1).
+- Next: part 2 builds the Console views and the docs.
+
+### 2026-12-13 05:10Z, TRIAL part 2 implementer (Console and docs), trial control, telemetry views, Trials panel, Performance
+- Context: Round 19 package TRIAL, part 2 of 2, on part 1's backend.
+- Did: the trial control always present with its reason (`trialAffordance`), the Trial a change chooser, the Move back to trial dialog, History and governance strip lines; a Trial view in six sections with a progress card, Outcomes, Breakdowns (with a Hidden column), Over time, Sample and spend and Cases with filters, a CSV and the side-by-side case inspector, every figure with an Explain; the library's Trials panel, row menu and Completed and Median columns; the Performance view; the Agent effectiveness link row; the Settings Trials group regrouped; `docs/intelligence/runbooks.md`.
+- Tests: strict Vitest 139 files, 1,792 passed, no stderr; tsc, lint, gates and `check:types` clean; stamped entry 318,110 B (7 B of TRIAL's 40 B); bundle-first-paint 33 of 33; axe 0 on every trial surface in both themes outside an open Radix menu.
+- Status: done.
+- Next: two reviews and a fix round.
+
+### 2026-12-13 05:40Z, UIX part 1 implementer, backend and the P0 sweep
+- Context: Round 19 package UIX, part 1 of 2 (ui SPEC section 10: the backend and P0 items a to g), on `r19/uix` from `c7088cbd`.
+- Did: `GET /api/nav/counts` (`routes_nav.py`, `proposals:read`, never audited), Knowledge case labels on `GET /api/rag/documents`, sentence-case persona labels, `modified_builtin_roles` on `GET /api/roles`, the Demo Inbox seed; `measure-smoothness.mjs` and its before run; solid accent bars and an enter-only route transition; a neutral release chip with the source notice and "Updates unavailable" in a lazy release popover, the Approvals rail count; Cases and Standup on `CaseStatus` and `SeverityWord` with stable loading; Audit and Entity investigation on the shared range picker, Audit's time zone and inspector; 24px rule links on Auto-tuning.
+- Tests: backend 392 passed on the touched files; Vitest 508 passed and 1 skipped on the touched files; tsc, eslint, `check:types` and gates clean; stamped entry 314,907 B; bundle-first-paint 33 of 33; axe 0 on every page in both themes.
+- Status: done (part 1).
+- Next: part 2 takes P1 items h to n.
+
+### 2026-12-13 05:55Z, SRC part 2 implementer (Console and docs), Sources page, Test panel, Add a source flow
+- Context: Round 19 package SRC, part 2 of 2 (sources SPEC section 5, the 7.2 tests, docs and the smoothness measurement), on part 1's backend.
+- Did: the Sources list rewritten (status words with reasons, Last test, a 24-hour sparkline, events and cases opened in 24 hours, key banners, "Role not declared", phone rows); a lazy source page with seven tabs; the Test panel (groups under one `run_id`, evidence, fixes, Options, Copy report, a sample viewer); the stepped Add a source flow with the feed role as a required choice (D40); the wizard embeds it; `SourceEditor` retired and `ConnectorPicker` rewritten; the six sources Help Center pages, first-run and quickstart steps and troubleshooting entries; `measure-sources.mjs` and `MEASURE.md`.
+- Tests: strict Vitest 121 files, 1,314 passed, no stderr; tsc, eslint, gates and `check:types` clean; stamped entry 318,139 B (36 B of SRC's 100 B); bundle-first-paint 33 of 33; axe 0 live in both themes at 1440 and 390; route ready from What's new to Sources 209 to 253 ms against 200 (the shell's route swap).
+- Status: done.
+- Next: two reviews and a fix round; INT points the source page at EVT's event sheet.
+
+### 2026-12-13 06:10Z, EVT part 2 implementer (Console and docs), the Logs explorer on one event table and sheet
+- Context: Round 19 package EVT, part 2 of 2, on part 1's backend.
+- Did: `lib/types-logs.ts`, `lib/api-logs.ts` and `lib/query-text.ts` (held to the golden table); `EventTable` (column registry, day rows, row keys, windowed above 400 rows), `EventSheet` (Table and JSON, Surrounding events, Previous and Next) and `LogLevelBadge`; `UnifiedLogsSheet` deleted; source Browse, case Evidence and chat on the one table and sheet; the `LogsExplorer` (query bar, autocomplete, source strip with Queries sent, status with Explain, Load more to 2,000, URL state with legacy rewrites, volume chart with splits and zoom, field sidebar, entity band, Live, keys, phone list); the router's `navTime` widened; `docs/analyst/logs-search.md`; `measure-explorer.mjs`.
+- Tests: tsc, eslint, gates and `check:types` clean; stamped entry 318,088 B; bundle-first-paint 33 of 33; targeted Vitest batches all passed; axe 0 on every touched surface; 14 of 15 budgets passed (the 2,000-row scroll frame p95 open).
+- Status: done.
+- Next: two reviews and a fix round; INT re-measures on a quiet machine.
+
+### 2026-12-13 06:40Z, TRIAL fixer, review findings on trials and runbook telemetry
+- Context: two reviews of TRIAL reported 20 findings (R1 to R6, X1 to X14).
+- Did: 17 fixed in one commit: operator days print as the calendar dates they name in any zone (`formatCalendarDay`, pinned by a Los Angeles test), focus returns to the chooser, the governance strip names the newest withdrawal, the Overview uses the funnel's terms and Cases became Recorded cases, Over time gains whole-number ticks and its zone (`day_zone`), the distributions name what they leave out, true empty states, Limits uses the Settings names, the Trials panel caption and `returned_from_version`, one money format and "Differed". R5 (5 ended trials kept at the worst case; no `tool_input` on the outer failure row) and R6 (the contract pins file) went to INT, which accepted them.
+- Tests: backend 226 and 222 passed; Vitest 36 files, 695 passed, no stderr; tsc, lint, gates, `check:types`, `check_docs` and the knowledge check pass; stamped entry 318,110 B.
+- Status: done.
+- Next: INT merges TRIAL after EVT.
+
+### 2026-12-13 07:30Z, UIX part 2 implementer, the P1 sweep
+- Context: Round 19 package UIX, part 2 of 2 (P1 items h to n), on `r19/uix`.
+- Did: Team activity on the shared picker with whole days and a 92-day bound; `DelayedLoadingState`, no page-wide loading ring on Overview and Metrics, the Overview phone strip; Knowledge labels, Memory, Models and Auto-tuning filter bars; What's new, Inbox and Approvals Group selects, Roles "By default" descriptions with Modified badges; rule sheet calendar and custom ranges; dates through `@/lib/time`; the guard ratchet down to four entries with new copy-spelling and relative-time guards; three Help Center pages; the bell loading its times lazily to keep `@/lib/time` off the entry chunk.
+- Tests: tsc, lint, gates, `check:types` and ruff fatal clean; stamped entry 315,439 B; bundle-first-paint 33 of 33; targeted Vitest all passing; axe 0 on 23 pages in both themes except an open Radix Select.
+- Status: done.
+- Next: two reviews and a fix round; INT fixes the shared select.
+
+### 2026-12-13 07:40Z, EVR part 2 implementer (Console and docs), Event activity Console, events share, Event routing
+- Context: Round 19 package EVR, part 2 of 2 (SPEC 5.1 to 5.7 and the Event activity tools), on part 1's backend.
+- Did: the helpers (`lib/case-members.ts`, `lib/api-events-routing.ts`, `lib/events-share.ts`, `lib/explain/events.ts`); the Event activity scope in Case Manager with a live count, intro, footer, Most events sort and bulk Reinvestigate up to 25; the waiting words and Why is this waiting?; the lazy Suppress similar, allowlist and asset criticality tools; Settings → Advanced → Event routing; the Budget card's events share; "Records ingested" labels, the noise flow's Event activity lane and the Metrics Event routing panel; Help Center pages; `measure-phone-fit.mjs`.
+- Tests: tsc, lint, gates and `check:types` clean; stamped entry 318,140 B (37 B of EVR's 40 B); bundle-first-paint 33 of 33; Vitest batches all passed; phone fit passes at four widths in both themes; axe 0 on every touched page.
+- Status: done; the Demo screenshots are simulated until EVT's corpus merges.
+- Next: two reviews and a fix round.
+
+### 2026-12-13 08:05Z, EVT fixer, review fixes for the Logs explorer
+- Context: two reviews of EVT reported 31 findings (EVT-RC-01 to 13, EVT-R1 to R18).
+- Did: all fixed, none rejected, in three commits: a linear-time Python pattern match in `filter_grammar` (the blocker: a crafted query could stall the backend), per-page lanes with a retry on a `409` the page did not cause, surrounding events opened in place, levels on the source's scale on case rows and `/api/logs/event`, a turned-off source searchable when named with `@source`, first-visit layout and slimmer rows, Search in Logs on a case entity, Live pausing on a focused row with a waiting count, a roving tab stop with Skip to the results and `g`, `rule_kind` so Logs rows mark a module instead of drawing it as a rule (case event rows still lack it), and copy fixes.
+- Tests: backend 498 and 389 passed; Vitest 94 files, 1,071 passed; tsc, lint, gates and `check:types` clean; stamped entry 318,088 B; every measurement budget passed in one run (indicative on a shared machine); axe 0 in both themes.
+- Status: done.
+- Next: INT checks the out-of-list edits and re-measures.
+
+### 2026-12-13 10:10Z, UIX package (build, two reviews, fix round), standardisation sweep and measured smoothness
+- Context: Round 19 package UIX fix round (21 findings), resumed after a container restart interrupted the fixer.
+- Did: 17 fixed: the bell's lazy time chunk with a fallback, a bounded release popover, no layout shift on Agent effectiveness and Roles, a 500-row Audit page added in steps, Standup chevrons, the Investigate message per type, the rule sheet's calendar ranges in the viewer's zone, no count after a failed Cases load, Inbox and Audit focus, Team's two-column range menu, reduced motion still from the first frame, the Demo inbox enable time. R6 was not reproduced; R7, R8 and R-11 went to INT (the shared select and the DataTable label).
+- Tests: backend 24 files, 1,068 passed; Vitest 225 files, 2,596 passed; with the source fixes reverted, 21 Vitest tests in 15 files and 7 backend tests fail (the two tests-only files still pass); tsc, lint, gates and `check:types` clean; stamped entry 315,582 B; bundle-first-paint 33 of 33; some smoothness budgets still over under shared load.
+- Status: done.
+- Next: INT fixes the select, makes the range codes opt-in and re-measures.
+
+### 2026-12-13 10:20Z, EVR fixer, the two reviews' findings
+- Context: two reviews of EVR reported 28 findings (RC-1 to RC-8, X1 to X20; 1 blocker).
+- Did: 27 fixed: the SQL Event activity predicate made two-valued so Active keeps legacy candidates on SQLite and PostgreSQL (the blocker); the attach buffer counts a re-read event once and saves quiet cases on time; the Budget card's stop time; Demo isolation of the share and the bulk job; `CaseRouting.held`; Suppress similar reads the case's own source (`422 events_not_readable`); `routing.forwarded` only for declared feeds; `start_source` on the SLA reading; the `changed_on_upgrade` rule and Keep On a signal; `unknown_reason` for push sources; the Event activity segment and links. X19 (the Overview and navigation open counts) went to INT.
+- Tests: backend 45 files, 1,156 passed, 2 skipped; Vitest batches 3,704, 1,492 and 1,860 passed; tsc, lint, gates and `check:types` clean; stamped entry 318,140 B; phone fit passes at seven layouts; axe 0.
+- Status: done.
+- Next: INT re-takes the simulated screenshots and pins the Demo Event activity.
+
+### 2026-12-13 10:25Z, SRC verifier and reporter, review fixes and two merged-tree failures
+- Context: Round 19 package SRC fix round (29 findings), verified after a container restart stopped the fixer just after it committed.
+- Did: all 29 dealt with (27 fixed, X12 recorded as not met, X16 fixed but for Close staying the sheet's last stop): a saved key never follows its source to a new address (`422 source_key_required`, also on `PUT /api/settings`), a source save never re-points the deployment's connection, a rotated secret audited by name, pattern checks coalesced per endpoint, the legacy test refused in Demo, a stopped run not stored, Demo push figures agreeing, the refused-connection classifier, the connector picker one tab stop. The verifier fixed the key-check refresher across closed and other event loops with a stop at shutdown, and dated the check fixtures when built.
+- Tests: backend 31 package files, 1,089 passed, the check file clean in 15 repeats; Vitest 22 files, 213 passed; tsc, lint, gates and `check:types` clean; stamped entry 318,139 B; bundle-first-paint 33 of 33.
+- Status: done.
+- Next: INT adds the Demo date fields, the event sheet adapter, the routing read dedupe and re-measures.
+
+### 2026-12-13 11:40Z, INT Console agent, Round 19 cross-package seams (Console)
+- Context: the Round 19 integration requests for the Console on the merged tree.
+- Did: the source page opens events in the one `EventSheet` and `LogEventSheet` is deleted; case Evidence prints EVR's retention line; one events-routing read; Models opens the tab a link names; the Cases Active tile and filter and the Overview Open cases drill-down leave Event activity out; Team keeps its range in the address; an open select makes the rest of the page inert; range codes only where a page opts in; the trial funnel says Differed; chat tables and the AI investigation tab's Why panel on `CaseStatus`; the Budget card heading; Search in Logs among the entity chips; the unused `lib/connectors.ts` removed; Runbooks on the shared `LoadingNumeral`; ui-standard and the catalog updated; the header no longer shifts on the Demo status; the merged tree's guard failures fixed; knowledge regenerated.
+- Tests: `npm run test:strict` 902 files, 11,062 passed, 1 skipped, zero stderr; lint, gates and `check:types` clean; stamped entry 316,580 B; bundle-first-paint 33 of 33; axe 0 with a Group select open in both themes.
+- Status: done; the Overview Open cases number itself was requested from the backend agent.
+- Next: merge with the backend agent's branch; records.
+
+### 2026-12-13 12:35Z, INT backend agent, Round 19 cross-package seams (backend and Demo)
+- Context: the backend seams the five packages left to integration.
+- Did: the Demo client's date fields confirmed and its Test connection pins made exact (D34); the Demo feeds' roles and the three seeded Event activity cases pinned (D41), created at seeding with their trigger reason (`correlation.cluster_for_entity`); the Active Risk Index leaves out open Event activity; the chat starter population reads the fields the Event activity rule needs; source insights read `event_activity_open`; `member_count` a case sort field with the additive `long` mapping and the deploy template; the Round 19 audit catalog comment; TRIAL R5 and R6 accepted.
+- Tests: full backend suite 15,428 passed, 31 skipped, 4 failed (the records-only docs tests); ruff fatal clean; knowledge corpus current.
+- Status: done.
+- Next: the records package fixes the four docs tests and records the seams.
+
+### 2026-12-13 12:45Z, orchestrator, Round 19 integration: merge and the integration review
+- Context: merge the five packages and the two integration branches on `claude/round19`, then review the merged tree independently.
+- Did: merged EVR, SRC, EVT, TRIAL and UIX in that order (textual conflicts only in the generated knowledge manifest) and the two integration branches (`7824c12f`). An independent review of the merged tree read it through four lenses (backend seams, security, Console, Demo) and reported 43 findings: 42 confirmed (7 major and 35 minor once verified; the reviewers first rated one a blocker and twelve major) and 1 refuted. Among them: a crafted URL that could bypass the key-address rule, the legacy test's second resolution, keys left behind on a type change, Event activity actions treating a module name as a detection rule, Case Evidence rows without a date, the source page's Events tab not on the one event table, and Demo figures that disagree. They are being fixed in five groups.
+- Tests: the two integration agents' runs (above).
+- Status: in progress.
+- Next: the five fix groups, then the records fold-in, What's new with screenshots, the full gates and a pull request into `Testing`.
+
+### 2026-12-13 13:15Z, records drafter, Round 19 records (draft before the fix groups)
+- Context: draft the durable records of Round 19 on `r19/rec` from the integrated tree `7824c12f`, except the What's new entry, the screenshots and the final gate figures.
+- Did: CHANGELOG `[Unreleased]` gains the Round 19 lines for every package and the integration seams, with new Deprecated, Removed, Security and Upgrade notes groups (D38 key addresses, event routing on upgrade, the case list contract); the 0.2.1 release page, known limitations (32 new entries under Version 0.2.1, the resolved ones left out) and the upgrade guide; AGENTS.md (Round 19 newest, its round bullet, 53 feature routers, the new modules, store, namespace and Console areas, #10 and the Round 10 wording, the `member_count` mapping, the source notice, a baseline marker); HANDOFF; ROADMAP section L from the hunting plan with HUNT-04 done and the Round 19 follow-ups; USAGE, INGESTION, COMPATIBILITY and the API reference (331 paths); relative scratchpad paths in the research notes; these Journal entries.
+- Tests: the records-reading backend files (50 files) 2,184 passed; `check_docs` 91 pages; `check_version` passes; `build_app_knowledge --check` reports the Help Center pages this change edited, for the orchestrator's regeneration.
+- Status: done (draft).
+- Next: the orchestrator folds in the five fix groups' records needs, regenerates the knowledge corpus, writes What's new `0.2.1.2026-12-r19` with screenshots and fills the Round 19 baseline at the marker.
+
+### 2026-12-13 13:20Z, Round 19 review fixer (BEA), metrics, aggregates and Event activity counting
+- Context: fix the confirmed integration review findings of group BEA (BE-SEAM-1, -2, -3, -5, -8, CON-12, DEMO-2, DEMO-6) and the extra INT-X19 on branch r19/fx-bea from claude/round19 7824c12f.
+- Did: the projected analyst fold carries origin_role, status_history and acknowledged_at so chat, dashboards and the rule sheet apply C13 as the metrics engine does (BE-SEAM-3); C13 drops only false-positive labels, a true positive found in Event activity stays ground truth, SPEC amended (BE-SEAM-2); MTTA, dwell and MTTR start when a case left Event activity, the operational MTTR and the aggregate intervals read the same rules, explanations name the start (BE-SEAM-8); open Event activity counted with one store request by the Active scope's predicate, subtracted from the posture open stock and carried on the population, the Overview's windowed open snapshot skips it (INT-X19, DEMO-6; the Active Risk Index was already fixed by 30ab224b); the noise lane reports the store's count now or a dash (BE-SEAM-5); GET /api/metrics carries event_activity_open and Metrics Operational reads "15 active and 3 in Event activity" (CON-12); the Event activity allowlist refuses a module value with 409 rule_is_module and its confirm names the value and its reach (BE-SEAM-1, DEMO-2). Seven commits, ef632239 to 0dc440e3.
+- Tests: backend neighbour set 2599 passed, 14 skipped; final recheck 266 passed; every new regression test fails on the unfixed code; ruff fatal clean. Console tsc clean, 304 Vitest specs over 21 affected files passed, lint 0 errors 0 warnings, check:types no drift after regenerating one docstring line. Seeded Demo: open now 15 equals Case Manager Active 15.
+- Status: done.
+- Next: records package updates the Help Center pages and knowledge corpus and the CHANGELOG; consider carrying rule provenance on cases so the Console can hide the allowlist action for a module, rewording the suppression proposal rationale, and moving the response-time trend chart onto lifecycle_samples.
+
+### 2026-12-13 13:55Z, Round 19 review fixer (DATA group), backend log exploration, Demo trial records, source insights and source tests
+- Context: fix the confirmed integration-review findings for the DATA group (DEMO-1, DEMO-3, DEMO-4, DEMO-8, DEMO-9, DEMO-10, DEMO-13, DEMO-14) on branch r19/fx-data, from claude/round19 at 7824c12f.
+- Did: push rings now decide @role and entity keywords per row (new CompileContext.python_eval and a per-row placeholder clause), so Search in Logs finds a push-source case's own events and @role:alerts agrees with the Role split (DEMO-1, DEMO-9). A Demo trial record is never sampled before its case existed: at least 3 minutes after creation, at most now less a minute (DEMO-3). The Demo Elasticsearch source's insights list its declared feeds (DEMO-4). A source's Open cases and its event activity waiting are window-exempt stocks (DEMO-10). A held Demo source's 24-hour figures (health row, source page total, R6) count the rolling 24 hours Logs reads (DEMO-14, apart from the pre-existing Settings Demo panel). Compact Logs rows carry an additive rule_id, and the Console shows the rule name but opens the rule sheet on the identity cases count by, in the Logs table, the event sheet and the Evidence conversion (DEMO-8). C10 names the feed in its per-feed findings on a source with several feeds, and the Demo's expected C8 and C10 warnings are pinned (DEMO-13, without reseeding the corpus). decide(), engine/risk.py and engine/signatures.py untouched. No new index, table, KV namespace or dependency.
+- Tests: the touched backend suites 464 passed; wider neighbours 424 and 276 passed; ruff fatal set clean; Console Logs tests 36 passed and 289 across 21 related files; tsc and eslint clean. Every new test fails with its fix reverted.
+- Status: done. DEMO-13 and DEMO-14 are partial by choice (Demo corpus not reseeded; Settings Demo panel left to its owner).
+- Next: records add the CHANGELOG lines and known limitations listed in the report and an as-built note to the runbook-trials SPEC section 6.1 and limitation 11; the orchestrator runs the full suites after merging r19/fx-data.
+
+### 2026-12-13 14:10Z, records corrector, Round 19 records: corrections from the records review
+- Context: four reviewers checked the Round 19 records draft against the code and the package reports; re-check each correction and apply the ones that hold, add the real omissions, and leave the items that depend on the integration fix groups to the orchestrator.
+- Did: corrected the CHANGELOG (the explorer's 12 calls in flight, which reads write `logs.searched`, the Demo corpus count at the tests' start time, `rule_kind` on Logs rows only, the trial control for publishers, the Trials panel's 25 ended trials and its `cases:read`, the step names of Add a source, the key refresher, the Round 18 `LogEventSheet` and the Browse logs action under Removed, the review-fix entries marked as this round's new code, the Event activity refusal codes, the upgrade notes on the primary source and the deployment connection); the release page (a fuller Test connection, three upgrade behaviours, the new refusals, the trial reasons and fields, the probes); known limitations (four weeks of baseline, the 30-day share, the noise counter size, OpenSearch wording, Trial an edit opening Edit, the Demo previews, a Round 19 rollback entry, candidates from before the upgrade, the bundled-store push-down); the upgrade guide; AGENTS (`NavCounts` in `routes_nav.py`, the pooled role split, the posture refresher, `compute_routing_risk`, UIF built in one part, the D38 key rules in section 6b, the new audit actions, the Event activity refusals, the cases template); HANDOFF and ROADMAP (Round 19 in the current candidate and the progress list); USAGE (Event activity, signal routing, trials, Test connection details, sections 2a to 2c in order); INGESTION section 9; COMPATIBILITY (the driver note and the save-time key checks); the API reference (refusals, recorded-first writes, Event routing settings, source deletes and resets); configuration (the Event routing and events share rows); and this Journal's earlier Round 19 entries (severities, the Why panel, the UIX reverted-fix figures, the drafter's time).
+- Tests: the 53 backend test files that read these records, 2,244 passed; `check_docs` 91 pages; `check_version` passes. `build_app_knowledge --check` will report the Help Center pages edited here, for the orchestrator's regeneration.
+- Status: done; the What's new entry, the Round 19 baseline and the records that depend on the fix groups remain with the orchestrator.
+- Next: fold in the five fix groups' records, then the What's new entry, the final gates and the baseline.
+
+### 2026-12-13 14:10Z, Round 19 review fixer, group BEB, Demo seed, forwarding, trial preview, reset, chat wording, Evidence wording, Demo inbox
+- Context: fixed the 10 confirmed integration review findings for group BEB (BE-SEAM-4, BE-SEAM-6, BE-SEAM-7, BE-SEAM-10, BE-SEAM-11, CON-4, CON-7, DEMO-5, DEMO-7, DEMO-11) on branch r19/fx-beb from claude/round19 at 7824c12f.
+- Did:
+  - Demo funnel seed (state.py): writes events_ingested, events_clustered and routing no_signal for the Event activity cases (BE-SEAM-4, CON-7, DEMO-5).
+  - Forwarding (routes.py): the forwarding explanation, its unknown branch and the GET /api/cases events_routing echo read execution_prefs (BE-SEAM-6).
+  - Trial preview: trial_preview leaves open and closed-as Event activity out, and recent_cases passes activity=exclude to stores that take it (BE-SEAM-7).
+  - Reset (reset.py): the sources tier forgets the cleared sources' receiver states (BE-SEAM-10).
+  - Chat (chat_tools/metrics.py): the trends series label, captions and funnel reasons say records (BE-SEAM-11).
+  - Evidence: the stages, the clustering story (additive origin_role) and ClusterFormationDiagram are worded by origin_role (CON-4, DEMO-11).
+  - Demo inbox (demo_inbox.py, with demo_generator.demo_assignment_moment and the state seed): names the real owner, dates items by the seed's own history, and makes the mention a real thread message with its audit row, with no mention when auth is off (DEMO-7).
+  - Each fix has a regression test that fails without it. Seven commits.
+- Tests: every targeted backend file set listed in the report passed (largest runs 2549, 1942 and 1005 passed). The Ruff fatal set is clean. Console: vitest on the 4 case-detail files gave 33 passed; tsc is clean, lint has 0 errors, and check:types shows no drift. The full suite was not run.
+- Status: done.
+- Next: the orchestrator merges r19/fx-beb, runs the full gates and re-takes the Demo screenshots of the Event routing panel, the Overview noise flow, Event activity Evidence and the Inbox. Open: rule sheet 'alerts' wording for event rules; 'alert counters' naming in chat and metrics reasons; preview median including other $0 candidates; clustering input_count not using case_member_count.
+
+### 2026-12-13 14:30Z, Round 19 review fixer (SEC group), source connection security fixes
+- Context: fix the six confirmed SEC findings from the Round 19 integration review (backend security of source connections, D38 and S17), on branch r19/fx-sec from claude/round19 7824c12f.
+- Did:
+  - SEC-1: es/source_connection.py parse_url refuses a URL with a backslash, whitespace or a control character, and any URL urllib3 (the driver's parser) reads as another scheme, host or port. The resolver builds clients from ParsedUrl.driver_url (compared parts, no userinfo), never the typed text. New url_problem() sentence, used by the resolver and C1.
+  - SEC-4: reserved_address unwraps IPv4-mapped IPv6.
+  - SEC-2: the legacy POST /api/connectors/test builds its client from the connection it already resolved (state.es, or CLIENT_FACTORY over the overrides) instead of re-resolving a draft under the saved id.
+  - SEC-3: key_left_at_old_address applies to every source holding an ES key, whatever its type, and a settings write that removes a source pops its in-memory credentials. The sources reset already restores the secret tier to the environment snapshot in the reset Job.
+  - SEC-6: a config es_api_key moves to the secret tier on save; PUT /api/settings refuses one (422 source_secret_in_settings). Every source-listing response withholds manifest-secret config fields; stored legacy values are carried forward on round trips.
+  - SEC-5: POST /api/setup/secrets refuses to move es_url to another endpoint without the deployment keys in the same request, or while a blank-URL source holds its own key (422 deployment_key_required).
+  - 5 commits; regression tests in test_source_connection, test_source_test_checks, test_source_upsert_atomic and test_connectors_test_legacy. test_connectors_api moved to the CLIENT_FACTORY seam.
+- Tests: wide run over every source/settings/setup route test file plus resolver, checks, reset and poller tests: 1964 passed, 3 skipped, 0 failed. Each new regression test fails on the pre-fix code. Ruff fatal set clean.
+- Status: done.
+- Next: records add the CHANGELOG lines, the D38 upgrade-note additions and the known limitations (environment CONNECTOR_SECRETS bound by id, not address; non-key connector secrets in config kept durably but withheld; punycode for non-ASCII hosts). The orchestrator runs the full suite after merging.
+
+### 2026-12-13 14:40Z, Round 19 review fixer, group CON, Console and Help Center integration review fixes
+- Context: fix the confirmed integration review findings for group CON (CON-1, CON-2, CON-3, CON-5, CON-6, CON-9, CON-10, CON-11, DEMO-12, BE-SEAM-9) plus INT-ARI, on branch r19/fx-con from claude/round19 at 7824c12f.
+- Did: case Evidence labels every day of its events, the first one too (EventTable `leadingDay`), and row names carry the day when rows span days (CON-3); the source page's Events tab reads the explorer search and draws the one EventTable with LoadingState, and the dead SourceLogsSheet with its two tests is removed, with logs-search.md, ui-standard.md and the catalog rewritten to the Events tab (CON-1, CON-2, DEMO-12); the event time header wraps a zone with minutes instead of truncating it (CON-5); the Summary's Activity module follows the viewer zone and names it (CON-6); the navigation Approvals count refreshes after a suppression draft, an Auto-tuning send and each Approvals load (CON-9); the case header falls back to the neutral circle for open (CON-10); Logs puts a skipped source's reason behind a focusable (?) and links failed or skipped sources to their page on Test (CON-11); feedToWire leaves role out for an undeclared feed and IndexPattern.role is optional (BE-SEAM-9); the KPI glossary and the Active Risk Index help say open Event activity is left out (INT-ARI). Knowledge corpus regenerated; console map unchanged. Nine commits.
+- Tests: every new test fails on the pre-fix source; tsc clean; lint 0/0; check:types no drift; Vitest 662 files (7,486 passed, 21 skipped) plus 242 files (3,574 passed); backend docs and knowledge tests 304 passed; ruff fatal clean; build_app_knowledge --check current (1,235 chunks); check_docs 91 pages; seeded Demo check in a UTC+5:30 zone confirmed each Console fix.
+- Status: done.
+- Next: records: update docs/USAGE.md and DEMO.md, which still describe Browse logs and SourceLogsSheet; keep the EVT limitation that case event rows show a module as Rule; orchestrator runs the full suites after the merge.
+
+### 2026-12-13 15:30Z, Round 19 review fixer (SEC group, repair round), source connection security repairs
+- Context: an adversarial verifier marked SEC-3, SEC-4 and SEC-6 incomplete and found one new minor problem in the first SEC fix round (branch r19/fx-sec, earlier head a551b73c). SEC-1, SEC-2 and SEC-5 were accepted.
+- Did:
+  - SEC-4 (8e2b14c6): es/source_connection.py refuses a host that inet_aton reads as an IPv4 address but ipaddress does not (2852039166, 0xa9fea9fe, 0251.0376.0251.0376, 169.254.43518, trailing dot), with its own sentence. reserved_address reads such numbers the way the system resolver does.
+  - SEC-3 (5ddd6454): the sources reset Job restores connector_secrets with copy.deepcopy(boot), so a key rotated under an environment-provided id no longer writes into the boot snapshot. New test runs the real reset Job handler.
+  - SEC-6 (88286ba8): routes_source_test.py keeps a config secret the request leaves out only when it is secret for both the stored and the new type, so a webhook token no longer becomes visible after a change to elasticsearch. es_api_key is treated as a secret for every type: always withheld from responses, moved to the secret tier on save, refused in settings, and never carried from or kept in a non-pull config as a working key.
+- Tests: 2030 passed, 3 skipped, 0 failed over every source/settings/setup route test file plus resolver, checks, reset, jobs and poller tests. Each new regression test fails on the previous code. Ruff fatal set clean.
+- Status: done; head 88286ba8.
+- Next: records add the CHANGELOG lines, the D38 upgrade-note additions (including clearing a config secret with secrets: {"<field>": null}) and the corrected CONNECTOR_SECRETS limitation. The orchestrator runs the full suite after merging.
+
+### 2026-12-13 15:40Z, Round 19 review fixer (BEA), repair round, the verifier's incomplete items and new problems
+- Context: the verifier accepted BE-SEAM-2, -3, -5, CON-12, INT-X19 and DEMO-6 and found BE-SEAM-8, BE-SEAM-1 and DEMO-2 incomplete, plus four new problems (Overview Open cases copy, the SOC operations Unassigned cell, the Metrics MTTR context, the posture reason). Branch r19/fx-bea on top of 0dc440e3.
+- Did: timing_trend and Team activity's time to acknowledge follow the MTTA rule for Event activity (start when the case left it, no sample for a close made in it) (BE-SEAM-8); the triage read carries rule_kind, case detail labels module values Module, the Event activity tools do not offer the allowlist for a module and say why, Suppress similar and the proposal rationale name the module (BE-SEAM-1, DEMO-2); the case aggregate gains an event_activity filter and GET /api/metrics/breakdown an activity parameter, so the SOC operations Unassigned leaves open Event activity out like Open now; the Overview Open cases explanation and the Open now and Unassigned definitions say so; Metrics MTTR reads 'N of M resolved or closed timed' when they differ and its help says where the clock starts; an uncounted open stock names its real cause. Five commits, b498b66c to fbd3b2fa.
+- Tests: backend neighbour sets 1155 and 948 passed; every new regression test fails on the unfixed code; ruff fatal clean. Console tsc clean, lint 0 errors 0 warnings, check:types no drift after regenerating openapi.json and api-types.gen.ts, vitest 1491 passed over 112 files (plus 981 over the CaseDetail files). Seeded Demo: Open now 15, Unassigned 4 (was 7), rule_kind module on all three Event activity cases, rationales name the module.
+- Status: done.
+- Next: records package updates the Help Center pages, regenerates the knowledge corpus and adds the CHANGELOG lines; consider carrying rule provenance on cases (feed-level rule_field overrides) and applying the event_activity filter to chat case_stats and open-population dashboard widgets.
+
+### 2026-12-13 16:05Z, Round 19 review fixer (DATA group, repair round), Demo trial days, Demo panel, held push 24 hours, rule link name, records
+- Context: second pass on branch r19/fx-data to close the adversarial verifier's open verdicts (DEMO-3, DEMO-13, DEMO-14) and its new problems (the WCAG 2.5.3 rule link name, the Demo trial day documents, the _sampled_moment nit, the docs drift).
+- Did:
+  - DEMO-3: the Demo trial's illustrative skips fall only on days with records. above_rate goes on every third record day. cap_trial with cap_reached goes on the day with the most separate investigations. The seed sets the Demo trial's max_cases_per_day to that day's count (new demo_trial_cap), so no day matches a case before the Demo's cases existed and the capped day holds exactly the cap. The _sampled_moment docstring and test say a case created within the last minute is sampled at its creation.
+  - DEMO-14: the Settings Demo panel says its counts are what each simulated source sent since Demo mode started ('N events sent', plus a caption). demo_held_24h always counts a Demo push source's held events over the rolling 24 hours, even once the Demo counters hold the source.
+  - DEMO-8 follow-up: RuleLink gains an optional `label`, and the Logs table and event sheet name a link 'Open rule <name> (<identity>)' when it opens another value than it shows.
+  - DEMO-13: known-limitations.md (0.2.1) documents the seeded Demo Elasticsearch source's expected test warnings (C8, C10, C18, C22) and its quiet last day. A second entry documents the Demo trial's records on their cases' days. The app knowledge corpus was regenerated (1,237 chunks).
+  - As-built notes went into sources SPEC 4.11, sources HANDOFF part 2 and runbook-trials SPEC 6.1, 6.2 and limitation 11.
+  - decide(), engine/risk.py and engine/signatures.py are untouched. No new index, table, KV namespace or dependency.
+- Tests: trial suites 425 passed; source suites 241; wider Demo neighbours 204; docs and knowledge record tests 313 and 243; ruff fatal set clean; check_docs 91 pages; knowledge --check current. Console: 34 related files, 460 passed with no stderr; tsc and eslint clean. Every new test fails with its fix reverted.
+- Status: done. All eight DATA findings are fixed.
+- Next: after merging r19/fx-data, regenerate the knowledge corpus if another group also changed it. The records step regenerates the runbook-trials samples (Demo cap now 28) and adds the CHANGELOG lines and the events SPEC as-built note. The orchestrator runs the full suites.
+
+### 2026-12-13 16:20Z, Round 19 review fixer, group BEB, repair round, chat counter wording, trial preview route test, Demo inbox nits
+- Context: the adversarial verifier marked BE-SEAM-11 incomplete and raised four nits (the Demo inbox assignment audience, the Demo mention's side writes and self-mention, the untested route wiring of the trial preview's activity='exclude', and the stale UIX inbox records). Branch r19/fx-beb.
+- Did:
+  - BE-SEAM-11 (chat_tools/metrics.py):
+    - The trends alerts_note reads 'records are counted from ...'.
+    - The noise funnel calls the store the record counters in its withheld reason, caption, stage note, summary and coverage, as the Console does. Observation keys are unchanged.
+  - BE-SEAM-7: a route test pins that the preview read passes activity='exclude' and that a newer open Event activity case cannot take the bounded read's slot.
+  - DEMO-7 (demo_inbox.py, state.py):
+    - The assignment item goes only to the account that owns the case ('was assigned to you'), so the stock Demo has none.
+    - The mention never mentions its author.
+    - The Demo seed writes the route's 'commented' activity entry and one system INAPP_NOTIFY delivery row per mention notice.
+    - UIX SPEC 4.4 and HANDOFF-part2 2.5 gained as-built notes, and samples/demo-inbox.json was recaptured (3 items).
+  - Four commits (4ea6192f, cfc149b9, 9ca29fbc, a35e2c02). Each new or strengthened test fails on the pre-fix code.
+- Tests (targeted backend runs; the full suite was not run):
+  - Chat metric neighbours: 2848 passed.
+  - Trial: 106 passed.
+  - Demo, team, audit and collaboration neighbours: 750 passed, then 625 passed and 2 skipped.
+  - Final rerun of the group's files: 304 passed.
+  - Ruff fatal set clean; check_docs passed (91 pages).
+- Status: done.
+- Next: the orchestrator merges r19/fx-beb, runs the full gates, and re-takes the Demo screenshots: the Inbox (now 3 items with auth on), Event routing, the Overview noise flow and Event activity Evidence.
+- Open, outside the group:
+  - The rule sheet's 'alerts' wording for event rules.
+  - The 'alert counters' reasons in routes_metrics and agent_improvement.
+  - The preview median still includes pre-Round-19 $0 candidates.
+  - clustering input_count does not use case_member_count.
+
+### 2026-12-13 16:20Z, Round 19 review fixer, group CON, repair round after verification
+- Context: the verifier accepted ten CON items and marked INT-ARI incomplete: the glossary said the index explanation gives the count, but the Console never showed it. It also reported four new problems: (1) the source Events tab showed a dead-end error for a source the explorer cannot search; (2) TROUBLESHOOTING D2 was stale; (3) Surrounding events had no day rows; (4) three backend comments still named Browse. Branch r19/fx-con, from 4825df52.
+- Did: four commits. (1) INT-ARI: MetricExplainResponse gains event_activity_excluded, and the explanation panel adds 'Open Event activity left out: N cases.', so the glossary is true. (2) CON-2 repair: the Events tab does not read a source whose can_browse is false, and maps unknown_source and logs_no_sources to 'This source cannot list its events.' with no Try again. TROUBLESHOOTING D2 and the Help Center Logs page are updated, and the knowledge corpus regenerated. (3) CON-3 sibling: Surrounding events pass leadingDay. (4) CON-1 nit: backend comments say Events tab.
+- Tests: each new test fails on the pre-fix source and passes after. tsc clean; lint 0/0; check:types no drift. Vitest: 333 files, 3,671 passed, 21 skipped. Backend: 501 passed on the explore, grammar, knowledge, docs, metrics-explain and event-activity tests; ruff fatal clean. Knowledge corpus current (1,235 chunks); check_docs passed (91 pages).
+- Status: done.
+- Next: records. Update docs/USAGE.md and DEMO.md, which still describe Browse logs and SourceLogsSheet. Keep the EVT limitation that case event rows show a module as Rule. The orchestrator runs the full suites after the merge.
+
+### 2026-12-13 17:12Z, records reconciler, Round 19 records after the integration review fixes
+- Context: the five integration-review fix groups (SEC, BEA, BEB, DATA, CON) fixed the 42 confirmed findings of the merged tree, with five more items found on the way (47 in all); reconcile the records draft with what they changed, and record the verifiers' two records leftovers.
+- Did: CHANGELOG `[Unreleased]` gains four Fixed groups (Event activity figures and module values, Demo seams and the trial preview, Logs on push sources and source figures, Console seams) and a Security group for SEC-1 to SEC-6 with their refusal sentences and codes, and its entries now say one event table also draws the source Events tab, `SourceLogsSheet` is removed, open Event activity is left out of every open figure but chat's `case_stats` and the open breakdown charts, MTTA, dwell, MTTR, the response trend and Team activity's time to acknowledge start when a case left Event activity, `rule_kind` and `409 rule_is_module`, a key goes only to its own address except an environment `CONNECTOR_SECRETS` key, and three What's new updates. The upgrade guide and the 0.2.1 page gain the D38 notes for API clients (`422 deployment_key_required`, `422 source_secret_in_settings`, clearing a config secret field with `secrets: {"<field>": null}`, a webhook turned pull, dotted IPv4 addresses) and the new refusals. Known limitations drop the Overview Open cases entry and the spread Demo trial records; add the environment key bound to an id, config secrets kept in the document, the usual address forms, the module decided per source and the open breakdowns that still count Event activity; the Demo test's warnings name C6, C8, C10, C13, and C18 and C22 depending on when Demo mode started (checked by running the five groups on the seeded Demo); the Demo trial records are never sampled before their case was created (cap 28 and 5 record days on the seeded Demo, checked). Help Center: dashboards, Case Manager's Event activity section (the module rule, the Module label, true positives kept), the KPI glossary, Analytics, Team activity, explainable numbers, the diagram's Input events, USAGE and DEMO on the source Events tab, the API reference (`activity`, `rule_kind`, `rule_id`, the config secret rules and the new codes), INGESTION, sources and the syslog TLS paragraph. AGENTS, HANDOFF and ROADMAP record the fixes (the baseline marker and test counts untouched); research as-built notes in the events, events-routing and runbook-trials specs; the trial JSON samples are marked as predating the fixes, since no script produces them. Knowledge corpus regenerated (1,293 chunks); the console map is unchanged.
+- Tests: the records files (`test_docs_*`, `test_*records*`) 502 passed; knowledge and chat neighbours 2,458 passed; `check_docs` 91 pages, `check_version` and `build_app_knowledge --check` pass; ruff fatal clean.
+- Status: done.
+- Next: the orchestrator adds What's new `0.2.1.2026-12-r19` with screenshots and names its highlights in the CHANGELOG version entry, removes the open-breakdown limitation if the leftovers step fixes chat `case_stats` and the breakdown widget, fills the Round 19 baseline after the final gates, and re-takes the Demo screenshots the fixes changed.
+
+### 2026-12-13 17:37Z, records reconciler, Round 19 records: the verifier's corrections
+- Context: an independent check of the reconciled records found a few sentences the code does not bear out.
+- Did: the changelog, the upgrade guide, the 0.2.1 page, the API reference, INGESTION and USAGE now say that a new or changed source key sent in a source's config goes to the in-memory secret tier at that save, and that a key stored in a config before the upgrade keeps working, unseen, until it is replaced or cleared (a save that leaves it out or sends it back keeps it). The 0.2.1 upgrade paragraph gains the webhook turned pull note. Sources says a type change on the same address needs no key. Case Manager quotes the module note as the Console shows it and gives the server's `409 rule_is_module` reason apart. The known limitations link the configuration reference for `CONNECTOR_SECRETS`, which documents it, and ROADMAP K item 4 now forwards those keys from the bundled Compose file. The trial preview row in the API reference leaves Event activity out of the population, the pace and the median cost. The Demo Inbox lines say three items with sign-in on and two with it off, and an Assignments item only for the account that owns the case. AGENTS, HANDOFF and ROADMAP say every saved key is bound to its address, with the environment key exception. Knowledge corpus regenerated (1,293 chunks).
+- Tests: the records files with `test_app_knowledge` 724 passed (502 plus 222); docs-pinning neighbours 838 passed; the knowledge-dependent chat tests 1,979 passed; `check_docs` 91 pages, `check_version` and `build_app_knowledge --check` pass; ruff fatal clean.
+- Status: done.
+- Next: as in the previous entry.
+
+### 2026-12-13 17:55Z, fix agent (r19/fx-left), Round 19 verifier leftovers L1 to L14
+- Context: the leftovers that the independent verifiers raised on the Round 19 integration review fixes (merged on claude/round19 at 97ee9ca0).
+- Did, one focused commit per item (16 commits):
+  - L1: the open-stock breakdown sends activity=exclude, so the SOC operations board's Open cases by status equals Open now.
+  - L2: chat case_stats leaves open Event activity out with the open filter and in open_now, through the additive CaseAggregateSpec.open_now_excludes_event_activity, set by chat's run_case_aggregate; such a spec is folded. The parity test now compares against activity=exclude.
+  - L3: EVENT_ACTIVITY_CLOCK_HELP ends the MTTA, MTTR and dwell help on the Overview, Metrics Performance and the dashboards' Response timing.
+  - L4: CaseDetail tells a pending triage read (undefined) from a missing rule_kind (null); the allowlist action is disabled while the read is pending.
+  - L5: the demo_inbox docstring is reworded.
+  - L6: the Team activity Demo test is deterministic (whole-millisecond now, window one millisecond past it, plus a frozen case).
+  - L7: the Demo panel says "N events held" for the Demo Elasticsearch store.
+  - L8: a Demo push source's bars and its 24-hour total share the held series.
+  - L9: C6 and C13 are pinned as warn for the Demo Elasticsearch test.
+  - L10: the Events tab hides Open in Logs when it cannot list events, and names Demo mode for a real source.
+  - L11: the chat answer's rule links name what they show (WCAG 2.5.3).
+  - L12: the metrics and agent improvement reasons say record counters.
+  - L13: the rule summary carries an additive alerts.record_kind and the rule sheet words its count alerts, events or records; OpenAPI types regenerated.
+  - L14: the cluster explanation counts case_member_count and says when only part is listed.
+  - Also: the MTTA help pin was updated, and a timing-flaky dashboard test that was already flaky at the merge base got a 5 s lazy-mount wait.
+- Tests: the touched backend files and their neighbours are green, and the ruff fatal set is clean. tsc and ESLint are clean, check:types shows no drift, and the full Vitest run passed 11,100 with 21 skipped; its one failure, the L3 pin, was then fixed. The dashboard, CaseDetail, chat blocks, sources and rule sheet suites are green.
+- Status: done; not pushed or merged.
+- Next: the records step applies records_needs (CHANGELOG lines, the limitations to amend, add or remove, the Help Center sentences) and regenerates the knowledge corpus. Still open: a mixed-feed rule sheet reads "records" over 200 matches; chat search_cases with the open filter still lists Event activity; the breakdown endpoint's open_now column still counts it.
+
+### 2026-12-13 18:40Z, fix agent (r19/fx-left), Round 19 verifier leftovers L1 to L14, repair pass
+- Context: the repair of the r19/fx-left verifier verdicts. L2 was incomplete (major regression), and there were new problems in L13 (minor), the L9 comment (minor) and six nits.
+- Did, one focused commit per item (7 new commits on top of the 16 earlier ones):
+  - L2: the open filter no longer forces event_activity_open to 0. Asked for that figure, case_stats counts every open case, open Event activity included, and the status_group_note says that count minus event_activity_open is the Case Manager Active scope. The Active scope note is reworded.
+  - L13: the rule summary reads a record's kind from what its source declares. A source without feeds, a feed without an explicit role, or a push source without a declared role now says records, not events. The Demo simulators still say what each record is, so the seeded Demo kinds are unchanged.
+  - L9: the C13 comment says 63 to 66%, as measured across a week.
+  - L14 follow-ups: the Noise lineage row says how many inputs a case lists and drops "persisted" when it lists only some. The case diagram uses one number format.
+  - L7: the fmtCount JSDoc is back in place.
+  - The row-level scope board test now has its own 15 s bound.
+  - L10: the Events tab names Demo mode only for a source that could list its events.
+- Tests: the touched backend files and their neighbours pass (347, 42, 151 and 384), and the new L2 and L13 tests failed before their fixes. The ruff fatal set is clean. On the Console, tsc and ESLint are clean and check:types shows no drift. The casedetail and pages suites passed (190 files, 2,014 tests), and so did EventsTab, DemoModeSection, NoiseLineage, ClusterFormationDiagram and dashboard-provider-requests.
+- Status: done; not pushed or merged.
+- Next: the records step applies records_needs and regenerates the knowledge corpus:
+  - the CHANGELOG lines, with the reworded L2, L13 and L14 lines;
+  - the limitations to remove, add or amend: the records wording now also covers undeclared sources, and the C13 share reads 63 to 66%;
+  - the Help Center sentences.
+
+### 2026-12-13 18:50Z, records reconciler, Round 19 records after the verifier leftovers
+- Context: the leftovers step (L1 to L14) merged after the records were reconciled; bring the records in line with it and with both verifiers' remaining notes, checking each sentence against the code.
+- Did: CHANGELOG `[Unreleased]` gains a Fixed group for the leftovers (the SOC operations board's **Open cases by status** without open Event activity, chat's open filter and `open_now` as the Active scope with the `event_activity_open` exception, the timing help, the allowlist action waiting for the triage read, the Demo panel's "events held", a Demo push source's bars and 24-hour total from one series, the source Events tab without **Open in Logs** when it cannot list events and its Demo sentence, chat rule links named "Open rule <shown> (<value>)", record counters in the reasons, the rule sheet's `alerts.record_kind`, and the cluster diagram counting every member with `input_listed`); the open-figures entry names what is now left out and what still counts open Event activity (chat's open case list, the **Top detection rules** table's **Open now**, the rule sheet's **Still open**); an enabled feed's role is the required choice; the Demo inbox follows what the product sends (an Assignments item follows that category's meaning, while a live case assignment writes no Inbox item), with three items with sign-in on and two with it off in the stock Demo, one of them the system line on no case. The `es_url` move through `POST /api/setup/secrets` now reads, in the CHANGELOG upgrade notes, the upgrade guide, the 0.2.1 page and AGENTS, as needing the key for the new address or a null for each key the deployment holds, with no source using the deployment's address with a key of its own (`422 deployment_key_required`). Known limitations: the open-breakdown entry is replaced by "Some open case lists and figures still count open Event activity" (chat's case search and open or closed split, the breakdown endpoint's `open_now` without `activity=exclude`, which the Top detection rules table does not send, and the rule sheet's Still open); a new entry for the rule sheet saying records, with a true example and the advice split; the Demo Elasticsearch warnings entry quotes C6, C8, C10, C13 (63 to 66% by the hour), C18 and C22, the last two depending on when Demo mode started. ROADMAP's EVR follow-up names what remains and marks chat's `case_stats` and the open breakdown charts done; AGENTS and HANDOFF say the same. Help Center: quickstart (record counters), dashboards (**Open cases by status** without open Event activity), chat (the rule sheet's alerts, events or records and the open counts), investigation and USAGE (the diagram counts every member), Case Manager (the Console's module note quoted, the action disabled until the triage read answers), Logs, TROUBLESHOOTING and USAGE (the Events tab without **Open in Logs** and its Demo sentence), sources (a type change at the same address needs no key), the API reference (`alerts.record_kind`, `input_listed`, the breakdown `activity` and chat's open figures); the dashboards' **Top detection rules** row and the chat rule sheet's **Still open** say they count open Event activity. The 0.2.1 page lists the two additive fields. The 17:37Z entry's test figure is corrected to 724. The UI SPEC's as-built Demo inbox note follows the same wording. Knowledge corpus regenerated.
+- Tests: the records files (`test_docs_*`, `test_*records*`) with `test_app_knowledge` 724 passed; the knowledge-dependent tests 762 passed; the docs-pinning neighbours 719 passed; `check_docs` 91 pages, `check_version` and `build_app_knowledge --check` (1,297 chunks) pass; ruff fatal clean.
+- Status: done.
+- Next: What's new `0.2.1.2026-12-r19` with screenshots, the Round 19 baseline at the marker after the final gates, and the screenshots the fixes changed; if the parallel code step pushes chat's Open now down to the stores, nothing in these records needs to change.
+
+### 2026-12-13 18:58Z, fixer (Round 19 verifiers' last code points), Open now push-down, chat notes, comments, card counts
+- Context: close P1 to P9, the code points the Round 19 verifiers left (reverify LEFT NEW PROBLEMS), on branch r19/pol-code from 81756eb7.
+- Did: P1: the Elasticsearch and SQL case aggregate push-downs now apply the case list's Event activity predicate to the open stock, each group's open stock and a bucket's open part, and take the event_activity filter. Chat's case_stats and compare Open now is a store count again, exact and equal to the fold. The engine trusts this only from stores that declare aggregate_open_now_excludes_event_activity (the bundled two); other repositories fold. The fold's open stock now leaves open Event activity out even under event_activity=only, as its bucket open part does. P2: case_stats grouped by status_group with no filter says the active row counts open Event activity while open_now leaves it out; the open filter's note is plain sentences. P3, P4: comment fixes (posture.format.ts lifecycle doc order and the Event activity clock start; record_kind's absent value in models.py and types-rules.ts, no OpenAPI drift). P6: every count on the case clustering card uses thousands separators, pinned by a test. P5, P7, P8 and P9 were already fixed in HEAD (6732f27e, 7a6a5ba2, 1312a2fb, b33378da) and were verified, not changed. decide(), engine/risk.py and engine/signatures.py untouched.
+- Tests: new test_round19_open_now_pushdown.py 7 passed. Backend neighbours 868 passed, 14 skipped and 398 passed, 1 skipped, with proxy and AWS variables unset. ruff fatal clean. Console tsc clean, eslint clean on touched files, vitest casedetail plus posture 799 passed, related suites 93 and 19 passed. check:types no drift.
+- Status: done; four commits (23ed7823, 72eca5db, 4b5244b8, 9a114554), not pushed or merged.
+- Next: merge r19/pol-code into claude/round19; the PostgreSQL CI lane covers the SQL push-down's PostgreSQL rendering. No records change is needed: no push-down shape regressed to a fold.
+
+### 2026-12-13 19:20Z, records reconciler, Round 19 records after the second verifier pass
+- Context: the verifier passed R1 to R9 and noted one minor problem and four nits in the records of the 18:50Z pass.
+- Did: the API reference's metrics breakdown paragraph no longer says chat's open figures all match `activity=exclude`: chat's open filter and `open_now` leave open Event activity out, the open filter keeps it when `event_activity_open` is asked for, and a link names the known limitation for the chat figures that still count it. The CHANGELOG open-figures entry says that without the open filter the window's own case count still counts every case, and the smaller-additions line says the stock Demo's Inbox. The Demo Elasticsearch warnings entry quotes C22 "when it fires", as the test pins allow. The rule sheet records entry's advice says a role is declared on each feed of a pull source (a source without feeds needs a feed added first) and on a push source. Knowledge corpus regenerated.
+- Tests: the records files (`test_docs_*`, `test_*records*`) with `test_app_knowledge`: 724 passed; 13 knowledge-dependent and docs-pinning neighbours with `test_chat_tools_knowledge`: 998 passed; `check_docs` (91 pages), `check_version` and `build_app_knowledge --check` (1,297 chunks) pass; ruff fatal clean.
+- Status: done.
+- Next: unchanged from the 18:50Z entry.
+
+### 2026-12-13 19:20Z, fixer (Round 19 verifiers' last code points, second pass), Clustering card sentence pin, cases that list none
+- Context: close the two verdicts the reverify left incomplete (P6, P7) on branch r19/pol-code. P1 to P5, P8 and P9 were already resolved.
+- Did: P6: the case clustering card keeps the case's stored trigger sentence verbatim, as the Summary, Evidence and the noise lineage row show it. The component comment now says the sentence is a record whose figures stay as stored, and the card's own figures use thousands separators. The P6 test renders a threshold-style sentence, checks it is unchanged, and leaves only that sentence and the ids out of the no-raw-digits check. P7: an older case without member identities (input_listed 0) is no longer titled 'N persisted signals' in the noise lineage. The row and the clustering card both say 'The case lists none of its N; every one is counted.', and an older server that sends no input_listed keeps the old wording. Two commits (f3ccce86, e4a7c66e), Console only. decide(), engine/risk.py and engine/signatures.py untouched.
+- Tests: the new listed-0 tests fail on the previous components and pass now. vitest on casedetail plus components gave 251 files, 2,717 passed. tsc clean; eslint clean on the touched files.
+- Status: done; not pushed or merged.
+- Next: merge r19/pol-code into claude/round19. The PostgreSQL CI lane covers the SQL push-down's PostgreSQL rendering from the first pass. No records change is needed.
+
+### 2026-12-13 20:15Z, What's new and screenshots agent, Round 19 What's new update and Help Center screenshots
+- Context: produce the Round 19 What's new update and refresh the Help Center screenshots Round 19 changed, from the seeded Demo on the final Round 19 tree (branch r19/wn from c5cc6653).
+- Did: added update 0.2.1.2026-12-r19 first in docs/releases/notes/0.2.1.json with six highlights: runbook-trial-telemetry, source-test, logs-explorer and event-activity (featured, light and dark screenshots), plus source-keys (security) and interface. Each claim was checked against the Help Center pages, the CHANGELOG and ui/AS-BUILT.md. The release title and summary now cover Rounds 17 to 19. Captured 8 What's new images (2880x1800, 100 to 236 KB) and retook 7 Help Center screenshots at the same name and frame: Overview light and dark, Case Manager, Sources, Runbooks, Dashboards library and Audit log. Updated the README, INSTALL and Quickstart alt text and captions (ingested records, the Sources columns, 15 runbooks and the Trials panel, which views still show 0.2.0). Updated the CHANGELOG 0.2.1 entry. Regenerated the Console notes, the newest update id, whats-new.md and the knowledge corpus (1,307 chunks). Moved the bundled-notes tests in decide.test.ts to the new update. Three commits: 6ead4f97, 8b89371e, b341bdf4.
+- Tests: build_release_notes --check, check_version, check_docs (91 pages) and build_app_knowledge --check all pass. Backend docs, records and What's new tests: 1,228 passed. Vitest What's new and release-notes suites: 179 passed, 21 skipped (need dist). tsc clean.
+- Status: done; not pushed.
+- Next: retake the first-run source figures (install-04a, install-04, install-04b, install-04c) for the stepped Add source flow from a fresh install. Resolve the Table density wording conflict between customization.md and the CHANGELOG. Update the AGENTS.md baseline to newest update 0.2.1.2026-12-r19.
+
+### 2026-12-13 20:35Z, What's new and screenshots agent, Round 19 What's new repair
+- Context: fix the verifier's findings on the Round 19 What's new update and Help Center screenshots (branch r19/wn).
+- Did: In the interface highlight, the range picker detail now says calendar and custom ranges are on Logs, the Audit log and the rule sheet, and that Team activity has Today, Yesterday and whole days. Its summary and first detail now say record times name their zone. The trial Performance detail now puts "Comparison, not cause" on the resolve times with and without a completed run. The case Summary's Activity lead now says "Every occurrence is clustered" for a case built from event records; before, it said "investigated" beside "Not sent to the AI". A test covers each origin role, and the CHANGELOG has a line on it. The Event activity What's new images were retaken in light and dark from the seeded Demo in the same frame, with their alt text updated. Help Center: the runbook trial page now describes the reading notice with the other notices, and customization.md now says Compact density applies to the Logs table and the Audit log, and to the Case Manager queue until it has its own choice. The README version note now names the Help Center view as 0.2.0. Regenerated the Console notes, whats-new.md and the knowledge corpus (1,308 chunks). Two commits: 02dd84af, ae91a51c.
+- Tests: build_release_notes --check, check_version, check_docs (91 pages) and build_app_knowledge --check pass. Backend What's new, docs, records, knowledge, CHANGELOG and doc-reading tests: 745 (24 files), 904 and 259 passed. Vitest What's new, shell and casedetail suites: 200, 79 and 876 passed. tsc and eslint clean.
+- Status: done; not pushed.
+- Next: merge r19/wn into the Round 19 integration branch and run the casedetail suites there. Update the AGENTS.md baseline to newest update 0.2.1.2026-12-r19. Retake the first-run source figures from a fresh install.
+
+### 2026-12-13 21:10Z, chat-open fixer (sub-agent), Chat's open list on the Active scope, golden oracles, starter test determinism
+- Context: the full backend suite on the final Round 19 tree failed 9 tests, all from one cause. Chat's case_stats with the open filter and its open_now already counted the Case Manager Active scope, but search_cases with the same filter still listed and counted open Event activity. One answer therefore said "19 cases are open right now" and then "22 cases matched". The golden oracles still counted open Event activity. Separately, test_one_unrecorded_assignment_falls_back_to_opened failed once under load.
+- Did: search_cases with the open filter now uses the Active scope (backend/app/agents/chat_tools/cases.py). The exact count sends event_activity=exclude. The bundled stores' listing takes activity=exclude. A store without that parameter is listed in memory, where is_event_activity is applied. A status filter still lists open Event activity. The observation carries status_group_note, and a list with no filter carries open_note on its by-status Still open figure. Golden oracles now count the open filter with the engine's is_event_activity, and the open-and-closed split keeps its own Open row oracle. Added a golden test that one answer's open count and open list agree, and a unit test over ES, SQLite and a third-party store. Starter test flake: the build bounds families by the loop's wall clock, and a long pause makes the my_cases card None (reproduced with a 2 s blocking pause). The three my_cases reason tests now use a steady_budgets fixture with unchanged assertions. Records updated: known limitations, CHANGELOG, AGENTS, HANDOFF, ROADMAP, the chat guide and the API reference. Knowledge corpus regenerated (1,298 chunks). decide(), risk.py and signatures.py untouched.
+- Tests: requested files 4980 passed; every module up to and including test_round13_polish_pb3.py in collection order, 9761 passed and 31 skipped; knowledge, records and Round 19 tests after the regeneration, 1489 passed; ruff fatal clean; check_docs (91 pages) and build_app_knowledge --check pass.
+- Status: done (commits c6935f4f, 6effc77e, 8c766343 on r19/chat-open; not pushed or merged).
+- Next: merge into the Round 19 tree and run the full backend suite once there. Consider the same steady-budget treatment for other starter content tests.
+
+### 2026-12-13 23:30Z, chat-open fixer (sub-agent), Verifier leftovers, shared starter budgets, prompt wording, full suite green
+- Context: the verifier resolved all five items of the chat open-list fix. It found one minor problem: three pb1 starter tests could skip a card under a long loop pause, as pb3 once did. It also found two nits: the API reference's Event routing bullet left out the event_activity_open exception, and the chat prompt described status_group active as the plain open statuses.
+- Did: an autouse conftest fixture now raises the chat starter build's wall-clock bounds to 30 s for every test. The three tests of the bounds themselves carry a new registered marker, real_starter_budgets, and keep 0.8 s and 1.5 s. pb3's local fixture is replaced by the shared one. No assertion changed. The chat prompt now says status_group active is the Case Manager Active scope without open Event activity, and the prompt test pins it. The API reference bullet names the event_activity_open exception, and the CHANGELOG entry names the prompt wording. Both passages are rewrapped. Console map and knowledge corpus regenerated unchanged (1,298 chunks). decide(), risk.py and signatures.py are untouched.
+- Tests: full backend suite 15,535 passed, 31 skipped, 0 failed. The 129 related modules gave 5,960 passed. Under a simulated 2 s loop pause pb1 to pb3 pass; with the real bounds forced back on, 6 of them fail. Ruff fatal is clean. check_docs (91 pages) and build_app_knowledge --check pass.
+- Status: done (commits aca87ebf, c164fe47, 2548bb68 on r19/chat-open after c6935f4f, 6effc77e and 8c766343; not pushed or merged).
+- Next: merge into the Round 19 tree, rerun the full suite there and record the baseline.
+
+### 2026-12-14 01:14Z, measurement sub-agent, Round 19 Console budgets re-measured on an idle machine
+- Context: the records promised an idle re-measure of the Round 19 smoothness budgets before release. The earlier figures came from a shared, loaded four-CPU sandbox.
+- Did: measured the stamped build of `claude/round19` at `d0f2cb5f` (entry 316,622 B), served by `vite preview` over a seeded Demo backend (80 cases, 3 of them Event activity), on four idle CPUs (one-minute load 0.15 to 0.88 at each start, at most 2.19 during the runs, all of it from the measurement itself). Ran ui/measure-smoothness.mjs (the main run with axe and reduced motion, the scale run, and a repeat of the pages at the line), sources/measure-sources.mjs (fixtures in both themes, and live), events/measure-explorer.mjs and events-routing/measure-phone-fit.mjs (both themes, every layout), plus an uncommitted check of Case Manager's Event activity scope on the real Demo data. Results: axe 0 and reduced motion 0 everywhere. Every Demo-column UIX budget holds within run-to-run spread, with the Knowledge, Overview and Cases route headers at the 100 ms line. The Sources route reads 84 to 90 ms against 200, so acceptance 13 is met. The Logs explorer passes all 15 budgets (scroll p95 16.8 ms). Phone fit passes, and on real data F1, F2 and the in-row event counts pass too. Still over: the scale-column Cases and Standup cold ready (382 to 498 ms against 400, partly harness interception), the Cases scale INP (96 to 128 ms against 120), and the Chat CLS (0.102) and Runbooks CLS (0.095 to 0.106) against the every-page 0.1. Records updated: ui/MEASURE.md, sources/MEASURE.md, events/MEASURE.md and measure-results.json (placeholder URL), PHONE-FIT.md, ui/AS-BUILT.md, known-limitations.md (retitled "Some Console budgets read over on an idle machine") and ROADMAP.md (re-measure done; the Chat and Runbooks first-load shifts listed; the EVT scroll fallback dropped). Knowledge corpus regenerated.
+- Tests: the backend records, docs and Round 19 tests gave 1,105 passed (proxy and AWS variables unset). build_app_knowledge --check is current (1,310 chunks). check_docs passed (91 pages).
+- Status: done; the edits were left uncommitted for the orchestrator.
+- Next: optional ROADMAP follow-ups: a compact case list read (Cases at 2,000 cases), and keeping the Chat start screen and the Runbooks library in place on first load.
+
+### 2026-12-14 01:31Z, measurement sub-agent, Round 19 idle measurement records repaired after verification
+- Context: the verifier re-ran a sample on the same stamped build and confirmed every figure. It raised one minor wording error and two nits.
+- Did: ui/AS-BUILT.md now says the scale cold loads are over their 400 ms budget only for Cases (382 to 498 ms) and Standup (396 to 498 ms), and names Overview (419 to 467 ms) and Case Manager (403 ms) as inside their own 500 and 600 ms budgets. PHONE-FIT.md now says the real Demo's Event activity counts (53, 26 and 7) come from this run and follow the clock, since the Demo picks them from the 24 hours before now. In known-limitations.md the route-header figures are marked as the Demo column, and the Cases route header medians at 2,000 cases (51 to 106 ms) are added. Every figure was checked against the raw results, so nothing was re-measured. Knowledge corpus regenerated.
+- Tests: the records, docs and Round 19 backend tests gave 1,105 passed (proxy and AWS variables unset). build_app_knowledge --check is current (1,310 chunks). check_docs passed (91 pages).
+- Status: done; uncommitted for the orchestrator. The reverifier then compared every table cell with the raw results (0 mismatches), re-ran its own sample at an idle load and resolved all five items.
+- Next: none for this pass.
+
+### 2026-12-14 01:55Z, orchestrator, Round 19 closing gates, idle measurements, baseline and pull request
+- Context: close Round 19 on `claude/round19`: merge the chat open-list fix, run the full gates on the final tree, re-measure the Console budgets on an idle machine, record the baseline, and open the pull request into `Testing` as the user chose.
+- Did: added the chat-open reverifier's two nits on `r19/chat-open` (2f9edb9a): a small-store test that the open filter leaves the newest Event activity out of the listed rows (es, sql and a third-party store; with the push-down removed it fails on es and sql), and a sentence in the known limitation that a case list with the open filter never lists or counts open Event activity. Merged `r19/chat-open` (094e3180; the knowledge manifest conflict was resolved by regeneration, 1,310 chunks). Added the 18 sub-agent Journal entries that were missing, in time order (d0f2cb5f). Ran the full gates on that tree, then a workflow re-measured the budgets on an idle machine, with a verifier, a repair and a reverifier; every item was resolved (records commit 236c1198). Applied the reverifier's optional nit: the public page now says the 16.8 ms scroll p95 passes because the budget allows 0.5 ms of timer jitter over one 60 Hz frame. Filled the Round 19 baseline in AGENTS.md and the gate figures in docs/HANDOFF.md.
+- Tests: backend full suite 15,538 passed, 31 skipped, 0 failed (proxy and AWS variables unset). Ruff fatal clean over the CI scope. webui test:strict 11,113 passed, 21 skipped / 905 files with no stderr (no `dist/`, as CI runs). eslint 0 errors and 0 warnings. npm run gates passed (37 tokens, contrast on 270 axes, CVD ramps, 365 login composites). check:types without drift. The full build is clean; the stamped build:app has 3,750 modules and an entry chunk of 316,622 B (316,576 B unstamped) against 318,986 B, and first paint passes 33 of 33 with REQUIRE_DIST_BUILD=1. docs:check, check_docs (91 pages), build_app_knowledge --check (1,310 chunks), build_release_notes --check (newest update 0.2.1.2026-12-r19), check_version and check_ci_contract (3 workflows, 3 Dockerfiles) pass. After the records and baseline edits, the records, docs, Round 19 and AGENTS-reading tests passed (1,105, 650 and 486).
+- Status: done; pushed, with the pull request into `Testing` opened after this push. Merging waits for the user.
+- Next: the maintainer should retake the first-run source figures (install-04a to install-04c, INSTALL figures 6 to 9, first-run.md) from a fresh install, and the screenshots that still show 0.2.0; run probe_source_test.py on a real 8.19 cluster and on OpenSearch; then M5 canonical bootstrap and the 0.2.1 release steps. Optional ROADMAP follow-ups: a compact case list read, and steady first loads for Chat and Runbooks.
+
+### 2026-12-14 02:30Z, PR 158 review fixer, attach buffer keeps references through a failed or cancelled save
+- Context: an automated review of PR 158 (P1) said a timed flush whose case save failed lost its pending Event activity references, though those events can be behind the durable polling cursor (#4).
+- Did: verified the finding and reproduced it. In engine/case_members.py, flush_case now reads first, then takes, and restores on a failed save (returns False) or a cancelled one (re-raises). restore() puts kept entries back unfiltered, ahead of later ones and within the bound. A save that may have landed keeps its overflow count beside a witness key, so take(against=...) never counts it twice. In engine/ingest.py, _attach_cluster_to restores its take on failure. In agents/pipeline.py, _members_for holds its take until the build saves (settle), and releasing the case write hold puts back an unsaved take, so the failure path's case keeps the buffered references. flush_over_limit drops a failing case and keeps its bound.
+- Tests: tests/test_attach_buffer.py gains 11 cases, 9 of which fail on the previous code. Related modules: 885 passed, 2 skipped. Full backend suite: 15,549 passed, 31 skipped, 0 failed. Ruff fatal clean. decide(), risk.py and signatures.py unchanged.
+- Status: done, committed on r19/cx-members (c2e3512a), not pushed.
+- Next: merge into claude/round19. The known limitation for the 1,000-reference bound already describes the fixed behaviour.
+
+### 2026-12-14 02:40Z, fix agent, Trial view exact-test search off the critical path
+- Context: The PR 158 bot finding (P2) said GET /api/runbooks/{id}/trial ran linear exact McNemar searches on the event loop. I verified it was real: with 2,000 classified disagreements on one side, about 38 s per view.
+- Did:
+  - runbook_trial_stats._smallest is now a binary search over the same window, at most 11 exact tests, with the proof that p never rises in its docstring.
+  - stats.mcnemar_exact builds the binomial terms one from the last with exact integers. It gives the same integer tail and a bit-identical float, and replay scoring shares it.
+  - build_telemetry runs the pure stats.telemetry fold in asyncio.to_thread.
+  - Added one CHANGELOG sentence under Trial review fixes.
+  - New test file: backend/tests/test_round19_trial_search.py.
+- Tests: new file 53 passed. The 26 modules touching the changed code: 688 passed. Records and docs tests: 458 passed. Ruff fatal clean. Measured view build: 7.8 s and 38 s before, 75 to 80 ms after. Telemetry's longest loop stall: 140 to 230 ms before, 32 to 41 ms after.
+- Status: done. Committed on r19/cx-trialstats, not pushed.
+- Next: The orchestrator merges r19/cx-trialstats into claude/round19 and replies on the bot thread. decide(), risk.py and signatures.py are untouched.
+
+### 2026-12-14 02:55Z, fix agent, Trial view figures and progress off the event loop
+- Context: The verifier of the PR 158 trial-search fix (P2) had one minor problem: build_view still ran figures and progress on the loop. It also had three nits: the reference scans used the new exact test, the test time was about 10 s, and the interpreter lock comment could be more precise.
+- Did:
+  - build_view runs stats.figures and a new pure _progress helper (disagreements and progress_of) through asyncio.to_thread. The reading is still stored on the loop between the two hops.
+  - Both thread-hop comments now explain the interpreter lock.
+  - The CHANGELOG Trial review fixes sentence now names the view and the telemetry.
+  - In test_round19_trial_search.py:
+    - The grid reference scans use the old sum, cached.
+    - A new test checks each spot answer with the old sum.
+    - The spot lists are trimmed.
+    - An off-loop test covers both routes.
+- Tests:
+  - New file: 57 passed. The view off-loop test fails on the previous route code.
+  - 32 related modules: 878 passed. CHANGELOG readers: 259 passed.
+  - Ruff fatal clean. check_docs passed with 91 pages, the knowledge corpus is current, and check_version is consistent.
+  - The longest GET /trial loop stall at 2,000 records fell from 81 to 134 ms to 39 to 58 ms. The remainder is the store's record decoding.
+- Status: done. Committed on r19/cx-trialstats as ec283e01, on top of ea183a79. Not pushed.
+- Next: The orchestrator merges r19/cx-trialstats into claude/round19 and replies on the bot thread. decide(), risk.py and signatures.py are untouched.
+
+### 2026-12-14 03:40Z, PR 158 review fixer (second pass), attach buffer counts put-back entries once
+- Context: the verifier found that the first fix (c2e3512a) added a double count. After a save that landed and then raised, the put-back entries were already stored, but a later add() that evicted them from the newest 1,000 counted them as certain overflow. The result was member_count 3,800 instead of 3,500 through attach_cluster, and the attach history was over-counted too.
+- Did: in engine/case_members.py, restore() marks each put-back entry with its save's witness key. One eviction helper sends a marked entry to that witness's count, which take() hands out only when the stored case lacks the witness. take(against=...) leaves out entries a merge into that case would not count, the same test merge_members applies, which also closes the no-witness overflow path. restore() drops later entries at or below the take's floor. Docstrings say what holds. The Help Center, CHANGELOG and known limitation already match, so docs are unchanged.
+- Tests: tests/test_attach_buffer.py gains four regression cases and a 40-seed fuzz of interleaved failed saves; 44 of its 66 cases fail on c2e3512a, all pass now. Related modules: 1,571 passed, 2 skipped. Full backend suite: 15,593 passed, 31 skipped, 0 failed. Ruff fatal clean. decide(), risk.py and signatures.py unchanged.
+- Status: done, committed on r19/cx-members (4c84a14d on top of c2e3512a), not pushed.
+- Next: merge r19/cx-members into claude/round19.
+
+### 2026-12-14 04:30Z, PR 158 review fixer (third pass), attach buffer witness chains and current copies only
+- Context: the verifier found a residual double count. A take resolved against a copy that may be out of date (a failed re-read leaves the caller's or the run's earlier copy) handed out a count that a landed save had stored, then filed it under the new witness only, giving 11,604 against 11,302. It also raised two correct nits: a lost take at shutdown, and a take that raised.
+- Did: in engine/case_members.py, counts and put-back entries carry a witness chain. take(current=True) settles a chain against a copy read under the case lock; other takes hand it out for restore to extend. take reads before it removes entries. A new fuzz then showed a wider root cause: an attach on an earlier copy buffered events the stored case held, and the bound turned them into a count that could not be checked again (12,000 against 11,500, no failed save). So engine/ingest.py now buffers only an attach whose copy was re-read under the case lock. State shutdown flushes again after the tenant writers are cancelled. The known limitation now names a failed save while the server stops, and the knowledge corpus was regenerated.
+- Tests: tests/test_attach_buffer.py has 99 cases (10 fail on 4c84a14d), including a 24-seed fuzz with earlier copies standing in, plus 600 extra stress seeds. The verifier's probes and fuzz pass. Related modules: 1,644 passed, 2 skipped. Full backend suite: 15,626 passed, 31 skipped, 0 failed. Ruff fatal clean; check_docs and the knowledge check pass. decide(), risk.py and signatures.py unchanged.
+- Status: done, committed on r19/cx-members (34996dcf on top of 4c84a14d and c2e3512a), not pushed.
+- Next: merge r19/cx-members into claude/round19. Consider listing the earlier-copy overwrite hazard of a failed re-read in known-limitations.md.
+
+### 2026-12-14 05:11Z, sub agent (PR 158 attach buffer), count witness and a failed attach re-read
+- Context: closed the last verifier's two minor points on branch r19/cx-members, which fixes the PR 158 attach buffer finding.
+- Did: save_witness now returns the member count a save writes when the save stores no new key, so a count-only save that landed and then raised is never counted again; the Witness type is str or int, and _witness_test checks keys and counts (engine/case_members.py). An Event activity attach whose re-read under the case lock fails now raises to the retry boundary before it takes, buffers or saves, instead of saving the caller's copy over a timed flush another pass saved (engine/ingest.py). The poll cursor stays where it was, a pushed batch is retried, and this matches Round 16 B10. Added a known limitation describing what remains (pipeline rebuilds whose second read fails, an attach whose re-read finds no case, the count-only under count) and regenerated the knowledge corpus.
+- Tests: two new tests that fail on the previous code and pass now; test_attach_buffer 102 passed; 54 related modules 1097 passed, 1 skipped; 47 Round 19, Demo and events modules 1998 passed; re-run after the final docstring edits 170 passed, 1 skipped; ruff fatal clean; knowledge check current (1311 chunks); check_docs passed (91 pages); decide(), risk and signatures untouched.
+- Status: done, committed as 8eec792d, not pushed.
+- Next: decide whether pipeline rebuilds should also go to their retry boundary when the second read fails, instead of saving the run's start copy.
+
+### 2026-12-14 06:05Z, sub agent (PR 158 attach buffer), verifier leftovers on the known limitation
+- Context: closed the last verifier's minor point and two nits on branch r19/cx-members, which fixes the PR 158 attach buffer finding.
+- Did: confirmed with a temporary probe that a retried tick opens a second case (and pays a second investigation) for a cluster whose case the failed tick opened and its investigation closed. This predates the branch and the failed case lookup reaches it too. Documented it in the known limitation "A rebuild whose second read fails saves the copy its run began with", with a required change. Said there that erased references come back only while they are inside the correlation look-back. Noted in the count-only witness test that its buffer state is built by hand. Regenerated the knowledge corpus. No application code changed.
+- Tests: test_attach_buffer with the docs and knowledge modules 417 passed; 12 member and ingest modules 315 passed, 1 skipped; ruff fatal clean; knowledge corpus current (1312 chunks); check_docs passed (91 pages); decide(), risk and signatures untouched.
+- Status: done, committed as 92020191, not pushed.
+- Next: decide whether a retried tick should recognise the events of a case it opened and closed before it failed, and whether pipeline rebuilds should go to their retry boundary when the second read fails.
+
+### 2026-12-14 07:40Z, orchestrator, Codex review fixes merged, CI timeout headroom
+- Context: the automated review of pull request 158 raised two findings: an Event activity case's waiting member references were lost when a timed flush's save failed (P1, non-negotiable #4), and the trial view's needed-count searches ran linearly on the event loop (P2). Both were fixed and adversarially verified in two workflows (entries above), then merged.
+- Did: merged `r19/cx-trialstats` (binary search over the same window, an exact McNemar test built term by term with identical floats, the view's and telemetry's folds in worker threads) and `r19/cx-members` (a failed or cancelled save puts its take back, witness chains so a save that may have landed is counted once, an attach whose read under the case lock fails stops the tick before its cursor moves, a second shutdown flush). Gave "A retried tick can open a second case" its own known limitation and named the count-only under count in the witness docstrings; added the attach buffer fix to the CHANGELOG. The first CI run on the merged head was cancelled at 97% by the backend job's 35 minute timeout: the whole run was about 35% slower than the run before it on an otherwise similar tree, the two new test files take 23 s locally, and Round 18's runs of the same job ranged 21 to 29 minutes. The 35 minute bound dates from August, when the suite was a fraction of today's 15,686 tests, so the backend job's timeout is now 50 minutes with a comment saying it is a hang guard; no other gate changed.
+- Tests: full backend suite on the merged tree 15,686 passed, 31 skipped, 0 failed (proxy and AWS variables unset). The two new test files 159 passed in 23 s. Ruff fatal clean; check_docs (91 pages), the knowledge corpus (1,313 chunks), check_version, the release notes and check_ci_contract (plus its 75 unit tests and 126 release and distribution guard tests) pass. decide(), engine/risk.py and engine/signatures.py untouched.
+- Status: done; pushed to `claude/round19` for pull request 158.
+- Next: answer and resolve the two review threads once CI is green on the new head; merging waits for the user.
+
+### 2026-12-16 09:10Z, orchestrator, Round 20 start: specs for LOGS and HUNT
+- Context: the operator asked for Round 20: keep event ingestion and let the investigator browse all logs and events in the SIEM to investigate alerts better, make chat tell alerts from event logs, build the 06:00 daily event review, rebuild the chat page so it is sleek and clean, add a Health page to Settings, share screenshots during development, and make everything release-ready because 0.2.1 goes to main after Testing. Branch `claude/round20` from `92ace0fe` (Round 19's merge into Testing).
+- Did: wrote binding round decisions R20-D1 to R20-D5 (fold into 0.2.1, KV only, no new dependency; investigator log access v2 built fully; the review off by default with one-click enable; record kind on every row and aggregate chat or the investigator sees; the 12 non-negotiables hold). Five package specs, each written, critiqued by an independent agent and revised: LOGS (`docs/research/2026-12-round20/logs/`, 48 critique points, 47 resolved, 1 declined with its reason) and HUNT (`hunt/`, 62 points, all resolved) are committed here; CHATUI, HEALTH and REL follow. Reconciled the two backend specs: HUNT binds to the LOGS interface names, the investigator scenarios are HUNT's frozen corpus contract (124 scenarios: 74 true positive, 31 false positive, 19 needs a person), HUNT adds no benchmark ledger surface, and the merge order is LOGS part 1, HUNT part 1, LOGS part 2, HUNT part 2, HEALTH, CHATUI, REL. LOGS-D2 refines R20-D2: v2 ships opt-in in 0.2.1 whatever the corpus lane reads, because its token cap is six times v1's and the release goes to main next; the mode comparison measures it live.
+- Tests: none yet (specs only).
+- Status: in progress.
+- Next: build LOGS part 1 and HUNT part 1's first three items in worktrees, then the Console packages once their specs are revised.
+
+### 2026-12-16 11:55Z — orchestrator — Round 20 CHATUI: a ground-up chat direction chosen and folded into the spec
+- Context: Round 20 CHATUI. The operator asked for the chat page to be reworked from the ground up ("sleek, professional, clean and appealing to the eye"), so before any chat code three bolder directions were drawn beside the first draft and judged.
+- Did: Three designers drew B "Analyst workbench" (a context rail), C "Premium assistant" (one column edge, borderless tinted panels, a floating composer) and D "Focused command" (dense, keyboard first) as rendered mockups in both themes on desktop and phone (`docs/research/2026-12-round20/chatui/directions/`, with the first draft kept as A). Three judges scored all four for appeal, analyst use and buildability (totals C 23.5, D 19.5, A 19, B 18). C won with 15 grafts (among them D's Records by kind panel, B's lead paragraph and start tile eyebrows, the Logs explorer's alert glyph, no drawn progress for log reads because the log tools report none). The design lead folded C into `chatui/SPEC.md` (new section 6.0, decisions D30 to D40, acceptance A42 to A51) and rebuilt the mockup (21 views); a verifier checked it against the code and made 18 fixes. The orchestrator resolved open question Q9: the entity profile's count and table title say "Records" and "Matching records", because they count alerts too, and relayed LOGS requests 4 to 7 (the record-kind artifact, one alert glyph across the Console).
+- Tests: none (design and spec only); every new text colour pair computed at AA in both themes.
+- Status: done; CHATUI part 1 build next.
+- Next: build CHATUI part 1 (frame, start, composer, inspector) and part 2 (process line, blocks, record kind), each reviewed; LOGS part 2 takes requests 4 to 7.
+
+### 2026-12-16 09:48Z, sub agent (LOGS part 1 step A), record kinds, the read limiter and chat reads audited before the send
+- Context: Round 20 LOGS part 1, step A of 2. Build the foundations of investigator log access and of chat telling alerts from event logs, per the LOGS SPEC and the round decisions, on branch `r20/logs` from `45b39b56`.
+- Did:
+  - Configuration: `investigator_logs` (v1 default, repaired on load, 422 on out-of-range writes, a `mode_version` marker that moves a stored v1 to v2 once only when its constant is at least 1, currently 0) and `Preferences.investigation_caps()`. Two capped caps: log reads per investigation (12, at most 100) and per minute per source (120, at most 6,000).
+  - Contracts: the LOGS constants block, and evidence references on findings (`event_refs`, `queries`, `read_refs`) with truncating validators. The cases mapping extension adds them; `queries` stays out of a stored case unless the extension was proven. `types.ts` is in sync and the API types are regenerated.
+  - Record kinds: `engine/record_kind.py`, with alert, event or undeclared from the feed's declared role only. Data stream backing indices are filed by their stream on read paths only, and the index list is re-read when it may miss the window's newest index.
+  - Chat and alerts versus event logs: rows, aggregates, entity profiles and query blocks carry `record_kind`. `search_logs`, `log_stats` and `investigate_entity` filter by kind with a native `_index` clause, an exact zero with the reason, `not_searchable`, or a Python filter for push rings and Demo simulators. `log_stats` groups by record kind exactly. Chat also gets a prompt section, case origin in `search_cases` and `get_case`, and no Logs link for a kind-filtered call.
+  - Reads: `engine/source_read_limiter.py`, a per-source token bucket with chat ahead of investigation ahead of review, shown on the source health row. The send seam in `connectors/base.py` refuses a metered agent read outside its read scope and runs the caller's audit callback before the request leaves.
+  - Chat audit rows: chat writes one durable `ES_QUERY` row per read before the send, compatibility mode included. A failed audit write sends nothing and says so; end-of-call rows name the read id.
+  - Readers: `engine/read_audit.py` folds those rows in the rationale, the Timeline, the trace spans and the case trace route, and labels a read with no outcome "Read sent; no outcome recorded".
+  - Notes: STEP-A.md records the exact names, the deviations and step B's list.
+- Tests: 119 new backend tests in ten files, all passing. Targeted runs of every touched or pinning suite are green after re-pinning the row key sets, the table columns, the sample keys and the chat prompt length budget (19,700). Ruff fatal clean; webui check:types without drift; tsc clean; `decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py` unchanged, with N1 pinning their SHA-256 values.
+- Status: done (step A).
+- Next: step B builds the v2 adapter and wires `investigation_caps()`, the investigator's own pre-send rows with `log_reads` outcomes, the tool context factories with `read_timeouts`, grounding and the fail-safe, the investigation-reads route, the trial and replay pieces, and the Demo planner's kind wording.
+
+### 2026-12-16 11:00Z: LOGS builder: Round 20 LOGS part 1 (steps A and B)
+- Context: Round 20 package LOGS, part 1 of the SPEC's build split. The investigator browses all logs (v2, opt-in), every agent log read is audited before it is sent, chat tells alerts from event logs, and runbook trials run in the live run's mode.
+- Did:
+  - Step A: the `investigator_logs` settings and the two log read caps, record kinds everywhere chat sees a row, the per-source read limiter and the send seam, chat's reads audited before the send, and pre-send rows folded in the readers.
+  - Step B, the adapter: `agents/investigator_logs.py`, the v2 adapter. Tenant, Demo and single-source tool-context factories are bound when built, never reading Demo state at call time. The v2 tools sit behind a fan-out check and an enrichment allowlist. Also: the opening read with its own tool-call row, the case window and the 24h/7d/30d ladder, observation digests, and grounding with member, sample and read references and a fail-safe to NEEDS_HUMAN that never touches `decide()`. Lead mode is ready for HUNT.
+  - Step B, wiring: v1 `es_query` reads now write a durable pre-send row and record their outcome on the tool-call row. `investigation_caps()` is read by every consumer, the trial worker's bound included. `render_cluster` has kind lines, the investigator prompt has the kind sentence and the v2 sections, and the formatter's draft leaves out the evidence references.
+  - Step B, trials, replay and Demo: runbook trials run in the live run's mode under the review class, with a durable `runbook.trial_shadow_read` row before each read (bounded at 100). Replay is pinned to v1. The Demo investigates in v2, its health rows show the read limiter, and the Demo chat planner asks for and counts alerts, event logs and records by kind.
+  - Measurement and docs: the worst-case token measurement script and planner (p95 88,283, so the 120,000 default holds); MEASURE.md and HANDOFF-part2.md, with wire samples from the seeded Demo.
+  - Tests: the part 1 acceptance tests from SPEC 9.1 (B1 to B7, C1 to C15, G1, G3, G6, G7, T1, E5, N1 to N3, A6, the Demo pins), with a v1 golden taken on the Round 19 merge.
+  - Decision core untouched: `decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py` are byte-identical.
+- Tests:
+  - Targeted backend run over 165 affected files: 6919 passed, 1 skipped, 1 failure. The failure was an order-dependent trial test, fixed and re-run three times green.
+  - Ruff fatal set clean; `check:types` with no drift; the audit catalogue Vitest passes.
+- Status: part 1 done, with these deviations:
+  - The Demo has no seeded case whose entity appears on a second Demo source in its window, so the cross-source evidence pin waits on a Demo data decision.
+  - The Demo answers "how many alerts" through its indicator hunt.
+  - A failed v2 context falls back to v1 tools.
+- Next: LOGS part 2:
+  - The investigation reads route and the Console reads module; findings with references and the event views; the Settings group.
+  - The mode comparison (routes 2 to 4); the evaluation module and the corpus lane on HUNT's corpus.
+  - `record-kind.ts` with `recordKindFilterWord` for CHATUI; docs, screenshots and measurements.
+
+### 2026-12-16 12:03Z: LOGS part 1 fixer: investigator log access v2 and chat reads, review fixes
+- Context: LOGS part 1 (SPEC section 8, Part 1: v2 adapter, record kinds, the source read limiter, the send seam, chat reads audited before the send, trials in the live mode, the Demo in v2). An independent review reported ten findings (LOGS1-R1 to R10). Each was checked against the code; nine were fixed, and one (R9) is waiting for an orchestrator ruling.
+- Did:
+  - HUNT's one-line "where" now works: the filter keys and schemas of search_logs and log_stats are built from ADAPTER_PASSTHROUGH_KEYS (tool_keys, filter_keys). The read keeps its where text, and grounding fills EvidenceQuery.grammar through engine.hunt_grammar.grammar_text when that module is present.
+  - A chat read of a connector or fan-out target that does not announce its sends is announced once in scoped_read, before the read, so its pre-send row is still written before the send.
+  - read_scope reuses a watched read record only when it is the same source's.
+  - A cited read adds its newest unseen rows.
+  - The legacy chat read in the agent loop says busy or audit failed, in the run log and on its end row.
+  - The read limiter no longer polls every 10 ms: a waiter sleeps until the next token arrives or until a waiter ahead of it leaves the queue.
+  - LogAccessOptions.max_window defaults to 30d, so HUNT's lead-mode call works as the contract writes it.
+  - The SourceHealthRow.read_limiter comment now says Demo rows carry it.
+  - The part 2 hand-off and STEP-A record the fixes, new deviations 11 to 13, and that CHATUI Q9 is a part 2 item.
+- Tests:
+  - 74 backend test files touching the changed modules: 3,271 passed, 1 failed. The failure is the records test test_docs_round13_records (HANDOFF names Round 19 while the Round 20 research folder exists); it fails from the base onwards and is not caused by these fixes.
+  - The 12 legacy chat path files: 559 passed. Every new test fails on the pre-fix code.
+  - Ruff fatal set clean; check:types shows no drift; case_manager, risk and signatures are unchanged.
+- Status: done. LOGS1-R9 is waiting for an orchestrator ruling: Demo cross-source telemetry for the 5.13 event_ref pin, and log_stats versus search_logs for the Demo's "how many alerts" answer.
+- Next:
+  - LOGS part 2 applies CHATUI Q9 and Requests 4 to 7.
+  - HUNT part 2 adds "where" to ADAPTER_PASSTHROUGH_KEYS (one line). If its grammar_text takes parsed conditions, it adjusts investigator_logs._grammar_text.
+  - REL writes the Round 20 records, which also fixes the records test.
+
+### 2026-12-16 09:45Z, HUNT implementer (part 1, items 1 to 3): strict fake, use-case catalogue, evaluation corpus
+- Context: Round 20 HUNT part 1, items 1 to 3 (HUNT-10, HUNT-01, HUNT-02), on r20/hunt from the claude/round20 head with the LOGS and HUNT specs. These items touch no shared file; items 4 to 9 wait for LOGS part 1.
+- Did:
+  - HUNT-10: the in-memory Elasticsearch fake gained an opt-in strict mode that refuses, with the body path, anything it does not implement, and an optional clock for `now` bounds. New in it: per-index `_seq_no`; `_index` and `_id` composite sources and terms fields; the `filter`, `top_hits` and `random_sampler` aggregations; terms `include` and `order`; `function_score` with `random_score`; `sum` (strict only); injected partial answers; and a cached address parse (about three times faster). The lenient default answers as before, and the new aggregations also answer there for the Demo source.
+  - HUNT-01: 18 use-case TOML files, the catalogue loader and pure validator, a stdlib Help Center generator with `--check`, and the TOML files as package data.
+  - HUNT-02: the seeded evaluation corpus. Four sources (declared events and alerts feeds with alert and signal rows in the events indices, an EDR, an undeclared store, a 500-event push ring). Profiles: full (about 42,000 documents) and review (about 6,000). December storylines with decoys, the low-and-slow spray, the HUC-18 row, data-gap variants, canaries with expected slots and a rotation override, and 124 investigator scenarios in the frozen contract LOGS reads.
+  - STEP-1A.md and MEASURE.md written.
+- Tests: the five new test files, 132 passed. The 41 files that exercise the fake, 1,566 passed (new files included). 22 metrics, replay and trial files, 818 passed, 2 skipped. Ruff fatal set clean. Frozen engine files unchanged. Wheel and sdist carry the use-case files.
+- Status: done for items 1 to 3. Deviations (strict table scope, lenient support, use cases left as drafts, generated page not yet in the nav) are recorded in STEP-1A.md.
+- Next: after LOGS part 1 merges, items 4 to 9. The primitives and reader on LOGS' send seam, with every body pinned against strict mode. The library, reusing the catalogue checks. The prompt, outcome and tool gate, then mark the December use cases tested and wire the CI lane. Part 2 runs the canary recall on the review profile; part 3 commits the generated use-case page and its nav entry.
+
+### 2026-12-16 10:05Z, HUNT fixer (Round 20, part 1 items 1 to 3): review fixes for the strict fake and the corpus
+- Context: An independent review of HUNT part 1 items 1 to 3 (HUNT-10 strict fake sampling, HUNT-01 use-case catalogue, HUNT-02 evaluation corpus) on branch r20/hunt reported five findings, R1 to R5. All five were verified and confirmed.
+- Did:
+  - R1 (major): in `app/es/fake_sampling.py`, `function_score` with `boost_mode` `multiply` (the default) now multiplies the random value by the inner query's score with no stand-in value. A filter-only `bool` gives 0 as in Elasticsearch, and an empty `bool` scores 1 (match_all).
+  - R2: strict mode refuses a `query_string` that is not `field:value` clauses joined by an explicit upper-case AND (bare spaces, lower-case `and`, bare words, empty, reserved characters), and a non-UTC `time_zone` beside a `fixed_interval`. The `match` long form reads its `query` in both modes (`app/es/fake.py`).
+  - R3: the golden tests compute scores and sampler draws with their own SHA-256 helpers from the SPEC 4.12.7 formulas, and the fake's formula functions are pinned to literal values.
+  - R5: the corpus st02 user agent names `sqlmap.example`, and the documentation-range test checks the host of every URL in every string field.
+  - R4: STEP-1A assigns `scripts/probe_hunt_sampling.py` to item 4 with its coverage (both boost modes over a filter window), tells item 4 to send `boost_mode: "replace"`, and records the new semantics and refusals.
+  - Commits: 94c5cdf3, 1232b1bd, c10ba3ed.
+- Tests:
+  - tests/test_hunt_fake_sampling.py: 74 passed. 12 of the new tests fail against the original fake files.
+  - 14 hunt and fake-related backend files: 358 passed.
+  - Ruff fatal set clean.
+  - `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged since 45b39b56.
+- Status: done for items 1 to 3. Items 4 to 9 are not built yet.
+- Next: item 4 builds the primitives with `boost_mode: "replace"` for every `random_score`, and builds the read-only sampling probe. A strict test that sets a feed query writes it as `a:x AND b:y`.
+
+### 2026-12-16 12:20Z, orchestrator, Round 20 wave A merged: LOGS part 1 and HUNT part 1 items 1 to 3
+- Context: Round 20 wave A (LOGS part 1 in two steps, HUNT part 1 items 1 to 3), each reviewed independently for its contract and then fixed.
+- Did: merged `r20/logs` (LOGS part 1: record kinds, the source read limiter, every agent log read audited before it is sent, the v2 investigator adapter behind `investigator_logs.mode`, grounding, trials in the live run's mode, the Demo in v2; 10 review findings, 9 fixed, 1 ruled) and then `r20/hunt` (the strict Elasticsearch fake, the 18 hunt use cases, the seeded evaluation corpus; 5 review findings, all fixed or assigned) into `claude/round20`. Rulings on LOGS1-R9 recorded in the round decisions: LOGS part 2 adds a small cross-source storyline to the Demo events corpus for one seeded case (bounded; if it moves too many pins, the pin moves to the evaluation corpus and the limitation is recorded), and the Demo planner counts alerts with `log_stats` as LOGS SPEC 5.12 says.
+- Tests: targeted suites after the merge (see the next entry).
+- Status: in progress.
+- Next: HUNT part 1 items 4 to 9, then LOGS part 2 (with the CHATUI requests 4 to 7 and the Records wording) and HUNT part 2.
+
+### 2026-12-16 12:59Z, HEALTH (build agents, parts 1 and 2, then review fixer): Settings Health page
+- Context: Round 20 package HEALTH (health SPEC with its section 12 critique resolution, and the DECISIONS house rules): a Health page in Settings showing the running application's stats and health metrics. Built in two parts on r20/health from the Round 20 specs, then fixed after a contract review and an experience review (17 findings).
+- Did: Part 1 (backend): fail-open runtime counters in the gateway, event bus, cache, audit writer, jobs, chat, requests and notifications; process probes; a 10 s sampler with hour and day series; the 45-check catalogue with dwell, verdict, section states and per-grant viewer filter; `GET /api/health/runtime` and `/api/health/runtime/support` (settings:read, one coalesced `health.support_copied` row). Part 2 (Console and docs): Settings, Organization, Health with toolbar, status panel, eight-tile strip, eight groups, trends, Copy diagnostics, the restart and second-process lines, the top bar scope sentence, and Help Center pages. Review fixes: the hour trend withholds running investigations without cases:read; withheld worker failures carry a neutral key and link; windowed counters include the start-up minute; the Demo cache keeps one tagged slot per kind; Live updates count the Demo's event bus; peak memory is never below current memory; the three limiter fixture tests hold before and after LOGS merges. On the Console side, the eight groups became a second lazy chunk (both chunks under 60 KB). Keyboard focus now survives Refresh, Copy diagnostics and Try again (opt-in `holdFocus` on RefreshButton). Every computed figure, the verdict and each state word have an Explain, with thresholds pinned to the server constants. Trend labels read "highest {value}, last hour" in the value's unit. The failure legend shows only with a failure. Provider, phone source and Platform wording corrected. The "What each check means" Help Center section now leads the Health topic's Ask about this.
+- Tests: on the HEALTH backend test files, route coverage and app knowledge, 439 passed and 5 skipped (the producer contract tests, which wait for LOGS and HUNT); on a tree with LOGS part 1 merged, the HEALTH files gave 197 passed and 2 skipped. Ruff fatal set clean. On the Health, settings and touched Console specs, 600 Vitest tests passed in 47 files, and the guard specs passed (90 tests). tsc, lint (0/0), gates, check:types (no drift), check_docs (91 pages) and the knowledge corpus check (1,332 chunks) all pass. The stamped entry is 317,011 B (+389 B, inside HEALTH's 400 B), and bundle-first-paint passes 34 of 34. On the seeded Demo, axe found 0 violations in light and dark at desktop and phone width.
+- Status: done; the producer contract tests skip until LOGS and HUNT merge.
+- Next: the integrator enables the producer contract tests after the merge, adds HUNT's review route to `WORKER_LINKS`, regenerates the console map and knowledge corpus on the merged tree, and reruns test_health_producers.py. REL handles the Demo cache address in run-demo.sh, retakes the Health screenshots, and drops the chunk-size known limitation.
+
+### 2026-12-16 12:59Z, REL part 1 fixer: two reviews of part 1 fixed (18 findings)
+- Context: Two independent reviews of REL part 1 (release contract and docs accuracy) reported 1 blocker, 1 major-class process fix, and 16 more, all on branch r20/rel before the packages merge.
+- Did: The What's new spelling guard reads every release whatever its status and exempts only the published 0.2.0 and 0.1.1 updates, named one by one (REL1-B1). The screenshot pipeline scrubs its report with every scene's strings, parks the pointer before each capture, enforces the canvas rule, matches a common account name only in a path or an account, places each callout disc at its ring's left middle with collision fallbacks, keeps a set port range and waits for a closed port, and frames install-01 at 900 pixels. The wizard copy reads "normalises" and joins the copy guard. Docs: 0.2.md (21 checks for an Elasticsearch source), INSTALL (Elasticsearch-only pre-seed, at most one filled primary action, test event for HTTP receivers), first-run, README (Add a source flow), the testing release steps (retake on Testing before the freeze), the Help Center index (no dashes, British spelling), the screenshots page. New backend/tests/test_round20_rel_records.py (acceptance 11, 16, 17). 16 images retaken from a full two-scene run (33 written, 10 unchanged, 0 failed); Demo retakes kept out. AS-BUILT gains the fixer table and the records part 2a owes.
+- Tests: REL backend tests 120 passed; records, release and docs set 999 passed, 1 skipped, 1 known failure (the start-here test, fixed by part 2a's HANDOFF update); lane unit tests 49 passed; rollback lane pinned and self-forward passed on PostgreSQL 16; check_docs (92 pages), notes, knowledge (1,315 chunks), docs:bundle and docs:check, check_version, ruff fatal set, take.py --check-only, tsc, lint, guards and wizard, source flow and What's new tests (166) pass.
+- Status: done (commits daceccdb and 04e83e1a, not pushed).
+- Next: part 2a writes the CHANGELOG lines listed in AS-BUILT, adds acceptance 12 and 13, sets the Round 20 featured crops and reruns the lane on the merged tree; part 2b adds acceptance 14, 15, 18 and 20.
+
+### 2026-12-16 13:10Z, orchestrator, Round 20 HEALTH and REL part 1 merged
+- Context: Round 20 HEALTH (the Settings Health page) and REL part 1 (release readiness for main) finished, each reviewed twice and fixed.
+- Did: merged `r20/health` (17 review findings, 16 fixed, 1 handed to REL) and `r20/rel` (19 review findings, all fixed) into `claude/round20`, ahead of LOGS part 2 and HUNT part 2, which build on their own branches; the integration resolves their seams. Regenerated the API types, the console map and the knowledge corpus (1,334 chunks) on the merged tree. Accepted REL's two edits outside its list (one copy word in the setup wizard, one guard line) and the callout disc placement. Handed to REL part 2a: a Demo started by the demo script reads no cache server instead of an unreachable one (HX-11), the Help Center fonts the stylesheet names but does not ship, the lane run again on the merged tree, and the HEALTH and REL record lines.
+- Tests: HEALTH, limiter, knowledge, REL, Health route and setup wizard suites on the merged tree: 621 backend tests passed (2 HUNT contract tests skip until HUNT part 2 merges), 166 Vitest specs passed; docs check (92 pages), release notes, version and API type checks pass.
+- Status: in progress.
+- Next: LOGS part 2, HUNT part 1 items 4 to 9 and part 2, CHATUI parts 1 and 2; then HUNT part 3, the integration review, REL part 2a records and the pull request into Testing.
+
+### 2026-12-16 13:14Z: HUNT part 1 builder (items 4 to 6): primitives, library, chat hunt tools, prompt, Demo plans
+- Context: Round 20 HUNT SPEC section 8 part 1, items 4 (HUNT-05), 5 (HUNT-06) and 6 (HUNT-03), on r20/hunt-2 from the merge of items 1 to 3 and LOGS part 1.
+- Did:
+  - engine/hunt_grammar.py: the model filter seam (MODEL field list; @role, @source and @feed refused; grammar_text for LOGS' grounding).
+  - engine/hunt_primitives.py: eight primitives with golden bodies and per-read budgets of at most 12 requests. random_score on _seq_no with boost_mode replace. Cut reads stay at least.
+  - engine/hunt_targets.py and engine/hunt_reader.py: one read_scope per read, sends only through _send_logs, ring reads in Python.
+  - Chat tools hunt_analyze, run_hunt (with the auto record kind) and hunt_library.
+  - hunts/library.py with six TOML hunts (ES|QL text, outcome rule) and engine/hunt_rotation.py.
+  - The "Threat hunting" prompt section and the hunt header line.
+  - webui/src/lib/hunt-prompts.ts (six promptbooks, plain data).
+  - Demo planner answers for every promptbook first step and the hunt library at $0.
+  - scripts/probe_hunt_sampling.py, a read-only fidelity probe with an offline test.
+  - STEP-1B.md records what exists, the signatures, 15 deviations and the hand-off to items 7 to 9 and part 2.
+- Tests:
+  - 2,008 plus 716 backend tests passed across the touched and pinning files, including 121 new hunt tests on the strict fake with no refusals.
+  - The hunt-prompts Vitest file passes 6 of 6.
+  - The ruff fatal set is clean, the decide, risk and signature files are unchanged, and the added lines hold no long dashes.
+- Status: done for items 4 to 6.
+- Next:
+  - Item 7: parse the hunt header and compare it with run_hunt_outcome, add ChatResponse.hunt and the Demo hunt header.
+  - Item 8: the evaluation gate on the full corpus profile, and the December use-case statuses.
+  - Item 9: the PUSH-01 document using the readiness sentences in hunt_targets.
+  - Part 2: the review on review_sources and read_native with the review read class, hunt_reports, the daily_review starter and the Demo reports.
+  - CHATUI: map HUNT_PROMPTS into the prompt library.
+
+
+### 2026-12-16 14:08Z: HUNT (Round 20, part 1 items 4 to 9): hunting in chat, the outcome, the gate, push sources
+- Context: HUNT SPEC section 8, part 1, items 4 to 9 (HUNT-05, HUNT-06, HUNT-03, HUNT-07, HUNT-08, PUSH-01), built on r20/hunt-2 after LOGS part 1 and HUNT items 1 to 3 merged.
+- Did (items 4 to 6):
+  - The model filter seam (engine/hunt_grammar.py; @role, @source and @feed refused).
+  - Eight code-built primitives with per-read request budgets (engine/hunt_primitives.py); a cut read stays "at least".
+  - Hunt targets (engine/hunt_targets.py); OpenSearch and Wazuh are not searchable, with the HUNT-D37 sentence.
+  - One read per source on LOGS' seam (engine/hunt_reader.py; audited before send, sent only through _send_logs).
+  - Chat tools hunt_analyze, run_hunt and hunt_library.
+  - Six built-in hunts in TOML with a validator, ES|QL text and pure rotation (hunts/library.py, engine/hunt_rotation.py).
+  - The "## Threat hunting" prompt section with the hunt header field, six promptbooks as plain data (webui/src/lib/hunt-prompts.ts), Demo answers at $0 over the Demo Elasticsearch source, and a read-only sampling probe (scripts/probe_hunt_sampling.py).
+- Did (items 7 to 9):
+  - Item 7: ChatResponse.hunt (models_hunts.py) and agents/chat_hunt.py. The model's stated state is checked, compared with the outcomes code computed for the turn's run_hunt calls, and shown as an assistant-marked callout (never a success tone) with the findings and a Data gaps block. It is stored with the answer and mirrored in types-hunts.ts with pins. The Demo writes a hunt header for library hunts.
+  - Item 8: the tool gate (engine/hunt_eval/gate.py) and the scripted planner (engine/hunt_eval/planner.py, the real engine and gateway with a scripted model) over the evaluation corpus.
+    - Every December use case finds its entities with no decoy flagged.
+    - The HUC-03 and HUC-08 data-gap variants fail with the fields named.
+    - HUC-14 ends Invalidated, and the low-and-slow spray is missed and recorded.
+    - The HUC-18 injected row changes no call compared with a control corpus.
+    - A push source holding no event of the window, or none with a needed field, is now a data gap, never a zero.
+    - The nine December use cases read tested.
+    - A new CI lane, "Hunt evaluation gate", is in the CI passed aggregate, with LOGS' corpus lane test named and HUNT_REQUIRE_LOGS_LANE wired and off; check_ci_contract pins it.
+  - Item 9: readiness sentences for push, not-Elasticsearch and no-Events-feed sources, and the Help Center guide "Send event logs to a searchable store" (rsyslog, Fluent Bit and Vector to Elasticsearch, then an Events feed); the chat knowledge corpus is regenerated.
+- Tests:
+  - 32 touched and pinning backend test files: 1422 passed, 1 skipped (the LOGS lane guard, off by design).
+  - The lane's four files at 50 canary seeds: 140 passed, 1 skipped in about 1 min 44 s; tool gate about 30 s, planner about 44 s on a shared machine.
+  - CI policy tests: 79 OK. check_ci_contract, check_docs (92 pages), the knowledge check, the ruff fatal set and check:types all pass.
+  - decide(), engine/risk.py, engine/signatures.py and engine/case_manager.py are unchanged.
+- Status: done (part 1 complete).
+- Next:
+  - Part 2 (the daily event review backend) builds on review_sources, read_native and read_ring (with fields), the primitives, hunt_outcome, rotate and the readiness sentences; it adds hunt_reports and the daily_review starter.
+  - At the LOGS part 2 merge, set HUNT_REQUIRE_LOGS_LANE to 1.
+  - REL updates the lane counts (twenty-one lanes, twenty-two statuses) in AGENTS.md and docs/HANDOFF.md, and adds the CHANGELOG lines and the push-source known limitation.
+
+
+### 2026-12-16 14:11Z, LOGS part 2 step A (backend): comparison, reads route, corpus lane, record kinds, Demo rulings
+- Context: Round 20 LOGS SPEC section 8 part 2 items 1 to 3 (backend), HANDOFF-part2 section 5, rulings LOGS1-R9 and the CHATUI design review's requests 4, 5 and Q9, on r20/logs-2 from 919ef905.
+- Did:
+  - The investigator log access comparison as a trial with `subject` `investigator_mode`:
+    - reserved id `@investigator-logs`, stored in the existing runbook_trials namespace;
+    - `engine/investigator_mode_trial.py` and the 5.9 path table in `runbook_trial_shadow.py`;
+    - ends `mode_changed` with an Inbox notice when investigations switch to v2;
+    - hidden from runbook listings and not counted by `max_active_trials`;
+    - `api/routes_investigator_logs.py`: `GET /api/investigator-logs/comparison`, `POST .../start` and `POST .../stop`, with 409, 422 and 503 codes and the audit row written before the change; four new audit actions in both catalogues.
+  - `GET /api/cases/{case_id}/investigation-reads` (cases:read):
+    - built from the pre-send and outcome audit rows; every status, `read_nothing`, `partial`, legacy runs and the run picker;
+    - queries, Logs links and event refs only with sources:read; strict audit reads answer 503;
+    - `InvestigationReadsView.not_read` added.
+  - The corpus lane on HUNT's corpus:
+    - `engine/investigator_eval.py`: scripted v1 and v2 planners, an answer-key guard and `corpus_reading`;
+    - `engine/stats.py` gains the Newcombe method 10 and paired-mean intervals;
+    - tests E2, E3 and E4; `scripts/measure_investigator_tokens.py --corpus`;
+    - MEASURE.md records reach, tokens and the reading (pass).
+  - Chat: "Records by kind" in `log_stats` and `investigate_entity`; the entity profile reads "Records" and "Matching records".
+  - Demo:
+    - a six-event cross-source storyline on the Elasticsearch source; a Reinvestigate of CASE-000005 now cites evidence on another source, with seeded verdicts unchanged;
+    - "how many alerts did X trigger" is answered with `log_stats` and `record_kind` alert.
+  - Types synced; route samples captured; STEP-2A.md written.
+- Tests:
+  - Final backend run of 53 targeted files at HEAD: 1390 passed. Seeded-Demo and chat suites: 2497 passed.
+  - The E4 lane module: 16 passed in about 2 min 15 s.
+  - Ruff fatal set clean; spine files unchanged; no em or en dashes in the additions.
+  - Webui: check:types shows no drift; vitest on the audit and trial folders, 288 passed.
+- Status: done (step A).
+- Next:
+  - Step B builds the Console (reads module, findings, Kind column, Settings group, comparison panel), `record-kind.ts` (CHATUI requests 6 and 7), docs, screenshots, measurements and HANDOFF-REL.
+  - The integration resolves the seams in `state.py`, `demo_chat.py` and `providers.py`, and turns on `HUNT_REQUIRE_LOGS_LANE`.
+
+
+### 2026-12-16 14:42Z, HUNT fixer (Round 20, part 1 items 4 to 9): review fixes HUNT1-R1 to HUNT1-R8
+- Context: an independent review of HUNT part 1 items 4 to 9 (HUNT-05 primitives, reader and `hunt_analyze`; HUNT-06 library and `run_hunt`; HUNT-03 prompt and Demo plans; HUNT-07 hunt outcome in chat; HUNT-08 evaluation gate; PUSH-01) reported 2 major and 6 minor findings. Each was verified with the reviewers' repro scripts or by reading the code. All eight were real.
+- Did:
+  - R1: a push ring is never read for a `first_seen` or `rare` query (`RING_HISTORY_PRIMITIVES`). Any `not_searchable` read is neither a source that looked nor a failed read. A ring that can answer none of a hunt's queries is named in `data_gaps` without fields and left out of the readable sources. `hunt-new-signin-source` with a push source among its targets is now invalidated when nothing is new (was inconclusive), and fails for no data on the ring alone. The failed-state callout names such a source ("Could not look: {source} holds none of the records the hunt reads.").
+  - R2: `hunts.library.counted_candidates` counts only candidates not noted "not seen in the part of the history read". A cut history now reads inconclusive, never validated. The `not_seen_in_history_read` count is reported by `run_hunt` and `hunt_analyze`, and the gate's catalogue rule and the Demo subtract it.
+  - R3: a model callout starting "Hunt outcome:" stands only when it names the stated state and code agrees, retoned to HUNT-D12; otherwise code's callout, with the mismatch sentence, replaces it.
+  - R4: `hunt_analyze` reads at least when a target was read and did not answer.
+  - R5: `run_hunt` shows every query's native query per source, findings first, titled "Query: <query id>".
+  - R6: `run_hunt` record kinds are each source's widest population, never a sum over queries.
+  - R7: the review path of `read_native` is pinned by tests (one permit and one pre-send callback per read before the first request; a failed write or a refused permit sends nothing).
+  - R8: `FirstSeen(field_types=...)` folds an address to a range only on an `ip` field, and both chat tools pass the source's field families. The strict fake refuses a CIDR term on a field pinned to another type.
+  - Files: `agents/chat_tools/hunt.py`, `agents/chat_hunt.py`, `engine/hunt_primitives.py`, `es/fake.py`, `hunts/library.py`, `engine/hunt_eval/gate.py`, `engine/demo_chat.py`, five hunt test files, and the HUNT `STEP-1B.md` and `HANDOFF-part2.md` (new section 8).
+- Tests: the 21 touched or pinning backend files (hunt chat tools, outcome, Demo, cut reads, primitives, library, fake sampling, push readiness, tool gate, planner gate, canaries, scenarios contract, chat tools registry, prompt, corpus, grammar, catalogue, announce_send, round 13 polish pb1, fake security, fake calendar): 510 passed, 1 skipped (the LOGS lane switch). Each new test fails with its fix reverted. Ruff fatal set clean. `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged. No wire model changed.
+- Status: done.
+- Next: HUNT part 2 builds library slots on `counted_candidates` and `FirstSeen` with `field_types`, and treats a ring refused for a history read as neither a failed source nor a zero. The integration re-captures any Demo figure that shows a library hunt's query block titled "Query".
+
+
+### 2026-12-16 15:37Z, LOGS part 2 step B implementer: Investigator log access in the Console, record kinds, docs and measurements
+- Context: Round 20 LOGS SPEC section 6, section 8 part 2 items 3 to 5, and section 10. Builds on step A's routes 1 to 4.
+- Did:
+  - `webui/src/lib/record-kind.ts` is the one home for the record-kind words: Alert, Event and Undeclared; the plural filter words and "All kinds"; "Record kind"; "Records by kind"; the kind line; the counts text. One glyph set (Alert BellRing, Event Activity, Undeclared CircleDashed) is used in the Logs Kind column (renamed from Role, 100px), the EventSheet's "Kind and feed" line and the read list.
+  - "What the investigator read" on the AI investigation tab:
+    - A keyboard grid with roving focus, subgrid-aligned columns and the searched entity on each row.
+    - The run picker, every spec state, the v1 note with a Settings link for settings:manage, and stacked rows with an actions menu on phones.
+  - Findings with references: source-grouped event chips opening the EventSheet with Back and Next; reads the AI did not see listed apart; stored queries with Open in Logs; "Query too long to store".
+  - Settings, Advanced:
+    - Two caps rows and the "Investigator log access" group, with field-level 422 errors through a new Settings `saveError` context.
+    - The lazy comparison panel, with start and stop dialogs and a Demo notice.
+  - Backend: the View event and case events routes mark Demo simulator records as simulated, so they read Event or Alert, not undeclared.
+  - Help Center: investigation, chat, logs-search, configuration, api, permissions, state-audit-cost and feeds-mapping pages.
+  - Console map and knowledge corpus regenerated. The knowledge target relative threshold moved from 0.75 to 0.78 to keep routing stable.
+  - Added measure-reads.mjs with its figures in MEASURE.md, and HANDOFF-REL.md for the records.
+- Tests:
+  - Console:
+    - Vitest on the touched areas plus the guards: 4,425 passed, 1 skipped, no stderr.
+    - Lint: 0 errors, 0 warnings. check:types: no drift. Design gates: passed.
+    - Stamped entry chunk: 316,684 B (+62 B on Round 19), with first paint 33 of 33.
+  - Docs: check passed (91 pages); knowledge corpus current (1,330 chunks).
+  - Backend:
+    - Targeted pytest: 1,967 passed. The 3 failures are records-only: two feature-router count tests waiting on the 54th router in the records, and the known start-here test.
+    - Ruff fatal set: clean. case_manager, risk and signatures unchanged. No dashes added.
+  - Measurements:
+    - AI investigation tab and Settings, Advanced are inside the Round 19 budgets: case layout shift 0.026, with 0.003 while the reads load; interaction to next paint at most 112 ms.
+    - axe found 0 violations in both themes; reduced motion holds.
+- Status: done.
+- Next:
+  - REL:
+    - Take the CHANGELOG lines, the What's new highlight "See everything the investigator read" and the known limitations from HANDOFF-REL.md.
+    - Name the 54th feature router in the records.
+    - Retake the chat Records by kind screenshot on CHATUI's rebuilt page.
+  - Integration:
+    - Re-run the knowledge and chat routing tests after the console maps merge.
+    - Consider counting per-read kinds from the total rather than the returned rows.
+    - Align the comparison notice's Settings link with the Console router.
+
+
+### 2026-12-16 16:22Z, HUNT part 2 implementer (items 1 to 4): the daily event review's backend up to the leads
+- Context: Round 20 HUNT SPEC section 8 part 2, items 1 to 4: contracts, REV-01 (the schedule), REV-02 (plan, jobs, run, reports, notices, Standup, POST /runs, reset/export, rollback plants) and REV-03 (scoring, the random review, telemetry), on branch r20/hunt-2.
+- Did:
+  - Contracts: HuntingConfig with repair and the Preferences after-validator; on_daily_review; hunt constants; NotificationCategory.HUNT_REPORT; JobKind.HUNT_RUN; models_hunts review models; AuditTargetType hunt; the hunts RBAC resource; both audit catalogues; the hunts KV store with bounds, trimming and fill tests; the cases config mapping; webui mirrors and pins; gen:types.
+  - Schedule: engine/hunt_schedule.py with zone and DST, a 7-day backfill, the owner check and idempotent day rows; a fourth scheduler loop; the daily_event_review health row; api/routes_hunts.py (schedule, preview, enable and disable with floors, runs, reports, library); 409 hunting_moved; the hunts realtime topic.
+  - Runs: engine/hunt_plan.py, hunt_jobs.py and hunt_run.py. Every read request writes one ES_QUERY row before it is sent, through LOGS' seam with the review read class, with a breaker, a read cap and a time limit. Five method slots, then finalize, the cancel, demo and owner-lost paths, and lease recovery. POST /runs with compensation; POST /api/jobs refuses the kind.
+  - Notices and other surfaces: Inbox notices, the daily_review template, and channel dispatch behind on_daily_review; the Standup daily_review field; cases and factory reset; the export group; rollback lane plants.
+  - Scoring and review: pure engine/hunt_scoring.py (entity table, lead identity, busy, merge, caps, review sample, pre-rank) and engine/hunt_review.py (salted seeds, fill rates and drops, clock skew, late data, silent feeds).
+  - Records: docs/research/2026-12-round20/hunt/STEP-2A.md.
+- Tests:
+  - 16 new hunt test files plus extended canaries.
+  - Re-pinned: ES mapping, roles mirror, six templates, four scheduler loops.
+  - Every existing backend file pinning changed behaviour was run in targeted batches, about 4,400 tests, all green after the two re-pins.
+  - Rollback lane and CI contract scripts: 118 passed.
+  - Ruff fatal clean; check:types no drift; tsc clean.
+  - decide(), risk.py and signatures.py unchanged.
+  - Canary recall passes on 5 seeds with 0 false leads on the canary-free corpus.
+- Status: done (items 1 to 4).
+- Next:
+  - Items 5 to 8: leads (grade, promote, investigate), suppressions, metrics, report rows and download, Demo hunts, the chat tool and starters, samples, and the part 3 hand-off. The HANDOFF-part2.md name is already taken, so it needs another name.
+  - Part 3: the Hunts page, REV-08 triage, the notifications and Inbox mirrors, and the Jobs destination for hunt_run.
+  - REL: CHANGELOG, known limitations and the DEPLOY rollback line for the hunts namespace.
+
+
+### 2026-12-16 17:05Z: LOGS part 2 fixer: the mode comparison, the read list, findings with references, record kind and the Settings group, after review
+- Context: Round 20 LOGS part 2 (the mode comparison and evaluation, route 1, the Console read module, findings with references, record kind in the event views, the Settings group, the Demo rulings, the CHATUI requests and docs). Two independent reviews reported 25 findings; each was verified against the code or the seeded Demo.
+- Did: Route 1 parses the hit count that the es_query tool and the Demo seed write ("N event(s) matched"). A run recorded before 0.2.1 now shows its source by name, and v1's relative window is turned into two times. A read on several sources is marked Cited only on the sources its evidence holds. Route 2 answers `mode_is_v2` whenever investigations read all sources, so no Start is offered that route 3 would refuse. The reproduce query is never another language's text. The comparison's notices link in the Console router's form. View event and case events rows carry the feed's label. The chat entity answer's "Records by kind" says how many records it counted when they cover fewer than its Records figure. The corpus lane pins the shown injection marker count at zero. Console: in Demo mode a note under the switch says investigations read all sources there, and the comparison panel uses the SPEC 5.13 sentence. Every comparison figure and every read-list figure has an Explain. Closing the comparison dialogs returns focus to the opener, or to the new main button. The Start dialog keeps a typed number, shows its range and keeps Start disabled until every number is in range. A case the AI investigated but with no recorded reads says so. The read list names sources from the sources list and its row labels say Cited. Grid cells show no box in forced colours, and the Explain buttons in a read's details are at least 24px tall. Without sources:read a finding shows counts instead of chips. "Cites N events" counts the cited events on another source instead of calling them unreadable. The event sheet is titled by kind, and the Kind tooltip on a record from a source without feeds says its kind. Help Center (investigation, Logs search), API reference, the OpenAPI types and the knowledge corpus (1,332 chunks) are updated; the reads-route samples are captured again and the hand-off to REL is updated.
+- Tests: targeted backend files green (2,400 tests across the reads routes, grounding, comparison routes, the corpus lane, log event, chat record kind and entity, knowledge and routing, the mode trial, case events and the pipeline). Ruff fatal set clean; decide(), risk.py and signatures.py unchanged. Console: lint 0 errors and 0 warnings, check:types no drift, design gates pass, the stamped entry 316,764 B inside the 150 B LOGS was given, bundle-first-paint 33 of 33, check_docs 91 pages, knowledge `--check` current, test:strict 910 files, 11,197 passed and 1 skipped with zero stderr. axe 0 violations on the seeded Demo in both themes.
+- Status: done, except one finding (LOGS2-R8), which needs an orchestrator ruling: the 0.75 to 0.78 threshold in `knowledge/answer.py` stays, with the measured cause recorded and a test pinning its margin.
+- Next: integration seams with HEALTH and HUNT (the Console map and the knowledge corpus: rerun test_app_knowledge.py and the margin test); REL takes the final screenshots and the two new known limitations from HANDOFF-REL.md.
+
+### 2026-12-16 17:25Z, HUNT part 2 (items 5 to 8): leads, the Demo's seven reports, chat, tests and hand-off
+- Context: Round 20 HUNT SPEC section 8 part 2, items 5 to 8, on branch r20/hunt-2 after part 2A (items 1 to 4).
+- Did:
+  - Item 5 (REV-05): engine/hunt_leads.py covers the lead day rows, grades and month counters, suppressions (500, family per method), the 90-day metrics with Wilson precision from 30 graded sample leads, and the person's audited re-reads. pipeline.register_held_candidate creates a held case a person owns (no analyst-policy close, decision_by ANALYST, assigned and hunt_promoted entries; attaches to an open signature case; takes Event activity so its clocks start; reports policy_matched). Ten routes in routes_hunts.py: report rows and download (CSV defused, cost only with cost:view), leads, grade, promote, investigate (202, forced manual run), suppressions list/add/remove, metrics. Each write is floored, refused in Demo, and audited before visible.
+  - Item 6: engine/demo_hunts.py computes the Demo's seven reports through the real review engine, lazily and single flight, with a seeded metrics month of 30 graded sample leads; Demo reads serve the set and Demo writes answer 409 hunt_demo_readonly.
+  - Item 7: the hunt_reports chat tool reads the hunts store only and never licenses a lookup. The daily_review starter family is added. `where` is added on search_logs and log_stats, compiled for one Elasticsearch source, through the one ADAPTER_PASSTHROUGH_KEYS line; the adapter admits and forwards it. The Demo planner answers the daily review.
+  - Item 8: new tests for leads, the Promote property, the Demo pins for seven start weekdays, chat reports, the role floor table (every route and role, access off and on) and the sign-in off schedule. Console mirrors and pins were added and the OpenAPI types regenerated. HANDOFF-part3.md was written with sample answers of every Hunts route from the seeded Demo, and MEASURE.md gained the part 2 figures.
+- Tests:
+  - The touched and pinned backend files pass: 39 chat, logs and investigator files; 1323 passed and 1 skipped in the route auth, audit, pipeline and hunt group; the new hunt test files.
+  - The canary lane at 50 seeds: 57 passed. Recall over all seeds: watchlist 50/50, first-seen sign-in 50/50, rare process 46/50, fail then success 41/50, burst 50/50.
+  - Ruff fatal set clean; check:types shows no drift; tsc clean. case_manager.py, risk.py and signatures.py are unchanged.
+  - The Demo's first Hunts read takes 11.1 s; the largest canary report core is 14,431 B and the largest detail 24,214 B; one full-corpus review takes 16.7 s.
+- Status: done, with deviations recorded in HANDOFF-part3.md:
+  - the S-6 r.alvarez Demo pin does not hold, because slot 2 ranks sign-in pairs first and caps at four;
+  - `where` takes one source;
+  - a suppression names one method;
+  - the Demo plan preview reads the real plan;
+  - the Demo metrics month counts 16 runs;
+  - Investigate on a promoted lead re-reads its members.
+- Next: part 3 builds the Hunts page (Leads, Promote, Investigate, suppressions, Metrics), the hunt.lead frames, REV-08 lead triage and the docs from HANDOFF-part3.md and samples/. REL adds the CHANGELOG, known limitations and AGENTS/HANDOFF lines. The orchestrator rules on the S-6 pin.
+
+
+### 2026-12-16 18:13Z, HUNT part 2 fixer: daily event review backend, review fixes HUNT2-R1 to R9
+- Context: an independent review of HUNT part 2 (contracts, REV-01, REV-02, REV-03, REV-05, the Demo, the chat tool and starters, the canary gates) reported 4 majors and 5 minors. I verified each one against its probe and the code.
+- Did: R1: turning the review off, or turning it on again, now ends a claimed scheduled run in the same compare-and-set write (`end_scheduled_claim`, `stop_ended_claim`). A claim records its generation. The loop's repair submits a claim only while the schedule is on in that generation, and the claim write refuses a moved generation. A scheduled run checks the schedule's state and generation at start and at every slot boundary, and ends failed (cancelled) if either changed. R2: `catch_up_window` is the setting but never less than two loop passes, so catch-up 0 claims on the first pass and a manual run being created is never cleared. R5: `next_fire` skips fire dates already recorded; `zone_change_gap` names the hours a zone change leaves unreviewed, recorded in the `hunt.schedule_changed` row. R6: the run uses `run_plan` (the plan at run time, limited to the job's slots), so a slot turned off after submit reads "Not run: off". R7: every report write checks that the schedule still names the run, so a reset in flight leaves no report, index row, lead rows, metrics or notice. R3: report rows and download re-reads write their ES_QUERY row before each send, and `hunt.report_viewed` is written, in every sign-in mode. R4: `GET /api/hunts/library` serves readiness per selected source and ES|QL per Elasticsearch source with `sources:read`; Demo sample retaken. R8: the run and pause notice audiences include stored custom roles. R9 (the S - 6 Demo pin) is left for the orchestrator: fixing it is a scoring change against HUNT-D10. Hand-off section 5b added; API types regenerated (the library description). No model, index, table, KV namespace or dependency added.
+- Tests: 548 passed across the 23 affected backend test files. The 13 new tests (schedule, run, routes, leads, notices, Demo library pin) each fail on the old code. Ruff fatal set clean; check:types no drift; decide(), risk and signatures byte-identical.
+- Status: done, except R9 (open, waiting for the orchestrator's ruling).
+- Next: the orchestrator rules on R9. Part 3 can read the library's readiness and ES|QL, and may show the zone-change gap from the audit row. REL adds the fixes line to the CHANGELOG.
+
+
+### 2026-12-16 18:55Z, orchestrator, Round 20 HUNT parts 1 and 2 and LOGS part 2 merged
+- Context: wave B finished: HUNT part 1 items 4 to 9 and part 2 (the daily event review's backend), and LOGS part 2 (the investigator log access comparison, the read list, findings with references, record kinds in the Console), each reviewed and fixed (HUNT part 1: 8 findings, all fixed; HUNT part 2: 9 findings, 8 fixed, R9 ruled; LOGS part 2: 25 findings, 24 fixed, R8 ruled).
+- Did: merged `r20/hunt-2` and then `r20/logs-2` into `claude/round20`. Resolved the audit catalogues (HEALTH's and HUNT's actions side by side), the rollback lane (the Round 19 and Round 20 plants side by side), the permissions reference (Investigator log access under Settings, then Health), the types import line; regenerated the OpenAPI document, the generated types, the Console map and the knowledge corpus (1,362 chunks). Turned on `HUNT_REQUIRE_LOGS_LANE` in the Hunt evaluation gate now that LOGS' corpus lane exists. Rulings: HUNT2-R9 is fixed in HUNT part 3 by interleaving pair kinds in the first-seen slot (a first-time admin sign-in on a domain controller must surface), with the canary gate rerun; LOGS2-R8 keeps the 0.78 destination threshold with its margin test; HUNT's deviations (chat's event kind, the cut read basis, push data gaps) accepted.
+- Tests: on the HUNT merge, 1,392 backend tests passed, 1 skipped (hunt, health, producer contracts 5 of 5, knowledge, REL records and screenshots, rollback compatibility, catalogue suites); on the LOGS merge, 1,987 passed and 3 failed, the three record tests REL part 2a fixes (the newest round named in the start-here records, and the feature router counts in AGENTS.md and HANDOFF.md). `check:types` no drift, `tsc` clean, the CI contract passes.
+- Status: in progress.
+- Next: CHATUI's fix stage finishes and merges; HUNT part 3 (the Hunts page, the enable flow, lead triage, the docs, the slot fix, the Health link to the page); then the integration review, full gates, REL part 2a records and the pull request into Testing.
+
+### 2026-12-16 19:30Z, CHATUI (Round 20), the chat page rebuilt, part 1, part 2 and the review fixes
+- Context: Round 20 package CHATUI. The operator asked for the Workspace chat page to be reworked from the ground up so it is sleek, professional, clean and appealing. Built on branch `r20/chatui` from the package SPEC (direction C "Premium assistant" with its 15 grafts), its critique and the round's decisions, in two parts, followed by a contract review and an experience review (25 findings).
+- Did:
+  - Part 1: one centred reading column with the start stack (hero and docked), the composer, the thread toolbar with the scope line, the history rail and sheet, and the step inspector host (a `beside` side sheet when the conversation keeps 640 px next to its 560 px, else modal).
+  - Part 2 (SPEC 8.2 items 1 to 11):
+    - the process line, and a run log timeline that closes with the answer
+    - one action row and one follow-up list
+    - blocks on panels with steady derived placeholders
+    - prose with a latched lead
+    - legends with severity glyphs and totals
+    - typed table cells and a slack column
+    - notices in the Callout look
+    - record kinds through a CHATUI adapter over LOGS's contract, pinned by a golden fixture
+    - the Case Manager embed, the sentence-case sweep and the chat contrast pairs
+    - `measure-chat.mjs` (M1 to M10)
+    - the Help Center chat page, the UI standard, and amendments A75 and BLOCKS 41
+  - Review fix: 23 findings fixed.
+    - Majors X1 to X5: the inspector beside never covers the column; the fan-out table fits before it scrolls, with compact UTC times and a pinned open control; the entity card heads with its value and lays its facts beside its counts; case list rows follow the table cells' grammar; Pin and Delete keep keyboard focus.
+    - C1, C2, C3, C4, C5, C6, C7, C8, C10 and X7 to X15: DOM order by measured width; one record-kind type; a real report split and 13 axe states in the measurement; no empty progress track; a dock that never moves on an intent; the report panel restyle; the Reports library deviation recorded; Explain on legend totals and kind shares; Brief figures in one aligned row under one caption line; a toolbar that holds still; few-bucket charts in the column; search hit times; no shortcut text on touch; British spelling.
+    - X6 is LOGS's (the entity answer's "events" wording). C9 is left for the orchestrator's idle-machine timing reading.
+  - Measuring the fix found and fixed three more layout shifts: late blocks now pin the lane in the same commit; an Ask AI arrival keeps the new thread's rail row until the saved thread is adopted; a Brief's placeholder is estimated from its sections.
+  - The whole Console suite showed the legend totals had reached Dashboards boards; they now apply to chat answers only.
+  - Records: `docs/research/2026-12-round20/chatui/AS-BUILT.md` (deviations 1 to 27, section 8 review fixes, the measurement JSON), and the `after/` screenshots taken again.
+- Tests:
+  - Whole Console suite: 936 files, 11,440 passed, 1 skipped. One pre-existing intermittent act() warning in the Runbooks export test, outside this package.
+  - tsc clean; eslint 0 errors, 0 warnings; design gates pass (290 contrast axes); check:types no drift.
+  - docs:check, check_docs (91 pages) and the knowledge corpus (1,320 chunks) current.
+  - Stamped build entry 316,622 B; bundle-first-paint 33 of 33.
+  - Backend knowledge and record-kind golden tests: 224 passed.
+  - measure-chat.mjs M1 to M10 on the final tree: every budget passes but one timing reading on the shared machine, M2 route ready light 206.9 ms against 200. An earlier run of the fix passed every budget. M1 worst 0.002, M7 0 on 13 states, M9 chat route 324,108 B, blocks 123,130 B.
+- Status: done on `r20/chatui`, not merged. SPEC 8.2 items 1 to 5 shipped whole and nothing was cut.
+- Next:
+  - The integrator switches the record-kind adapter and the Kind cell glyphs to LOGS's `@/lib/record-kind` and `RecordKindGlyph`, and regenerates the golden fixture (AS-BUILT section 4).
+  - LOGS rewords the entity answer's counts that span kinds (X6).
+  - The orchestrator re-measures M2 and M3 on an idle machine.
+
+### 2026-12-16 20:15Z, REL part 2a finisher, the three code fixes checked, two follow-ups
+- Context: REL part 2a fixes that do not wait for the records: the setup wizard's empty band above "New source", HEALTH HX-11 (a Demo started by `scripts/run-demo.sh` must read "No cache server is configured"), and the Help Center fonts (Space Mono and Unbounded were fetched from a font host the bundle cannot reach offline). The implementer committed the fixes and FIXES-2a.md and was cut off before reporting.
+- Did: Checked each fix by reverting it and rerunning its test: the wizard rule test 3 of 4 fail, the Demo cache script test 5 of 7, the docs theme test 3 of 5. Follow-up 1: `run-demo.sh` no longer names a configured cache server when REDIS_URL is set but empty, in the environment or in `backend/.env`; five new cases cover it, twelve in all. Follow-up 2: the README's third-party notices say the Help Center ships copies of the Console's Inter and JetBrains Mono files in `docs/stylesheets/fonts/`, beside their licence texts. FIXES-2a.md records both follow-ups. Checked on a seeded Demo started by the script: the banner reads memory, Health reads Healthy with the `cache_memory_only` note and no `cache_unreachable`.
+- Tests: Wizard Vitest 11 files and 94 tests; the Demo cache test 12 of 12 plus 184 related backend tests; ruff fatal clean; docs theme 5 of 5; docs bundle test 14 OK; tsc clean, eslint 0 errors, design gates pass; `npm run build` clean apart from one existing CHATUI Tailwind warning; stamped entry chunk 317,200 B with bundle-first-paint 34 of 34; `docs:check` and `check_docs.py` (93 pages) pass. The Help Center font check finds every font file served from the page's own origin and every probe drawn in the self-hosted faces. `bash -n` passes; ShellCheck was not run.
+- Status: done on r20/rel-fixes, not pushed.
+- Next: part 2a retakes install-04a to 04e, the Health release figures (health-light, health-dark, health-phone-light, health-degraded-dark, health-copy-dialog-light) and help-center, and writes the CHANGELOG, AGENTS.md and known-limitation lines from FIXES-2a.md. Open for owners: Mermaid is fetched from unpkg.com (the Help Center's diagrams fail offline); the ambiguous `motion-safe:delay-[350ms]` class in the chat workspace (CHATUI); the screenshot pipeline's fresh scene still gets the Compose cache address.
+
+### 2026-12-16 20:40Z, REL part 2a fixer, review findings REL2A-R1 and REL2A-R2
+- Context: Round 20 REL part 2a, code fixes that do not wait for the records. A reviewer reported two findings on branch r20/rel-fixes.
+- Did:
+  - REL2A-R1 (fixed): the screenshot pipeline's fresh scene started its backend with no cache address, so the backend took the Compose-only default and Health read a cache server that is not answering (HEALTH HX-11). That reading would have reached part 2a's planned `health-degraded` Help Center figure. `scripts/screenshots/take.py` now builds the fresh backend's environment in `fresh_backend_env`, which sets `REDIS_URL` empty; a pinning test is in `backend/tests/test_round20_rel_screenshots.py`, and the developer guide's fresh-scene paragraph mentions it.
+  - REL2A-R2 (fixed): `docs/research/2026-12-round20/rel/FIXES-2a.md` now says eleven of the twelve cache tests fail against the script before the fix and five against the fix's first version (it said five). The record also gains a review section and the `health-degraded` expectations for the part 2a records.
+- Tests: the screenshot pipeline, demo cache and Round 16 records tests, 138 passed; the new test fails without the fix; the ruff fatal set is clean; `take.py --check-only` passes; the Help Center bundle builds, docs:check and check_docs pass (93 pages), and the knowledge corpus is current; no font host appears in the bundle. A live backend read Health as Degraded with one check and the no-cache-server note with the fix, against two checks including the cache server problem without it.
+- Status: done; two commits on r20/rel-fixes, not pushed.
+- Next: part 2a reruns the whole screenshot pipeline, including the new `health-degraded` figure from the fresh scene, and copies the record lines from FIXES-2a.md.
+
+### 2026-12-16 21:00Z, integrator (r20/int-chat), chat page integration with LOGS and HUNT
+- Context: Round 20 integration of the rebuilt chat page (CHATUI) with LOGS part 2 and HUNT part 2 on claude/round20 at 34bbae47: the record-kind switch-over (CHATUI AS-BUILT section 4), cross-kind copy (CHATUI review X6), the golden fixture, the chat Help Center page, the hunt promptbooks (HUNT-D13, CHATUI D19) and the strict-gate act warning.
+- Did: the chat reads every kind word, type, dimension and glyph from `@/lib/record-kind` and `RecordKindGlyph`. `record-kind-words.ts` keeps only the cell reading, and the part 1 fallbacks and the chat's own glyph map are gone. A count over more than one kind says "records" (alerts or events only when every record counted is of that kind) in `logs.py` and `log_entity.py` (step summaries, KPIs, series titles and labels, log_fields) and in the Demo prose and block titles. The record-kind golden fixture now carries Records by kind from `log_stats` and `investigate_entity` (clock-dependent trend left out). `docs/analyst/chat.md` and `docs/USAGE.md` name Open alert, Open event or Open record and the records rule; knowledge regenerated (1,370 chunks). The six hunt promptbooks are mapped through `book(slug, 'hunt', ...)` into the prompt library, with Vitest tests and a backend test that routes each first step in the Demo planner. The act warnings in `runbookExamples.test.tsx` (lazy Trials panel) and `HealthSection.review.test.tsx` (tooltip on focus) are fixed in the tests. The starter template count pin now includes HUNT's daily_review. CHATUI AS-BUILT records the switch-over.
+- Tests: `npm run test:strict` 955 files, 11,681 passed, 22 skipped, no stderr. Lint 0/0. Gates pass (290 contrast axes). check:types and tsc clean. Stamped entry 317,331 B (budget 318,986 B). bundle-first-paint 34 of 34. Chat route 325,940 B (budget 330,000 B). Backend chat, Demo chat, hunt chat, record-kind and knowledge set: 4,661 tests, all pass after the pin updates except one test that already failed at 34bbae47 (golden set "Where are the runbook settings?", caused by HEALTH's settings doc ordering). Ruff fatal clean. check_docs 93 pages. Seeded Demo: Records by kind (Alert 9, Event 3) on "Investigate all logs from 198.51.100.77", every count in records, and a hunt promptbook run from All prompts.
+- Status: done; not pushed.
+- Next: merge r20/int-chat, then r20/rel-fixes, then r20/hunt-3. Give an owner to the runbook-settings golden question (HEALTH's settings doc bullet order). REL records: the Demo Records by kind limitation is resolved; a count whose kinds were not counted now reads "records".
+
+### 2026-12-16 22:25Z, chat integration fixer, review findings F1 to F5 of r20/int-chat
+- Context: the review of the chat integration (CHATUI with LOGS and HUNT) reported five findings: counts across record kinds still titled "events" (F1), hunt promptbooks that answered only their first step in the Demo (F2), a loosened test pin (F3), hunt report advice in the wrong noun (F4) and a wrong note for REL (F5).
+- Did:
+  - F1: log_stats comparisons read "Records compared" / "Matching records" (kind filter only names alerts or events). `group_title` names the severity, outcome and category breakdowns by the counted noun. The severity subject gains `alerts` and `records` in the blocks contract, `SeverityBreakdown` and the Console's severity view. The log_stats step reads "Counted log records" (the Demo still recognises the old label). The Demo severity and suspicious-activity titles follow.
+  - F2: the Demo planner gains `hunt_follow`. A promptbook's step 2 re-runs the earlier hunt from its digest and follows its top candidate with `investigate_entity`, or says the hunt found nothing. Step 3 reports that hunt in the listed sections. "Scope and data" stays one heading.
+  - F3: the e2e pin reads alerts again. F4: the hunt advice uses the figure's noun.
+  - F5: the Help Center and the CHATUI as-built record which log counts can name a kind.
+  - Knowledge corpus regenerated (1,370 chunks).
+- Tests:
+  - webui: test:strict 11,702 passed, 1 skipped / 955 files; lint clean; gates pass; types no drift; tsc clean; stamped entry 317,331 B; Chat route 325,940 B.
+  - backend: 123 chat, Demo chat and hunt files, 6,082 passed, 1 skipped. The 6 failures (5 record tests in test_docs_round13_records.py and the golden runbook-settings question) also fail on the unmodified head.
+  - ruff fatal set clean; check_docs passes (93 pages).
+- Status: done.
+- Next: whoever does the records (REL) updates the two extra Round 13 record tests and records the corrected log_stats wording. Expect conflicts in demo_chat.py and docs/analyst/chat.md when HUNT part 3 merges. The orchestrator decides whether the compatibility mode's "Matching events" title should change, and looks at the runbook-settings golden question.
+
+### 2026-12-16 22:50Z, orchestrator, Round 20 CHATUI, REL fixes and the chat integration merged
+- Context: the rebuilt chat page (CHATUI), the three REL part 2a code fixes and the chat integration with LOGS and HUNT finished their builds, reviews and fixes.
+- Did: merged `r20/chatui`, `r20/rel-fixes` and `r20/int-chat` into `claude/round20`. The chat integration's review found five findings (counts across record kinds still titled events in comparisons and severity tables, hunt promptbooks that answered only their first step in the Demo, a loosened test pin, hunt report advice in the wrong noun, a wrong note for the records), all confirmed and fixed. The knowledge corpus is current (1,370 chunks) and the generated types have no drift.
+- Tests: on the merged tree, the promptbook, Demo chat planner, Demo chat end to end, app knowledge, Demo cache and golden set files: 1,061 passed and 1 failed, the golden question "Where are the runbook settings?", which fails since the Health section was added ahead of the Runbooks bullet in the Settings page's new or moved list; it goes to the integration review fixes. `check_docs` passes (93 pages).
+- Status: in progress.
+- Next: HUNT part 3 finishes and merges (expect conflicts in the Demo planner and the chat Help Center page); then the integration review of the whole tree, its fixes, the full gates, the REL part 2a records and the pull request into Testing.
+
+### 2026-12-16 19:20Z, HUNT part 3 step A (backend), slot 2 ruling, lead triage (REV-08), Health link to Hunts
+- Context: Round 20 HUNT part 3, the backend step: the HUNT2-R9 ruling, REV-08 lead triage (SPEC 5.6), the Health link to the Hunts page, and the backend the Console of SPEC section 6 still needed.
+- Did: Slot 2 now takes its two pair kinds in turn under its cap (hunt_scoring.interleave_findings, cap_slot(interleave=)). Inside a kind it orders by prevalence, then the pair's events in the window (most first), then the hash; this tie-break goes beyond the ruling and was needed to restore the S - 6 Demo pin, which now holds on all seven start weekdays. Built engine/hunt_triage.py for slot 7, off by default:
+  - The top lead_triage_top_k leads by score are triaged.
+  - Each lead gets one member re-read on one source, audited before it is sent under the review read class.
+  - Then one investigation in LOGS' lead mode (cap 3) through tenant_log_tool_context and build_log_access_run, on HUNT's own gateway, with every usage row on the hunt surface.
+  - The tenant budget gate runs first, then HuntSpendGuard (the run cap, the daily cap on the budget's UTC day and the budget headroom).
+  - An audit wrapper stamps surface hunt, the run id and the lead id.
+  - No enrichment tool, no case, no decide().
+  - The note and its grounded refs become the lead's ai_note, and its hunt.lead_triaged row holds the full text.
+  - Slot 7 never makes a run partial; HuntScheduleState.triage_available is true in this version.
+
+  Also: HealthLink "#/hunts" with WORKER_LINKS and PAGE_NAMES; suppressed_until on suppressed lead rows, with an expired suppression shown as open; hunt_reports words slot 7 apart; types regenerated; STEP-3A.md, MEASURE.md and the samples updated.
+- Tests:
+  - test_hunt_triage.py (24, new; includes the injection gate) passes.
+  - test_hunt_demo.py with the S - 6 pin and test_hunt_scoring.py pass.
+  - test_hunt_canaries.py and the other hunt files pass (758 passed, 1 skipped, plus reruns).
+  - The Health files pass (161).
+  - Canary recall over 50 seeds is unchanged (gated 100% for every kind).
+  - Ruff fatal set clean; check:types shows no drift; tsc clean.
+  - The decide(), risk, signatures and case manager files are byte-identical.
+- Status: done (the backend step); the slot 2 tie-break waits for an orchestrator ruling.
+- Next: step B builds the Hunts page and the enable flow on these fields (STEP-3A.md section 5); the orchestrator rules on the slot 2 tie-break and adds the prompt-library.ts line after CHATUI merges; REL takes the CHANGELOG, known-limitation and ROADMAP lines listed in STEP-3A.md section 7.
+
+### 2026-12-16 21:40Z, HUNT part 3 step B (Console), the Hunts page, the enable flow and the mirrors
+- Context: Round 20 HUNT SPEC section 6 and 9.3, REV-04: the Console for the daily event review, built on step A's backend.
+- Did: Added the Hunts page under Workspace (hunts:read, a lazy chunk at webui/src/soc/hunts/**). It has a title row with a state chip and one main action and four tabs. Reports shows the day list and report with source chips, lead cards, method queries with Copy and Open in Logs, the random review and a download. Leads has a one-tab-stop table, grading keys that work only inside it, a lead sheet and suppressions at the manage floor. Schedule covers when, what it reads, limits, live expected reads, the library with ES|QL, owner and history, and the zone-change warning. Metrics takes precision only from 30 graded sample leads and has an Explain on every figure. Added the one-click enable dialog with source readiness and Run once now. Added router keys tab, run and lead (the lead key), and the hunts topic frames hunt.run, hunt.schedule and hunt.lead. Mirrors: the Settings Automation group (anchor automation-daily-event-review), the Inbox hunt_report category and Notifications on_daily_review switch (both off by default), the Jobs label with a hunt_run job opening its report and no toast, the Standup line with Open the report, and an audit hunt target opening the Hunts page. Regenerated the Console map and knowledge corpus (1,362 chunks), and added the Hunts page to the smoothness script. Backend: the stream now serves the hunts topic (a part 2 bug), the schedule answer carries its resolved zone (additive), and the Standup line reads the Demo's seeded reports in Demo Mode. Wrote STEP-3B.md with the deviations and step C's to-do list. decide(), risk, signatures and the case manager are unchanged. No new route, audit action, namespace, setting or dependency.
+- Tests: Vitest full suite: 934 files, 11,521 tests passed, 1 skipped. The strict stderr gate is still flagged by one HEALTH test that prints the same act warning at the step's base. Lint 0/0, check:types no drift, gates pass. Stamped entry 317,935 B (+695 B, inside HUNT's 700 B) and bundle-first-paint 34/34. check_docs passes (93 pages), the knowledge check is current, test_app_knowledge passes (224), and the hunt backend suites pass. Seeded Demo: axe 0 on every Hunts screen in both themes on desktop and phone. Hunts smoothness, light/dark: cold ready 523/373 ms, route ready 100/80 ms, CLS 0, INP 48/40 ms.
+- Status: done (step B).
+- Next: step C writes the Help Center pages (SPEC 10.1) and the 10.6 screenshots. The orchestrator adds the prompt-library.ts line after CHATUI merges. REL takes the records listed in STEP-3B.md. The golden-set test "where are the runbook settings" fails at the step's base and needs an owner.
+
+### 2026-12-16 22:08Z, HUNT part 3 step C (docs), Hunts page, enable flow, lead triage and the hunting docs
+- Context: Round 20 package HUNT, part 3 (the last part), steps A to C, SPEC sections 6, 5.6, 7.3, 8 part 3, 9.3 and 10: lead triage (REV-08), the Hunts page and its mirrors, then the Help Center and the records hand-off.
+- Did: Lead triage (REV-08, off by default) re-reads a lead's source and records its reading without changing the lead or any case (#3). It goes through the one gateway (#6) and keeps log values fenced (#9).
+- Did: a lazy Hunts page under Workspace with four tabs:
+  - Reports: the newest report first, with scope, leads, data problems and the review sample.
+  - Leads: the lead card and lead sheet with the lead's events, Explain, grading, Promote, Investigate and Mark benign.
+  - Schedule: the library, and the enable flow (owner, fresh sign-in, passing source test).
+  - Metrics: precision with its Wilson interval.
+- Did: mirrors of the review elsewhere in the Console: the Settings group, Roles, Inbox, Notifications, Jobs, Standup and audit labels.
+- Did: Help Center pages for threat hunting, the daily event review, the generated hunt use cases, the hunt library and hunt evaluation. HUNT's sections were added to the permissions, API, configuration, chat, background jobs, automation, notifications and Demo pages. The use-case generator now writes front matter. The knowledge corpus was regenerated and four golden questions added.
+- Did: fixed a report's scope to name only the declared Events feeds the review reads (HUNT-D3), with a test.
+- Did: wrote the records hand-off for REL: CHANGELOG lines, What's new highlights with screenshots, known limitations and open deviations, the DEPLOY rollback line for the hunts namespace, the AGENTS and HANDOFF lines, ROADMAP section L changes and the measured figures.
+- Did: decide(), engine/risk.py, engine/signatures.py and engine/case_manager.py unchanged; no new dependency, index or table.
+- Tests (step C): check_docs passed (98 pages); hunt use cases current (18: 9 tested, 9 draft); knowledge corpus current (1,448 chunks).
+- Tests (step C): backend knowledge, catalog, hidden-character and push-readiness tests 282 passed; hunt run, Demo, route, store, canary and lead tests 96 passed. One chat golden test still fails, as it did before this step. Ruff fatal set clean.
+- Tests (step C): Hunts Vitest 137 passed; lint 0 errors, 0 warnings; check:types no drift; npm run gates all pass.
+- Tests (step C): stamped build clean, entry chunk 317,935 B (+695 B of HUNT's 700 B); bundle-first-paint 34 of 34.
+- Status: done.
+- Next: the orchestrator adds the hunt line to prompt-library.ts after CHATUI merges. Regenerate the console map and knowledge corpus on the merged tree. REL writes the records from the HUNT hand-off for REL. A later fix should remove old hunt report documents by age.
+
+### 2026-12-16 23:30Z, HUNT part 3 fixer, the review findings on the Hunts page, lead triage and the Demo
+- Context: Round 20 HUNT part 3. I checked the 22 findings of the two independent reviews (C3R-1 to C3R-7, X3X-1 to X3X-15) and fixed them on r20/hunt-3.
+- Did:
+  - Backend:
+    - A lead triage note is shown only after its `hunt.lead_triaged` audit row is written. The row is tried twice; if it still fails, the lead reads Not triaged with reason failed.
+    - The Demo seeds its earlier graded sample leads as graded counts only, so its Metrics tab agrees with its seven reports (7 runs, 66 leads, 11 reads a run).
+    - The daily event review's scheduler health row reads Paused, Demo mode while the Demo is on, and an off review records no attempt.
+  - Console:
+    - New `hunts/grants.ts` copies the server's role floors for when role-based access is off.
+    - Turn on also needs sources:read.
+    - The zone-change warning filters the audit log by `event` and reads it less often.
+    - The spend fields are bounded to what the server accepts.
+    - The day list reads every page of the index, and a linked report opens that report.
+  - Hunts page:
+    - Day toggles draw the pressed day as the strong state.
+    - When the review was never enabled, the Schedule tab's title row offers Turn on.
+    - A pair lead's Open in Logs searches both halves of the pair.
+    - Focus returns to the control that opened a dialog, and Show the event moves focus to the event.
+    - `lead=` works on the Leads tab.
+    - Query blocks say Copy the request and show the shortened note beside it.
+    - Seen before is drawn in the chart kit grey.
+    - Each method has one name.
+    - Copy and zone fixes.
+    - Phone layouts for the watchlist and By method.
+  - Elsewhere:
+    - In Inbox preferences the review's category reads In-app off while it is off.
+    - Both In-app marks are now named images, which also clears an axe violation the page already had.
+  - Records: the Help Center page, the knowledge corpus (1,450 chunks), the metrics sample, STEP-3A and STEP-3B section 8, and HANDOFF-REL were updated.
+  - The slot 2 tie-break (C3R-7) was left for the orchestrator's ruling. The audit-view cost of the zone warning is recorded as a known limitation.
+- Tests:
+  - Backend: the touched and pinned hunt and health files pass, test_app_knowledge passes, and the ruff fatal set is clean.
+  - `decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py` are unchanged.
+  - Vitest: the Hunts suite plus the Inbox and notification files, 226 passed. Lint 0 errors and 0 warnings; check:types shows no drift; gates pass.
+  - Stamped entry 317,935 B (HUNT +695 B of its 700 B); bundle-first-paint 34 of 34; check_docs 98 pages.
+  - Seeded Demo live checks and screenshots: axe 0, no horizontal scroll at 390 px.
+- Status: done; the C3R-7 ruling is open with the orchestrator.
+- Next:
+  - Orchestrator: rule on the slot 2 tie-break, add the prompt-library line after CHATUI merges, and merge r20/hunt-3. Expect conflicts in demo_chat.py and docs/analyst/chat.md.
+  - REL: take the HUNT-final screenshots and the updated known limitations from HANDOFF-REL.
+
+### 2026-12-16 23:40Z, orchestrator, Round 20 HUNT part 3 merged
+- Context: HUNT part 3 finished: the slot 2 fix, lead triage (REV-08) and the Health link (step A), the Hunts page with the enable flow and the Console mirrors (step B), the Help Center pages (step C), then contract and experience reviews (22 findings) and a fix pass.
+- Did: merged `r20/hunt-3` into `claude/round20`; only the knowledge corpus conflicted, regenerated (1,458 chunks); the Console map, the generated types (no drift) and the docs check (98 pages) are current; the hunting page now says the Demo answers every promptbook step (the chat integration's fix). Rulings: HUNT3-C3R-7, slot 2's tie-break by the pair's window events after prevalence, is accepted into HUNT2-R9 (it restores the first-time admin sign-in pin on all seven weekdays and leaves canary recall unchanged); HUNT3-X3X-8 (the zone-change warning still records an audit view, once per plan revision in a session) is a known limitation; the old report documents kept past 90 days go to the integration review fixes.
+- Tests: on the merged tree, the promptbook, Demo chat planner, app knowledge, hunt Demo, hunt routes, triage, Health route and producer contract files: 516 passed; the Hunts, chat and Health Vitest suites: 184 files, 2,846 passed.
+- Status: in progress.
+- Next: the integration review of the whole tree with adversarial verification, its fixes, the full gates, the REL part 2a records and the pull request into Testing.
+
+### 2026-12-17 02:30Z, chat fix track, Round 20 integration review chat findings
+- Context: fix the confirmed chat findings from the Round 20 integration review (BS-1, CX-2, DEMO-2, BS-2, DEMO-9, CX-3, DEMO-5, DOC-3, CX-4, CX-5, DOC-4, DOC-5, DEMO-3, DOC-10, CX-7, CX-8, INT-R1) on branch r20/fix-chat.
+- Did:
+  - Demo planner:
+    - keeps the record kind a question names: alert counts, user and host alert counts, alerts for a host, a split by kind, cases opened from alerts or event logs;
+    - its answers say alerts, event logs or records.
+  - search_cases and case_stats show the origin filter; the Console run log reads it as Opened from.
+  - Seeded Demo cases carry the origin their rows give them, with no extra seed draw. The Demo funnel counts only routed event clusters in the Event activity lane.
+  - Alert reads on an Elasticsearch source with the default event.module rule field name the detection rule.
+  - The daily review in chat:
+    - uses the Hunts page's words for methods and lead kinds, with a golden test against the Console word table;
+    - names the review day and the window it read;
+    - links the Hunts page and the exact report through a run option on refs;
+    - in the Demo, no longer asks for a sample grade.
+  - A one-lead morning starter reads 1 lead.
+  - Demo simulators answer hunts with their own sentence.
+  - Scrolling code blocks are groups, not landmarks.
+  - Chart dates read day first with to in ranges, in chat, the dashboard boards and the Human vs AI card.
+  - Help Center: the Severity breakdowns table, the chart wording, the Demo hunt wording, the threat hunting daily review section and the runbook settings bullet order. Knowledge rebuilt.
+- Tests:
+  - Every new or changed test fails on the base tree and passes after the fix.
+  - Backend targeted sets: 5,558 passed, 1 skipped. Other seeded Demo suites: 1,738 passed and 2 failed in test_audit_writer_outcomes.py. Both also fail on the base tree, are in hunt_triage, and are outside this track.
+  - Golden set 600 passed.
+  - Console chat, components, dashboard and overview: 5,247 passed.
+  - Lint and tsc clean; check:types no drift; ruff fatal clean.
+  - Stamped entry chunk 317,999 B, inside the 318,986 B budget; first paint and console map 43 passed.
+  - check_docs 98 pages; knowledge 1,458 chunks, current.
+  - Seeded Demo: chat alert counts equal the Logs explorer's alert counts over the same 7 days (132, 10, 32, 15). The daily review's Open in Hunts opens the same report.
+- Status: done. Two commits, not pushed.
+- Next: the release step records the CHANGELOG lines, the BLOCKS amendment for the run and lead ref options, the chat SPEC amendments for day-first chart dates, the daily_review_one template and the hunt report links, and the known limitation for rule breakdowns with no kind filter on an event.module rule field. The hunt track should look at the audit writer outcome test failures in hunt_triage.
+
+### 2026-12-17 04:20Z, chat leftover fixer, Round 20 integration review, chat track leftovers
+- Context: The verifier found the chat track fixes partly done or newly broken: DEMO-2 regressed, DEMO-9 was partly fixed, and NP-1 to NP-6 were new problems.
+- Did: The Demo planner no longer takes an indicator from the hunt when a question uses the new alerts, detections or from phrasings. 'from' is read only before a window, and the preposition before a named day goes with the window. Naming alerts with events asks for the split by kind. Chat log rows name the detection rule where the rule field holds the event's own module, through an additive rule_name on the Logs row. The rule sheet reads the Demo Elasticsearch source's rule identity, so a Top rules drill counts what the bar counted. A severity level of an alerts breakdown opens that level's alerts through a new logRole link key, read as @role:"alerts". Level views keep the entity they counted, and an event-logs breakdown or a where condition gets no Logs view. The seeded Demo counts every case opened from event logs in its role split, so the alert reduction's records and cases come from the same feeds. The chat page and the API reference in the Help Center were updated and the knowledge corpus regenerated.
+- Tests: The targeted backend suites pass; every new test fails on the pre-fix sources. The ruff fatal set is clean. The core engine diff against 92ace0fe is empty. check_docs passes and the knowledge corpus is current. Console typecheck, lint and related Vitest suites pass. check:types shows no drift. The stamped entry chunk is 318,022 B, inside its budget, and first paint passes. Checked live on the seeded Demo.
+- Status: done.
+- Next: Rule on extending Open in Logs to alert-filtered reads (LOGS-D28). The release step records the additive rule_name field, the logRole link key and the Demo funnel change.
+
+### 2026-12-17 01:30Z, INT fix agent, hunt track step A, the Demo's review reports and the review's Health counts
+- Context: integration review findings DEMO-1, CX-1 and DOC-1 (one defect: the Demo's review reports stamped in the future for a Demo started before 06:00 or 09:00 UTC), DEMO-7 (schedule history disagreeing with the reports), DEMO-6 (no Standup line or chat starter on a fresh Demo until Hunts is opened) and BS-3 (daily review channel sends missing from the Health counters).
+- Did: The Demo keeps its reviewed dates (S - 1 to S - 7) and stamps no run, claim, finish or grade after the Demo start; a run's three stamps move back together. Each schedule day carries its report's claim and finish, and the review shows as turned on one hour before its first seeded morning. Demo Mode computes the seven reports in the background two seconds after it turns on, and the Standup line and chat starter reads start that work when the reports are missing; the suite turns this off for its many Demo starts. dispatch_daily_review counts each attempted channel send for the Health page, as notify() does. The next run for a start before 06:00 UTC stays the following morning, since that morning's fire already produced the newest report; this is reported for a ruling.
+- Tests: new cases for starts at 03:00 and 07:00 UTC (no stamp after the start, days agree with reports, switch time, next run, storyline pins), the background start through the Standup, the starter read and a real Demo enable, and a Health producer contract for the review's channel sends; each failed before its fix. 89 passed across the Demo hunts, Standup, Health producer and notice files; 321 and 94 passed in the related hunt, chat starter, notification and Demo mode files; ruff fatal set clean; case_manager, risk and signatures unchanged. A live seeded Demo started before 06:00 UTC showed no future stamp and the Standup line on the first read.
+- Status: done for step A; next_fire semantics for an early start await the orchestrator's ruling.
+- Next: step B takes the remaining backend findings; step C updates the Help Center sentence that says the first Hunts visit computes the Demo reports, regenerates the knowledge corpus, and covers the A and B docs; REL adds the CHANGELOG lines and the optional known limitation.
+
+### 2026-12-17 02:45Z, INT fix agent, hunt track step B, runtime correctness of the daily event review
+- Context: Round 20 integration review fixes, hunt track step B (BS-4, BS-5, BS-6, BS-7, SEC-1, SEC-3, OPS-1, OPS-4, DOC-6, INT-R5, INT-R7) on r20/fix-hunt, after step A.
+- Did:
+  - BS-4: a reset now ends a queued or superseded scheduled run's day as failed (cancelled) and writes its hunt.day_failed row.
+  - BS-5: Promote keeps an owned case's owner and says so (HuntPromoted.assignee and assignee_kept, and the Hunts toast).
+  - BS-6: Promote and Investigate are serialised per lead, so the second call answers 409 hunt_lead_already_promoted and the history, counters and audit count the promotion once.
+  - BS-7: an SLA zone change in Settings that moves the review writes the hunt.schedule_changed row with the unreviewed span.
+  - SEC-1: a report read without sources:read empties the note's event references.
+  - SEC-3: lead triage sends at most five member events to the model.
+  - OPS-1: a deleted source or a sources reset leaves the review's plan at once. A shared repair runs on every write path, and the tick pauses with no_sources when none of the plan's sources remains.
+  - OPS-4: malformed stored log read caps read their defaults, and a malformed write answers 422.
+  - DOC-6: the Run now refusal reads right at 0 and 1.
+  - INT-R5: documents of runs the 90-day index drops are purged with the trim (bounded, idempotent), and their report reads answer 404.
+  - INT-R7: lead triage's audit wrapper stamps outcome and actor kind like the pipeline's, and the outcome tests admit only that builder.
+- Tests: each fix has a test shown failing before and passing after. The targeted backend sets passed (749, 224 and 452). Ruff fatal set clean. Types regenerated with no drift, tsc clean, hunts Vitest 163 passed, copy guards passed. The protected engine files are unchanged.
+- Status: done. Ten commits; nothing pushed.
+- Next: step C writes the Help Center changes listed for these fixes and regenerates the knowledge corpus. REL records the CHANGELOG lines and the known limitations: the zone warning cache per plan revision after an SLA change, the process-local per-lead lock, and the bounded expired purge.
+
+### 2026-12-17 03:20Z, fix agent, Round 20 integration review, hunt track step C (Console and docs), review zones, Settings loading state, Help Center
+- Context: step C of the hunt fix track: CX-12, CX-9, DOC-7, DOC-8, the SEC-2 ruling sentence, and the Help Center for what steps A and B changed.
+- Did: the Leads tab's Reviewed column and the phone list name the review's zone, and the Standup line ends with the zone (CX-12). The Settings Daily event review row shows the delayed loading state 'Reading the schedule' instead of 'not loaded' (CX-9). The Schedule tab's zone-change warning cache is now keyed by plan revision and effective zone, so an SLA zone change made in Settings shows its warning (BS-7, Console half). The permissions reference and the Who can do what table name sources:read for Run now (DOC-7). Every reader sees the Suppressions list and only Remove needs hunts:manage (DOC-8). One sentence says lead triage sits outside budget.events_share (SEC-2 ruling). The daily event review, API, configuration, background jobs and Demo pages now cover the Demo times and background computation, Promote keeping an owner and counting once, the zone move from Settings, removed sources pausing the review, the manual-runs sentences, reset cancellation, report purging, triage's five member events, note references hidden without sources:read, and channel sends on the Health page. Knowledge corpus regenerated (1,461 chunks); Console map unchanged.
+- Tests: new backend test_hunt_docs.py (4 tests) and 6 new Vitest cases; hunts, settings and Standup Vitest 640 passed; tsc, lint and check:types clean; check_docs passed (98 pages); test_app_knowledge passed; stamped entry chunk 317,999 B against the 318,986 B budget (step C adds 0 B), first paint 34 of 34; ruff fatal set clean; decide(), risk and signatures untouched.
+- Status: done; two commits on r20/fix-hunt, not pushed.
+- Next: REL records (changelog lines, the known-limitations wording for the zone warning, test counts); the console track owns the Tailwind build warning.
+
+### 2026-12-17 04:30Z, fix-hunt leftover fixer, Round 20 INT hunt track, the verifier's leftovers
+- Context: the adversarial verifier left DEMO-1 partly fixed and found five new problems (NP-1 to NP-5) on the hunt fix track of the Round 20 integration review.
+- Did:
+  - NP-3: the Demo's newest run is never claimed before the day it reviews has closed. A Demo started seconds after 00:00 UTC fits the run between that midnight and the start.
+  - NP-2: lead triage keeps every re-read event in the lead's cluster, so the first prompt states the whole re-read by count, time and kind. A new Investigator.max_sample_events shows at most five of them as sample rows (R20-D5 holds); every other caller keeps render_cluster's default.
+  - NP-4: the hunt.lead_promoted audit summary names the assignee asked for and says an owned case keeps its owner.
+  - NP-1: the daily event review page says a second Promote is refused while Investigate investigates the open case.
+  - NP-5: the configuration page's Daily event review paragraph is wrapped again.
+  - The lead triage page sentence now matches NP-2. The knowledge corpus is regenerated.
+  - DEMO-1's remaining symptom (a pre-06:00 Demo start shows that morning as already run and the next run tomorrow) is left as the binding ruling prescribes, for a known limitation.
+- Tests: each fix has a test that fails without it. Hunt track gate 1,386 passed, 1 skipped. Investigator files 248 passed. Ruff fatal set clean. check_docs 98 pages. Knowledge current at 1,461 chunks. Spine diff on case_manager, risk and signatures empty. No Console change, so the entry chunk is unchanged.
+- Status: done; four commits on the hunt fix branch, not pushed.
+- Next: the orchestrator rules on DEMO-1's remainder or hands it to REL as a known limitation. REL records the changed Help Center sentences and the audit summary wording.
+
+### 2026-12-17 02:05Z, Round 20 console fix track, integration review fixes (console)
+- Context: The console track of the Round 20 integration review fixes on the merged tree, before it goes into Testing and then main as 0.2.1. Findings CX-6, CX-10, DEMO-4, DEMO-8, DOC-9, OPS-3, INT-R10, INT-R8, INT-R2 and the Tailwind build warning.
+- Did:
+  - CX-6: the Logs volume chart's role split is labelled Kind and gains an Undeclared series by the same rule as each row's record kind. A source without feeds, or an index whose feed names no role, is never counted as events.
+  - CX-10: Health names model providers by their display names, in the Console and in the backend's check sentences. The display names moved to a small shared Console module, pinned against the backend table.
+  - DEMO-4: the Health Demo notice and the Help Center say the AI budget and spend figures are the real server's.
+  - DEMO-8: Demo simulator reads are announced as in-memory ring reads, so no pre-send row shows a bare JSON window.
+  - DOC-9: the worker failing row lists Hunts.
+  - OPS-3: the Help Center CI lane checks the hunt use cases page, the CI contract requires the lane's generated-page checks, a backend test pins the committed page, and CONTRIBUTING runs the hunt gate as CI does.
+  - INT-R10: the configuration reference writes 0.10 to 0.90.
+  - INT-R8, INT-R2: the UI standard again records Full width as the default and the bottom-anchored stack. BLOCKS amendment 41 records CHATUI's Workspace block widths, and the amendment 32 test reads the current selectors.
+  - Tailwind: the first exchange's fade after the hero glide now has a real animation delay with a backwards fill. The ambiguous class had emitted no CSS, so the fade never waited. The build prints no warning.
+  - Knowledge corpus regenerated (1,458 chunks).
+- Tests:
+  - Targeted backend: 599 passed, with only the three release record tests failing as expected; 392 and 166 in the other targeted and Demo sets.
+  - Chat golden set: unchanged (only INT-R1, which is the chat track's).
+  - CI policy tests: 83 passed; CI contract passed; check_docs 98 pages; knowledge check current; ruff fatal clean; decide, risk and signatures untouched.
+  - Vitest on health, logs, chat workspace, lib and pages all passed; lint, tsc, check:types and gates clean.
+  - Stamped entry chunk 41 B above the same tree's base, inside the budget; first-paint 34 passed.
+- Status: done; six commits on the console fix branch, not pushed.
+- Next:
+  - The verifier checks the fade timing change against the CHATUI glide measurements.
+  - REL part 2a adds the changelog lines, adjusts known limitations (the Logs page still counts events where chat says records), and fixes the three record tests.
+
+### 2026-12-17 03:50Z, console leftover fixer, Round 20 integration review leftovers DEMO-8/N1, N2, N3
+- Context: the console track verifier found DEMO-8 partly fixed (a finding's cited query for a Demo simulator read still showed a JSON window without the entity) and three new problems (N1, the same; N2, the Logs chart calling records events under the Kind split; N3, an American spelling in a comment).
+- Did: the investigator keeps the ring text as the rendering of any read its source announced as a ring read, so a cited Demo simulator or push ring read stores a ring evidence query and the finding, its pre-send row and the read list agree (agents/investigator_logs.py). Under the Kind split the Logs page counts records: chart title, tooltip, empty state, Explain and the status count (explain.ts chartNoun and countWord, VolumeChart, LogsExplorer); Level and Source keep "events". Help Center logs-search page updated, knowledge corpus regenerated. provider-labels comment says "humanised".
+- Tests: new failing-first tests in test_announce_send.py, VolumeChart, LogsExplorer and the Health copy contract; targeted backend sets 254, 303, 423 and 143 passed (1 skipped); Vitest 244 files, 2,964 passed, 1 skipped; tsc and eslint clean; check_docs 98 pages; knowledge current at 1,458 chunks; stamped entry 318,040 B inside 318,986 B; first paint 34 passed; ruff fatal clean; protected engine files unchanged; seeded Demo check of a v2 reinvestigation and the Kind split.
+- Status: done.
+- Next: REL updates the 0.2.1 notes line that still names the Role split, and lists the Logs page's generic "events" noun under Level and Source as a known limitation (or the orchestrator rules a page-wide rename to records).
+
+### 2026-12-17 05:10Z, orchestrator, Round 20 integration review and its fixes merged
+- Context: the integration review of the merged Round 20 tree (six lenses: backend, security, Console, Demo, docs, upgrade), each finding checked by an adversarial verifier, then the fixes.
+- Did: 48 findings, 42 confirmed (34 after merging duplicates), 5 refuted, 1 policy ruling (a third-party name cited for attribution stays verbatim). Fixed in three tracks, each with its own verifier and a leftover fixer: chat (record kinds in the Demo planner, seeded case origins, rule names on module-ruled sources, hunt words and links, a one-lead starter, chart dates day first, the runbook settings help answer), hunts (Demo review stamps never after the Demo start, channel sends counted on Health, a reset ending a queued run's day, Promote keeping an owned case's owner and counting once, the zone change warning, triage evidence withheld without sources:read and at most five sample events, source deletion leaving the plan, malformed caps read as defaults, old report documents purged, every triage audit row with an outcome, zones on review dates) and the Console and docs (the Logs chart's Kind split with Undeclared, Health provider names, the Demo notice, ring reads recorded as ring queries, CI checks the hunt use cases page, the records the chat rebuild changed, the Tailwind warning). The verifiers' 14 new problems were all fixed. Merged `r20/fix-chat`, `r20/fix-hunt` and `r20/fix-console` into `claude/round20`; only the knowledge manifest conflicted (regenerated, 1,461 chunks). Rulings: alerts-filtered chat answers will offer Open in Logs with the new alerts role key (LOGS-D28 relaxed for alerts only); the Kind legend drops a series with no records; four items become known limitations (a Demo started before 06:00 UTC, the Logs page's event noun under Level and Source, the Demo's alerts from a named source, module-ruled rows outside chat).
+- Tests: on the merged tree the knowledge corpus, console map, generated types (no drift), check_docs (98 pages), the hunt use cases check and the CI contract pass; `decide()`, `risk.py`, `signatures.py` and `case_manager.py` are unchanged against `92ace0fe`. Each track's verifier reran its targeted suites green and showed every fix's test failing without the fix. The full backend suite is running on the merged head.
+- Status: in progress.
+- Next: the two polish rulings, then REL part 2a (records, What's new, screenshots, AGENTS, HANDOFF, ROADMAP), the full gates and the pull request into Testing.
+
+### 2026-12-17 05:24Z, polish agent, Round 20 integration rulings INT-R11 and INT-R12
+- Context: two rulings from the Round 20 integration review. INT-R11 relaxes LOGS-D28 for alerts only: an answer filtered to alerts opens Logs on @role:"alerts". INT-R12: the Logs chart legend should not list a series with no records in range.
+- Did: record_kind left LOGS_UNEXPRESSIBLE_FILTERS and is judged by logs_kind_opts and LOGS_KIND_ROLES in agents/chat_tools/common.py. Answers from search_logs, log_stats and investigate_entity filtered to alerts carry logRole alerts. Event and undeclared filters keep Copy query. A fan-out source the kind filter answered without a read keeps the view. An alerts read of a push ring keeps Copy query, a rule-only one included, and so do the severity breakdown's level views, because the explorer reads a ring's role from the source's current role. The investigation reads list opens an alerts read only when its stored query is KQL and it has an entity, text or rule. VolumeChart leaves empty series out of its legend and keeps each series' colour by its place in the server's list. Help Center chat, investigation and logs search pages are updated, the knowledge corpus is regenerated, and the LOGS hand-off to REL records the ruling.
+- Tests: targeted backend suites, 2842 passed. New proofs show the explorer, given each link's query, returns exactly the records counted (entity, source role, rule, a fan-out past answered sources, the seeded Demo per source and over every source); @role:"events" returns more than an events answer counted; a ring shows an earlier record as an alert. Each new test fails without its fix. Vitest: chat blocks, logs, router and case detail suites pass. Lint, tsc, check:types, console map, knowledge, check_docs and ruff fatal are clean; the dash check is clean; the spine is unchanged. In the seeded Demo, the alert count and the alerts for an address each open Logs with the same count, and the Kind legend shows no Undeclared entry.
+- Status: done; two commits, not pushed.
+- Next: REL updates the known limitation on kind-filtered reads and adds the CHANGELOG lines. The four records test failures (router count, newest round, API path count) remain REL's.
+
+### 2026-12-17 06:06Z, polish leftover fixer, Round 20 INT-R11 follow-ups NP-1 to NP-4
+- Context: the verifier confirmed the INT-R11 (alerts answers open Logs on @role:"alerts") and INT-R12 (legend without empty series) fixes, found one hand-off sentence wrong, and raised four minor follow-ups.
+- Did: an alerts answer over several sources now passes over a source the kind filter answered without a read only when Logs shows nothing there: an exact zero, or feeds that declare no role. A source whose index list could not be listed drops the answer's Open in Logs, and the severity breakdown keeps only each answering source's own level view. The Logs page counts alerts ("132 alerts", Alerts over time) when its query keeps only alerts; the Kind split keeps records. The Help Center chat, investigation and logs search pages say when a read keeps Query, and that a saved alerts link resolves the feeds' roles when it is opened. The LOGS hand-off to REL corrects the answered-by-kind sentence and extends the known limitation. The knowledge corpus is regenerated.
+- Tests: targeted backend suites pass, 2844 tests. Knowledge tests pass. The docs tests show only the four records failures REL owes. Each new backend and Vitest test fails without its fix. The logs, chat blocks, router, reads and guard Vitest suites pass. Lint, tsc, check:types, console map, knowledge, check_docs and ruff fatal are clean; the dash check is clean; the spine is unchanged. In a seeded Demo, alert answers open Logs with equal counts and the alerts noun, the host and event log answers keep no link, and the Kind legend has no Undeclared entry.
+- Status: done; one commit, not pushed.
+- Next: REL folds the extended known limitation and the extra CHANGELOG line into the release records. The four records test failures remain REL's.
+
+### 2026-12-17 05:23Z, REL part 2a records agent, Round 20 release records (text half)
+- Context: REL part 2a, the text half. Write the Round 20 records so the 0.2.1 candidate's documents are complete and true before Testing and main.
+- Did:
+  - CHANGELOG `[Unreleased]`: the Round 20 entries, including INT-R11 and INT-R12 as shipped, and the Version 0.2.1 bullet.
+  - The 0.2.1 release page in its final structure, still a Testing candidate page.
+  - Known limitations: "Rolling back to 0.2.0", written from a live run of the rollback lane (both scenarios passed), and about twenty Round 20 entries, including the SEC-5 Demo plan preview.
+  - Upgrade notes, README capabilities and version note, DEPLOY rollback block, COMPATIBILITY lines, and the 0.2 line page.
+  - API reference: 355 paths.
+  - AGENTS: Round 20 is the newest work, the round bullet, module and router map (56 feature routers), the daily event review sentence in #10, the mapping extensions, three key-value namespaces, twenty-one CI lanes, the attribution sentence beside the retired word, and a Round 20 baseline placeholder.
+  - HANDOFF: the Round 20 entry, all 56 routers named, repo map and research index.
+  - ROADMAP section L: ticks with INV-04 in part, new backlog items, and the progress entry.
+  - Knowledge corpus regenerated (1,510 chunks).
+  - Corrected stale claims: README guarantee #1 on over-privileged keys, and the known limitations on data streams, module rules and the query language.
+- Tests: record and docs tests 905 passed; other record-reading tests 861 passed. check_docs (98 pages), check_version, CI contract, knowledge check and ruff fatal pass. No en or em dash added. `decide()`, `risk.py`, `signatures.py` and `case_manager.py` unchanged against 92ace0fe.
+- Status: done for the text half. The gates step fills the Round 20 baseline and the latest-run figures.
+- Next:
+  - Merge the polish track and regenerate the knowledge corpus.
+  - The notes and screenshot agents check the What's new wording.
+  - REL decides whether to plant the investigator log access block and the case evidence references in the rollback lane.
+  - Part 2b dates the 0.2.1 heading.
+
+### 2026-12-17 05:58Z, REL part 2a leftover fixer, Round 20 records corrected after verification
+- Context: The verifier of the REL part 2a text records found two wrong items, one missing limitation and fourteen smaller gaps. Fix each one, or show evidence that the verifier is wrong.
+- Did:
+  - AGENTS: the Round 20 bullet now gives the order the packages actually merged in, from the first-parent history. Section 4 names repair_hunting_sources on every save, HuntPromoted's assignee and assignee_kept, the hunts index's expired list with HuntStore.purge_expired, and TriageAudit's stamping. Item 10 says the daily event review is the one automatic job that stays off by default.
+  - HANDOFF: the same names, plus the Round 20 webui packages and lib files in the repo map. The research index lists Round 19 before Round 20.
+  - ROADMAP: the backlog line says the review and the hunt tools read Elasticsearch and push sources.
+  - Known limitations:
+    - "Demo cases investigated live cite events" is marked resolved in 0.2.1. In a seeded Demo, a reinvestigated case's Key finding shows an event chip.
+    - New entry: the Demo's hunt promptbook follow-up and report steps run the earlier hunt again.
+    - The alerts read exception now includes an AI investigation read recorded without a stored query.
+    - A title that called the measured token default an estimate is corrected.
+  - CHANGELOG: a read with a where condition keeps Copy query; the Logs page counts records under the Kind split; and who gets the review's Inbox notice by default.
+  - README: guarantee one names every reason a key is refused at save. The note that the Workspace Chat and Settings images are 0.2.0 captures is back until they are retaken.
+  - Knowledge corpus regenerated, 1,511 chunks.
+- Tests: Record and docs tests 1,188 passed. The chat golden set and knowledge tests 849 passed, and the Demo investigator tests 5 passed. check_docs (98 pages), check_version, the CI contract, the knowledge check and ruff's fatal set pass. No test changed and no dash was added. The decision spine is unchanged against the Round 19 merge.
+- Status: done.
+- Next:
+  - Merge the polish track and regenerate the knowledge corpus.
+  - The notes agent adds the Round 20 What's new update the 0.2.1 bullet describes.
+  - The screenshot agent retakes the Workspace Chat and Settings Models images, then drops the README's 0.2.0 note and updates the alt text.
+  - The gates step fills the Round 20 baseline.
+  - Part 2b dates the 0.2.1 heading.
+
+### 2026-12-17 06:50Z, orchestrator, Round 20 polish rulings and the release records (text) merged
+- Context: the two rulings after the integration fixes (alerts answers open their alerts in Logs; the chart legend leaves out empty series) and REL part 2a's text records, each written, checked by an adversarial verifier and corrected by a leftover fixer.
+- Did: merged `r20/polish` and `r20/rel-2a` into `claude/round20`; the knowledge manifest conflicted and the corpus is regenerated (1,515 chunks). The polish verifier found four problems (an unlisted source keeping an alerts link, the Logs status calling alerts events, two documentation gaps), all fixed; the records verifier found fourteen (among them the merge order, a stale Demo limitation, a missing limitation, the webui map and the README key refusals), all fixed except the two that wait on the screenshots and the What's new notes.
+- Tests: on the merged tree before this step, the full backend suite gave 17,458 passed, 32 skipped and 4 failed (the four record counts the records now fix) and the full Vitest strict run 11,877 passed, 22 skipped, 0 failed over 969 files. After the merge, every record, docs, version guard, knowledge, record kind and golden set test passes (1,535); check_docs (98 pages), check_version and the knowledge check pass.
+- Status: in progress.
+- Next: the screenshots and the What's new update, the full gates with the baseline figures, then the pull request into Testing.
+
+### 2026-12-17 07:42Z, REL part 2a images agent, Round 20 figures retaken and the newest What's new update
+- Context: REL part 2a images.
+  - Add the Round 20 notes figures and the Help Center figures to the screenshot pipeline.
+  - Retake every image whose Console changed.
+  - Write the 0.2.1.2026-12-r20 update.
+  - Check What's new in a seeded Demo.
+  - Close the records.
+- Did:
+  - Pipeline: the manifest grows from 43 to 61 targets (48 steps), adding four featured crops in light and dark, two light notes figures, the chat start screen, the investigator's evidence, four Hunts page figures, the review's Turn on dialog and Health on a fresh install. take.py takes an optional desktop width (1024 to 1440) and a crop top (0 to 64).
+  - Fixed four steps that did not reproduce the published Round 19 figures:
+    - the Case Manager link now uses caseId;
+    - the Summary sets the queue layout instead of toggling it once per theme;
+    - Event activity is chosen in the scope control and opens 'Why is this waiting?';
+    - the source test runs on every take.
+    The Logs search is now framed on the address's first and last seen times.
+  - Ran the whole pipeline once for both scenes (644 s, none failed) and checked every image.
+  - Notes: added the update (seven highlights, four featured), the release title and summary, the reordered Round 19 highlights and the Kind sentence. Wrote every alt and caption from the final captures, then regenerated the notes and the knowledge corpus.
+  - Records:
+    - README and quick start alts, and the README 0.2.0 note removed;
+    - Help Center figures in the chat, investigation, daily event review and Health and backup pages;
+    - the exact CHANGELOG sentence;
+    - REL AS-BUILT part 2a.
+- Tests:
+  - Backend: the screenshot, records, notes and docs tests pass (250), and the knowledge plus screenshot tests pass (372).
+  - Webui: the What's new and guard Vitest suites pass (1,963 passed, 22 skipped).
+  - Build: npm run build and docs:check are clean.
+  - Scripts: check_docs (98 pages), check_version, build_release_notes --check and build_app_knowledge --check all pass.
+  - Dash check is 0 and the spine diff is empty.
+- Status: done, committed on r20/rel-2a-images in five focused commits, not pushed.
+- Next:
+  - Demo figures depend on the date, so a rerun on another day must re-read the alts.
+  - The closing gates and baseline figures for part 2a remain, then part 2b promotion.
+
+### 2026-12-17 08:52Z, REL part 2a images leftover fixer, verifier findings closed and the Demo New cases fix
+- Context:
+  - Finish the leftover fixer's work, which a container restart interrupted, on the Round 20 release images.
+  - Close the verifier's findings NP1 to NP9.
+  - Check whether an Event activity case in the chat attention list was intended.
+- Did:
+  - Kept the earlier fixer's capture changes:
+    - every chat figure starts from an empty history;
+    - the Event activity and the alerts and events figures are taken beside the icon rail, which is restored after the take;
+    - the daily review figure takes the nearest report whose first lead is open.
+  - NP6 was a product bug in the Demo planner. Its New cases answer listed open Event activity as needing attention first, against the Round 19 rule. It now reads the Active scope through chat's open filter and says how many new cases wait in Event activity. A regression test fails without the fix.
+  - Ran the whole pipeline once for both scenes (648 s, 37 written, 24 unchanged, none failed) and opened every retaken image.
+  - Rewrote the alt texts from the final captures and kept the notes alts within 400 characters.
+  - Rebuilt the notes and the knowledge corpus.
+  - Records:
+    - a CHANGELOG fix bullet;
+    - AS-BUILT part 2a with how each finding closed. NP3 is recorded as a deviation: the Demo investigator never widens. NP5 lead sheet clipping and NP7 are kept with reasons.
+  - Reran the What's new browser check on a seeded Demo.
+- Tests:
+  - Backend: the Demo and chat suites (4,261), the records, docs and notes suites (741) and the related suites (296) pass.
+  - Webui: the What's new and guard Vitest suites pass (1,983 passed, 1 skipped). npm run build and docs:check are clean.
+  - Scripts: check_docs (98 pages), check_version, the notes check and the knowledge check pass.
+  - Dash check is 0 and the spine diff is empty.
+- Status: done, seven focused commits on r20/rel-2a-images, not pushed.
+- Next:
+  - REL 2a closing gates and baseline figures, then part 2b promotion.
+  - The Demo figures depend on the date and time of day, so a rerun must re-read the alts.
+
+### 2026-12-17 10:54Z, REL closing gates agent, Round 20 closing measurements, gates and baseline figures
+- Context: Round 20 closing gates on the release branch that holds every Round 20 change, the release records and the images: measure on an idle machine first, then run the full gate of AGENTS section 7 and REL SPEC 9.3, then write the figures into the records.
+- Did:
+  - Measured on an idle four-CPU machine against a stamped build over a seeded Demo. The chat page script (M1 to M10, plus a repeat of M2, M3 and M5) passes every budget: M1 worst 0.002, M4 16 to 88 ms, M7 and M8 0, M9 Chat route 326,139 B, M10 +0.
+  - Ran the smoothness script over 34 pages, the Hunts page included. axe and reduced motion read 0 in both themes, and the Chat page no longer moves on a first load (0, from 0.102).
+  - Measured the Round 19 build in the same hour on the same machine. It reads the same or slower on every measure over budget (Cases, Knowledge header, Runbooks shift, the 2,000-case cold loads), so these are machine readings, not Round 20 regressions. Updated the known limitation on Console budgets and the ROADMAP line to match.
+  - Records: chatui AS-BUILT section 5 and its results JSON now hold the closing run, with the address replaced by a description. The REL AS-BUILT gains a closing measurement section and a closing gates section. The AGENTS Round 20 baseline, the HANDOFF Round 20 entry and both cheatsheets now carry the figures, and the knowledge corpus is regenerated.
+  - Two commits: the measurements, then the records.
+- Tests:
+  - Backend: 17,510 passed, 32 skipped, 0 failed, with the proxy and AWS variables unset. Ruff fatal set clean with the CI-pinned version.
+  - Console test:strict: 11,881 passed, 22 skipped / 969 files without a build, as CI runs it; 11,901 passed, 1 skipped with the stamped build; zero stderr both times. eslint 0 errors, 0 warnings.
+  - gates: 37 tokens, contrast on 290 axes, chart ramps separable, 365 login composites. check:types: no drift.
+  - Build: 3,828 modules. Entry chunk 318,063 B stamped and 318,017 B unstamped, against the 318,986 B budget. bundle-first-paint 34 of 34.
+  - docs:check, check_docs (98 pages), the knowledge corpus (1,521 chunks), check_version, the release notes (0.2.1.2026-12-r20), the hunt use cases (18) and the CI contract (3 workflows, 3 Dockerfiles) all pass.
+  - Rollback lane: the pinned v0.2.0 and self-forward scenarios both passed on a local PostgreSQL 16, and its 49 unit tests pass. Records tests: 841 passed.
+  - decide(), risk, signatures and case_manager are byte-identical to the Round 19 merge.
+- Status: done; every gate passes and nothing needed a fix.
+- Next: CI on the pull request confirms the lanes, the rollback lane on the pgvector image included. REL part 2b promotion waits for approval. The over-budget Cases, Knowledge, Runbooks and scale readings stay on the roadmap (compact case list read, steady Runbooks first load).
+
+### 2026-12-17 11:29Z, REL closing gates leftover fixer, corrections to the Round 20 closing records
+- Context: the verifier of the Round 20 closing gates confirmed every gate figure and raised five record problems (two major, three minor). This pass fixes them.
+- Did: the Help Center testing page now names the Round 20 closing figures as the latest baseline, with Rounds 19 to 16 kept as history. A second same-hour comparison of the Round 19 and Round 20 builds measured Case Manager and Cases at 2,000 cases in both themes, in the order 19, 20, 20, 19. Case Manager reads over its every-page 600 ms on both builds (609 to 649 against 587 to 682 ms), so the overage is the machine and it joins the known limitation. The Cases route at that scale is ready about 24 ms later on the Round 20 build (196 to 226 against 158 to 202 ms, budget 200); this is recorded as a Round 20 known limitation and on the roadmap. The chat page's pass now says its route header and longest task passed on the five-run repeat. The comparison summary lists every page that reads slower in Round 20 and corrects the earlier date's range. The records now name the round branch and commit instead of the working branch. The knowledge corpus was regenerated. One commit, records only, no code changed.
+- Tests: records tests 841 passed; the other tests that read the edited pages 647 passed; check_docs 98 pages; knowledge corpus current at 1,522 chunks; check_version consistent. No dash and no local detail in any added line. decide(), risk, signatures and case_manager are byte-identical to the Round 19 merge. The full-suite figures from the closing gates still hold.
+- Status: done.
+- Next: CI on the pull request. The Cases route ready at 2,000 cases and Case Manager's scale cold load are worth a look on CI hardware. The compact case list read stays on the roadmap.
+
+### 2026-12-17 11:32Z, orchestrator, Round 20 images, closing gates and records merged
+- Context: REL part 2a's last two steps: the screenshots with the newest What's new update, then the closing measurements, the full gate and the baseline figures. Each step had its own verifier and leftover fixer. A container restart stopped the images leftover fixer partway; it resumed with its uncommitted work and finished it.
+- Did:
+  - Fast-forwarded `claude/round20` to the images and gates branch: 15 commits.
+  - Images: 61 pipeline targets, 18 of them new. The images verifier raised NP1 to NP9; every one is fixed or recorded with a reason.
+  - NP6 was a Demo product bug: the New cases answer listed open Event activity as needing attention. It is fixed, with a test that fails without the fix. NP3 (no widened read in the Demo) is recorded as a deviation.
+  - Closing gates: the gates verifier raised NP1 to NP5, all fixed.
+    - The Help Center testing page now names the Round 20 baseline.
+    - Case Manager at 2,000 cases was measured on both builds in the same hour. Both read over 600 ms on this machine, so it is a known limitation, not a regression.
+    - The Cases route ready at 2,000 cases is about 24 ms slower in Round 20 and is a known limitation.
+    - The Chat pass is qualified as passing on the repeat.
+    - The records now name the round branch.
+- Tests: the closing gate on `4d42bd53`:
+  - Backend: 17,510 passed, 32 skipped, 0 failed. Ruff fatal set clean.
+  - Console: Vitest strict 11,881 passed, 22 skipped / 969 files. eslint 0/0. Design gates, check:types and the build (3,828 modules) pass.
+  - Entry chunk: 318,063 B stamped against 318,986 B. Chat route: 326,139 B against 330,000 B.
+  - Docs, knowledge, version, release notes, hunt use cases and CI contract checks pass.
+  - Rollback lane: both scenarios pass.
+  - After the merge: records, docs, knowledge, screenshots and Demo chat tests 1,124 passed. Knowledge corpus current (1,522 chunks), check_docs 98 pages, check_version and the release notes check pass.
+  - Dash check 0. The decision spine is unchanged against the Round 19 merge.
+- Status: done for part 2a.
+- Next: the pull request into Testing and its CI. Part 2b (the frozen release preparation, the promotion to `main` and the `v0.2.1` tag) waits for the maintainer's approval.
+
+
+### 2026-12-17 12:12Z, HUNT finalize fixer, The daily event review keeps a finished report's work across a restart
+- Context: a review finding (P1) on backend/app/engine/hunt_run.py finalize. A hunt_run job that resumed after finalize had saved the finished report, but before the day was ended, ran finalize again with `_pending` gone. The report's leads became none, the day's lead rows were removed, and the lead index and metrics month could count the run twice. A stop just after `_end_day` failed the job as hunt_superseded.
+- Did: finalize now saves the finished report once with a private `_final` key (the lead counts, data problems, partial gap and whether the notice was sent), and a resumed job only finishes the steps left. The lead day, lead index and metrics documents record `applied_runs` (the newest 16) in the same compare-and-set write, so each run applies once. hunt_leads.update_row keeps the document's other keys. The notice is sent and noted before the day ends. A job whose report is finished ends with the report's state from the superseded branch and from `_end` (a cancellation, Demo Mode, an owner check or the schedule turned off), and the report is never rewritten. report_payload drops private keys. Records: one CHANGELOG Fixed bullet and one line in the hunt hand-off to REL.
+- Tests: new test_hunt_finalize_resume.py (11 tests; this report first counted 12, corrected in the next entry), which fail on the unchanged code and now pass. test_hunt_store_sizes extended (31 passed). All test_hunt_* plus test_jobs*: 967 passed, 1 skipped. Other review-related files: 300 passed. Records and docs tests: 666 passed. ruff fatal clean. No dashes in the diff. case_manager, risk and signatures unchanged.
+- Status: done. Two commits on r20/fix-finalize, not pushed.
+- Next: merge into claude/round20 for PR #159. Still open: a notice can be sent twice if the process stops between sending and noting it, and the job store's recovery still lists the interrupted finalize item among the job's failures.
+
+### 2026-12-17 13:05Z, HUNT finalize verifier fixer, A resumed daily event review keeps a person's lead rows and a stopped run's report
+- Context: the adversarial verifier's findings on the finalize resume fix (r20/fix-finalize). NP1: a grade, Promote or suppression made between the finished report's save and the lead rows' write was reset by the resume. NP2: the Intelligence export carried the metrics months' applied_runs. NP3: a run that stopped (Demo Mode, its owner check, the store) and saved its failed report, then lost its process before the day ended, ran the remaining methods when resumed once the cause had gone. It read succeeded with the stale code, kept only the new leads and sent the notice twice; a stop just after the day ended failed it as hunt_superseded. NP4: an unreadable schedule at the finish. NP5: the Help Center's background jobs page.
+- Did:
+  - NP1: the lead rows' write keeps rows already in the document (a person's) in place and adds only the run's missing rows.
+  - NP2: the export drops applied_runs from the metrics month.
+  - NP3: _end saves the failed report as ended (_final with the job status and the day's ending) and finishes through the shared steps: the index row, the notice once and the day. A resumed job with an ended report runs no more methods and ends with the stop's status and code, Cancelled for a cancellation.
+  - NP5: the page says a restart after a finished or stopped report keeps it and the job ends with its state and code, and that cancelling ends a run that is still reading; the knowledge corpus is regenerated (1,522 chunks).
+  - CHANGELOG and hunt hand-off updated. NP4 is judged equivalent to the behaviour before the fix (each finalize step is best effort under a store outage) and recorded as left.
+  - Three commits.
+- Tests:
+  - test_hunt_finalize_resume.py: 18 passed. The fixer's file had 11 tests, not 12; the new NP1 test and the six NP3 cases failed before their fixes.
+  - All test_hunt_* plus the jobs tests: 1,015 passed, 1 skipped. Other hunt-related, export and reset files: 1,138 passed. Docs, records and knowledge tests: 894 passed.
+  - check_version, check_docs (98 pages) and build_app_knowledge --check pass. ruff fatal set clean. No dashes in the diff. case_manager, risk and signatures unchanged.
+- Status: done; not pushed.
+- Next: merge r20/fix-finalize into claude/round20 for PR #159. Decide whether NP4 (an unreadable schedule when a resumed job finishes) becomes a follow-up or a known limitation. The notice resend window and the interrupted item listed among the job's failures remain.
+
+### 2026-12-17 15:27Z, backend CI-time agent, Round 20 suite speed-ups and the backend hang guard
+- Context: on PR #159 the CI lane "Backend tests (offline)" was cancelled at its 50 minute limit at 81% with no failure; Round 20 has 17,542 tests, against 15,569 in Round 19, which took 27 to 30 minutes on CI. The task was to profile the Round 20 test files, remove the waste without weakening any test, and set the hang guard truthfully.
+- Did: found that the process source read limiter (120 reads a minute) and the enrichment courtesy buckets were carried from test to test, so reads waited for refills in real time (0.5 s steps; 65 s inside one golden set test). Added two autouse conftest fixtures that reset them before each test. Gave the golden set's Demo apps the maximum per-source read rate, where answers are unchanged. Sped up the in-memory Elasticsearch, which is also the Demo's source, without changing behaviour: field_caps_logs walks only the named fields, and each query is compiled once instead of interpreted per document. Byte-identical outputs, a 480,000-pair differential check, identical Demo reports, and two existing tests extended. Demo Mode's start was not slower in Round 20; its storyline investigations were (investigator log access v2 over the Demo corpus), and they now take about half as long. Set the backend-tests timeout to 85 minutes with a comment giving the measured figures.
+- Tests: full backend suite 17,510 passed, 32 skipped, 0 failed in 54.5 minutes on a 4-CPU machine (57 to 65 before). Collected count unchanged at 17,542, per file. Round 20 files plus the golden set and Demo mode: 1,273 s to 836 s. Side by side: investigator log adapter 68 s to 9 s, golden set 226 s to 147 s, Demo hunts 154 s to 71 s, Demo mode 53 s to 41 s. Ruff fatal clean; check_ci_contract passes; the tests that read ci.yml pass; decide(), risk and signatures untouched.
+- Status: done on branch r20/fix-ci-time (4 commits, not pushed).
+- Next: watch the first CI run of the merged branch against the 85-minute guard. Candidates for further savings: the corpus lane's budget pre-flight scanning the usage ledger in the fake, a cached hunt corpus build, and the older audit test files.
+
+### 2026-12-17 16:02Z, backend CI-time fixer, verifier findings on the suite speed-ups
+- Context: the verifier of the Round 20 CI-time branch confirmed its speed-ups, timings, hang guard and rules. It found that the compiled matcher of the in-memory Elasticsearch silently narrowed one test (N1, major), that the matcher's fallback had no covering test (N2), and that the golden set left the process read limiter at 6,000 reads a minute for later modules (N3).
+- Did:
+  - Checked each finding first; all three are real. The bare-term mutant of the exact rule clause passed the analysed text field test on the branch.
+  - The matcher now interprets the whole query while a test has replaced any of the interpreter's four matching steps (_matches, _matches_bool, _term_match, _range_match). The compiled path is unchanged otherwise, so the Demo keeps its speed.
+  - Two existing tests gained guards: the analysed field test checks that the matcher reads through its emulation, and the fake's aggregation test replaces each step in turn and checks searches and the filter aggregations.
+  - The golden set saves the limiter's configuration before its Demo apps start and restores it after they stop.
+  - The CI hang guard's comment now dates its 17,542-test figure as Round 20's; the guard stays at 85 minutes.
+- Tests:
+  - Collected count unchanged at 17,542, identical per file.
+  - The bare-term mutant fails again, and so does each hook mutant.
+  - The golden module leaves the limiter at 120 a minute (6,000 without the fix).
+  - 551 fake and Demo tests, the 605 golden tests and 126 CI contract tests pass.
+  - check_ci_contract passes; ruff fatal clean; no new ruff findings in the changed files.
+  - decide(), risk and signatures untouched; the hunt finalize files untouched.
+- Status: done on the CI-time branch (3 more commits, not pushed).
+- Next: merge with the finalize branch and watch the first CI run against the 85-minute guard.
+
+### 2026-12-17 16:10Z, orchestrator, Round 20: the review's finalize fix and the backend CI time, merged
+- Context: pull request #159 (Round 20 into Testing) had one review finding (P1: a daily event review job resumed after its finished report was saved lost the report's leads and counted its lead index and metrics twice) and a red `CI passed`: Backend tests (offline) was cancelled by its 50 minute hang guard at 81% of the suite, with no failure.
+- Did:
+  - Ran two workflows, each a fixer, an independent verifier and a leftovers fixer (entries above). Merged `r20/fix-finalize` (fast forward) and `r20/fix-ci-time` (a merge commit) into `claude/round20`; the two touch no file in common.
+  - Added one bullet to known limitations (Version 0.2.1, Working with leads and the schedule): a review job resumed at its last step keeps its report and applies its leads once; a stop between the notice and its note resends the notice, Jobs lists the interrupted step as failed, and a schedule that cannot be read at that moment leaves that run's lead rows, lead counts and metrics unwritten while its report keeps its leads. Regenerated the knowledge corpus (1,523 chunks). Committed as one records commit.
+  - The backend tests lane's hang guard is 85 minutes, from the measured 55 minute suite; the suite is faster because the process read limiter and the enrichment buckets no longer carry waits from test to test and the in-memory Elasticsearch (also the Demo's source) compiles each query once, with identical answers.
+- Tests: on the merged tree, check_docs (98 pages), check_version, check_ci_contract, the release notes and hunt use case checks and the knowledge check pass; ruff fatal clean; every hunt and jobs test file, the records, docs and knowledge files, the fake Elasticsearch and rule filter files, the investigator log adapter, the golden set and the Demo mode and Demo chat files: 2,513 passed, 1 skipped, in 12 minutes. Dash check 0; `decide()`, `engine/risk.py` and `engine/signatures.py` unchanged against the Round 19 merge.
+- Status: done; pushed to `claude/round20` for pull request #159.
+- Next: watch CI on the new head against the 85 minute guard, answer the review thread, then the maintainer's decision on merging into Testing and the 0.2.1 release (part 2b).
+
+### 2026-12-21 08:45Z, REL part 2b builder, 0.2.1 frozen release preparation
+- Context: the user approved the 0.2.1 release. This step is REL SPEC section 5.5 steps 1 to 8 (the browser matrix in step 9 is separate), on branch `claude/release-0.2.1-prep` from `6a2bd975` (Round 20's merge into `Testing`, PR #159, whose push run passed all 22 checks).
+- Did:
+  - CHANGELOG: all 123 `[Unreleased]` entries (121 with a bold lead) move verbatim under `## [0.2.1] - 2026-12-21`, headed by a summary in the style of `[0.2.0]` (Rounds 17 to 20, the compatibility changes, the upgrade from 0.2.0, and the rollback boundary limited to what the lane proves). The placeholder heading is gone and a new `[Unreleased]` reads `No changes yet.`.
+  - What's new notes: they read `released` on the intended tag date 2026-12-21, and the Round 20 update `0.2.1.2026-12-r20` takes that date. The three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14, and no id changed. The three outputs are regenerated.
+  - `docs/releases/0.2.1.md` is final (39,808 characters): the intended tag date with the slip rule, the changelog link at the tag, the evidence that exists (Testing CI run 50185777673 on `6a2bd975`, the rollback lane, the Round 20 closing gates, the spine) and the pending list, the section 5.7 tag commands, and M1 to M7.
+  - M7 is not required: the release and docs workflows, the bootstrap script and the updater code are unchanged since v0.2.0 except `UPDATER_VERSION`; only `ci.yml` changed.
+  - The section 5.4 flips went in one commit across 20 Markdown files plus AGENTS, HANDOFF and ROADMAP. 0.2.1 is the current release, the bootstrap is from v0.1.1 to `v0.2.1`, a bootstrapped 0.2.0 uses the Console's **Update v0.2.1**, and `v0.2.0` reads published with its acceptance open. Per REL-D15, v0.1.1 stays the last Stable release verified as installable. The README badge follows `main`.
+  - The knowledge corpus is regenerated (1,527 chunks).
+  - `test_round20_rel_records.py` gains acceptance 14, 15 (scan plus a reviewed allowlist of 9 historical sentences), 18 (the 121 entry leads as hashes) and 20 (the receipt, which skips until it is committed). The REL AS-BUILT gains a part 2b section.
+- Tests:
+  - `check_version.py` passes as the branch, as a PR into `main`, as `main` and as the `v0.2.1` tag. The release body is 39,886 characters.
+  - The notes, knowledge, `check_docs` (98 pages), CI contract and hunt use case checks pass.
+  - `npm run build` is clean (entry 318,017 B unstamped, budget 318,986 B) and `docs:check` passes.
+  - The records, docs, knowledge, version and What's new backend tests pass after one fix: the HANDOFF "newest" marker was restored. After the fix, 275 passed and 1 skipped in the three files involved; the skip is the receipt.
+  - The What's new and copy-spelling Vitest specs: 91 passed. Ruff's fatal set is clean, the dash check is clean and the spine is byte-identical to `92ace0fe`.
+  - The full backend and Console suites were not run.
+- Status: done for steps 1 to 8. Commits `0f6ede0b`, `0d2dc44a` and `30d5fdcd`; nothing pushed, merged or tagged.
+- Next, in order:
+  1. The full suites on the prepared head.
+  2. The browser matrix on a Stable-stamped build (step 9) and its receipt.
+  3. The PR into `Testing`, with the user's approval.
+  4. The tree-replacement promotion to `main` and the `main` push run.
+  5. The maintainer's annotated `v0.2.1` tag (M4) and the release and Documentation workflows.
+  6. The REL-D26 records change after the tag.
+
+  If the tag slips past 2026-12-21, re-date through `Testing` first. M5 stays open for 0.2.0 and 0.2.1.
+
+### 2026-12-21 10:15Z, REL part 2b browser acceptance agent, release-candidate receipt on the prepared 0.2.1 head
+- Context: REL SPEC section 5.5 step 9 and REL-D27: the release-candidate browser matrix and the Console gates on a Stable-stamped build of the frozen 0.2.1 preparation (head 30d5fdc on claude/release-0.2.1-prep). Nothing pushed, merged or tagged.
+- Did: built the Console with TLSOC_VERSION=0.2.1, TLSOC_RELEASE_CHANNEL=stable, the head's full SHA and its commit date, and started the seeded Demo (run-demo.sh) and an empty backend with the same stamps, each behind vite preview's /api proxy. Wrote docs/research/2026-12-round20/rel/acceptance/release-walk.mjs (Playwright; asserts "v0.2.1 · Stable" first and stops otherwise; 79 routes from console_map.json plus the router.tsx aliases in Light, Dark and System with both schemes at 1440 and 390; page and console errors, failed or 4xx/5xx same-origin requests, overflow, blank main area, axe; the focused What's new check; 44 keyboard, focus, first-run and Help Center checks; addresses and credentials only from environment variables) and its output receipt-30d5fdcdde4b3e70009110c885826a2a0359b64c.md (named with the full SHA, as REL-D27 and the frozen acceptance 20 test require), committed as 593efa2b (research files only).
+- Tests: 632 loads and 44 of 44 checks: 0 unexplained errors or failed requests (4 explained: the deliberate wrong password 401 and the deliberate second Reinvestigate 409), 0 overflow, 0 blank, 0 serious or critical axe; What's new: the 0.2.0.2026-12 marker sees the dialog once, new accounts stamped 0.2.1.2026-12-r20, the page reads "Released 21 Dec 2026" and "Installed here". Build 3,828 modules, entry 318,067 B (budget 318,986 B), Chat route 326,139 B (budget 330,000 B); lint 0/0; gates pass; check:types no drift (355 paths); test:strict 969 files, 11,901 passed, 1 skipped, quiet; first paint 34/34 with REQUIRE_DIST_BUILD=1; test_round20_rel_records.py with the receipt: passes (the receipt test now runs). Backend logs: no traceback or ERROR line.
+- Status: done. Product code unchanged; no defect found. Disposition per matrix row recorded: the Release update area, updater fault injection, bootstrap and self-replacement rehearsals and the Web image's nginx proxy are deferred to M5; several areas are run here in part, each naming what was left out; the receipt does not claim the whole matrix ran.
+- Next: open the "release: prepare Agentic SOC 0.2.1" pull request into Testing (step 10); after the promotion to main, repeat the matrix with this harness on a Stable-stamped build of the merged main commit (section 5.6 step 6) and keep that receipt for the records change after the tag; M5 remains open for 0.2.0 and 0.2.1, so v0.1.1 stays the last Stable release verified as installable.
+
+### 2026-12-21 12:40Z, release fixer and gate keeper, 0.2.1 frozen preparation, review fixes and final gates
+- Context: SPEC section 5.5. The branch is claude/release-0.2.1-prep from 6a2bd975, prepared head 30d5fdcd plus the browser receipt 593efa2b. I verified the reviewer's four findings and the browser result (no defects), then ran the final gates.
+- Did: I confirmed and fixed all four findings in 1b13e6a6.
+  - F1: docs/HANDOFF.md now names 0.2.1 as the release the v0.1.1 bootstrap installs, the v0.2.1 bootstrap as the repair, and an already running 0.2.1 as the deployment that cannot bootstrap. This matches DEPLOY.md. The frozen scan gains three bootstrap-target patterns.
+  - F2: the closing gate figures on docs/releases/0.2.1.md now name the commit they ran on, 4d42bd53, before the pull request's review fixes. The merged tree's full run is the Testing CI run. AS-BUILT says the same.
+  - F3: acceptance 18 now covers all 123 pre-freeze entries, the 121 bold-led ones and the 2 plain ones. AS-BUILT counts them so.
+  - F4: the README badge sentence now says that a Stable-stamped build of the accepted main commit or its tag reads Stable.
+  - Each fix has a records assertion that failed before it. The knowledge corpus was regenerated (1,527 chunks).
+  - In 550e1159 I pinned the full-jitter draw in test_the_completion_and_embedding_channels_are_independent. It failed once in the first full run; a zero draw reproduces it. This follows the existing pattern; the product is unchanged.
+- Tests: on 550e1159 the full backend suite gave 17,546 passed, 32 skipped and 0 failed (53:58). The records tests gave 31 passed.
+- Gates: check_version passes in the branch, PR into main, main and v0.2.1 contexts. The notes, knowledge, hunt use cases, docs (98 pages) and CI contract checks pass. The ruff fatal set is clean. The dash check, the spine check against 92ace0fe and the privacy grep are clean. No webui change came after the browser receipt.
+- Status: done. The preparation head is 550e1159. Nothing was pushed, tagged or merged.
+- Next: the orchestrator pushes the branch, opens the PR into Testing, promotes to main, runs the browser matrix on the Stable-stamped promoted commit, creates the v0.2.1 tag and runs exact-tag CI and the release. M5 stays open, and v0.1.1 remains the last Stable release verified as installable. Optional follow-up: pin the jitter file-wide in test_provider_circuit_breaker.py.
+
+### 2026-12-21 13:05Z, orchestrator, 0.2.1 frozen release preparation ready for its pull request
+- Context: the user approved the 0.2.1 release (prepare it, promote it to `main`, create the `v0.2.1` tag). The preparation ran as one workflow on `claude/release-0.2.1-prep` from `6a2bd975`: a builder, then an independent reviewer and the Stable-stamped browser acceptance in parallel, then a fixer that verified the findings and ran the final gates.
+- Did: reviewed the result and the branch: six commits, all with the required identity and trailers; the review's four findings (F1 HANDOFF bootstrap target, F2 the closing gate figures tied to `4d42bd53`, F3 the 123 entries, F4 the README badge sentence) confirmed and fixed with a records assertion each; one test-only jitter flake in the circuit breaker test pinned; no product code changed. Appended these four entries. Checked that the read-only API shows branch protection on `main` and `Testing` (required `CI passed`, strict, admins included, linear history); the deployment environments could not be read through the session's proxy, so that part of M3 stays with the maintainer.
+- Tests: re-ran `check_version.py` in all four contexts (branch, PR into `main`, `main` Stable, `v0.2.1` tag Stable): consistent, app 0.2.1, docs 0.2. Dash check and privacy grep of added lines: clean. Spine against `92ace0fe`: empty. The fixer's full backend run on `550e1159`: 17,546 passed, 32 skipped, 0 failed; the browser agent's Console gates on the Stable-stamped `30d5fdcd`: 11,901 passed, 1 skipped, lint 0/0, gates pass, entry 318,067 B.
+- Status: ready to push and open "release: prepare Agentic SOC 0.2.1" into `Testing`.
+- Next: the pull request's CI, the squash merge, the tree-replacement promotion to `main`, the `main` push run, the browser check on a Stable-stamped build of `main`, the annotated `v0.2.1` tag, then the exact-tag CI, the release and Documentation workflows and the REL-D26 records change. M5 stays open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.

@@ -421,8 +421,11 @@ def test_an_analysed_text_rule_field_is_filtered_exactly(client, monkeypatch) ->
     es.add_log(INDEX_B, _doc(module="web", name="Web scanner user agent detected"))
     _add_source(client, "ecs", INDEX_B)
 
-    # The emulation is analysed: a bare term matches one word inside another name.
+    # The emulation is analysed: a bare term matches one word inside another name, and a
+    # search reads through it (``fake._matcher`` interprets every query while a step of the
+    # interpreter is replaced), so the counts below compare a real exact clause with it.
     assert fake._matches({"term": {"rule.name": "ssh"}}, "x", _text_mapped(_doc(name="SSH brute force")))
+    assert fake._matcher({"term": {"rule.name": "ssh"}})("x", _text_mapped(_doc(name="SSH brute force")))
 
     rule = "Web scanner user agent detected"
     body = _logs(client, rule=rule)
@@ -1297,7 +1300,9 @@ def test_a_partial_answer_counts_the_same_floor_in_logs_and_the_rule_summary(
     assert alerts["sources"] == [{"id": "ecs", "name": alerts["sources"][0]["name"], "exact": False}]
     assert alerts["first_seen"] is None and alerts["last_seen"] is None
     reason = alerts["reason"]
-    assert reason.startswith("Part of the log store did not answer for the source, so these are at least the alerts.")
+    # Round 19 leftover L13: a source without feeds declares no role, so the sheet says records.
+    assert alerts["record_kind"] == "records"
+    assert reason.startswith("Part of the log store did not answer for the source, so these are at least the records.")
     assert f"The chart and top lists use the newest {SAMPLE_PER_SOURCE} events of the source." in reason
     assert "Counted from the newest" not in reason and "exact" not in reason.lower()
     # The chart is drawn from the one read: it never claims more events than it holds.

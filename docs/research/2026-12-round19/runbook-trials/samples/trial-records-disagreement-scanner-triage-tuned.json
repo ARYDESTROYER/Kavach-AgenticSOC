@@ -1,0 +1,114 @@
+{
+  "records": [
+    {
+      "record_id": "rbt-2a6694ff716bda27",
+      "case_id": "demo-tune-00000539-0004",
+      "case_number": "CASE-000052",
+      "sampled_at": "2026-12-05T18:43:00Z",
+      "rule": "demo_noisy_scanner",
+      "incumbent_kind": "other_runbook",
+      "normal": {
+        "hidden": null,
+        "verdict": "FALSE_POSITIVE",
+        "action": "close",
+        "status": "closed",
+        "cost_usd": 0.0,
+        "confidence": 0.94,
+        "risk_score": 16.11,
+        "seconds": 45.0,
+        "calls": 4,
+        "tokens": 9522,
+        "tool_steps": 3,
+        "tools": {
+          "enrich": 1,
+          "es_query": 2
+        }
+      },
+      "with_trial": {
+        "hidden": null,
+        "verdict": "TRUE_POSITIVE",
+        "action": "escalate",
+        "status": "ok",
+        "cost_usd": 0.0,
+        "confidence": 0.71,
+        "risk_score": 46.0,
+        "seconds": 38.2,
+        "calls": 4,
+        "tokens": 7800,
+        "tool_steps": 4,
+        "tools": {
+          "enrich": 1,
+          "es_query": 3
+        }
+      },
+      "people": "false_positive",
+      "review_requested": false,
+      "excluded": false,
+      "exclusion_reason": null,
+      "day": "2026-12-05",
+      "tier": 3,
+      "severity": "low",
+      "source_id": "demo-entra-id",
+      "source_label": "Microsoft Entra ID / Active Directory",
+      "entity_kind": "ip",
+      "lookups": null
+    },
+    {
+      "record_id": "rbt-dbb6dd3817ac88b5",
+      "case_id": "demo-00000539-0019",
+      "case_number": "CASE-000024",
+      "sampled_at": "2026-11-26T11:12:00Z",
+      "rule": "100190",
+      "incumbent_kind": "other_runbook",
+      "normal": {
+        "hidden": null,
+        "verdict": "FALSE_POSITIVE",
+        "action": "close",
+        "status": "closed",
+        "cost_usd": 0.016893,
+        "confidence": 0.92,
+        "risk_score": 21.92,
+        "seconds": 38.0,
+        "calls": 4,
+        "tokens": 9572,
+        "tool_steps": 3,
+        "tools": {
+          "enrich": 1,
+          "es_query": 2
+        }
+      },
+      "with_trial": {
+        "hidden": null,
+        "verdict": "NEEDS_HUMAN",
+        "action": "person",
+        "status": "ok",
+        "cost_usd": 0.0,
+        "confidence": 0.55,
+        "risk_score": 21.92,
+        "seconds": 32.3,
+        "calls": 4,
+        "tokens": 7800,
+        "tool_steps": 4,
+        "tools": {
+          "enrich": 1,
+          "es_query": 3
+        }
+      },
+      "people": null,
+      "review_requested": true,
+      "excluded": false,
+      "exclusion_reason": null,
+      "day": "2026-11-26",
+      "tier": 3,
+      "severity": "high",
+      "source_id": "demo-wazuh",
+      "source_label": "Wazuh Manager (endpoint telemetry)",
+      "entity_kind": "ip",
+      "lookups": null
+    }
+  ],
+  "total": 32,
+  "next_cursor": null,
+  "filtered_total": 2,
+  "hidden_by_blinding": 1
+}

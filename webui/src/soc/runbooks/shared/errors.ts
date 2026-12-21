@@ -1,7 +1,7 @@
 /**
  * The runbook API's refusals, read once (Round 14, SPEC §4.10.15). Every runbook route
  * answers `{"detail": {"code", "message", ...extra}}`: `issues` for `runbook_invalid`,
- * `length` for `runbook_prompt_budget`, `revision` and `latest` for `runbook_conflict`
+ * `length` for `runbook_prompt_budget` (an older server's), `revision` and `latest` for `runbook_conflict`
  * (and `exists` when a create names an id that is taken).
  * The page states branch on `code`; the message the server wrote is shown as plain text.
  * Every code the runbook routes answer is in {@link RunbookErrorCode} (`types-runbooks.ts`).
@@ -32,6 +32,14 @@ export interface RunbookApiFailure {
    * not a stale revision, so the editor shows it on the Id field rather than offering Reload.
    */
   exists: boolean;
+  /**
+   * Round 19 Move back to trial: after the library write the trial could not start.
+   * `reverted` says whether the library was put back (the live version is live again);
+   * `trial` is `not_started`, or `unknown` when the trial store could not be read. Both null
+   * on every other answer.
+   */
+  reverted: boolean | null;
+  trialState: 'not_started' | 'unknown' | null;
 }
 
 function isIssue(value: unknown): value is RunbookIssue {
@@ -54,6 +62,8 @@ export function runbookFailure(error: unknown, fallback = 'Something went wrong.
   let latest: RunbookDetail | null = null;
   let length: number | null = null;
   let exists = false;
+  let reverted: boolean | null = null;
+  let trialState: RunbookApiFailure['trialState'] = null;
   if (error instanceof ApiError && error.body && typeof error.body === 'object') {
     const detail = (error.body as { detail?: unknown }).detail;
     const top = error.body as Record<string, unknown>;
@@ -64,8 +74,10 @@ export function runbookFailure(error: unknown, fallback = 'Something went wrong.
     if (isDetail(source.latest)) latest = source.latest;
     if (typeof source.length === 'number') length = source.length;
     exists = source.exists === true;
+    if (typeof source.reverted === 'boolean') reverted = source.reverted;
+    if (source.trial === 'not_started' || source.trial === 'unknown') trialState = source.trial;
   }
-  return { status, code, message: errorMessage(error, fallback), issues, latest, length, exists };
+  return { status, code, message: errorMessage(error, fallback), issues, latest, length, exists, reverted, trialState };
 }
 
 /** True for the "you cannot read cases" family: a 403, or row-level scope hiding case figures. */

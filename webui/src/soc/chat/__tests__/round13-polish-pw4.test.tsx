@@ -83,14 +83,14 @@ describe('PW4-1: short references never break inside', () => {
     expect(softBreakLongTokens(`${id} open`, { breakLong: false })).toBe(`${id} open`);
   });
 
-  it('balances a starter question so a last word never stands alone', () => {
+  it('sets a starter question pretty so a last word never stands alone (Round 20 6.4: text-pretty)', () => {
     render(
       <TooltipProvider>
         <StarterCard starter={{ ...NEEDS_HUMAN, prompt: 'What links the 5 cases in the campaign that includes CASE-000082?' }} tabIndex={0} onActivate={vi.fn()} />
       </TooltipProvider>,
     );
     const question = document.querySelector('[data-starter] [id$="-q"]') as HTMLElement;
-    expect(question).toHaveClass('text-balance');
+    expect(question).toHaveClass('text-pretty');
     expect(kept(question)).toEqual(['CASE-000082?']);
   });
 
@@ -185,14 +185,14 @@ describe('PW4-2: a wide table scrolls inside its frame with a fade', () => {
 });
 
 describe('PW4-7: prose inside a Brief keeps the reading measure', () => {
-  it('caps a markdown leaf at 38rem, a note at 42rem, and a section summary at 38rem', () => {
+  it('caps a markdown leaf at 40rem, a note at 42rem, and a section summary at 40rem (Round 20 D2 prose measure)', () => {
     show([galleryBlock('shift-brief')]);
     const report = screen.getByTestId('block-report');
     const markdown = report.querySelector('[data-block-type="markdown"]') as HTMLElement;
-    expect(markdown).toHaveClass('max-w-[38rem]');
+    expect(markdown).toHaveClass('max-w-[40rem]');
     expect(report.querySelector('[data-block-type="callout"]')).toHaveClass('max-w-[42rem]');
     const summary = within(report).getByText('Alert volume and case backlog over the shift.');
-    expect(summary).toHaveClass('max-w-[38rem]', 'proportional-nums');
+    expect(summary).toHaveClass('max-w-[40rem]', 'proportional-nums', 'text-lg', 'leading-7');
   });
 });
 
@@ -216,18 +216,23 @@ describe('PW4-8: text values on blocks set proportional numerals', () => {
     expect(within(entity).getByText('demo-synthetic feed')).toHaveClass('proportional-nums');
     expect(within(entity).getByText('demo-synthetic')).toHaveClass('proportional-nums');
     expect(within(entity).getByText('score 12')).toHaveClass('tabular-nums');
-    expect(within(entity).getByText(/^First seen/)).toHaveClass('tabular-nums');
+    // The seen line is the card's caption under its value (Round 20, 6.9).
+    const figure = entity.closest('figure') as HTMLElement;
+    expect(within(figure).getByTestId('block-caption')).toHaveClass('tabular-nums');
+    expect(within(figure).getByTestId('block-caption')).toHaveTextContent(/^First seen 23 Oct (2026 )?10:00 UTC/);
   });
 });
 
 describe('PW4-9: the widths only where one changes the lane', () => {
-  it('needs a lane wider than Comfortable (64rem) once the gutters are taken', () => {
-    expect(LANE_CHOICE_FROM_PX).toBe(1024);
+  it('needs a lane of the column plus 8rem (56rem) once the gutters are taken (Round 20 D3)', () => {
+    expect(LANE_CHOICE_FROM_PX).toBe(896);
     expect(laneWidthChoiceMatters(390)).toBe(false);
-    // 1440 with a docked rail: a 936 px conversation, all three widths the same lane.
+    // 1440 with a docked rail: a 936 px conversation, all three widths the same page.
     expect(laneWidthChoiceMatters(936)).toBe(false);
-    expect(laneWidthChoiceMatters(1077)).toBe(false);
-    expect(laneWidthChoiceMatters(1078)).toBe(true);
+    expect(laneWidthChoiceMatters(943)).toBe(false);
+    expect(laneWidthChoiceMatters(944)).toBe(true);
+    // 1440 with the navigation collapsed: an 1,111 px conversation, the View group shows.
+    expect(laneWidthChoiceMatters(1111)).toBe(true);
     expect(laneWidthChoiceMatters(1416)).toBe(true);
   });
 

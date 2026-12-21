@@ -231,7 +231,12 @@ def test_the_header_strip_order_in_the_docs_is_the_console_one():
     # XFUI3: the start of a long case number gives way after the verdict's words.
     assert "caseNumber: 'shrink-[1000000]'" in meta
     page = _flat(_read(CASE_MANAGER_MD))
-    assert "the owner's name is shortened first, then the AI verdict's words, then the start of a long case number" in page
+    # Round 18 (UI/UX item 18): the owner's name gives way whole rather than shortened.
+    assert "useNameGivesWay(ownerNameRef, stripRef, owner)" in meta
+    assert (
+        "the owner's name gives way first, whole (the owner's initial stays, with the name on hover), "
+        "then the AI verdict's words, then the start of a long case number" in page
+    )
 
 
 def test_the_audit_log_page_says_spend_needs_cost_view():

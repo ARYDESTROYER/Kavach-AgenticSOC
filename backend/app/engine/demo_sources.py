@@ -28,7 +28,7 @@ from collections import deque
 from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import Any, Callable
 
 from ..config import Preferences
 from ..connectors.base import ConnectionTest, QueryRendering, SearchResult, StructuredQuery
@@ -1167,8 +1167,35 @@ class NativeDemoSource:
         del cursor, from_millis
         return list(self._recent)
 
+    #: Round 20 (LOGS-D5): every read announces itself (audited before; a memory read, never
+    #: metered).
+    announces_sends = True
+
+    async def _announce(self, query: StructuredQuery | None) -> None:
+        """Announce one read as a memory (ring) read, as a real push source's ring read does
+        (review DEMO-8). The structured query is not the read: an entity or a record kind is
+        matched in Python outside it (:meth:`search_matching`), so its JSON would show an
+        unfiltered window read; the pre-send row names the entity and the window itself."""
+        from ..connectors.base import announce_send
+
+        del query
+        await announce_send(None, "ring", source_id=self.connector_id, metered=False)
+
     async def search(self, prefs: Preferences, query: StructuredQuery) -> SearchResult:
+        await self._announce(query)
+        return self._search(query)
+
+    async def search_matching(
+        self, prefs: Preferences, query: StructuredQuery, keep: Callable[[RawEvent], bool],
+    ) -> SearchResult:
+        """Round 18: :meth:`search` over the window's events that ``keep`` accepts (an
+        entity matched in Python over the whole in-memory ring, before the 200-row cap),
+        so the total is the exact number of matching events, as a native match gives."""
         del prefs
+        await self._announce(query)
+        return self._search(query, keep=keep)
+
+    def _search(self, query: StructuredQuery, keep: Callable[[RawEvent], bool] | None = None) -> SearchResult:
         events = [*self._history, *self._recent]
         bound_now = now_utc()
         if query.time_from:
@@ -1200,6 +1227,8 @@ class NativeDemoSource:
                 event for event in events
                 if needle in json.dumps(event.source, sort_keys=True, default=str).lower()
             ]
+        if keep is not None:
+            events = [event for event in events if keep(event)]
         events.sort(key=lambda event: event.timestamp_millis, reverse=bool(query.sort_desc))
         total = len(events)
         size = max(1, min(int(query.size or 50), 200))
@@ -1218,6 +1247,7 @@ class NativeDemoSource:
 
     async def fetch_by_ids(self, prefs: Preferences, ids: list[str], size: int) -> SearchResult:
         del prefs
+        await self._announce(StructuredQuery(ids=[str(i) for i in ids][:50], size=max(1, min(size, 200))))
         wanted = set(ids)
         held = [*reversed(self._recent), *reversed(self._history)]
         events = [event for event in held if event.id in wanted][:max(1, size)]

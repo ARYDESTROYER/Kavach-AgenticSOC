@@ -333,8 +333,11 @@ describe('row-level scope on (D16)', () => {
       </DashboardDataProvider>,
     );
     await settle();
-    // Let every lazy body mount and register what it reads.
-    await waitFor(() => expect(screen.getAllByText(/Silent sources|Sources reporting/).length).toBeGreaterThan(0));
+    // Let every lazy body mount and register what it reads. A cold run imports a dozen lazy
+    // widget modules first, which can take longer than waitFor's default second.
+    await waitFor(() => expect(screen.getAllByText(/Silent sources|Sources reporting/).length).toBeGreaterThan(0), {
+      timeout: 5000,
+    });
     await act(async () => {
       await new Promise((r) => setTimeout(r, 20));
     });
@@ -359,7 +362,8 @@ describe('row-level scope on (D16)', () => {
     expect(strip.textContent).toContain('Sources reporting');
     const spend = document.querySelector('[data-widget-type="kpi.cost_budget"]')!;
     await waitFor(() => expect(spend.textContent).toContain(SCOPED_SENTENCE));
-  });
+    // The test's own bound holds the 5 s lazy-mount wait above with room to spare.
+  }, 15_000);
 
   it('a case-derived read asked for by a body directly is not fetched either', async () => {
     function Rogue() {

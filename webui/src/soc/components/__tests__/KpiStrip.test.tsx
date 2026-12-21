@@ -285,12 +285,15 @@ describe('KpiTile chrome', () => {
     expect(within(tile).getByText('Knowledge chunks').className).not.toMatch(/uppercase/);
   });
 
-  it('framed is the pre-Round 14 tile: bordered card, icon chip, tracked label', () => {
+  it('framed is the pre-Round 14 tile: bordered card, icon chip, a sentence-case label (Round 19)', () => {
     render(<KpiTile chrome="framed" label="Knowledge chunks" value="1,204" icon={AlertTriangle} accent="info" />);
     const tile = screen.getByTestId('kpi-knowledge-chunks');
     expect(tile).toHaveClass('rounded-lg', 'border', 'bg-card', 'p-4');
     expect(tile.querySelector('svg')).not.toBeNull();
-    expect(within(tile).getByText('Knowledge chunks')).toHaveClass('uppercase');
+    const label = within(tile).getByText('Knowledge chunks');
+    expect(label).not.toHaveClass('uppercase');
+    expect(label.className).not.toMatch(/\btracking-/);
+    expect(label).toHaveClass('text-xs', 'font-medium', 'text-muted-foreground');
   });
 
   it('StatCard keeps the framed tile and its accent bar (its callers render as before)', () => {
@@ -310,12 +313,16 @@ describe('KpiTile chrome', () => {
   });
 });
 
-describe('chat answer blocks keep the framed chrome (no BLOCKS amendment needed)', () => {
+describe('chat answer blocks name their KPI chrome', () => {
   const renderers = path.resolve(__dirname, '../../chat/blocks/renderers');
-  it.each(['ComparisonView.tsx', 'InfographicView.tsx', 'KpiGroupView.tsx'])('%s passes chrome="framed"', (file) => {
+  const chromeOf = (file: string, chrome: string) => {
     const source = readFileSync(path.join(renderers, file), 'utf8');
     const tiles = (source.match(/<KpiTile\b/g) ?? []).length;
     expect(tiles).toBeGreaterThan(0);
-    expect((source.match(/\bchrome="framed"/g) ?? []).length).toBe(tiles);
-  });
+    expect((source.match(new RegExp(`\\bchrome="${chrome}"`, 'g')) ?? []).length).toBe(tiles);
+  };
+  it.each(['ComparisonView.tsx', 'InfographicView.tsx'])('%s passes chrome="framed"', (file) => chromeOf(file, 'framed'));
+  // Round 20 D6 (BLOCKS amendment 41): the KPI group block draws the Overview's strip
+  // tiles on its panel frame, not framed tiles inside a framed card.
+  it('KpiGroupView.tsx passes chrome="strip" (Round 20 D6)', () => chromeOf('KpiGroupView.tsx', 'strip'));
 });

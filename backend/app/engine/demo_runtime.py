@@ -353,6 +353,13 @@ class DemoStack:
         self.sources = build_native_demo_sources(
             seed, get_prefs(), now_millis=to_millis(now_utc()), prime_count=12,
         )
+        # Round 18 (LOGQ SPEC §9): one Elasticsearch source beside the five native
+        # simulators, the real ElasticConnector over an in-memory client seeded with the
+        # storylines in their ECS roles, so chat entity questions, Logs and "View event"
+        # run the production Query DSL path. Read only: never polled into cases.
+        from .demo_elastic import DemoElasticSource
+
+        self.elastic = DemoElasticSource(seed, now_millis=to_millis(now_utc()))
         # Round 16 (SPEC §3.2, §4.5 WP08): the Demo stack's OWN investigation registry,
         # bound to the Demo bus (so ``GET /api/investigations/active`` and the
         # ``case.investigation`` frames show Demo runs only while Demo Mode is on), and
@@ -410,6 +417,13 @@ class DemoStack:
             self.proposals, self.audit,
             attach_runbook=attach_runbook, migrated_procedures=migrated_procedures,
         )
+        # Round 20 (LOGS-D24, LOGS-D20): the Demo investigator's tool context, bound to THIS stack
+        # (its simulators, its Demo Elasticsearch source and its case store), and the simulators'
+        # ids, whose records are declared by construction.
+        from ..agents.investigator_logs import demo_log_tool_context_factory
+        from .demo_sources import DEMO_SOURCE_SPECS
+
+        self.log_tool_context = demo_log_tool_context_factory(self)
         pipeline = InvestigationPipeline(
             self.es, secrets, self._cache, self.gateway, rag, self.cases, self.audit,
             source=source, automation=automation, memory=self.memory,
@@ -418,6 +432,8 @@ class DemoStack:
             runbook_attacher=self._runbook_attacher,
             investigation_registry=self.investigation_registry,
             case_locks=self._case_locks,
+            log_tool_context=self.log_tool_context,
+            simulated_source_ids=frozenset(spec.source_id for spec in DEMO_SOURCE_SPECS.values()),
         )
         # Bind the demo's ISOLATED bus so live ``agent.step`` frames never touch the
         # global singleton (isolation boundary). Without this the pipeline's
@@ -426,6 +442,57 @@ class DemoStack:
         # Round 15 (SPEC D6.3): the Demo sampler (Demo ledger, Demo audit, Demo bus).
         pipeline.review_sampler = self._build_review_sampler()
         return pipeline
+
+    def overlay_rows(self) -> list[dict]:
+        """This stack's sources shaped like a ``SourceInstance.model_dump`` (the Demo Elasticsearch
+        source first, then the simulators), for the read-time Demo source view and the Demo
+        investigator's tool context (Round 20, LOGS-D24: stack-bound, never the Demo switch). Never
+        written into ``Preferences.sources``."""
+        from .demo_sources import DEMO_SOURCE_SPECS
+
+        rows: list[dict] = []
+        elastic = getattr(self, "elastic", None)
+        if elastic is not None:
+            # Round 18 (LOGQ SPEC §9): the Demo Elasticsearch source, listed first (the store a
+            # deployment queries most), read through the real connector.
+            rows.append(elastic.overlay_row())
+        for spec in DEMO_SOURCE_SPECS.values():
+            source_type = spec.source_type.value if hasattr(spec.source_type, "value") else str(spec.source_type)
+            ingest_mode = spec.ingest_mode.value if hasattr(spec.ingest_mode, "value") else str(spec.ingest_mode)
+            rows.append({
+                "id": spec.source_id,
+                "display_name": spec.display_name,
+                "source_type": source_type,
+                "category": spec.category,
+                "enabled": True,
+                "is_primary": False,
+                "ingest_mode": ingest_mode,
+                "protocol": spec.protocol,
+                "format": spec.wire_format,
+                "can_browse": True,
+                "demo": True,
+                "config": {
+                    "protocol": spec.protocol,
+                    "format": spec.wire_format,
+                },
+                "configured_secrets": [],
+            })
+        return rows
+
+    def source_connector(self, source_id: str):
+        """One of this stack's read-only Demo adapters by public source id (the Demo Elasticsearch
+        source is the real ``ElasticConnector`` over the Demo's in-memory store), else ``None``.
+        Never a tenant connector."""
+        elastic = getattr(self, "elastic", None)
+        if elastic is not None and source_id == elastic.source_id:
+            return elastic.connector
+        try:
+            from .demo_sources import DEMO_SOURCE_SPECS
+
+            key = next((key for key, spec in DEMO_SOURCE_SPECS.items() if spec.source_id == source_id), None)
+            return self.sources.get(key) if key else None
+        except Exception:  # noqa: BLE001 - browse degrades to a normal not-found
+            return None
 
     def _build_review_sampler(self):
         """The Demo pipeline's auto-close review sampler: it writes only to this
@@ -561,6 +628,11 @@ class DemoStack:
             # operator's own template and reset policy, so no Demo surface shows an
             # internal id where a case number belongs.
             "case_id_format": prefs.case_id_format.model_copy(update={"enabled": True}),
+            # Runbook settings are real settings (PUT /api/settings writes them, Demo Mode
+            # or not), so the sandbox follows them live, never a frozen copy in
+            # ``_prefs_override``: the Demo investigator and the library's guidance limit
+            # flag (routes_runbooks._guidance_budget) agree at every moment (Round 17).
+            "runbooks": self._get_prefs().runbooks,
         }
         demo = getattr(prefs, "demo", None)
         force = bool(getattr(demo, "force_capabilities", True)) if demo is not None else True
@@ -582,6 +654,9 @@ class DemoStack:
             # (the demo processes survivors SYNCHRONOUSLY — it never submits to the real
             # batch service).
             updates["batch"] = prefs.batch.model_copy(update={"enabled": True})
+            # Round 20 (LOGS-D20, SPEC 4.1): the Demo shows investigator log access v2 at $0; the
+            # real setting is never changed (this is the sandbox copy).
+            updates["investigator_logs"] = prefs.investigator_logs.model_copy(update={"mode": "v2"})
             # Threshold automation: force ON + seed a request_approval rule when the
             # operator has none (never clobber their own rules).
             ta = prefs.threshold_automation
@@ -964,6 +1039,9 @@ class DemoStack:
                     "last_error": str(exc),
                     "demo": True,
                 })
+        elastic = getattr(self, "elastic", None)
+        if elastic is not None:
+            rows.append(elastic.activity_snapshot(mode=mode))
         return {"sources": rows}
 
     async def purge(self) -> None:

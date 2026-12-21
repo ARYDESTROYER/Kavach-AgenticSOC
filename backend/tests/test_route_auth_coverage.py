@@ -276,6 +276,23 @@ def test_read_route_lists_are_reviewed_and_current() -> None:
         assert any(n in code_names for n in names), f"{path} lost its in-body gate"
 
 
+def test_round20_health_routes_are_gated_by_settings_read() -> None:
+    # The Health page's two reads (health SPEC 4.3) are real, not public, and declare
+    # the settings:read dependency (no reviewed list holds them).
+    routes = {r.path: r for r in _get_routes()}
+    for path in ("/api/health/runtime", "/api/health/runtime/support"):
+        assert path in routes, f"missing Health route {path}"
+        assert path not in PUBLIC_API_PATHS and path not in PUBLIC_GET_PATHS, f"{path} must NOT be public"
+        assert path not in _GET_AUTHZ_EXEMPT and path not in _GET_GATED_IN_BODY
+        assert _has_authz_dependency(routes[path]), f"{path} lost its settings:read gate"
+        closures = [
+            cell.cell_contents
+            for dep in routes[path].dependant.dependencies
+            for cell in (getattr(dep.call, "__closure__", None) or ())
+        ]
+        assert "settings" in closures and "read" in closures, f"{path} is not gated by settings:read"
+
+
 def test_case_action_paths_are_enforced_in_body() -> None:
     """The case lifecycle writers (single + bulk action, comment, tags, assign)
     enforce RBAC INLINE via ``_enforce`` (they resolve a TARGET-AWARE grant from the

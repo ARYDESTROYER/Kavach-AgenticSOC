@@ -1,0 +1,48 @@
+[usecase]
+id = "HUC-11"
+title = "Lateral movement to a host the account never used"
+status = "draft"
+mitre = ["T1021", "T1021.001"]
+hunt_type = "baseline"
+trigger = "baseline"
+hunts = []
+prompts = [
+  "Did any account reach a host it never used before?",
+  "Hunt for lateral movement this week.",
+]
+
+[usecase.hypothesis]
+actor = "An attacker inside the network"
+behavior = "An account succeeding on a host no one gave it"
+location = "Servers reached over remote desktop and file shares"
+evidence = "Authentication and session events with user.name, host.name and event.outcome"
+
+[usecase.data]
+fields = ["user.name", "host.name", "event.outcome", "event.action"]
+
+[[usecase.queries]]
+primitive = "first_seen"
+pair = ["user.name", "host.name"]
+pair_range = "exact"
+where = "event.outcome:success"
+
+[usecase.expected]
+outcome = "validated"
+malicious_entities = [
+  { kind = "user", value = "l.moreau" },
+  { kind = "host", value = "web-api" },
+]
+decoys = [
+  { kind = "user", value = "it.rounds", reason = "an administrator whose daily rounds touch many hosts" },
+]
+max_false_leads = 0
+data_gap_variant = false
+
+[usecase.docs]
+summary = "An account succeeding on a host it never used in 14 days. First-seen pairs are a review slot today."
+pivots = ["How did the account reach the host?", "What ran on the host afterwards?"]
+
+[usecase.last_result]
+date = ""
+recall = 0.0
+false_leads = 0

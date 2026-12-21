@@ -16,10 +16,12 @@ orchestrator decision you are making.
 | `/api/health/ready` | Agentic SOC can use the selected state store, including a bounded write-path probe | Traffic/readiness gate; returns 503 when unavailable |
 | `/api/health` | Backward-compatible aggregate status used by the web UI | Human/UI summary |
 | `/api/health/build-info` | Version, release channel, commit/build metadata, state backend, and OCSF version | Support and deployment inventory |
+| `/api/health/runtime` | Authenticated, `settings:read`: the Health page's reading (verdict, checks, figures, trends) | The Health page; support |
+| `/api/health/runtime/support` | Authenticated, `settings:read`: the secret-free Copy diagnostics summary | Support requests |
 
 Readiness does not prove that every connector, model provider, enrichment service, or
-notification channel is healthy. Use source health/coverage, provider tests, and
-notification tests for those dependencies.
+notification channel is healthy. Use [the Health page](#the-health-page), source
+health/coverage, provider tests, and notification tests for those dependencies.
 
 ### Subsystem degradation on `/api/health`
 
@@ -68,6 +70,175 @@ in the database. Without pgvector, search still works the same way.
 A degradation raised by a genuinely empty corpus resolves automatically once the
 underlying cause clears; see [background jobs](background-jobs.md) for the explicit
 rebuild and [troubleshooting](troubleshooting.md) for the diagnosis order.
+
+## The Health page
+
+**Settings → Organization → Health** (`#/settings?s=health`) is a live reading of the
+deployment you are signed in to: a verdict with its reasons and since when, a state for
+each part, and the figures behind them. This section says what the page shows and, under
+[What each check means](#what-each-check-means), what each check means and what to do about it. It needs `settings:read`, which every built-in role
+holds, so an analyst's Organization group holds Health alone. The page reads; it never
+restarts, clears or runs anything, and reading it writes nothing.
+
+The page refreshes every 15 seconds while its tab is visible and stops while the tab is
+hidden. **Hour** or **Day** picks the trend window (the last hour in 10 second points, or
+the last 24 hours in 5 minute points); your choice is kept in this browser.
+
+### The verdict
+
+- **Unhealthy** when any check of severity Unhealthy holds;
+- **Degraded** when any Degraded check holds and none is Unhealthy;
+- **Healthy** otherwise.
+
+<figure markdown="span">
+[![The Health page of a fresh install in Settings, Organization: Degraded, 2 checks need attention. State is kept in memory, since the process started, with View, and Investigations cannot call a model, because there is no usable key for OpenAI, with Open Secret keys; one note says no cache server is configured. The strip below reads State store and AI and models Needs attention and the other six OK.](../assets/screenshots/health-degraded.webp) ](../assets/screenshots/health-degraded.webp)
+<figcaption>Health on a fresh install with the state in memory and no model key.</figcaption>
+</figure>
+
+Notes never change the verdict. A figure that could not be read is listed apart, under
+**Not measured**, and the sentence under the verdict says how many: "Every check that could
+be run passed. 1 could not be measured." is not a clean bill of health. The verdict is three
+words and no number, so it cannot be averaged or trended as a score; every word is backed
+by the checks that produced it. Agent quality (the knowledge corpus composition, precedent
+and auto-close health) stays on **Agent effectiveness**, which has no verdict.
+
+Each problem shows its title, what it means, and when it started:
+
+- **Since {time}**: the onset comes from a record (the first failed poll of a failing source,
+  the first failed store probe, the process start for a condition that holds from start).
+- **Noticed {time}**: when this backend process first saw the condition. After a restart
+  it is the restart.
+
+Every time is in your own zone, named after it, as everywhere in the Console.
+
+### The subsystem strip and the groups
+
+Under the status panel, one tile per part reads **OK**, **Needs attention**, **Failed**,
+**Not measured** or **Hidden** (your role does not see that part), with its most telling
+figure. Select a tile to jump to its group. Each group repeats its state in its title row
+and says where its figures come from:
+
+| Group | Scope | What it shows |
+|---|---|---|
+| Application | This process | Version and build, uptime, memory against the container limit, processor share of the cores it may use, event loop delay, the API this process serves (requests a minute, server errors, latency), open files, free space on the data volume, and (in Details) threads, tasks, peak memory, the Python runtime and libraries |
+| State store | Shared by every process | What the top bar's pill reads, the backend, a read probe every 30 seconds, the response time, the database upgrade and the store size |
+| Log sources and collection | Configuration shared; collection by this process | Whether collection runs, the source counts, events in 24 hours, reads turned away, and the sources table |
+| AI and models | Calls by this process; budget from the shared ledger | Whether the investigation models can be called, provider failures, model calls and their latency by role, the circuit breaker, the AI budget and today's spend |
+| Background work | Jobs shared; the rest by this process | The background workers (including the daily event review), jobs, running investigations, chat answers being written and notification delivery |
+| Live updates | This process | Connected browsers, updates sent, dropped and disconnected in 15 minutes |
+| Caches and enrichment | This process | The cache server, its hit rate by use, the memory cache and the enrichment providers |
+| Audit trail | Writes by this process | Rows saved and failed writes by this server's own audit writer, and view rows that could not be saved |
+
+Figures marked **This process** belong to the backend process that answered and start
+again when it restarts; the trends start empty after a restart and read "Collecting since
+{time}" until three points exist. After a restart the status sentence says so once.
+When answers alternate between two backend processes, a warning row says so: the supported
+runtime is one backend process.
+
+Model call and request latencies are the upper bound of a histogram bin, so the page says
+"about". PostgreSQL store sizes are the planner's estimates ("about"); Elasticsearch sizes
+in bytes are not measured. Memory limits and processor quotas are read from the process's
+Linux cgroup; elsewhere they read Not measured.
+
+### Who sees what
+
+The verdict, the part states and every problem's severity are visible to every reader of
+the page, so nobody misses that the deployment is unhealthy. The detail follows the grant
+of the page that already shows it: see [Permissions](../reference/permissions.md#health).
+A problem whose detail your role does not see keeps a neutral title ("A background worker
+needs attention") and points at the page that holds the detail when you may open it.
+**Hidden for your role** at the end of the page lists what was withheld.
+
+### In Demo mode
+
+Sources, model calls and investigations are the Demo's; the AI budget and spend, the server,
+store, API, cache, notifications and audit figures are the real server's, and the page says so.
+The budget and spend rows read the real ledger because the daily budget never counts the Demo's
+simulated calls; the Demo's simulated spend is on the Cost page. "State is kept in memory"
+becomes a note, because the Demo always runs in memory.
+
+### The top bar pill and the Health page
+
+The top bar's status pill covers the state store and the knowledge corpus only, and also
+checks that the store accepts writes. The Health page checks everything and reads. Its
+**Top bar status** row under State store shows what the pill reads, computed from this page's
+read probe: when the pill says the store is unreachable while this row says it answers, the
+store accepts reads but refuses writes. The pill's popover says what it covers and links
+**Open Health for every check** for a reader of Settings.
+
+### Copy diagnostics
+
+**Copy diagnostics** copies a JSON summary for a support request: ids, states, counts,
+durations, versions and times only. It never holds a key, an address, a host name, a URL, a
+source or user name, a case id, a time zone name or an error text; sources are numbered.
+Every string in it is checked against the shape its field allows, and anything else is
+replaced with `redacted` (the summary counts them). It withholds what the page withholds for
+you and never carries a dollar figure. Copying is recorded in the audit log as **Health
+diagnostics copied**, at most once per person every ten minutes. When the browser refuses
+the clipboard, a dialog shows the text selected, to copy with the keyboard.
+
+### Ask about this
+
+"Ask about this" on Health asks the Help Center what the page shows and what each check
+means. Chat does not read the live Health figures in this release.
+
+### What each check means
+
+Each check below is one line of the Health page's **Problems** or **Notes**: what it means,
+when it holds and what to do about it. An **Unhealthy** check makes the verdict Unhealthy
+and its part Failed; a **Degraded** check makes the verdict Degraded and its part Needs
+attention; a **Note** never changes either. Thresholds are fixed in this release. A check
+that reads a bursty signal holds only when the signal stays over its threshold across
+separate readings, so one slow answer never changes the verdict. Hover or select the verdict,
+a part's state word or a figure on the page for the same rule with that reading's numbers.
+
+| Check | Severity | Holds when | What to do |
+|---|---|---|---|
+| The state store is not answering | Unhealthy | Two read probes in a row failed (30 seconds apart) | Check the store and its credentials; cases, audit rows and settings cannot be saved until it answers |
+| The database upgrade did not finish | Unhealthy | The schema upgrade failed at start | Run the statements shown under State store, then restart the backend |
+| Audit rows are not being saved | Unhealthy | 3 audit writes failed in 15 minutes and the newest failed | Check the state store |
+| Log collection has stopped | Unhealthy | Polling is on, a pull source is enabled, and the collection loop is not running in two readings | Restart the backend |
+| Memory is nearly used up | Unhealthy | Resident memory at 90% of the container limit | Restart the backend or raise its memory limit |
+| The data volume is nearly full | Unhealthy | Under 2% free, or under 512 MiB and under 20% free | Free space on the data volume or move job artifacts |
+| The server is stalling | Unhealthy | The event loop p99 at 2 s or more in two separate minutes | Restart the backend if it lasts |
+| State is kept in memory | Degraded (a note in Demo mode) | The store is the in-memory client | Set the state backend to PostgreSQL or Elasticsearch |
+| The state store is slow | Degraded | 3 of the last 10 probes took 1 s or more | Check the store's load and network |
+| Investigations cannot call a model | Degraded | No usable key for the investigation models | Add a key in Secret keys |
+| A model provider is rejecting its key | Degraded | Three calls in a row refused as unauthenticated | Check the key on Models |
+| A model provider's quota is used up | Degraded | Three calls in a row refused for quota or rate limits | Check the provider plan |
+| A model provider is not answering | Degraded | Three calls in a row failed | Check the provider's status and egress |
+| Most model calls are failing | Degraded | At least 5 calls and half failed in 15 minutes | See the provider rows |
+| The knowledge corpus is empty | Degraded | The knowledge corpus holds nothing | See Agent effectiveness |
+| A knowledge rebuild was refused | Degraded | A rebuild would have emptied the corpus | See Agent effectiveness |
+| Sources are failing to collect | Degraded | A pull source's last two polls failed | Open Sources for the reason |
+| Sources have gone quiet | Degraded | No events for longer than the source's silence threshold | Open Sources |
+| Receivers are restarting | Degraded | A push receiver retrying for 60 s | Open Sources |
+| A background worker is failing | Degraded | Its last pass failed | Open its page (Auto-tuning, Baseline, Campaigns, Hunts, Jobs) |
+| Today's AI budget is spent | Degraded | The daily budget blocks and is spent | Open Cost; it resets at 00:00 UTC |
+| The cache server is not answering | Degraded | A cache server is set and never connected, or 3 errors in 15 minutes after a failed ping | Check the cache server; the backend uses its own memory meanwhile |
+| Memory is running high | Degraded | Resident memory at 80% of the container limit | Watch it; raise the limit if it keeps climbing |
+| The data volume is running low | Degraded | Under 10% and under 5 GiB free | Free space on the data volume |
+| The server is slow to respond | Degraded | The event loop p99 at 250 ms or more in two separate minutes | Look for CPU-bound work |
+| Open files are near the limit | Degraded | Open files at 80% of the soft limit | Raise the limit |
+| Background jobs cannot be read | Degraded | Two reads of the jobs registry failed | Check the state store |
+| Live updates are at capacity | Degraded | Browsers disconnected at the subscriber cap in 15 minutes | Close idle Console tabs |
+| The API is returning server errors | Degraded | At least 20 requests and 5% server errors in 15 minutes | Read the backend's logs |
+| Notifications are failing | Degraded | At least 2 sends and half failed in the last hour | Check the channels in Alerting & notifications |
+| Demo mode is on | Note | Demo mode is on | |
+| The kill switch is on | Note | Automated investigation is stopped | Advanced settings |
+| Polling is off | Note | Pull sources are not collected | Data scope settings |
+| Setup is not finished | Note | Collection and scheduled work wait for setup | |
+| Background work is off in this process | Note | The process started without collection, receivers or schedulers | |
+| No cache server is configured | Note | The cache lives in this server's memory | |
+| AI spend has passed its warning share | Note | Today's spend is in the warning band | Open Cost |
+| Event investigations reached their share | Note | Event clusters wait until tomorrow | Open Cost |
+| Chat is at capacity | Note | The global chat limit was reached in 15 minutes | |
+| Some live updates were dropped | Note | Slow browsers missed updates in 15 minutes | |
+| Investigations are waiting for a slot | Note | The oldest queued run waited 10 minutes | Open Case Manager |
+| Background jobs failed | Note | A job failed in the last 24 hours | Open Jobs |
+| This build is not fully stamped | Note | Its commit or build time is unknown | Supervised updates refuse it |
+| The circuit breaker is open | Note | A model key's breaker is open | Open Models |
+| Reads from sources were turned away | Note | A source refused a read in the last hour | Open Sources |
 
 ## What to back up
 

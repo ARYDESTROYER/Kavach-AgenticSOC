@@ -58,7 +58,11 @@ calculation** copies it as text. See [Explainable numbers](explainable-numbers.m
 
 The **Active Risk Index** is the average deterministic risk score (0–100) across every
 case that is currently **open**. Resolved and closed cases are excluded, and the index
-is not scoped to the selected time window: it describes the queue right now.
+is not scoped to the selected time window: it describes the queue right now. Open
+[**Event activity**](case-manager.md#event-activity) (event records that no signal sent
+to an investigation and that nobody picked up) is left out too, as Case Manager's
+**Active** scope leaves it out; a case that leaves Event activity counts again, and the
+index's explanation says how many were left out.
 
 The gauge uses four bands:
 
@@ -94,10 +98,13 @@ An indicator's **Reputation** in a case's threat context is its reputation score
 the providers asked. **Not checked** means no provider was asked, so there is no score,
 not a score of 0.
 
-Change the weights in **Settings → General → Detection → Risk weights** and the asset
-map in **Settings → General → Detection → Asset criticality**. The risk score only
-ranks what an analyst looks at first and decides which candidates reach investigation;
-it never closes or escalates a case on its own. It is not the model's confidence.
+Change the weights in
+**Settings → General → Correlation, risk, auto-close → Risk weights**
+and the asset map in
+**Settings → General → Correlation, risk, auto-close → Asset criticality**.
+The risk score only ranks what an analyst looks at first and decides which candidates
+reach investigation; it never closes or escalates a case on its own. It is not the
+model's confidence.
 
 ### Average risk
 
@@ -129,7 +136,10 @@ severity ladder declares, which is not always called "Critical".
 The cases that are open **right now**, whenever they arrived: `new`, `open`,
 `needs_human`, `investigating`, `escalated`, and `on_hold`. It is a stock, not a flow,
 so it is deliberately not filtered by the selected window and has no window
-denominator. Its drill-down therefore opens on an all-time list.
+denominator. Its drill-down therefore opens on an all-time list. Open
+[Event activity](case-manager.md#event-activity) is left out, as Case Manager's **Active**
+scope leaves it out, and its explanation says so; **Analytics → Metrics** names it beside
+the active count ("12 active and 3 in Event activity").
 
 ### AI-verdict FP rate {#false-positive-rate}
 
@@ -200,13 +210,17 @@ The Overview **Respond** figure, in the **Response time** card beside MTTD, is t
 first **human** response: the first time an
 analyst acknowledged the case, assigned it, or moved it to investigating, escalated, or
 on hold. An automatic close is never counted as a human response. It is the same clock
-as MTTA, not time to resolve.
+as MTTA, not time to resolve, and like MTTA it starts when a case left
+[Event activity](case-manager.md#event-activity) for a case that waited there.
 
 ### MTTA
 
 **Mean time to acknowledge**, reported as the median (p50) time from case creation to
 the first analyst acknowledgement, that is, the case entering investigating, escalated,
-or on hold. An automatic close is not an acknowledgement.
+or on hold. An automatic close is not an acknowledgement. A case that waited in
+[Event activity](case-manager.md#event-activity) is timed from when it left it (a verdict,
+an owner or a person's decision), as its SLA is, and a close made while a case was Event
+activity is not timed. MTTR, dwell and the response trend follow the same rule.
 
 ### MTTR
 
@@ -215,7 +229,9 @@ detection when recorded, to the first time the case was resolved or closed. Late
 do not change it. The **MTTR** tile on the Analytics Operational tab uses the same clock
 over the cases that are resolved or closed now. Its explanation also says how many of
 those cases the AI agent closed and how many a person closed, with each group's
-median.
+median, and names the start "Left Event activity" for a case that waited there. When
+closes made while a case was Event activity were not timed, the tile reads "8 of 10
+resolved or closed timed".
 
 ### Dwell
 
@@ -223,14 +239,15 @@ The median (p50) time from case creation, or detection when recorded, to the fir
 response by a person: investigating, escalated, on hold, resolved or closed. An automatic
 close is not a response, so a case only the AI agent closed is not counted. Any of these
 moves stops it, so dwell can be shorter than MTTA. Dwell is time to first response, not
-time to detect.
+time to detect. Like MTTA, it starts when a case left Event activity.
 
 ### SLA attainment
 
 The share of SLA-scored cases in the window that met their response and resolution
 targets (set under **Settings → General → SLA, priority & suppression**). The response
 clock starts when the case was detected, or when it was created if no detection time is
-recorded. It stops at the first human response: an acknowledgement, or a person moving
+recorded; for a case that waited in Event activity it starts when the case left it. It
+stops at the first human response: an acknowledgement, or a person moving
 the case to investigating, escalated, on hold, resolved or closed. A move made by the
 system or the AI agent is not a response. If the AI agent closes the case before anyone
 responds, the response clock stops at the close: a close inside the target counts as
@@ -250,13 +267,14 @@ case page and Posture all count it with this one rule.
 
 ## Noise reduction funnel
 
-The **Noise Reduction** funnel shows how raw alert volume becomes a small number of
-cases. Alerts, clusters, and cases are different units, so read each stage's count and
-its share of the stage it came from.
+The **Noise Reduction** funnel shows how raw record volume becomes a small number of
+cases. Records, clusters, and cases are different units, so read each stage's count and
+its share of the stage it came from. Since version 0.2.1 the first stage counts every
+record, alerts and event logs alike, so it reads **Records ingested**.
 
 | Stage | Meaning |
 | --- | --- |
-| Alerts ingested | Every raw alert pulled from your connected sources, before any triage |
+| Records ingested | Every raw record pulled from your connected sources, alerts and event logs alike, before any triage. When feeds declared as Events sent records, the stage adds "of which N from event feeds" |
 | After clustering | Related alerts grouped into deduplicated clusters by the correlation engine |
 | Awaiting review | Clusters that were risk-scored but kept below the auto-investigate floor; seen and tracked as $0 candidates, not yet reasoned over by the AI |
 | Cases opened | Clusters the agent promoted into investigable cases |
@@ -265,7 +283,7 @@ its share of the stage it came from.
 | Closed by human | Cases an analyst drove to a terminal state; a subset of Escalated, not a third split |
 | Closed by analyst policy | Cases closed by an operator "declared benign" declaration, with no model call; excluded from agent performance |
 
-Alerts ingested and After clustering come from durable hourly counters kept for 90 days.
+Records ingested and After clustering come from durable hourly counters kept for 90 days.
 A window, or a trend bucket, that ends before the counters began or lies beyond their
 retention shows those two stages as not measured (never 0), and no overall reduction is
 given. A window the counters cover only in part says from when they count.
@@ -274,6 +292,32 @@ Auto-cleared, analyst-policy closes, and Escalated partition the opened cases. T
 funnel does not mean every raw event received a model call: deterministic processing
 handles the broad event stream before a smaller set is admitted to investigation. See
 [Analytics](analytics.md#noise-reduction) for the drill-down rules.
+
+**Alert reduction** is `1 - cases opened / records ingested` over one fully measured
+window, and it states its basis. When feeds declared as Events sent records in the window,
+it counts the records of every other feed and the cases they opened, so event volume never
+inflates it; otherwise it counts every record. Its explanation names the basis.
+
+When event feeds sent records, an **Event activity** lane follows the flow:
+
+| Figure | Meaning |
+| --- | --- |
+| Records from event feeds | Records ingested from feeds declared as Events in the window |
+| Event clusters | Clusters whose records all came from event feeds |
+| Open Event activity | Open cases built from event records that no signal sent to an investigation and that nobody picked up, counted now |
+| Sent on a signal | Event clusters a routing signal sent to an investigation, counted once per routing decision |
+
+Hours counted before the upgrade to 0.2.1 carry no split between alert and event feeds, so
+the lane and the "from event feeds" figure start from the upgrade.
+
+## Event routing
+
+On **Analytics → Metrics**, the **Operational** tab's **Event routing** panel shows, for each UTC day of the window, the event
+clusters sent to an investigation stacked by the signal that sent each (its highest-ranked
+one), under it a line of new Event activity on its own scale (most event clusters become
+activity, so one scale would flatten the bars), and the clusters held by the events share of the AI
+budget or by the per-poll cap. Each count is one routing decision; a re-evaluation of the
+same cluster is never counted twice. See [Event routing](../automation/index.md#event-routing).
 
 ## LLM spend
 

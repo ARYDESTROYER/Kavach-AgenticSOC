@@ -72,9 +72,12 @@ from ..constants import (
     CASES_WRITE_ALIAS,
     CONFIG_INDEX,
     CURSOR_INDEX,
+    HUNTS_NS,
     NOISE_KEY,
     NOISE_NS,
     RUNBOOK_RUNS_NS,
+    RUNBOOK_TRIALS_NS,
+    SOURCE_TESTS_NS,
     USAGE_INDEX,
     USAGE_READ_PATTERN,
     ResetScope,
@@ -158,6 +161,15 @@ async def reset_service(
     attempted: list[str] = []
     failed: list[str] = []
 
+    # Round 17 (runbook trials, critique 18): cancel every queued and running separate
+    # investigation first, so none of them writes a record after the trial store is
+    # cleared below (each holds a copy of a case this reset removes).
+    await _cancel_trial_shadows(app_state)
+    # Round 20 (HUNT SPEC 4.8): an active daily event review is cancelled first (every
+    # tier), so it writes no report after the reports are cleared; a row that resumes after
+    # a factory reset finds no schedule and ends superseded.
+    await cancel_active_hunt(app_state)
+
     # ---- Tier 1: cases + case-adjacent KV + live-tail rings (all tiers). ---------
     attempted.append("cases")
     n, cases_ok = await _clear_cases(
@@ -192,6 +204,18 @@ async def reset_service(
             cleared.append(f"kv:runbook_runs:{removed_runs}")
         else:
             failed.append("kv:runbook_runs")
+    # Round 17: runbook trial records name cases, so the cases tier (and the sources
+    # tier) removes every document of the ``runbook_trials`` namespace: the trials, their
+    # records and the day counts (a trial measures cases that no longer exist). The
+    # runbook versions the trials measured stay in the library, In review. Factory is
+    # skipped: the wholesale KV purge covers it.
+    if scope != ResetScope.FACTORY:
+        attempted.append("kv:runbook_trials")
+        removed_trials, trials_ok = await _clear_runbook_trials(app_state)
+        if trials_ok:
+            cleared.append(f"kv:runbook_trials:{removed_trials}")
+        else:
+            failed.append("kv:runbook_trials")
     # Round 15 (SPEC D6.4): the auto-close review ledger names cases, so the cases tier
     # (and the sources tier) empties it. Factory is skipped: the wholesale KV purge
     # covers it.
@@ -202,6 +226,19 @@ async def reset_service(
             cleared.append(f"kv:auto_close_review:{removed_reviews}")
         else:
             failed.append("kv:auto_close_review")
+
+    # Round 20 (HUNT SPEC 4.8): the daily event review's reports, their index, the lead
+    # index, the lead day documents and the metrics months name events and cases, so the
+    # cases tier (and the sources tier) removes them by key prefix. The schedule (with its
+    # day ring) and the suppressions stay. Factory is skipped: the wholesale KV purge
+    # removes the whole namespace.
+    if scope != ResetScope.FACTORY:
+        attempted.append("kv:hunts")
+        removed_hunts, hunts_ok = await clear_hunt_reports(app_state, cancel_active=False)
+        if hunts_ok:
+            cleared.append(f"kv:hunts:{removed_hunts}")
+        else:
+            failed.append("kv:hunts")
 
     # Round 15 WP4 (SPEC D5.9): screenshots belong to cases, so the cases tier (and
     # therefore the sources tier) removes every document of the ``case_files``
@@ -275,10 +312,41 @@ async def reset_service(
         else:
             failed.append("cursors")
         attempted.append("sources")
+        try:
+            source_ids = [str(getattr(src, "id", "") or "") for src in (app_state.prefs.sources or [])]
+        except Exception:  # noqa: BLE001 (the receiver states below are advisory)
+            source_ids = []
         if await _clear_sources(app_state):
             cleared.append("sources")
+            # The cleared sources' process-local receiver states (refused credentials, restarts,
+            # the bound address) go with them, as on a source's delete, so a source made again with
+            # the same id starts from nothing.
+            try:
+                from . import receiver_status
+
+                for source_id in source_ids:
+                    if source_id:
+                        receiver_status.forget(source_id)
+            except Exception:  # noqa: BLE001 (the receiver state is advisory)
+                pass
         else:
             failed.append("sources")
+        # Round 19 (SRC SPEC 4.9): the sources' last test reports and key checks go with
+        # the sources. Factory is skipped: the wholesale KV purge covers it. The
+        # process-local key check cache goes in both (SRC-C10).
+        try:
+            from . import source_posture
+
+            source_posture.forget_stack(app_state)
+        except Exception:  # noqa: BLE001 (the cache is advisory)
+            pass
+        if scope == ResetScope.SOURCES:
+            attempted.append("kv:source_tests")
+            removed_tests, tests_ok = await _clear_source_tests(app_state)
+            if tests_ok:
+                cleared.append(f"kv:source_tests:{removed_tests}")
+            else:
+                failed.append("kv:source_tests")
 
     # ---- Tier 3: identity/personalisation KV + branding + prefs→defaults + audit. -
     if scope == ResetScope.FACTORY:
@@ -547,6 +615,247 @@ async def _clear_runbook_runs(app_state: Any) -> tuple[int, bool]:
         return removed, False
 
 
+async def _cancel_trial_shadows(app_state: Any) -> int:
+    """Cancel the real (and the active Demo) runbook trial work. Best effort: returns
+    how many tasks were cancelled."""
+    cancelled = 0
+    seen: set[int] = set()
+    for name in ("real_trial_shadows", "trial_shadows"):
+        try:
+            service = getattr(app_state, name, None)
+        except Exception:  # noqa: BLE001 - a property that cannot build has nothing to cancel
+            service = None
+        cancel = getattr(service, "cancel_all", None)
+        if service is None or id(service) in seen or not callable(cancel):
+            continue
+        seen.add(id(service))
+        try:
+            cancelled += int(await cancel() or 0)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("runbook trial work not cancelled (%s); continuing", exc)
+    return cancelled
+
+
+#: The ``hunts`` documents a reports purge removes (by key prefix, never the namespace tag:
+#: every ``hunts`` document carries the same tag, and the schedule and suppressions stay).
+HUNT_REPORT_PREFIXES: tuple[str, ...] = ("r-", "x-", "l-", "m-")
+HUNT_REPORT_KEYS: tuple[str, ...] = ("index", "lead_index")
+
+
+async def cancel_active_hunt(app_state: Any) -> bool:
+    """Ask the active ``hunt_run`` job (if any) to stop, through the job registry's
+    cooperative cancellation, the ``_cancel_trial_shadows`` way. Best effort."""
+    try:
+        from ..stores.hunts import SCHEDULE_KEY, hunt_store_for
+
+        doc = await hunt_store_for(app_state.kv).read(SCHEDULE_KEY)
+    except Exception:  # noqa: BLE001 - nothing to cancel when the schedule cannot be read
+        return False
+    active = doc.get("active_run") if isinstance(doc, dict) else None
+    job_id = active.get("job_id") if isinstance(active, dict) else None
+    jobs = getattr(app_state, "jobs", None)
+    if not job_id or jobs is None:
+        return False
+    try:
+        job = await jobs.get(str(job_id))
+        if job is None:
+            return False
+        await jobs.request_cancel(job.job_id, job.actor, job.actor_generation)
+        runner = getattr(app_state, "job_runner", None)
+        if runner is not None:
+            runner.notify()
+        return True
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("daily event review run not cancelled (%s); continuing", exc)
+        return False
+
+
+async def clear_hunt_reports(app_state: Any, *, cancel_active: bool = True) -> tuple[int, bool]:
+    """Remove the daily event review's report documents, the index, the lead index, the
+    lead day documents and the metrics months (HUNT SPEC 4.8), then clear ``active_run``.
+    SQL deletes them by key in one statement; Elasticsearch pages the config index for the
+    ``hunts`` documents other than the schedule and the suppressions and deletes each by
+    id. Returns ``(removed, ok)``."""
+    if cancel_active:
+        await cancel_active_hunt(app_state)
+    removed = 0
+    ok = True
+    if _is_sql(app_state):
+        likes = " or ".join(f"key like '{p}%'" for p in HUNT_REPORT_PREFIXES)
+        keys = ", ".join(f"'{k}'" for k in HUNT_REPORT_KEYS)
+        try:
+            removed = await _sql_delete_all(
+                app_state, "kv", where=f"namespace = '{HUNTS_NS}' and ({likes} or key in ({keys}))", strict=True,
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("hunt report clear failed (%s); continuing", exc)
+            ok = False
+    else:
+        es = getattr(app_state, "es", None)
+        if es is None:
+            return 0, False
+        keep = [f"{HUNTS_NS}:schedule", f"{HUNTS_NS}:suppressions"]
+        query = {"bool": {"should": [
+            {"term": {"hunt_store": HUNTS_NS}},
+            {"term": {"hunt_store.keyword": HUNTS_NS}},
+        ], "minimum_should_match": 1, "must_not": [{"ids": {"values": keep}}]}}
+        wanted = tuple(f"{HUNTS_NS}:{p}" for p in HUNT_REPORT_PREFIXES) + \
+            tuple(f"{HUNTS_NS}:{k}" for k in HUNT_REPORT_KEYS)
+        try:
+            while True:
+                resp = await es.search(CONFIG_INDEX, {"size": 500, "from": 0, "query": query, "_source": False})
+                hits = resp.get("hits", {}).get("hits", [])
+                if not hits:
+                    break
+                progress = 0
+                for hit in hits:
+                    doc_id = str(hit.get("_id") or "")
+                    exact = doc_id in (f"{HUNTS_NS}:{k}" for k in HUNT_REPORT_KEYS)
+                    if not (exact or any(doc_id.startswith(w) for w in wanted[:len(HUNT_REPORT_PREFIXES)])):
+                        continue
+                    if await es.delete_doc(CONFIG_INDEX, doc_id, refresh=True):
+                        removed += 1
+                        progress += 1
+                if progress == 0:
+                    logger.warning("hunt report clear made no progress on a %d-hit page", len(hits))
+                    ok = False
+                    break
+        except Exception as exc:  # noqa: BLE001 - reported; the reset continues
+            logger.warning("hunt report clear failed (%s); cleared %d so far", exc, removed)
+            ok = False
+    try:
+        from datetime import datetime, timezone
+
+        from ..stores.hunts import SCHEDULE_KEY, hunt_store_for
+        from . import hunt_schedule as sched
+
+        store = hunt_store_for(app_state.kv)
+        raw, _rev = await store.read_doc(SCHEDULE_KEY)
+        if raw and raw.get("active_run"):
+            now = datetime.now(timezone.utc)
+            ended = {"fire": None, "generation": 0}
+
+            def clear(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+                # BS-4: a scheduled run's day ends here, failed (cancelled): a queued job the
+                # reset cancelled never runs its handler, and a running one finds itself
+                # superseded, so nothing else would end it.
+                doc = sched.with_defaults(payload)
+                ended["fire"] = sched.clear_active_for_reset(doc, now=now)
+                ended["generation"] = int(doc.get("generation") or 0)
+                return doc
+
+            await store.mutate(SCHEDULE_KEY, clear)
+            if ended["fire"]:
+                # Its hunt.day_failed row; a miss is written by the loop's repair (pending).
+                await sched._flush_day_row(app_state, store, int(ended["generation"]), str(ended["fire"]))  # noqa: SLF001
+    except Exception as exc:  # noqa: BLE001 - the loop's repair clears it later
+        logger.warning("hunt active run not cleared (%s)", exc)
+    try:
+        from .hunt_standup import drop_cache
+
+        drop_cache()
+    except Exception:  # noqa: BLE001
+        pass
+    return removed, ok
+
+
+async def _clear_runbook_trials(app_state: Any) -> tuple[int, bool]:
+    """Remove every document of the ``runbook_trials`` KV namespace (Round 17,
+    ``stores.runbook_trials``): SQL deletes the namespace's KV rows in one statement;
+    Elasticsearch pages the config index for the documents tagged
+    ``runbook_trial_store: runbook_trials`` and deletes each by id. Best-effort like the
+    rest of the cases tier: returns ``(removed, ok)``."""
+    if _is_sql(app_state):
+        try:
+            removed = await _sql_delete_all(
+                app_state, "kv", where=f"namespace = '{RUNBOOK_TRIALS_NS}'", strict=True,
+            )
+            return removed, True
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("runbook trial clear failed (%s); continuing", exc)
+            return 0, False
+    es = getattr(app_state, "es", None)
+    if es is None:
+        return 0, False
+    query = {"bool": {"should": [
+        {"term": {"runbook_trial_store": RUNBOOK_TRIALS_NS}},
+        {"term": {"runbook_trial_store.keyword": RUNBOOK_TRIALS_NS}},
+    ], "minimum_should_match": 1}}
+    removed = 0
+    try:
+        while True:
+            resp = await es.search(CONFIG_INDEX, {"size": 500, "from": 0, "query": query,
+                                                  "_source": False})
+            hits = resp.get("hits", {}).get("hits", [])
+            if not hits:
+                return removed, True
+            progress = 0
+            for hit in hits:
+                doc_id = hit.get("_id")
+                if not doc_id or not str(doc_id).startswith(f"{RUNBOOK_TRIALS_NS}:"):
+                    continue
+                if await es.delete_doc(CONFIG_INDEX, str(doc_id), refresh=True):
+                    removed += 1
+                    progress += 1
+            if progress == 0:
+                logger.warning("runbook trial clear made no progress on a %d-hit page", len(hits))
+                return removed, False
+    except Exception as exc:  # noqa: BLE001 - reported; the cases reset continues
+        logger.warning("runbook trial clear failed (%s); cleared %d so far", exc, removed)
+        return removed, False
+
+
+async def _clear_source_tests(app_state: Any) -> tuple[int, bool]:
+    """Remove every document of the ``source_tests`` KV namespace (Round 19 SRC,
+    ``stores.source_tests``), the ``runbook_trials`` way: SQL deletes the namespace's KV
+    rows in one statement; Elasticsearch pages the config index for the documents tagged
+    ``source_test_store: source_tests`` and deletes each by id. Returns ``(removed, ok)``."""
+    try:
+        from ..stores.source_tests import source_test_store_for
+
+        source_test_store_for(app_state.kv).invalidate()
+    except Exception:  # noqa: BLE001 (the cache is advisory)
+        pass
+    if _is_sql(app_state):
+        try:
+            removed = await _sql_delete_all(
+                app_state, "kv", where=f"namespace = '{SOURCE_TESTS_NS}'", strict=True,
+            )
+            return removed, True
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("source test clear failed (%s); continuing", exc)
+            return 0, False
+    es = getattr(app_state, "es", None)
+    if es is None:
+        return 0, False
+    query = {"bool": {"should": [
+        {"term": {"source_test_store": SOURCE_TESTS_NS}},
+        {"term": {"source_test_store.keyword": SOURCE_TESTS_NS}},
+    ], "minimum_should_match": 1}}
+    removed = 0
+    try:
+        while True:
+            resp = await es.search(CONFIG_INDEX, {"size": 500, "from": 0, "query": query,
+                                                  "_source": False})
+            hits = resp.get("hits", {}).get("hits", [])
+            if not hits:
+                return removed, True
+            progress = 0
+            for hit in hits:
+                doc_id = hit.get("_id")
+                if not doc_id or not str(doc_id).startswith(f"{SOURCE_TESTS_NS}:"):
+                    continue
+                if await es.delete_doc(CONFIG_INDEX, str(doc_id), refresh=True):
+                    removed += 1
+                    progress += 1
+            if progress == 0:
+                logger.warning("source test clear made no progress on a %d-hit page", len(hits))
+                return removed, False
+    except Exception as exc:  # noqa: BLE001 - reported; the sources reset continues
+        logger.warning("source test clear failed (%s); cleared %d so far", exc, removed)
+        return removed, False
+
+
 async def _clear_auto_close_review(app_state: Any) -> tuple[int, bool]:
     """Empty the REAL auto-close review ledger (Round 15 SPEC D6.4; one strict
     compare-and-set document, ``stores.auto_close_review``). Returns ``(entries
@@ -675,6 +984,9 @@ async def _clear_sources(app_state: Any) -> bool:
     try:
         prefs = app_state.prefs.model_copy(deep=True)
         prefs.sources = []
+        # Round 20 (OPS-1): the daily event review names no source either, so an On review
+        # pauses with no_sources at its next tick.
+        prefs.hunting = prefs.hunting.model_copy(update={"sources": []})
         await app_state.update_prefs(prefs)
         try:
             app_state.rebuild_log_source()

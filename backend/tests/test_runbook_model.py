@@ -147,11 +147,20 @@ def test_id_grammar_by_origin() -> None:
 
 
 def test_header_text_limits_and_one_line_fields() -> None:
-    issues = RM.validate_runbook(_defn(title="t" * 121, summary="s" * 281, use_when="u" * 501,
-                                       prerequisites="p" * 501, owner="o" * 121))
+    # Round 17: every field ten times longer, except the title.
+    at_max = _defn(title="t" * 120, summary="s" * 2_800, use_when="u" * 5_000,
+                   prerequisites="p" * 5_000, owner="o" * 1_200)
+    assert RM.validate_runbook(at_max) == []
+    issues = RM.validate_runbook(_defn(title="t" * 121, summary="s" * 2_801, use_when="u" * 5_001,
+                                       prerequisites="p" * 5_001, owner="o" * 1_201))
     assert sorted(_paths(issues)) == ["owner", "prerequisites", "summary", "title", "use_when"]
     assert set(_codes(issues)) == {"too_long"}
     assert issues[0].message == "The title is 121 characters; the limit is 120."
+    by_path = {i.path: i.message for i in issues}
+    assert by_path["summary"] == "The summary is 2,801 characters; the limit is 2,800."
+    assert by_path["use_when"] == "Use when is 5,001 characters; the limit is 5,000."
+    assert by_path["prerequisites"] == "Prerequisites is 5,001 characters; the limit is 5,000."
+    assert by_path["owner"] == "The owner is 1,201 characters; the limit is 1,200."
     issues = RM.validate_runbook(_defn(title="two\nlines", summary="tab\there"))
     assert _codes(issues) == ["single_line", "single_line"]
 
@@ -176,11 +185,11 @@ def test_hidden_characters_and_prompt_markers_are_refused(field: str, bad: str) 
 # --------------------------------------------------------------------------- #
 def test_applies_when_limits() -> None:
     aw = AppliesWhen(
-        rule_ids=[f"r{i}" for i in range(51)],
+        rule_ids=[f"r{i}" for i in range(501)],
         mitre=["T1110", "brute", "t1110.003"],
         sources=["src-1", "type:wazuh", "type:nonsense", "has space"],
         statuses=["open", "nope"],
-        any_tags=["x" * 65] + [f"t{i}" for i in range(20)],
+        any_tags=["x" * 641] + [f"t{i}" for i in range(200)],
     )
     issues = RM.validate_runbook(_defn(applies_when=aw))
     by_path = {i.path: i.code for i in issues}
@@ -194,8 +203,38 @@ def test_applies_when_limits() -> None:
     assert by_path["applies_when.any_tags[0]"] == "too_long"
 
 
+def test_applies_when_lists_at_their_round17_limits_are_accepted() -> None:
+    """Every Applies when list holds ten times as many values as before Round 17, each
+    text value ten times as long; one more is refused. The statuses keep their limit:
+    eight case statuses, each listed once."""
+    full = AppliesWhen(
+        rule_ids=["r" * 2_560] + [f"r{i}" for i in range(499)],
+        mitre=[f"T{1000 + i}" for i in range(500)],
+        sources=[f"src-{i}" for i in range(200)],
+        any_tags=["g" * 640] + [f"t{i}" for i in range(199)],
+    )
+    assert RM.validate_runbook(_defn(applies_when=full, mitre=[f"T{2000 + i}" for i in range(500)])) == []
+    over = AppliesWhen(
+        rule_ids=["r" * 2_561] + [f"r{i}" for i in range(500)],
+        mitre=[f"T{1000 + i}" for i in range(501)],
+        sources=[f"src-{i}" for i in range(201)],
+        any_tags=["g" * 641] + [f"t{i}" for i in range(200)],
+    )
+    issues = RM.validate_runbook(_defn(applies_when=over, mitre=[f"T{2000 + i}" for i in range(501)]))
+    by_path = {i.path: i for i in issues}
+    assert by_path["applies_when.rule_ids"].message == "Applies when lists 501 rules; the limit is 500."
+    assert by_path["applies_when.rule_ids[0]"].code == "too_long"
+    assert by_path["applies_when.mitre"].message == "Applies when lists 501 techniques; the limit is 500."
+    assert by_path["applies_when.sources"].message == "Applies when lists 201 sources; the limit is 200."
+    assert by_path["applies_when.any_tags"].message == "Applies when lists 201 tags; the limit is 200."
+    assert by_path["applies_when.any_tags[0]"].code == "too_long"
+    assert by_path["mitre"].message == "The runbook lists 501 techniques; the limit is 500."
+    from app.models import RUNBOOK_APPLIES_MAX_STATUSES
+    assert RUNBOOK_APPLIES_MAX_STATUSES == 10
+
+
 def test_rule_values_are_bounded_and_unique() -> None:
-    aw = AppliesWhen(rule_ids=["x" * 257, "dup", "dup", ""])
+    aw = AppliesWhen(rule_ids=["x" * 2_561, "dup", "dup", ""])
     codes = _codes(RM.validate_runbook(_defn(applies_when=aw)))
     assert {"too_long", "duplicate", "required"} <= set(codes)
 
@@ -216,12 +255,24 @@ def test_references_are_https_only() -> None:
     assert RM.validate_runbook(ok) == []
     for bad in ("http://example.com", "javascript:alert(1)", "data:text/html,x", "/relative", "ftp://x"):
         assert "invalid" in _codes(RM.validate_runbook(_defn(references=[bad]))), bad
-    assert "too_many" in _codes(RM.validate_runbook(_defn(references=[f"https://e.com/{i}" for i in range(11)])))
+    assert "too_many" in _codes(RM.validate_runbook(_defn(references=[f"https://e.com/{i}" for i in range(101)])))
+    # Round 17: 100 references of up to 5,000 characters each.
+    longest = "https://e.com/" + "a" * (5_000 - len("https://e.com/"))
+    hundred = [longest] + [f"https://e.com/{i}" for i in range(99)]
+    assert RM.validate_runbook(_defn(references=hundred)) == []
+    issues = RM.validate_runbook(_defn(references=[longest + "a"]))
+    assert _codes(issues) == ["too_long"]
+    assert issues[0].message == "The runbook lists a reference of 5,001 characters; the limit is 5,000."
 
 
 def test_retrieval_queries_and_techniques_are_bounded() -> None:
-    issues = RM.validate_runbook(_defn(retrieval_queries=["q"] * 4 + ["q" * 201, "z"], mitre=["T1110", "x"]))
+    issues = RM.validate_runbook(_defn(retrieval_queries=["q"] * 49 + ["q" * 2_001, "z"], mitre=["T1110", "x"]))
     assert {"too_many", "too_long", "duplicate", "invalid"} <= set(_codes(issues))
+    # Round 17: 50 search phrases of up to 2,000 characters each.
+    fifty = ["q" * 2_000] + [f"phrase {i}" for i in range(49)]
+    assert RM.validate_runbook(_defn(retrieval_queries=fifty)) == []
+    issues = RM.validate_runbook(_defn(retrieval_queries=[*fifty, "one more"]))
+    assert issues[0].message == "The runbook lists 51 retrieval queries; the limit is 50."
 
 
 # --------------------------------------------------------------------------- #
@@ -243,8 +294,12 @@ def test_a_step_in_an_unlisted_phase_is_a_reference_problem() -> None:
 
 
 def test_step_count_and_ids() -> None:
-    many = [_step(id=f"s{i}") for i in range(41)]
-    assert "too_many" in _codes(RM.validate_runbook(_defn(steps=many)))
+    # Round 17: up to 400 steps.
+    assert RM.validate_runbook(_defn(steps=[_step(id=f"s{i}") for i in range(400)])) == []
+    many = [_step(id=f"s{i}") for i in range(401)]
+    issues = RM.validate_runbook(_defn(steps=many))
+    assert _codes(issues) == ["too_many"]
+    assert issues[0].message == "The runbook has 401 steps; the limit is 400."
     dup = [_step(id="same"), _step(id="same")]
     assert "duplicate" in _codes(RM.validate_runbook(_defn(steps=dup)))
     assert "invalid" in _codes(RM.validate_runbook(_defn(steps=[_step(id="Bad Id")])))
@@ -252,14 +307,20 @@ def test_step_count_and_ids() -> None:
 
 
 def test_step_text_limits() -> None:
-    step = _step(title="t" * 161, instructions="i" * 2001, focus="f" * 301, escalate_if="e" * 301,
+    # Round 17: a step's text is ten times longer; its title keeps its limit.
+    at_max = _step(title="t" * 160, instructions="i" * 20_000, focus="f" * 3_000,
+                   escalate_if="e" * 3_000, benign_if="b" * 3_000)
+    assert RM.validate_runbook(_defn(steps=[at_max])) == []
+    step = _step(title="t" * 161, instructions="i" * 20_001, focus="f" * 3_001, escalate_if="e" * 3_001,
                  benign_if="b\nb")
     issues = RM.validate_runbook(_defn(steps=[step]))
     by_path = {i.path: i for i in issues}
     assert by_path["steps[0].title"].code == "too_long"
+    assert " is 161 characters; the limit is 160." in by_path["steps[0].title"].message
     assert by_path["steps[0].instructions"].message.startswith("The instructions of step")
-    assert " are 2,001 characters; the limit is 2,000." in by_path["steps[0].instructions"].message
+    assert " are 20,001 characters; the limit is 20,000." in by_path["steps[0].instructions"].message
     assert by_path["steps[0].focus"].code == "too_long"
+    assert " is 3,001 characters; the limit is 3,000." in by_path["steps[0].focus"].message
     assert by_path["steps[0].escalate_if"].code == "too_long"
     assert by_path["steps[0].benign_if"].code == "single_line"
 
@@ -288,7 +349,7 @@ def test_step_text_limits() -> None:
     ("[x](<javascript:alert(1)>)", "https link"),
     ("[x](<javascript:alert(1)", "https link"),
     ("[x]()", "https link"),
-    ("[x](https://example.com/" + "a" * 600 + ")", "https link"),
+    ("[x](https://example.com/" + "a" * 5_000 + ")", "https link"),
     ("<script\nalert(1)", "HTML"),
     ("<?php echo 1; ?>", "HTML"),
     ("<!DOCTYPE html", "HTML"),
@@ -432,11 +493,17 @@ def test_decision_options() -> None:
     good = [DecisionOption(id="yes", label="Yes"), DecisionOption(id="no", label="No", marks_not_applicable=["later"])]
     assert RM.validate_runbook(_defn(steps=[_decision(good), later])) == []
     assert "too_few" in _codes(RM.validate_runbook(_defn(steps=[_decision(good[:1])])))
-    seven = [DecisionOption(id=f"o{i}", label=f"O{i}") for i in range(7)]
-    assert "too_many" in _codes(RM.validate_runbook(_defn(steps=[_decision(seven)])))
+    sixty = [DecisionOption(id=f"o{i}", label=f"O{i}") for i in range(60)]
+    assert RM.validate_runbook(_defn(steps=[_decision(sixty)])) == []
+    sixty_one = [DecisionOption(id=f"o{i}", label=f"O{i}") for i in range(61)]
+    issues = RM.validate_runbook(_defn(steps=[_decision(sixty_one)]))
+    assert "too_many" in _codes(issues)
+    assert any(i.message.endswith("the limit is 60.") for i in issues)
     dup = [DecisionOption(id="a", label="A"), DecisionOption(id="a", label="B")]
     assert "duplicate" in _codes(RM.validate_runbook(_defn(steps=[_decision(dup)])))
-    long_label = [DecisionOption(id="a", label="x" * 81), DecisionOption(id="b", label="a | b")]
+    assert RM.validate_runbook(_defn(steps=[_decision(
+        [DecisionOption(id="a", label="x" * 800), DecisionOption(id="b", label="B")])])) == []
+    long_label = [DecisionOption(id="a", label="x" * 801), DecisionOption(id="b", label="a | b")]
     codes = _codes(RM.validate_runbook(_defn(steps=[_decision(long_label)])))
     assert "too_long" in codes and "invalid" in codes
     assert "not_allowed" in _codes(RM.validate_runbook(_defn(steps=[_step(options=good)])))
@@ -463,17 +530,18 @@ def _defn_with_focus_chars(n_steps: int, focus_len: int) -> RunbookDefinition:
     return _defn(steps=steps)
 
 
-def test_over_budget_is_refused_with_the_measured_length_and_never_truncated() -> None:
+def test_over_budget_is_measured_never_truncated_and_never_an_issue() -> None:
+    """Round 17: the budget bounds what the investigator reads, not what can be
+    published. An over-budget version validates (people run it), the rendering is never
+    cut, and the investigator's selection gives no runbook rather than part of one
+    (``tests/test_playbook_selection.py``)."""
     defn = _defn_with_focus_chars(12, 290)
     rendered = RM.render_runbook_prompt(defn, 1)
     assert len(rendered) > RM.MAX_RUNBOOK_PROMPT_CHARS
     assert rendered.count("f" * 290) == 12  # nothing was cut
-    issues = RM.validate_runbook(defn)
-    assert _codes(issues) == ["prompt_budget"]
-    measured = RM.prompt_chars(defn)
-    assert f"{measured:,} characters; the limit is 3,000" in issues[0].message
-    assert RM.blocking_error_code(issues) == "runbook_prompt_budget"
-    assert RM.validate_runbook(defn, check_prompt_budget=False) == []
+    assert RM.prompt_chars(defn) > RM.MAX_RUNBOOK_PROMPT_CHARS
+    assert RM.validate_runbook(defn) == []
+    assert RM.blocking_error_code(RM.validate_runbook(defn)) is None
 
 
 def test_the_budget_constant_is_three_thousand() -> None:
@@ -1250,12 +1318,13 @@ def test_an_oversized_source_is_refused_before_it_is_read(size: int) -> None:
     definition, version, issues = _fast(lambda: RM.parse_and_validate(source))
     assert definition is None and version is None
     assert [(i.path, i.code) for i in issues] == [("source", "source_too_large")]
-    assert issues[0].message == f"The Markdown source is {len(source.encode()):,} bytes; the limit is 65,536."
+    assert issues[0].message == f"The Markdown source is {len(source.encode()):,} bytes; the limit is 655,360."
 
 
 def test_a_source_at_the_size_limit_is_still_parsed() -> None:
-    source = SPEC_EXAMPLE + "\n" * (65_536 - len(SPEC_EXAMPLE.encode("utf-8")))
-    assert len(source.encode("utf-8")) == 65_536
+    # Round 17: 640 KiB (it was 64 KiB).
+    source = SPEC_EXAMPLE + "\n" * (655_360 - len(SPEC_EXAMPLE.encode("utf-8")))
+    assert len(source.encode("utf-8")) == 655_360
     parsed = RM.parse_runbook_markdown(source)
     assert parsed.definition is not None and parsed.issues == ()
 
@@ -1280,12 +1349,12 @@ def test_validation_issues_are_capped() -> None:
 
 
 def test_an_oversized_definition_gets_one_issue_before_any_scan() -> None:
-    huge = _defn(steps=[_step(instructions="[x](" * 70_000)])
+    huge = _defn(steps=[_step(instructions="[x](" * 700_000)])
     issues = _fast(lambda: RM.validate_runbook(huge))
     assert [(i.path, i.code) for i in issues] == [("source", "source_too_large")]
     assert issues[0].message.startswith("The runbook is too large to check: ")
-    assert issues[0].message.endswith("the limit is 262,144. Remove steps or shorten the text.")
-    assert RM.RUNBOOK_MAX_DEFINITION_CHARS == 262_144
+    assert issues[0].message.endswith("the limit is 2,621,440. Remove steps or shorten the text.")
+    assert RM.RUNBOOK_MAX_DEFINITION_CHARS == 2_621_440
 
 
 @pytest.mark.parametrize("hostile", ["[x](" * 50_000, "<<<" * 50_000, "{{" * 50_000, "​" * 100_000])
@@ -2037,7 +2106,7 @@ def test_stopping_at_the_cap_reports_the_same_issues() -> None:
     bad_steps = [_step(id=f"Bad {i}") for i in range(100)]
     rule_issues = RM.validate_runbook(_defn(applies_when=rules))
     step_issues = RM.validate_runbook(_defn(steps=bad_steps))
-    assert (len(rule_issues), len(step_issues)) == (150, 101)  # too_many + 149 repeats; too_many + 100 ids
+    assert (len(rule_issues), len(step_issues)) == (149, 100)  # 149 repeats; 100 ids (within the limits)
     combined = RM.validate_runbook(_defn(applies_when=rules, steps=bad_steps))
     assert combined[:-1] == (rule_issues + step_issues)[:RM.RUNBOOK_MAX_ISSUES]
     assert combined[-1].code == "more_issues"
@@ -2061,24 +2130,33 @@ def test_a_list_over_its_limit_is_read_only_so_far_past_it() -> None:
 # The source size limit is measured on what an export writes
 # --------------------------------------------------------------------------- #
 def _sized_definition(target_bytes: int) -> RunbookDefinition:
-    """A 40-step operator definition whose export at the widest version label is
-    exactly ``target_bytes`` long (the instructions of the filler steps take up the
-    difference; they never reach the prompt, so the budget is unaffected)."""
+    """An operator definition whose export at the widest version label is exactly
+    ``target_bytes`` long: full filler steps in the Close phase (their instructions
+    near the 20,000-character limit), then one filler whose instructions take up the
+    difference. Instructions never reach the prompt."""
     base = RM.builtin_runbook("generic-incident").definition.model_copy(update={"id": "big_rb"})
     steps = list(base.steps)
-    para = "Write down what happened and who did what. " * 46
-    # A focus line in the Close phase is not in the investigator rendering (later
-    # phases list step titles only), so it grows the source without the budget.
-    filler = [_step(id=f"x{k}", phase="close", kind="record", title=f"Note {k}", instructions=para.strip(),
-                    focus="Look at the notes and the ticket history.")
-              for k in range(RM.RUNBOOK_MAX_STEPS - len(steps))]
-    defn = base.model_copy(update={"steps": steps[:-1] + filler + steps[-1:]})
-    size = len(RM.export_runbook_markdown(defn, version=RM.MAX_RUNBOOK_VERSIONS).encode())
-    over = size - target_bytes
-    assert 0 < over < 1_900
-    first = filler[0].model_copy(update={"instructions": "x" * (len(para.strip()) - over)})
-    defn = base.model_copy(update={"steps": steps[:-1] + [first, *filler[1:]] + steps[-1:]})
-    assert len(RM.export_runbook_markdown(defn, version=RM.MAX_RUNBOOK_VERSIONS).encode()) == target_bytes
+    para = ("Write down what happened and who did what. " * 460).strip()
+    assert len(para) <= RM.RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS
+
+    def filler(k: int, instructions: str) -> RunbookStep:
+        return _step(id=f"x{k}", phase="close", kind="record", title=f"Note {k}", instructions=instructions,
+                     focus="Look at the notes and the ticket history.")
+
+    def build(full: int, pad: str) -> RunbookDefinition:
+        extra = [filler(k, para) for k in range(full)] + [filler(full, pad)]
+        return base.model_copy(update={"steps": steps[:-1] + extra + steps[-1:]})
+
+    def size(defn: RunbookDefinition) -> int:
+        return len(RM.export_runbook_markdown(defn, version=RM.MAX_RUNBOOK_VERSIONS).encode())
+
+    full = 0
+    while size(build(full + 1, "x")) <= target_bytes:
+        full += 1
+    pad = "x" * (1 + target_bytes - size(build(full, "x")))
+    assert len(pad) <= RM.RUNBOOK_STEP_MAX_INSTRUCTIONS_CHARS
+    defn = build(full, pad)
+    assert size(defn) == target_bytes
     return defn
 
 

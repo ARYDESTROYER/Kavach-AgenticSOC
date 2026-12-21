@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import contextvars
 import logging
+import time
 import weakref
 from collections.abc import Awaitable, Callable, Iterable
 from types import SimpleNamespace
@@ -33,6 +34,7 @@ from ..constants import (
     Disposition,
     EntityType,
     OPEN_CASE_STATUSES,
+    READ_CLASS_INVESTIGATION,
     RUNBOOK_SELECTOR_ACTOR,
     TERMINAL_CASE_STATUSES,
     SourceSurface,
@@ -41,6 +43,15 @@ from ..constants import (
 from ..engine.analyst_outcomes import standing_analyst_disposition
 from ..engine.case_manager import CaseManager, _entry_for
 from ..engine.cost_gate import CaseBudget
+from ..engine.case_members import EventAttachBuffer, PendingTake, member_fields, merge_members
+from ..engine.events_routing import (
+    candidate_summary,
+    event_activity_entry,
+    in_event_activity_history,
+    is_event_activity,
+    merge_origin_role,
+    origin_inferred,
+)
 from ..engine.ingest import attach_cluster, is_attach_only
 # Read-time classification of an ALREADY-persisted decision, shared with the metrics
 # reader so the audit trail and the analysis cannot use two different vocabularies.
@@ -59,7 +70,8 @@ from ..tools.base import ToolRegistry
 from ..tools.enrich import EnrichTool
 from ..tools.es_query import DEFAULT_MAX_RESULT_CHARS, EsQueryTool
 from ..tools.rag import RagService, RagTool
-from ..utils import iso_now, new_id, truncate
+from ..engine.runbook_trial import is_first_investigation
+from ..utils import iso_now, new_id, now_utc, truncate
 from .common import entity_kql, normalize_kql
 from .formatter import Formatter
 from .graph import run_investigation
@@ -133,6 +145,26 @@ def current_investigation_run_id() -> str | None:
     return _INVESTIGATION_RUN_ID.get()
 
 
+#: Round 17 (runbook trials): how many ``error`` rows the current run wrote (a model
+#: or provider failure, the time cap). Observational only, set per run in
+#: ``_investigate_cluster_effect`` and counted by :class:`RunStampedAudit`; a trial
+#: reads it to leave out a live run that did not reach a clean verdict. Never read by
+#: ``decide()`` (#3).
+_RUN_ERROR_ROWS: contextvars.ContextVar[list[int] | None] = contextvars.ContextVar(
+    "investigation_run_error_rows", default=None,
+)
+
+
+def detach_run_context() -> None:
+    """Forget the live run this task was spawned from (its run id, registry handle and
+    error counter), so detached work a run hands off (a runbook trial's separate
+    investigation) never stamps or reports into that run. Only the current task's own
+    context copy changes."""
+    _INVESTIGATION_RUN_ID.set(None)
+    _CURRENT_INVESTIGATION.set(None)
+    _RUN_ERROR_ROWS.set(None)
+
+
 # --------------------------------------------------------------------------- #
 # Round 16 (SPEC §4.5 WP08): which runs are queued or running, and how each ended.
 # The registry (``engine/investigation_registry.py``) is memory only; the pipeline
@@ -140,6 +172,12 @@ def current_investigation_run_id() -> str | None:
 # here reads the registry to decide anything (#3), and a registry error never reaches
 # a run (each registry method swallows its own errors).
 # --------------------------------------------------------------------------- #
+#: Round 19 (EVR, C08): the events routing record of the run in progress (set by
+#: ``investigate_cluster(routing=...)`` and read where ``_assemble_case`` builds the case).
+#: None: a forced run or a caller that passed none, which records nothing new.
+_ROUTING_RECORD: contextvars.ContextVar[dict[str, Any] | None] = contextvars.ContextVar(
+    "tlsoc_routing_record", default=None,
+)
 _CURRENT_INVESTIGATION: contextvars.ContextVar[Any] = contextvars.ContextVar(
     "current_investigation", default=None,
 )
@@ -180,6 +218,19 @@ def _attach_run_case(registry: Any, case_id: str | None) -> None:
         pass
 
 
+def effective_caps(prefs: Any) -> Any:
+    """The caps an investigation runs under (Round 20, LOGS-D14): ``Preferences.investigation_caps()``
+    (v2's own tool calls, tokens and time when ``investigator_logs.mode`` is ``v2``), else
+    ``prefs.caps`` (a stand-in prefs object without the method)."""
+    reader = getattr(prefs, "investigation_caps", None)
+    if callable(reader):
+        try:
+            return reader()
+        except Exception:  # noqa: BLE001 - the stored caps stand
+            pass
+    return prefs.caps
+
+
 def _run_started(registry: Any, handle: Any, prefs: Any) -> None:
     """The run holds its slot. ``queued`` is only the phase of a run waiting for one,
     so the running frame names the first stage, triage. The registry calls never
@@ -187,7 +238,7 @@ def _run_started(registry: Any, handle: Any, prefs: Any) -> None:
     if registry is None or handle is None:
         return
     registry.phase(handle, "triage")
-    registry.started(handle, time_cap_seconds=prefs.caps.timeout_seconds)
+    registry.started(handle, time_cap_seconds=effective_caps(prefs).timeout_seconds)
 
 
 def _parse_iso(value: Any) -> Any:
@@ -300,13 +351,19 @@ def _gate_would_wait(gate: Any, cap: int, priority: str) -> bool:
 
 class _CaseWriteHold:
     """One run's hold on its case lock: idempotent :meth:`hold` and :meth:`release`, so
-    the success path, the failure path and the ``finally`` can each call them."""
+    the success path, the failure path and the ``finally`` can each call them.
 
-    __slots__ = ("_lock", "_held")
+    ``on_release`` (Round 19 EVR) runs just before the lock is released, while it is still
+    held: the pipeline puts back the attach buffer references a build took and did not
+    save (``EventAttachBuffer.release_held``), so a build that fails or is cancelled never
+    loses them. It never raises into the release."""
 
-    def __init__(self, lock: asyncio.Lock) -> None:
+    __slots__ = ("_lock", "_held", "_on_release")
+
+    def __init__(self, lock: asyncio.Lock, on_release: Callable[[], None] | None = None) -> None:
         self._lock = lock
         self._held = False
+        self._on_release = on_release
 
     async def hold(self) -> None:
         if not self._held:
@@ -316,7 +373,45 @@ class _CaseWriteHold:
     def release(self) -> None:
         if self._held:
             self._held = False
-            self._lock.release()
+            try:
+                if self._on_release is not None:
+                    self._on_release()
+            except Exception:  # noqa: BLE001 (a buffer glitch never keeps the lock)
+                logger.warning("Putting back held case members failed", exc_info=True)
+            finally:
+                self._lock.release()
+
+
+class _Promotion:
+    """A person's promotion of a hunt lead (Round 20 HUNT-D17): the case's assignee, the
+    audit actor and the history entries written in the same held section."""
+
+    __slots__ = ("assignee", "actor", "entries")
+
+    def __init__(self, *, assignee: str, actor: str, entries: list[dict[str, Any]]) -> None:
+        self.assignee = assignee
+        self.actor = actor
+        self.entries = entries
+
+    def entries_for(self, history: Iterable[dict[str, Any]], owner: str) -> list[dict[str, Any]]:
+        """The entries to add to a case whose history is ``history`` and whose assignee is
+        ``owner`` (empty: unowned). A case someone already owns keeps its owner (BS-5): the
+        ``assigned`` entry is left out and the ``hunt_promoted`` entry names the kept owner.
+        A lead whose ``hunt_promoted`` entry the case already holds adds nothing (BS-6)."""
+        promoted = {str(e.get("lead_id") or "") for e in history
+                    if isinstance(e, dict) and e.get("event") == "hunt_promoted"}
+        out: list[dict[str, Any]] = []
+        for entry in self.entries:
+            event = entry.get("event")
+            if event == "hunt_promoted" and str(entry.get("lead_id") or "") in promoted:
+                return []
+            if event == "assigned" and owner:
+                continue
+            item = dict(entry)
+            if event == "hunt_promoted" and owner and owner.lower() != str(self.assignee or "").lower():
+                item["kept_assignee"] = owner
+            out.append(item)
+        return out
 
 
 def audit_actor_type(actor: str) -> str:
@@ -371,6 +466,9 @@ class RunStampedAudit:
         run_id = _INVESTIGATION_RUN_ID.get()
         if run_id is not None and fields.get("run_id") is None:
             fields["run_id"] = run_id
+        counter = _RUN_ERROR_ROWS.get()
+        if counter is not None and str(getattr(fields.get("action_type"), "value", fields.get("action_type"))) == ActionType.ERROR.value:
+            counter[0] += 1
         return fields
 
     async def record(self, **fields: Any) -> Any:
@@ -482,8 +580,19 @@ class InvestigationPipeline:
         review_sampler: ReviewSamplerHook | None = None,
         investigation_registry: Any = None,
         case_locks: CaseLocks | None = None,
+        trial_shadow: Any = None,
+        log_tool_context: Any = None,
+        simulated_source_ids: frozenset[str] = frozenset(),
     ) -> None:
         self._es = es
+        # Round 20 (LOGS-D24, SPEC 4.10): the investigator's tool-context factory (v2), bound at
+        # construction to this stack (the tenant's or one Demo stack's), never to the Demo switch;
+        # None builds a one-source context over the query source. ``simulated_source_ids`` are
+        # the Demo simulators (LOGS-D20) and ``log_read_class`` the limiter class of this stack's
+        # reads (``review`` for a trial's separate investigation, LOGS-D6). Post-settable.
+        self.log_tool_context = log_tool_context
+        self.simulated_source_ids = frozenset(simulated_source_ids or ())
+        self.log_read_class: str = READ_CLASS_INVESTIGATION
         # Round 16 (SPEC §4.5 WP08): the memory-only run registry (None: untracked, as
         # the replay stack and direct constructions are; post-settable) and the per-case
         # write locks, shared with the person's case actions (AppState passes one
@@ -503,6 +612,7 @@ class InvestigationPipeline:
         # carries the run id and actor kind (see ``RunStampedAudit``).
         self._audit = audit if isinstance(audit, RunStampedAudit) else RunStampedAudit(audit)
         self._router = Router(gateway, self._audit)
+        self._router.simulated_source_ids = self.simulated_source_ids
         # ``playbooks`` (the retired Markdown procedure registry) is accepted and
         # IGNORED: Round 14 replaced it with the runbook catalog below. It stays a
         # keyword only so a caller that still passes it keeps constructing.
@@ -522,6 +632,13 @@ class InvestigationPipeline:
         # ``runbook_attacher``; None (the replay stack, direct constructions) samples
         # nothing.
         self.review_sampler = review_sampler
+        # Round 17: the runbook trial hook (``engine.runbook_trial_shadow.
+        # TrialShadowService``), handed an immutable snapshot of a run after every other
+        # post-decision hook. It returns at once (its work runs in a tracked background
+        # task), never writes the live case and never feeds ``decide()`` (#3).
+        # Post-settable; None (the replay stack, a trial's own separate investigation,
+        # direct constructions) samples nothing.
+        self.trial_shadow = trial_shadow
         # Operator MEMORY store (durable trusted facts auto-injected into every
         # investigation). None → no memory injected (today's behaviour).
         self._memory = memory
@@ -585,6 +702,11 @@ class InvestigationPipeline:
         self._sig_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = (
             weakref.WeakValueDictionary()
         )
+        # Round 19 (EVR, 4.4): the events routing context (``engine/events_routing``:
+        # readings, the events share, the asset cooldown), wired by ``state.py``; None
+        # gives no readings and no share. The attach buffer of event activity cases.
+        self.routing_signals: Any = None
+        self.event_attach_buffer = EventAttachBuffer()
 
     def signature_lock(self, signature: str) -> asyncio.Lock:
         """Return the shared :class:`asyncio.Lock` for ``signature`` (created lazily).
@@ -606,6 +728,27 @@ class InvestigationPipeline:
         only inside the cluster's signature lock, from the re-read of the stored case
         to its save."""
         return self._case_locks.lock(case_id)
+
+    def _case_write_hold(self, case_id: str) -> _CaseWriteHold:
+        """A build's hold on the case lock. Releasing it puts back the attach buffer
+        references the build took and did not save (Round 19 EVR, #4)."""
+        return _CaseWriteHold(self.case_lock(case_id), lambda: self._release_held_members(case_id))
+
+    def _release_held_members(self, case_id: str) -> None:
+        buffer = self.event_attach_buffer
+        release = getattr(buffer, "release_held", None) if buffer is not None else None
+        if callable(release):
+            release(case_id)
+
+    def _settle_members(self, case_id: str) -> None:
+        """The build saved the case: the attach buffer references it took are stored."""
+        buffer = self.event_attach_buffer
+        settle = getattr(buffer, "settle", None) if buffer is not None else None
+        if callable(settle):
+            try:
+                settle(case_id)
+            except Exception:  # noqa: BLE001 (bookkeeping never fails a saved build)
+                logger.warning("Settling held case members of %s failed", case_id, exc_info=True)
 
     def _emit_step(
         self, case_id: str, step: str, *, status: str = "running",
@@ -671,7 +814,39 @@ class InvestigationPipeline:
         registry = ToolRegistry(tools)
         formatter = Formatter(self._gateway, self._audit)
         investigator = Investigator(self._gateway, registry, self._audit, formatter)
+        # Round 20 (LOGS-D20, LOGS-D6): the Demo simulators' ids and this stack's read class.
+        investigator.simulated_source_ids = self.simulated_source_ids
+        investigator.read_class = self.log_read_class
+        self._router.simulated_source_ids = self.simulated_source_ids
         return investigator, enrich
+
+    async def _log_access_run(
+        self, cluster: Cluster, prefs: Preferences, *, case_id: str, surface: str, budget: Any,
+        query_source: Any,
+    ) -> Any:
+        """Round 20 (LOGS SPEC 5.2 step 2): the run's investigator log access v2, or ``None`` (v1,
+        or a v2 run whose context could not be built: it runs v1's tools, said in the log)."""
+        logs_cfg = getattr(prefs, "investigator_logs", None)
+        if getattr(logs_cfg, "mode", "v1") != "v2":
+            return None
+        from .investigator_logs import (
+            build_log_access_run,
+            options_for,
+            query_source_log_tool_context_factory,
+        )
+
+        factory = self.log_tool_context
+        if factory is None:
+            effective = self._source if query_source is _DEFAULT_QUERY_SOURCE else query_source
+            factory = query_source_log_tool_context_factory(effective, self._cases)
+        try:
+            return await build_log_access_run(
+                factory, cluster, prefs, case_id=case_id, audit=self._audit,
+                options=options_for(prefs, surface=surface, read_class=self.log_read_class), budget=budget,
+            )
+        except Exception as exc:  # noqa: BLE001 - never drop an alert: v1's tools stand in
+            logger.warning("investigator log access v2 unavailable for %s: %s", case_id, exc)
+            return None
 
     async def _capture_fixture(
         self,
@@ -846,6 +1021,78 @@ class InvestigationPipeline:
             await sampler(case, prefs)
         except Exception as exc:  # noqa: BLE001 - sampling never affects the case path
             logger.warning("auto-close review sampling skipped for %s: %s", case.case_id, exc)
+
+    def _maybe_trial_shadow(self, build: Callable[[], Any]) -> None:
+        """Hand a snapshot of this run to the runbook trials (Round 17). Runs after
+        ``apply()``, the save and every other post-decision hook; the snapshot is built
+        only when a trial may want it (``wants_snapshot``), and the hook itself only
+        spawns a tracked task, so the live path waits on nothing. A no-op without a hook
+        (the replay stack, a trial's own separate investigation). Never raises."""
+        hook = self.trial_shadow
+        if hook is None:
+            return
+        try:
+            wants = getattr(hook, "wants_snapshot", None)
+            if callable(wants) and not wants():
+                return
+            hook(build())
+        except Exception as exc:  # noqa: BLE001 - a trial never affects the case path
+            logger.warning("runbook trial hand-off skipped: %s", exc)
+
+    def _trial_snapshot(
+        self, *, case: Case, cluster: Cluster, enrichment: Any, persona_id: str,
+        memory_entries: Any, prefs: Preferences, source_surface: SourceSurface,
+        query_source: Any, started_at: Any, seconds: float, cost: float,
+        first_investigation: bool, live_eligible: bool, provenance: dict[str, Any],
+        guidance: RunbookGuidance, selection_existing: Case | None,
+    ) -> Any:
+        """The immutable :class:`~app.engine.runbook_trial_shadow.TrialSnapshot` of a
+        decided run: deep copies of the cluster and the saved case, and the run's
+        effective read-only log connector (the default source resolved)."""
+        import copy as _copy
+
+        from ..engine.runbook_trial_shadow import TrialSnapshot
+
+        effective = self._source if query_source is _DEFAULT_QUERY_SOURCE else query_source
+        incumbent = None
+        if guidance.runbook_id:
+            incumbent = {
+                "runbook_id": guidance.runbook_id, "version": guidance.version,
+                "status": guidance.status,
+            }
+        tags = (
+            tuple(str(t) for t in (selection_existing.tags or []))
+            if selection_existing is not None else None
+        )
+        consulted = provenance.get("runbook_consulted")
+        return TrialSnapshot(
+            case_id=case.case_id,
+            case_number=str(case.case_number or ""),
+            cluster=_copy.deepcopy(cluster),
+            enrichment=_copy.deepcopy(enrichment),
+            persona_id=persona_id,
+            memory_entries=tuple(memory_entries or ()),
+            prefs=prefs,
+            source_surface=source_surface.value,
+            query_source=effective,
+            started_at=started_at,
+            seconds=float(seconds),
+            cost_usd=float(cost or 0.0),
+            first_investigation=bool(first_investigation),
+            live_eligible=bool(live_eligible),
+            consultation_path=(str(provenance.get("consultation_path") or "") or None),
+            runbook_consulted=(bool(consulted) if consulted is not None else None),
+            incumbent=incumbent,
+            selection_tags=tags,
+            severity=cluster_severity_band(cluster, selection_existing, prefs),
+            source_types=source_type_map(prefs),
+            live_case=case.model_copy(deep=True),
+            demo="demo" in (case.tags or []),
+            # Round 19: the live arm's tool counts read its audit rows by this run id.
+            run_id=current_investigation_run_id(),
+            # Round 20 (LOGS-D15): the separate investigation runs in the live run's mode.
+            investigator_mode=str(getattr(getattr(prefs, "investigator_logs", None), "mode", "v1") or "v1"),
+        )
 
     async def _maybe_index_resolved(self, case: Case) -> None:
         """Best-effort: index a terminal (closed/resolved) case into the RAG corpus
@@ -1028,6 +1275,7 @@ class InvestigationPipeline:
         known_case_id: str | None = None,
         target_case_id: str | None = None,
         run_id: str | None = None,
+        routing: dict[str, Any] | None = None,
     ) -> Case:
         """Investigate a cluster into a case. The ``find_open_by_signature → save``
         critical section is serialized PER SIGNATURE (:meth:`signature_lock`) so two
@@ -1047,10 +1295,39 @@ class InvestigationPipeline:
                 query_source=query_source,
                 investigation_priority=investigation_priority,
                 trigger=trigger, requested_by=requested_by, known_case_id=known_case_id,
-                target_case_id=target_case_id, run_id=run_id,
+                target_case_id=target_case_id, run_id=run_id, routing=routing,
             )
 
     async def _investigate_cluster_locked(
+        self,
+        cluster: Cluster,
+        source_surface: SourceSurface,
+        prefs: Preferences,
+        *,
+        force: bool = False,
+        query_source: PullConnector | None | object = _DEFAULT_QUERY_SOURCE,
+        investigation_priority: str = "ingest",
+        trigger: str = "automatic",
+        requested_by: str | None = None,
+        known_case_id: str | None = None,
+        target_case_id: str | None = None,
+        run_id: str | None = None,
+        routing: dict[str, Any] | None = None,
+    ) -> Case:
+        # Round 19 (EVR, C08): the routing record this run was forwarded with, read where the
+        # case is assembled. A forced run (or a caller with none) records nothing new.
+        routing_token = _ROUTING_RECORD.set(None if force else routing)
+        try:
+            return await self._investigate_cluster_gated(
+                cluster, source_surface, prefs, force=force, query_source=query_source,
+                investigation_priority=investigation_priority, trigger=trigger,
+                requested_by=requested_by, known_case_id=known_case_id,
+                target_case_id=target_case_id, run_id=run_id,
+            )
+        finally:
+            _ROUTING_RECORD.reset(routing_token)
+
+    async def _investigate_cluster_gated(
         self,
         cluster: Cluster,
         source_surface: SourceSurface,
@@ -1133,6 +1410,7 @@ class InvestigationPipeline:
         # One investigation run: every audit row until it returns carries its id (the
         # same id the run registry serves, Round 16 WP08).
         run_token = _INVESTIGATION_RUN_ID.set(run_id or new_id(INVESTIGATION_RUN_PREFIX))
+        errors_token = _RUN_ERROR_ROWS.set([0])
         try:
             return await self._investigate_cluster_run(
                 cluster, source_surface, prefs,
@@ -1140,6 +1418,7 @@ class InvestigationPipeline:
                 trigger=trigger, known_case_id=known_case_id, target_case_id=target_case_id,
             )
         finally:
+            _RUN_ERROR_ROWS.reset(errors_token)
             _INVESTIGATION_RUN_ID.reset(run_token)
 
     async def _investigate_cluster_run(
@@ -1238,6 +1517,14 @@ class InvestigationPipeline:
             )
             _mark_run("unchanged", existing)
             return existing
+        # Round 17 (runbook trials, critique 1): whether this run investigates the case
+        # for the first time (no stored case, or a candidate with no verdict and no
+        # decision yet: an event detection, a drained or below-floor candidate), read
+        # before ``existing`` is re-read below, and when the run began. Observational:
+        # only a runbook trial reads them, after the decision (#3).
+        first_investigation = is_first_investigation(existing)
+        run_started_at = now_utc()
+        run_started_clock = time.monotonic()
         # Kept outside the investigation try block so a later failure can preserve a
         # successfully completed retrieval observation instead of erasing it.
         procedure_provenance: dict[str, Any] = {}
@@ -1245,7 +1532,7 @@ class InvestigationPipeline:
         # of the stored case to its save (success and failure paths alike), inside the
         # signature lock held by the caller. A person's action holds it across its own
         # read and save, so neither write erases the other.
-        write_hold = _CaseWriteHold(self.case_lock(case_id))
+        write_hold = self._case_write_hold(case_id)
         try:
             # --- Operator analyst rule policy (deterministic, $0, no LLM) ----------
             # An explicit, audited, revocable operator declaration that this detection
@@ -1268,20 +1555,9 @@ class InvestigationPipeline:
             # Re-investigate only when force=True, the case is an un-investigated
             # candidate (verdict is None), or new events were added.
             if existing and existing.verdict is not None and not force:
-                if existing.member_event_keys:
-                    new_keys = set(_cluster_event_keys(cluster)) - set(
-                        _case_event_keys(existing)
-                    )
-                else:
-                    prior_ids = set(existing.member_event_ids)
-                    new_keys = {
-                        key
-                        for key, event_id in zip(
-                            _cluster_event_keys(cluster), cluster.member_event_ids
-                        )
-                        if event_id not in prior_ids
-                    }
-                if not new_keys:
+                # Round 19 (EVR, D16): the bounded merge's rule of "new" (a re-read of an
+                # evicted reference is not new; a case stored without keys compares ids).
+                if not merge_members(existing, cluster).added:
                     await self._audit.record(
                         action_type=ActionType.DECISION, surface=source_surface.value,
                         actor="pipeline", case_id=case_id,
@@ -1323,7 +1599,9 @@ class InvestigationPipeline:
                 case_id=case_id, source_surface=source_surface,
             )
 
-            budget = CaseBudget(prefs.caps)
+            # Round 20 (LOGS-D14): v2's own caps when ``investigator_logs.mode`` is ``v2``.
+            caps = effective_caps(prefs)
+            budget = CaseBudget(caps)
             cost = 0.0
 
             # Multi-agent roster + runbooks: both are selected deterministically from
@@ -1331,6 +1609,9 @@ class InvestigationPipeline:
             # investigator; the matching Published runbook is injected as TRUSTED
             # guidance (it can only RECOMMEND; code decides close/escalate, #3).
             persona, persona_reason = select_persona_with_reason(cluster, prefs)
+            # The stored case as the runbook selection read it (its tags and severity
+            # band), kept for a runbook trial's population match (Round 17).
+            selection_existing = existing
             guidance = await self._select_runbook(cluster, existing, prefs)
             platform_tuning = await self._platform_tuning_snapshot(cluster, prefs)
             # The selection row (Round 14 SPEC §4.10.9): actor ``runbook_selector``,
@@ -1377,6 +1658,7 @@ class InvestigationPipeline:
             # (currently: a provider outage behind the investigation time cap).
             # Declared before the branch so every path binds it.
             timeout_error: str | None = None
+            timed_out = False
             if budget.kill_switch:
                 procedure_provenance = {
                     "consultation_path": "kill_switch",
@@ -1432,8 +1714,12 @@ class InvestigationPipeline:
                 # Whatever it stops on, the verdict is NEEDS_HUMAN — which never
                 # auto-closes, so #3 is untouched in either direction.
                 budget.start(
-                    timeout_seconds=prefs.caps.timeout_seconds,
-                    request_timeout_seconds=prefs.caps.request_timeout_seconds,
+                    timeout_seconds=caps.timeout_seconds,
+                    request_timeout_seconds=caps.request_timeout_seconds,
+                )
+                logs_run = await self._log_access_run(
+                    cluster, prefs, case_id=case_id, surface=source_surface.value, budget=budget,
+                    query_source=query_source,
                 )
                 try:
                     verdict, flow_cost = await asyncio.wait_for(
@@ -1443,11 +1729,13 @@ class InvestigationPipeline:
                             persona=persona, runbook=guidance, memory=memory_entries,
                             cost_sink=cost_accum,
                             provenance_sink=procedure_provenance,
+                            **({"logs": logs_run} if logs_run is not None else {}),
                         ),
-                        timeout=prefs.caps.timeout_seconds,
+                        timeout=caps.timeout_seconds,
                     )
                     cost += flow_cost
                 except asyncio.TimeoutError:
+                    timed_out = True
                     # Account the spend already on the ledger before the cap fired so
                     # Case.token_cost reconciles with the usage rows (#6 — no spend is
                     # silently dropped). Use ONLY the sink here (flow_cost was never
@@ -1465,21 +1753,21 @@ class InvestigationPipeline:
                     logger.warning(
                         "Investigation for %s exceeded caps.timeout_seconds=%ss; capping to "
                         "human (accounted partial cost=%s)%s",
-                        cluster.signature, prefs.caps.timeout_seconds, round(partial_cost, 6),
+                        cluster.signature, caps.timeout_seconds, round(partial_cost, 6),
                         f" — underlying cause: {provider_cause}" if provider_cause else "",
                     )
                     await self._audit.record(
                         action_type=ActionType.ERROR, surface=source_surface.value,
                         actor="pipeline", case_id=case_id,
                         result_summary=(
-                            f"investigation timed out after {prefs.caps.timeout_seconds}s; "
+                            f"investigation timed out after {caps.timeout_seconds}s; "
                             f"capped to NEEDS_HUMAN (partial cost={round(partial_cost, 6)})"
                             + (f"; underlying cause: {provider_cause}" if provider_cause else "")
                         ),
                     )
                     if provider_cause:
                         timeout_error = (
-                            f"The investigation reached the {prefs.caps.timeout_seconds}s "
+                            f"The investigation reached the {caps.timeout_seconds}s "
                             f"time cap because {provider_cause}. This is a system-wide "
                             "condition, not a problem with this alert."
                         )
@@ -1490,7 +1778,7 @@ class InvestigationPipeline:
                     else:
                         timeout_error = None
                         recommended_action = (
-                            f"Investigation exceeded the {prefs.caps.timeout_seconds}s time "
+                            f"Investigation exceeded the {caps.timeout_seconds}s time "
                             "cap; manual review required."
                         )
                     verdict = VerdictResult(
@@ -1545,6 +1833,10 @@ class InvestigationPipeline:
                     ),
                     "retrieval_query_groups": procedure_provenance.get("retrieval_query_groups", []),
                     "knowledge": procedure_provenance.get("knowledge", []),
+                    # The case time budget stopped this run (the hard cap, the budget
+                    # running out, or a request outrunning its slice). Read by the
+                    # runbook trials to leave such a run out (Round 17); never decides.
+                    "time_capped": bool(timed_out or getattr(budget, "time_capped", False)),
                 },
             )
 
@@ -1577,6 +1869,7 @@ class InvestigationPipeline:
                 retrieval_measured=retrieval_measured,
                 precedent_signal=procedure_provenance.get("precedent"),
                 error=timeout_error,
+                routing=_ROUTING_RECORD.get(),
             )
             # ``Case.token_cost`` is a rounded cumulative presentation field. Adding
             # a new raw run cost to the previously rounded value can drift by a
@@ -1601,6 +1894,7 @@ class InvestigationPipeline:
             # Round 16 (WP10, C18): pair apply()'s decision entry with this run's gate row.
             case.history[-1]["run_id"] = current_investigation_run_id()
             await self._cases.save(case)
+            self._settle_members(case_id)
             write_hold.release()
             # Round 16 (WP08): a new case exists now; a person's close made while this
             # run was queued or running, and replaced by its result, is recorded for
@@ -1684,6 +1978,26 @@ class InvestigationPipeline:
             # hook above, only for a terminal case the agent decided. It never writes
             # to the case and never feeds the decision (#3); a failure is logged.
             await self._maybe_sample_review(case, prefs)
+            # Round 17: the runbook trials, LAST, after the case is decided and saved and
+            # every other hook ran. The hook only receives a snapshot of this run and
+            # returns at once; it never writes the live case and never feeds the
+            # decision (#3). Only a run that reached its verdict through the graph is
+            # eligible (not the kill switch, the time cap or a model failure).
+            run_errors = _RUN_ERROR_ROWS.get()
+            self._maybe_trial_shadow(lambda: self._trial_snapshot(
+                case=case, cluster=cluster, enrichment=enrichment, persona_id=persona.id,
+                memory_entries=memory_entries, prefs=prefs, source_surface=source_surface,
+                query_source=query_source, started_at=run_started_at,
+                seconds=time.monotonic() - run_started_clock, cost=cost,
+                first_investigation=first_investigation,
+                live_eligible=bool(
+                    not budget.kill_switch and not timed_out
+                    and not getattr(budget, "time_capped", False)
+                    and not (run_errors is not None and run_errors[0] > 0)
+                ),
+                provenance=procedure_provenance, guidance=guidance,
+                selection_existing=selection_existing,
+            ))
             return case
         except Exception as exc:  # noqa: BLE001 — never drop an alert
             logger.exception("Pipeline failed for cluster %s; failing to human", cluster.signature)
@@ -1701,6 +2015,7 @@ class InvestigationPipeline:
                 redact_text(str(exc))[0],
                 existing,
                 prefs,
+                members=_members_for(existing, cluster, self.event_attach_buffer, case_id),
                 knowledge_used=(
                     list(procedure_provenance.get("knowledge", []) or [])
                     if retrieval_measured
@@ -1724,6 +2039,8 @@ class InvestigationPipeline:
             except Exception as save_exc:  # noqa: BLE001
                 persist_error = save_exc
                 logger.exception("Could not persist fail-to-human case %s", case_id)
+            else:
+                self._settle_members(case_id)
             write_hold.release()
             # Round 16 (WP08, research F1): the run's TERMINAL frame, so a narration
             # never stays "in progress" after a failure. Reports the routed case only.
@@ -1817,7 +2134,7 @@ class InvestigationPipeline:
         own ``finally``; without one, the close makes and releases its own.
         """
         if write_hold is None:
-            own = _CaseWriteHold(self.case_lock(case_id))
+            own = self._case_write_hold(case_id)
             try:
                 return await self._close_by_analyst_policy(
                     cluster, source_surface, prefs,
@@ -1930,10 +2247,12 @@ class InvestigationPipeline:
             entity=cluster.entity,
             source_id=_source_id(existing, cluster),
             source_name=_source_name(existing, cluster),
-            member_event_ids=list(dict.fromkeys(
-                (existing.member_event_ids if existing else []) + cluster.member_event_ids
-            )),
-            member_event_keys=_merge_event_keys(existing, cluster),
+            # Round 19 (EVR, D16): bounded members, the origin and the routing record.
+            **_member_case_fields(
+                existing, cluster, _members_for(existing, cluster, self.event_attach_buffer, case_id),
+                history,
+            ),
+            routing=(existing.routing if existing else None),
             first_seen_millis=_first_seen(existing, cluster),
             risk_score=cluster.risk_score,
             risk_breakdown=cluster.risk_breakdown,
@@ -1983,6 +2302,7 @@ class InvestigationPipeline:
         )
         try:
             await self._cases.save(case)
+            self._settle_members(case_id)
         finally:
             hold.release()
         await self._audit.record(
@@ -1998,7 +2318,7 @@ class InvestigationPipeline:
 
     async def register_candidate(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences,
-        *, awaiting_reason: str = "",
+        *, awaiting_reason: str = "", routing: dict[str, Any] | None = None,
     ) -> Case:
         """Create/refresh an OPEN candidate case with NO LLM cost (deterministic
         risk only). Every correlated cluster becomes a visible case so nothing is
@@ -2015,12 +2335,12 @@ class InvestigationPipeline:
         registering the SAME signature never both mint a candidate case (#4)."""
         async with self.signature_lock(cluster.signature):
             return await self._register_candidate_locked(
-                cluster, source_surface, prefs, awaiting_reason=awaiting_reason
+                cluster, source_surface, prefs, awaiting_reason=awaiting_reason, routing=routing,
             )
 
     async def _register_candidate_locked(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences,
-        *, awaiting_reason: str = "",
+        *, awaiting_reason: str = "", routing: dict[str, Any] | None = None,
     ) -> Case:
         existing = await find_open_case_for_cluster(self._cases, cluster)
         case_id = existing.case_id if existing else new_id("case-")
@@ -2029,11 +2349,11 @@ class InvestigationPipeline:
         # save, as a run's rebuild does, so a person's tag, comment or close saved since
         # ``existing`` was read is never erased. Released in the ``finally`` whatever
         # way the rebuild ends.
-        hold = _CaseWriteHold(self.case_lock(case_id))
+        hold = self._case_write_hold(case_id)
         try:
             return await self._register_candidate_held(
                 cluster, source_surface, prefs, existing=existing, case_id=case_id,
-                hold=hold, awaiting_reason=awaiting_reason,
+                hold=hold, awaiting_reason=awaiting_reason, routing=routing,
             )
         finally:
             hold.release()
@@ -2041,16 +2361,19 @@ class InvestigationPipeline:
     async def _register_candidate_held(
         self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences, *,
         existing: Case | None, case_id: str, hold: "_CaseWriteHold", awaiting_reason: str,
+        routing: dict[str, Any] | None = None, promotion: "_Promotion | None" = None,
     ) -> Case:
         # A declared-benign cluster is CLOSED here too, not parked as a candidate: the
         # operator answered this at the rule level, so leaving it open would put work
-        # back on the queue the declaration exists to clear.
-        policy_case = await self._close_by_analyst_policy(
-            cluster, source_surface, prefs, case_id=case_id, existing=existing,
-            write_hold=hold,
-        )
-        if policy_case is not None:
-            return policy_case
+        # back on the queue the declaration exists to clear. A person's promotion of a
+        # hunt lead is the exception (Round 20 HUNT-D17): a person asked for a case.
+        if promotion is None:
+            policy_case = await self._close_by_analyst_policy(
+                cluster, source_surface, prefs, case_id=case_id, existing=existing,
+                write_hold=hold,
+            )
+            if policy_case is not None:
+                return policy_case
         await hold.hold()
         existing = await self._latest_stored_case(case_id, existing)
         # A decided case, or one a person moved, is never rebuilt as a candidate
@@ -2059,8 +2382,13 @@ class InvestigationPipeline:
         # decision and escalation and hand it back to a run that could re-decide it.
         if existing is not None and is_attach_only(existing):
             hold.release()  # the attach takes the case lock itself
-            await attach_cluster(self._cases, existing, cluster, pipeline=self)
+            await attach_cluster(self._cases, existing, cluster, pipeline=self, prefs=prefs)
+            if promotion is not None:
+                existing = await self._note_promotion(existing, promotion)
             return existing
+        if promotion is not None and existing is not None:
+            # The open candidate keeps its own stage label (the attach path owns it).
+            awaiting_reason = existing.awaiting_reason or ""
         breakdown = compute_risk(cluster, prefs, 0.0)
         # Round 16 (B13): what the score was computed from, recorded beside it.
         breakdown.inputs = explain_risk(
@@ -2068,10 +2396,11 @@ class InvestigationPipeline:
         )
         cluster.risk_score = breakdown.total
         cluster.risk_breakdown = breakdown
-        member_ids = list(dict.fromkeys(
-            (existing.member_event_ids if existing else []) + cluster.member_event_ids
-        ))
-        member_keys = _merge_event_keys(existing, cluster)
+        candidate_history = list(existing.history) if existing else []
+        member_args = _member_case_fields(
+            existing, cluster, _members_for(existing, cluster, self.event_attach_buffer, case_id),
+            candidate_history,
+        )
         case_number = await self._allocate_case_number(existing, cluster, prefs)
         case = Case(
             case_id=case_id,
@@ -2086,8 +2415,9 @@ class InvestigationPipeline:
             entity=cluster.entity,
             source_id=_source_id(existing, cluster),
             source_name=_source_name(existing, cluster),
-            member_event_ids=member_ids,
-            member_event_keys=member_keys,
+            **member_args,
+            # Round 19 (EVR, C08): the routing decision as recorded (a new one, else the stored).
+            routing=(routing if routing is not None else (existing.routing if existing else None)),
             first_seen_millis=_first_seen(existing, cluster),
             risk_score=cluster.risk_score,
             risk_breakdown=cluster.risk_breakdown,
@@ -2095,11 +2425,10 @@ class InvestigationPipeline:
             status=CaseStatus.OPEN,
             title=truncate(machine_case_title(cluster), 200),
             # No em dash on screen (T36); summaries stored earlier keep their text.
-            summary=truncate(
-                f"Candidate awaiting analysis: {awaiting_reason}." if awaiting_reason
-                else "Candidate cluster awaiting investigation.", 300),
+            # Round 19 (EVR, C33): the two events routing reasons read in their own words.
+            summary=truncate(candidate_summary(awaiting_reason), 300),
             awaiting_reason=awaiting_reason,
-            history=(existing.history if existing else []),
+            history=candidate_history,
             verdict_history=(existing.verdict_history if existing else []),
             trigger_reason=_trigger(existing, cluster),
             knowledge_used=list(existing.knowledge_used) if existing is not None else [],
@@ -2120,14 +2449,105 @@ class InvestigationPipeline:
         # the timeline names the real previous status if the candidate moved it.
         _carry_case_work(existing, case)
         _record_rebuild_transition(existing, case, reason=case.summary)
+        if promotion is not None:
+            # Round 20 (HUNT-D17): a person's case, in the same held section, so no poll
+            # can attach and forward between the writes. The ``assigned`` entry is the mark
+            # Round 19's clocks read when a case leaves Event activity.
+            # BS-5: an open candidate someone already took (``POST /cases/{id}/assign`` sets no
+            # decision) keeps its owner, as ``_note_promotion`` keeps it on the attach path.
+            case.decision_by = DecisionBy.ANALYST
+            owner = str(case.assignee or "").strip()
+            case.history.extend(promotion.entries_for(case.history, owner))
+            if not owner:
+                case.assignee = promotion.assignee
+        # Round 19 (EVR, 4.3): the case enters Event activity (one mark, read by the SLA rules).
+        if is_event_activity(case) and not in_event_activity_history(case.history):
+            case.history.append(event_activity_entry(case.updated_at, "entered"))
         await self._cases.save(case)
+        if self.event_attach_buffer is not None:
+            # Also settles the attach buffer references this build took (Round 19 EVR).
+            self.event_attach_buffer.mark_saved(case_id)
         hold.release()
         await self._audit.record(
-            action_type=ActionType.POLL, surface=source_surface.value, actor="poller",
+            action_type=ActionType.POLL, surface=source_surface.value,
+            actor="poller" if promotion is None else promotion.actor,
+            actor_type=None if promotion is None else "human",
             case_id=case_id,
-            result_summary=f"registered candidate risk={case.risk_score} rules={cluster.rule_values}",
+            result_summary=(f"registered candidate risk={case.risk_score} rules={cluster.rule_values}"
+                            if promotion is None else
+                            f"made a case from a hunt lead risk={case.risk_score}"),
+            tool_input=({"routing": routing} if routing is not None else None),
         )
         return case
+
+    async def register_held_candidate(
+        self, cluster: Cluster, source_surface: SourceSurface, prefs: Preferences, *,
+        assignee: str, actor: str, history_entries: Iterable[dict[str, Any]],
+    ) -> tuple[Case, bool, bool]:
+        """Round 20 (HUNT-D17, HUNT SPEC 5.4): a person makes a case from a hunt lead.
+
+        The candidate registration of :meth:`register_candidate`, under the same signature
+        lock and case write hold, WITHOUT the analyst-policy close (a person asked for a
+        case, so a declared-benign policy never closes it at once). In the same held
+        section the case gets ``decision_by = ANALYST``, the assignee and the
+        ``history_entries`` (the ``assigned`` and ``hunt_promoted`` entries). An open case
+        with the signature gets the events attached and the entries added; when it was an
+        unowned candidate (Event activity included) it is taken by the assignee, so its
+        clocks start now; one someone already owns keeps its owner, with no ``assigned``
+        entry and the kept owner on the ``hunt_promoted`` entry (BS-5). Never a second case
+        (#4) and never ``decide()`` (#3).
+
+        Returns ``(case, attached, policy_matched)``: ``attached`` when the events went to
+        an open case that already existed, ``policy_matched`` when a declared-benign policy
+        covers the cluster's rules (the case stays open)."""
+        entries = [dict(e) for e in history_entries]
+        async with self.signature_lock(cluster.signature):
+            existing = await find_open_case_for_cluster(self._cases, cluster)
+            case_id = existing.case_id if existing else new_id("case-")
+            policy_matched = self._policy_matches(cluster, prefs, existing)
+            for entry in entries:
+                if entry.get("event") == "hunt_promoted":
+                    entry["policy_matched"] = policy_matched
+            promotion = _Promotion(assignee=assignee, actor=actor, entries=entries)
+            hold = self._case_write_hold(case_id)
+            try:
+                case = await self._register_candidate_held(
+                    cluster, source_surface, prefs, existing=existing, case_id=case_id,
+                    hold=hold, awaiting_reason="", promotion=promotion,
+                )
+            finally:
+                hold.release()
+        return case, existing is not None, policy_matched
+
+    def _policy_matches(self, cluster: Cluster, prefs: Preferences, existing: Case | None) -> bool:
+        """Whether a declared-benign policy covers the cluster's rules (never closes)."""
+        try:
+            breakdown = compute_risk(cluster, prefs, 0.0)
+            return match_analyst_rule_policy(
+                rule_ids=_merge_rules(existing, cluster),
+                source_id=getattr(cluster, "source_id", None),
+                policies=getattr(prefs, "analyst_rule_policies", None),
+                risk_score=breakdown.total,
+            ) is not None
+        except Exception as exc:  # noqa: BLE001 - a broken declaration reads as no match
+            logger.warning("Analyst rule policy evaluation failed: %s", exc)
+            return False
+
+    async def _note_promotion(self, existing: Case, promotion: "_Promotion") -> Case:
+        """Add a promotion's entries to an open case the events were attached to; an unowned
+        case is taken by the assignee, an owned one keeps its owner (Round 20 HUNT-D17,
+        BS-5). Under the case's write lock."""
+        async with self.case_lock(existing.case_id):
+            fresh = await self._cases.get(existing.case_id) or existing
+            owner = str(fresh.assignee or "").strip()
+            fresh.history.extend(promotion.entries_for(fresh.history, owner))
+            if fresh.decision_by is None:
+                fresh.decision_by = DecisionBy.ANALYST
+            if not owner:
+                fresh.assignee = promotion.assignee
+            fresh.updated_at = iso_now()
+            await self._cases.save(fresh)
+        return fresh
 
     def _assemble_case(
         self,
@@ -2145,13 +2565,15 @@ class InvestigationPipeline:
         retrieval_measured: bool = False,
         precedent_signal: dict[str, Any] | None = None,
         error: str | None = None,
+        routing: dict[str, Any] | None = None,
     ) -> Case:
-        member_ids = list(dict.fromkeys(
-            (existing.member_event_ids if existing else []) + cluster.member_event_ids
-        ))
-        member_keys = _merge_event_keys(existing, cluster)
         created_at = existing.created_at if existing else iso_now()
         history = existing.history if existing else []
+        # Round 19 (EVR, D16): bounded members (with any buffered references), the origin.
+        member_args = _member_case_fields(
+            existing, cluster, _members_for(existing, cluster, self.event_attach_buffer, case_id),
+            history,
+        )
         token_cost = (existing.token_cost if existing else 0.0) + cost
         title = machine_case_title(cluster)
         # P1 provenance: keep the original creating surface; never overwrite it with
@@ -2201,8 +2623,9 @@ class InvestigationPipeline:
             entity=cluster.entity,
             source_id=_source_id(existing, cluster),
             source_name=_source_name(existing, cluster),
-            member_event_ids=member_ids,
-            member_event_keys=member_keys,
+            **member_args,
+            # Round 19 (EVR, C08): the record this run was forwarded with; None keeps the stored.
+            routing=(routing if routing is not None else (existing.routing if existing else None)),
             first_seen_millis=_first_seen(existing, cluster),
             risk_score=cluster.risk_score,
             risk_breakdown=cluster.risk_breakdown,
@@ -2355,27 +2778,44 @@ def _source_id(existing: Case | None, cluster: Cluster) -> str | None:
     return cluster.source_id or (existing.source_id if existing else None)
 
 
-def _case_event_keys(case: Case | None) -> list[str]:
-    if case is None:
-        return []
-    return list(case.member_event_keys or case.member_event_ids)
+def _members_for(existing: Case | None, cluster: Cluster, buffer: Any, case_id: str | None) -> Any:
+    """Round 19 (EVR, D16): the bounded member merge of a builder, with any references the event
+    activity attach buffer holds for this case (taken, so they are saved with this build).
+
+    Called under the case's write hold. The take stays held (``EventAttachBuffer.hold``) until the
+    build saves the case (``settle``); a build that fails or is cancelled puts it back when its hold is
+    released (``_CaseWriteHold``), and a second build in the same hold (the failure path's case) takes
+    it again, so the references are never lost (#4). ``existing`` may be the copy read when the run
+    began (``_latest_stored_case`` keeps it when its re-read fails), so the take is not ``current``:
+    what it carries from earlier failed saves keeps their witnesses."""
+    taken = PendingTake([], 0, 0)
+    since: float | None = None
+    if buffer is not None and case_id:
+        try:
+            buffer.release_held(case_id)
+            since = buffer.pending_since(case_id)
+            taken = buffer.take(case_id, against=existing)
+        except Exception:  # noqa: BLE001 - a buffer glitch never breaks a build
+            taken = PendingTake([], 0, 0)
+    merge = merge_members(existing, cluster, extra=taken.entries, extra_count=taken.overflow,
+                          extra_floor_millis=taken.floor_millis)
+    if buffer is not None and case_id and (taken.entries or taken.overflow):
+        try:
+            buffer.hold(case_id, taken, merge, since=since)
+        except Exception:  # noqa: BLE001 - a buffer glitch never breaks a build
+            logger.warning("Holding attach buffer members of %s failed", case_id, exc_info=True)
+    return merge
 
 
-def _cluster_event_keys(cluster: Cluster) -> list[str]:
-    return list(cluster.member_event_keys or cluster.member_event_ids)
-
-
-def _merge_event_keys(existing: Case | None, cluster: Cluster) -> list[str]:
-    prior = _case_event_keys(existing)
-    incoming = _cluster_event_keys(cluster)
-    if existing is not None and not existing.member_event_keys:
-        prior_ids = set(existing.member_event_ids)
-        incoming = [
-            key
-            for key, event_id in zip(incoming, cluster.member_event_ids)
-            if event_id not in prior_ids
-        ]
-    return list(dict.fromkeys(prior + incoming))
+def _member_case_fields(
+    existing: Case | None, cluster: Cluster, members: Any, history: list[dict[str, Any]] | None,
+) -> dict[str, Any]:
+    """Round 19 (EVR, D14, D16): the ``Case(...)`` member and origin keywords of a builder. An origin
+    inferred for a legacy candidate (C37) appends its history entry to ``history`` (when given)."""
+    origin = merge_origin_role(existing, cluster)
+    if history is not None and origin_inferred(existing, origin):
+        history.append({"ts": iso_now(), "event": "origin_inferred", "origin_role": "event"})
+    return {**member_fields(members), "origin_role": origin}
 
 
 def _source_name(existing: Case | None, cluster: Cluster) -> str | None:
@@ -2402,6 +2842,7 @@ def _fail_to_human_case(
     *,
     knowledge_used: list[dict[str, Any]] | None = None,
     retrieval_measured: bool = False,
+    members: Any = None,
 ) -> Case:
     # Preserve any prior measured references, but do not promote partial/unavailable
     # context from this failed run into the Case-level measurement history.
@@ -2424,10 +2865,13 @@ def _fail_to_human_case(
         entity=cluster.entity,
         source_id=_source_id(existing, cluster),
         source_name=_source_name(existing, cluster),
-        member_event_ids=list(dict.fromkeys(
-            (existing.member_event_ids if existing else []) + cluster.member_event_ids
-        )),
-        member_event_keys=_merge_event_keys(existing, cluster),
+        # Round 19 (EVR, D16): bounded members, the origin and the stored routing record.
+        **_member_case_fields(
+            existing, cluster,
+            members if members is not None else merge_members(existing, cluster),
+            existing.history if existing else None,
+        ),
+        routing=(existing.routing if existing else None),
         first_seen_millis=_first_seen(existing, cluster),
         risk_score=cluster.risk_score,
         risk_breakdown=cluster.risk_breakdown,

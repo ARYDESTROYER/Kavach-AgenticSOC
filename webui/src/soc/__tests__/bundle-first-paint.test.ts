@@ -300,6 +300,33 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${kit}`));
   });
 
+  it('the Health page stays off first paint, in lazy chunks (Round 20, HEALTH SPEC A47)', () => {
+    // Its toolbar's action and its loading description are literals only the Health page
+    // (and the Settings wrapper that loads it) carry; the page is never preloaded.
+    const entry = readEntry();
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    for (const marker of ['Copy diagnostics', "Reading this server's figures."]) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+      const chunks = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes(marker));
+      expect(chunks.length, `${marker} is emitted in a lazy chunk`).toBeGreaterThan(0);
+      for (const chunk of chunks) {
+        expect(entryStaticImports()).not.toContain(chunk);
+        expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${chunk}`));
+      }
+    }
+    const page = assets.find((f) => /^HealthSection-[^/]+\.js$/.test(f));
+    expect(page, 'the Health page is its own lazy chunk').toBeDefined();
+    // The eight groups are a second lazy chunk the page fetches in parallel with its first
+    // read, so each Health chunk keeps the SPEC 9.4 budget (minified, uncompressed).
+    const groups = assets.find((f) => /^HealthGroups-[^/]+\.js$/.test(f));
+    expect(groups, 'the Health groups are their own lazy chunk').toBeDefined();
+    for (const chunk of [page as string, groups as string]) {
+      expect(fs.statSync(path.join(DIST, 'assets', chunk)).size, `${chunk} under 60 KB`).toBeLessThan(60_000);
+      expect(entryStaticImports()).not.toContain(chunk);
+      expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${chunk}`));
+    }
+  });
+
   it('the two-factor setup card stays off first paint (Round 16, package FXF)', () => {
     // Its acknowledgment line is a string literal only the card carries. The sign-in page
     // loads the card for an enrollment step; nearly every sign-in never enrolls.
@@ -310,6 +337,43 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     expect(fs.readFileSync(path.join(DIST, 'assets', card as string), 'utf8')).toContain(marker);
     expect(entryStaticImports()).not.toContain(card);
     expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${card}`));
+  });
+
+  it('the code step, the code entry and the drifting tiles stay off first paint (Round 17)', () => {
+    // The sign-in page loads the backdrop with its startup probes and the code step when a
+    // sign-in needs a second factor; neither is in the entry or preloaded with it. Their
+    // visible strings are literals only those chunks carry.
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    for (const name of ['CodeStep', 'OtpCodeInput', 'LoginAuthBackdrop']) {
+      const chunk = assets.find((f) => new RegExp(`^${name}-[^/]+\\.js$`).test(f));
+      expect(chunk, `${name} is its own lazy chunk`).toBeDefined();
+      expect(entryStaticImports()).not.toContain(chunk);
+      expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${chunk}`));
+    }
+    const entry = readEntry();
+    for (const marker of ['Change account', 'Use a recovery code instead', 'data-login-ambient-grid']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+  });
+
+  it('the runbook trial view stays off first paint, in its own lazy chunk (Round 17)', () => {
+    // The trial statement is a literal of the trial package only; the view's panel
+    // titles are literals of the Trial view, which the editor loads only when opened.
+    const entry = readEntry();
+    for (const marker of ['A trial runs this runbook', 'Comparison, not cause', 'Not in the comparison']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const panel = assets.find((f) => /^TrialPanel-[^/]+\.js$/.test(f));
+    expect(panel, 'the Trial view is its own lazy chunk').toBeDefined();
+    expect(fs.readFileSync(path.join(DIST, 'assets', panel as string), 'utf8')).toContain('Not in the comparison');
+    expect(entryStaticImports()).not.toContain(panel);
+    expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${panel}`));
+    const statement = assets.filter(
+      (f) => f.endsWith('.js') && fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes('A trial runs this runbook'),
+    );
+    expect(statement.length, 'the trial statement is emitted in a lazy chunk').toBeGreaterThan(0);
+    for (const name of statement) expect(entryStaticImports()).not.toContain(name);
   });
 
   it('entry chunk is well under the pre-Coupling-A 537 kB (page bodies are lazy)', () => {
@@ -637,6 +701,19 @@ describe('first-paint shell keeps the palette and Settings metadata lazy (source
     }
   });
 
+  it('no module of the runbook trial package is on the first-paint graph (Round 17)', () => {
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'trial');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'trial modules on the first-paint graph').toEqual([]);
+    // The editor reaches the Trial view only through React.lazy.
+    const editor = fs.readFileSync(path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'editor', 'RunbookEditor.tsx'), 'utf8');
+    expect(editor).toMatch(/React\.lazy\(\(\) => import\('\.\.\/trial\/TrialPanel'\)\)/);
+    expect(editor).not.toMatch(/^import[^;]*from '\.\.\/trial\/TrialPanel';/m);
+  });
+
   it('AppShell reaches the command palette only through import()', () => {
     const text = read('soc', 'AppShell.tsx');
     // A type-only import is erased; a value import would put cmdk back on first paint.
@@ -726,6 +803,12 @@ describe('eager login chain does not pull framer-motion (source guard)', () => {
       // Statically imported by Login.tsx, so on the eager chain too. The sign-in page
       // animates with CSS only (theme.css); this keeps it that way.
       ['soc', 'components', 'auth', 'login.api.ts'],
+      ['soc', 'components', 'auth', 'ShineButton.tsx'],
+      // Lazy, but loaded by the sign-in page itself (Round 17): the drifting tiles and
+      // the code step animate with CSS transitions and timers only, never `motion`.
+      ['soc', 'components', 'auth', 'LoginAuthBackdrop.tsx'],
+      ['soc', 'components', 'auth', 'CodeStep.tsx'],
+      ['soc', 'components', 'auth', 'OtpCodeInput.tsx'],
     ];
     // The `motion` PACKAGE specifier only — local `@/soc/components/motion` /
     // `./components/motion/*` imports start with `@`/`.` and never match.

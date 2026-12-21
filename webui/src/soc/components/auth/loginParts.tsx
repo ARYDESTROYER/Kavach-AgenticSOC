@@ -1,11 +1,10 @@
 /**
  * Login building blocks: the credential fields, a client-side password-strength
- * meter, per-provider SSO brand icons, a segmented one-time-code input, and the
- * curated login white-label key sets.
+ * meter, per-provider SSO brand icons, the inline field error, and the curated login
+ * white-label key sets. (The code entry is `OtpCodeInput.tsx`, its own chunk.)
  *
  * These are presentational pieces composed by `pages/Login.tsx`. They add NO new
- * dependencies and render all branding text as PLAIN text (#9). Nothing here animates:
- * the sign-in page's only motion is the CSS entrance in styles/theme.css.
+ * dependencies and render all branding text as PLAIN text (#9). Nothing here animates.
  */
 import * as React from 'react';
 import {
@@ -21,11 +20,12 @@ import { Input, type InputProps } from '@/ui/input';
 // --------------------------------------------------------------------------- //
 // Login controls: one local grammar for every credential field.
 //
-// These are login-specific rather than another global Input variant: the 44px
-// target belongs to the sign-in page, while the Console's dense tables and filters
-// keep the 36px base Input. The edge is the Console's `--input` (at least 3:1 on the
-// canvas and the field fill), the ring the Console's focus ring, and the text 16px
-// on phones (no browser focus zoom) and 14px from the small breakpoint up.
+// These are login-specific rather than another global Input variant: the 48px
+// target and the quieter fill belong to the identity canvas, while the Console's dense
+// tables and filters keep the 36px base Input. On the canvas, `.login-auth-control`
+// draws the measured field edge (at least 3:1 on the field fill) and the focus edge;
+// elsewhere the Console's `--input` edge and ring apply. The text is 16px on phones
+// (no browser focus zoom) and 14px from the small breakpoint up.
 // --------------------------------------------------------------------------- //
 
 /** The inline error region's id: the field it belongs to points `aria-describedby` here. */
@@ -34,13 +34,21 @@ export const LOGIN_ERROR_ID = 'login-error';
 /**
  * The inline error under the field it belongs to: one line in the critical text
  * colour, an optional quieter second line, announced when it appears. The sign-in
- * steps and the mandated two-factor setup's code field share it.
+ * steps, the mandated two-factor setup's code field and the code entry share it.
  */
-export function FieldError({ message, detail }: { message: string | null; detail?: string | null }) {
+export function FieldError({
+  message,
+  detail,
+  id = LOGIN_ERROR_ID,
+}: {
+  message: string | null;
+  detail?: string | null;
+  id?: string;
+}) {
   if (!message) return null;
   return (
     <div
-      id={LOGIN_ERROR_ID}
+      id={id}
       role="alert"
       className="login-field-error flex items-start gap-2 text-base text-critical-text"
     >
@@ -54,7 +62,7 @@ export function FieldError({ message, detail }: { message: string | null; detail
 }
 
 const LOGIN_CONTROL_CLASS = cn(
-  'h-11 rounded-md border border-input bg-background text-lg shadow-none sm:text-base',
+  'login-auth-control h-12 rounded-md border border-input bg-background text-lg shadow-none sm:text-base',
   'transition-[border-color,background-color,box-shadow] duration-150',
   'placeholder:text-muted-foreground hover:border-border-strong',
   'focus-visible:bg-background focus-visible:ring-2 focus-visible:ring-ring',
@@ -321,149 +329,6 @@ export const SsoBrandIcon: React.FC<{ type?: string; className?: string }> = ({
   if (type === 'google') return <GoogleIcon className={cls} />;
   if (type === 'microsoft') return <MicrosoftIcon className={cls} />;
   return <ShieldCheck className={cls} aria-hidden />;
-};
-
-// --------------------------------------------------------------------------- //
-// Segmented one-time-code input (6 cells) for the MFA step.
-// --------------------------------------------------------------------------- //
-export interface OtpInputProps {
-  value: string;
-  onChange: (next: string) => void;
-  /** Fired when all `length` cells are filled (e.g. auto-submit). */
-  onComplete?: (code: string) => void;
-  length?: number;
-  disabled?: boolean;
-  autoFocus?: boolean;
-  'aria-label'?: string;
-}
-
-/**
- * A 6-cell segmented OTP input backed by a single string value. Handles
- * type-to-advance, backspace-to-retreat, arrow navigation, and paste of a full
- * code. Only digits are accepted; the underlying value stays a plain string so
- * the existing `submitMfa` handler is unchanged.
- */
-export const OtpInput: React.FC<OtpInputProps> = ({
-  value,
-  onChange,
-  onComplete,
-  length = 6,
-  disabled,
-  autoFocus,
-  'aria-label': ariaLabel = 'One-time code',
-}) => {
-  const refs = React.useRef<Array<HTMLInputElement | null>>([]);
-  const digits = React.useMemo(() => {
-    const arr = value.replace(/\D/g, '').slice(0, length).split('');
-    while (arr.length < length) arr.push('');
-    return arr;
-  }, [value, length]);
-
-  const focusCell = (i: number) => {
-    const el = refs.current[Math.max(0, Math.min(length - 1, i))];
-    el?.focus();
-    el?.select?.();
-  };
-
-  // Returns the new collapsed value so callers can move focus to the cell that
-  // ACTUALLY holds the next empty slot. `digits` is always front-packed (gaps are
-  // stripped by `onChange`), so focusing `index + 1` blindly overshoots when a gap
-  // cell was clicked; callers clamp against `joined.length` instead.
-  const setAt = (index: number, char: string): string => {
-    const next = digits.slice();
-    next[index] = char;
-    const joined = next.join('').replace(/\D/g, '').slice(0, length);
-    onChange(joined);
-    if (joined.length === length) onComplete?.(joined);
-    return joined;
-  };
-
-  const handleChange = (index: number, raw: string) => {
-    const only = raw.replace(/\D/g, '');
-    if (!only) {
-      setAt(index, '');
-      return;
-    }
-    // If the user typed/pasted multiple digits into one cell, spread them.
-    if (only.length > 1) {
-      const next = digits.slice();
-      let cursor = index;
-      for (const ch of only) {
-        if (cursor >= length) break;
-        next[cursor] = ch;
-        cursor += 1;
-      }
-      const joined = next.join('').replace(/\D/g, '').slice(0, length);
-      onChange(joined);
-      if (joined.length === length) onComplete?.(joined);
-      else focusCell(joined.length);
-      return;
-    }
-    const joined = setAt(index, only);
-    // Never move past the last filled cell: a digit typed into a gap re-packs to the
-    // front, so the caret follows it instead of overshooting to the clicked index+1.
-    focusCell(Math.min(index + 1, joined.length));
-  };
-
-  const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Backspace') {
-      if (digits[index]) {
-        setAt(index, '');
-      } else if (index > 0) {
-        e.preventDefault();
-        setAt(index - 1, '');
-        focusCell(index - 1);
-      }
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      focusCell(index - 1);
-    } else if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      focusCell(index + 1);
-    }
-  };
-
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, length);
-    if (!text) return;
-    e.preventDefault();
-    onChange(text);
-    if (text.length === length) onComplete?.(text);
-    else focusCell(text.length);
-  };
-
-  return (
-    // gap-1.5 keeps every cell about 40px wide on a 320px phone.
-    <div className="flex items-center justify-between gap-1.5" role="group" aria-label={ariaLabel}>
-      {digits.map((d, i) => (
-        <input
-          key={i}
-          ref={(el) => {
-            refs.current[i] = el;
-          }}
-          value={d}
-          onChange={(e) => handleChange(i, e.target.value)}
-          onKeyDown={(e) => handleKeyDown(i, e)}
-          onPaste={handlePaste}
-          onFocus={(e) => e.currentTarget.select()}
-          inputMode="numeric"
-          autoComplete={i === 0 ? 'one-time-code' : 'off'}
-          maxLength={1}
-          disabled={disabled}
-          /* eslint-disable-next-line jsx-a11y/no-autofocus -- deliberate focus placement on the primary field of a focused dialog/login flow; behavior-preserving */
-          autoFocus={autoFocus && i === 0}
-          aria-label={`${ariaLabel} digit ${i + 1}`}
-          className={cn(
-            LOGIN_CONTROL_CLASS,
-            'h-12 w-full min-w-0 px-0 text-center font-mono text-lg font-semibold',
-            'focus-visible:outline-none',
-            'disabled:cursor-not-allowed disabled:opacity-50',
-            d ? 'border-ring/60' : '',
-          )}
-        />
-      ))}
-    </div>
-  );
 };
 
 // --------------------------------------------------------------------------- //

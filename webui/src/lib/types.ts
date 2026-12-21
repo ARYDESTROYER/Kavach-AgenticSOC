@@ -14,7 +14,8 @@
  * contract. Their names never repeat a name declared here (a test pins it).
  */
 import type { AuditExportJobParams } from './types-audit';
-import type { MatchExplanation, RunbookGuidanceStatus } from './types-runbooks';
+import type { HuntOutcome, HuntingConfig } from './types-hunts';
+import type { MatchExplanation, RunbookGuidanceStatus, RunbookTrialView } from './types-runbooks';
 
 // --------------------------------------------------------------------------- //
 // Auth (optional; the gate is a no-op when `enabled` is false).
@@ -34,6 +35,11 @@ export interface AuthUser {
   must_change_password?: boolean;
   /** Wave 2 (MFA): whether this account has a second factor enrolled. */
   mfa_enabled?: boolean;
+  /**
+   * Round 17: how many digits an authenticator code has (the `mfa.digits` setting, 6 to
+   * 8), on the signed-in GET /api/auth/me user, so the fresh sign-in code entry matches it.
+   */
+  mfa_digits?: number;
   // ---- Round-2 Wave 2: self-service profile fields (all additive, defaulted). //
   // Every value here is operator/user-entered → render as PLAIN text (#9). The
   // backend `User.public()` projection NEVER includes password_hash/mfa_secret.
@@ -335,6 +341,8 @@ export interface LoginResult {
   mfa_enrollment_required?: boolean;
   /** A short-lived half-auth token to exchange at /api/auth/mfa/verify. */
   pending_token?: string;
+  /** Round 17: with `requires_mfa`, how many digits the authenticator code has (6 to 8). */
+  mfa_digits?: number;
   /** Round 12: whether this sign-in was remembered (persistent, bounded cookie). */
   remembered?: boolean;
   /** Why a remember request was or was not granted. */
@@ -653,9 +661,11 @@ export interface IndexPattern {
   /**
    * The kind of records this feed carries. `alerts` = pre-triaged detections, every
    * one auto-investigated; `events` = raw logs, correlated then allowlist-gated;
-   * `ignore` (Wave 6) = the feed is dropped (skipped at ingest entirely).
+   * `ignore` (Wave 6) = the feed is dropped (skipped at ingest entirely). Absent on a
+   * legacy entry whose role was never declared: the backend reads it as `events` and keeps
+   * the Round 10 routing for it (D40, D41); the editor writes it only once chosen.
    */
-  role: 'events' | 'alerts' | 'ignore' | string;
+  role?: 'events' | 'alerts' | 'ignore' | string;
   /**
    * Per-pattern (sub-source) Auto-Correlate toggle (F6, legacy). Defaults TRUE so
    * today's behaviour is byte-identical. Historically drove BOTH correlation and
@@ -874,8 +884,67 @@ export interface SourceHealthRow {
    * backend truth that replaces the pure-client 24h staleness guess.
    */
   silent?: boolean;
+  // --- Round 19 (SRC, sources SPEC 4.8): additive; types for the wire in lib/types-sources.ts. //
+  /** The classifier's word for a failed poll (`dns`, `unauthorized`, `credential_lost`...). */
+  poll_error_kind?: string | null;
+  /** The fixed sentence the Console shows under Error (server-authored, plain text). */
+  status_reason?: string | null;
+  /** Error and warning findings: key too powerful, key lost, poll failed, not Elasticsearch,
+   * receiver retrying, window truncated, an Events feed that mostly holds alerts. */
+  findings?: { level: 'error' | 'warning'; code: string; sentence: string }[];
+  /** Secret NAMES whose values were lost at restart (never a value). */
+  secret_lost?: string[];
+  key_posture?: {
+    status: 'ok' | 'too_powerful' | 'unknown';
+    reasons: string[];
+    sentence: string;
+    checked_at?: string | null;
+    via: 'test' | 'check' | 'save';
+  } | null;
+  /** The last stored test (`stale` when the configuration changed since). */
+  last_test?: {
+    finished_at: string;
+    overall: 'ready' | 'warnings' | 'problems' | 'incomplete';
+    counts: Record<string, number>;
+    config_hash: string;
+    stale: boolean;
+    hosts_24h?: number | null;
+    hosts_quiet?: number | null;
+    actor?: string;
+    complete?: boolean;
+  } | null;
+  /** 16 hex over the non-secret configuration, compared with `last_test.config_hash`. */
+  config_hash?: string | null;
+  receiver?: {
+    state: 'not_started' | 'running' | 'listening' | 'retrying' | 'stopped' | 'route';
+    since?: string | null;
+    error?: string | null;
+    restarts: number;
+    bound?: string | null;
+    auth_failures: number;
+  } | null;
+  /** Events ingested in the last 24 hours (durable hourly counters; Demo: held events). */
+  events_24h?: number | null;
+  /** 24 hourly counts, oldest first. */
+  volume_24h?: number[] | null;
+  /** `held` on the Demo Elasticsearch row (events in the Demo copy, never ingested). */
+  volume_unit?: 'held' | 'ingested';
+  /** Round 20 (LOGS SPEC 4.4): the agents' read limiter at this source over the last 60
+   * minutes, per class. Process-local. Demo rows carry it too: a Demo simulator's memory reads
+   * take no permit, so its row reads zeros. */
+  read_limiter?: SourceReadLimiterCounters;
   /** `true` on the Demo-Mode overlay rows (never a real configured source). */
   demo?: boolean;
+}
+
+/** Round 20 (LOGS SPEC 4.4): per-class read counters, keyed `chat`, `investigation`, `review`. */
+export interface SourceReadLimiterCounters {
+  granted: Record<string, number>;
+  waited: Record<string, number>;
+  refused: Record<string, number>;
+  capacity: number;
+  window_minutes: number;
+  process_local: boolean;
 }
 
 /** Response of GET /api/sources/health. */
@@ -906,6 +975,10 @@ export interface SourceCoverage {
   alerts_triaged_24h: number;
   /** Worst (largest) seconds-since-last-event across enabled sources (0 when none seen). */
   worst_last_event_seconds: number;
+  /** Round 19 (SRC): events ingested in the last 24 hours across enabled sources. */
+  events_24h?: number;
+  /** Round 19 (SRC): the same count as `alerts_triaged_24h`, named for what it counts. */
+  cases_opened_24h?: number;
 }
 
 /**
@@ -922,9 +995,47 @@ export interface SourceLogRow {
   user: string | null;
   host: string | null;
   rule: string | null;
+  /**
+   * Review of the Round 20 integration (NP-2, additive): the event's rule name (`rule` keeps the
+   * rule identity it carried; chat names this where `rule` is the event's own module).
+   */
+  rule_name?: string | null;
   severity: number;
   message: string;
   _raw: Record<string, unknown>;
+  /**
+   * Round 18 (LOGQ, additive): the index a pull source's event came from, so the row
+   * can be opened again by index and id together (`GET /api/logs/event`).
+   */
+  index?: string;
+  /** Round 19 (EVT, additive): the role of the feed the event came from. */
+  role?: 'events' | 'alerts';
+  /** Round 19 (EVT, additive): the id of that feed (`''` for a source without feeds). */
+  feed_id?: string;
+  /** Round 20 (LOGS): the record's kind from its feed's declared role (`role` reads `events`
+   * for an undeclared record; this does not). */
+  record_kind?: RecordKind;
+}
+
+/**
+ * Round 18 (LOGQ SPEC §8): `GET /api/logs/event?source_id=&id=&index=` (`sources:read`),
+ * one raw log event read again from its source on the read-only log client for the
+ * analyst's "View event". `available` is false with a `reason` when it cannot be shown.
+ * `row` is the {@link SourceLogRow} projection without `_raw`; `raw` is the document.
+ * Every value is UNTRUSTED source data: render as text, never as markup. Never sent to a
+ * model. Opening one writes one coalesced `logs.event_viewed` audit row per viewer and
+ * source per ten minutes.
+ */
+export interface LogEventView {
+  source_id: string;
+  source_name: string;
+  id: string;
+  index: string | null;
+  available: boolean;
+  reason: 'not_found' | 'aged_out' | 'source_unavailable' | null;
+  ts: string | null;
+  row: Partial<Omit<SourceLogRow, '_raw'>> & { source_id?: string; source_name?: string };
+  raw: Record<string, unknown>;
 }
 
 /**
@@ -1345,6 +1456,11 @@ export type BackgroundJobKind =
   | 'storage_lifecycle_apply'
   /** A replay experiment (submitted from the replay harness; never from a Console page). */
   | 'replay_experiment'
+  /**
+   * Round 20 (HUNT-D24): one run of the daily event review. Listed and shown only: it is
+   * started from the Hunts page, never submitted here (`POST /api/jobs` answers 422).
+   */
+  | 'hunt_run'
   /** Round 14 (SPEC §4.5.6): params `AuditExportJobParams` (`types-audit.ts`). */
   | 'audit_export';
 
@@ -1451,9 +1567,9 @@ export interface CaseLifecycleParams {
   status?: CaseStatus | null;
   /**
    * Round 14 (SPEC §4.10.15, D34): the bulk dialog's one shared reason for closing
-   * cases whose active runbook still has required steps open (1 to 500 characters;
-   * whitespace collapses and a blank reason is absent). Optional: a bulk close never
-   * fails an item for open steps.
+   * cases whose active runbook still has required steps open (1 to 5,000 characters
+   * since Round 17; whitespace collapses and a blank reason is absent). Optional: a bulk
+   * close never fails an item for open steps.
    */
   open_steps_reason?: string | null;
 }
@@ -1583,6 +1699,28 @@ export interface CapsConfig {
    * throughput only (never feeds the deterministic decision, #3).
    */
   max_concurrent?: number;
+  max_auto_investigations_per_tick?: number;
+  /** Round 20 (LOGS): source reads one v2 investigation may make (1 to 100). */
+  max_log_reads_per_investigation?: number;
+  /** Round 20 (LOGS): the read limiter's refill per source per minute (10 to 6,000). */
+  max_log_reads_per_minute_per_source?: number;
+}
+
+/** Round 20 (LOGS SPEC 4.1): how the automatic investigator reads your logs. */
+export interface InvestigatorLogsConfig {
+  mode?: 'v1' | 'v2';
+  sources?: 'all' | 'origin';
+  max_window?: '24h' | '7d' | '30d';
+  opening_read?: boolean;
+  /** 2 to 20; the opening read counts one. */
+  max_tool_calls?: number;
+  /** At least 1,000. */
+  max_tokens?: number;
+  /** At least 30. */
+  timeout_seconds?: number;
+  enrich_counterparts?: boolean;
+  /** Internal migration marker (kept as stored on a settings write). */
+  mode_version?: number;
 }
 
 export interface EnrichmentConfig {
@@ -1872,9 +2010,13 @@ export interface Preferences {
   risk_weights?: RiskWeights;
 
   caps?: CapsConfig;
+  /** Round 20 (LOGS): investigator log access (`v1` by default). */
+  investigator_logs?: InvestigatorLogsConfig;
 
   background_scan_enabled?: boolean;
   auto_forward_allowlist?: string[];
+  /** Round 19 (EVR): how a cluster from a feed declared as Events reaches an investigation. */
+  events_routing?: EventsRoutingConfig;
 
   enrichment?: EnrichmentConfig;
   rag?: RagConfig;
@@ -2015,6 +2157,8 @@ export interface NotificationTriggers {
   on_true_positive?: boolean;
   on_needs_human?: boolean;
   on_closed?: boolean;
+  /** Round 20 (HUNT-D16): the daily event review's line to the channels (default off). */
+  on_daily_review?: boolean;
   /** 0..100 risk floor. */
   min_severity?: number;
   min_risk?: number;
@@ -2396,8 +2540,129 @@ export interface Entity {
 
 export interface Evidence {
   summary: string;
+  /** Native event ids only (cited members, and the native ids of cited samples the AI saw). */
   event_ids?: string[];
   query?: string;
+  /** Round 20 (LOGS-D10): the events a finding cites, on any source (filled by code). */
+  event_refs?: EvidenceEventRef[];
+  /** Round 20: each cited read's rendering per source, at most 4. */
+  queries?: EvidenceQuery[];
+  /** Round 20: the read refs cited (`R2`), at most 10. */
+  read_refs?: string[];
+}
+
+// --- Round 20 (LOGS SPEC 4.6): record kinds, evidence references, investigation reads. --- //
+/** A record's kind from its feed's declared role; `undeclared` is never called alert or event. */
+export type RecordKind = 'alert' | 'event' | 'undeclared';
+
+/** One event a finding cites: a case member, a sample row the AI saw, or a row of a cited
+ * read the AI was not shown. Every value is untrusted text. */
+export interface EvidenceEventRef {
+  source_id: string;
+  index?: string;
+  id: string;
+  cited?: 'member' | 'sample' | 'read';
+  /** `R2` or `R2.3`. */
+  read_ref?: string | null;
+}
+
+/** One source's rendering of a cited read. */
+export interface EvidenceQuery {
+  source_id?: string;
+  source_name?: string;
+  language?: 'kql' | 'ring' | 'other';
+  query?: string;
+  grammar?: string | null;
+}
+
+export type InvestigationReadStatus =
+  | 'ok'
+  | 'timeout'
+  | 'error'
+  | 'busy'
+  | 'not_searchable'
+  | 'refused'
+  | 'audit_failed'
+  | 'no_outcome';
+
+/** One source read of one investigation run (`GET /api/cases/{id}/investigation-reads`). */
+export interface InvestigationRead {
+  read_id: string;
+  tool: string;
+  source_id?: string | null;
+  source_name?: string;
+  window_from?: string | null;
+  window_to?: string | null;
+  window_label?: string;
+  widen?: '24h' | '7d' | '30d' | null;
+  widen_reason?: 'no_activity_in_window' | 'need_baseline' | 'need_first_seen_history' | 'other' | null;
+  /** Model-written, untrusted text. */
+  widen_note?: string | null;
+  record_kind?: RecordKind | 'any';
+  /** `{kind, value}`; the value is untrusted. */
+  entity?: Record<string, string> | null;
+  status?: InvestigationReadStatus;
+  reason?: string;
+  hits?: number | null;
+  exact?: boolean;
+  record_kinds?: Record<string, number> | null;
+  /** Present only for viewers holding `sources:read`. */
+  query?: string | null;
+  language?: string | null;
+  logs_link?: Record<string, unknown> | null;
+  event_refs?: EvidenceEventRef[];
+  cited?: boolean;
+  ts?: string;
+}
+
+export interface InvestigationRunRef {
+  run_id: string;
+  ts: string;
+  mode: 'v1' | 'v2';
+  read_nothing?: 'router' | 'no_source' | 'killed' | null;
+}
+
+export interface InvestigationReadsView {
+  case_id: string;
+  run_id?: string | null;
+  mode?: 'v1' | 'v2' | null;
+  read_nothing?: 'router' | 'no_source' | 'killed' | null;
+  runs?: InvestigationRunRef[];
+  reads?: InvestigationRead[];
+  cap?: number | null;
+  used?: number;
+  ungrounded?: number;
+  fail_safe?: boolean;
+  window?: Record<string, string> | null;
+  sources_visible?: boolean;
+  partial?: boolean;
+  /** The sources the run could not read and why (the "No log source could be read" state). */
+  not_read?: Array<{ source_id?: string | null; source?: string | null; reason?: string | null }>;
+}
+
+/** Round 20 (LOGS SPEC 4.7): why the investigator log access comparison is unavailable. */
+export type InvestigatorLogsComparisonReason = 'demo' | 'trials_off' | 'mode_is_v2';
+
+/** `GET /api/investigator-logs/comparison` (and the start and stop answers): the runbook trial
+ * view's shape for the comparison (subject `investigator_mode`), null before any ran. */
+export interface InvestigatorLogsComparison {
+  /** A comparison can start now (false in Demo, with trials off, and while investigations
+   *  read all sources, `mode_is_v2`, when the last comparison's view stays readable). */
+  available: boolean;
+  reason: InvestigatorLogsComparisonReason | null;
+  view: RunbookTrialView | null;
+}
+
+/** `POST /api/investigator-logs/comparison/start`. */
+export interface InvestigatorLogsComparisonStartBody {
+  target_pairs?: number;
+  min_days?: number;
+  max_cases_per_day?: number;
+}
+
+/** `POST /api/investigator-logs/comparison/stop`. */
+export interface InvestigatorLogsComparisonStopBody {
+  note?: string | null;
 }
 
 /** Analyst feedback / grading attached to a closed case (mirrors backend). */
@@ -2462,6 +2727,31 @@ export type Disposition =
   | 'undetermined'
   | string;
 
+/** Round 19 (EVR): where a case's member events came from. */
+export type CaseOriginRole = 'alert' | 'event' | 'mixed';
+
+/** Round 19 (EVR): one routing signal as recorded (numbers and fixed words only). */
+export interface CaseRoutingSignal {
+  signal: 'allowlist' | 'rule' | 'severity' | 'reputation' | 'anomaly' | 'asset' | string;
+  state: 'fired' | 'not_fired' | 'learning' | 'off' | 'unavailable' | 'not_read' | 'not_applicable' | string;
+  value: number | null;
+  threshold: number | null;
+}
+
+/** Round 19 (EVR): `Case.routing`, the events routing decision as recorded (backend `CaseRouting`). */
+export interface CaseRouting {
+  mode: 'signal' | 'volume' | string;
+  gate: 'alert' | 'allowlist' | 'signal' | 'volume' | 'no_signal' | 'risk_floor' | 'events_share' | string;
+  forwarded_by: string | null;
+  fired: string[];
+  rank: number;
+  role_declared: boolean;
+  decided_at_ms: number;
+  signals: CaseRoutingSignal[];
+  /** What held a cluster the gate sent: the events share or the per-tick cap; absent or null otherwise. */
+  held?: 'share' | 'cap' | null;
+}
+
 /** One append-only lifecycle transition on a case (status timeline). */
 export interface StatusHistoryEntry {
   from_status?: string;
@@ -2488,6 +2778,19 @@ export interface Case {
   entity?: Entity;
   member_event_ids?: string[];
   member_event_keys?: string[];
+  /**
+   * Round 19 (EVR): the roles of the member events since creation (`null`: created before
+   * 0.2.1 or members from a feed with no declared role, read as unknown).
+   */
+  origin_role?: CaseOriginRole | null;
+  /** Every distinct member event attached; the lists keep the newest 1,000. */
+  member_count?: number;
+  /** Each retained member's event time, parallel to the keys (0 when unknown). */
+  member_event_millis?: number[];
+  /** The newest evicted member's event time (0: nothing evicted). */
+  member_floor_millis?: number;
+  /** The events routing decision as recorded when it was made. */
+  routing?: CaseRouting | null;
   risk_score?: number;
   verdict?: string;
   confidence?: number;
@@ -2703,7 +3006,16 @@ export interface CasesResponse {
   closed_by_applied?: CaseClosedBy | null;
   /** The multi-status lifecycle group that was applied, if any. */
   status_group_applied?: string | null;
+  /** Round 19 (EVR): the Event activity filter applied, present only when `activity` was sent. */
+  activity_applied?: CaseListActivity | null;
+  /** Round 19 (EVR): `true` when `compact=true` left the three member lists out of every row. */
+  compact_applied?: boolean;
+  /** Round 19 (EVR): the routing mode beside an Event activity listing. */
+  events_routing?: { mode: 'signal' | 'volume'; changed_on_upgrade: boolean } | null;
 }
+
+/** Round 19 (EVR): `GET /api/cases?activity=`: only Event activity, or everything else. */
+export type CaseListActivity = 'exclude' | 'only';
 
 /**
  * Who closed a terminal case, in the exact-aggregation engine's values (the
@@ -2839,8 +3151,9 @@ export interface CaseActionInput {
   level?: number;
   /**
    * Round 14 (SPEC §4.10.15, D34): why a person closes with required runbook steps
-   * still open (at most 500 characters, audited on `case.closed_with_open_steps`). The
-   * server collapses runs of whitespace and treats a blank reason as absent. Also a
+   * still open (at most 5,000 characters since Round 17, audited on
+   * `case.closed_with_open_steps`). The server collapses runs of whitespace and treats a
+   * blank reason as absent. Also a
    * `case_lifecycle` job param ({@link CaseLifecycleParams}), where one shared reason
    * covers the whole bulk close.
    */
@@ -3096,6 +3409,12 @@ export interface ChatResponse {
    * real usage (zero when no model call ran).
    */
   command?: ChatCommand | null;
+  /**
+   * Round 20 (HUNT-07): a hypothesis hunt's outcome as the answer states it, compared with
+   * the outcomes code computed for its `run_hunt` calls. The state is the assistant's
+   * reading; the answer's blocks already show it as a callout marked as the assistant's.
+   */
+  hunt?: HuntOutcome | null;
 }
 
 /** Round 12 (SPEC §3.1). Options are model-authored: render as untrusted text (#9). */
@@ -3619,6 +3938,12 @@ export interface ChatAgentConfig {
   max_concurrent_turns_global: number;
   max_indicator_lookups: number;
   max_indicator_lookups_per_conversation: number;
+  /**
+   * Round 18 (LOGQ SPEC §5): log source reads one chat question may make (one lookup
+   * reading one source counts once; default 40, 1 to 400, repaired on load). Reaching
+   * it is a stated notice ("Not read: ..."), not an error.
+   */
+  max_log_reads_per_turn: number;
   default_stream_mode: ChatStreamMode;
   allow_text_streaming: boolean;
   /** Domain suffixes never sent to third-party enrichment. */
@@ -4103,6 +4428,11 @@ export interface Metrics {
   active_risk_index?: number;
   /** How many non-terminal (open) cases the `active_risk_index` mean was taken over. */
   active_risk_case_count?: number;
+  /**
+   * Round 19: open Event activity counted now over the whole store (null when it could not be
+   * counted). These cases are in `by_status`; the Case Manager's Active scope leaves them out.
+   */
+  event_activity_open?: number | null;
   /** Mean time-to-resolution in minutes. */
   mttr_minutes: number;
   resolved_count: number;
@@ -4690,7 +5020,73 @@ export interface NoiseReduction {
     /** How many cases were actually fetched + tallied. */
     fetched: number;
   };
+  /** Round 19 (EVR): records from feeds declared as Events, over the hours written with the split. */
+  role_split?: NoiseRoleSplit;
+  /** Round 19 (EVR): the Alert reduction on its stated basis; `null` when it could not be read. */
+  alert_reduction?: NoiseAlertReduction | null;
+  /** Round 19 (EVR): the Event activity lane; `null` without a split. */
+  event_lane?: NoiseEventLane | null;
+  /** Round 19 (EVR): the routing counters per UTC day of the window (oldest first). */
+  routing_by_day?: NoiseRoutingDay[];
   [key: string]: unknown;
+}
+
+/** Round 19 (EVR): `NoiseReduction.role_split`. */
+export interface NoiseRoleSplit {
+  available: boolean;
+  /** Every hour with counts carries the split (hours before the upgrade have none). */
+  complete: boolean;
+  /** The first split hour in the window (ISO), or `null`. */
+  from: string | null;
+  events_ingested: number | null;
+  other_ingested: number | null;
+  events_clustered: number | null;
+}
+
+/**
+ * Round 19 (EVR): `NoiseReduction.alert_reduction`. `alert_feeds`: records from every feed
+ * except those declared as Events and the cases they opened; `all_records`: every record.
+ */
+export interface NoiseAlertReduction {
+  basis: 'alert_feeds' | 'all_records';
+  records: number | null;
+  cases: number;
+  /** A percentage, or the em-dash placeholder when not computable. */
+  rate: NoiseReduction['reduction']['overall_pct'] | null;
+  from: string | null;
+}
+
+/** Round 19 (EVR): `NoiseReduction.event_lane`. */
+export interface NoiseEventLane {
+  records: number;
+  clusters: number;
+  /** Open Event activity counted now over the whole store; null when it could not be counted. */
+  event_activity_open: number | null;
+  /** Event clusters sent to an investigation on a signal (not on the routing score). */
+  forwarded_on_signal: number;
+  /** Held without a signal, or waiting on the events share or the per-tick cap. */
+  held: number;
+}
+
+/** Round 19 (EVR): one UTC day of `NoiseReduction.routing_by_day`. */
+export interface NoiseRoutingDay {
+  day: string;
+  by_signal: Record<string, number>;
+  no_signal: number;
+  deferred_share: number;
+  deferred_cap: number;
+  undeclared_volume: number;
+  event_clusters: number;
+}
+
+/** Round 19 (EVR): `GET /api/events-routing`. */
+export interface EventsRoutingSummary {
+  mode: 'signal' | 'volume';
+  changed_on_upgrade: boolean;
+  /** Sources still routed on the routing score because a feed declares no role (names need `sources:read`). */
+  undeclared: Array<{ source_id: string; name: string; implicit: boolean }>;
+  /** `null` when the count could not be read. */
+  counts: { event_activity_open: number | null };
 }
 
 /**
@@ -4705,8 +5101,12 @@ export interface NoiseLineageRow {
   severity: string;
   clustering: {
     available?: boolean;
+    /** Round 19: what the inputs were (`event`, `mixed`, `alert`, or null before the roles). */
+    origin_role?: 'alert' | 'event' | 'mixed' | null;
     cluster_id?: string;
     input_count?: number;
+    /** Round 19: how many of `input_count` members the case still lists (it keeps the newest). */
+    input_listed?: number;
     input_refs?: string[];
     input_refs_truncated?: number;
     source_count?: number;
@@ -5273,6 +5673,15 @@ export interface RagDocument {
   dim?: number;
   added_at?: string;
   tags?: string[];
+  /**
+   * Round 19 (UIX SPEC 4.2): on a resolved-case document (`source` `resolved_case`,
+   * id `resolved_case:<case_id>`) only: the case number, or null when the case has none,
+   * the caller lacks `cases:read`, row scope hides it, or it is not among the 200 most
+   * recently updated closed cases. Plain text (#9). Other documents omit the key.
+   */
+  case_label?: string | null;
+  /** Round 19 (UIX SPEC 4.2): the instant that case became terminal (ISO), else null. */
+  case_closed_at?: string | null;
   /** Populated only by GET /api/rag/documents/{id} (the drill-in view). */
   chunks?: RagChunk[];
   [key: string]: unknown;
@@ -5282,6 +5691,15 @@ export interface RagDocument {
 export interface RagDocumentsResponse {
   documents: RagDocument[];
   count: number;
+}
+
+/**
+ * GET /api/nav/counts (Round 19 UIX SPEC 4.1, `proposals:read`): the navigation rail's
+ * counts. `approvals` is the proposals waiting for a decision (pending or applying), the
+ * set the Approvals page's Pending view shows. A store that cannot be read answers 0.
+ */
+export interface NavCounts {
+  approvals: number;
 }
 
 /** GET /api/rag/stats — corpus health header. */
@@ -5970,8 +6388,49 @@ export interface BudgetConfig {
   monthly_usd?: number | null;
   /** Warn at this fraction of a ceiling (0..1). */
   soft_warn_pct?: number;
+  /**
+   * Round 19 (EVR): the share of each ceiling that investigations of event clusters may
+   * use (0..1, default 0.6). 1 turns the share off.
+   */
+  events_share?: number;
   /** Whether crossing a ceiling merely warns or BLOCKS further LLM spend. */
   on_exceed?: 'warn' | 'block' | string;
+}
+
+/**
+ * Round 19 (EVR, SPEC 4.12): `GET /api/budget/status` `events_share`, the events share of
+ * the AI budget now. `reached` reaches every caller; the amounts are `null` without
+ * `cost:view`. `reached_at` is the newest `routing.events_share_reached` row of the UTC day.
+ */
+export interface EventsShareStatus {
+  share: number;
+  applies: boolean;
+  reached: boolean;
+  /** `off` (budget off), `share_off` (share 1.0), `no_ceiling`, `warn_mode`, `applies`. */
+  reason: 'off' | 'share_off' | 'no_ceiling' | 'warn_mode' | 'applies' | string;
+  window: 'daily' | 'monthly' | null;
+  limit_usd: number | null;
+  monthly_limit_usd: number | null;
+  reached_at: string | null;
+}
+
+/**
+ * Round 19 (EVR): `Preferences.events_routing` (mirrors backend `EventsRoutingConfig`).
+ * Routing only: never read by the close or escalate decision.
+ */
+export interface EventsRoutingConfig {
+  /** `signal`: an event cluster goes to an investigation on a signal; `volume`: the routing score gate. */
+  mode?: 'signal' | 'volume';
+  severity_signal?: 'high' | 'critical' | 'off';
+  mitre_rule_signal?: boolean;
+  /** 1 to 100, default 70. */
+  asset_criticality_min?: number;
+  /** 0 to 168 hours, default 24. */
+  asset_cooldown_hours?: number;
+  /** 30 to 3600 seconds, default 120. */
+  attach_save_seconds?: number;
+  /** Set by the upgrade; cleared when an admin saves `mode`. */
+  changed_on_upgrade?: boolean;
 }
 
 /**
@@ -6136,6 +6595,8 @@ export interface Preferences {
   team_activity?: TeamActivityConfig;
   /** Round 15 (SPEC D6.2): the random auto-close review sample. */
   auto_close_review?: AutoCloseReviewConfig;
+  /** Round 20 (HUNT): the daily event review's plan, saved only through the Hunts page. */
+  hunting?: HuntingConfig;
 }
 
 /** `Preferences.team_activity` (Round 15 SPEC D3.4). Repaired on load, never rejected. */
@@ -6486,10 +6947,33 @@ export interface CaseEventsPage {
   reason: CaseEventsUnavailableReason | null;
   returned: number;
   expected: number;
+  /** Round 19 (EVR): every member event the case attached (the lists keep the newest 1,000). */
+  member_total?: number;
   truncated: boolean;
   limit: number;
   next_cursor: string | null;
   rows: CaseEventRow[];
+}
+
+/** How a related case relates to the open one (Round 18; our own tokens, never case data). */
+export type TriageRelationship = 'correlated' | 'same_entity' | 'same_rule';
+
+/**
+ * Round 18 (the visual case Summary): one entry of the triage read's `related`
+ * (`GET /api/cases/{id}/triage`, `routes_triage._related_cases`). At most five, from the
+ * case store only: the cases correlation linked to this one first, then cases with the
+ * same entity, newest first. `title` is case data: render it as a text node (#9).
+ */
+export interface TriageRelatedCase {
+  case_id: string;
+  case_number: string;
+  title: string;
+  /** The AI verdict token (`TRUE_POSITIVE`, ...) or null. */
+  verdict: string | null;
+  /** The status token (`escalated`, `closed`, ...) or null. */
+  status: string | null;
+  created_at: string | null;
+  relationship: TriageRelationship[];
 }
 
 /**

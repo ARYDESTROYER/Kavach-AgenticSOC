@@ -22,8 +22,8 @@
  *                      notifications, and "View all fields" (`AllFieldsSheet`)
  *
  * The owner's one editable home is the header's meta strip, so the inspector does not
- * repeat it. The runbook's phases are the Response tab's (the Brief's People lane carries
- * the progress). From a 52rem pane the inspector is a column beside the tab content (`]`
+ * repeat it. The runbook's phases and progress are the Response tab's (the Summary's Next
+ * step module names the next step). From a 52rem pane the inspector is a column beside the tab content (`]`
  * shows or hides it); narrower panes open the same component in a non-blocking side sheet.
  *
  * SECURITY (#9): every case-derived value (names, ids, rule ids, entity, tags, source
@@ -84,7 +84,7 @@ import { CaseUsageButton } from './records/CaseUsageButton';
 import { NotificationsSent } from './records/NotificationsSent';
 import type { FpPolicy } from './shared';
 import { caseClocks, caseDisplayId, entityTypeLabel, firstEventAt, severityVersusRiskNote } from './caseFacts';
-import { caseSlaReading } from './triageReads';
+import { caseSlaReading, type TriageRuleKind } from './triageReads';
 
 const FIELD_LABEL = 'text-xs font-medium text-muted-foreground';
 
@@ -264,6 +264,14 @@ export interface FactsRailProps {
    * sent only to a person who may read the settings), for the risk explanation.
    */
   assetRange?: AssetRangeReading | null;
+  /**
+   * Round 19 (the integration review DEMO-2): what the case's rule values name (the triage read's
+   * `rule_kind`). `module` labels them Module, as the Logs explorer does, and keeps the Event
+   * activity allowlist action away from them; null when the read does not say.
+   */
+  ruleKind?: TriageRuleKind | null;
+  /** The triage read has not answered yet, so `ruleKind` is not known (null is "not said"). */
+  ruleKindPending?: boolean;
   /** The auto-close entry for the case's verdict (`policyForVerdict`, B27). */
   policy?: FpPolicy;
   /**
@@ -288,7 +296,7 @@ export interface FactsRailProps {
   onOpenCampaign?: () => void;
   /**
    * Round 15 (D8.4): the case's auto-close review state. `bandShown` when the pending
-   * review is said elsewhere on screen (the header's review chip and the Brief's note), so
+   * review is said elsewhere on screen (the header's review chip and the Summary's note), so
    * the inspector does not repeat it.
    */
   review?: { state: CaseReviewState | null; bandShown: boolean };
@@ -300,12 +308,12 @@ export function reviewStatusLine(review: FactsRailProps['review']): string | nul
   const state = review?.state;
   if (!state || !state.agent_closed) return null;
   if (state.state === 'pending' && !review?.bandShown) {
-    return 'Picked at random for auto-close review. Waiting for a person.';
+    return 'Picked for auto-close review. Waiting for a person.';
   }
   if (state.state === 'expired') {
     return state.expires_at
-      ? `Picked at random for auto-close review. The review expired ${humanizeAge(state.expires_at)}.`
-      : 'Picked at random for auto-close review. The review expired.';
+      ? `Picked for auto-close review. The review expired ${humanizeAge(state.expires_at)}.`
+      : 'Picked for auto-close review. The review expired.';
   }
   return null;
 }
@@ -317,6 +325,8 @@ export const FactsRail: React.FC<FactsRailProps> = ({
   slaPolicy,
   serverSla = null,
   assetRange = null,
+  ruleKind = null,
+  ruleKindPending = false,
   policy,
   canViewCost,
   onCaseChange,
@@ -381,7 +391,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
     typeof c.objection_window_expires_at === 'string' && Date.parse(c.objection_window_expires_at) > Date.now();
   // After a person classified the case, the AI's confidence is the AI's, at assessment.
   // The bar is TODAY's policy, so it reads only against an open case: once the case ended,
-  // the decision record (the Brief) names the bar it was decided against, and today's
+  // the Summary's decision explainer names the bar it was decided against, and today's
   // ("auto-close off") beside "Auto-closed as false positive" would contradict it.
   const barConfidence = finite(c.confidence);
   const barRisk = finite(c.risk_score);
@@ -501,7 +511,7 @@ export const FactsRail: React.FC<FactsRailProps> = ({
           </p>
         ) : null}
         {/* Why the case still waits for an investigation, when it does (WP14). */}
-        <AwaitingReason caseRecord={c} />
+        <AwaitingReason caseRecord={c} ruleIsModule={ruleKind === 'module'} ruleKindPending={ruleKindPending} />
       </RailSection>
 
       <RailSection {...section('signal')} testId="facts-signal">
@@ -580,7 +590,10 @@ export const FactsRail: React.FC<FactsRailProps> = ({
         </dl>
         {ruleIds.length ? (
           <div className="space-y-1">
-            <span className={cn('block', FIELD_LABEL)}>Detection rule{ruleIds.length === 1 ? '' : 's'}</span>
+            <span className={cn('block', FIELD_LABEL)}>
+              {ruleKind === 'module' ? 'Module' : 'Detection rule'}
+              {ruleIds.length === 1 ? '' : 's'}
+            </span>
             <div className="flex flex-wrap gap-1">
               {/* Round 14 (SPEC §4.6.5): each rule opens its picture, the rule sheet. The
                   rail's rules share one sheet, so a live case update that re-renders them
@@ -607,7 +620,8 @@ export const FactsRail: React.FC<FactsRailProps> = ({
             </div>
             {ruleIds[0] || c.source_name ? (
               <p className="text-xs text-muted-foreground">
-                Seen by <span className="text-foreground">{ruleIds[0] || 'a detection'}</span>
+                {ruleKind === 'module' && ruleIds[0] ? 'Logged by module ' : 'Seen by '}
+                <span className="text-foreground">{ruleIds[0] || 'a detection'}</span>
                 {c.source_name ? (
                   <>
                     {' '}

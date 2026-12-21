@@ -7,7 +7,15 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { populationCaption, statusSplit, totalCasesSub } from '../Metrics';
+import {
+  MTTR_EVENT_ACTIVITY_HELP,
+  activeSplitText,
+  mttrContext,
+  operationalMttr,
+  populationCaption,
+  statusSplit,
+  totalCasesSub,
+} from '../Metrics';
 import type { Metrics } from '@/lib/types';
 
 const base = (patch: Partial<Metrics>): Metrics =>
@@ -96,6 +104,29 @@ describe('statusSplit (Round 14, §4.9.4: resolved or closed against active)', (
   });
 });
 
+describe('activeSplitText (Round 19 integration review CON-12)', () => {
+  const split = { terminal: 62, active: 18 };
+
+  it('leaves open Event activity out of active and names it, as the Case Manager reads it', () => {
+    expect(activeSplitText(base({ event_activity_open: 3 }), split, false)).toBe(
+      '15 active and 3 in Event activity, all time',
+    );
+    expect(activeSplitText(base({ event_activity_open: 3 }), split, true)).toBe(
+      '15 active and 3 in Event activity, all time, partial count',
+    );
+  });
+
+  it('reads as before without Event activity or without the count', () => {
+    expect(activeSplitText(base({ event_activity_open: 0 }), split, false)).toBe('18 active, all time');
+    expect(activeSplitText(base({ event_activity_open: null }), split, false)).toBe('18 active, all time');
+    expect(activeSplitText(base({}), split, false)).toBe('18 active, all time');
+    // Never more Event activity than active cases (two exact counts read a moment apart).
+    expect(activeSplitText(base({ event_activity_open: 40 }), split, false)).toBe(
+      '0 active and 18 in Event activity, all time',
+    );
+  });
+});
+
 describe('populationCaption', () => {
   it('says "all time" when every case was analysed', () => {
     expect(populationCaption(base({ truncated: false, fetched: 15, store_total: 15 }))).toBe('all time');
@@ -107,5 +138,30 @@ describe('populationCaption', () => {
       'newest 5,000 of 12,000 cases',
     );
     expect(populationCaption(base({ truncated: true, fetched: 5000 }))).toBe('newest 5,000 cases');
+  });
+});
+
+describe('mttrContext (Round 19 integration review, BE-SEAM-8 follow-up)', () => {
+  it('reads as before when every resolved or closed case was timed', () => {
+    expect(mttrContext({ resolved_count: 5 }, { terminal: 5 }, 'all time')).toBe('5 resolved or closed, all time');
+    expect(mttrContext({ resolved_count: 5 }, null, 'all time')).toBe('5 resolved or closed, all time');
+  });
+
+  it('says how many were timed when closes made in Event activity are left out', () => {
+    expect(mttrContext({ resolved_count: 59 }, { terminal: 62 }, 'all time')).toBe(
+      '59 of 62 resolved or closed timed, all time',
+    );
+  });
+
+  it('never compares the newest cases with the whole store', () => {
+    expect(mttrContext({ resolved_count: 40 }, { terminal: 62 }, 'newest 50 of 80 cases')).toBe(
+      '40 resolved or closed, newest 50 of 80 cases',
+    );
+  });
+
+  it('says in the help where the clock starts for a case that left Event activity', () => {
+    for (const data of [{ mttr_minutes: 5, resolved_count: 1 }, { mttr_minutes: 5, resolved_count: 1, mttr_lifecycle: { available: true, p50: 5 } }]) {
+      expect(operationalMttr(data as unknown as Metrics).help).toContain(MTTR_EVENT_ACTIVITY_HELP);
+    }
   });
 });

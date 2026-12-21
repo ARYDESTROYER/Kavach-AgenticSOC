@@ -39,7 +39,7 @@ Compose topology, and public anonymous pull access to the release's `backend`,
 ## Standalone stack
 
 1. After every signed-publication and canonical runtime acceptance gate passes, check
-   out the accepted `v0.2.0` tag for Stable; use the `Testing` branch only for
+   out the accepted `v0.2.1` tag for Stable; use the `Testing` branch only for
    acceptance testing.
 2. Copy `.env.example` to `.env` and set a strong PostgreSQL password.
 3. Configure authentication and provider credentials.
@@ -62,9 +62,12 @@ Compose project, protect `.env` and updater volumes, and never expose the contro
 socket over TCP.
 
 The remote uses `Testing` for integration and `main` for accepted Stable
-source. Version 0.2.0 is Stable only when the exact verified `main` commit has the
-immutable `v0.2.0` tag, matching signed/public artifacts, and completed canonical
-runtime acceptance. A pull of `main` receives the current accepted Stable tree while
+source. Version 0.2.1 is the current release: it is Stable from the exact verified
+`main` commit with the immutable `v0.2.1` tag, and installable once its matching
+signed/public artifacts and canonical runtime acceptance (the v0.1.1 bootstrap, the
+Console update from 0.2.0 and the rollback to 0.2.0) complete. The `v0.2.0` tag and its
+signed release were published on 2026-12-02 with their canonical acceptance still open,
+so the last Stable release verified as installable remains v0.1.1. A pull of `main` receives the current accepted Stable tree while
 integration work continues on `Testing`. Branch
 protections, required checks, and release-environment policy remain repository
 settings that administrators must verify independently.
@@ -81,7 +84,7 @@ before canonical publication. Version `v0.1.12` completed the full signed/public
 release, then canonical v0.1.1 bootstrap failed closed before application mutation
 because matching absent legacy state-schema labels were normalized asymmetrically.
 Both are superseded and are not supported installation sources.
-Use `v0.2.0` only when its complete
+Use `v0.2.1` only when its complete
 publication gate, canonical signed Release, anonymous digest-pull evidence, and
 canonical PostgreSQL Compose runtime acceptance
 verify; otherwise use a previously verified Stable release.
@@ -157,14 +160,14 @@ backup volumes.
 
 ## Image identity
 
-Backend and web images use the machine version `0.2.0` and accept OCI version,
+Backend and web images use the machine version `0.2.1` and accept OCI version,
 revision, build-date, and source metadata. Record the image digest and
 `/api/health/build-info` result with each deployment. Do not treat a mutable branch or
 image tag as an immutable release identity.
 
 Release channel is stamped independently from SemVer. Source builds default to
-`TLSOC_RELEASE_CHANNEL=testing`; the accepted `main`/`v0.2.0` build must explicitly
-set it to `stable`. This preserves the same `0.2.0` candidate identity through
+`TLSOC_RELEASE_CHANNEL=testing`; the accepted `main`/`v0.2.1` build must explicitly
+set it to `stable`. This preserves the same `0.2.1` version identity through
 acceptance without allowing a Testing build to report itself as Stable.
 
 Set `TLSOC_VERSION`, `TLSOC_RELEASE_CHANNEL`, `TLSOC_BUILD_SHA`, and
@@ -247,12 +250,14 @@ Updater protocol 1 pins its version-invariant bytes in
 `deploy/update-base-v1.sha256`; the signed generated override carries versioned image
 digests. Changing that base requires a new updater protocol and manual bootstrap.
 
-The v0.1.1 to v0.2.0 bootstrap must run from the clean, exact annotated `v0.2.0` tag
+The v0.1.1 to v0.2.1 bootstrap must run from the clean, exact annotated `v0.2.1` tag
 whose commit remains contained in `origin/main`, with
 `AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` set in `.env` first. It
-installs the initial supervisor transport and then delegates the complete v0.2.0
+installs the initial supervisor transport and then delegates the complete v0.2.1
 transition to the signed release plan
-and durable update state machine. After bootstrap, use
+and durable update state machine. A deployment bootstrapped on 0.2.0 needs no second
+bootstrap: the Console's **Update v0.2.1** applies the signed plan and replaces the
+installed supervisor, whose version moves from 0.2.0 to 0.2.1. After bootstrap, use
 `./scripts/agentic-soc-compose.sh` for
 every manual lifecycle command. Raw `docker compose -f
 deploy/docker-compose.agnostic.yml ...` bypasses the active digest override and is
@@ -278,11 +283,11 @@ publication attempts, the published-but-bootstrap-blocked `v0.1.6` through `v0.1
 records, and the failed-publication `v0.1.9` through `v0.1.11` records are
 not canonical installable Stable sources and cannot bootstrap by relabelling
 themselves. If an earlier attempt left an inspectable idle older supervisor on an
-unchanged v0.1.1 application, the v0.2.0 bootstrap replaces that exact-version
+unchanged v0.1.1 application, the v0.2.1 bootstrap replaces that exact-version
 mismatch before signed-plan verification. Reconcile other states through the
-documented 0.2.0 path appropriate to their installed release. Because bootstrap
-requires a strictly newer target, an already-running 0.2.0 cannot bootstrap from the
-0.2.0 plan.
+documented 0.2.1 path appropriate to their installed release. Because bootstrap
+requires a strictly newer target, an already-running 0.2.1 cannot bootstrap from the
+0.2.1 plan.
 
 The wrapper and supervisor also share a lifecycle lock: inspection commands remain
 available, while mutating or unknown Compose commands are refused for the full durable

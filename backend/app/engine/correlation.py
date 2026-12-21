@@ -133,28 +133,12 @@ def correlate(
             # so the default correlate path is byte-identical. An explicit ``NEVER`` rule
             # is still respected (handled above) — that is the operator's suppression
             # escape hatch and wins even for alerts feeds.
-            eff_cfg = cfg
-            if batch_is_alerts or any(ev.index_role == "alerts" for ev in group):
-                eff_cfg = cfg.model_copy(update={"mode": CorrelationMode.EVERY, "n": 1})
-            detail = _window_detail(group, eff_cfg)
-            if detail is None:
+            meta = _trigger_meta(rule, group, cfg, entity_type, force_every=batch_is_alerts)
+            if meta is None:
                 continue
-            sev = [g.severity for g in group if g.severity is not None]
-            meta = {
-                "rule_value": rule,
-                "mode": eff_cfg.mode.value,
-                "n": eff_cfg.n,
-                "window_seconds": eff_cfg.window_seconds,
-                "group_by": entity_type.value,
-                "observed_count": detail.observed_count,
-                "window_start": detail.window_start,
-                "window_end": detail.window_end,
-                "severity_min": min(sev) if sev else None,
-                "severity_max": max(sev) if sev else None,
-            }
             key = (entity_type, value)
             # Keep the PRIMARY rule (highest observed_count) for multi-rule entities.
-            if key not in triggers or detail.observed_count > triggers[key]["observed_count"]:
+            if key not in triggers or meta["observed_count"] > triggers[key]["observed_count"]:
                 triggers[key] = meta
 
     clusters: list[Cluster] = []
@@ -200,9 +184,61 @@ def _window_breach(events: list[RawEvent], n: int, window_seconds: int) -> bool:
     return _window_detail(events, cfg) is not None
 
 
+def _trigger_meta(
+    rule: str, group: list[RawEvent], cfg: CorrelationRule, entity_type: EntityType, *, force_every: bool,
+) -> dict | None:
+    """The trigger metadata one rule's ``group`` of events records for its entity, or None when
+    the rule does not trigger. A group carrying an alerts-role member (or a whole batch declared
+    ``alerts``, ``force_every``) correlates with mode EVERY (n=1); an events-role group keeps
+    ``cfg`` verbatim."""
+    eff_cfg = cfg
+    if force_every or any(ev.index_role == "alerts" for ev in group):
+        eff_cfg = cfg.model_copy(update={"mode": CorrelationMode.EVERY, "n": 1})
+    detail = _window_detail(group, eff_cfg)
+    if detail is None:
+        return None
+    sev = [g.severity for g in group if g.severity is not None]
+    return {
+        "rule_value": rule,
+        "mode": eff_cfg.mode.value,
+        "n": eff_cfg.n,
+        "window_seconds": eff_cfg.window_seconds,
+        "group_by": entity_type.value,
+        "observed_count": detail.observed_count,
+        "window_start": detail.window_start,
+        "window_end": detail.window_end,
+        "severity_min": min(sev) if sev else None,
+        "severity_max": max(sev) if sev else None,
+    }
+
+
 def cluster_from_events(entity_type: EntityType, value: str, members: list[RawEvent]) -> Cluster:
     """Public builder for ad-hoc clusters (Surface 2 manual investigate)."""
     return _build_cluster(entity_type, value, members, None)
+
+
+def cluster_for_entity(
+    entity_type: EntityType, value: str, members: list[RawEvent], prefs: Preferences,
+) -> Cluster:
+    """The cluster of one entity's ``members`` with the trigger reason :func:`correlate` records
+    for it: each rule's events under that rule's correlation setting, the rule with the highest
+    observed count kept as the primary trigger (the first such rule on a tie), and no reason
+    when no rule triggers. Pure; used where the entity is chosen by its caller (the Demo Event
+    activity cases) so the case records why it fired exactly as a correlated case does."""
+    rule_defs = {rd.name: rd for rd in prefs.rule_catalog}
+    by_rule: dict[str, list[RawEvent]] = defaultdict(list)
+    for ev in sorted(members, key=lambda e: e.timestamp_millis):
+        by_rule[ev.rule or "unknown"].append(ev)
+    best: dict | None = None
+    for rule, group in by_rule.items():
+        rd = rule_defs.get(rule)
+        cfg = prefs.correlation_for_def(rd) if rd is not None else prefs.correlation_for(rule)
+        if cfg.mode == CorrelationMode.NEVER:
+            continue
+        meta = _trigger_meta(rule, group, cfg, entity_type, force_every=False)
+        if meta is not None and (best is None or meta["observed_count"] > best["observed_count"]):
+            best = meta
+    return _build_cluster(entity_type, value, members, best)
 
 
 def _build_cluster(

@@ -38,6 +38,10 @@ describe('riskCopy', () => {
     expect(ACTIVE_RISK_HELP_TEXT).not.toMatch(/[\u2013\u2014]/);
   });
 
+  it('says the Active Risk Index leaves open Event activity out, as the server does (INT-ARI)', () => {
+    expect(ACTIVE_RISK_HELP_TEXT).toContain("open Event activity, as Case Manager's Active scope does");
+  });
+
   it('folds the per-factor help into the Active Risk Index help', () => {
     expect(ACTIVE_RISK_HELP_TEXT.endsWith(RISK_HELP_TEXT)).toBe(true);
   });

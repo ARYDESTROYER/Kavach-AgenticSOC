@@ -40,6 +40,53 @@ append-only), the lockout counter reads reset when N-1 does not define it, and t
 What's new marker survives (``misc`` is a free dictionary in every release). An N-1
 that defines a field (the self-forward scenario) must keep it instead.
 
+Round 17 adds, unconditionally: in step 1, N sets the investigator guidance limit
+(``runbooks.investigator_guidance_max_chars``) to 9,000 characters and publishes an
+operator runbook whose investigator guidance is longer than the default 6,000 (and the
+3,000 that held through 0.2.0); every field of it stays within 0.2.0's field limits. In
+step 2, N-1 reads the runbook (the live version N published) and the settings. In step
+3, N reads the runbook unchanged; the limit reads 9,000 when N-1 defines it or keeps
+unknown preference keys (``preferences_roundtrip``, 0.2.0 and later), and the default
+6,000 when N-1's graceful stop rewrote the preferences from an older schema (a release
+before 0.2.0), so the runbook then reads as guiding people only.
+
+Round 19 (REL-D16) adds, unconditionally: in step 1, an open Event activity case
+written through the SQL case repository that counts 1,250 member events and keeps the
+newest 5 (``member_count`` above the retained list), with their event times, the
+eviction floor, ``origin_role`` ``event`` and a ``routing`` record (gate
+``no_signal``); N's ``events_routing`` changed through its settings route (mode
+``volume``, ``asset_cooldown_hours`` 48); and one stored Test connection report (the
+``source_tests`` namespace) for a source id with no source behind it. In step 2, N-1
+reads the case and makes a full save of it (a comment); its graceful stop rewrites the
+preferences, and it has no reader for the report. In step 3, N reads the case: when N-1
+does not define the Round 19 fields it dropped them, so ``member_count`` reads the
+retained list (5, not 1,250: the case validator holds the count up to the list),
+``origin_role`` and ``routing`` read absent and the forwarding read's ``recorded`` is
+null (the Console says "not recorded"), and the event times and floor are gone;
+``events_routing`` keeps the operator's choices when N-1 defines it or keeps unknown
+preference keys; the report document reads back byte-identical and is served as
+planted. An N-1 that defines the fields (the self-forward scenario) must keep them.
+
+Readings with the ``v0.2.0`` pin (``forward_contract`` true, 2026-12-16, on a local
+PostgreSQL 16, both scenarios passed): the review grade kept its own marker through
+0.2.0's save and stays excluded, and the screenshot lists and serves; the risk case
+kept its recorded inputs, the ledger row its rates, the lockout counter and the What's
+new marker survived; the 9,000-character guidance limit survived (0.2.0 keeps unknown
+preference keys), so the long runbook guides the investigator; the synthetic future
+data was tolerated and preserved; 0.2.0's save dropped the Round 19 case fields
+(``member_count`` 5, origin role and routing not recorded), the ``events_routing``
+choices survived its preferences rewrite, and the source test report read back
+unchanged.
+
+Round 20 (HUNT SPEC 9.1 item 64) adds, unconditionally: in step 1, N saves a daily event
+review plan through its own schedule route (``hunting`` with a 21-day history), and writes
+a finished ``hunt_run`` job row and the ``hunts`` documents of one report (the schedule,
+the report core and detail, and the index) through its own stores. In step 2, N-1 boots
+healthy on them (a release that does not know the ``hunt_run`` kind skips the row). In
+step 3, N serves the report again, and the plan as N-1 left it: the 21-day history when N-1
+defines ``hunting`` or keeps unknown preference keys, the default 14 otherwise (the DEPLOY
+rollback line).
+
 With ``"forward_contract": true`` in the pin file (set it once N-1 is a release that
 carries the forward-compatibility contract: tolerated unknown job kinds, preserved
 unknown preference keys, corpus-migration markers), the lane also plants synthetic
@@ -161,8 +208,52 @@ PREVIOUS_THEME = "dark"
 #: How the source of a release names each Round 16 field (``previous_defines``).
 DEFINES_RISK_INPUTS = "class RiskInputs("
 DEFINES_MFA_LOCKOUT = "mfa_failed_count"
+#: The Round 17 plants: an operator runbook whose investigator guidance is longer than
+#: the default limit, Published on N under a raised limit. Built from a built-in (its
+#: live definition, under another id) with added Check steps, each within 0.2.0's field
+#: limits (a step title of 160 characters, 300 of focus, escalate and benign text, 40
+#: steps), so N-1 reads it as it reads any other runbook.
+LONG_RUNBOOK_ID = "rollback-lane-long-guidance"
+LONG_RUNBOOK_TITLE = "Rollback lane: long investigator guidance"
+LONG_RUNBOOK_BASE = "brute-force-password-spray"
+LONG_RUNBOOK_EXTRA_STEPS = 6
+PREVIOUS_STEP_TITLE_CHARS = 160
+PREVIOUS_GUIDANCE_FIELD_CHARS = 300
+PREVIOUS_MAX_STEPS = 40
+#: The investigator guidance limits: the floor (the fixed limit through 0.2.0), the
+#: default and the value the lane sets, and the setting's key under ``runbooks``.
+GUIDANCE_FLOOR = 3_000
+GUIDANCE_DEFAULT = 6_000
+GUIDANCE_SETTING = 9_000
+GUIDANCE_SETTING_KEY = "investigator_guidance_max_chars"
+#: How a release's ``app/config.py`` names the setting (``previous_defines``), and the
+#: module of a release that keeps unknown preference keys when it saves them.
+DEFINES_GUIDANCE_SETTING = "investigator_guidance_max_chars"
+KEEPS_UNKNOWN_PREFERENCES = Path("app") / "preferences_roundtrip.py"
+#: Round 20 (HUNT): the planted daily event review run and the plan's history length.
+HUNT_RUN_ID = "hunt-0123456789ab"
+HUNT_JOB_ID = "job-rollback-lane-hunt"
+HUNT_HISTORY_DAYS = 21
+HUNT_HISTORY_DEFAULT = 14
+DEFINES_HUNTING = "class HuntingConfig"
 #: The update id grammar (``models.DISMISSED_INTRO_ID_PATTERN``).
 UPDATE_ID_PATTERN = r"[a-z0-9][a-z0-9_.:-]{0,63}"
+#: The Round 19 plants (REL-D16): an Event activity case whose ``member_count`` is above
+#: its retained member list, with a routing record and an origin role; an operator's
+#: ``events_routing`` choices; one stored Test connection report.
+EVENTS_CASE_ID = "case-rollback-lane-events"
+EVENTS_CASE_NUMBER = "CASE-ROLLBACK-LANE-EVENTS"
+EVENTS_COMMENT = "Saved again by the previous release (event activity)."
+EVENTS_RETAINED = 5
+EVENTS_MEMBER_COUNT = 1_250
+EVENTS_ROLE = "event"
+EVENTS_FIELDS = ("member_count", "member_event_millis", "member_floor_millis", "origin_role", "routing")
+EVENTS_ROUTING_CHOICES = {"mode": "volume", "asset_cooldown_hours": 48}
+EVENTS_ROUTING_DEFAULTS = {"mode": "signal", "asset_cooldown_hours": 24}
+SOURCE_TEST_SOURCE_ID = "rollback-lane-source"
+#: How a release's source names each Round 19 field (``previous_defines``).
+DEFINES_MEMBER_COUNT = "member_count: int"
+DEFINES_EVENTS_ROUTING = "class EventsRoutingConfig("
 
 
 class LaneFailure(AssertionError):
@@ -303,16 +394,65 @@ def whats_new_marker(path: Path = WHATS_NEW_LATEST) -> str:
     return marker
 
 
-def previous_defines(backend: Path, token: str) -> bool:
+def previous_defines(backend: Path, token: str, *, module: str = "models.py") -> bool:
     """Whether the backend at ``backend`` defines a stored field, read from its
-    ``app/models.py`` (``token`` is how the source names it). A release that does not
-    define a field drops it when it rewrites a document (Pydantic's default ``extra``
-    handling); one that defines it keeps it. The lane expects exactly that."""
+    ``app/<module>`` (``app/models.py`` unless named; ``token`` is how the source names
+    it). A release that does not define a field drops it when it rewrites a document
+    (Pydantic's default ``extra`` handling); one that defines it keeps it. The lane
+    expects exactly that."""
     try:
-        source = (backend / "app" / "models.py").read_text(encoding="utf-8")
+        source = (backend / "app" / module).read_text(encoding="utf-8")
     except OSError as exc:
-        raise LaneFailure(f"the previous backend has no readable app/models.py ({exc})") from exc
+        raise LaneFailure(f"the previous backend has no readable app/{module} ({exc})") from exc
     return token in source
+
+
+def previous_keeps_unknown_preferences(backend: Path) -> bool:
+    """Whether the backend at ``backend`` keeps preference keys it does not define when
+    it saves the preferences document (``app/preferences_roundtrip.py``, the forward
+    contract every release from 0.2.0 carries). One without it rewrites the document
+    from its own schema at its graceful stop, so an unknown key is dropped."""
+    return (backend / KEEPS_UNKNOWN_PREFERENCES).is_file()
+
+
+def _filler(lead: str, limit: int) -> str:
+    """Investigator guidance text of at most ``limit`` characters, cut at a word."""
+    words = (
+        f"{lead}: the source address, its network zone, the accounts it tried, the hosts it "
+        "reached afterwards, the reputation the enrichment returned and the sign-in history "
+        "of each account over the last seven days, read together before any conclusion is "
+        "drawn about whether the activity was expected"
+    )
+    return words if len(words) <= limit else words[:limit].rsplit(" ", 1)[0]
+
+
+def long_guidance_definition(base: dict[str, Any]) -> dict[str, Any]:
+    """The Round 17 plant (:data:`LONG_RUNBOOK_ID`): ``base`` (a built-in's live
+    definition, as N's detail route serves it) under another id and title, with
+    :data:`LONG_RUNBOOK_EXTRA_STEPS` added Check steps whose text fills 0.2.0's field
+    limits, so its investigator guidance is longer than :data:`GUIDANCE_DEFAULT` and
+    N-1 still reads every field. Pure."""
+    definition = json.loads(json.dumps(base))
+    definition["id"] = LONG_RUNBOOK_ID
+    definition["title"] = LONG_RUNBOOK_TITLE
+    steps = list(definition.get("steps") or [])
+    # After the last Investigate step, so the phases stay in order.
+    at = max((i + 1 for i, s in enumerate(steps) if s.get("phase") in ("triage", "investigate")), default=len(steps))
+    added: list[dict[str, Any]] = []
+    for index in range(1, LONG_RUNBOOK_EXTRA_STEPS + 1):
+        added.append({
+            "id": f"rollback-lane-check-{index}",
+            "phase": "investigate",
+            "kind": "check",
+            "title": f"Rollback lane check {index}: is the activity consistent with an approved task?",
+            "focus": _filler(f"Focus {index}", PREVIOUS_GUIDANCE_FIELD_CHARS),
+            "escalate_if": _filler(f"Escalate {index}", PREVIOUS_GUIDANCE_FIELD_CHARS),
+            "benign_if": _filler(f"Benign {index}", PREVIOUS_GUIDANCE_FIELD_CHARS),
+            "required": False,
+            "evidence": "note",
+        })
+    definition["steps"] = steps[:at] + added + steps[at:]
+    return definition
 
 
 def risk_cluster_doc(now_ms: int) -> dict[str, Any]:
@@ -428,6 +568,72 @@ def round16_plant_docs(now: Any) -> dict[str, Any]:
     }
 
 
+def events_case_doc(now_ms: int) -> dict[str, Any]:
+    """The Round 19 plant (:data:`EVENTS_CASE_ID`): an open Event activity case that
+    counts :data:`EVENTS_MEMBER_COUNT` member events and keeps the newest
+    :data:`EVENTS_RETAINED` of them, with their event times, the eviction floor, the
+    origin role and the routing decision as recorded (no signal fired). Pure."""
+    now_iso = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(now_ms / 1000))
+    keys = [f"all-logs-events-rollback-lane:{index}" for index in range(EVENTS_RETAINED)]
+    return {
+        "case_id": EVENTS_CASE_ID,
+        "case_number": EVENTS_CASE_NUMBER,
+        "title": "Rollback lane: event activity with more members than it keeps",
+        "cluster_signature": "sig-rollback-lane-events",
+        "source_surface": "automated_scan",
+        "rule_ids": ["rollback-lane-event-rule"],
+        "entity": {"type": "host", "value": "rollback-lane-host"},
+        "member_event_ids": [key.split(":", 1)[1] for key in keys],
+        "member_event_keys": keys,
+        "origin_role": EVENTS_ROLE,
+        "member_count": EVENTS_MEMBER_COUNT,
+        "member_event_millis": [now_ms - (EVENTS_RETAINED - index) * 60_000 for index in range(EVENTS_RETAINED)],
+        "member_floor_millis": now_ms - 3_600_000,
+        "routing": {
+            "mode": "signal", "gate": "no_signal", "forwarded_by": None, "fired": [], "rank": 0,
+            "role_declared": True, "decided_at_ms": now_ms,
+            "signals": [
+                {"signal": "severity", "state": "below", "value": 2.0, "threshold": 3.0},
+                {"signal": "asset", "state": "below", "value": 40.0, "threshold": 70.0},
+            ],
+        },
+        "risk_score": 18.0,
+        "status": "new",
+        "created_at": now_iso,
+        "updated_at": now_iso,
+    }
+
+
+def events_fields(case: dict[str, Any]) -> dict[str, Any]:
+    """The Round 19 fields of a case read (``None`` where a read has none)."""
+    return {key: case.get(key) for key in EVENTS_FIELDS}
+
+
+def source_test_report(now_iso: str) -> dict[str, Any]:
+    """The Round 19 plant: one stored Test connection report (``SourceTestReport``) for
+    :data:`SOURCE_TEST_SOURCE_ID`, no source behind it. Pure."""
+    return {
+        "schema_version": 1,
+        "source_id": SOURCE_TEST_SOURCE_ID,
+        "run_id": "run-rollback-lane",
+        "actor": "rollback-lane",
+        "started_at": now_iso,
+        "finished_at": now_iso,
+        "source_type": "elasticsearch",
+        "endpoint": None,
+        "config_hash": "sha256:rollback-lane",
+        "complete": True,
+        "overall": "warnings",
+        "counts": {"pass": 1, "warn": 1},
+        "checks": [
+            {"id": "C1", "group": "connection", "title": "Address", "status": "pass",
+             "summary": "The address resolves.", "duration_ms": 3, "metrics": {}},
+            {"id": "C16", "group": "data", "title": "First poll", "status": "warn",
+             "summary": "The first poll starts 60 minutes back.", "duration_ms": 1, "metrics": {"minutes": 60}},
+        ],
+    }
+
+
 def check(condition: bool, message: str) -> None:
     if not condition:
         raise LaneFailure(message)
@@ -527,6 +733,12 @@ class Lane:
         self.feedback_baseline = -1
         #: The Round 16 plants as N wrote them (the expected values of every read).
         self.round16: dict[str, Any] = {}
+        #: The Round 17 plant as N published it (its live version, hash and length).
+        self.round17: dict[str, Any] = {}
+        #: The Round 19 plants as N wrote them (REL-D16).
+        self.round19: dict[str, Any] = {}
+        #: The Round 20 (HUNT) plants as N wrote them.
+        self.round20: dict[str, Any] = {}
 
     # ----- set-up ------------------------------------------------------ #
     def materialise_previous(self) -> None:
@@ -977,6 +1189,351 @@ class Lane:
             "release-n again: the What's new marker survived N-1's preferences write",
         ]
 
+    # ----- the Round 17 plants ------------------------------------------ #
+    def plant_round17(self, boot: Boot) -> None:
+        """On release N: raise the investigator guidance limit to
+        :data:`GUIDANCE_SETTING`, then create and publish :func:`long_guidance_definition`
+        through N's own routes. N serves the runbook back as guidance the investigator
+        reads (under the raised limit, over the default)."""
+        status, body = boot.put("/api/settings", {"runbooks": {GUIDANCE_SETTING_KEY: GUIDANCE_SETTING}})
+        check(status == 200, f"release-n: the guidance limit write answered {status} {body}")
+        status, base = boot.get(f"/api/runbooks/{LONG_RUNBOOK_BASE}")
+        definition = ((base or {}).get("live") or {}).get("definition") if isinstance(base, dict) else None
+        check(status == 200 and isinstance(definition, dict), f"release-n: the built-in {LONG_RUNBOOK_BASE} answered {status}")
+        status, created = boot.post("/api/runbooks", {"definition": long_guidance_definition(definition)})
+        check(status == 201 and isinstance(created, dict), f"release-n: the long runbook create answered {status} {created}")
+        draft = created.get("draft") or {}
+        status, published = boot.post(f"/api/runbooks/{LONG_RUNBOOK_ID}/publish", {
+            "version": draft.get("version"), "expected_revision": created.get("revision"),
+            "content_hash": draft.get("content_hash"),
+        })
+        check(status == 200 and isinstance(published, dict), f"release-n: the long runbook publish answered {status} {published}")
+        live = published.get("live") or {}
+        chars = int(live.get("prompt_chars") or 0)
+        check(
+            GUIDANCE_DEFAULT < chars <= GUIDANCE_SETTING,
+            f"release-n: the long runbook's guidance is {chars:,} characters, expected over "
+            f"{GUIDANCE_DEFAULT:,} and at most {GUIDANCE_SETTING:,}",
+        )
+        self.round17 = {
+            "version": live.get("version"), "content_hash": live.get("content_hash"), "prompt_chars": chars,
+        }
+        self.assert_long_runbook(boot, budget=GUIDANCE_SETTING)
+        self.assert_runbook_choices(boot)
+
+    def assert_long_runbook(self, boot: Boot, *, budget: int) -> None:
+        """This build reads the guidance limit as ``budget`` and serves the long runbook
+        as N published it, flagged as guiding people only exactly when it is over."""
+        status, settings = boot.get("/api/settings")
+        check(status == 200 and isinstance(settings, dict), f"{boot.label}: /api/settings answered {status}")
+        runbooks = (settings.get("prefs") or settings).get("runbooks") or {}
+        check(
+            runbooks.get(GUIDANCE_SETTING_KEY) == budget,
+            f"{boot.label}: runbooks.{GUIDANCE_SETTING_KEY} is {runbooks.get(GUIDANCE_SETTING_KEY)!r}, expected {budget!r}",
+        )
+        status, detail = boot.get(f"/api/runbooks/{LONG_RUNBOOK_ID}")
+        check(status == 200 and isinstance(detail, dict), f"{boot.label}: the long runbook answered {status}")
+        live = detail.get("live") or {}
+        check(
+            live.get("version") == self.round17["version"] and live.get("content_hash") == self.round17["content_hash"],
+            f"{boot.label}: the long runbook's live version is not the one N published ({live.get('version')!r})",
+        )
+        check(
+            int(live.get("prompt_chars") or 0) == self.round17["prompt_chars"],
+            f"{boot.label}: the long runbook's guidance reads {live.get('prompt_chars')!r} characters",
+        )
+        check(detail.get("prompt_budget") == budget, f"{boot.label}: the detail's limit is {detail.get('prompt_budget')!r}")
+        over = self.round17["prompt_chars"] > budget
+        flag = (detail.get("summary") or {}).get("over_guidance_budget")
+        check(flag is over, f"{boot.label}: the long runbook's people-only flag is {flag!r}, expected {over!r}")
+
+    def round17_on_previous(self, boot: Boot) -> None:
+        """On release N-1: it reads the long runbook (the live version N published) and
+        the settings. N-1 is not asked to write either."""
+        status, detail = boot.get(f"/api/runbooks/{LONG_RUNBOOK_ID}")
+        check(status == 200 and isinstance(detail, dict), f"release-n-1: the long runbook answered {status}")
+        live = detail.get("live") or {}
+        check(
+            live.get("version") == self.round17["version"] and live.get("content_hash") == self.round17["content_hash"],
+            "release-n-1: the long runbook's live version is not the one N published",
+        )
+        status, _settings = boot.get("/api/settings")
+        check(status == 200, f"release-n-1: /api/settings answered {status}")
+
+    def assert_round17_return(self, boot: Boot) -> list[str]:
+        """On release N again: the long runbook as N published it, and the limit as N-1
+        left it (kept when N-1 defines it or keeps unknown preference keys, the default
+        otherwise). Returns the result line."""
+        kept = previous_defines(self.previous_backend, DEFINES_GUIDANCE_SETTING, module="config.py") or (
+            previous_keeps_unknown_preferences(self.previous_backend)
+        )
+        self.assert_long_runbook(boot, budget=GUIDANCE_SETTING if kept else GUIDANCE_DEFAULT)
+        if kept:
+            return [f"release-n again: the {GUIDANCE_SETTING:,}-character guidance limit survived; the long runbook guides the investigator"]
+        return [
+            f"release-n again: N-1's preferences rewrite dropped the guidance limit; it reads the default "
+            f"{GUIDANCE_DEFAULT:,} and the long runbook guides people only"
+        ]
+
+    # ----- the Round 19 plants (REL-D16) -------------------------------- #
+    def plant_round19(self, boot: Boot) -> None:
+        """On release N: the Event activity case and the Test connection report, written
+        directly (N's case repository and source test store), then the operator's
+        ``events_routing`` choices through N's own settings route. N serves each back."""
+        self.round19 = asyncio.run(self._plant_round19())
+        status, body = boot.put("/api/settings", {"events_routing": dict(EVENTS_ROUTING_CHOICES)})
+        check(status == 200, f"release-n: the events routing write answered {status} {body}")
+        self.assert_events_case(boot, kept=True)
+        self.assert_events_routing(boot, kept=True)
+        self.assert_source_test(boot)
+
+    async def _plant_round19(self) -> dict[str, Any]:
+        _backend_on_path()
+        from datetime import datetime, timezone  # noqa: PLC0415
+
+        from app.models import Case  # noqa: PLC0415
+        from app.models_sources import SourceTestReport  # noqa: PLC0415
+        from app.stores.source_tests import source_test_store_for  # noqa: PLC0415
+        from app.stores.sql import SqlKVStore, build_async_engine  # noqa: PLC0415
+        from app.stores.sql.repositories import SqlCaseRepository  # noqa: PLC0415
+
+        now = datetime.now(timezone.utc)
+        case = Case.model_validate(events_case_doc(int(now.timestamp() * 1000)))
+        report = SourceTestReport.model_validate(source_test_report(now.isoformat()))
+        engine = build_async_engine(self.url)
+        try:
+            repository = SqlCaseRepository(engine)
+            # Written as stored data, never announced on a bus (no process listens here).
+            repository.publishes_case_events = False
+            await repository.save(case)
+            await source_test_store_for(SqlKVStore(engine)).put_report(SOURCE_TEST_SOURCE_ID, report)
+        finally:
+            await engine.dispose()
+        stored = await self._stored_source_test()
+        check(isinstance(stored, dict) and bool(stored), "release-n: the source test report was not stored")
+        return {
+            "fields": events_fields(case.model_dump(mode="json")),
+            "keys": list(case.member_event_keys),
+            "report": report.model_dump(mode="json"),
+            "stored": stored,
+        }
+
+    async def _stored_source_test(self) -> Any:
+        """The source test document as stored (the raw KV document, ``_rev`` included)."""
+        _backend_on_path()
+        from app.constants import SOURCE_TESTS_NS  # noqa: PLC0415
+        from app.stores.source_tests import key_for  # noqa: PLC0415
+
+        return await self._stored(SOURCE_TESTS_NS, key_for(SOURCE_TEST_SOURCE_ID))
+
+    def assert_events_case(self, boot: Boot, *, kept: bool, comment: bool = False) -> None:
+        """This build reads the Event activity case: every Round 19 field as planted
+        (``kept``), or, after a rewrite by a release that does not define them, the count
+        held up to the retained member list and no origin role or routing record, which
+        the Console reads as "not recorded"."""
+        status, case = boot.get(f"/api/cases/{EVENTS_CASE_ID}")
+        check(status == 200 and isinstance(case, dict), f"{boot.label}: the event activity case answered {status}")
+        keys = list(case.get("member_event_keys") or [])
+        check(keys == self.round19["keys"], f"{boot.label}: the event activity case's member list changed ({keys})")
+        fields = events_fields(case)
+        if kept:
+            check(fields == self.round19["fields"], f"{boot.label}: the Round 19 case fields read {fields}")
+        else:
+            check(
+                fields["member_count"] == len(keys) == EVENTS_RETAINED,
+                f"{boot.label}: member_count reads {fields['member_count']}, expected the retained "
+                f"list ({EVENTS_RETAINED})",
+            )
+            check(
+                fields["origin_role"] is None and fields["routing"] is None,
+                f"{boot.label}: the origin role or routing record survived a rewrite that drops them ({fields})",
+            )
+            check(
+                fields["member_event_millis"] == [] and fields["member_floor_millis"] == 0,
+                f"{boot.label}: the member event times survived a rewrite that drops them ({fields})",
+            )
+        check(
+            int(fields["member_count"] or 0) >= len(keys),
+            f"{boot.label}: member_count reads below the retained member list",
+        )
+        if comment:
+            comments = [str(c.get("body") or "") for c in case.get("comments") or []]
+            check(EVENTS_COMMENT in comments, f"{boot.label}: the previous release's save of the event case is missing")
+        status, forwarding = boot.get(f"/api/cases/{EVENTS_CASE_ID}/forwarding")
+        check(status == 200 and isinstance(forwarding, dict), f"{boot.label}: the forwarding read answered {status}")
+        recorded = forwarding.get("recorded")
+        if kept:
+            check(
+                isinstance(recorded, dict) and recorded.get("gate") == "no_signal"
+                and forwarding.get("origin_role") == EVENTS_ROLE,
+                f"{boot.label}: the forwarding read lost the recorded decision ({recorded})",
+            )
+        else:
+            check(
+                recorded is None and forwarding.get("origin_role") is None,
+                f"{boot.label}: the forwarding read still names a recorded decision ({recorded})",
+            )
+
+    def assert_events_routing(self, boot: Boot, *, kept: bool) -> None:
+        """The operator's ``events_routing`` choices as this build reads them."""
+        status, settings = boot.get("/api/settings")
+        check(status == 200 and isinstance(settings, dict), f"{boot.label}: /api/settings answered {status}")
+        block = (settings.get("prefs") or settings).get("events_routing") or {}
+        expected = EVENTS_ROUTING_CHOICES if kept else EVENTS_ROUTING_DEFAULTS
+        got = {key: block.get(key) for key in expected}
+        check(got == expected, f"{boot.label}: events_routing reads {got}, expected {expected}")
+
+    def assert_source_test(self, boot: Boot) -> None:
+        """The stored Test connection report: the document byte-stable, served as planted."""
+        stored = asyncio.run(self._stored_source_test())
+        check(
+            json.dumps(stored, sort_keys=True) == json.dumps(self.round19["stored"], sort_keys=True),
+            f"{boot.label}: the source test document changed",
+        )
+        status, report = boot.get(f"/api/sources/{SOURCE_TEST_SOURCE_ID}/test")
+        check(status == 200 and isinstance(report, dict), f"{boot.label}: the source test report answered {status}")
+        check(
+            json.dumps(report, sort_keys=True) == json.dumps(self.round19["report"], sort_keys=True),
+            f"{boot.label}: the source test report reads differently from the one planted",
+        )
+
+    def round19_on_previous(self, boot: Boot) -> None:
+        """On release N-1: it reads the Event activity case and makes a full save of it (a
+        comment). Its graceful stop rewrites the preferences; it has no reader for the
+        source test document."""
+        status, case = boot.get(f"/api/cases/{EVENTS_CASE_ID}")
+        check(status == 200 and isinstance(case, dict), f"release-n-1: the event activity case answered {status}")
+        check(
+            list(case.get("member_event_keys") or []) == self.round19["keys"],
+            "release-n-1: the event activity case's member list changed",
+        )
+        status, saved = boot.post(
+            f"/api/cases/{EVENTS_CASE_ID}/comment", {"author": "rollback-lane", "body": EVENTS_COMMENT},
+        )
+        check(status == 200, f"release-n-1: the comment on the event activity case answered {status} {saved}")
+
+    def assert_round19_return(self, boot: Boot) -> list[str]:
+        """On release N again, after N-1's rewrites: the Round 19 reads REL-D16 names.
+        Returns the result lines (which path each rewrite took)."""
+        keeps_case = previous_defines(self.previous_backend, DEFINES_MEMBER_COUNT)
+        keeps_routing = previous_defines(
+            self.previous_backend, DEFINES_EVENTS_ROUTING, module="config.py",
+        ) or previous_keeps_unknown_preferences(self.previous_backend)
+        self.assert_events_case(boot, kept=keeps_case, comment=True)
+        self.assert_events_routing(boot, kept=keeps_routing)
+        self.assert_source_test(boot)
+        return [
+            "release-n again: the event activity case kept member_count, its event times, origin role and "
+            "routing record through N-1's save" if keeps_case
+            else f"release-n again: N-1's save dropped the Round 19 case fields; member_count reads the retained "
+                 f"list ({EVENTS_RETAINED}, not {EVENTS_MEMBER_COUNT:,}), origin role and routing read not recorded",
+            "release-n again: the events_routing choices survived N-1's preferences rewrite" if keeps_routing
+            else "release-n again: N-1's preferences rewrite reset events_routing to its defaults",
+            "release-n again: the source test report reads back unchanged",
+        ]
+
+    # ----- Round 20 (HUNT): the daily event review ----------------------- #
+    def plant_round20(self, boot: Boot) -> None:
+        """On release N: the plan through N's own schedule route, then a finished
+        ``hunt_run`` job row and one report's ``hunts`` documents through N's stores. N
+        serves the report and the plan back."""
+        status, schedule = boot.get("/api/hunts/schedule")
+        check(status == 200 and isinstance(schedule, dict), f"release-n: /api/hunts/schedule answered {status}")
+        status, body = boot.put("/api/hunts/schedule", {
+            "plan": {"history_days": HUNT_HISTORY_DAYS},
+            "expected_plan_revision": int((schedule.get("plan") or {}).get("plan_revision") or 0),
+        })
+        check(status == 200, f"release-n: the daily event review plan write answered {status} {body}")
+        self.round20 = asyncio.run(self._plant_round20())
+        self.assert_hunt_report(boot)
+        self.assert_hunt_plan(boot, history_days=HUNT_HISTORY_DAYS)
+
+    async def _plant_round20(self) -> dict[str, Any]:
+        _backend_on_path()
+        from datetime import datetime, timedelta, timezone  # noqa: PLC0415
+
+        from app.stores.hunts import HuntStore  # noqa: PLC0415
+        from app.stores.sql import SqlKVStore, build_async_engine  # noqa: PLC0415
+
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        reviewed = (now - timedelta(days=1)).date().isoformat()
+        started = (now - timedelta(minutes=10)).isoformat()
+        finished = (now - timedelta(minutes=5)).isoformat()
+        engine = build_async_engine(self.url)
+        try:
+            kv = SqlKVStore(engine)
+            registry = await kv.get("jobs", "jobs") or {"jobs": {}, "idempotency": {}, "factory_fence": ""}
+            registry["jobs"][HUNT_JOB_ID] = {
+                "job_id": HUNT_JOB_ID, "kind": "hunt_run", "actor": "", "actor_generation": "",
+                "created_at": started, "started_at": started, "finished_at": finished, "status": "succeeded",
+                "request_fingerprint": "a" * 64, "idempotency_key_hash": "b" * 64,
+                "params": {"run_id": HUNT_RUN_ID, "kind": "manual", "fire_date": None, "reviewed_date": reviewed,
+                           "window_from": started, "window_to": finished, "zone": "UTC", "plan_hash": "c" * 64,
+                           "generation": 0},
+                "item_states": {"finalize": "succeeded"},
+            }
+            registry["idempotency"]["b" * 64] = HUNT_JOB_ID
+            await kv.put("jobs", "jobs", registry)
+            store = HuntStore(kv)
+            summary = {"run_id": HUNT_RUN_ID, "kind": "manual", "reviewed_date": reviewed, "fire_date": None,
+                       "zone": "UTC", "state": "succeeded", "leads": 0, "new_leads": 0, "data_problems": 0,
+                       "started_at": started, "finished_at": finished, "failure_code": None}
+            core = {"schema": 1, **{k: v for k, v in summary.items() if k not in ("leads", "new_leads",
+                                                                                  "data_problems")},
+                    "window": {"from": started, "to": finished, "label": f"{reviewed} (UTC)"}, "owner": "",
+                    "sources": [], "slots": [], "leads": [], "partial_flags": [], "trimmed": []}
+            await store.write_report(HUNT_RUN_ID, core, {"run_id": HUNT_RUN_ID, "queries": [],
+                                                          "random_review": None, "telemetry": []})
+            await store.mutate("index", lambda _p, _r: {"rows": [summary]})
+
+            def schedule(payload: dict[str, Any], _rev: int) -> dict[str, Any]:
+                payload.setdefault("state", "off")
+                payload["manual_runs"] = {"day": now.date().isoformat(), "count": 1}
+                return payload
+
+            await store.mutate("schedule", schedule)
+        finally:
+            await engine.dispose()
+        return {"reviewed_date": reviewed}
+
+    def assert_hunt_report(self, boot: Boot) -> None:
+        """This build lists the planted report and serves it."""
+        status, page = boot.get("/api/hunts/reports")
+        items = (page or {}).get("items") if isinstance(page, dict) else None
+        check(status == 200 and isinstance(items, list), f"{boot.label}: /api/hunts/reports answered {status}")
+        check(any(i.get("run_id") == HUNT_RUN_ID for i in items), f"{boot.label}: the planted report is not listed")
+        status, report = boot.get(f"/api/hunts/reports/{HUNT_RUN_ID}")
+        check(status == 200 and isinstance(report, dict) and report.get("state") == "succeeded",
+              f"{boot.label}: the planted report answered {status}")
+
+    def assert_hunt_plan(self, boot: Boot, *, history_days: int) -> None:
+        status, schedule = boot.get("/api/hunts/schedule")
+        check(status == 200 and isinstance(schedule, dict), f"{boot.label}: /api/hunts/schedule answered {status}")
+        got = int((schedule.get("plan") or {}).get("history_days") or 0)
+        check(got == history_days, f"{boot.label}: the plan's history is {got} days, expected {history_days}")
+        check(schedule.get("state") in ("off", "paused"), f"{boot.label}: the review is {schedule.get('state')!r}")
+
+    def assert_round20_return(self, boot: Boot) -> list[str]:
+        """On release N again: the report as N wrote it, and the plan as N-1 left it."""
+        kept = previous_defines(self.previous_backend, DEFINES_HUNTING, module="config.py") or (
+            previous_keeps_unknown_preferences(self.previous_backend)
+        )
+        self.assert_hunt_report(boot)
+        self.assert_hunt_plan(boot, history_days=HUNT_HISTORY_DAYS if kept else HUNT_HISTORY_DEFAULT)
+        job = asyncio.run(self._stored("jobs", "jobs")) or {}
+        row = ((job.get("jobs") or {}) if isinstance(job, dict) else {}).get(HUNT_JOB_ID)
+        out = ["release-n again: the daily event review's report reads back"]
+        if row is not None:
+            check(row.get("kind") == "hunt_run", "release-n again: the hunt_run job row changed kind")
+            out.append("release-n again: the hunt_run job row is kept")
+        else:
+            out.append("release-n again: N-1 rewrote the jobs registry without the hunt_run row it does not know")
+        out.append(
+            f"release-n again: the plan keeps its {HUNT_HISTORY_DAYS}-day history" if kept else
+            "release-n again: N-1's preferences rewrite dropped the plan; it reads the default"
+        )
+        return out
+
     # ----- the phases -------------------------------------------------- #
     def phase_n(self) -> None:
         boot = self.boot("release-n", BACKEND, sys.executable)
@@ -1003,6 +1560,9 @@ class Lane:
         self.assert_runbook_choices(boot)
         self.plant_review_case(boot)
         self.plant_round16(boot)
+        self.plant_round17(boot)
+        self.plant_round19(boot)
+        self.plant_round20(boot)
         self.stop(boot)
         self.results.append("release-n: wrote an audit export, the migrated corpus and runbook settings")
         self.results.append("release-n: recorded an auto-close review and a screenshot on an agent-closed case")
@@ -1010,6 +1570,14 @@ class Lane:
             "release-n: wrote a case with recorded risk inputs, its rated ledger row, "
             "a locked account and a What's new marker"
         )
+        self.results.append(
+            "release-n: raised the investigator guidance limit and published a runbook over the default"
+        )
+        self.results.append(
+            "release-n: wrote an event activity case counting more members than it keeps, changed "
+            "events_routing and stored a source test report"
+        )
+        self.results.append("release-n: saved a daily event review plan and wrote a report and its hunt_run job row")
 
     def phase_previous(self) -> None:
         boot = self.boot("release-n-1", self.previous_backend, self.previous_python)
@@ -1030,6 +1598,10 @@ class Lane:
         check(status == 200, f"release-n-1: the comment on the review case answered {status} {saved}")
         # The Round 16 plants (SPEC §3.7): read each, then rewrite what N-1 can write.
         self.round16_on_previous(boot)
+        # The Round 17 plant: N-1 reads the long runbook and the settings.
+        self.round17_on_previous(boot)
+        # The Round 19 plants (REL-D16): N-1 reads the event activity case and saves it.
+        self.round19_on_previous(boot)
         self.stop(boot)
         self.results.append("release-n-1: healthy on release N data; corpus served; settings intact")
         self.results.append("release-n-1: made a full save of the reviewed case")
@@ -1037,6 +1609,8 @@ class Lane:
             "release-n-1: read the risk case, its spend, the locked account and the marker; "
             "rewrote the case, the account and the preferences"
         )
+        self.results.append("release-n-1: read the long runbook as N published it, and the settings")
+        self.results.append("release-n-1: read the event activity case and made a full save of it")
 
     def phase_return(self) -> None:
         boot = self.boot("release-n-again", BACKEND, sys.executable)
@@ -1051,11 +1625,17 @@ class Lane:
         self.assert_review_grade_excluded(boot)
         self.assert_screenshot_served(boot)
         round16 = self.assert_round16_return(boot)
+        round17 = self.assert_round17_return(boot)
+        round19 = self.assert_round19_return(boot)
+        round20 = self.assert_round20_return(boot)
         self.stop(boot)
         self.results.append("release-n again: the runbook settings survived the round trip")
         self.results.append(review_marker_note(case))
         self.results.append("release-n again: the review grade stays excluded; the screenshot lists and serves")
         self.results.extend(round16)
+        self.results.extend(round17)
+        self.results.extend(round19)
+        self.results.extend(round20)
 
     # ----- synthetic future data (forward_contract) -------------------- #
     async def _plant_future(self) -> dict[str, Any]:

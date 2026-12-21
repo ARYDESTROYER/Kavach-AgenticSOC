@@ -630,6 +630,28 @@ class NavRefOpts(_Strict):
     # sheet) or of the Logs and Cases "Rule is" filter: 1 to 256 code points on one
     # line with no control or format character, kept byte for byte (never trimmed).
     rule: str | None = Field(default=None, min_length=1, max_length=MAX_RULE_CHARS)
+    # Round 18 (LOGQ SPEC §6): the Logs page's entity filter, the exact population a
+    # chat entity answer counted (``GET /api/logs?entity=&entity_kind=&entity_role=``).
+    # Named like ``logQuery`` (the Console's in-memory ``entity`` is an Ask AI subject).
+    logEntity: str | None = Field(default=None, min_length=1, max_length=MAX_LOG_QUERY_CHARS)
+    logEntityKind: Literal["ip", "user", "host", "domain", "hash", "url"] | None = None
+    logEntityRole: Literal["any", "source", "destination"] | None = None
+    # Review of the Round 20 integration (NP-4): the Logs page's role filter (``@role:alerts``),
+    # so a level of an alerts breakdown opens the alerts it counted. Only ``alerts`` names a
+    # record kind exactly (``@role:events`` also holds records whose feed declares no role).
+    logRole: Literal["alerts"] | None = None
+    # Review of the Round 20 integration (CX-5): one daily event review report on the Hunts page
+    # and one of its leads, the router's ``hunts`` keys (``run``, ``lead``), checked as it checks
+    # them (a plain id).
+    run: str | None = Field(default=None, pattern=NAV_ID_PATTERN)
+    lead: str | None = Field(default=None, pattern=NAV_ID_PATTERN)
+
+    @field_validator("logEntity")
+    @classmethod
+    def _log_entity(cls, value: str | None) -> str | None:
+        if value is not None and not is_safe_log_query(value):
+            raise ValueError("log entity must be plain single-line text")
+        return value
 
     @field_validator("logQuery")
     @classmethod
@@ -1301,6 +1323,9 @@ class SeveritySplitLevel(_Strict):
 
 SeveritySplitKey = Literal["rule", "source"]
 SEVERITY_SPLIT_KEYS: tuple[str, ...] = get_args(SeveritySplitKey)
+#: What a severity breakdown counts (Round 20, CHATUI review X6, adds alerts and records).
+SeveritySubject = Literal["events", "alerts", "records", "cases"]
+SEVERITY_SUBJECTS: tuple[str, ...] = get_args(SeveritySubject)
 _SEVERITY_SPLIT_LEVEL = TypeAdapter(SeveritySplitLevel)
 
 
@@ -1321,10 +1346,12 @@ class SeverityBreakdown(_Strict):
     """A severity breakdown (Round 14 SPEC §4.7.2, ask 7): the five named levels in
     fixed order with their share, trend and rules, the splits the server computed
     (by ``rule``, by ``source``), and what was sampled. ``subject`` names what is
-    counted (log events, or cases). ``multi_level_rules`` is how many rules were seen
-    in two or more levels (the matrix view is offered only then)."""
+    counted: cases, or log records (``alerts`` or ``events`` when every one is of that
+    kind, ``records`` when they mix kinds or the kinds are not known; Round 20, CHATUI
+    review X6). ``multi_level_rules`` is how many rules were seen in two or more levels
+    (the matrix view is offered only then)."""
 
-    subject: Literal["events", "cases"] = "events"
+    subject: SeveritySubject = "events"
     levels: list[SeverityLevel] = Field(min_length=len(SEVERITY_KEYS), max_length=len(SEVERITY_KEYS))
     splits: dict[SeveritySplitKey, dict[SeverityKey, SeveritySplitLevel]] = Field(default_factory=dict)
     sample: Annotated[Union[SeveritySample, None], BeforeValidator(_lenient(TypeAdapter(SeveritySample)))] = None
@@ -1369,6 +1396,33 @@ class SeverityBreakdown(_Strict):
 _SEVERITY_BREAKDOWN = TypeAdapter(SeverityBreakdown)
 
 
+#: An index name an event reference may carry (Elasticsearch index characters, a
+#: remote cluster prefix included).
+EVENT_INDEX_PATTERN = r"^[A-Za-z0-9_.+:@-]{1,255}$"
+MAX_EVENT_ID_CHARS = 512
+
+
+class EventRef(_Strict):
+    """One table row's raw event (Round 18, LOGQ SPEC §6): the source that holds it, its
+    index when the source has one, and its native id. Opened by the analyst only."""
+
+    source_id: str = Field(pattern=NAV_ID_PATTERN)
+    id: str = Field(min_length=1, max_length=MAX_EVENT_ID_CHARS)
+    index: str | None = Field(default=None, pattern=EVENT_INDEX_PATTERN)
+
+    @field_validator("id")
+    @classmethod
+    def _one_line(cls, value: str) -> str:
+        if not is_safe_log_query(value[:MAX_LOG_QUERY_CHARS]) or any(
+                ch in "\u2028\u2029" or unicodedata.category(ch).startswith("C") for ch in value):
+            raise ValueError("an event id is plain single-line text")
+        return value
+
+
+_EVENT_REF = TypeAdapter(EventRef)
+OptEventRef = Annotated[Union[EventRef, None], BeforeValidator(_lenient(_EVENT_REF))]
+
+
 class TableBlock(_BlockBase):
     type: Literal["table"]
     columns: list[TableColumn] = Field(min_length=1, max_length=MAX_TABLE_COLUMNS)
@@ -1385,6 +1439,11 @@ class TableBlock(_BlockBase):
     # rows stay the plain table (reports, print and exports); the client renders the
     # breakdown from this payload when it is present. An invalid payload is dropped.
     severity: Annotated[Union[SeverityBreakdown, None], BeforeValidator(_lenient(_SEVERITY_BREAKDOWN))] = None
+    # Round 18 (LOGQ SPEC §6, BLOCKS amendment 40): each row's raw event, aligned with
+    # ``rows`` (``null``: that row has none), opened by the analyst's "View event"
+    # through ``GET /api/logs/event``. Built by code from the source's own record; never
+    # sent to a model; an invalid ref is dropped, never fatal.
+    event_refs: list[OptEventRef] | None = Field(default=None, max_length=MAX_TABLE_ROWS)
 
     @model_validator(mode="before")
     @classmethod
@@ -1422,7 +1481,7 @@ class TableBlock(_BlockBase):
         sort = data.get("sort")
         if isinstance(sort, dict) and sort.get("key") not in seen:
             data["sort"] = None
-        for key in ("drill", "trend"):
+        for key in ("drill", "trend", "event_refs"):
             # Aligned with the rows a clip kept: cut to them, padded with ``null``, and
             # dropped when no row has one (a storage clip or a repair never misaligns).
             values = data.get(key)
@@ -1442,6 +1501,8 @@ class TableBlock(_BlockBase):
             self.drill = None
         if self.trend is not None and all(t is None for t in self.trend):
             self.trend = None
+        if self.event_refs is not None and all(r is None for r in self.event_refs):
+            self.event_refs = None
         return self
 
 
@@ -1674,6 +1735,11 @@ class QueryBlock(_BlockBase):
     query: _text_type(MAX_QUERY_CHARS, multiline=True)
     source_name: OptTitle = None
     hits: OptNumber = None
+    # Round 18 (LOGQ SPEC §6, BLOCKS amendment 40): the native request body that ran
+    # (Elasticsearch Query DSL as JSON text) and the source that ran it. Analyst only.
+    dsl: _opt_text_type(MAX_QUERY_CHARS, multiline=True) = None
+    source_id: Annotated[Union[str, None], BeforeValidator(_lenient(TypeAdapter(
+        Annotated[str, Field(pattern=NAV_ID_PATTERN)])))] = None
 
     @model_validator(mode="before")
     @classmethod
@@ -2942,6 +3008,10 @@ def severity_top_text(level: dict[str, Any]) -> str:
     return "; ".join(parts) if parts else "None"
 
 
+#: A severity table's count column by subject.
+_SEVERITY_SUBJECT_HEADS = {"events": "Events", "alerts": "Alerts", "records": "Records", "cases": "Cases"}
+
+
 def _severity_table(block: dict[str, Any], data: dict[str, Any], unit: str) -> dict[str, Any]:
     """The severity breakdown as a table block (SPEC §4.7.3): one row per level in the
     fixed order, its plain cells (name with raw values, count, share, top rules) for
@@ -2950,7 +3020,8 @@ def _severity_table(block: dict[str, Any], data: dict[str, Any], unit: str) -> d
                if data.get(k) is not None}
     by_level = {str(lv.get("level")): lv for lv in payload.get("levels") or [] if isinstance(lv, dict)}
     levels = [by_level.get(key) or {"level": key} for key in SEVERITY_KEYS]
-    noun = "Cases" if data.get("subject") == "cases" else "Events"
+    # The count column names what the levels count (Round 20, CHATUI review X6).
+    noun = _SEVERITY_SUBJECT_HEADS.get(str(data.get("subject")), "Events")
     block.update({
         "type": "table",
         "columns": [
@@ -3213,6 +3284,10 @@ def _build_table(artifact: Any, options: MaterialiseOptions, view: str, views: l
     block.update({"type": "table", "columns": columns, "rows": rows[:n]})
     if isinstance(data.get("sort"), dict):
         block["sort"] = data["sort"]
+    refs = data.get("event_refs")
+    if isinstance(refs, (list, tuple)) and any(r is not None for r in refs[:n]):
+        # Round 18: the rows' raw events, cut to the rows shown (the block aligns them).
+        block["event_refs"] = list(refs[:n])
     clipped_columns = len(all_columns) - len(columns)
     if clipped_columns:
         block["truncated"] = True  # hidden columns are a partial result too (G4)
@@ -3523,7 +3598,7 @@ _BUILDERS: dict[str, Any] = {
     )),
     "mitre": _build_passthrough("mitre", ("techniques",)),
     "guide": _build_passthrough("guide", ("steps", "links")),
-    "query": _build_passthrough("query", ("language", "query", "source_name", "hits")),
+    "query": _build_passthrough("query", ("language", "query", "source_name", "hits", "dsl", "source_id")),
     "comparison": _build_comparison,
 }
 

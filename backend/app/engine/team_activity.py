@@ -804,13 +804,22 @@ def ack_move_of_row(doc: Mapping[str, Any]) -> tuple[str, datetime, str] | None:
 def acknowledgement_seconds(case: Any, window: ResolvedWindow) -> tuple[str, float] | None:
     """``(person key, seconds)`` when the case's first human acknowledgement fell inside
     ``window``: its time minus the case's detection or creation time
-    (``metrics._created_dt``). ``None`` otherwise, or when nobody is named."""
-    from .metrics import _created_dt
+    (``metrics._created_dt``). ``None`` otherwise, or when nobody is named.
+
+    Round 19 integration review (BE-SEAM-8): the start follows the metrics MTTA rule
+    (``metrics.lifecycle_samples``). A case that left Event activity starts when it left,
+    as its SLA reading does, so a person who picks up a case that waited days in Event
+    activity is not credited with days; a case closed while it was Event activity gives no
+    sample."""
+    from .metrics import _CaseTimings
 
     at, person = first_human_acknowledgement(case)
     if at is None or not window.contains(at):
         return None
-    start = _created_dt(case)
+    timings = _CaseTimings(case)
+    if timings.closed_as_event_activity:
+        return None
+    start = timings.sla_start
     if start is None or at < start:
         return None
     return person, (at - start).total_seconds()
