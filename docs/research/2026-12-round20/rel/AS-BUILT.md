@@ -598,3 +598,49 @@ named a working branch. The second comparison above and the corrected records fo
 code changed); `check_docs` (98 pages), the knowledge corpus (current, 1,522 chunks) and the
 records tests (841 passed, 25 files) were run again, with the 647 other tests that read the
 edited pages.
+
+## Part 2b: the frozen release preparation (2026-12-21)
+
+On branch `claude/release-0.2.1-prep` from `6a2bd975` (Round 20's merge into `Testing`, PR
+#159, whose push run passed all 22 checks), SPEC section 5.5 steps 1 to 8. Step 9, the browser
+matrix on a Stable-stamped build of the prepared head, is a separate step and has not run.
+
+- **CHANGELOG.** The 121 entries of `[Unreleased]` (seven sub-headings) moved verbatim under
+  `## [0.2.1] - 2026-12-21`, headed by a summary in the style of `[0.2.0]`; the placeholder
+  heading is gone and `[Unreleased]` reads `No changes yet.`.
+- **Notes.** `docs/releases/notes/0.2.1.json` reads `released` and `2026-12-21`, and so does the
+  Round 20 update; the three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14, and no
+  id changed. The three generated outputs were regenerated.
+- **Release page.** `docs/releases/0.2.1.md` (39,808 characters) names the intended tag date
+  with the slip rule, links the changelog at the `v0.2.1` tag, records the evidence that exists
+  (the `Testing` push run, the rollback lane, the Round 20 closing gates, the spine) and lists
+  the rest as pending; the tag checklist carries section 5.7's commands.
+- **M7.** `git diff v0.2.0 6a2bd975 -- .github/workflows scripts/bootstrap-updater.sh updater`
+  shows `release.yml`, `docs.yml`, the bootstrap script and the updater code unchanged except
+  `UPDATER_VERSION` (and the updater README); only `ci.yml` changed (the Hunt evaluation gate
+  lane and the backend test timeout). So M7 is not required, as the page says.
+- **Flips (section 5.4).** The spec's search and searches for "Testing candidate", "candidate",
+  "0.2.0 is" and "v0.2.0" outside research, the Journal and the archive were run; every
+  current-release statement now names 0.2.1 (checkout `v0.2.1`, the bootstrap from v0.1.1 to
+  `v0.2.1`, the Console update from a bootstrapped 0.2.0), `v0.2.0` reads tagged and published
+  on 2026-12-02 with its acceptance open, and v0.1.1 stays the last Stable release verified as
+  installable (REL-D15). The README badge follows `main` (REL-D23). History stays: the
+  CHANGELOG below `[0.2.1]`, `0.2.0.md`, the 0.1 pages, the generated What's new page, the
+  round bullets that say a round folded into the untagged candidate, and "On 2026-11-27 the
+  default was still `Testing`".
+- **Tests.** `backend/tests/test_round20_rel_records.py` gains acceptance 14 (`check_version.py`
+  in the four contexts, and the same tree with the Testing records refused in the three release
+  contexts while it still passes as the branch), 15 (the four-pattern scan with its reviewed
+  allowlist of nine historical sentences, the empty `[Unreleased]`, equal dates, the page budget,
+  markers and M1 to M7 in order), 18 (the 121 entry leads of the pre-freeze `[Unreleased]`, as
+  short hashes, all present under `[0.2.1]` with the seven sub-headings) and 20 (the receipt's
+  contents, skipping until the receipt is committed).
+- **Gates on the prepared tree.** `check_version.py` passes as the branch, as a pull request
+  into `main`, as `main` and as the `v0.2.1` tag (both stamped Stable); the release body is
+  39,886 characters with the commit marker; `build_release_notes.py --check`,
+  `build_app_knowledge.py --check` (1,527 chunks), `check_docs.py` (98 pages),
+  `check_ci_contract.py` and `build_hunt_usecases.py --check` pass; `npm run build` is clean
+  (entry chunk 318,017 B unstamped, inside 318,986 B) and `npm run docs:check` passes; the
+  records, docs, knowledge, version, release and What's new backend tests and the What's new
+  and copy-spelling Vitest specs pass; ruff's fatal set is clean; the spine is byte-identical
+  to `92ace0fe`. The full backend and Console suites are left to the next step.
