@@ -751,6 +751,38 @@ def test_demo_cases_without_story_get_empty_recorded_facts() -> None:
     assert stamp_demo_selection_facts(cases) == 0
 
 
+async def test_every_seeded_demo_case_has_recorded_facts() -> None:
+    """Enabling the seeded Demo leaves no case without selection facts (RBS-D6, D17): the
+    seeded history is stamped through ``state.py``'s hook and the Event activity cases carry the
+    facts of their member events (review RBS1-R4)."""
+    from app.config import Secrets
+    from app.engine.events_routing import is_event_activity
+    from app.es.fake import InMemoryESClient
+    from app.llm.providers import MockProvider
+    from app.state import AppState
+
+    secrets = Secrets(_env_file=None, es_store_enabled=False, redis_url="",
+                      anthropic_api_key=None, openai_api_key=None)
+    state = AppState.create(
+        secrets=secrets, es=InMemoryESClient(),
+        provider_overrides={"anthropic": MockProvider(), "openai": MockProvider(), "mock": MockProvider()},
+    )
+    await state.startup(start_poller=False)
+    try:
+        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True}))
+        await state.enable_demo(mode="seeded", seed=1337, history_days=10)
+        cases, _ = await state.cases.list(limit=500, sort_field="created_at")
+        assert len(cases) > 20
+        missing = [c.case_id for c in cases if c.selection_facts is None or not c.selection_facts.recorded_at]
+        assert missing == []
+        activity = [c for c in cases if is_event_activity(c)]
+        assert activity, "the seeded Demo holds Event activity cases"
+        assert all(c.selection_facts.recorded_at == c.created_at for c in activity)
+    finally:
+        await state.disable_demo()
+        await state.shutdown()
+
+
 def test_demo_facts_deterministic() -> None:
     from app.engine.demo_runbook_selection import demo_selection_facts
 
