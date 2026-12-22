@@ -896,7 +896,8 @@ def validation_warnings(
         more = len(shared) - SHARED_RULE_WARNINGS_MAX
         out.append(RunbookIssue(
             path="applies_when.rule_ids", code=WARNING_SHARED_RULE,
-            message=f"{more:,} more rules are shared with other runbooks.",
+            message=(f"{more:,} more rule is shared with other runbooks." if more == 1
+                     else f"{more:,} more rules are shared with other runbooks."),
         ))
     wanted = set(entries)
     for builtin in builtins:

@@ -1139,6 +1139,12 @@ def test_validate_warnings_shared_rule_and_builtin_copy(monkeypatch: pytest.Monk
         assert len(shared) == 11
         assert shared[-1] == {"path": "applies_when.rule_ids", "code": "shared_rule",
                               "message": "2 more rules are shared with other runbooks."}
+        # One more shared rule reads in the singular.
+        fewer = [*web.definition.applies_when.rule_ids[1:], "sshd"]
+        one = client.post("/api/runbooks/validate", json={
+            "definition": definition("acme-fewer", priority=31, applies_when={"rule_ids": fewer})}).json()
+        assert [w for w in one["warnings"] if w["code"] == "shared_rule"][-1]["message"] == (
+            "1 more rule is shared with other runbooks.")
         # A copy that replaces its built-in is not warned about that built-in.
         copy_id = client.post("/api/runbooks/brute-force-password-spray/duplicate").json()["summary"]["id"]
         copied = client.post("/api/runbooks/validate", json={"definition": definition(copy_id)}).json()
