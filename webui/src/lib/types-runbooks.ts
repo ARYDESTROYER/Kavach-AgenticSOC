@@ -796,7 +796,6 @@ export interface CaseRunbooks {
   role_labels?: Record<string, string>;
 }
 
-/** One entry of the Start runbook picker. */
 /**
  * Round 21 (RBT): the only trial fact the Start runbook picker carries, the version in
  * trial. Never the trial's id, phase, reading or figures, and never whether a case was
@@ -807,6 +806,7 @@ export interface RunbookCandidateTrial {
   version: number;
 }
 
+/** One entry of the Start runbook picker. */
 export interface RunbookCandidate {
   id: string;
   title: string;

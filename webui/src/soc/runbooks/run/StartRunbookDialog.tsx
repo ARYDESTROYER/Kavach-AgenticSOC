@@ -16,7 +16,8 @@
  * in trial only, never whether this case was sampled (the blinding rule).
  *
  * The list is one radio group (one tab stop, arrow keys move the choice) and fades at its
- * bottom edge when it scrolls. On a phone the dialog takes the full height and, with no
+ * bottom edge when it scrolls. The dialog keeps one height while the list loads or filters
+ * (42rem, or the full height on a phone); on a short viewport it scrolls as one. With no
  * room for the preview, the selected runbook shows its phases under its own entry. Starting attaches the Published version; its lookups run
  * and attach their results as evidence; a runbook never closes a case (#3). Names and
  * summaries are Published operator text, a suggestion's reason is AI text: both are
@@ -162,6 +163,10 @@ export function StartRunbookDialog({
   // new array on every render, and the list must not be fetched again for that.
   const attachedRef = React.useRef(attachedIds);
   attachedRef.current = attachedIds;
+  // The list as last rendered: a suggestion builds the next list from it outside a state
+  // updater, so the one pre-selection rule can be applied to that list.
+  const candidatesRef = React.useRef(candidates);
+  candidatesRef.current = candidates;
   // Set while "Open the trial" closes the dialog: focus then goes to the page, not back
   // to the opener.
   const navigatingRef = React.useRef(false);
@@ -271,15 +276,20 @@ export function StartRunbookDialog({
       }
       // One entry per runbook: the suggestion replaces any other listing of the same one,
       // and keeps that listing's trial mark when the AI's answer carries none.
-      setCandidates((prev) => {
-        const previous = (prev ?? []).find((c) => c.id === candidate.id);
-        const suggestion: RunbookCandidate = {
-          ...candidate,
-          group: 'suggested',
-          trial: candidate.trial ?? previous?.trial ?? null,
-        };
-        return [...(prev ?? []).filter((c) => c.group !== 'suggested' && c.id !== suggestion.id), suggestion];
-      });
+      const prev = candidatesRef.current ?? [];
+      const previous = prev.find((c) => c.id === candidate.id);
+      const suggestion: RunbookCandidate = {
+        ...candidate,
+        group: 'suggested',
+        trial: candidate.trial ?? previous?.trial ?? null,
+      };
+      const next = [...prev.filter((c) => c.group !== 'suggested' && c.id !== suggestion.id), suggestion];
+      candidatesRef.current = next;
+      setCandidates(next);
+      // RBT-D8 on the new list unless the person has chosen: with a suggestion listed the
+      // fallback is never selected for them (the Best match stays), as when the dialog
+      // opens on a case the AI has already suggested a runbook for.
+      if (!touched.current) setChoice(initialChoice(next, attachedRef.current));
       setSuggestNote(`The AI suggested ${candidate.title}. Select it to start it.`);
     } catch (err) {
       setSuggestNote(runbookFailure(err, 'The AI could not answer. Try again later.').message);
@@ -312,12 +322,25 @@ export function StartRunbookDialog({
     onOpenChange(false);
   };
   const preview = selected ? phases[selected.id] : undefined;
+  // The footer holds one height across choices: when an entry carries a trial mark, the
+  // longest sentence a choice can show sizes the block as an invisible copy that is never
+  // read out, so choosing another entry never moves the list's bottom edge.
+  const footerSizer = startable.some((c) => trialVersion(c) !== null)
+    ? startable.map((c) => footerSentence(c)).reduce((a, b) => (b.length > a.length ? b : a), '')
+    : undefined;
 
   return (
     <Dialog open={open} onOpenChange={(next) => (!starting || next ? onOpenChange(next) : undefined)}>
       <DialogContent
         data-testid="start-runbook-dialog"
-        className="flex max-h-[calc(100dvh-2rem)] max-w-4xl flex-col gap-0 overflow-hidden p-0 sm:max-h-[min(42rem,calc(100dvh-2rem))]"
+        // One held height while the list loads, filters or empties. On a short viewport (a
+        // landscape phone, or 400% zoom) the whole dialog scrolls as one instead of
+        // squeezing the list to nothing.
+        className={cn(
+          'flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] max-w-4xl flex-col gap-0 overflow-hidden p-0',
+          'sm:h-[min(42rem,calc(100dvh-2rem))] sm:max-h-[min(42rem,calc(100dvh-2rem))]',
+          '[@media(max-height:32rem)]:block [@media(max-height:32rem)]:overflow-y-auto',
+        )}
         onCloseAutoFocus={(event) => {
           const opener = openerRef.current;
           openerRef.current = null;
@@ -358,7 +381,11 @@ export function StartRunbookDialog({
                 />
               </div>
               <div className="relative min-h-0 flex-1">
-                <div ref={listRef} onScroll={onListScroll} className="h-full max-h-[24rem] overflow-y-auto px-2 py-2 @[44rem]/pick:max-h-none">
+                <div
+                  ref={listRef}
+                  onScroll={onListScroll}
+                  className="h-full overflow-y-auto px-2 py-2 [@media(max-height:32rem)]:h-auto [@media(max-height:32rem)]:overflow-visible"
+                >
                   {loadError ? (
                     <p role="alert" className="px-2 py-3 text-sm text-critical-text">
                       {loadError}
@@ -554,7 +581,15 @@ export function StartRunbookDialog({
         <DialogFooter className="shrink-0 items-center gap-3 border-t border-border bg-card px-6 py-4 sm:justify-between">
           {/* Above the buttons on a phone (the footer stacks in reverse), left of them wider. */}
           <div className="order-last max-w-md space-y-1 sm:order-none">
-            <p className="text-xs text-muted-foreground">{footerSentence(selected)}</p>
+            <p
+              className={cn(
+                'text-xs text-muted-foreground',
+                footerSizer && 'grid after:invisible after:col-start-1 after:row-start-1 after:content-[attr(data-sizer)]',
+              )}
+              data-sizer={footerSizer}
+            >
+              <span className="col-start-1 row-start-1">{footerSentence(selected)}</span>
+            </p>
             {startError ? (
               <p role="alert" className="text-xs text-critical-text">
                 {startError}

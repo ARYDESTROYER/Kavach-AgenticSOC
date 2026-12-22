@@ -328,6 +328,55 @@ describe('StartRunbookDialog', () => {
     for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
   });
 
+  it('clears the pre-selected fallback when the AI suggests a runbook', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: [
+        candidate({ id: 'generic', title: 'Generic incident', group: 'fallback' }),
+        candidate({ id: 'phishing', title: 'Phishing', group: 'all' }),
+      ],
+    });
+    api.suggestRunbook.mockImplementation((_case: string, opts?: { dryRun?: boolean }) =>
+      Promise.resolve(
+        opts?.dryRun
+          ? { candidate: null, estimate: null }
+          : { candidate: candidate({ id: 'phishing', title: 'Phishing', group: 'suggested', reason: 'A lure email came first.' }), estimate: null },
+      ),
+    );
+    renderDialog();
+    expect(await screen.findByRole('radio', { name: 'Generic incident, Fallback' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Suggest a runbook' }));
+    expect(await screen.findByText('The AI suggested Phishing. Select it to start it.')).toBeInTheDocument();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Pick a runbook to see its phases.')).toBeInTheDocument();
+  });
+
+  it('keeps a fallback the person chose when the AI suggests a runbook', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: [
+        candidate({ id: 'generic', title: 'Generic incident', group: 'fallback' }),
+        candidate({ id: 'phishing', title: 'Phishing', group: 'all' }),
+        candidate({ id: 'account-takeover', title: 'Account takeover', group: 'all' }),
+      ],
+    });
+    api.suggestRunbook.mockImplementation((_case: string, opts?: { dryRun?: boolean }) =>
+      Promise.resolve(
+        opts?.dryRun
+          ? { candidate: null, estimate: null }
+          : { candidate: candidate({ id: 'phishing', title: 'Phishing', group: 'suggested', reason: 'A lure email came first.' }), estimate: null },
+      ),
+    );
+    renderDialog();
+    await user.click(await screen.findByRole('radio', { name: 'Account takeover, All published runbooks' }));
+    await user.click(screen.getByRole('radio', { name: 'Generic incident, Fallback' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest a runbook' }));
+    expect(await screen.findByText('The AI suggested Phishing. Select it to start it.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Generic incident, Fallback' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).not.toHaveAttribute('aria-disabled');
+  });
+
   it('has no axe violations with the In trial group', async () => {
     api.getRunbookCandidates.mockResolvedValue({
       candidates: [...CANDIDATES.map((c) => (c.id === 'phishing' ? { ...c, version: 2, trial: { version: 3 } } : c)), IN_TRIAL],
@@ -383,7 +432,10 @@ describe('StartRunbookDialog', () => {
     await screen.findByText('Best match');
     rerender(<StartRunbookDialog {...props} attachedIds={[]} />);
     rerender(<StartRunbookDialog {...props} attachedIds={[]} />);
-    await act(async () => undefined);
+    // Wait past the fetch's zero-delay timer, so a refetch would have been made by now.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
     expect(api.getRunbookCandidates).toHaveBeenCalledTimes(1);
   });
 
@@ -416,11 +468,19 @@ describe('StartRunbookDialog', () => {
     const opener = screen.getByRole('button', { name: 'Open the picker' });
     await user.click(opener);
     const link = await screen.findByRole('link', { name: 'Open the trial of Night shift checks' });
+    // Focus must never go back to the opener on the way: in the app the close animation can
+    // outlast the frame that focuses the page, and the opener would then keep focus.
+    const openerFocus = vi.fn();
+    opener.addEventListener('focus', openerFocus);
     await user.click(link);
     expect(navigate).toHaveBeenCalledWith('runbooks', { id: 'night-checks', runbookView: 'trial' });
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const main = document.getElementById('socMain');
     await waitFor(() => expect(document.activeElement).toBe(main));
-    expect(document.activeElement).not.toBe(opener);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(openerFocus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(main);
   });
 });
