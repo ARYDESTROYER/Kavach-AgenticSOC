@@ -71,6 +71,7 @@ from ..engine import runbook_trial as RT
 from ..engine import runbook_trial_stats as stats
 from ..engine.runbook_catalog import CatalogError
 from ..engine.runbook_model import builtin_runbook
+from ..engine.runbook_trial_running import read_running_trials, trial_hashes
 from ..models import (
     RunbookDetail,
     RunbookTrialLimits,
@@ -140,15 +141,9 @@ def _now() -> datetime:
 # --------------------------------------------------------------------------- #
 # Shared reads (also used by routes_runbooks.py)
 # --------------------------------------------------------------------------- #
-def _hashes(doc: Any) -> tuple[int | None, str | None, int | None, str | None]:
-    in_review = getattr(doc, "in_review", None) if doc is not None else None
-    live = getattr(doc, "live", None) if doc is not None else None
-    return (
-        getattr(in_review, "version", None),
-        catalog.stored_hash(in_review) if in_review is not None else None,
-        getattr(live, "version", None),
-        catalog.stored_hash(live) if live is not None else None,
-    )
+#: Round 21 (RBT): moved to ``engine.runbook_trial_running.trial_hashes``; kept for the
+#: route's own callers.
+_hashes = trial_hashes
 
 
 async def _self_heal(state: AppState, runbook_id: str, meta: RunbookTrialMeta | None, doc: Any) -> RunbookTrialMeta | None:
@@ -189,24 +184,28 @@ async def active_trial_for(state: AppState, runbook_id: str, record: Any | None)
 
 async def trial_summaries(state: AppState) -> dict[str, RunbookTrialSummary]:
     """Every runbook's running trial as its chip (one read of the active index and of
-    each running trial, at most ``max_active_trials``), after the self-healing end."""
+    each running trial, at most ``max_active_trials``), after the self-healing end.
+    Round 21 (RBT): the reads are ``engine.runbook_trial_running.read_running_trials``
+    (the one reader Start runbook shares; it never writes a trial); this route keeps the
+    self-healing end's write. Round 20 (LOGS SPEC 4.13): the investigator log access
+    comparison is a setting's evidence, never a runbook's chip."""
     out: dict[str, RunbookTrialSummary] = {}
-    try:
-        # Round 20 (LOGS SPEC 4.13): the investigator log access comparison is a setting's
-        # evidence, never a runbook's chip.
-        trials = await state.runbook_trials.runbook_trials_running()
-    except Exception as exc:  # noqa: BLE001 - the chips degrade alone
-        logger.warning("runbook trials not read for the library: %s", exc)
-        return out
-    for meta in trials:
-        try:
-            record = await _library(state).get(meta.runbook_id)
-        except Exception:  # noqa: BLE001
-            record = None
-        current = await _self_heal(state, meta.runbook_id, meta, getattr(record, "runbook", None)) \
-            if record is not None else meta
-        if current is not None and current.phase != "ended":
-            out[meta.runbook_id] = RT.summary_of(_with_phase(current, None))
+    for read in await read_running_trials(state):
+        meta = read.meta
+        if meta.phase == "ended":
+            continue
+        if read.record is None:
+            out[meta.runbook_id] = RT.summary_of(_with_phase(meta, None))
+            continue
+        if read.ended is not None:
+            try:
+                await state.runbook_trials.end(meta.runbook_id, read.ended)
+                invalidate_trial_views()
+                _note_changed(state)
+            except Exception as exc:  # noqa: BLE001 (the next read retries)
+                logger.info("runbook trial self-healing end skipped for %s: %s", meta.runbook_id[:80], exc)
+            continue
+        out[meta.runbook_id] = RT.summary_of(_with_phase(meta, None))
     return out
 
 

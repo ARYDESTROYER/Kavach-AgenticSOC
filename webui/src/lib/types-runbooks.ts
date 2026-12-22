@@ -797,18 +797,37 @@ export interface CaseRunbooks {
 }
 
 /** One entry of the Start runbook picker. */
+/**
+ * Round 21 (RBT): the only trial fact the Start runbook picker carries, the version in
+ * trial. Never the trial's id, phase, reading or figures, and never whether a case was
+ * sampled (the blinding rule).
+ */
+export interface RunbookCandidateTrial {
+  /** The version in trial. */
+  version: number;
+}
+
 export interface RunbookCandidate {
   id: string;
   title: string;
   summary: string;
   version: number;
   origin: RunbookOrigin;
-  /** Best match, Other matches, Fallback, All published runbooks, Suggested by the AI. */
-  group: 'best' | 'other' | 'fallback' | 'all' | 'suggested';
+  /**
+   * Best match, Other matches, Fallback, All published runbooks, Suggested by the AI,
+   * In trial (not published yet: listed last, to people who manage or publish runbooks).
+   */
+  group: 'best' | 'other' | 'fallback' | 'all' | 'suggested' | 'in_trial';
   phases: PhaseId[];
   explanation: MatchExplanation | null;
   /** The AI suggestion's reason (plain text), when `group` is `suggested`. */
   reason: string | null;
+  /** Absent from an older server: read as true. */
+  startable?: boolean;
+  /** Why the entry cannot start (plain text), when `startable` is false. */
+  unavailable_reason?: string | null;
+  /** A later version of this runbook is in trial (on an `in_trial` entry, its own version). */
+  trial?: RunbookCandidateTrial | null;
 }
 
 export interface RunbookCandidates {

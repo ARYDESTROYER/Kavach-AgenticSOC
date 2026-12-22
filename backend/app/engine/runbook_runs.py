@@ -50,9 +50,9 @@ import unicodedata
 import weakref
 from collections import OrderedDict
 from collections.abc import AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Collection, Iterable, Iterator, Mapping, Sequence
 
 from fastapi import HTTPException
 
@@ -86,6 +86,7 @@ from ..models import (
     ReportSummaryEstimate,
     RunbookAttachResult,
     RunbookCandidate,
+    RunbookCandidateTrial,
     RunbookDefinition,
     RunbookProgress,
     RunbookRun,
@@ -120,6 +121,7 @@ from .runbook_match import (
     matchable_catalog,
 )
 from .runbook_model import load_builtin_runbooks
+from .runbook_trial_running import active_library, running_trial_for, running_trials
 
 logger = logging.getLogger("tlsoc.engine.runbook_runs")
 
@@ -141,6 +143,7 @@ __all__ = [
     "decide_approval",
     "draft_step",
     "execute_lookup",
+    "in_trial_message",
     "load_catalog",
     "next_step",
     "open_required_steps",
@@ -308,26 +311,35 @@ class RunbookCatalog:
     """Every runbook a run may use: the built-ins (each at its release version) and
     the Published version of every operator runbook. ``matchable`` is what automatic
     attachment matches against (a built-in replaced by a Published copy is left out,
-    §4.10.5); a person may still start any published runbook by hand."""
+    §4.10.5); a person may still start any published runbook by hand.
+
+    Round 21 (RBT-D9): ``manual`` holds runbooks a person may start by hand that never
+    match, guide, replace a built-in or enter the AI suggestion pool (the Demo's
+    display-only runbooks). :meth:`published` and :meth:`startable` include them;
+    :meth:`everything`, ``matchable`` and ``replaced`` do not. ``published_docs`` keeps
+    the stored document of every operator and manual runbook with a live version, from
+    the published catalog this load already read (cached per index revision), so the
+    running-trials reader never re-reads them (RBT-D6)."""
 
     builtins: tuple[MatchableRunbook, ...]
     operator: tuple[MatchableRunbook, ...]
     replaced: frozenset[str]
     matchable: tuple[MatchableRunbook, ...]
+    manual: tuple[MatchableRunbook, ...] = ()
+    published_docs: Mapping[str, Any] = field(default_factory=dict, compare=False, repr=False)
 
     def published(self, runbook_id: str) -> MatchableRunbook | None:
         """The live version of ``runbook_id`` (a built-in wins an id collision, as in
-        :func:`runbook_match.matchable_catalog`), or ``None``."""
-        for item in self.builtins:
-            if item.id == runbook_id:
-                return item
-        for item in self.operator:
+        :func:`runbook_match.matchable_catalog`, then an operator runbook, then a runbook
+        started by hand only), or ``None``."""
+        for item in (*self.builtins, *self.operator, *self.manual):
             if item.id == runbook_id:
                 return item
         return None
 
     def everything(self) -> tuple[MatchableRunbook, ...]:
-        """Every published runbook a person can start, built-ins first, each id once."""
+        """Every published runbook the AI may suggest, built-ins first, each id once
+        (the runbooks started by hand only are never in it)."""
         seen: set[str] = set()
         out: list[MatchableRunbook] = []
         for item in (*self.builtins, *self.operator):
@@ -336,12 +348,39 @@ class RunbookCatalog:
                 out.append(item)
         return tuple(out)
 
+    def startable(self) -> tuple[MatchableRunbook, ...]:
+        """Every published runbook a person can start by hand: :meth:`everything`, then
+        the runbooks started by hand only, each id once."""
+        listed = self.everything()
+        seen = {item.id for item in listed}
+        extra: list[MatchableRunbook] = []
+        for item in self.manual:
+            if item.id not in seen:
+                seen.add(item.id)
+                extra.append(item)
+        return (*listed, *extra)
+
+
+def _matchable_of(item: Any) -> MatchableRunbook:
+    """A published library item (``PublishedRunbook``) as a :class:`MatchableRunbook`."""
+    origin = "imported" if getattr(item.runbook, "origin", "operator") == "imported" else "operator"
+    return MatchableRunbook(
+        id=item.runbook.id, version=item.live.version, definition=item.live.definition,
+        origin=origin, published_at=item.live.published_at,
+    )
+
 
 async def load_catalog(state: Any) -> RunbookCatalog:
-    """The catalog over the bundled library and the (real, Demo read-only) operator
-    library. A library read failure raises :class:`RunbookStoreUnavailable`: callers
-    that attach skip rather than match against an incomplete catalog (a built-in an
-    operator copy replaces must not attach)."""
+    """The catalog over the bundled library and the ACTIVE operator library (the Demo
+    view while Demo Mode is on, the real library otherwise; ``runbook_trial_running.
+    active_library``). A library read failure raises :class:`RunbookStoreUnavailable`:
+    callers that attach skip rather than match against an incomplete catalog (a
+    built-in an operator copy replaces must not attach).
+
+    Round 21 (RBT-D9): a library that holds runbooks started by hand only
+    (``manual_catalog``, the Demo view's display-only runbooks) adds them to
+    ``manual``; ``operator``, ``replaced`` and ``matchable`` are built from the
+    published catalog alone, as before."""
     builtins = tuple(
         MatchableRunbook(id=b.id, version=b.version, definition=b.definition, origin="builtin")
         for b in load_builtin_runbooks()
@@ -353,34 +392,56 @@ async def load_catalog(state: Any) -> RunbookCatalog:
     overlay = getattr(state, "runbook_catalog_overlay", None)
     if callable(overlay):
         builtins = tuple(overlay(builtins))
-    library = getattr(state, "runbook_library", None)
+    library = active_library(state)
     published = await library.published_catalog() if library is not None else ()
+    # The real store has no ``manual_catalog`` (and the Demo view's attribute forwarding
+    # reads None there too). An in-memory read: an exception propagates as the published
+    # catalog's does, so a wrong signature fails the Demo tests rather than listing none.
+    reader = getattr(library, "manual_catalog", None) if library is not None else None
+    manual_items = tuple(await reader()) if reader is not None else ()
     operator: list[MatchableRunbook] = []
     replaced: set[str] = set()
     for item in published:
-        origin = "imported" if getattr(item.runbook, "origin", "operator") == "imported" else "operator"
-        operator.append(MatchableRunbook(
-            id=item.runbook.id, version=item.live.version, definition=item.live.definition,
-            origin=origin, published_at=item.live.published_at,
-        ))
+        operator.append(_matchable_of(item))
         if item.runbook.replaces:
             replaced.add(item.runbook.replaces)
+    taken = {b.id for b in builtins} | {o.id for o in operator}
+    manual: list[MatchableRunbook] = []
+    kept: list[Any] = []
+    for item in manual_items:
+        if item.runbook.id in taken:
+            continue
+        taken.add(item.runbook.id)
+        manual.append(_matchable_of(item))
+        kept.append(item)
     return RunbookCatalog(
         builtins=builtins,
         operator=tuple(operator),
         replaced=frozenset(replaced),
         matchable=matchable_catalog(builtins, operator, replaced_builtin_ids=replaced),
+        manual=tuple(manual),
+        published_docs={item.runbook.id: item.runbook for item in (*published, *kept)},
     )
 
 
-async def _library_has(state: Any, runbook_id: str) -> bool:
-    library = getattr(state, "runbook_library", None)
-    if library is None:
-        return False
+async def _library_record(state: Any, runbook_id: str) -> Any | None:
+    """The runbook's stored record in the active library, or None (no library, an
+    empty id, an absent runbook, or a library that cannot be read: an unreadable
+    library says nothing about the id)."""
+    library = active_library(state)
+    if library is None or not runbook_id:
+        return None
     try:
-        return await library.get(runbook_id) is not None
-    except Exception:  # noqa: BLE001 (an unreadable library says nothing about the id)
-        return False
+        return await library.get(runbook_id)
+    except Exception as exc:  # noqa: BLE001
+        logger.info("runbook %s not read from the library: %s", str(runbook_id)[:80], exc)
+        return None
+
+
+def in_trial_message(version: int) -> str:
+    """Why a runbook in trial with no published version cannot be started (RBT-D4),
+    shown only to people who may see unpublished runbooks."""
+    return f"Version {version} is in trial. It can be started on a case once it is published."
 
 
 # --------------------------------------------------------------------------- #
@@ -1266,11 +1327,21 @@ async def _attach(
 
 async def attach_by_person(
     state: Any, case: Any, runbook_id: str, *, note: str | None, actor: str, context: Any,
+    can_see_unpublished: bool = False,
 ) -> RunbookAttachResult:
     """"Start runbook" (``POST /api/cases/{case_id}/runbooks``): any published runbook.
     Idempotent: an existing run of the runbook answers ``already_attached``. When the
     AI suggested this runbook for this case within the hour, the run records it as
-    "Suggested by the AI, accepted by <person>"."""
+    "Suggested by the AI, accepted by <person>".
+
+    Round 21 (RBT): a runbook with no published version answers ``409 runbook_state``.
+    To a caller who may see unpublished runbooks (``can_see_unpublished``: manage or
+    publish) a runbook in trial says which version is in trial (:func:`in_trial_message`);
+    everyone else keeps "Only a published runbook can be started.", so the trial is never
+    disclosed to them (RBT-D4). Starting a Published runbook whose next version is in
+    trial records that version on ``run.attached`` (``next_version_in_trial``); the
+    version only, never whether the case was sampled (RBT-D2). Nothing here writes a
+    trial (RBT-D5)."""
     stack = _bind_stack(state)
     cfg = getattr(stack.prefs, "runbooks", None)
     if cfg is not None and not cfg.enabled:
@@ -1281,9 +1352,19 @@ async def attach_by_person(
         raise map_store_error(exc) from exc
     entry = catalog.published(runbook_id)
     if entry is None:
-        if await _library_has(state, runbook_id):
-            raise _state_error("Only a published runbook can be started.")
-        raise RunbookRunError(404, "runbook_not_found", "That runbook does not exist.")
+        record = await _library_record(state, runbook_id)
+        if record is None:
+            raise RunbookRunError(404, "runbook_not_found", "That runbook does not exist.")
+        if can_see_unpublished:
+            trial = await running_trial_for(state, runbook_id, getattr(record, "runbook", None))
+            if trial is not None and trial.live_version is None:
+                raise _state_error(in_trial_message(trial.version))
+        raise _state_error("Only a published runbook can be started.")
+    trial_input: dict[str, Any] | None = None
+    if entry.origin != "builtin":
+        trial = await running_trial_for(state, entry.id, catalog.published_docs.get(entry.id))
+        if trial is not None and trial.version > entry.version:
+            trial_input = {"next_version_in_trial": trial.version}
     suggestion = _recalled_suggestion(state, str(case.case_id), actor)
     accepted = suggestion is not None and suggestion[0] == entry.id
     clean_note = (note or "").strip() or None
@@ -1296,6 +1377,7 @@ async def attach_by_person(
             attached_reason=reason, actor=actor, actor_type="human", context=context,
             result_summary=(f"Runbook {entry.title} v{entry.version} started by hand"
                             + (" (suggested by the AI)" if accepted else "") + "."),
+            tool_input=trial_input,
         )
     if accepted and not already:
         _forget_suggestion(state, str(case.case_id), actor)
@@ -1311,7 +1393,8 @@ async def attach_by_automation(
 ) -> RunbookRun | None:
     """A ``run_playbook`` automation rule attaches a runbook ($0, SPEC §4.10.16). The
     caller resolves the target at fire time; a target that is missing, unknown, a
-    Draft or retired is skipped with ``run.attach_skipped`` (reason), and so is any
+    Draft, in trial with no published version or retired is skipped with
+    ``run.attach_skipped`` (reason), and so is any
     target while runbooks are off or on a case that does not need a person (the
     attachment rule of §4.10.4: a candidate, a closed case, an automatic close in its
     objection window). Idempotent per case and runbook. Returns the run it attached,
@@ -1335,7 +1418,9 @@ async def attach_by_automation(
             catalog = await load_catalog(state)
             entry = catalog.published(runbook_id)
             if entry is None:
-                reason = ("The runbook is not published." if await _library_has(state, runbook_id)
+                # Round 21 (RBT-D11): through the active library, so a Demo runbook in
+                # trial reads "not published". The case-scoped row never names a trial.
+                reason = ("The runbook is not published." if await _library_record(state, runbook_id) is not None
                           else "The runbook does not exist.")
         if entry is None:
             await _record_follow_up(
@@ -2893,57 +2978,131 @@ def run_summary(runs: Iterable[RunbookRun]) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- #
 # Candidates for the Start runbook picker
 # --------------------------------------------------------------------------- #
+def _ranked_groups(
+    result: Any, on_case: Collection[str], suggested_id: str | None,
+) -> Iterator[tuple[MatchableRunbook, str, MatchExplanation]]:
+    """The matched runbooks in rank order with their picker group (RBT-D7, the best
+    slot): the fallback (tier 0) as ``fallback``; the case's top-ranked specific match
+    (tier 1 to 3) as ``best`` only when it is neither on the case nor the AI's
+    remembered suggestion (listed once, as the suggestion), and otherwise nobody takes
+    the slot; every later specific match not on the case as ``other``. So Best match
+    never names a weaker runbook than one already on the case, and when the case's best
+    match is on it the other matches lead the list. Runbook selection methods (RBS)
+    feed this one helper."""
+    best_slot_open = True
+    for ranked in result.candidates:
+        if ranked.tier == 0:
+            yield ranked.runbook, "fallback", ranked.explanation
+            continue
+        if best_slot_open:
+            best_slot_open = False
+            if ranked.runbook.id not in on_case and ranked.runbook.id != suggested_id:
+                yield ranked.runbook, "best", ranked.explanation
+            continue
+        if ranked.runbook.id in on_case:
+            continue
+        yield ranked.runbook, "other", ranked.explanation
+
+
+def _search_values(candidate: RunbookCandidate, definition: RunbookDefinition | None) -> Iterator[str]:
+    """What Start runbook search reads, value by value (RBT-D10): the title, summary and
+    id, then each rule id and technique the runbook applies to. Never a join of values,
+    so a query never matches across two values."""
+    yield candidate.title
+    yield candidate.summary
+    yield candidate.id
+    if definition is not None:
+        applies = definition.applies_when
+        yield from (str(v) for v in (applies.rule_ids or ()))
+        yield from (str(v) for v in (applies.mitre or ()))
+
+
 async def candidates_for_case(
     state: Any, case: Any, q: str | None = None, *, actor: str | None = None,
+    can_see_unpublished: bool = False,
 ) -> list[RunbookCandidate]:
-    """The picker list: the best match with its explanation, other matches, the
-    fallback, then every other published runbook; and the AI's last suggestion to
-    ``actor`` on the case first when it is still valid. Runbooks already on the case
-    are left out, and so are built-ins a Published operator copy replaces (the
-    library lists them only under "Show replaced built-ins")."""
+    """The picker list: the AI's last suggestion to ``actor`` on the case first when it
+    is still valid, the best match with its explanation, other matches, the fallback,
+    then every other published runbook (the runbooks started by hand only included,
+    ``RunbookCatalog.startable``). Runbooks already on the case are left out, and so are
+    built-ins a Published operator copy replaces (the library lists them only under
+    "Show replaced built-ins").
+
+    Round 21 (RBT):
+
+    * The best slot is one explicit rule (:func:`_ranked_groups`, RBT-D7).
+    * A Published entry whose later version is in trial carries ``trial.version``
+      (the only trial fact the picker carries, RBT-D2).
+    * For a caller who may see unpublished runbooks (``can_see_unpublished``: manage or
+      publish), every runbook in trial with no published version comes last, under
+      ``in_trial``, not startable, with why (:func:`in_trial_message`; RBT-D3), whether
+      or not it would match the case.
+    * Search (``q``) matches the title, summary, id, rules and techniques, each value on
+      its own (RBT-D10).
+
+    The running trials come from ``engine.runbook_trial_running`` (fail-soft: an
+    unreadable trial store lists exactly what this listed before), which never ends or
+    updates a trial (RBT-D5). The answer is the same for a sampled and an unsampled case."""
     stack = _bind_stack(state)
     try:
         catalog = await load_catalog(state)
         current = await stack.runs.get(str(case.case_id))
     except _STORE_ERRORS as exc:
         raise map_store_error(exc) from exc
-    left_out = {run.runbook_id for run in current.runs} | set(catalog.replaced)
+    trials = await running_trials(state, docs=catalog.published_docs, include_unpublished=can_see_unpublished)
+    on_case = {run.runbook_id for run in current.runs}
+    left_out = on_case | set(catalog.replaced)
     result = match(case_facts(case, stack.prefs), catalog.matchable, fallback=True)
     out: list[RunbookCandidate] = []
     listed: set[str] = set()
+    definitions: dict[str, RunbookDefinition] = {}
 
     def add(entry: MatchableRunbook, group: str, explanation: MatchExplanation | None = None,
-            reason: str | None = None) -> None:
+            reason: str | None = None) -> bool:
         if entry.id in left_out or entry.id in listed:
-            return
+            return False
         listed.add(entry.id)
+        running = trials.get(entry.id)
+        mark = (RunbookCandidateTrial(version=running.version)
+                if running is not None and running.version > entry.version else None)
         out.append(RunbookCandidate(
             id=entry.id, title=entry.definition.title, summary=entry.definition.summary,
             version=entry.version, origin=entry.origin, group=group,  # type: ignore[arg-type]
-            phases=list(entry.definition.phases), explanation=explanation, reason=reason,
+            phases=list(entry.definition.phases), explanation=explanation, reason=reason, trial=mark,
         ))
+        definitions[entry.id] = entry.definition
+        return True
 
+    suggested_id: str | None = None
     suggestion = _recalled_suggestion(state, str(case.case_id), actor)
     if suggestion is not None:
         entry = catalog.published(suggestion[0])
-        if entry is not None:
-            add(entry, "suggested", reason=suggestion[1])
-    first_specific = True
-    for ranked in result.candidates:
-        if ranked.tier == 0:
-            add(ranked.runbook, "fallback", ranked.explanation)
-        elif first_specific:
-            add(ranked.runbook, "best", ranked.explanation)
-            first_specific = False
-        else:
-            add(ranked.runbook, "other", ranked.explanation)
-    for entry in sorted(catalog.everything(), key=lambda e: e.definition.title.casefold()):
+        if entry is not None and add(entry, "suggested", reason=suggestion[1]):
+            suggested_id = entry.id
+    for entry, group, explanation in _ranked_groups(result, on_case, suggested_id):
+        add(entry, group, explanation)
+    for entry in sorted(catalog.startable(), key=lambda e: e.definition.title.casefold()):
         group = "fallback" if entry.definition.applies_when.always else "all"
         add(entry, group)
+    if can_see_unpublished:
+        for running in sorted(trials.values(), key=lambda t: (t.title.casefold(), t.runbook_id)):
+            rid = running.runbook_id
+            if (running.live_version is not None or catalog.published(rid) is not None
+                    or rid in on_case or rid in listed):
+                continue
+            listed.add(rid)
+            out.append(RunbookCandidate(
+                id=rid, title=running.title, summary=running.summary, version=running.version,
+                origin=running.origin, group="in_trial",  # type: ignore[arg-type]
+                phases=list(running.phases), startable=False,
+                unavailable_reason=in_trial_message(running.version),
+                trial=RunbookCandidateTrial(version=running.version),
+            ))
+            definitions[rid] = running.definition
     needle = (q or "").strip().casefold()
     if needle:
-        out = [c for c in out if needle in c.title.casefold() or needle in c.summary.casefold()
-               or needle in c.id.casefold()]
+        out = [c for c in out
+               if any(needle in value.casefold() for value in _search_values(c, definitions.get(c.id)))]
     return out
 
 

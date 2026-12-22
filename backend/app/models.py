@@ -6804,18 +6804,37 @@ class CaseRunbooks(BaseModel):
     role_labels: dict[str, str] = Field(default_factory=dict)
 
 
+class RunbookCandidateTrial(BaseModel):
+    """Round 21 (RBT): the only trial fact the Start runbook picker carries, the version
+    in trial. Never the trial's id, phase, reading or figures, and never whether this
+    case was sampled (the blinding rule, RBT-D2)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: int = Field(ge=1)
+
+
 class RunbookCandidate(BaseModel):
-    """One entry of the Start runbook picker (``GET .../runbooks/candidates``)."""
+    """One entry of the Start runbook picker (``GET .../runbooks/candidates``).
+
+    Round 21 (RBT): ``in_trial`` entries (a runbook in trial with no published version,
+    shown to people who manage or publish runbooks) come last and cannot start
+    (``startable`` false, ``unavailable_reason`` says why); ``trial`` marks a published
+    entry whose later version is in trial. An older server sends none of the three, and
+    ``startable`` then reads true."""
 
     id: str
     title: str = ""
     summary: str = ""
     version: int
     origin: RunbookOrigin
-    group: Literal["best", "other", "fallback", "all", "suggested"]
+    group: Literal["best", "other", "fallback", "all", "suggested", "in_trial"]
     phases: list[PhaseId] = Field(default_factory=list)
     explanation: MatchExplanation | None = None
     reason: str | None = None
+    startable: bool = True
+    unavailable_reason: str | None = None
+    trial: RunbookCandidateTrial | None = None
 
 
 class RunbookCandidates(BaseModel):
