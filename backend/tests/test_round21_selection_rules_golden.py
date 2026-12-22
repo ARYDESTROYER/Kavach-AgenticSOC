@@ -52,10 +52,10 @@ def test_golden_rows_cover_both_moments_and_catalogues() -> None:
     assert {r["moment"] for r in demo} == {golden.MOMENT_BEFORE, golden.MOMENT_AFTER}
     keys = [r["key"] for r in rows]
     assert len(keys) == len(set(keys))
-    # The table is not vacuous: Rules guides on some rows.
+    # The table is not vacuous: Rules guides on some rows and gives the fallback on others.
     before = [r for r in rows if r["moment"] == golden.MOMENT_BEFORE]
     statuses = {r["guidance_status"] for r in before}
-    assert "matched" in statuses
+    assert {"matched", "fallback"} <= statuses
 
 
 @pytest.mark.parametrize("row", TABLE["rows"], ids=lambda r: r["key"])
