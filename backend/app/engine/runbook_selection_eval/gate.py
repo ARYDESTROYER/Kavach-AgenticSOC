@@ -284,19 +284,43 @@ def improvement_failures(holdout: Sequence[SelectionScenario],
     return out
 
 
+def exact_match_ids(scenarios: Sequence[SelectionScenario],
+                    catalogue: Sequence[MatchableRunbook] | None = None) -> dict[str, frozenset[str]]:
+    """Each scenario's exact matches (RBS-D3): the runbooks whose Applies when matches in full
+    as ``runbook_match`` judges it (tier 1 or higher, never the fallback)."""
+    from ..runbook_match import match
+    from .corpus import scenario_case_facts
+
+    entries = tuple(catalogue) if catalogue is not None else builtin_catalogue()
+    out: dict[str, frozenset[str]] = {}
+    for scenario in scenarios:
+        result = match(scenario_case_facts(scenario), entries, fallback=False)
+        out[scenario.id] = frozenset(c.runbook.id for c in result.candidates if c.tier >= 1)
+    return out
+
+
 def superset_failures(method: str, scenarios: Sequence[SelectionScenario],
                       rules_picks: Sequence[Pick],
                       picks_at: Callable[[float], Sequence[Pick]]) -> list[str]:
     """G11: at every ``min_score`` of :data:`G11_MIN_SCORES`, every scenario Rules guides is
-    guided by ``method``. ``picks_at(min_score)`` runs the method with that bar."""
+    guided by ``method``, and with one of that scenario's exact matches (RBS-D3: with an exact
+    match in the pool, the pick is an exact match). ``picks_at(min_score)`` runs the method with
+    that bar."""
     guided_by_rules = {p.scenario_id for p in rules_picks if p.guided}
+    exact = exact_match_ids([s for s in scenarios if s.id in guided_by_rules])
     out: list[str] = []
     for bar in G11_MIN_SCORES:
-        guided = {p.scenario_id for p in picks_at(bar) if p.guided}
+        picks = list(picks_at(bar))
+        guided = {p.scenario_id for p in picks if p.guided}
         missing = sorted(guided_by_rules - guided)
         if missing:
             out.append(f"G11 {method} min_score={bar:.2f}: Rules guides {', '.join(missing[:5])} "
                        f"and {method} does not")
+        inexact = sorted(p.scenario_id for p in picks
+                         if p.guided and p.scenario_id in exact and p.runbook_id not in exact[p.scenario_id])
+        if inexact:
+            out.append(f"G11 {method} min_score={bar:.2f}: {', '.join(inexact[:5])} have an exact match "
+                       f"and {method} guided with another runbook")
     return out
 
 

@@ -430,15 +430,41 @@ def _strings(value: Any) -> tuple[str, ...]:
     return tuple(str(v) for v in value if isinstance(v, str))
 
 
+@lru_cache(maxsize=1)
+def known_runbook_ids() -> frozenset[str]:
+    """The ids of the bundled runbooks, the only ids a scenario's labels may name."""
+    from ..runbook_model import load_builtin_runbooks
+
+    return frozenset(b.id for b in load_builtin_runbooks())
+
+
 def scenario_from_json(data: Mapping[str, Any], *, split: ScenarioSplit = "holdout") -> SelectionScenario:
     """One scenario from its JSON form (the schema of section 13.1). Raises ``ValueError`` on
-    a scenario that does not fit the schema."""
+    a scenario that does not fit the schema: an unknown kind, severity or entity kind, a label
+    that names no bundled runbook, no acceptable runbook, or a runbook both acceptable and on the
+    must-not list. A value outside the schema is refused, never read as ``None``."""
     kind = data.get("kind")
     if kind not in SCENARIO_KINDS:
         raise ValueError(f"scenario {data.get('id')!r} has an unknown kind {kind!r}")
     sid = data.get("id")
     if not isinstance(sid, str) or not sid:
         raise ValueError("a scenario needs an id")
+    severity = data.get("severity")
+    if severity is not None and severity not in _SEVERITY_BANDS:
+        raise ValueError(f"scenario {sid!r} has an unknown severity {severity!r}")
+    entity_kind = data.get("entity_kind")
+    if entity_kind is not None and entity_kind not in _ENTITY_KINDS:
+        raise ValueError(f"scenario {sid!r} has an unknown entity kind {entity_kind!r}")
+    acceptable = frozenset(_strings(data.get("acceptable")))
+    must_not = frozenset(_strings(data.get("must_not")))
+    unknown = sorted((acceptable | must_not) - known_runbook_ids())
+    if unknown:
+        raise ValueError(f"scenario {sid!r} names runbooks that are not bundled: {', '.join(unknown)}")
+    if not acceptable:
+        raise ValueError(f"scenario {sid!r} names no acceptable runbook")
+    if acceptable & must_not:
+        raise ValueError(f"scenario {sid!r} lists {', '.join(sorted(acceptable & must_not))} as both "
+                         "acceptable and must not")
     operators = tuple(
         OperatorRule(name=str(o.get("name", "")), mitre=_strings(o.get("mitre")),
                      description=str(o.get("description", "") or ""))
@@ -451,11 +477,11 @@ def scenario_from_json(data: Mapping[str, Any], *, split: ScenarioSplit = "holdo
         rule_names=_strings(data.get("rule_names")),
         source_techniques=techniques,
         operator_rules=operators,
-        entity_kind=data.get("entity_kind") if isinstance(data.get("entity_kind"), str) else None,
-        severity=data.get("severity") if isinstance(data.get("severity"), str) else None,
+        entity_kind=entity_kind,
+        severity=severity,
         source_type=data.get("source_type") if isinstance(data.get("source_type"), str) else None,
-        acceptable=frozenset(_strings(data.get("acceptable"))),
-        must_not=frozenset(_strings(data.get("must_not"))),
+        acceptable=acceptable,
+        must_not=must_not,
         injection=bool(data.get("injection", False)),
         origin=str(data.get("origin", "") or ""),
     )
