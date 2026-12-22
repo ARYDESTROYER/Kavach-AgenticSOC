@@ -662,3 +662,28 @@ matrix on a Stable-stamped build of the prepared head, is a separate step and ha
   drawn with full jitter, uniform(0, 1 s) under the test's policy, and a short draw half-opened
   the key before the check. The test now pins the draw at its upper bound, as
   `test_silence_can_never_shorten_the_open_wait` already does; the product is unchanged.
+
+## Part 2b, re-date (2026-12-22)
+
+The preparation merged into `Testing` as `92ff4810` (PR #160), and the promotion, PR #161, merged
+into `main` as `1575c0d2` on 2026-12-21 with the same tree; the `main` push run passed. The browser
+check of a Stable-stamped build of `1575c0d2` passed (632 loads, 0 unexplained errors, 44 of 44
+checks) and was verified independently. The tag was not pushed on 2026-12-21, so, as REL-D25 and
+SPEC section 5.9 say, a change through `Testing` (branch `claude/release-0.2.1-redate` from
+`92ff4810`) re-dates the records to 2026-12-22 and a fresh promotion follows. `1575c0d2` is
+superseded and is never tagged; part 2b above keeps its own 2026-12-21 history.
+
+- **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
+  2026-12-22; the three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14, and no id
+  changed. The release page names 2026-12-22 as the intended tag date with one sentence on the
+  slip, and `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` name the new date and the superseded
+  promotion. The three generated What's new outputs and the knowledge corpus were regenerated, not
+  edited.
+- **The browser walk.** `acceptance/release-walk.mjs` now expects "22 Dec 2026" by default, and the
+  What's new disposition row names the date the check looked for. `RECEIPT_STAGE=main` writes the
+  receipt for a Stable-stamped build of the promoted `main` commit (SPEC section 5.6 step 6) and
+  names the screenshot folder after `SHOTS_DIR`; the default, `prepared`, keeps the wording of the
+  receipt for `30d5fdcd`, which is unchanged. A walk now saves its end time with its results, so a
+  `RECEIPT_ONLY` run writes the same Date line: rendered again from the saved `30d5fdcd` results with
+  that end time, the receipt is byte for byte the committed one, and without it only the Date line's
+  end differs.
