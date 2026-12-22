@@ -20,7 +20,8 @@
 //   EXPECT_RELEASED    the release date as the Console formats it, e.g. "22 Dec 2026"
 //   SHOTS_DIR          screenshots and results-<short sha>.json (outside the repository)
 //   AXE_PATH           optional; default webui/node_modules/axe-core/axe.min.js in this checkout
-//   BUILD_FACTS        optional JSON file with the build and Console gate results for the receipt
+//   BUILD_FACTS        optional JSON file with the build and Console gate results for the receipt;
+//                      its Stamps entry must name EXPECT_SHA (facts written for another build are refused)
 //   PHASES             optional comma list of identity,whatsnew,interact,sweep,empty,help (default all)
 //   RECEIPT_ONLY=1     write the receipt from the saved results without opening a browser (pass the
 //                      walk's own EXPECT_* values and RECEIPT_STAGE)
@@ -87,6 +88,17 @@ function loadResults() {
 const results = loadResults();
 function saveResults() {
   if (RESULTS_FILE) fs.writeFileSync(RESULTS_FILE, JSON.stringify(results, null, 2));
+}
+// The build and Console gate facts the receipt prints. Facts written for another build (the prepared
+// head's, reused for the main walk) would label this receipt wrongly, so a Stamps entry that does not
+// name EXPECT_SHA is refused, before a walk starts and again when a receipt is written.
+function loadFacts() {
+  if (!env.BUILD_FACTS || !fs.existsSync(env.BUILD_FACTS)) return null;
+  const facts = JSON.parse(fs.readFileSync(env.BUILD_FACTS, 'utf8'));
+  if (facts.Stamps && EXPECT.sha && !String(facts.Stamps).includes(EXPECT.sha)) {
+    throw new Error('BUILD_FACTS: its Stamps entry does not name EXPECT_SHA; write the facts for this build');
+  }
+  return facts;
 }
 
 // ------------------------------------------------------------------------------------------- //
@@ -1236,7 +1248,7 @@ function writeReceipt() {
   const id = results.phases.identity || {};
   const sweep = results.phases.sweep || { combos: [], loads: [] };
   const checks = allChecks();
-  const facts = env.BUILD_FACTS && fs.existsSync(env.BUILD_FACTS) ? JSON.parse(fs.readFileSync(env.BUILD_FACTS, 'utf8')) : null;
+  const facts = loadFacts();
   const loads = sweep.loads || [];
   const sum = (k) => (sweep.combos || []).reduce((a, c) => a + (c[k] || 0), 0);
   const unexplainedLoads = loads.filter((l) => l.unexplained.length || l.error);
@@ -1449,8 +1461,13 @@ async function main() {
   }
   if (!URL_DEMO) throw new Error('CONSOLE_URL is required');
   if (!USER || !PASSWORD) throw new Error('WALK_USER and WALK_PASSWORD are required');
+  loadFacts();
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   if (!results.started) results.started = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  // An earlier run's end time must not reach this run's receipt (a stop at the identity check, or a
+  // RECEIPT_ONLY render after a partial run): it is dropped now and saved again when the walk ends.
+  delete results.finished;
+  saveResults();
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch();
   try {

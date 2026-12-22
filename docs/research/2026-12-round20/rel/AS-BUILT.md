@@ -687,3 +687,18 @@ superseded and is never tagged; part 2b above keeps its own 2026-12-21 history.
   `RECEIPT_ONLY` run writes the same Date line: rendered again from the saved `30d5fdcd` results with
   that end time, the receipt is byte for byte the committed one, and without it only the Date line's
   end differs.
+- **The review of the re-date.** It raised seven findings, all confirmed; six are fixed here, and
+  the seventh, the re-date's missing Journal entry, must go into `Journal.md` before its pull
+  request. The three status blocks still listed the preparation's pull request, the matrix on the
+  prepared head and the first promotion as next; they now list the re-date's pull request and push
+  run, the fresh promotion and its `main` run, the browser check of the new `main` commit (What's
+  new reading "Released 22 Dec 2026") and the tag on 2026-12-22 UTC, and the release page's tag
+  step says the date is a UTC day. A records assertion reads both from the notes date in each
+  block, so a later re-date that leaves a block behind fails. A line of `AGENTS.md` opened a list
+  item inside the code span of the CHANGELOG heading; it is reflowed, and a records assertion now
+  finds such a line in the records a release reads first. The release page's slip sentence is
+  shorter, and its evidence says it was recorded before the preparation's pull request and the
+  re-date. The walk refuses a `BUILD_FACTS` file whose Stamps entry does not name `EXPECT_SHA` (the
+  prepared head's facts reused for the `main` walk), before a walk and when a receipt is written,
+  and drops an earlier run's end time when a walk starts, so a stop at the identity check or a
+  later `RECEIPT_ONLY` render cannot print it; the `30d5fdcd` receipt still renders byte for byte.
