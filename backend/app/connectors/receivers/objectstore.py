@@ -127,18 +127,20 @@ class S3Receiver(_BaseObjectReceiver):
             ingest_modes=[IngestMode.OBJECT_STORE],
             capabilities=["subscribe", "test"],
             docs_url="https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-iam.html",
+            # Round 21 (KGD-D7): plain numbered steps (connector 3 of the KGD SPEC).
             setup_help=(
-                "## Connect AWS S3 / Security Lake\n"
-                "1. **Region + bucket/prefix** — where the log objects land.\n"
-                "2. **Credentials** — prefer the host's IAM role (leave keys blank); "
-                "otherwise set an access key scoped READ-ONLY to the bucket/prefix "
-                "(`s3:GetObject`/`s3:ListBucket`). The secret key goes in the secret tier.\n"
-                "3. **Discovery mode** — `list` polls by last-key marker (durable cursor); "
-                "`sqs-notification` reads an S3 `ObjectCreated` event queue (set the SQS "
-                "URL).\n"
-                "4. `.gz` is decompressed; JSON/NDJSON/CEF/LEEF parsed (OCSF Parquet is a "
-                "declared follow-up).\n"
-                "_Requires `boto3` on the backend._"
+                "1. **AWS region**, **Bucket** and **Key prefix**: where the log objects are "
+                "written.\n"
+                "2. Credentials: prefer the host's IAM role and leave the keys blank. "
+                "Otherwise use an access key that can only read the bucket and prefix "
+                "(`s3:GetObject` and `s3:ListBucket`). The secret key is stored "
+                "write-only.\n"
+                "3. **Discovery mode**: `list` reads new objects in key order; "
+                "`sqs-notification` reads S3 `ObjectCreated` events from a queue, so set its "
+                "URL.\n"
+                "4. Files ending in `.gz` are decompressed; JSON, NDJSON, CEF and LEEF are "
+                "read.\n"
+                "5. This connector needs the `boto3` package in the backend image."
             ),
             auth_fields=[
                 AuthField(key="region", label="AWS region", type="string", required=True,

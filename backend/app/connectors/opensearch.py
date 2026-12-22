@@ -51,17 +51,18 @@ class OpenSearchConnector(ElasticConnector):
             ingest_modes=[IngestMode.PULL],
             query_language="lucene",
             capabilities=["poll", "search", "fetch_by_ids", "test", "browse"],
-            docs_url="https://opensearch.org/docs/latest/security/access-control/api/",
+            docs_url="https://docs.opensearch.org/latest/security/access-control/users-roles/",
+            # Round 21 (KGD-D6): this backend sends an Elasticsearch API key and product
+            # check, which OpenSearch does not answer, so the source reads nothing yet.
+            read_support="not_yet",
+            # Round 21 (KGD-D7): plain numbered steps (connector O of the KGD SPEC).
             setup_help=(
-                "## Connect OpenSearch\n"
-                "1. **URL** — the OpenSearch HTTP API base URL (for Amazon OpenSearch "
-                "Service use the domain endpoint).\n"
-                "2. **Read-only credential** — create a role/user scoped to READ on your "
-                "log index pattern (never an admin). OpenSearch supports HTTP basic auth "
-                "(`user:password`); on AWS, SigV4 request signing.\n"
-                "3. **Index pattern** — set the data view the agent reads (read-only).\n"
-                "4. **CA cert** — paste the PEM (or a mounted path) for a private CA.\n"
-                "_The search API is ES-7.10 compatible with the DSL this suite emits._"
+                "1. This backend cannot read OpenSearch yet. You can save the source, and "
+                "Test connection says that it reads Elasticsearch only.\n"
+                "2. **OpenSearch URL**: the address of the OpenSearch HTTP API; for Amazon "
+                "OpenSearch Service, the domain endpoint.\n"
+                "3. **Credential (read-only)**: a user that can only read the log indices, "
+                "never an administrator."
             ),
             auth_fields=[
                 AuthField(
@@ -83,10 +84,9 @@ class OpenSearchConnector(ElasticConnector):
                     type="password",
                     secret=True,
                     help=(
-                        "Read-only credential scoped to the log index pattern. "
-                        "OpenSearch supports HTTP basic auth (user:password) and, on "
-                        "Amazon OpenSearch Service, AWS SigV4 request signing. Stored "
-                        "in the secret store; shown only as configured."
+                        "A credential that can only read the log indices, never an "
+                        "administrator. This backend cannot read OpenSearch yet, so the "
+                        "source reads no data today."
                     ),
                     group="Connection",
                 ),
