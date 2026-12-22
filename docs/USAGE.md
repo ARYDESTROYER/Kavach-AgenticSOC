@@ -1944,12 +1944,17 @@ hashlookup, DShield, Onionoo, Spamhaus, Cymru MHR, Robtex,** and **crt.sh**, plu
 keyed **CrowdSec, Google Safe Browsing, IPQualityScore, ipdata, APIVoid,
 Maltiverse, SecurityTrails, Criminal IP, Netlas, Hybrid Analysis, MetaDefender,**
 and **EmailRep**. The quota-safe **keyless** providers default ON (Shodan
-InternetDB, IPinfo, the abuse.ch trio, RDAP, CIRCL hashlookup, DShield, Onionoo);
+InternetDB, IPinfo, RDAP, CIRCL hashlookup, DShield, Onionoo);
 Spamhaus + Cymru MHR (DNS lookups needing the host's own resolver) and Robtex +
 crt.sh (slow free tiers) are keyless but default OFF; every keyed provider needs
-its key set in the secret tier. Each provider card renders the manifest's
+its key set in the secret tier. The abuse.ch trio defaults ON but needs the free
+abuse.ch Auth-Key (`TLSOC_ABUSECH_AUTH_KEY`), which abuse.ch has required since
+30 June 2025: until it is saved the three show **Needs key** and send nothing, and
+one key serves all three. Each provider card renders the manifest's
 per-provider **"How to set up"** steps (naming the exact env var to set) and an
-**example** blurb of how that source helps triage.
+**example** blurb of how that source helps triage. The Help Center's **Where to find
+other keys** page shows, step by step, where to create the VirusTotal, AbuseIPDB,
+abuse.ch, GreyNoise, OpenAI and Anthropic keys and a Teams Workflows webhook.
 
 | Action | Endpoint |
 |---|---|

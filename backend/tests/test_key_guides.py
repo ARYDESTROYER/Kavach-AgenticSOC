@@ -288,6 +288,21 @@ def test_guide_data_passes_the_portability_guard():
 
 
 # --------------------------------------------------------------------------- #
+# The support matrix links each connector's guide (sign-off S8).
+# --------------------------------------------------------------------------- #
+def test_support_matrix_links_every_ready_source_guide(guides):
+    text = (ROOT / "docs" / "sources" / "support-matrix.md").read_text(encoding="utf-8")
+    for guide in _ready(guides):
+        if not any(t["surface"] == "source" for t in guide["applies_to"]):
+            continue
+        assert f"(keys.md#{guide['id']})" in text, guide["id"]
+    # A held guide has no section on the page, so the matrix must not link it.
+    for guide in guides:
+        if guide["status"] == "held":
+            assert f"keys.md#{guide['id']}" not in text, guide["id"]
+
+
+# --------------------------------------------------------------------------- #
 # The knowledge corpus (#5) and the generator's imports (#6, #12).
 # --------------------------------------------------------------------------- #
 def test_guide_pages_are_in_the_knowledge_corpus():

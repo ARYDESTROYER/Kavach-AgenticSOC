@@ -30,6 +30,28 @@ The provider catalog is authoritative for each adapter's supported indicator typ
 credential fields, and configured state. Key-gated providers run only when both
 enabled and configured. Keyless providers can be enabled without storing a secret.
 
+[Where to find other keys](../administration/keys.md) shows where to create the
+VirusTotal, AbuseIPDB, abuse.ch and GreyNoise keys, step by step.
+
+## abuse.ch needs a key
+
+URLhaus, ThreatFox and MalwareBazaar come from abuse.ch, which has required a free
+Auth-Key for its APIs since 30 June 2025. Their switches stay on by default, but the
+three send nothing and show **Needs key** until the key is saved. One key serves all
+three: save it once, in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY` in the
+deployment's `.env` file, and all three show **Key set**.
+[Create an abuse.ch Auth-Key](../administration/keys.md#abusech-auth-key) shows each
+step.
+
+A lookup abuse.ch does not answer, most often because the key is wrong or has been
+revoked, returns a neutral result marked `no_answer`. It is cached like any other
+result, so after you correct the key, indicators looked up again show answers once
+their cached result expires; new indicators show them at once.
+
+A key saved in the Console lasts until the backend restarts. To keep it, put it in the
+deployment's `.env` file under the variable each guide names; while a key saved only in
+the Console differs from `.env`, the Console installs no update.
+
 ## Cache and fusion
 
 Lookups are cached per provider and indicator to protect latency, cost, and provider

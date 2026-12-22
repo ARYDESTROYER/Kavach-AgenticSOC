@@ -22,6 +22,21 @@ All sources should be validated against a non-production tenant and a synthetic
 alert before wider rollout. Packaging and offline contract tests do not constitute
 live-vendor certification for Agentic SOC `0.2.1`.
 
+## Key guides
+
+[Where to find source keys](keys.md) shows, step by step, where to create or find what
+a connector's fields ask for:
+
+| Connector | Guide |
+|---|---|
+| Elasticsearch | [Create a read-only Elasticsearch API key](keys.md#elasticsearch-read-key) and [Find your Elastic Cloud endpoint](keys.md#elastic-cloud-endpoint) |
+| Generic webhook | [Create a token for a webhook source](keys.md#receiver-token) |
+| Splunk HEC-compatible | [Create a token for a Splunk HEC source](keys.md#hec-token) |
+| Azure Event Hubs | [Get an Azure Event Hubs connection string](keys.md#event-hubs-connection) |
+
+OpenSearch and Wazuh indexer guides wait for their read path. The other connectors keep
+their setup steps in the Console's **Add source** flow.
+
 ## Pull sources
 
 | Source | Mode | Image status | Current capability | Boundary |

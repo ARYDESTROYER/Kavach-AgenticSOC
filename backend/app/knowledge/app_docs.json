@@ -6289,7 +6289,15 @@
    "page": "intelligence/enrichment.md",
    "anchor": "built-in-providers",
    "heading": "Built-in providers",
-   "text": "v0.1 registers 19 provider adapters:\n\n`AbuseIPDB`, `BinaryEdge`, `Censys`, `GreyNoise`, `HIBP`, `IPInfo`,\n`MalwareBazaar`, `OTX`, `Project Honeypot`, `Pulsedive`, `RDAP`, `Shodan`,\n`Shodan InternetDB`, `Spur`, `ThreatFox`, `URLhaus`, `URLScan`, `VirusTotal`, and\n`IBM X-Force`.\n\nThe provider catalog is authoritative for each adapter's supported indicator types,\ncredential fields, and configured state. Key-gated providers run only when both\nenabled and configured. Keyless providers can be enabled without storing a secret.",
+   "text": "v0.1 registers 19 provider adapters:\n\n`AbuseIPDB`, `BinaryEdge`, `Censys`, `GreyNoise`, `HIBP`, `IPInfo`,\n`MalwareBazaar`, `OTX`, `Project Honeypot`, `Pulsedive`, `RDAP`, `Shodan`,\n`Shodan InternetDB`, `Spur`, `ThreatFox`, `URLhaus`, `URLScan`, `VirusTotal`, and\n`IBM X-Force`.\n\nThe provider catalog is authoritative for each adapter's supported indicator types,\ncredential fields, and configured state. Key-gated providers run only when both\nenabled and configured. Keyless providers can be enabled without storing a secret.\n\nWhere to find other keys shows where to create the\nVirusTotal, AbuseIPDB, abuse.ch and GreyNoise keys, step by step.",
+   "console": []
+  },
+  {
+   "id": "intelligence/enrichment#abusech-needs-a-key:0",
+   "page": "intelligence/enrichment.md",
+   "anchor": "abusech-needs-a-key",
+   "heading": "abuse.ch needs a key",
+   "text": "URLhaus, ThreatFox and MalwareBazaar come from abuse.ch, which has required a free\nAuth-Key for its APIs since 30 June 2025. Their switches stay on by default, but the\nthree send nothing and show **Needs key** until the key is saved. One key serves all\nthree: save it once, in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY` in the\ndeployment's `.env` file, and all three show **Key set**.\nCreate an abuse.ch Auth-Key shows each\nstep.\n\nA lookup abuse.ch does not answer, most often because the key is wrong or has been\nrevoked, returns a neutral result marked `no_answer`. It is cached like any other\nresult, so after you correct the key, indicators looked up again show answers once\ntheir cached result expires; new indicators show them at once.\n\nA key saved in the Console lasts until the backend restarts. To keep it, put it in the\ndeployment's `.env` file under the variable each guide names; while a key saved only in\nthe Console differs from `.env`, the Console installs no update.",
    "console": []
   },
   {
@@ -7405,6 +7413,14 @@
    ]
   },
   {
+   "id": "administration/notifications#microsoft-teams:0",
+   "page": "administration/notifications.md",
+   "anchor": "microsoft-teams",
+   "heading": "Microsoft Teams",
+   "text": "Microsoft retired the Office 365 connector webhooks in May 2026, so an address from\nthe older Incoming Webhook connector no longer delivers. In the Teams channel, create\na Workflows webhook from the template **Send webhook alerts to a channel** and paste\nthe address it gives you into the channel's **Workflows webhook URL** field.\nCreate a Teams Workflows webhook shows each step.\n\nWorkflows webhooks accept two message formats, chosen with **Message format** on the\nTeams channel:\n\n- **Adaptive Card (Workflows)**, the current format. A new Teams channel uses it.\n- **Message card (older format)**. A Teams channel saved before version 0.2.2 keeps\n  sending it until you change the format. Choose it only for a receiver that needs it.\n\nBoth formats carry the same subject, case facts and text. Teams renders a subset of\nMarkdown in both, so a value taken from a log, such as an entity name, can show as a\nlink. Through the API the format is `payload_format` in the channel's `config`:\n`adaptive_card` sends the Adaptive Card, and any other value, or none, sends the\nmessage card.",
+   "console": []
+  },
+  {
    "id": "administration/notifications#templates-and-safety:0",
    "page": "administration/notifications.md",
    "anchor": "templates-and-safety",
@@ -7761,6 +7777,14 @@
    "console": []
   },
   {
+   "id": "sources/support-matrix#key-guides:0",
+   "page": "sources/support-matrix.md",
+   "anchor": "key-guides",
+   "heading": "Key guides",
+   "text": "Where to find source keys shows, step by step, where to create or find what\na connector's fields ask for:\n\n| Connector | Guide |\n|---|---|\n| Elasticsearch | Create a read-only Elasticsearch API key and Find your Elastic Cloud endpoint |\n| Generic webhook | Create a token for a webhook source |\n| Splunk HEC-compatible | Create a token for a Splunk HEC source |\n| Azure Event Hubs | Get an Azure Event Hubs connection string |\n\nOpenSearch and Wazuh indexer guides wait for their read path. The other connectors keep\ntheir setup steps in the Console's **Add source** flow.",
+   "console": []
+  },
+  {
    "id": "sources/support-matrix#pull-sources:0",
    "page": "sources/support-matrix.md",
    "anchor": "pull-sources",
@@ -7901,7 +7925,7 @@
    "page": "sources/pull.md",
    "anchor": "supported-connectors",
    "heading": "Supported connectors",
-   "text": "| Connector | Typical scope | Notes |\n| --- | --- | --- |\n| Elasticsearch | One or more log or alert index patterns | First-class PIT plus `search_after` path |\n| OpenSearch | OpenSearch-compatible patterns | Not readable yet: the bundled driver reads Elasticsearch only, so the source reads **Error** and its test stops at Identity |\n| Wazuh | `wazuh-alerts-*` or a narrower pattern | Not readable yet, as for OpenSearch. Connect to the indexer, not the Wazuh dashboard |\n\nUse the support matrix for exact current limits.",
+   "text": "| Connector | Typical scope | Notes |\n| --- | --- | --- |\n| Elasticsearch | One or more log or alert index patterns | First-class PIT plus `search_after` path |\n| OpenSearch | OpenSearch-compatible patterns | Not readable yet: the bundled driver reads Elasticsearch only, so the source reads **Error** and its test stops at Identity |\n| Wazuh | `wazuh-alerts-*` or a narrower pattern | Not readable yet, as for OpenSearch. Connect to the indexer, not the Wazuh dashboard |\n\nUse the support matrix for exact current limits.\n\nOpenSearch and Wazuh sources save, but Agentic SOC cannot read them yet, so their key\nguides wait for that read path. Where to find source keys shows how to\ncreate a read-only Elasticsearch API key and where to find an Elastic Cloud endpoint.",
    "console": []
   },
   {
@@ -7981,7 +8005,7 @@
    "page": "sources/http-syslog.md",
    "anchor": "generic-webhook",
    "heading": "Generic webhook",
-   "text": "In **Sources**, select **Add source** and choose **Generic Webhook**. The steps are\nChoose, Configure, Field mapping (optional), Review and save, then **Check delivery**.\nSelect a body format or automatic detection, and choose one authentication mode:\n\n| Mode | Use |\n| --- | --- |\n| `bearer` | Sender provides `Authorization: Bearer ` |\n| `hmac` | Sender signs the exact request body with HMAC-SHA256 |\n| `none` | Only behind a trusted authenticating proxy and restricted network |\n\nEnter the token or shared secret on **Configure**; it is saved with the source in one\nrequest and never shown again. Post records to:\n\n```text\nPOST /api/ingest/<source-id>\n```\n\nSupported text formats include JSON objects/arrays, NDJSON, CEF, LEEF, GELF, and\nkey/value data. The API caps one request body at 25 MiB.",
+   "text": "In **Sources**, select **Add source** and choose **Generic Webhook**. The steps are\nChoose, Configure, Field mapping (optional), Review and save, then **Check delivery**.\nSelect a body format or automatic detection, and choose one authentication mode:\n\n| Mode | Use |\n| --- | --- |\n| `bearer` | Sender provides `Authorization: Bearer ` |\n| `hmac` | Sender signs the exact request body with HMAC-SHA256 |\n| `none` | Only behind a trusted authenticating proxy and restricted network |\n\nEnter the token or shared secret on **Configure**; it is saved with the source in one\nrequest and never shown again. You create the token yourself;\nCreate a token for a webhook source shows how. Post records to:\n\n```text\nPOST /api/ingest/<source-id>\n```\n\nSupported text formats include JSON objects/arrays, NDJSON, CEF, LEEF, GELF, and\nkey/value data. The API caps one request body at 25 MiB.",
    "console": []
   },
   {
@@ -7989,7 +8013,7 @@
    "page": "sources/http-syslog.md",
    "anchor": "bearer-example",
    "heading": "Bearer example",
-   "text": "```bash\ncurl --fail-with-body \\\n  -X POST https://tlsoc.example.com/api/ingest/edr-webhook \\\n  -H 'Authorization: Bearer REPLACE_WITH_SOURCE_TOKEN' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"event\":{\"id\":\"example-001\"},\"source\":{\"ip\":\"192.0.2.10\"},\"message\":\"Synthetic check\"}'\n```\n\nUse the HEC connector for a Splunk HEC event envelope and `Authorization: Splunk\n` semantics.",
+   "text": "```bash\ncurl --fail-with-body \\\n  -X POST https://soc.example.com/api/ingest/edr-webhook \\\n  -H 'Authorization: Bearer REPLACE_WITH_SOURCE_TOKEN' \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"event\":{\"id\":\"example-001\"},\"source\":{\"ip\":\"192.0.2.10\"},\"message\":\"Synthetic check\"}'\n```\n\nUse the HEC connector for a Splunk HEC event envelope and `Authorization: Splunk\n` semantics (next section).",
    "console": []
   },
   {
@@ -7998,6 +8022,14 @@
    "anchor": "delivery-contract",
    "heading": "Delivery contract",
    "text": "Authentication happens before payload parsing. If the batch cannot be persisted,\nAgentic SOC returns `503` with a retry hint rather than claiming success. The sender must\nretain and retry the complete request with stable native event IDs.\n\nAgentic SOC 0.2 does not yet commit an independent durable receipt before correlation. A\nprocess or host failure in that window can lose a pushed record, so keep the sender's\nretry/retention path authoritative.",
+   "console": []
+  },
+  {
+   "id": "sources/http-syslog#splunk-hec-compatible:0",
+   "page": "sources/http-syslog.md",
+   "anchor": "splunk-hec-compatible",
+   "heading": "Splunk HEC-compatible",
+   "text": "The **Splunk HEC (HTTP Event Collector)** connector accepts HEC event envelopes (`event`,\n`time`, `host`, `source`, `sourcetype` and `fields`, one JSON object per line for a batch)\nat the same address as a webhook source:\n\n```text\nPOST /api/ingest/<source-id>\nAuthorization: Splunk <token>\n```\n\n`Authorization: Bearer ` is accepted too. Agentic SOC does not serve\n`/services/collector`, the path a Splunk HEC endpoint uses. Splunk forwarders and the\nFluent Bit `splunk` output add that path themselves, so they cannot send to this\nconnector. Use a sender whose full address you can set, such as the Fluent\nBit `http` output or a script.\n\nYou create the HEC token yourself; **Generate a token** under **HEC token** makes one.\nCreate a token for a Splunk HEC source shows each step with an\nexample request.",
    "console": []
   },
   {

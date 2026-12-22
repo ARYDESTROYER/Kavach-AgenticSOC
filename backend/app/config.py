@@ -147,7 +147,8 @@ class Secrets(BaseSettings):
     # only a configured-boolean via ``configured_status()``). A provider is only
     # queried when BOTH its ``EnrichmentConfig.use_*`` toggle is on AND (for key-gated
     # providers) its key is set. The keyless providers (shodan internetdb / ipinfo
-    # lite / urlhaus / threatfox / malwarebazaar / rdap) need no key here. ---
+    # lite / rdap) need no key here; the abuse.ch trio (urlhaus / threatfox /
+    # malwarebazaar) needs ``abusech_auth_key`` below (Round 21). ---
     greynoise_api_key: str | None = None
     shodan_api_key: str | None = None
     censys_api_id: str | None = None
@@ -162,9 +163,10 @@ class Secrets(BaseSettings):
     urlscan_api_key: str | None = None
     hibp_api_key: str | None = None
     # Project Honeypot http:BL access key (key-gated, enables the ``honeypot`` provider
-    # together with ``EnrichmentConfig.use_honeypot``). abuse.ch optional Auth-Key —
-    # when set, the abuse.ch trio (URLhaus/ThreatFox/MalwareBazaar) sends it as the
-    # ``Auth-Key`` header; unset keeps the keyless public-endpoint behaviour unchanged.
+    # together with ``EnrichmentConfig.use_honeypot``). abuse.ch Auth-Key: the abuse.ch
+    # trio (URLhaus/ThreatFox/MalwareBazaar) sends it as the ``Auth-Key`` header, and
+    # since Round 21 the trio is queried only once it is set (abuse.ch has required a
+    # free Auth-Key since 30 June 2025); unset, the trio reads Needs key.
     honeypot_access_key: str | None = None
     abusech_auth_key: str | None = None
     # --- Round 11 enrichment expansion keys (ALL optional + defaulted None, SECRET
@@ -1241,10 +1243,12 @@ class EnrichmentConfig(BaseModel):
     # --- Round 3 multi-provider threat-intel (ALL additive + defaulted). Each toggle
     # enables one enrichment provider; the per-provider API keys live in the SECRET
     # tier (``Secrets``). Defaults are chosen so the suite is USABLE WITH NO NEW KEYS:
-    # the KEYLESS providers (shodan_internetdb / ipinfo lite / urlhaus / threatfox /
-    # malwarebazaar / rdap) default ON; every key-gated provider defaults OFF (the
-    # operator opts in after configuring its key). A later wave wires the actual
-    # provider clients + the fusion scorer; here these only CARRY the policy. ---
+    # the KEYLESS providers (shodan_internetdb / ipinfo lite / rdap) default ON; the
+    # abuse.ch trio (urlhaus / threatfox / malwarebazaar) defaults ON and runs once
+    # its free Auth-Key (``Secrets.abusech_auth_key``) is set (Round 21); every other
+    # key-gated provider defaults OFF (the operator opts in after configuring its
+    # key). A later wave wires the actual provider clients + the fusion scorer; here
+    # these only CARRY the policy. ---
     use_greynoise: bool = False
     use_shodan_internetdb: bool = True     # keyless (InternetDB)
     use_shodan: bool = False
@@ -1255,9 +1259,9 @@ class EnrichmentConfig(BaseModel):
     use_pulsedive: bool = False
     use_spur: bool = False
     use_xforce: bool = False
-    use_urlhaus: bool = True               # keyless
-    use_threatfox: bool = True             # keyless
-    use_malwarebazaar: bool = True         # keyless
+    use_urlhaus: bool = True               # needs the abuse.ch Auth-Key
+    use_threatfox: bool = True             # needs the abuse.ch Auth-Key
+    use_malwarebazaar: bool = True         # needs the abuse.ch Auth-Key
     use_urlscan: bool = False
     use_hibp: bool = False
     use_rdap: bool = True                  # keyless
