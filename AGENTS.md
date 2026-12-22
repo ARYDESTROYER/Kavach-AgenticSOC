@@ -1567,7 +1567,14 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**The 0.2.1 release preparation is the newest work** (2026-12-21, re-dated 2026-12-22): the
+**Round 21 is the newest round** (started 2026-12-22, in progress) on branch `claude/round21` from
+`dfbcd6bf`, the 0.2.1 re-date on `Testing`. It moves the source version to **0.2.2** on
+documentation line 0.2, with What's new notes that read testing and one placeholder update. Its
+seven research notes, the round plan and the entry chunk ledger are in
+`docs/research/2026-12-round21/`; the packages, their specifications and the records follow
+there, in `CHANGELOG.md` and in the Journal.
+
+**The 0.2.1 release preparation is the newest release work** (2026-12-21, re-dated 2026-12-22): the
 user approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
 2026-12-17), and that push run passed every CI lane and the `CI passed` aggregate. The frozen
 release preparation (REL SPEC section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on
@@ -1595,7 +1602,7 @@ Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement,
 rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
 verified as installable.
 
-**Round 20 is the newest round**: five packages on branch `claude/round20` (from `92ace0fe`,
+**Round 20 preceded Round 21**: five packages on branch `claude/round20` (from `92ace0fe`,
 Round 19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
 built in parts, reviewed and fixed, then merged with a chat integration agent and an integration
 review of the merged tree from six lenses (48 findings, 42 confirmed, fixed in three tracks with

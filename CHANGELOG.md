@@ -14,6 +14,11 @@ History is reconstructed from `git log`.
 
 No changes yet.
 
+## [0.2.2] - 2026-12-22
+
+Testing candidate for the second 0.2 patch, not yet tagged. The frozen release preparation
+moves the `[Unreleased]` notes here and sets the tag date.
+
 ## [0.2.1] - 2026-12-22
 
 The first patch of the 0.2 line, carrying Rounds 17 to 20 as built on `Testing` after the

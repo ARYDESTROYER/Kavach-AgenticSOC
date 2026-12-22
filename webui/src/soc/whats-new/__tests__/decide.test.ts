@@ -126,12 +126,32 @@ describe('the bundled notes', () => {
   // the order the notes list them: Round 19 opens with Event activity, then the Logs explorer
   // (REL SPEC 4.10 and acceptance 13).
   const ROUND20_FEATURED = ['chat-page', 'investigator-reads', 'daily-event-review', 'health-page'];
+  // The notes as 0.2.1 shipped them: the 0.2.1 release and everything older. The 0.2.2
+  // candidate's update sits on top in RELEASE_NOTES and changes none of these readings.
+  const NEWEST_021 = '0.2.1.2026-12-r20';
+  const NOTES_021: ReleaseNotes = {
+    ...RELEASE_NOTES,
+    latest: NEWEST_021,
+    releases: RELEASE_NOTES.releases.slice(RELEASE_NOTES.releases.findIndex((r) => r.version === '0.2.1')),
+  };
 
-  it('name the newest update the build injects, and the welcome announces the chat page, the reads, the daily review and Health', () => {
+  it('name the newest update the build injects: the 0.2.2 candidate, while it is tested', () => {
     expect(RELEASE_NOTES.latest).toBe(WHATS_NEW_LATEST);
     expect(RELEASE_NOTES.releases[0].updates[0].id).toBe(WHATS_NEW_LATEST);
-    expect(WHATS_NEW_LATEST).toBe('0.2.1.2026-12-r20');
-    const plan = decideWhatsNew(RELEASE_NOTES, undefined, { has: all });
+    expect(RELEASE_NOTES.releases[0].version).toBe('0.2.2');
+    expect(WHATS_NEW_LATEST.startsWith('0.2.2.')).toBe(true);
+    expect(NOTES_021.releases[0].updates[0].id).toBe(NEWEST_021);
+  });
+
+  it('show an account that saw the newest 0.2.1 update only the 0.2.2 news', () => {
+    const plan = decideWhatsNew(RELEASE_NOTES, NEWEST_021, { has: all });
+    expect(plan?.kind).toBe('updates');
+    expect(plan?.release.version).toBe('0.2.2');
+    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST]);
+  });
+
+  it('welcome to 0.2.1 with the chat page, the reads, the daily review and Health', () => {
+    const plan = decideWhatsNew(NOTES_021, undefined, { has: all });
     expect(plan?.kind).toBe('welcome');
     expect(plan?.release.version).toBe('0.2.1');
     expect(plan?.highlights.map((h) => h.id)).toEqual([...ROUND20_FEATURED, 'event-activity']);
@@ -146,10 +166,10 @@ describe('the bundled notes', () => {
   });
 
   it('show an account that saw 0.2.0 the four 0.2.1 updates, the newest first', () => {
-    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.0.2026-12', { has: all });
+    const plan = decideWhatsNew(NOTES_021, '0.2.0.2026-12', { has: all });
     expect(plan?.kind).toBe('updates');
     expect(plan?.updates.map((u) => u.id)).toEqual([
-      WHATS_NEW_LATEST,
+      NEWEST_021,
       '0.2.1.2026-12-r19',
       '0.2.1.2026-12-r18',
       '0.2.1.2026-12',
@@ -159,22 +179,22 @@ describe('the bundled notes', () => {
   });
 
   it('show an account that saw the first 0.2.1 update the three newer ones, newest first', () => {
-    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.1.2026-12', { has: all });
+    const plan = decideWhatsNew(NOTES_021, '0.2.1.2026-12', { has: all });
     expect(plan?.kind).toBe('updates');
-    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST, '0.2.1.2026-12-r19', '0.2.1.2026-12-r18']);
+    expect(plan?.updates.map((u) => u.id)).toEqual([NEWEST_021, '0.2.1.2026-12-r19', '0.2.1.2026-12-r18']);
     expect(plan?.highlights.map((h) => h.id)).toEqual([...ROUND20_FEATURED, 'event-activity']);
   });
 
   it('show an account that saw the event logs update only the newest one', () => {
-    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.1.2026-12-r19', { has: all });
+    const plan = decideWhatsNew(NOTES_021, '0.2.1.2026-12-r19', { has: all });
     expect(plan?.kind).toBe('updates');
-    expect(plan?.updates.map((u) => u.id)).toEqual([WHATS_NEW_LATEST]);
+    expect(plan?.updates.map((u) => u.id)).toEqual([NEWEST_021]);
     expect(plan?.highlights.map((h) => h.id)).toEqual(ROUND20_FEATURED);
   });
 
   it('leave the daily review out of the dialog for a viewer who cannot read hunts', () => {
     const has = (resource: string, action: string) => !(resource === 'hunts' && action === 'read');
-    const plan = decideWhatsNew(RELEASE_NOTES, '0.2.0.2026-12', { has });
+    const plan = decideWhatsNew(NOTES_021, '0.2.0.2026-12', { has });
     expect(plan?.highlights.map((h) => h.id)).toEqual([
       'chat-page',
       'investigator-reads',
@@ -186,12 +206,12 @@ describe('the bundled notes', () => {
 
   it('keep hunting in chat from a viewer who cannot read sources, without changing the welcome', () => {
     const has = (resource: string, action: string) => !(resource === 'sources' && action === 'read');
-    const update = RELEASE_NOTES.releases[0].updates[0];
+    const update = NOTES_021.releases[0].updates[0];
     const hunting = update.highlights.find((h) => h.id === 'hunting-in-chat');
     expect(hunting).toBeDefined();
     expect(highlightUsable(hunting!, has)).toBe(false);
     expect(highlightUsable(hunting!, all)).toBe(true);
-    const plan = decideWhatsNew(RELEASE_NOTES, undefined, { has });
+    const plan = decideWhatsNew(NOTES_021, undefined, { has });
     expect(plan?.highlights.map((h) => h.id)).toEqual([...ROUND20_FEATURED, 'event-activity']);
   });
 

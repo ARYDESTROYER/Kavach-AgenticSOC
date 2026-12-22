@@ -17,6 +17,20 @@ once per installation.
 
 Each release record holds the full notes and the known limits of that release.
 
+## Agentic SOC 0.2.2
+
+Testing candidate, not yet released. The next 0.2 patch, in progress. Version 0.2.2 is being built on Testing. Its highlights are added here as the work lands.
+
+Read the [Agentic SOC 0.2.2 release record](0.2.2.md).
+
+What changed in this version, newest first.
+
+### Not yet released
+
+Work in progress.
+
+- **Version 0.2.2 is in progress** (Improved, Platform). The next patch of the 0.2 line is being built. This note is replaced with its highlights before the release. [Read more](0.2.2.md).
+
 ## Agentic SOC 0.2.1
 
 Released 22 December 2026. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.

@@ -1,0 +1,61 @@
+# Round 21 entry chunk ledger
+
+The Console's entry chunk (`dist/assets/index-*.js`, the file `dist/index.html` loads first) is
+held to `PRE_REVAMP_ENTRY_BYTES` 317,962 B plus `REVAMP_ENTRY_BUDGET_BYTES` 1,024 B, a budget of
+**318,986 B**, under a hard ceiling of 400,000 B
+(`webui/src/soc/__tests__/bundle-first-paint.test.ts`). Round 21 does not rebase the baseline:
+a rebase needs an explicit decision recorded in the Journal (PLAN 5.5).
+
+## Measured at the start of the round (R21-BASE)
+
+Measured on the R21-BASE tree: version 0.2.2, the placeholder What's new update
+`0.2.2.2026-12`, and no product change since `dfbcd6bf`. Both builds are the full
+`npm run build` (Help Center bundle, `tsc --noEmit`, Vite) with 3,828 modules and no warnings.
+Sizes are bytes on disk, as the test reads them.
+
+| Build | Stamp | Entry chunk | Headroom to 318,986 B |
+|---|---|---|---|
+| Unstamped | none (`TLSOC_*` release variables unset) | **318,013 B** | 973 B |
+| Stamped as CI builds it | `TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`, a 40-character `TLSOC_BUILD_SHA`, an ISO `TLSOC_BUILD_DATE` | **318,059 B** | 927 B |
+
+The stamp adds 46 B (the full commit id and the build time). For comparison, the Round 20
+closing gates read 318,063 B stamped and 318,017 B unstamped with the update id
+`0.2.1.2026-12-r20`.
+
+### The update id is in the entry
+
+The newest What's new update id is compared in the entry chunk (`WHATS_NEW_LATEST` in
+`webui/vite.config.ts`), so its length moves the entry byte for byte. The placeholder
+`0.2.2.2026-12` is 13 characters, 4 fewer than `0.2.1.2026-12-r20`, which is why this tree reads
+4 B below Round 20. The records package (REC) replaces it with the round's update id:
+
+| Final id form | Length | Stamped entry | Headroom |
+|---|---|---|---|
+| `0.2.2.2026-12-r21` | 17 | about 318,063 B | about 923 B |
+| `0.2.2.2026-12-28-r21` (a full date) | 20 | about 318,066 B | about 920 B |
+
+The allocations below are made against **920 B**, the smaller of the two, so REC's id never
+needs a byte from a package.
+
+## Allocations (PLAN 5.5)
+
+Each package measures its stamped entry in its as-built note and states the bytes it used.
+
+| Package | Allowance | Fallback if over |
+|---|---|---|
+| UIL | at most 300 B (route fallback anatomy, one archetype attribute) | one archetype for every page |
+| UIG2 | at most 80 B (release pill collapse as CSS) | CSS only, 0 B |
+| TOUR | at most 350 B (gate, start store, router key) | fold into `WhatsNewGate` as one `OnboardingGate`; drop the Demo chip item |
+| Every other package | 0 B (lazy only; a bundle-first-paint case per new module) | none: a byte in the entry fails review |
+| Reserve for INT | at least 150 B | |
+| **Allocated** | **880 B** | |
+| Unallocated | 40 B (43 B with the 17-character id) | kept unspent |
+
+## Running record
+
+Packages append a row when they merge into `claude/round21`; the integration package (INT)
+appends the merged figure.
+
+| Step | Stamped entry | Change | Headroom | Note |
+|---|---|---|---|---|
+| R21-BASE | 318,059 B | | 927 B | version 0.2.2, placeholder update id |

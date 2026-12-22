@@ -7,6 +7,11 @@
 > Everything in here is verified against the repo as of the date below — not from memory.
 
 - **Repo:** `ARYDESTROYER/Kavach-AgenticSOC`  ·  **Integration target:** `Testing`  ·  **Date:** 2026-12-22
+- **Round 21 (newest, 2026-12, in progress):** on `claude/round21` from `dfbcd6bf`, the 0.2.1
+  re-date on `Testing`. Its first commit moves the source version to 0.2.2 on documentation line
+  0.2 (What's new notes `docs/releases/notes/0.2.2.json` reading testing, with one placeholder
+  update) and adds the research notes, the round plan and the entry chunk ledger in
+  `docs/research/2026-12-round21/`. Package work follows the plan there.
 - **0.2.1 release preparation (2026-12-21, re-dated 2026-12-22, after Round 20):** the user
   approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
   2026-12-17), whose push run passed every CI lane and the `CI passed` aggregate. The frozen
@@ -32,7 +37,7 @@
   recorded after they happen (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
   Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0) is still open for 0.2.0
   and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.
-- **Round 20 (newest, 2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
+- **Round 20 (2026-12):** five packages on `claude/round20` (from `92ace0fe`, Round
   19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
   built in parts, reviewed and fixed, then merged with a chat integration agent and an
   integration review of the merged tree from six lenses (48 findings, 42 confirmed, fixed in

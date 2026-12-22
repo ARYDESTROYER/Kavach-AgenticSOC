@@ -195,10 +195,10 @@ PR_INTO_TESTING = {
 UNRELEASED_FAILURE = "the [Unreleased] section must read exactly 'No changes yet.'"
 
 
-def test_the_version_is_0_2_1_on_documentation_line_0_2() -> None:
-    assert VERSION == "0.2.1" == __version__
+def test_the_version_is_0_2_2_on_documentation_line_0_2() -> None:
+    assert VERSION == "0.2.2" == __version__
     mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    assert 'product_version: "0.2.1"' in mkdocs
+    assert 'product_version: "0.2.2"' in mkdocs
     assert 'docs_version: "0.2"' in mkdocs
 
 

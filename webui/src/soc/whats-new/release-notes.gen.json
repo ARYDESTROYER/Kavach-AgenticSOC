@@ -1,8 +1,39 @@
 {
   "schema": 1,
   "generated_by": "scripts/build_release_notes.py",
-  "latest": "0.2.1.2026-12-r20",
+  "latest": "0.2.2.2026-12",
   "releases": [
+    {
+      "version": "0.2.2",
+      "status": "testing",
+      "date": null,
+      "title": "The next 0.2 patch, in progress",
+      "summary": "Version 0.2.2 is being built on Testing. Its highlights are added here as the work lands.",
+      "docs": "releases/0.2.2/",
+      "updates": [
+        {
+          "id": "0.2.2.2026-12",
+          "date": null,
+          "title": "Work in progress",
+          "highlights": [
+            {
+              "id": "work-in-progress",
+              "kind": "improved",
+              "area": "platform",
+              "title": "Version 0.2.2 is in progress",
+              "summary": "The next patch of the 0.2 line is being built. This note is replaced with its highlights before the release.",
+              "details": [],
+              "featured": false,
+              "requires": null,
+              "open": null,
+              "help": "releases/0.2.2/",
+              "screenshot": null
+            }
+          ]
+        }
+      ],
+      "records": []
+    },
     {
       "version": "0.2.1",
       "status": "released",

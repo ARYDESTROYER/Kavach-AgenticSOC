@@ -26,7 +26,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 VERSION = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
-NOTES_021 = ROOT / "docs" / "releases" / "notes" / "0.2.1.json"
+#: The release these records describe. The root VERSION moves on with the next candidate
+#: (0.2.2 from Round 21), so every 0.2.1 record is read by this name, never by VERSION.
+RELEASE = "0.2.1"
+NOTES_021 = ROOT / "docs" / "releases" / "notes" / f"{RELEASE}.json"
 
 #: The three 0.2.1 updates before Round 20, newest first, with the dates REL-D10 gave them.
 #: Their ids never change once published; their dates hold through the freeze.
@@ -59,8 +62,8 @@ def _notes() -> dict:
 # --------------------------------------------------------------------------- #
 def test_the_notes_name_this_release_on_its_documentation_line() -> None:
     notes = _notes()
-    assert VERSION == "0.2.1"
-    assert notes["version"] == VERSION
+    assert notes["version"] == RELEASE
+    assert notes["docs"] == f"releases/{RELEASE}/"
     assert notes["status"] in ("testing", "released")
 
 
@@ -86,7 +89,7 @@ def test_the_generated_notes_carry_the_same_dates() -> None:
     generated = json.loads(
         (ROOT / "webui" / "src" / "soc" / "whats-new" / "release-notes.gen.json").read_text(encoding="utf-8")
     )
-    release = next(r for r in generated["releases"] if r["version"] == VERSION)
+    release = next(r for r in generated["releases"] if r["version"] == RELEASE)
     dated = {u["id"]: u.get("date") for u in release["updates"]}
     for update_id, date in UPDATES_BEFORE_ROUND20:
         assert dated.get(update_id) == date, update_id
@@ -125,7 +128,7 @@ def test_the_round_20_update_has_its_seven_highlights_in_order() -> None:
 
 
 def test_each_featured_round_20_highlight_has_a_light_and_a_dark_image() -> None:
-    folder = ROOT / "docs" / "assets" / "releases" / VERSION
+    folder = ROOT / "docs" / "assets" / "releases" / RELEASE
     for highlight in _round20()["highlights"]:
         shot = highlight.get("screenshot")
         if highlight.get("featured"):
@@ -198,13 +201,13 @@ def test_the_lane_plants_the_round_19_data(plant: str) -> None:
 # frozen records skip until the notes read ``released``; the allowlist check runs always.
 # --------------------------------------------------------------------------- #
 CHANGELOG = ROOT / "CHANGELOG.md"
-RELEASE_PAGE = ROOT / "docs" / "releases" / f"{VERSION}.md"
+RELEASE_PAGE = ROOT / "docs" / "releases" / f"{RELEASE}.md"
 CHECK_VERSION = ROOT / "scripts" / "check_version.py"
 ACCEPTANCE = ROOT / "docs" / "research" / "2026-12-round20" / "rel" / "acceptance"
 RELEASE_PAGE_BUDGET = 60_000
 RELEASE_PAGE_MARKERS = (
-    f"# Agentic SOC {VERSION}",
-    f"annotated tag `v{VERSION}`",
+    f"# Agentic SOC {RELEASE}",
+    f"annotated tag `v{RELEASE}`",
     "Exact Stable build identity",
     "Immutable annotated-tag checklist",
     "TLSOC_RELEASE_CHANNEL=stable",
@@ -217,7 +220,7 @@ CHECK_VERSION_CONTEXTS = {
     "branch": {},
     "pull-request-into-main": {"GITHUB_BASE_REF": "main"},
     "main": {"TLSOC_SOURCE_REF": "refs/heads/main", "TLSOC_RELEASE_CHANNEL": "stable"},
-    "tag": {"TLSOC_SOURCE_REF": f"refs/tags/v{VERSION}", "TLSOC_RELEASE_CHANNEL": "stable"},
+    "tag": {"TLSOC_SOURCE_REF": f"refs/tags/v{RELEASE}", "TLSOC_RELEASE_CHANNEL": "stable"},
 }
 #: The CHANGELOG sub-headings the [Unreleased] notes carried, kept under [0.2.1].
 SUBHEADINGS = ("Added", "Changed", "Fixed", "Deprecated", "Removed", "Security", "Upgrade notes")
@@ -272,7 +275,7 @@ STALE_STATUS_PATTERNS = {
 #: The historical sentences the scan accepts, reviewed like code: (file, a phrase that
 #: names the sentence, the pattern it trips, why it stays). Each must still exist.
 STALE_STATUS_ALLOWLIST = (
-    ("AGENTS.md", "**Round 20 is the newest round**", "0.2.1 a Testing candidate",
+    ("AGENTS.md", "**Round 20 preceded Round 21**", "0.2.1 a Testing candidate",
      "history: Round 20 folded into the untagged candidate when it merged"),
     ("AGENTS.md", "**Round 19** was a UI foundations package", "0.2.1 a Testing candidate",
      "history: Round 19 folded into the untagged candidate"),
@@ -280,7 +283,7 @@ STALE_STATUS_ALLOWLIST = (
      "history: Round 18 folded into the untagged candidate"),
     ("AGENTS.md", "**Round 17** (four packages", "0.2.1 a Testing candidate",
      "history: Round 17 opened the candidate"),
-    ("docs/HANDOFF.md", "**Round 20 (newest, 2026-12):**", "0.2.1 a Testing candidate",
+    ("docs/HANDOFF.md", "**Round 20 (2026-12):**", "0.2.1 a Testing candidate",
      "history: Round 20 folded into the untagged candidate when it merged"),
     ("docs/HANDOFF.md", "**Round 19 (2026-12):**", "0.2.1 a Testing candidate",
      "history: Round 19 folded into the untagged candidate"),
@@ -306,6 +309,13 @@ def _frozen() -> bool:
 
 frozen_only = pytest.mark.skipif(
     not _frozen(), reason="the frozen release preparation has not marked the notes released yet"
+)
+#: The checks of the whole frozen tree (check_version in every release context, an empty
+#: [Unreleased]) hold only while the root VERSION is still this release. Once Round 21
+#: moved the tree on to the next candidate, the next frozen preparation carries its own.
+frozen_tree_only = pytest.mark.skipif(
+    not _frozen() or VERSION != RELEASE,
+    reason=f"the tree has moved on from {RELEASE} to the next candidate",
 )
 
 
@@ -384,9 +394,10 @@ def test_no_current_status_statement_still_names_the_candidate() -> None:
 
 @frozen_only
 def test_the_unreleased_section_is_empty_and_the_dates_agree() -> None:
-    assert _changelog_section("[Unreleased]").strip() == "No changes yet."
+    if VERSION == RELEASE:
+        assert _changelog_section("[Unreleased]").strip() == "No changes yet."
     heading = re.search(
-        rf"^## \[{re.escape(VERSION)}\] - (\d{{4}}-\d{{2}}-\d{{2}})$",
+        rf"^## \[{re.escape(RELEASE)}\] - (\d{{4}}-\d{{2}}-\d{{2}})$",
         CHANGELOG.read_text(encoding="utf-8"),
         re.MULTILINE,
     )
@@ -409,7 +420,7 @@ def test_the_release_page_fits_and_carries_its_markers_and_the_maintainer_action
     assert positions == sorted(positions), positions
 
 
-@frozen_only
+@frozen_tree_only
 @pytest.mark.parametrize("context", list(CHECK_VERSION_CONTEXTS), ids=list(CHECK_VERSION_CONTEXTS))
 def test_check_version_passes_on_the_frozen_tree(context: str) -> None:
     env = {k: v for k, v in os.environ.items() if k not in RELEASE_CONTEXT_ENV}
@@ -420,7 +431,7 @@ def test_check_version_passes_on_the_frozen_tree(context: str) -> None:
     assert result.returncode == 0, result.stderr
 
 
-@frozen_only
+@frozen_tree_only
 @pytest.mark.parametrize("context", ["pull-request-into-main", "main", "tag"])
 def test_check_version_refuses_the_pre_freeze_records_on_a_release_ref(
     tmp_path: Path, context: str
@@ -472,7 +483,7 @@ def test_check_version_refuses_the_pre_freeze_records_on_a_release_ref(
 
 @frozen_only
 def test_the_021_section_keeps_every_entry_the_unreleased_section_held() -> None:
-    section = _changelog_section(f"[{VERSION}]")
+    section = _changelog_section(f"[{RELEASE}]")
     for heading in SUBHEADINGS:
         assert re.search(rf"^### {re.escape(heading)}$", section, re.MULTILINE), heading
     leads = Counter(
@@ -516,7 +527,8 @@ def test_the_readme_badge_sentence_names_the_main_commit_as_stable() -> None:
     """A Stable-stamped build of the accepted main commit reads Stable before the tag exists
     (section 5.6 step 6), so the badge sentence never ties Stable to the tag alone."""
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    sentences = [s for s in _sentences(text) if f"`v{VERSION} · Stable` on" in s]
+    # Any version: the example follows the newest release, and the rule holds for each.
+    sentences = [s for s in _sentences(text) if re.search(r"`v\d+\.\d+\.\d+ · Stable` on", s)]
     assert sentences, "README no longer gives the badge example"
     for sentence in sentences:
         assert "`main` commit" in sentence and "stamped Stable" in sentence, sentence[:200]
@@ -545,7 +557,7 @@ def test_the_prepared_head_receipt_when_committed_names_what_it_proves() -> None
 #: The current-status blocks section 5.4 flips, each found by the phrase that opens it. A block
 #: runs to the next blank line or the next top-level list item.
 STATUS_BLOCKS = (
-    ("AGENTS.md", "**The 0.2.1 release preparation is the newest work**"),
+    ("AGENTS.md", "**The 0.2.1 release preparation is the newest release work**"),
     ("docs/HANDOFF.md", "**0.2.1 release preparation ("),
     ("ROADMAP.md", "**Release preparation ("),
 )
@@ -581,7 +593,7 @@ def test_the_status_blocks_name_the_tag_day_and_the_whats_new_check_on_main() ->
 #: The records a release reads from first. A line that opens a list item while a code span of
 #: the line before it is still open breaks the span in two (CommonMark lets a list item
 #: interrupt a paragraph), as `## [0.2.1] - <date>` split across two lines once did.
-RECORDS_WITH_CODE_SPANS = ("AGENTS.md", "docs/HANDOFF.md", "ROADMAP.md", "CHANGELOG.md", f"docs/releases/{VERSION}.md")
+RECORDS_WITH_CODE_SPANS = ("AGENTS.md", "docs/HANDOFF.md", "ROADMAP.md", "CHANGELOG.md", f"docs/releases/{RELEASE}.md")
 
 
 def test_no_record_line_opens_a_list_item_inside_a_code_span() -> None:

@@ -1,6 +1,6 @@
 {
  "schema": 1,
- "product_version": "0.2.1",
+ "product_version": "0.2.2",
  "docs_version": "0.2",
  "pages": {
   "index.md": {
@@ -730,14 +730,14 @@
    "path": "releases/whats-new/",
    "tier": "guide"
   },
-  "releases/0.2.1.md": {
-   "title": "Agentic SOC 0.2.1",
-   "description": "Release record of Agentic SOC 0.2.1, the first patch release of the 0.2 line, with a rebuilt chat page, investigations that can read your log sources, alerts and event logs told apart, a daily event review, a Health page, event logs beside alerts, a Logs explorer, a page and a fuller Test connection for each source, runbook trials, a visual case Summary and the restored sign-in page.",
+  "releases/0.2.2.md": {
+   "title": "Agentic SOC 0.2.2",
+   "description": "Testing candidate for the second patch of the 0.2 line. Work in progress.",
    "nav": [
     "Releases and versions",
-    "Agentic SOC 0.2.1"
+    "Agentic SOC 0.2.2"
    ],
-   "path": "releases/0.2.1/",
+   "path": "releases/0.2.2/",
    "tier": "operate"
   },
   "releases/channels.md": {
@@ -767,7 +767,7 @@
    "page": "index.md",
    "anchor": "",
    "heading": "",
-   "text": "Use the product, administer the platform, and operate the release that is actually installed.\n\nThis is the **product documentation**, also called the **Help Center**, for Agentic SOC.\nThe first section is the user and analyst guide; administration, deployment,\nreference, and release material live in the same searchable portal.\n\nInfo: Matched to this app\n\n**Documentation 0.2** describes **Agentic SOC 0.2.1**. The application bundles this\nHelp Center from the same accepted source and serves it on the application\norigin under `/docs/0.2/`. Use it as the authority for the behaviour and controls\navailable in the running build. The channel badge identifies whether that build\nis a Testing candidate or a supported Stable release.",
+   "text": "Use the product, administer the platform, and operate the release that is actually installed.\n\nThis is the **product documentation**, also called the **Help Center**, for Agentic SOC.\nThe first section is the user and analyst guide; administration, deployment,\nreference, and release material live in the same searchable portal.\n\nInfo: Matched to this app\n\n**Documentation 0.2** describes **Agentic SOC 0.2.2**. The application bundles this\nHelp Center from the same accepted source and serves it on the application\norigin under `/docs/0.2/`. Use it as the authority for the behaviour and controls\navailable in the running build. The channel badge identifies whether that build\nis a Testing candidate or a supported Stable release.",
    "console": []
   },
   {
@@ -847,7 +847,7 @@
    "page": "index.md",
    "anchor": "release-status",
    "heading": "Release status",
-   "text": "Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the\naccepted source tree promotes through a protected pull request to **`main` /\nStable**. The current release uses SemVer `0.2.1`, the first patch of the 0.2 line; compatible\ndocumentation uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,\nand the project is licensed under Apache-2.0.",
+   "text": "Agentic SOC uses one promotion path: feature branches merge into **Testing**, and the\naccepted source tree promotes through a protected pull request to **`main` /\nStable**. The current release uses SemVer `0.2.1`, the first patch of the 0.2 line; the source\non `Testing` carries the next candidate, `0.2.2`, which is not tagged yet; compatible\ndocumentation uses the major.minor line `0.2`. The repository is `ARYDESTROYER/Kavach-AgenticSOC`,\nand the project is licensed under Apache-2.0.",
    "console": []
   },
   {
@@ -855,7 +855,7 @@
    "page": "index.md",
    "anchor": "release-status",
    "heading": "Release status",
-   "text": "The repository uses `main` for accepted source and retains `Testing` for\nintegration. Version 0.2.1 is Stable only when the exact accepted `main` commit has\nthe immutable `v0.2.1` tag and matching signed/public artifacts and every canonical\nruntime acceptance gate passes: the v0.1.1 bootstrap, the Console update from 0.2.0 and\nthe rollback to 0.2.0. Until then the last Stable release verified as installable is\nv0.1.1. Repository\nprotections and the native Pages deployment remain\nadministrator-controlled and must be verified independently before treating a\nbranch, workflow run, or public URL as accepted. The immutable `v0.1.4` and\n`v0.1.5` tags are failed, non-installable publication records. Version `v0.1.9`\nis also non-installable: its constrained signed-plan check failed before Release\npublication. Version `v0.1.10` is immutable and non-installable: its signed-release\nworkflow timed out during the emulated Web Console builder before the complete\nartifact set or GitHub Release existed. Version 0.1.11 completed image and plan\nverification but failed during post-verification cleanup before its GitHub Release\nor canonical assets were published. Version 0.1.12 completed the entire public,\nsigned publication, but canonical v0.1.1 bootstrap failed closed before application\nmutation because matching absent legacy state-schema labels were normalized\nasymmetrically. It is bootstrap-blocked and not an installation source. The 0.1.13\ncandidate was never tagged; its correction is folded into 0.2.0. The `v0.2.0` tag and its\nsigned release were published on 2026-12-02; its canonical runtime acceptance is still\nopen.\nRead Agentic SOC 0.2.1, Agentic SOC 0.2.0,\nthe unpublished 0.1.13 candidate,\nthe 0.1.12 bootstrap-blocked publication record,\nthe 0.1.11 failed-publication record,\nthe 0.1.10 failed-publication record,\nthe 0.1.9 failed-publication record,\nthe 0.1.8 bootstrap-blocked publication record,\nthe 0.1.7 bootstrap-blocked publication record,\nthe 0.1.6 bootstrap-blocked publication record,\nthe 0.1.5 failed-publication record,\nthe 0.1.4 failed-publication record,\nrelease channels and versioning, and\nknown limitations before deployment.",
+   "text": "The repository uses `main` for accepted source and retains `Testing` for\nintegration. Version 0.2.1 is Stable only when the exact accepted `main` commit has\nthe immutable `v0.2.1` tag and matching signed/public artifacts and every canonical\nruntime acceptance gate passes: the v0.1.1 bootstrap, the Console update from 0.2.0 and\nthe rollback to 0.2.0. Until then the last Stable release verified as installable is\nv0.1.1. Repository\nprotections and the native Pages deployment remain\nadministrator-controlled and must be verified independently before treating a\nbranch, workflow run, or public URL as accepted. The immutable `v0.1.4` and\n`v0.1.5` tags are failed, non-installable publication records. Version `v0.1.9`\nis also non-installable: its constrained signed-plan check failed before Release\npublication. Version `v0.1.10` is immutable and non-installable: its signed-release\nworkflow timed out during the emulated Web Console builder before the complete\nartifact set or GitHub Release existed. Version 0.1.11 completed image and plan\nverification but failed during post-verification cleanup before its GitHub Release\nor canonical assets were published. Version 0.1.12 completed the entire public,\nsigned publication, but canonical v0.1.1 bootstrap failed closed before application\nmutation because matching absent legacy state-schema labels were normalized\nasymmetrically. It is bootstrap-blocked and not an installation source. The 0.1.13\ncandidate was never tagged; its correction is folded into 0.2.0. The `v0.2.0` tag and its\nsigned release were published on 2026-12-02; its canonical runtime acceptance is still\nopen.\nRead Agentic SOC 0.2.2, Agentic SOC 0.2.1,\nAgentic SOC 0.2.0,\nthe unpublished 0.1.13 candidate,\nthe 0.1.12 bootstrap-blocked publication record,\nthe 0.1.11 failed-publication record,\nthe 0.1.10 failed-publication record,\nthe 0.1.9 failed-publication record,\nthe 0.1.8 bootstrap-blocked publication record,\nthe 0.1.7 bootstrap-blocked publication record,\nthe 0.1.6 bootstrap-blocked publication record,\nthe 0.1.5 failed-publication record,\nthe 0.1.4 failed-publication record,\nrelease channels and versioning, and\nknown limitations before deployment.",
    "console": []
   },
   {
@@ -11406,6 +11406,22 @@
    ]
   },
   {
+   "id": "releases/whats-new#agentic-soc-022:0",
+   "page": "releases/whats-new.md",
+   "anchor": "agentic-soc-022",
+   "heading": "Agentic SOC 0.2.2",
+   "text": "Testing candidate, not yet released. The next 0.2 patch, in progress. Version 0.2.2 is being built on Testing. Its highlights are added here as the work lands.\n\nRead the Agentic SOC 0.2.2 release record.\n\nWhat changed in this version, newest first.",
+   "console": []
+  },
+  {
+   "id": "releases/whats-new#not-yet-released:0",
+   "page": "releases/whats-new.md",
+   "anchor": "not-yet-released",
+   "heading": "Not yet released",
+   "text": "Work in progress.\n\n- **Version 0.2.2 is in progress** (Improved, Platform). The next patch of the 0.2 line is being built. This note is replaced with its highlights before the release. Read more.",
+   "console": []
+  },
+  {
    "id": "releases/whats-new#agentic-soc-021:0",
    "page": "releases/whats-new.md",
    "anchor": "agentic-soc-021",
@@ -11814,389 +11830,51 @@
    "console": []
   },
   {
-   "id": "releases/0.2.1#:0",
-   "page": "releases/0.2.1.md",
+   "id": "releases/0.2.2#:0",
+   "page": "releases/0.2.2.md",
    "anchor": "",
    "heading": "",
-   "text": "Agentic SOC **0.2.1** is the first patch release of documentation line **0.2**. It carries\neverything built on `Testing` after the `v0.2.0` tag, Rounds 17 to 20, and is Stable from the\nexact accepted `main` commit that carries the annotated tag `v0.2.1`. This page is its release record: what is\nnew, what changes for scripts and operators, the upgrade from 0.2.0 and the rollback to it, the\nsigned artifacts and how to verify them.\n\nThe intended tag date is **2026-12-22**, the date of the `[0.2.1]` heading in `CHANGELOG.md`,\nof the What's new notes and of the newest update, `0.2.1.2026-12-r20`. The date first intended\nwas 2026-12-21; no tag was pushed that day, so these records were re-dated through `Testing`\nbefore a fresh promotion.\n`scripts/check_version.py` requires the notes date to match the heading on `main` and on the\ntag, but no gate compares them with the day the tag is cut. So if the tag slips past that day,\na change through `Testing` re-dates the heading, the notes `date`, the newest update's `date`\nand this paragraph, runs `python3 scripts/build_release_notes.py` and\n`python3 scripts/build_app_knowledge.py` and commits what they regenerate, and a fresh\npromotion follows. The three earlier 0.2.1 updates keep their dates (3, 9 and 14 December\n2026), and no update id ever changes.\n\nWarning: A candidate is not an installable Stable release",
+   "text": "Agentic SOC **0.2.2** is the second patch release of documentation line **0.2**. It is a\n**Testing candidate**. It is not tagged and it is not an installable Stable release yet. This\npage is its release record so far. The work is in progress: the round's packages fill in what\nis new, what changes for scripts and operators and the upgrade from 0.2.1, and the frozen\nrelease preparation completes the record before the tag.\n\nWarning: A candidate is not an installable Stable release\n\nBranch content, a version string, an image tag or a signature alone is not update\nauthority. Version 0.2.2 is installable only after the exact accepted `main` commit\nhas the immutable annotated tag `v0.2.2`, the tag and release workflows pass, all\nthree public pinned images and signatures verify, the canonical plan and bundle\npublish, and canonical supervised-update plus browser acceptance succeeds. Never move\nor reuse the tag.",
    "console": []
   },
   {
-   "id": "releases/0.2.1#:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "",
-   "heading": "",
-   "text": "Branch content, a version string, an image tag or a signature alone is not update\nauthority. Version 0.2.1 is installable only after the exact accepted `main` commit\nhas the immutable annotated tag `v0.2.1`, the tag and release workflows pass, all\nthree public pinned images and signatures verify, the canonical plan and bundle\npublish, and canonical supervised-update plus browser acceptance succeeds: the v0.1.1\nbootstrap, the Console update from a bootstrapped 0.2.0 and the rollback to 0.2.0 (see\nMaintainer actions). Until then the last verified installable\nStable release is v0.1.1. Never move or reuse the tag.",
+   "id": "releases/0.2.2#what-is-new:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "what-is-new",
+   "heading": "What is new",
+   "text": "Work in progress. The\nchangelog\nlists every change under `[Unreleased]` until the release is cut, and\nWhat's new shows the update as it is filled in.",
    "console": []
   },
   {
-   "id": "releases/0.2.1#a-rebuilt-chat-page:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "a-rebuilt-chat-page",
-   "heading": "A rebuilt chat page",
-   "text": "Workspace Chat is one centred column that every part of an answer lines up with. A new chat\nputs the message box in the middle of the page where there is room, with the suggestions under\nit. Every answer opens with one line saying what the assistant did, a short first paragraph is\nset larger, charts and tables sit on panels like the dashboards', follow-ups are a short list,\nand on a phone each answer keeps its sources and cost in sight. Chat says when the browser\nreports you are offline. See Workspace Chat.",
+   "id": "releases/0.2.2#what-changes-for-scripts-and-operators:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "what-changes-for-scripts-and-operators",
+   "heading": "What changes for scripts and operators",
+   "text": "Nothing yet beyond the version: the source, package, image and OpenAPI version reads\n`0.2.2`, and the documentation line stays `0.2`.",
    "console": []
   },
   {
-   "id": "releases/0.2.1#investigations-that-can-read-your-log-sources:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "investigations-that-can-read-your-log-sources",
-   "heading": "Investigations that can read your log sources",
-   "text": "By default the investigator reads the case's own source, as before, and now every read is\naudited before it is sent and listed on the case's **AI investigation** tab under **What the\ninvestigator read**, with its source, window, result and query. Turned on in **Settings →\nAdvanced → Investigator log access**, investigations read every log source you can browse,\nfrom the case's window, within 12 reads by default, and a finding cites only events the\ninvestigation saw, by source. **Compare with your analysts' classifications** measures the\nchange on your own cases before you switch. It is off by default because its caps are about six\ntimes the original access's. See\nWhat the investigator reads.",
+   "id": "releases/0.2.2#upgrade-from-021:0",
+   "page": "releases/0.2.2.md",
+   "anchor": "upgrade-from-021",
+   "heading": "Upgrade from 0.2.1",
+   "text": "So far the upgrade changes no state schema, updater protocol, signed plan schema or frozen\nCompose base, and the update repository stays `ARYDESTROYER/Kavach-AgenticSOC`. Back up the\nstate store and deployment secrets before changing versions, and read\nKnown limitations.",
    "console": []
   },
   {
-   "id": "releases/0.2.1#alerts-event-logs-and-undeclared-records:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "alerts-event-logs-and-undeclared-records",
-   "heading": "Alerts, event logs and undeclared records",
-   "text": "Every row and count that chat, investigations, hunts and the Logs page read says whether a\nrecord is an alert, an event log or from a feed with no declared role, from the feed's declared\nrole, and an undeclared record is never called either. The Logs page offers a **Kind** column\n(under **Columns**) and a **Kind** split, chat tables show each record's kind with **Rows shown** and **Records by\nkind**, and an answer filtered to alerts opens them in Logs. See\nAlerts, event logs and undeclared records.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#a-daily-event-review-and-threat-hunting:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "a-daily-event-review-and-threat-hunting",
-   "heading": "A daily event review and threat hunting",
-   "text": "Every morning at 06:00 the daily event review reads the previous day's event logs, not the\nalerts, finds leads by code (an indicator sweep, first-seen pairs, rare values, a seeded random\nsample and two library hunts) and writes a report with the exact query of each method. It is\noff until someone with `hunts:manage` turns it on from **Triage → Workspace → Hunts** after a\npassing source test. On the Hunts page a lead can be graded, promoted to a case held for a\nperson, investigated or marked benign for a time, and lead precision is measured from graded\nleads. Chat can hunt too, with code-built queries and six built-in hunts, and says whether it\nread alerts or events. See Daily event review and\nThreat hunting.",
-   "console": [
-    "page:hunts"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#a-health-page-in-settings:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "a-health-page-in-settings",
-   "heading": "A Health page in Settings",
-   "text": "**Settings → Organization → Health** says whether this deployment is healthy and why: a\nHealthy, Degraded or Unhealthy verdict with its reasons and since when, a state for each part,\nthen the server, state store, sources, AI and models, background work, live updates, caches and\naudit trail, with one hour and 24 hour trends. **Copy diagnostics** gives support a summary\nwith no keys, addresses or names. See The Health page.",
-   "console": [
-    "settings:health"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#event-logs-beside-alerts:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "event-logs-beside-alerts",
-   "heading": "Event logs beside alerts",
-   "text": "A feed declared as **Events** sends a cluster to an investigation only when a signal fires (an\nallowlisted rule, a detection rule mapped to ATT&CK, a high or critical event, a known bad\naddress, a baseline anomaly or a busy critical asset), never on volume alone. The rest wait in\nCase Manager's **Event activity** scope, outside Active and the response clock, where a person\ncan see why each waits, suppress similar events or send a detection rule's clusters on. Event\ninvestigations stop at 60% of the AI budget by default. Feeds that declare no role keep the\nrouting score as before. See Automation.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#a-logs-explorer:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "a-logs-explorer",
-   "heading": "A Logs explorer",
-   "text": "**Triage → Logs** searches every source with one query language, with a volume chart, a field\nsidebar, an entity band, autocomplete, Live, keyboard shortcuts and a phone layout, up to 2,000\nrows and 90 days a query. One event table serves Logs, case Evidence and a source's Events tab,\nand one event sheet, with the events around each event, opens an event from those and from\nchat. See Logs and search.",
-   "console": [
-    "page:logs"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#a-page-for-each-source-and-a-fuller-test-connection:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "a-page-for-each-source-and-a-fuller-test-connection",
-   "heading": "A page for each source, and a fuller Test connection",
-   "text": "Each source has its own page (Overview, Feeds, Fields, Events, Test, Configuration, History).\nTest connection runs 21 checks in five groups for an Elasticsearch source and shows what it\nsaw; push sources get receiver checks and a parse preview. Adding a source is a step-by-step\nflow, and the setup wizard embeds it with one filled primary action a step. A key is only ever\nsent to the address it was saved for, and a key with more access than Agentic SOC allows is\nrefused. See Sources.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#runbook-trials:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "runbook-trials",
-   "heading": "Runbook trials",
-   "text": "A publisher can run a version in review beside the normal investigation on new cases, read\nwhether it does better, then publish it: **In trial**, then **Published**. A runbook always\nshows **Start trial** or **Trial a change**, with the reason when it cannot start; a published\nversion can be **moved back to trial**; a trial's view shows outcomes, breakdowns, the days,\nthe sample and spend and the recorded cases side by side; and a published runbook has a\n**Performance** view. A trial never changes a case, a verdict or a decision. See\nRunbooks.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#investigate-a-value-from-chat:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "investigate-a-value-from-chat",
-   "heading": "Investigate a value from chat",
-   "text": "Ask \"Investigate all logs from 198.51.100.77\" (or a user, host, domain, file hash or URL) and\nchat finds every event that holds the value in any role, says how it matched, and shows per\nsource the exact query it ran, as KQL and as the Query DSL, with **Open in Logs** and **View\nevent**. See\nWorkspace Chat.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#a-visual-case-summary:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "a-visual-case-summary",
-   "heading": "A visual case Summary",
-   "text": "The first case tab is the **Summary** again, as an incident overview: a **Situation** band (the\nAI verdict and its confidence against the auto-close bar, the risk drawn as its factors, the\nSLA clocks), the AI summary with its key findings, the runbook's **Response** strip, the\n**Attack chain**, **Activity** on two lanes, the **Scope** of who touched what and **Related\ncases**. See Case Manager.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#the-sign-in-page-and-the-code-step:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "the-sign-in-page-and-the-code-step",
-   "heading": "The sign-in page and the code step",
-   "text": "The earlier sign-in design is back, and an account with two-factor sign-in gets an **Enter\nyour code** step with one box per digit. A fresh sign-in now checks the code too. See\nAuthentication.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#also-in-this-release:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "also-in-this-release",
-   "heading": "Also in this release",
-   "text": "- **Longer runbooks.** Most runbook text fields and lists are ten times larger, and the\n  investigator guidance limit is a setting (6,000 characters by default). See\n  Runbook limits.\n- **A more consistent Console.** **Appearance** gains table density and a time zone (Local or\n  UTC), every time names its zone, one range picker offers calendar and custom ranges, status\n  and severity read the same on every page, Approvals shows its count on the rail, pages hold\n  their place while they load, and interface copy uses British spelling.\n- **Interface fixes.** A visible keyboard highlight in menus, selects and the command palette,\n  Case Manager on the queue on a phone, distinct disposition colours, a scale on the spend\n  chart, 24px selection targets, and chart dates written day first.\n- **The Help Center** draws the Console's own self-hosted fonts and asks no font host, and its\n  install guide walks the stepped Add a source flow with new figures.\n\nThe changelog\nlists every change under `[0.2.1]`.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "Scripts and integrations that call the API should check these before upgrading. Every new\nresponse field is additive.",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "- **Investigator log access.** New settings `investigator_logs` (`mode` `v1` or `v2`, default\n  `v1`; `sources`, `max_window`, `opening_read`, `max_tool_calls`, `max_tokens`,\n  `timeout_seconds`, `enrich_counterparts`) and `caps.max_log_reads_per_investigation` (12, 1\n  to 100) and `caps.max_log_reads_per_minute_per_source` (120, 10 to 6,000), each repaired on\n  load and refused with 422 when a write is out of range. Every investigation read writes its\n  `ES_QUERY` audit row before it is sent and an outcome after it, on the default path too, and\n  a read over the per-source limit is not sent (\"Not read: the source is busy.\"). New routes `GET\n  /api/cases/{case_id}/investigation-reads?run_id=` (`cases:read`; queries, Logs links and event\n  references need `sources:read`), `GET /api/investigator-logs/comparison` (`settings:read` and\n  `cases:read`) and `POST /api/investigator-logs/comparison/start` and `/stop`\n  (`settings:manage`); new audit actions `investigator_logs.comparison_started`,\n  `investigator_logs.comparison_stopped` and their `_failed` rows. Evidence items add\n  `event_refs`, `read_refs` and `queries`.\n- **Record kinds.** Log rows and chat observations carry `record_kind` (`alert`, `event`,\n  `undeclared`); `search_logs`, `log_stats` and `investigate_entity` take a `record_kind` filter",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:2",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "and `log_stats` groups by it. Log rows of `/api/logs`, a case's events and `GET\n  /api/logs/event` add `rule_name`. The Logs route takes the link key `logRole` (`alerts`).\n- **The daily event review.** New permission `hunts` (`read`, `run`, `manage`; held by the\n  built-in roles, with role floors while role-based access is off, `403 hunts_role_required`),\n  21 routes under `/api/hunts` (schedule and plan, Run now, reports, rows and downloads, leads,\n  grades, Promote and Investigate, suppressions, metrics and the library), the realtime topic\n  `hunts`, the job kind `hunt_run` (refused by `POST /api/jobs` with `422\n  hunt_run_not_submittable`), the setting `hunting` (edited only through `PUT\n  /api/hunts/schedule`; `PUT /api/settings` answers `409 hunting_moved`), the notification\n  trigger `on_daily_review` (off) and its built-in template `daily_review`, the Standup's\n  `daily_review` field, and the audit actions `hunt.*` with the service actor\n  `daily_event_review`. Chat gains the read-only lookups `hunt_analyze`, `run_hunt`,\n  `hunt_library` (`sources:read`) and `hunt_reports` (`hunts:read`), the response field `hunt`,\n  and a `where` condition on `search_logs` and `log_stats` for one Elasticsearch source.\n- **The Health page.** New `GET /api/health/runtime?history=none|hour|day` and `GET",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:3",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "/api/health/runtime/support` (`settings:read`; each group, field and check also needs its own\n  grant), `503 health_unavailable` when the page's assembler fails, and the audit action\n  `health.support_copied`.\n- **Event routing.** New settings `events_routing` (`mode` `signal` or `volume`,\n  `severity_signal`, `mitre_rule_signal`, `asset_criticality_min`, `asset_cooldown_hours`,\n  `attach_save_seconds`) and `budget.events_share` (0.6), each repaired on load and refused\n  with 422 when a write is out of range. A deployment with a feed declared as Events\n  switches to signal routing on upgrade, and Settings says so (`changed_on_upgrade`) until\n  an admin changes the mode or keeps it. New audit actions `routing.forwarded` and\n  `routing.events_share_reached`.\n- **New routes.** `GET /api/events-routing`, `POST\n  /api/cases/{case_id}/event-activity/suppression` and `.../allowlist`; the Logs explorer\n  under `/api/logs/explore` (`POST parse`, `search`, `histogram`, `fields`, `values`; `GET\n  catalog`, `context`); `POST /api/sources/test`, `GET /api/sources/{id}/test`, `POST\n  /api/sources/parse-preview` and `GET /api/sources/{id}/insights`; `GET /api/runbook-trials`,\n  `GET /api/runbooks/{id}/trial/telemetry`, `POST /api/runbooks/{id}/return-to-trial` and\n  `GET /api/runbooks/{id}/performance`; `GET /api/nav/counts`. See the\n  API reference.",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:4",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "- **The case list.** `GET /api/cases` takes `activity=only|exclude`, `compact=true` and\n  `sort_field=member_count`, and echoes `activity_applied` and `events_routing` (with\n  `activity`) and `compact_applied` (with `compact=true`); `sortable_fields` lists\n  `member_count`. The full case model stays the default this release; `compact=true`, which\n  leaves out each row's member id lists, is the path forward.\n- **Additive fields.** Cases add `origin_role`, `member_count`, `member_event_millis`,\n  `member_floor_millis` and `routing` (with `held` when the events share or the per-poll cap\n  kept a sent cluster waiting); `GET /api/cases/{id}/events` adds `member_total`; the\n  forwarding explainer adds the routing keys, `recorded` and `unknown_reason`; the triage SLA\n  reading adds `start_source`; `GET /api/budget/status` adds `events_share`; the noise\n  reduction answer adds `role_split`, `alert_reduction`, `event_lane` (its\n  `event_activity_open` is the store's count now) and `routing_by_day`, and its first stage\n  is labelled \"Records ingested\". `GET /api/metrics` adds `event_activity_open`; the posture's\n  `open_now` leaves open Event activity out; `GET /api/metrics/breakdown` takes\n  `activity=exclude|only` for `kind=cases`; the case triage read adds `rule_kind` (`module` or\n  `rule`); `GET /api/rules/summary` adds `alerts.record_kind` (`alerts`, `events` or",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:5",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "`records`); the threat context's `clustering` adds `input_listed`, and its `input_count`\n  counts every member. Source health rows add findings,\n  `poll_error_kind`, `status_reason`, `secret_lost`, the key posture, the last test,\n  `config_hash`, the receiver, `events_24h` and `volume_24h`; coverage adds `events_24h` and\n  `cases_opened_24h`. Log rows add `role` and `feed_id`, and Logs explorer rows `rule_kind`\n  and `rule_id`. `GET /api/rag/documents` adds\n  `case_label` and `case_closed_at`, and `GET /api/roles` `modified_builtin_roles`. The trial\n  reads add the telemetry fields, the records filters and the preview estimates; the runbook\n  detail adds `return_to_trial` (whether the live version can move back), and version records\n  add `withdrawn_at`, `withdrawn_by`, `withdrawn_reason`, `reinstated_at`, `reinstated_by`\n  and `copied_from`. `UserPrefs.misc` gains `table_density` and `time_zone`.\n- **Source saves.** `POST /api/sources` takes `secrets` and `expected_updated_at` and\n  answers `key_check`; it can refuse with `409 source_changed`, `422\n  source_key_too_powerful` (also on `POST /api/sources/{id}/secrets`) and `422\n  source_key_required` (an address change, also through a type change, without the key for\n  the new address; `PUT /api/settings` refuses the same move). A new or changed source key",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:6",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "sent in a source's config goes to the in-memory secret tier, and `PUT /api/settings`\n  refuses one (`422 source_secret_in_settings`). Every answer that lists sources leaves out\n  the source key and the config fields the connector marks secret; a secret field stored in a\n  config is cleared with `secrets: {\"\": null}`. `POST /api/setup/secrets` refuses to\n  move the deployment's Elasticsearch URL to another endpoint unless the same request names\n  the key for the new address, or a null, for each key the deployment holds, and no source\n  uses the deployment's address with a key of its own (`422 deployment_key_required`).\n  `POST /api/connectors/test` keeps its shape, builds its client from the one connection it\n  resolves, is audited and refused in Demo Mode, and is deprecated in OpenAPI. New audit\n  actions `source.tested`, `source.key_refused` and `source.key_checked`.\n- **Logs and trials in the audit log.** Every Logs search, chart, field and value read writes\n  one coalesced `logs.searched` row per viewer, query and set of sources every ten minutes,\n  with the new audit target type `logs`, and Surrounding events writes `logs.event_viewed`.\n  Move back to trial writes `runbook.returned_to_trial`, `runbook.return_to_trial_failed`,\n  `runbook.return_to_trial_reverted` and `runbook.return_to_trial_revert_failed`. The Round",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:7",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "17 `per_rule` and `incumbents` rows of a trial now count only cases that can be shown and\n  carry `blinded`; the incumbents' waiting count reads 0 for one release, and the Console\n  column reads **Hidden**.\n- **Trials.** `422 runbook_trial_ineligible` gains the reason `same_as_live` (a version whose\n  text is the live version's cannot start a trial). `POST /api/runbooks/{id}/return-to-trial`\n  needs `runbooks:publish` and a reason, with no distinct approver and no fresh sign-in.\n  `GET /api/runbook-trials` needs `cases:read` beside the runbooks read grant.\n- **New refusals.** On the Event activity routes `409 event_activity_required`, `409\n  single_rule_required`, `409 rule_is_module` (the allowlist, for a value read from the\n  default rule field `event.module`), `422 events_not_readable` and `422\n  suppression_not_derivable`; on `PUT /api/settings` `422 source_secret_in_settings`; on `POST\n  /api/setup/secrets` `422 deployment_key_required`; on\n  `/api/logs/explore` `400 logs_query_invalid`, `logs_window_invalid`,\n  `logs_window_too_wide`, `logs_split_unavailable`, `logs_cursor_invalid` and\n  `logs_columns_invalid`, `409 logs_superseded`, `429 logs_busy` and `503 logs_no_sources`;\n  on the source test routes `404 source_test_none`, `413 source_test_too_large` and `429\n  source_test_busy`.\n- **Operator probes.** `scripts/probe_source_test.py` runs Test connection against a real\n  cluster and `scripts/probe_log_explore.py` checks the explorer's reads of a data view;\n  both are read-only; `probe_log_explore.py` prints no document value, and\n  `probe_source_test.py` prints no secret but shows host and dataset names from its checks\n  (and, with `--json`, the sample events).",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:8",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "- **New chat lookups.** `investigate_entity` (the entity profile in one call) and\n  `log_fields` (the fields a source records), both read-only, in the `logs` scope and under\n  `sources:read`. `search_logs` and `log_stats` take `entity`, `entity_kind` and\n  `entity_role`; `log_stats` groups by the new fixed fields `dest_ip`, `src_ip_any`,\n  `dest_port`, `domain`, `dns`, `url_path`, `process`, `parent_process`, `hash`, `outcome`,\n  `category`, `country`, `user_agent` and `matched_as`. The single-field `ip`, `user` and\n  `host` filters keep their meaning.\n- **New route.** `GET /api/logs/event?source_id=&id=&index=` (`sources:read`) reads one\n  event on the read-only client for the **View event** sheet and writes one coalesced\n  `logs.event_viewed` audit row per viewer and source every ten minutes. `GET /api/logs`\n  takes `entity`, `entity_kind` and `entity_role`.\n- **Audit rows for chat log reads.** Every log source a chat lookup reads is its own\n  `ES_QUERY` row with `source_id`, `query_text` and, in `tool_input`, `read_window`,\n  `read_from` and `read_to`; a lookup that reads more than 400 sources names the rest in\n  `tool_input.more_source_ids`. A script that counted one row per lookup now sees one per\n  source read.\n- **A new setting.** `chat_agent.max_log_reads_per_turn` (default 40, 1 to 400, repaired\n  and clamped on load), in **Settings → General → Chat assistant → Log reads**.\n- **Field capabilities on the read-only key.** Entity searches read `_field_caps` on the\n  read-only log key, which needs only the `read` or `view_index_metadata` privilege the\n  documented read-only role already holds. `scripts/probe_entity_fields.py` shows, for your\n  own data view, which fields exist and the clause chat sends (see DEPLOY.md).\n- **Settings section renamed.** **Detection** is now **Correlation, risk, auto-close**; its\n  id stays `detection`, so `#/settings?s=detection` links keep working.",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:9",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "- **`POST /api/auth/reauth`.** For an account with two-factor sign-in, it now needs a\n  current authenticator code or a recovery code in the optional `code` field beside the\n  password. No code answers `401 reauth_required` with `reason: code_required`, a wrong\n  one `reason: bad_code`, and too many wrong codes `429 mfa_locked`. An account without\n  two-factor signs in again with the password alone.\n- **Runbook writes.** A Published version over the investigator guidance limit is no longer\n  refused: it publishes and guides people only, and the investigator is not given it. The\n  new setting is `runbooks.investigator_guidance_max_chars` (3,000 to 30,000). Every 1,000\n  characters adds about 250 tokens to each investigation step, so raise `caps.max_tokens`\n  with a higher limit.\n- **Request size on the runbook paths.** A runbook library request may be up to 5 MiB. The\n  bundled Web UI proxy allows it on `/api/runbooks`; a reverse proxy of your own needs the\n  same allowance (see the install guide).\n- **New routes.** `GET /api/runbooks/{id}/trial`, `GET /api/runbooks/{id}/trial/records`,\n  `GET /api/runbooks/{id}/trial/preview`, `POST /api/runbooks/{id}/trial` and\n  `POST /api/runbooks/{id}/trial/stop`. See the API reference.\n- **Additive fields.** The case triage read adds `mitre`, `mitre_total` and `related` (at\n  most five related cases from the case store); chat query blocks add `dsl` and\n  `source_id`, and table blocks `event_refs`; the auto-close\n  review metrics add `trial_requested`; the runbook library adds `prompt_budget`,\n  `prompt_chars` and `over_guidance_budget`.\n- **Case links.** `tab=summary` opens the Summary tab (its id stays `overview`).",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#compatibility-and-api-changes:10",
-   "page": "releases/0.2.1.md",
-   "anchor": "compatibility-and-api-changes",
-   "heading": "Compatibility and API changes",
-   "text": "The API reference lists every route and status.",
-   "console": [
-    "settings:chat_agent"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#upgrade-steps:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "upgrade-steps",
-   "heading": "Upgrade steps",
-   "text": "Read Upgrade operations first. In order:",
-   "console": [
-    "settings:advanced.advanced-event-routing"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#upgrade-steps:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "upgrade-steps",
-   "heading": "Upgrade steps",
-   "text": "1. **Back up** the state store and the deployment secrets, to a place outside the deployment\n   checkout. The update repository line in `.env`\n   (`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC`) is unchanged since 0.2.0.\n2. **Storage.** Three new key-value namespaces, `runbook_trials`, `source_tests` and `hunts`,\n   need nothing; there is no SQL migration and no new index or table. On Elasticsearch the\n   backend adds, at startup, `member_count` and the evidence references\n   (`evidence.event_refs`, `evidence.read_refs`, and `evidence.queries`, stored and never\n   indexed) to the cases template and each live cases index, and the eight `hunt_*_json`\n   fields (text, never indexed) to the config index. It only adds, and a property that exists\n   is never changed.\n3. **Source keys.** After the upgrade a source key is sent only to the address it was saved\n   for. A source with its own URL that relied on the deployment's read key, or whose connection\n   settings could not be used and silently read the deployment's cluster, reads **Error** until\n   it gets its own key or valid settings. Open **Sources** and run **Test now** on each source.\n4. **Event routing.** A deployment with a feed declared as **Events** routes its event clusters\n   on a signal, and **Settings → Advanced → Event routing** says \"Changed on upgrade\";",
-   "console": [
-    "settings:advanced.advanced-event-routing"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#upgrade-steps:2",
-   "page": "releases/0.2.1.md",
-   "anchor": "upgrade-steps",
-   "heading": "Upgrade steps",
-   "text": "**On the routing score** restores the earlier behaviour.\n5. **Defaults that stay off.** Investigations keep their original log access and the daily\n   event review stays off. Expect about one more audit row for each investigation read (the\n   row written before the read is sent), and a shared read limit per source of 120 a minute.\n6. **Reverse proxies.** A runbook library request may be up to 5 MiB; the bundled Web UI allows\n   it on `/api/runbooks`, and a TLS proxy in front of the Console needs the same.\n7. **Tell people what they will notice:** the rebuilt chat page (a stored **Comfortable** width\n   now caps charts and tables at 48rem), the Hunts page under Workspace, the Health page in\n   Settings, the Kind column in Logs, the Audit log's times in the Appearance time zone (Local\n   by default), and the code a fresh sign-in now asks of an account with two-factor sign-in.",
-   "console": [
-    "settings:advanced.advanced-event-routing"
-   ]
-  },
-  {
-   "id": "releases/0.2.1#rollback:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "rollback",
-   "heading": "Rollback",
-   "text": "An image-only rollback is the documented recovery path, and the updater performs it\nautomatically when an update fails readiness. Every field 0.2.1 stores is additive.\n\nThe N to N-1 rollback lane (`scripts/rollback_lane.py`) pins `v0.2.0`\n(`57eab67601ea04d8fe21932cca55c2799530f169`) with its forward contract. On the integrated\nRound 20 tree, on 2026-12-17, both of its scenarios passed on a PostgreSQL 16 server, and CI's\n**N to N-1 rollback acceptance** lane passed on the `Testing` push of\n`6a2bd975f90a3f7c3a7588617914e02ccaed3c22`:\n`pinned` (0.2.0 boots on 0.2.1's data, then 0.2.1 again) and `self-forward` (this build as the\nprevious release, with synthetic future data). What it proves:\n\n- 0.2.0 boots healthy on 0.2.1's data, serves the knowledge corpus, and tolerates and keeps\n  data it does not know.\n- It keeps preference keys it does not model, so the raised investigator guidance limit, the\n  `events_routing` choices and the daily event review's plan survive its settings writes.\n- A stored Test connection report, a daily event review report and its `hunt_run` job row read\n  back unchanged.\n- Its full save of a case drops the Event activity fields: `member_count` then reads the\n  retained list, and the origin and the routing record read \"not recorded\".",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#rollback:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "rollback",
-   "heading": "Rollback",
-   "text": "From 0.2.0's code, and not planted by the lane: the `investigator_logs` block survives by the\nsame preference rule, and a case 0.2.0 saves loses its findings' evidence references. While\n0.2.0 runs, no daily event review runs and the Hunts and Health pages are absent. Turn the daily\nevent review off before a planned rollback so no run starts during it, and run **Test now** on\neach source after the return. The full list, with what 0.2.0 refuses after the runbook limits\ngrew and what it does with the Event activity cases, is in\nKnown limitations.\n\nThe image-level rehearsal on a Docker host stays maintainer action M5: on a bootstrapped\ndeployment, update to 0.2.1 from the Console, write data, use **Roll back** in the Console's\nupdate panel as the built-in Super admin after signing in again, check the readings above on\n0.2.0, then update to 0.2.1 again and check that it starts healthy.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#immutable-release-artifacts:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "immutable-release-artifacts",
-   "heading": "Immutable release artifacts",
-   "text": "The canonical repository is `ARYDESTROYER/Kavach-AgenticSOC`. After successful publication,\nconvenience tags are:\n\n```text\nghcr.io/arydestroyer/kavach-agenticsoc/backend:v0.2.1\nghcr.io/arydestroyer/kavach-agenticsoc/webui:v0.2.1\nghcr.io/arydestroyer/kavach-agenticsoc/updater:v0.2.1\n```\n\nConvenience tags are not authority. The signed plan carries only exact digests:\n\n```text\nghcr.io/arydestroyer/kavach-agenticsoc/backend@sha256:<digest>\nghcr.io/arydestroyer/kavach-agenticsoc/webui@sha256:<digest>\nghcr.io/arydestroyer/kavach-agenticsoc/updater@sha256:<digest>\n```\n\nThe public GitHub Release must expose exactly:\n\n```text\nupgrade-plan.json\nupgrade-plan.sigstore.json\n```\n\nCanonical asset URLs are:\n\n```text\nhttps://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases/download/v0.2.1/upgrade-plan.json\nhttps://github.com/ARYDESTROYER/Kavach-AgenticSOC/releases/download/v0.2.1/upgrade-plan.sigstore.json\n```\n\nThe keyless verification predicate is exact:\n\n```text\ncertificate identity: https://github.com/ARYDESTROYER/Kavach-AgenticSOC/.github/workflows/release.yml@refs/tags/v0.2.1\nOIDC issuer:          https://token.actions.githubusercontent.com\n```",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#signed-plan-and-compatibility:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "signed-plan-and-compatibility",
-   "heading": "Signed plan and compatibility",
-   "text": "Plan schema remains **1**, updater protocol remains **1** and state schema remains **1**. The\nupdater's own version moves to 0.2.1, so the Console update from 0.2.0 replaces the installed\nsupervisor. The release record must bind:\n\n- product `agentic-soc`, version `0.2.1`, tag `v0.2.1`, channel `stable`, and the exact\n  40-character lowercase tag commit;\n- supported source versions `>=0.1.1,<0.3.0`, so the v0.1.1 baseline (through the bootstrap)\n  and a 0.2.0 install (through the Console) are admitted;\n- PostgreSQL-owned state only, a verified backup and migration strategy `none`;\n- rollout timeouts of 300 seconds for the backend, 180 for the Web UI and 30 seconds of\n  observation, the plan builder's defaults;\n- the exact frozen Compose SHA-256\n  `e3f7ecbb0f749cc9d88f4392c58c9a63ddbd064e80ecde9f21fe9de199086fd4`, unchanged since 0.2.0;\n- the three immutable component references and matching OCI labels.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#help-center-line-02:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "help-center-line-02",
-   "heading": "Help Center line 0.2",
-   "text": "The installed Help Center stays under `/docs/0.2/`; 0.2.1 updates the same documentation line,\nand the `/docs/0.1/` redirect pages stay.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#exact-stable-build-identity:0",
-   "page": "releases/0.2.1.md",
+   "id": "releases/0.2.2#exact-stable-build-identity:0",
+   "page": "releases/0.2.2.md",
    "anchor": "exact-stable-build-identity",
    "heading": "Exact Stable build identity",
-   "text": "Build the accepted tag with explicit immutable metadata:\n\n```bash\nexport TLSOC_VERSION=0.2.1\nexport TLSOC_RELEASE_CHANNEL=stable\nexport TLSOC_BUILD_SHA=\"$(git rev-parse 'v0.2.1^{}')\"\nexport TLSOC_BUILD_DATE=\"$(git show -s --format=%cI 'v0.2.1^{}')\"\n```\n\nThe backend build-info endpoint, Web `/release.json`, plan, image labels and tag must agree\non that version, channel and commit.",
+   "text": "Build the accepted tag with explicit immutable metadata:\n\n```bash\nexport TLSOC_VERSION=0.2.2\nexport TLSOC_RELEASE_CHANNEL=stable\nexport TLSOC_BUILD_SHA=\"$(git rev-parse 'v0.2.2^{}')\"\nexport TLSOC_BUILD_DATE=\"$(git show -s --format=%cI 'v0.2.2^{}')\"\n```\n\nThe backend build-info endpoint, Web `/release.json`, plan, image labels and tag must agree\non that version, channel and commit.",
    "console": []
   },
   {
-   "id": "releases/0.2.1#immutable-annotated-tag-checklist:0",
-   "page": "releases/0.2.1.md",
+   "id": "releases/0.2.2#immutable-annotated-tag-checklist:0",
+   "page": "releases/0.2.2.md",
    "anchor": "immutable-annotated-tag-checklist",
    "heading": "Immutable annotated-tag checklist",
-   "text": "1. Merge the exact candidate through protected `Testing` after its fail-closed\n   `CI passed` aggregate succeeds.\n2. Verify the resulting Testing push aggregate, then promote the content to protected `main`\n   through a pull request without release-content drift (a tree replacement whose tree equals\n   the accepted Testing tree).\n3. Verify the exact `main` push aggregate, and repeat the browser matrix on a Stable build of\n   that commit.\n4. Check that the `[0.2.1]` CHANGELOG heading and the What's new notes carry the tag date. If\n   the tag slips past the intended tag date at the top of this page, re-date them through\n   `Testing` first, as described there.\n5. Create the annotated tag once, on the intended tag date (UTC), from a clean checkout of that\n   accepted main commit ``:\n\n   ```bash\n   git switch main && git pull --ff-only origin main\n   test \"$(cat VERSION)\" = \"0.2.1\"\n   test -z \"$(git status --porcelain)\"\n   test \"$(git rev-parse HEAD)\" = \"<M>\"\n   git tag -a v0.2.1 -m \"Agentic SOC 0.2.1\" \\\n     -m \"<one-paragraph operator summary>. Detailed notes: docs/releases/0.2.1.md; CHANGELOG.md.\"\n   test \"$(git cat-file -t v0.2.1)\" = \"tag\"\n   test \"$(git rev-parse 'v0.2.1^{commit}')\" = \"$(git rev-parse HEAD)\"\n   git show --no-patch --format=fuller v0.2.1\n   git push origin refs/tags/v0.2.1\n   ```",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#immutable-annotated-tag-checklist:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "immutable-annotated-tag-checklist",
-   "heading": "Immutable annotated-tag checklist",
-   "text": "   Nothing else merges into `main` between the promotion and the start of the release\n   workflow, which requires `origin/main` to equal the tag commit.\n\n6. Require exact-tag CI and the signed-release workflow to pass completely. Do not use\n   `continue-on-error`, move the tag, or republish altered artifacts.\n7. Verify public assets, anonymous digest reads, keyless signatures, canonical bootstrap, the\n   Console update from 0.2.0, supervisor receipt, application health and browser controls\n   before declaring the release installable.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#maintainer-actions:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "maintainer-actions",
-   "heading": "Maintainer actions",
-   "text": "M1 and M3 come before the tag, M4 is the promotion and the tag itself, and M5 needs the\npublished, signed release.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#maintainer-actions:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "maintainer-actions",
-   "heading": "Maintainer actions",
-   "text": "- **M1** The default branch is `main` (since 2026-12-02); verify it before the tag.\n- **M2** Not required: the GHCR packages are Public since 0.2.0. If the release workflow's\n  anonymous-pull step pauses, follow Release channels.\n- **M3** Verify the `stable-release` and `github-pages` environment policies and the required\n  `CI passed` check on `main` and `Testing`.\n- **M4** Authorize the promotion and push the tag.\n- **M5** On a Docker host, after publication: the canonical bootstrap from v0.1.1 to v0.2.1 on\n  PostgreSQL Compose with the repository line set first; the Console update from a bootstrapped\n  0.2.0 to 0.2.1 (if 0.2.0's own bootstrap has not run, run it first with the `v0.2.0` tag),\n  including the supervisor's self-replacement; and the post-success **Roll back** to 0.2.0 with\n  the pass condition in Rollback. M5 also covers the release browser checks the\n  build sandbox cannot run (the release update area, the updater fault injection and the Web\n  image's own proxy).\n- **M6** On an iOS device: focusing the chat composer and the Hunts and Health inputs does not\n  zoom.\n- **M7** A dress rehearsal in a disposable repository is not required. Checked at the\n  release preparation with `git diff v0.2.0 6a2bd975f90a3f7c3a7588617914e02ccaed3c22 --\n  .github/workflows scripts/bootstrap-updater.sh updater`: the release workflow\n  (`release.yml`), the Documentation workflow (`docs.yml`), the bootstrap script and the\n  updater code are unchanged since v0.2.0 except `UPDATER_VERSION` (0.2.0 to 0.2.1) and the\n  updater's README. The one workflow that changed is the quality workflow `ci.yml`, which\n  gains the Hunt evaluation gate lane (inside the `CI passed` aggregate) and a longer backend\n  test timeout. If any of the three changes before the tag, M7 is required.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#operator-bootstrap-and-console-update:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "operator-bootstrap-and-console-update",
-   "heading": "Operator bootstrap and Console update",
-   "text": "A deployment that still runs v0.1.1 bootstraps once, in the checkout that runs it, as the\n0.2.0 release record describes, with the exact `v0.2.1` tag in\nplace of `v0.2.0`:\n\n```bash\ngit switch --detach v0.2.1\ntest \"$(shasum -a 256 deploy/docker-compose.agnostic.yml | awk '{print $1}')\" = \\\n  \"$(tr -d '[:space:]' < deploy/update-base-v1.sha256)\"\ntest \"$(git cat-file -t v0.2.1)\" = \"tag\"\ntest \"$(git describe --tags --exact-match)\" = \"v0.2.1\"\ntest \"$(git rev-parse HEAD)\" = \"$(git rev-parse 'v0.2.1^{}')\"\ntest -z \"$(git status --porcelain --untracked-files=all)\"\n./scripts/bootstrap-updater.sh\n```\n\nA deployment already bootstrapped on 0.2.0 needs no bootstrap: its release badge offers\n**Update v0.2.1** once the release is published, and the built-in Super admin starts it from\nthe Console after signing in again. The Console must then report `v0.2.1 · Stable`, and its\nrelease manifest and the healthy backend must agree on the exact commit.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#independent-artifact-verification:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "independent-artifact-verification",
-   "heading": "Independent artifact verification",
-   "text": "```bash\ngit ls-remote --tags \\\n  https://github.com/ARYDESTROYER/Kavach-AgenticSOC.git \\\n  refs/tags/v0.2.1 'refs/tags/v0.2.1^{}'\n\ncosign verify-blob \\\n  --bundle upgrade-plan.sigstore.json \\\n  --certificate-identity \\\n  'https://github.com/ARYDESTROYER/Kavach-AgenticSOC/.github/workflows/release.yml@refs/tags/v0.2.1' \\\n  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' \\\n  upgrade-plan.json\n```\n\nRepeat image verification and an anonymous pull for backend, Web and updater. Match every\nobserved digest and OCI label to the signed plan.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#verification-evidence:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "verification-evidence",
-   "heading": "Verification evidence",
-   "text": "Recorded at the release preparation, before its pull request and before the re-date above. The\nevidence that only the maintainer's steps can produce is listed as pending, never estimated.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#verification-evidence:1",
-   "page": "releases/0.2.1.md",
-   "anchor": "verification-evidence",
-   "heading": "Verification evidence",
-   "text": "- **`Testing` CI.** Round 20 merged into `Testing` as\n  `6a2bd975f90a3f7c3a7588617914e02ccaed3c22` (pull request #159, 2026-12-17). Its push run\n  (CI run 50185777673) passed all 22 checks: the 21 quality lanes, among them the PostgreSQL\n  and Redis acceptance, the N to N-1 rollback acceptance, the Hunt evaluation gate and the\n  three release image builds, and the fail-closed `CI passed` aggregate. The pull request's\n  head passed the same aggregate before the merge.\n- **The rollback lane** on the integrated Round 20 tree: both scenarios passed against\n  `v0.2.0` on a PostgreSQL 16 server (see Rollback).\n- **The Round 20 closing gates** on `claude/round20` at `4d42bd53` (2026-12-17), before the\n  pull request's review fixes (the daily event review's finalize resume and the backend CI\n  time): backend 17,510 tests passed and 32 skipped with the proxy and AWS variables unset, as\n  CI runs; Console 11,881 tests passed and 22 skipped in 969 files with no stderr; lint, type\n  checks, the design gates, the docs, notes, knowledge, version and CI contract checks pass;\n  the entry chunk is 318,063 B built as CI builds it, inside its 318,986 B budget. The merged\n  tree `6a2bd975` was run in full by the `Testing` CI run above.\n- **`decide()`, `engine/risk.py`, `engine/signatures.py` and `engine/case_manager.py`** are\n  byte-identical to Round 19's merge into `Testing`, `92ace0fe`.\n- **The release preparation's own checks:** `scripts/check_version.py` passes as a branch, as\n  a pull request into `main`, as `main` and as the `v0.2.1` tag, both stamped Stable; the notes,\n  knowledge corpus, docs and CI contract checks and the Help Center build pass.\n- **Pending:** the release preparation's pull request CI, the browser matrix on a\n  Stable-stamped build of the prepared head and of the promoted `main` commit, the promotion's\n  pull request CI and the `main` push run, the tag, exact-tag CI, the signed-release and\n  Documentation runs, and M5. They are recorded in the development records as they run.",
-   "console": []
-  },
-  {
-   "id": "releases/0.2.1#known-limitations:0",
-   "page": "releases/0.2.1.md",
-   "anchor": "known-limitations",
-   "heading": "Known limitations",
-   "text": "The full list is Known limitations, under Version 0.2.1. Among them:\n\n- Reading all log sources and the daily event review are opt-in; the comparison does not run\n  in Demo Mode or under row-level data scope.\n- The per-source read limit, Health's figures and the Promote lock are held in each backend\n  process; one backend replica only.\n- The daily event review samples and reads only records declared as events, on Elasticsearch\n  and push sources; \"no leads\" is never \"no threat\".\n- In places chat and the Logs page name records differently (the Logs page says events under\n  its Level and Source splits, chat says records).\n- Three Help Center diagrams load their renderer from a public script host.\n- A rollback to 0.2.0 drops the Event activity fields and evidence references of the cases it\n  saves (see Rollback).\n\nSee Agentic SOC 0.2, Agentic SOC 0.2.0,\nUpgrade operations, Release channels and\nWhat's new.",
+   "text": "1. Merge the exact candidate through protected `Testing` after its fail-closed\n   `CI passed` aggregate succeeds.\n2. Verify the resulting Testing push aggregate, then promote the content to protected\n   `main` through a pull request without release-content drift.\n3. Verify the exact `main` push aggregate.\n4. Create the annotated tag once from that accepted main commit:\n\n   ```bash\n   git tag -a v0.2.2 -m \"Agentic SOC v0.2.2\"\n   git show --no-patch --format=fuller v0.2.2\n   git push origin refs/tags/v0.2.2\n   ```\n\n5. Require exact-tag CI and the signed-release workflow to pass completely. Do not use\n   `continue-on-error`, move the tag, or republish altered artifacts.\n6. Verify public assets, anonymous digest reads, keyless signatures, supervised update,\n   application health and browser controls before declaring the release installable.\n\nSee Agentic SOC 0.2, Agentic SOC 0.2.1,\nKnown limitations, Upgrade operations\nand Release channels.",
    "console": []
   },
   {
@@ -12240,7 +11918,7 @@
    "page": "releases/channels.md",
    "anchor": "version-02",
    "heading": "Version 0.2",
-   "text": "| Surface | Canonical value |\n| --- | --- |\n| Product | Agentic SOC |\n| Operator interface | Agentic SOC Console |\n| Backend service/API | Agentic SOC API |\n| Repository and update trust root | `ARYDESTROYER/Kavach-AgenticSOC` |\n| Image namespace | `ghcr.io/arydestroyer/kavach-agenticsoc/{backend,webui,updater}` |\n| License | Apache-2.0 |\n| SemVer package and image version | `0.2.1` (0.2.0 for the first release of the line) |\n| Git release tag | `v0.2.0`, then `v0.2.1`, each only from its exact verified `main` commit; absent before publication and immutable afterward |\n| Documentation selector and URL line | `0.2` and `/0.2/`; `/docs/0.1/` pages redirect to the same page of `/docs/0.2/` |\n| Plan source range | `>=0.1.1,<0.3.0` |\n| Integration branch/channel | `Testing` |\n| Stable branch/channel | `main` / Stable |\n\nThe repository was renamed from `ARYDESTROYER/Agentic-Kibana`. Releases from 0.2.0 on\nare signed under the new name. Set\n`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env` before you\nbootstrap; the bootstrap refuses a missing line, the former name in any letter case,\nand the new name in the wrong letter case, because the signing identity is\ncase-sensitive. Artifacts of v0.1.12 and earlier stay valid under the former identity.",
+   "text": "| Surface | Canonical value |\n| --- | --- |\n| Product | Agentic SOC |\n| Operator interface | Agentic SOC Console |\n| Backend service/API | Agentic SOC API |\n| Repository and update trust root | `ARYDESTROYER/Kavach-AgenticSOC` |\n| Image namespace | `ghcr.io/arydestroyer/kavach-agenticsoc/{backend,webui,updater}` |\n| License | Apache-2.0 |\n| SemVer package and image version | `0.2.1` (0.2.0 for the first release of the line; the `Testing` candidate reads `0.2.2`) |\n| Git release tag | `v0.2.0`, then `v0.2.1`, each only from its exact verified `main` commit; absent before publication and immutable afterward |\n| Documentation selector and URL line | `0.2` and `/0.2/`; `/docs/0.1/` pages redirect to the same page of `/docs/0.2/` |\n| Plan source range | `>=0.1.1,<0.3.0` |\n| Integration branch/channel | `Testing` |\n| Stable branch/channel | `main` / Stable |\n\nThe repository was renamed from `ARYDESTROYER/Agentic-Kibana`. Releases from 0.2.0 on\nare signed under the new name. Set\n`AGENTIC_SOC_UPDATE_REPOSITORY=ARYDESTROYER/Kavach-AgenticSOC` in `.env` before you\nbootstrap; the bootstrap refuses a missing line, the former name in any letter case,\nand the new name in the wrong letter case, because the signing identity is\ncase-sensitive. Artifacts of v0.1.12 and earlier stay valid under the former identity.",
    "console": []
   },
   {
