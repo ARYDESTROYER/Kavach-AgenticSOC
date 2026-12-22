@@ -46,6 +46,7 @@ from ..connectors.base import PullConnector
 from ..constants import IngestMode
 from ..engine.poller import Poller
 from ..engine.ingest import InvestigationBudget
+from . import fail_open
 from ..utils import iso_now
 
 logger = logging.getLogger("tlsoc.engine.poller_manager")
@@ -647,6 +648,8 @@ class PollerManager:
                 limit=min(DRAIN_PAGE_MAX, max(50, 2 * left)),
             )
         except Exception as exc:  # noqa: BLE001 - the second pass never blocks a tick
+            # Round 21 (FIX-D2): the failure keeps its behaviour and is counted for Health.
+            fail_open.note("event_drain_read")
             logger.warning("Event-born deferred queue read failed: %s", exc)
             return 0
         drained = 0

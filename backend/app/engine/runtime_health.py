@@ -2450,6 +2450,12 @@ def reset() -> None:
     REQUEST_COUNTERS.reset()
     NOTIFY_COUNTERS.reset()
     AUDIT_COUNTER.reset()
+    try:  # Round 21 (FIX-D13): imported here, so neither module imports the other at load
+        from . import fail_open as _fail_open
+
+        _fail_open.reset()
+    except Exception:  # noqa: BLE001 (tests only; never raises)
+        logger.debug("fail-open reset failed", exc_info=True)
     _SAMPLER = None
     _HUBS.clear()
     PROCESS.background_started = False

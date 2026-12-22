@@ -218,6 +218,20 @@ def _fresh_enrichment_rate_buckets():
 
 
 @pytest.fixture(autouse=True)
+def _fresh_fail_open_and_future_counts():
+    """Autouse: every test starts with no fail-open counts (Round 21, FIX-D13).
+
+    The counts are process memory (``engine.fail_open.COUNTERS``) and the suite runs in one
+    process: without this, a Health reading in one test would name a step an earlier test made
+    fail. A restart clears them the same way."""
+    from app.engine import fail_open
+
+    fail_open.reset()
+    yield
+    fail_open.reset()
+
+
+@pytest.fixture(autouse=True)
 def _reset_case_page_cache():
     """Autouse: clear the shared short-TTL case-page cache between tests.
 

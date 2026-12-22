@@ -2322,6 +2322,124 @@ class UnixSocketWireTests(unittest.TestCase):
         asyncio.run(exercise())
 
 
+class _HungUpWriter:
+    """A connection's write side whose client went away (or that fails another way)."""
+
+    def __init__(self, error: BaseException) -> None:
+        self.error = error
+        self.writes = 0
+
+    def write(self, data: bytes) -> int:
+        self.writes += 1
+        raise self.error
+
+    def flush(self) -> None:
+        return None
+
+
+def _bare_handler(error: BaseException) -> Handler:
+    """A handler with no socket behind it, whose reply write raises ``error``."""
+    handler = Handler.__new__(Handler)
+    handler.request_version = "HTTP/1.1"
+    handler.requestline = "GET /v1/status HTTP/1.1"
+    handler.command = "GET"
+    handler.path = "/v1/status"
+    handler.close_connection = False
+    handler.wfile = _HungUpWriter(error)
+    return handler
+
+
+class DisconnectTests(unittest.TestCase):
+    """Round 21 (FIX-D12): a reply to a client that hung up is dropped without a traceback."""
+
+    DISCONNECTS = (BrokenPipeError(32, "Broken pipe"), ConnectionResetError(104, "reset"),
+                   ConnectionAbortedError(103, "aborted"))
+
+    def test_a_reply_to_a_client_that_hung_up_is_dropped_quietly(self) -> None:
+        for error in self.DISCONNECTS:
+            with self.subTest(error=type(error).__name__):
+                handler = _bare_handler(error)
+                handler._json(200, {"ok": True})
+                self.assertTrue(handler.close_connection)
+                self.assertEqual(handler.wfile.writes, 1)
+
+    def test_a_rejected_request_to_a_client_that_hung_up_is_dropped_quietly(self) -> None:
+        for error in self.DISCONNECTS:
+            with self.subTest(error=type(error).__name__):
+                handler = _bare_handler(error)
+
+                def reject() -> tuple[int, object]:
+                    raise ServiceError("route not found", 404)
+
+                handler._dispatch = reject  # type: ignore[method-assign]
+                handler._handle()
+                self.assertTrue(handler.close_connection)
+
+    def test_other_write_errors_still_raise(self) -> None:
+        for error in (OSError(5, "Input/output error"), ValueError("I/O operation on closed file")):
+            with self.subTest(error=type(error).__name__):
+                handler = _bare_handler(error)
+                with self.assertRaises(type(error)):
+                    handler._json(200, {"ok": True})
+
+    def test_handle_error_drops_disconnects_and_keeps_others(self) -> None:
+        server = UnixHTTPServer.__new__(UnixHTTPServer)
+        for error in self.DISCONNECTS:
+            with self.subTest(error=type(error).__name__):
+                captured = io.StringIO()
+                try:
+                    raise error
+                except type(error):
+                    with mock.patch.object(sys, "stderr", captured):
+                        server.handle_error(None, "client")
+                self.assertEqual(captured.getvalue(), "")
+        captured = io.StringIO()
+        try:
+            raise ValueError("something else")
+        except ValueError:
+            with mock.patch.object(sys, "stderr", captured):
+                server.handle_error(None, "client")
+        self.assertIn("ValueError", captured.getvalue())
+
+    def test_the_server_keeps_serving_after_a_client_hangs_up(self) -> None:
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        socket_path = Path(temp.name) / "control.sock"
+        service = UpdaterTestService(JsonStore(Path(temp.name) / "state"), FakeRuntime())
+        server = UnixHTTPServer(str(socket_path), Handler)
+        server.service = service  # type: ignore[attr-defined]
+        captured = io.StringIO()
+        with mock.patch.object(sys, "stderr", captured):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                # One client asks and hangs up before the reply.
+                for _ in range(3):
+                    gone = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+                    gone.connect(str(socket_path))
+                    gone.sendall(b"GET /v1/status HTTP/1.1\r\nHost: updater\r\n\r\n")
+                    gone.close()
+                # The next client still gets its answer.
+                with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as live:
+                    live.settimeout(5)
+                    live.connect(str(socket_path))
+                    live.sendall(
+                        b"GET /v1/status HTTP/1.1\r\nHost: updater\r\nConnection: close\r\n\r\n"
+                    )
+                    reply = b""
+                    while True:
+                        chunk = live.recv(65536)
+                        if not chunk:
+                            break
+                        reply += chunk
+                self.assertTrue(reply.startswith(b"HTTP/1.1 200 "), reply[:80])
+            finally:
+                server.shutdown()
+                server.server_close()
+                thread.join(timeout=2)
+        self.assertNotIn("Traceback", captured.getvalue())
+
+
 class ControlSocketPermissionTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()

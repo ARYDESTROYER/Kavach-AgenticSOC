@@ -318,7 +318,7 @@ sheets update on every console at once.
 
 - **Grade** (`hunts:run`): **Useful**, **Benign** or **Not enough information**. A later
   grade replaces the earlier one; both stay in the audit log.
-- **Promote** (`hunts:run` and `cases:write`): "Open a case for 10.40.1.16? The case is held
+- **Promote** (`hunts:run` and `cases:write`): "Open a case for 192.0.2.16? The case is held
   for Me and is never investigated or closed automatically." It re-reads the lead's events
   (audited, as you), and opens a case held for the assignee you choose (yourself by default;
   someone else needs `cases:assign`). The case is in Active with its response clock running,

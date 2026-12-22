@@ -19,6 +19,7 @@ from datetime import timezone
 from typing import Any
 
 from sqlalchemy import (
+    BigInteger,
     Float,
     Integer,
     Text,
@@ -181,6 +182,18 @@ def _canonical_created_at(value: Any) -> str:
     return dt.astimezone(timezone.utc).isoformat() if dt is not None else ""
 
 
+def _json_bigint(doc: Any, path: str | tuple[str, ...]) -> Any:
+    """A JSON integer as ``BIGINT`` on every dialect (Round 21, FIX-D1): read as text, cast once.
+
+    ``as_integer()`` casts to ``INTEGER`` first, which overflows past 2,147,483,647 on
+    PostgreSQL (an epoch in milliseconds, a large member count), and asyncpg then binds the
+    compared parameter as ``int4`` as well. Text to ``BIGINT`` is exact over the whole
+    64-bit range, and both fields it reads are integers in the models, so the stored JSON is
+    always integer text. SQLite compiles it to ``CAST(json_extract(...) AS BIGINT)``, the
+    same integer affinity as before."""
+    return cast(doc[path].as_string(), BigInteger)
+
+
 def _case_sort_column(sort_field: str) -> Any:
     """The ORDER BY expression for a case listing.
 
@@ -198,7 +211,8 @@ def _case_sort_column(sort_field: str) -> Any:
         return getattr(CaseRow, sort_field)
     if sort_field == "member_count":
         # Round 19 (EVR, 4.10): a JSON integer; legacy rows (none stored) sort last.
-        return cast(readable_json(CaseRow.doc)["member_count"].as_integer(), Integer)
+        # Round 21 (FIX-D1): BIGINT, so a count past the 32-bit range sorts on PostgreSQL.
+        return _json_bigint(readable_json(CaseRow.doc), "member_count")
     return CaseRow.created_at
 
 
@@ -453,7 +467,8 @@ class SqlCaseRepository(CaseRepository):
         doc = readable_json(CaseRow.doc)
         decider = _sql_json_text("decision_by")
         rank = cast(doc[("routing", "rank")].as_integer(), Integer)
-        decided = cast(doc[("routing", "decided_at_ms")].as_integer(), Integer)
+        # Round 21 (FIX-D1): epoch milliseconds overflow INTEGER; read as BIGINT.
+        decided = _json_bigint(doc, ("routing", "decided_at_ms"))
         stmt = (
             select(CaseRow)
             .where(CaseRow.status == CaseStatus.OPEN.value)

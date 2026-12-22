@@ -455,6 +455,7 @@ jobs:
             tests/test_postgres_json_nul.py
             tests/test_postgres_rollback_compat.py
             tests/test_postgres_runbook_fallback.py
+            tests/test_postgres_case_json_casts.py
         run: |
           read -r -a modules <<< "${ACCEPTANCE_MODULES}"
           python -m pytest -q -rs "${modules[@]}" \
