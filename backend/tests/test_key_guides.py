@@ -7,8 +7,10 @@ sign-on preset; held guides wait for connectors that cannot be read yet; the Ela
 guide's code is the manifest's one read-only request and grants reading only (#1); every
 enrichment and AI guide says that a key saved in the Console lasts until a restart and that
 the Console installs no update until the key is in ``.env`` (KGD-D18); the guide data is
-portable (FIX's B8 guard); the generated pages reach the chat knowledge corpus (#5); and the
-generator needs nothing beyond the standard library and makes no model call (#6).
+portable (FIX's B8 guard); the generated pages reach the chat knowledge corpus (#5); the
+generator needs nothing beyond the standard library and makes no model call (#6); the links
+the Console shows beside guided fields are listed for the by-hand link check; and the Console
+controls the docs already name are held for KGD part 2 to build exactly.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import ast
 import importlib.util
 import ipaddress
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -315,15 +318,30 @@ def test_guide_pages_are_in_the_knowledge_corpus():
     assert "Create an abuse.ch Auth-Key" in chunks
 
 
-def _imports(path: Path) -> set[str]:
-    tree = ast.parse(path.read_text(encoding="utf-8"))
-    names = set()
-    for node in ast.walk(tree):
+def _dotted_imports(source: str) -> list[str]:
+    """Every module a source imports, by its full dotted name."""
+    names = []
+    for node in ast.walk(ast.parse(source)):
         if isinstance(node, ast.Import):
-            names |= {alias.name.split(".")[0] for alias in node.names}
+            names += [alias.name for alias in node.names]
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            names.add(node.module.split(".")[0])
+            names.append(node.module)
     return names
+
+
+def _imports(path: Path) -> set[str]:
+    """The top-level packages a file imports (``sys.stdlib_module_names`` holds only those)."""
+    return {name.split(".")[0] for name in _dotted_imports(path.read_text(encoding="utf-8"))}
+
+
+#: What a file transform must never import: the network, the backend, a model client.
+_FORBIDDEN_TOP = ("urllib", "http", "socket", "ssl", "app", "requests", "httpx")
+_FORBIDDEN_PART = ("llm", "gateway")
+
+
+def _forbidden_imports(source: str) -> list[str]:
+    return [name for name in _dotted_imports(source)
+            if name.split(".")[0] in _FORBIDDEN_TOP or set(name.split(".")) & set(_FORBIDDEN_PART)]
 
 
 def test_generator_imports_only_stdlib():
@@ -333,6 +351,108 @@ def test_generator_imports_only_stdlib():
         assert imported <= set(sys.stdlib_module_names), (script.name, imported - set(sys.stdlib_module_names))
     source = GENERATOR_PATH.read_text(encoding="utf-8")
     # No model call, no network, no backend import: the generator is a file transform.
-    for forbidden in ("urllib", "http.client", "socket", "app.", "llm", "gateway"):
-        assert forbidden not in _imports(GENERATOR_PATH), forbidden
+    assert _forbidden_imports(source) == []
     assert "spec_from_file_location" in source and "build_release_notes.py" in source
+
+
+def test_forbidden_import_check_reads_dotted_names():
+    source = ("import http.client\nfrom app.llm.gateway import call\nimport urllib.request\n"
+              "from tools.gateway import x\nimport importlib.util\nimport html\n")
+    assert _forbidden_imports(source) == ["http.client", "app.llm.gateway", "urllib.request", "tools.gateway"]
+
+
+# --------------------------------------------------------------------------- #
+# The links the Console shows beside guided fields (KGD-D22, review KGD-T3).
+# --------------------------------------------------------------------------- #
+def _guided_manifest_links(guides) -> list[str]:
+    """``docs_url`` and every ``help_link`` of the connectors and providers the ready guides
+    target: the links the Console shows beside the same fields."""
+    links: set[str] = set()
+    for guide in _ready(guides):
+        for t in guide["applies_to"]:
+            if t["surface"] == "source":
+                manifest = get_registry().manifest(SourceType(t["id"]))
+                fields = [*manifest.auth_fields, *manifest.config_fields]
+            elif t["surface"] == "enrichment":
+                manifest = get_provider_registry().get(t["id"]).manifest()
+                fields = list(manifest.secret_fields)
+            else:
+                continue
+            links.add(manifest.docs_url or "")
+            links |= {f.help_link or "" for f in fields}
+    return sorted(link for link in links if link)
+
+
+def test_manifest_links_of_guided_fields(guides):
+    """Each is an https address with a host, no user info and no port. With
+    ``KEY_GUIDE_LINKS_OUT`` set, the list is written there for
+    ``scripts/check_guide_links.py --extra`` (by hand, where the network allows)."""
+    links = _guided_manifest_links(guides)
+    assert len(links) >= 10
+    for link in links:
+        parsed = urlparse(link)
+        assert parsed.scheme == "https" and parsed.hostname, link
+        assert parsed.username is None and parsed.port is None, link
+    out = os.environ.get("KEY_GUIDE_LINKS_OUT")
+    if out:
+        Path(out).write_text(json.dumps(links, indent=2) + "\n", encoding="utf-8")
+
+
+
+def test_greynoise_docs_link_is_the_page_its_guide_cites(guides):
+    """The by-hand check of 22 December 2026 found the manifest's old API reference page
+    answering 404; the Console now links the Community API page the guide cites."""
+    manifest = get_provider_registry().get("greynoise").manifest()
+    cited = {link["href"] for link in _by_id(guides, "greynoise-key")["links"]}
+    assert manifest.docs_url in cited
+
+
+# --------------------------------------------------------------------------- #
+# Console controls the docs name before KGD part 2 builds them (review KGD1-R1).
+# --------------------------------------------------------------------------- #
+WEBUI_SRC = ROOT / "webui" / "src"
+#: Part 2's module; its arrival switches on the Console half of the check below.
+PART2_MARKER = WEBUI_SRC / "soc" / "key-guides" / "lookup.ts"
+
+#: Labels the guides and Help Center pages already name, which KGD part 2's Console must
+#: show exactly (SPEC 5.9.5 and 5.10), with where each goes.
+CONSOLE_LABELS = {
+    "Generate a token": "under the webhook and HEC token fields (AuthField.generate)",
+    "Workflows webhook URL": "the Teams channel's secret field label",
+    "Message format": "the Teams channel's format select",
+    "Adaptive Card (Workflows)": "the format select's adaptive_card option",
+    "Message card (older format)": "the format select's message_card option",
+}
+#: Code the Console must hold for what the docs promise: new Teams channels write
+#: adaptive_card, and connector setup text renders (How to connect, SetupHelpText).
+CONSOLE_CODE = ("'adaptive_card'", "setup_help")
+
+
+def _docs_text() -> str:
+    parts = [path.read_text(encoding="utf-8") for path in (ROOT / "docs").rglob("*.md")
+             if "research" not in path.relative_to(ROOT / "docs").parts]
+    parts += [path.read_text(encoding="utf-8") for path in (ROOT / "docs" / "guides" / "keys").glob("*.toml")]
+    return "\n".join(parts)
+
+
+def _console_text() -> str:
+    return "\n".join(path.read_text(encoding="utf-8") for path in WEBUI_SRC.rglob("*")
+                     if path.suffix in (".ts", ".tsx") and "__tests__" not in path.parts
+                     and ".test." not in path.name and path.name != "types.ts")
+
+
+def test_console_shows_what_the_docs_name():
+    """The docs name these Console controls now; part 1 ships no Console code, so this
+    holds the labels for part 2. While part 2's module is absent only the docs side is
+    checked (a label the docs stop naming leaves the list); once it lands, the Console must
+    hold every label and code mark, so part 2 cannot ship a different label. Wave 1 must
+    not be released or promoted without KGD part 2."""
+    docs = _docs_text()
+    for label in CONSOLE_LABELS:
+        assert f"**{label}**" in docs, f"the docs no longer name {label!r}; drop it from CONSOLE_LABELS"
+    if not PART2_MARKER.exists():
+        pytest.skip("KGD part 2's Console module is not in this tree yet; the docs side is checked")
+    console = _console_text()
+    missing = [label for label in CONSOLE_LABELS if label not in console]
+    missing += [mark for mark in CONSOLE_CODE if mark not in console]
+    assert missing == [], f"the Console does not show what the docs name: {missing}"

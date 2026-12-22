@@ -24,6 +24,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import build_key_guides as gen  # noqa: E402
+import check_guide_links as links  # noqa: E402
 
 ROOT = gen.ROOT
 #: The fixed date of the synthetic guides below (``base_guide``).
@@ -747,6 +748,58 @@ class RenderTests(unittest.TestCase):
         )
         sentence = "Where a guide ends in this Console, its last picture shows it."
         self.assertEqual(sentence in outputs["docs/sources/keys.md"], has_console)
+
+
+
+class LinkCheckerTests(unittest.TestCase):
+    """``scripts/check_guide_links.py`` offline: what it asks, never the network."""
+
+    def test_step_addresses_are_asked(self) -> None:
+        found = {url for guide in gen.load_guides(ROOT, today=TREE_TODAY)
+                 for url, _where in links.step_addresses(guide)}
+        for url in ("https://virustotal.com/gui/my-apikey", "https://abuseipdb.com/account/api/keys",
+                    "https://viz.greynoise.io/account/api-key", "https://platform.claude.com/keys/api-keys",
+                    "https://auth.abuse.ch"):
+            self.assertIn(url, found)
+        # A configuration key is not an address, and an example domain is never asked.
+        self.assertNotIn("https://encoding.codec", found)
+        self.assertFalse(any("example." in url for url in found), found)
+        guide = {"id": "g", "steps": [{"text": "Post to `soc.example.com/api` and set `auth.strategy`."}]}
+        self.assertEqual(links.step_addresses(guide), [])
+
+    def test_main_asks_links_step_addresses_and_extras_once(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            extra = Path(raw) / "extra.json"
+            extra.write_text(json.dumps(["https://www.elastic.co/docs/extra", "https://auth.abuse.ch"]),
+                             encoding="utf-8")
+            asked: list[str] = []
+
+            def fake(url: str) -> tuple[bool, str]:
+                asked.append(url)
+                return True, "HTTP 200"
+
+            out = io.StringIO()
+            with mock.patch.object(links, "check_link", side_effect=fake), contextlib.redirect_stdout(out):
+                code = links.main(["--extra", str(extra)])
+            self.assertEqual(code, 0)
+            self.assertEqual(len(asked), len(set(asked)))
+            guide_links = {link["href"] for g in gen.load_guides(ROOT, today=TREE_TODAY) for link in g["links"]}
+            self.assertTrue(guide_links <= set(asked))
+            self.assertIn("https://www.elastic.co/docs/extra", asked)
+            self.assertIn("https://virustotal.com/gui/my-apikey", asked)
+            self.assertIn("abusech-auth-key step 1, extra", out.getvalue())
+            self.assertIn(f"{len(asked)} of {len(asked)} address(es) answered", out.getvalue())
+
+    def test_extra_must_be_a_list_of_https_addresses(self) -> None:
+        with tempfile.TemporaryDirectory() as raw:
+            for body in ('{"a": 1}', '["http://www.elastic.co/x"]', "not json"):
+                extra = Path(raw) / "extra.json"
+                extra.write_text(body, encoding="utf-8")
+                err = io.StringIO()
+                with mock.patch.object(links, "check_link") as ask, contextlib.redirect_stderr(err):
+                    self.assertEqual(links.main(["--extra", str(extra)]), 2)
+                ask.assert_not_called()
+                self.assertIn("check_guide_links: ", err.getvalue())
 
 
 if __name__ == "__main__":

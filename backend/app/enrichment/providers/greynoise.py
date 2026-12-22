@@ -46,7 +46,7 @@ class GreyNoiseProvider(EnrichmentProvider):
             keyless=False,
             free_tier=("A small weekly allowance with a free Community key; the GreyNoise "
                        "page shows the current figure"),
-            docs_url="https://docs.greynoise.io/reference/get_v3-community-ip",
+            docs_url="https://docs.greynoise.io/docs/using-the-greynoise-community-api",
             default_enabled=False,
             setup_steps=[
                 "Create a free GreyNoise account and open "
