@@ -1567,30 +1567,33 @@ cp .env.example .env   # set TLSOC_PG_PASSWORD + at least one LLM key
 
 ## 10. Current status & roadmap
 
-**The 0.2.1 release preparation is the newest work** (2026-12-21): the user approved the 0.2.1
-release. Round 20 merged into `Testing` as `6a2bd975` (PR #159, 2026-12-17), and that push run
-passed every CI lane and the `CI passed` aggregate. The frozen release preparation (REL SPEC
-section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on branch
-`claude/release-0.2.1-prep` from that commit, moves the `[Unreleased]` notes under `## [0.2.1]
-- 2026-12-22` and opens an empty `[Unreleased]`; marks the What's new notes released on the
-**intended tag date 2026-12-22** (re-dated from 2026-12-21 when the tag slipped, REL-D25; the
-Round 20 update `0.2.1.2026-12-r20` takes that date, the three earlier updates keep 2026-12-03,
-2026-12-09 and 2026-12-14, and no update id changes);
-finalises `docs/releases/0.2.1.md` (the evidence that exists, the pending list and the
-maintainer actions M1 to M7, of which M7 is not required because the release and Documentation
-workflows, the bootstrap script and the updater code are unchanged since v0.2.0 except the
-updater's version); and flips every release-status statement to 0.2.1 as the current release
-(SPEC section 5.4). Next: its pull request into `Testing`, the browser matrix on a
-Stable-stamped build of the prepared head, the tree-replacement promotion to `main`, the `main`
-push run, the maintainer's annotated `v0.2.1` tag (M4), and the release and Documentation
-workflows. A slip past the intended date re-dates the records through `Testing` first (REL-D25),
-as it did once: the preparation merged into `Testing` as `92ff4810` (PR #160) and was promoted
-to `main` as `1575c0d2` (PR #161) on 2026-12-21, but the tag was not pushed that day, so the
-records were re-dated to 2026-12-22 and a fresh promotion follows (`1575c0d2` is never tagged).
-The tag, its runs and the published digests are recorded after they happen, in a records change
-on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the Console update from a
-bootstrapped 0.2.0 with the supervisor's self-replacement, and the rollback to 0.2.0) is open
-for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.
+**The 0.2.1 release preparation is the newest work** (2026-12-21, re-dated 2026-12-22): the
+user approved the 0.2.1 release. Round 20 merged into `Testing` as `6a2bd975` (PR #159,
+2026-12-17), and that push run passed every CI lane and the `CI passed` aggregate. The frozen
+release preparation (REL SPEC section 5.5, `docs/research/2026-12-round20/rel/SPEC.md`), on
+branch `claude/release-0.2.1-prep` from that commit, moves the `[Unreleased]` notes under
+`## [0.2.1] - 2026-12-22` and opens an empty `[Unreleased]`; marks the What's new notes
+released on the **intended tag date 2026-12-22** (re-dated from 2026-12-21 when the tag slipped,
+REL-D25; the Round 20 update `0.2.1.2026-12-r20` takes that date, the three earlier updates keep
+2026-12-03, 2026-12-09 and 2026-12-14, and no update id changes); finalises
+`docs/releases/0.2.1.md` (the evidence that exists, the pending list and the maintainer actions
+M1 to M7, of which M7 is not required because the release and Documentation workflows, the
+bootstrap script and the updater code are unchanged since v0.2.0 except the updater's version);
+and flips every release-status statement to 0.2.1 as the current release (SPEC section 5.4).
+After the browser matrix on a Stable-stamped build of the prepared head, the preparation merged
+into `Testing` as `92ff4810` (PR #160) and was promoted to `main` as `1575c0d2` (PR #161) on
+2026-12-21, but the tag was not pushed that day, so the records were re-dated to 2026-12-22
+through `Testing` (REL-D25) and `1575c0d2` is never tagged. Next, in order: the re-date's pull
+request into `Testing` and its push run, a fresh tree-replacement promotion to `main` and its
+`main` push run, the browser check of a Stable-stamped build of the new `main` commit
+(`RECEIPT_STAGE=main`, What's new reading "Released 22 Dec 2026"; REL SPEC sections 5.6 step 6
+and 5.9), the maintainer's annotated `v0.2.1` tag (M4) on 2026-12-22 UTC, and the release and
+Documentation workflows. A tag not pushed on that UTC day re-dates the records through `Testing`
+again first. The tag, its runs and the published digests are recorded after they happen, in a
+records change on `Testing` (REL-D26). Canonical acceptance (M5: the v0.1.1 bootstrap, the
+Console update from a bootstrapped 0.2.0 with the supervisor's self-replacement, and the
+rollback to 0.2.0) is open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release
+verified as installable.
 
 **Round 20 is the newest round**: five packages on branch `claude/round20` (from `92ace0fe`,
 Round 19's merge into `Testing`, PR #158), each specified, critiqued independently and revised,
