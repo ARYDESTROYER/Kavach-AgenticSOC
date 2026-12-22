@@ -540,3 +540,65 @@ def test_the_prepared_head_receipt_when_committed_names_what_it_proves() -> None
         assert re.search(r"\b0 unexplained\b", text), receipt.name
         # A receipt with deferred rows never calls the run complete (REL-D27).
         assert not re.search(r"\bcomplete\b", text, re.IGNORECASE), receipt.name
+
+
+#: The current-status blocks section 5.4 flips, each found by the phrase that opens it. A block
+#: runs to the next blank line or the next top-level list item.
+STATUS_BLOCKS = (
+    ("AGENTS.md", "**The 0.2.1 release preparation is the newest work**"),
+    ("docs/HANDOFF.md", "**0.2.1 release preparation ("),
+    ("ROADMAP.md", "**Release preparation ("),
+)
+_MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+
+def _status_block(relative: str, opener: str) -> str:
+    text = (ROOT / relative).read_text(encoding="utf-8")
+    start = text.index(opener)
+    end = min(
+        (i for i in (text.find("\n\n", start), text.find("\n- **", start)) if i >= 0), default=len(text)
+    )
+    return " ".join(text[start:end].split())
+
+
+@frozen_only
+def test_the_status_blocks_name_the_tag_day_and_the_whats_new_check_on_main() -> None:
+    """Section 5.9: after a re-date come a fresh promotion and a new browser check of the What's
+    new date on the promoted `main` commit, and the tag is cut on the notes date. Each status
+    block names both from the notes date, so a re-date that leaves a block behind fails here,
+    as the 2026-12-22 re-date's first draft did (its blocks still listed the preparation's
+    pull request as next and named neither)."""
+    date = _notes()["date"]
+    year, month, day = (int(part) for part in date.split("-"))
+    shown = f"{day} {_MONTHS[month - 1]} {year}"
+    for relative, opener in STATUS_BLOCKS:
+        block = _status_block(relative, opener)
+        assert f"on {date} UTC" in block, (relative, "the tag day, in UTC")
+        assert f'"Released {shown}"' in block, (relative, "the What's new check on the main commit")
+        assert "new `main` commit" in block, (relative, "the browser check names the new main commit")
+
+
+#: The records a release reads from first. A line that opens a list item while a code span of
+#: the line before it is still open breaks the span in two (CommonMark lets a list item
+#: interrupt a paragraph), as `## [0.2.1] - <date>` split across two lines once did.
+RECORDS_WITH_CODE_SPANS = ("AGENTS.md", "docs/HANDOFF.md", "ROADMAP.md", "CHANGELOG.md", f"docs/releases/{VERSION}.md")
+
+
+def test_no_record_line_opens_a_list_item_inside_a_code_span() -> None:
+    broken = []
+    for relative in RECORDS_WITH_CODE_SPANS:
+        ticks, fenced = 0, False
+        for number, line in enumerate((ROOT / relative).read_text(encoding="utf-8").split("\n"), 1):
+            if line.lstrip().startswith("```"):
+                fenced, ticks = not fenced, 0
+                continue
+            if fenced or not line.strip():
+                ticks = 0
+                continue
+            item = re.match(r"\s*(?:[-*+]|\d+\.)\s", line)
+            if item and ticks % 2:
+                broken.append(f"{relative}:{number}: {line[:80]}")
+            if item:
+                ticks = 0
+            ticks += line.count("`")
+    assert not broken, "\n".join(broken)

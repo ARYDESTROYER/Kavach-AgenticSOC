@@ -19,13 +19,13 @@ Each release record holds the full notes and the known limits of that release.
 
 ## Agentic SOC 0.2.1
 
-Released 21 December 2026. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.
+Released 22 December 2026. A rebuilt chat page, event logs, a daily review and a Health page. Event logs beside alerts and a Logs explorer, investigations that can read your log sources, an opt-in daily event review, a rebuilt chat page and a Health page in Settings.
 
 Read the [Agentic SOC 0.2.1 release record](0.2.1.md).
 
 What changed in this version, newest first.
 
-### 21 December 2026
+### 22 December 2026
 
 A rebuilt chat page, the investigator's reads, a daily review and a Health page.
 

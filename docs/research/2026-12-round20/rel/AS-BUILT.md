@@ -662,3 +662,43 @@ matrix on a Stable-stamped build of the prepared head, is a separate step and ha
   drawn with full jitter, uniform(0, 1 s) under the test's policy, and a short draw half-opened
   the key before the check. The test now pins the draw at its upper bound, as
   `test_silence_can_never_shorten_the_open_wait` already does; the product is unchanged.
+
+## Part 2b, re-date (2026-12-22)
+
+The preparation merged into `Testing` as `92ff4810` (PR #160), and the promotion, PR #161, merged
+into `main` as `1575c0d2` on 2026-12-21 with the same tree; the `main` push run passed. The browser
+check of a Stable-stamped build of `1575c0d2` passed (632 loads, 0 unexplained errors, 44 of 44
+checks) and was verified independently. The tag was not pushed on 2026-12-21, so, as REL-D25 and
+SPEC section 5.9 say, a change through `Testing` (branch `claude/release-0.2.1-redate` from
+`92ff4810`) re-dates the records to 2026-12-22 and a fresh promotion follows. `1575c0d2` is
+superseded and is never tagged; part 2b above keeps its own 2026-12-21 history.
+
+- **Re-dated.** The `[0.2.1]` heading, the notes `date` and the Round 20 update's date read
+  2026-12-22; the three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14, and no id
+  changed. The release page names 2026-12-22 as the intended tag date with one sentence on the
+  slip, and `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` name the new date and the superseded
+  promotion. The three generated What's new outputs and the knowledge corpus were regenerated, not
+  edited.
+- **The browser walk.** `acceptance/release-walk.mjs` now expects "22 Dec 2026" by default, and the
+  What's new disposition row names the date the check looked for. `RECEIPT_STAGE=main` writes the
+  receipt for a Stable-stamped build of the promoted `main` commit (SPEC section 5.6 step 6) and
+  names the screenshot folder after `SHOTS_DIR`; the default, `prepared`, keeps the wording of the
+  receipt for `30d5fdcd`, which is unchanged. A walk now saves its end time with its results, so a
+  `RECEIPT_ONLY` run writes the same Date line: rendered again from the saved `30d5fdcd` results with
+  that end time, the receipt is byte for byte the committed one, and without it only the Date line's
+  end differs.
+- **The review of the re-date.** It raised seven findings, all confirmed; six are fixed here, and
+  the seventh, the re-date's missing Journal entry, must go into `Journal.md` before its pull
+  request. The three status blocks still listed the preparation's pull request, the matrix on the
+  prepared head and the first promotion as next; they now list the re-date's pull request and push
+  run, the fresh promotion and its `main` run, the browser check of the new `main` commit (What's
+  new reading "Released 22 Dec 2026") and the tag on 2026-12-22 UTC, and the release page's tag
+  step says the date is a UTC day. A records assertion reads both from the notes date in each
+  block, so a later re-date that leaves a block behind fails. A line of `AGENTS.md` opened a list
+  item inside the code span of the CHANGELOG heading; it is reflowed, and a records assertion now
+  finds such a line in the records a release reads first. The release page's slip sentence is
+  shorter, and its evidence says it was recorded before the preparation's pull request and the
+  re-date. The walk refuses a `BUILD_FACTS` file whose Stamps entry does not name `EXPECT_SHA` (the
+  prepared head's facts reused for the `main` walk), before a walk and when a receipt is written,
+  and drops an earlier run's end time when a walk starts, so a stop at the identity check or a
+  later `RECEIPT_ONLY` render cannot print it; the `30d5fdcd` receipt still renders byte for byte.
