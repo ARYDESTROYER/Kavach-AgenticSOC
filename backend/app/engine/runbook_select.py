@@ -110,15 +110,24 @@ def _demo_source_ids() -> frozenset[str]:
     return frozenset(spec.source_id for spec in DEMO_SOURCE_SPECS.values())
 
 
-def _leaves(node: Any, parts: Sequence[str], out: list[Any], limit: int) -> None:
+#: How many lists inside lists a path walk descends into (Round 21 review, RBS1-T6): a value
+#: nested deeper is not read, so an event of nested lists can never exhaust the stack.
+EXTRACT_MAX_LIST_DEPTH = 8
+
+
+def _leaves(node: Any, parts: Sequence[str], out: list[Any], limit: int, depth: int = 0) -> None:
     """Append to ``out`` the scalar values at the dotted ``parts`` of ``node``: a segment that
     meets a list maps over its elements, and a key that holds the rest of the path flattened
-    (``{"threat.technique.id": [...]}``) is read too. At most ``limit`` values."""
+    (``{"threat.technique.id": [...]}``) is read too. At most ``limit`` values, and lists nested
+    more than :data:`EXTRACT_MAX_LIST_DEPTH` deep are not read (the dotted path bounds the
+    dictionaries)."""
     if len(out) >= limit:
         return
     if isinstance(node, list):
+        if depth >= EXTRACT_MAX_LIST_DEPTH:
+            return
         for item in node:
-            _leaves(item, parts, out, limit)
+            _leaves(item, parts, out, limit, depth + 1)
             if len(out) >= limit:
                 return
         return
@@ -131,7 +140,7 @@ def _leaves(node: Any, parts: Sequence[str], out: list[Any], limit: int) -> None
     for cut in range(len(parts), 0, -1):
         key = ".".join(parts[:cut])
         if key in node:
-            _leaves(node[key], parts[cut:], out, limit)
+            _leaves(node[key], parts[cut:], out, limit, depth)
             if len(out) >= limit:
                 return
 
@@ -301,9 +310,13 @@ def selection_input_from_cluster(
         facts = replace(facts, tags=known_tags(tags))
     extracted = selection_facts
     if extracted is None:
-        extracted = extract_selection_facts(
-            getattr(cluster, "member_events", None) or [], rule_values=facts.rule_values,
-        )
+        try:
+            extracted = extract_selection_facts(
+                getattr(cluster, "member_events", None) or [], rule_values=facts.rule_values,
+            )
+        except Exception as exc:  # noqa: BLE001 - the facts other methods read never break Rules
+            logger.warning("Selection facts not extracted for the selection (%s); reading none", exc)
+            extracted = CaseSelectionFacts()
     operator_techniques, operator_descriptions = operator_rule_facts(prefs, facts.rule_values)
     try:
         primary = cluster.primary_rule()

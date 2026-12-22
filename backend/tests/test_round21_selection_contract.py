@@ -784,6 +784,77 @@ async def test_selected_row_carries_rules_record(app_state, mock_provider) -> No
     assert "reason=matched:" in row["result_summary"]
 
 
+def test_rules_guidance_survives_a_pathological_event(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Rules never reads the member events' names or techniques, so neither a deeply nested
+    list in an event nor a failing extraction can take its guidance away (review RBS1-T6)."""
+    from app.agents.investigator import select_investigator_runbook
+    from app.agents.pipeline import builtin_runbook_catalog
+    from app.config import Preferences
+    from app.engine import runbook_select
+
+    cluster = _named_cluster("sshd", name="SSH brute force", technique="T1110", ip="10.10.109.83")
+    nested: list = ["T1110"]
+    for _ in range(3000):
+        nested = [nested]
+    cluster.member_events[0].source["mitre"] = nested
+    guidance = select_investigator_runbook(cluster, Preferences(), builtin_runbook_catalog())
+    assert guidance.status == "matched" and guidance.runbook_id == "brute-force-password-spray"
+    assert runbook_select.values_at({"mitre": nested}, "mitre") == []
+
+    def broken(*_a, **_k):
+        raise RuntimeError("extraction failed")
+
+    monkeypatch.setattr(runbook_select, "extract_selection_facts", broken)
+    guidance = select_investigator_runbook(cluster, Preferences(), builtin_runbook_catalog())
+    assert guidance.status == "matched" and guidance.runbook_id == "brute-force-password-spray"
+
+
+async def test_selection_reads_the_facts_the_case_records(app_state, mock_provider, monkeypatch) -> None:
+    """The investigation extracts its facts once: the selection reads exactly the names and
+    techniques the case records, and the pipeline asks for Rules by name (review RBS1-R8)."""
+    from app.agents import pipeline as pipeline_module
+    from app.constants import SourceSurface
+
+    seen: list[dict] = []
+    real = pipeline_module.select_investigator_runbook
+
+    def spy(*args, **kwargs):
+        seen.append(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(pipeline_module, "select_investigator_runbook", spy)
+    case = await app_state.pipeline.investigate_cluster(
+        _named_cluster("sshd", name="SSH brute force", technique="T1110", ip="10.10.109.84"),
+        SourceSurface.AUTOMATED_SCAN, _quiet(app_state.prefs), force=True)
+    assert len(seen) == 1 and seen[0]["method"] == "rules"
+    read = seen[0]["selection_facts"]
+    assert read.rule_names == case.selection_facts.rule_names == ["SSH brute force"]
+    assert read.source_techniques == case.selection_facts.source_techniques == ["T1110"]
+    assert read.recorded_at == case.selection_facts.recorded_at
+
+
+@pytest.mark.parametrize("mode", ["scored", "similar", "ai_shortlist"])
+async def test_stored_method_changes_nothing_in_part_1(app_state, mock_provider, mode) -> None:
+    """Part 1 runs Rules whatever method is stored (AS-BUILT D-3, review RBS1-T3)."""
+    from app.constants import SourceSurface
+
+    prefs = _quiet(app_state.prefs)
+    prefs = prefs.model_copy(update={"runbooks": prefs.runbooks.model_copy(update={
+        "selection": prefs.runbooks.selection.model_copy(update={"mode": mode})})})
+    assert prefs.runbooks.selection.mode == mode
+    case = await app_state.pipeline.investigate_cluster(
+        _named_cluster("sshd", name="SSH brute force", technique="T1110", ip="10.10.109.85"),
+        SourceSurface.AUTOMATED_SCAN, prefs, force=True)
+    rows = [r for r in await app_state.audit.records_for_case(case.case_id)
+            if r.get("action") == "runbook.selected"]
+    tool_input = rows[-1]["tool_input"]
+    assert tool_input["runbook_status"] == "matched"
+    assert tool_input["runbook_selection"]["id"] == "brute-force-password-spray"
+    assert tool_input["selection_method"] == "rules"
+    assert tool_input["runbook_selection"]["selection"]["method"] == "rules"
+    assert case.selection_facts.guidance is not None and case.selection_facts.guidance.method == "rules"
+
+
 async def test_selected_row_without_a_runbook_carries_the_record(app_state, mock_provider) -> None:
     from app.constants import SourceSurface
 

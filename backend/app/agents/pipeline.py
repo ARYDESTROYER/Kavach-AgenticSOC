@@ -100,6 +100,10 @@ if TYPE_CHECKING:  # pragma: no cover - typing only
 
 logger = logging.getLogger("tlsoc.agents.pipeline")
 
+#: ``_assemble_case``'s marker for "extract the selection facts here" (Round 21, R21-RBS): a
+#: caller that extracted them already passes its result, ``None`` included.
+_NOT_EXTRACTED: Any = object()
+
 # Operator-facing copy for a provider outage observed BEHIND a downstream symptom.
 # The incident's cases displayed "Investigation exceeded the 120s time cap" when the
 # real failure was HTTP 401 on every call, so the operator spent days on latency and
@@ -955,7 +959,8 @@ class InvestigationPipeline:
             logger.warning("threshold automation skipped for %s: %s", case.case_id, exc)
 
     async def _select_runbook(
-        self, cluster: Cluster, existing: Case | None, prefs: Preferences
+        self, cluster: Cluster, existing: Case | None, prefs: Preferences,
+        *, selection_facts: CaseSelectionFacts | None = None,
     ) -> RunbookGuidance:
         """The runbook that guides this investigation (Round 14 SPEC §4.10.9).
 
@@ -968,7 +973,10 @@ class InvestigationPipeline:
         from a catalog that was read gives no runbook either (``selection_failed``),
         so the audit trail says which of the two happened (#2). Advisory only (#3).
         Round 21 (R21-RBS): through the one selector, with Rules in part 1 whatever method
-        is stored (the methods other than Rules land in later parts)."""
+        is stored (the methods other than Rules land in later parts; part 2 passes the stored
+        method here). ``selection_facts`` are this run's facts, extracted once
+        (:func:`_extract_selection_facts`), so the selection reads exactly what the case
+        records."""
         try:
             if self.runbook_catalog is None:
                 catalog = builtin_runbook_catalog()
@@ -986,6 +994,10 @@ class InvestigationPipeline:
                 severity=cluster_severity_band(cluster, existing, prefs),
                 source_types=source_type_map(prefs),
                 tags=(list(existing.tags or []) if existing is not None else None),
+                selection_facts=(
+                    selection_facts if selection_facts is not None else CaseSelectionFacts()
+                ),
+                method="rules",
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning(
@@ -1622,7 +1634,15 @@ class InvestigationPipeline:
             # The stored case as the runbook selection read it (its tags and severity
             # band), kept for a runbook trial's population match (Round 17).
             selection_existing = existing
-            guidance = await self._select_runbook(cluster, existing, prefs)
+            # Round 21 (R21-RBS, RBS-D6): the selection facts of this run, extracted once from
+            # the cluster's member events, read by the selection and recorded on the case.
+            # Without member events (or when extraction failed) the selection reads the facts
+            # the case keeps, the stored ones.
+            run_selection_facts = _extract_selection_facts(existing, cluster)
+            guidance = await self._select_runbook(
+                cluster, existing, prefs,
+                selection_facts=_selection_read(existing, run_selection_facts),
+            )
             platform_tuning = await self._platform_tuning_snapshot(cluster, prefs)
             # The selection row (Round 14 SPEC §4.10.9): actor ``runbook_selector``,
             # action ``runbook.selected``, with the match explanation. It is also the
@@ -1883,6 +1903,7 @@ class InvestigationPipeline:
                     else None
                 ),
                 guidance_record=guidance_record,
+                extracted_facts=run_selection_facts,
                 case_number=case_number,
                 knowledge_used=(
                     list(procedure_provenance.get("knowledge", []) or [])
@@ -2594,6 +2615,7 @@ class InvestigationPipeline:
         error: str | None = None,
         routing: dict[str, Any] | None = None,
         guidance_record: RecordedGuidance | None = None,
+        extracted_facts: Any = _NOT_EXTRACTED,
     ) -> Case:
         created_at = existing.created_at if existing else iso_now()
         history = existing.history if existing else []
@@ -2710,7 +2732,9 @@ class InvestigationPipeline:
             analyst_policy=None,
             # Round 21 (R21-RBS, RBS-D6, RBS-D23): the selection facts of this cluster's events
             # and the guidance this run's investigation was given.
-            selection_facts=_selection_facts(existing, cluster, guidance=guidance_record),
+            selection_facts=_selection_facts(
+                existing, cluster, guidance=guidance_record, extracted=extracted_facts,
+            ),
         )
         return _carry_case_work(existing, case)
 
@@ -2960,34 +2984,60 @@ def _recorded_guidance(guidance: RunbookGuidance, *, given: bool) -> RecordedGui
         return None
 
 
+def _extract_selection_facts(existing: Case | None, cluster: Cluster) -> CaseSelectionFacts | None:
+    """The selection facts of the cluster's member events (Round 21, R21-RBS, RBS-D6;
+    ``engine.runbook_select.extract_selection_facts``), or ``None`` when it has none or the
+    extraction failed. A name equal to one of the case's rule values (the stored case's merged
+    with the cluster's) is dropped. Never raises."""
+    members = list(getattr(cluster, "member_events", None) or [])
+    if not members:
+        return None
+    try:
+        from ..engine.runbook_select import extract_selection_facts
+
+        try:
+            primary = cluster.primary_rule()
+        except Exception:  # noqa: BLE001 - a malformed cluster has no primary rule
+            primary = None
+        values = [*_merge_rules(existing, cluster), *(cluster.rule_values or []), *([primary] if primary else [])]
+        return extract_selection_facts(members, rule_values=values, recorded_at=iso_now())
+    except Exception as exc:  # noqa: BLE001 - selection facts never break a case build
+        logger.warning("Selection facts not extracted for %s: %s", cluster.signature, exc)
+        return None
+
+
+def _selection_read(existing: Case | None, extracted: CaseSelectionFacts | None) -> CaseSelectionFacts | None:
+    """The facts the investigation's selection reads: this run's extraction, else the rule names
+    and source techniques the case keeps (``None`` when it has none)."""
+    if extracted is not None:
+        return extracted
+    stored = getattr(existing, "selection_facts", None) if existing is not None else None
+    if not isinstance(stored, CaseSelectionFacts):
+        return None
+    return stored.model_copy(update={"ai_choice": None, "guidance": None}, deep=True)
+
+
 def _selection_facts(
     existing: Case | None, cluster: Cluster, *, guidance: RecordedGuidance | None = None,
+    extracted: Any = _NOT_EXTRACTED,
 ) -> CaseSelectionFacts | None:
     """The selection facts a rebuilt case carries (Round 21, R21-RBS, RBS-D6): extracted from
-    the cluster's member events (``engine.runbook_select.extract_selection_facts``) when it has
-    any, else the stored ones. A builder never drops the stored AI choice or guidance it does
-    not write; ``guidance`` (the investigation path only) replaces the stored guidance. Facts
-    that were never extracted keep ``recorded_at`` empty, so a later reader says they were not
-    recorded. Never raises: an extraction failure keeps the stored facts."""
+    the cluster's member events (:func:`_extract_selection_facts`, or ``extracted`` when the
+    caller already did, as the investigation does so its selection and its record read the same
+    facts) when there are any, else the stored ones. A builder never drops the stored AI choice
+    or guidance it does not write; ``guidance`` (the investigation path only) replaces the
+    stored guidance. Facts that were never extracted keep ``recorded_at`` empty, so a later
+    reader says they were not recorded. Never raises: an extraction failure keeps the stored
+    facts."""
     stored = getattr(existing, "selection_facts", None) if existing is not None else None
     facts: CaseSelectionFacts | None = stored.model_copy(deep=True) if stored is not None else None
-    members = list(getattr(cluster, "member_events", None) or [])
-    if members:
-        try:
-            from ..engine.runbook_select import extract_selection_facts
-
-            try:
-                primary = cluster.primary_rule()
-            except Exception:  # noqa: BLE001 - a malformed cluster has no primary rule
-                primary = None
-            values = [*_merge_rules(existing, cluster), *(cluster.rule_values or []), *([primary] if primary else [])]
-            extracted = extract_selection_facts(members, rule_values=values, recorded_at=iso_now())
-            if stored is not None:
-                extracted.ai_choice = stored.ai_choice
-                extracted.guidance = stored.guidance
-            facts = extracted
-        except Exception as exc:  # noqa: BLE001 - selection facts never break a case build
-            logger.warning("Selection facts not extracted for %s: %s", cluster.signature, exc)
+    fresh = _extract_selection_facts(existing, cluster) if extracted is _NOT_EXTRACTED else extracted
+    if isinstance(fresh, CaseSelectionFacts):
+        fresh = fresh.model_copy(deep=True)
+        if stored is not None:
+            fresh.ai_choice = stored.ai_choice
+            fresh.guidance = stored.guidance
+        facts = fresh
     if guidance is not None:
         if facts is None:
             facts = CaseSelectionFacts()
