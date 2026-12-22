@@ -17238,6 +17238,18 @@
             "title": "Payload",
             "type": "string"
           },
+          "severity_scale_max": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Severity Scale Max"
+          },
           "source_id": {
             "anyOf": [
               {

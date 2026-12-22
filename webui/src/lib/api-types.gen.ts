@@ -16902,6 +16902,8 @@ export interface components {
             content_type?: string | null;
             /** Payload */
             payload: string;
+            /** Severity Scale Max */
+            severity_scale_max?: number | null;
             /** Source Id */
             source_id?: string | null;
             /** Source Type */

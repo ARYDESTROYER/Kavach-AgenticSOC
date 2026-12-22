@@ -673,6 +673,129 @@ def keep_config_secrets_in_settings(current: Any, validated: Any) -> Any:
     return validated.model_copy(update={"sources": rebuilt}) if changed else validated
 
 
+# --------------------------------------------------------------------------- #
+# Round 21 (SRC SPEC 3.4, 4.8): the preset id, records list field and severity values
+# --------------------------------------------------------------------------- #
+PRESET_UNKNOWN_MESSAGE = "This preset does not exist for this connector."
+RECORDS_PATH_SHAPE_MESSAGE = ("Records list field must be one field name: letters, digits and "
+                              "underscores, up to 64 characters.")
+RECORDS_PATH_KIND_MESSAGE = "Records list field applies only to receivers that take JSON payloads."
+SEVERITY_MAP_SHAPE_MESSAGE = "Severity values must map up to 32 values to numbers from 0 to 1000."
+SEVERITY_MAP_KIND_MESSAGE = "Severity values apply only to sources that receive events."
+
+
+def _type_value(value: Any) -> str:
+    return str(getattr(value, "value", value) or "")
+
+
+def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], *,
+                         source_id: str | None = None) -> dict[str, Any]:
+    """Apply the preset id, records list field and severity value rules to one source's
+    request config; returns the config to save or raises ``422`` (SRC SPEC 4.8).
+
+    * ``preset_id`` is set only when a source is created and must name a preset over the
+      source's type (``source_preset_unknown``). On every later save the stored value is
+      kept and a request value ignored, and a type change drops it when its preset's base
+      type no longer matches (SRC-D2).
+    * ``records_path`` (payload receivers other than syslog) and ``severity_value_map``
+      (push sources) are checked when they change; ``""``, ``null`` or ``{}`` removes the
+      key, and the map is stored with its keys lower-cased. A value equal to the stored one
+      is left as it is, so a save that does not touch it never fails on it."""
+    from ..connectors.presets import find_preset
+    from ..connectors.receivers.formats import RECORDS_PATH_RE, validate_severity_value_map
+
+    extra = {"source_id": source_id} if source_id else {}
+    reg = get_registry()
+    kind = _type_value(source_type)
+    try:
+        st = SourceType(kind)
+        receiver = reg.is_receiver(st)
+    except ValueError:
+        st, receiver = None, False
+    out = dict(config or {})
+    stored_cfg = dict(getattr(stored, "config", None) or {}) if stored is not None else {}
+
+    # 1. preset_id (SRC-D2).
+    if stored is None:
+        value = out.get("preset_id")
+        if value in (None, ""):
+            out.pop("preset_id", None)
+        else:
+            preset = find_preset(value) if isinstance(value, str) else None
+            if preset is None or preset.base_type.value != kind:
+                raise _error(422, "source_preset_unknown", PRESET_UNKNOWN_MESSAGE, **extra)
+    else:
+        kept = stored_cfg.get("preset_id")
+        out.pop("preset_id", None)
+        if isinstance(kept, str) and kept:
+            preset = find_preset(kept)
+            same_type = _type_value(getattr(stored, "source_type", None)) == kind
+            if (preset is not None and preset.base_type.value == kind) or (preset is None and same_type):
+                out["preset_id"] = kept
+
+    # 2. records_path (SRC-D7).
+    if "records_path" in out:
+        value = out["records_path"]
+        if value in (None, ""):
+            out.pop("records_path")
+        elif value != stored_cfg.get("records_path"):
+            if not receiver or st == SourceType.SYSLOG:
+                raise _error(422, "source_records_path_invalid", RECORDS_PATH_KIND_MESSAGE, **extra)
+            if not isinstance(value, str) or not RECORDS_PATH_RE.match(value):
+                raise _error(422, "source_records_path_invalid", RECORDS_PATH_SHAPE_MESSAGE, **extra)
+
+    # 3. severity_value_map (SRC-D8).
+    if "severity_value_map" in out:
+        value = out["severity_value_map"]
+        if value is None or value == {}:
+            out.pop("severity_value_map")
+        elif value != stored_cfg.get("severity_value_map"):
+            if not receiver:
+                raise _error(422, "source_severity_map_invalid", SEVERITY_MAP_KIND_MESSAGE, **extra)
+            try:
+                out["severity_value_map"] = validate_severity_value_map(value)
+            except ValueError:
+                raise _error(422, "source_severity_map_invalid", SEVERITY_MAP_SHAPE_MESSAGE, **extra) from None
+    return out
+
+
+def check_source_config_extras_in_settings(current: Any, validated: Any) -> Any:
+    """The same three rules for every source of a ``PUT /api/settings`` body: a source
+    new to the list is a create, any other an update against its stored copy. Errors
+    carry ``source_id``."""
+    before = {s.id: s for s in getattr(current, "sources", []) or []}
+    rebuilt = []
+    changed = False
+    for src in getattr(validated, "sources", []) or []:
+        cfg = dict(src.config or {})
+        new_cfg = source_config_extras(src.source_type, before.get(src.id), cfg, source_id=src.id)
+        if new_cfg != cfg:
+            changed = True
+            src = src.model_copy(update={"config": new_cfg})
+        rebuilt.append(src)
+    return validated.model_copy(update={"sources": rebuilt}) if changed else validated
+
+
+def seed_preset_evidence_fields(prefs: Any, config: dict[str, Any]) -> dict[str, Any]:
+    """SRC-D16: a source created from a preset with extra evidence fields, whose request
+    carries no ``evidence_fields``, gets the preset's paths followed by the current global
+    list (normalised, at most 64, so any cut falls on the global tail), unless the global
+    list is the wildcard, which already covers them. The written list is a copy."""
+    from ..connectors.presets import find_preset
+    from ..evidence_fields import is_wildcard, normalise_evidence_fields
+
+    preset = find_preset(config.get("preset_id"))
+    if preset is None or not preset.evidence_fields_extra or "evidence_fields" in config:
+        return config
+    global_fields = getattr(prefs, "evidence_fields", None)
+    if is_wildcard(global_fields):
+        return config
+    seeded = dict(config)
+    seeded["evidence_fields"] = list(normalise_evidence_fields(
+        [*preset.evidence_fields_extra, *normalise_evidence_fields(global_fields)]))
+    return seeded
+
+
 def refuse_keys_left_in_settings(state: AppState, current: Any, validated: Any) -> None:
     """The same rule for a settings write that changes a source's address: settings
     cannot carry a key, so the address is changed from the source's page instead."""
