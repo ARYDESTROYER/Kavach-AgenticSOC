@@ -40,8 +40,11 @@ backend/app/engine/risk.py backend/app/engine/signatures.py` is empty (#3).
   second timeout, `terms` on `_index` with 100 buckets and a `max` of the time field).
 * `connectors/future_dated.py` (new, standard library only): the process memory registry of
   held-back readings per source and feed (`due`, `mark_attempt`, `busy`, `start`, `record`,
-  `reading`, `settle`, `reset`), at most one count every five minutes per feed and one in
-  flight per source, capped at 1,000 entries.
+  `reading`, `settle`, `reset`, and since the review `cancel` and `cancel_and_wait`), at most
+  one count every five minutes per feed and one in flight per source, capped at 1,000 entries.
+  A poller rebuilt after a source edit or removal cancels the counts in flight before it closes
+  its clients, and a poller stopped at shutdown also waits for them (review FIX-R2), so neither
+  reads as a skipped step.
 * `connectors/elastic.py`: `_poll_until_ms()` is this server's clock at the read's start and
   the frontier body is bounded at it (FIX-D3). After a poll that was not truncated, the
   connector schedules the held-back count in the background (never awaited by the poll) on
@@ -80,6 +83,15 @@ synchronous `compile_context`). `filter_grammar.CompileContext.rule_scopes` carr
 nothing (`rule_field_only`). An index list that cannot be read notes `rule_scope_read` and
 the filter matches as in 0.2.1.
 
+Every reader that re-checks a native rule read's rows in Python reads the same fields (review
+FIX-R1): `engine/log_rows.feed_rule_fields` gives `event_rule_identities` the rule fields of the
+overriding feed an event's index belongs to, and `pull_filtered_reader` (`GET /api/logs?rule=`,
+chat's fan-out reads), the Demo's native filtered read, the rule sheet's sample and fallback
+reads (`api/routes_rule_summary.py`) and chat's `_rule_rechecked` (`search_logs` on one source)
+pass it, so the rows, their exact total and the rule sheet's count agree. A feed whose rule
+fields add no field the source does not already match on every index is not an override (review
+FIX-R3): no index list is read and the body is unchanged.
+
 ### A5: the updater's reply to a client that hung up
 
 `updater/agentic_soc_updater/server.py`: `Handler._json` closes the connection quietly on
@@ -95,6 +107,7 @@ for anything else (FIX-D12). Five tests in `updater/tests/test_updater.py`.
   it lazily; `runtime_health.collect()` reads the totals and `reset()` clears them.
 * `engine/health_assess.py`, `models_health.py`: the 46th check, `steps_skipped`, a note in
   the background group with the SPEC 7.1 words. It never changes the verdict (S1, FIX-D13).
+  Every check title groups its count ("1,214") as the Console does (review FIX-X3).
 * Console: `lib/types-health.ts` gains the id; `soc/health/copy.ts` exports `STEP_LABELS`
   and the title and detail; `copy.contract.test.ts` pins the labels to the server's
   `CHECK_ARGS` and to `fail_open.py`'s `LABELS`; `copy.steps.test.ts` (new) pins the words.
@@ -191,6 +204,10 @@ map is unchanged.
   `scripts/build_app_knowledge.py --check` (1,494 chunks), `scripts/check_version.py`
   (0.2.2, documentation line 0.2), `scripts/build_release_notes.py --check`,
   `scripts/build_hunt_usecases.py --check` (18), `check_ci_contract`: all pass.
+* **Test connection's data group layout** (review FIX-X9, the seeded Demo): the group reserves
+  8 rows while it runs and draws 9 when it answers; the layout shift measured 0.018 at 1440 px
+  and 0 at 390 px, after the input window and under the 0.1 budget. SRC part 2's reserved C24 row
+  takes it to 0 (FIX-D19).
 * **Dash check** over every added line against `05583ede`: none. No address, port, local
   path or credential is added outside the documentation ranges the guard allows.
 
@@ -210,7 +227,27 @@ map is unchanged.
 * Suggested words (SPEC 14.1): held back, "{n} events dated more than a minute ahead are held
   until their time; the latest is dated {time}." ("At least {n}" when `at_least`) with
   "Counted {relative time}."; read position ahead, "The read position is {ahead} in the
-  future." No sentence when the key is `null`. A C24 evidence view quotes patterns as text.
+  future." No sentence when the key is `null`.
+* **A C24 evidence view is required, not optional** (review FIX-X1). Until it lands the expanded
+  C24 row shows the raw keys "Future total" and "Slack seconds", and the generic view drops the
+  per-feed list. Add `case 'C24'` to `CheckEvidence` in `webui/src/soc/sources/test/evidence.tsx`:
+  an `EvidenceTable` captioned "Events dated more than a minute ahead, per feed" with the columns
+  Feed (`feed_id`, or "All data"), Events (`future`) and Latest (`t.dayTime(latest)`, or "none");
+  add `slack_seconds` to `HIDDEN_KEYS` (the sentence already says "more than a minute") and the
+  `EVIDENCE_LABELS` entry `future_total: 'Events dated in the future'`, which a stored report's
+  metrics also use. Patterns are quoted as text.
+* **C16's evidence uses the check's own words** (review FIX-X2): `C16View` reads ", read position
+  {time}" instead of ", cursor {time}", and shows a row's `cursor_ahead_seconds` as "{ahead} in
+  the future" when present, rounded as the server's `ahead_text` rounds (down, never below one
+  minute).
+* **Focus after Re-run this check** (review FIX-X7, before FIX): activating it from the keyboard
+  leaves focus on the document body on every row, C8 and C24 included. When the re-run lands,
+  return focus to the row's toggle button (a ref focused once `rerunning` drops the id), or keep
+  the Re-run button mounted and disabled while it runs.
+* **Focused rows under the sticky toolbar** (review FIX-X8, before FIX): at phone width the
+  sticky Test toolbar (about 210 px) covers a focused row scrolled into view (WCAG 2.4.11). Give
+  check rows a `scroll-margin-top` equal to the toolbar's height, or set `scroll-padding-top` on
+  the scroll container.
 
 ### R21-UIL
 
@@ -234,9 +271,10 @@ touch the Wizard.
 
 Seams to review (SPEC 14.4): the mute and the rule scopes against the Logs explorer, chat
 log tools and Test connection; the poll bound against the correlation window read and the
-drain; the background count against shutdown, Demo Mode and a source deleted while a count
-runs; the Health note against any fail-open name another package adds. In the merged backend
-suite, watch for tests that index events after the real present and poll them (deviation 5).
+drain; the background count against Demo Mode (a rebuild after a source change and the
+poller's stop now cancel the counts in flight, review FIX-R2); the Health note against any
+fail-open name another package adds. In the merged backend suite, watch for tests that index
+events after the real present and poll them (deviation 5).
 
 ### R21-REC
 
@@ -257,7 +295,8 @@ suite, watch for tests that index events after the real present and poll them (d
   later events skip: events it dates in the future wait for their time, and Test connection
   counts them. On PostgreSQL, event investigations waiting for budget room start again.
   Health notes any background step that failed and was skipped." Figure: the Test connection
-  data group with the Future-dated events row (the Demo shows Pass), taken after SRC part 2.
+  data group with the Future-dated events row (the Demo shows Pass), taken after SRC part 2 has
+  added both the reserved row and the C24 evidence view (review FIX-X1).
 * **Help Center:** written by FIX (section 1, Docs). REC only regenerates what its own
   changes need.
 * **Known limitations (0.2.2):** polling trusts this server's clock, so a server clock that
@@ -269,7 +308,9 @@ suite, watch for tests that index events after the real present and poll them (d
   cannot express is dropped after the read, and counts may include it; a feed rule scope
   whose pattern an index wildcard cannot express names its indices in the audited query
   text, which can then be cut at 4,000 characters; a background step that fails on every
-  attempt reads as a Health note, not a degraded verdict (FIX-D13); a third-party pull
+  attempt reads as a Health note, not a degraded verdict (FIX-D13), so while the note is
+  held the verdict still reads "Every check passed" and the Background work tile reads OK
+  above it (review FIX-X6; the `jobs_failed` note behaves the same); a third-party pull
   connector keeps its own poll bound.
 * **ROADMAP (Round 21 section):** project union-read rows and rule breakdowns by the owning
   feed's mapping; a per-source "read this window again" action; attempt counts and a degraded
@@ -279,7 +320,9 @@ suite, watch for tests that index events after the real present and poll them (d
   (B4); `event.code` in the global evidence fields (B6); hardened built-in runbook wording
   with version bumps and a measured replay (B7); an AD identity content pack (B9); mypy as a
   ratcheted lane (B10); a split backend lane (C1); Dependabot PRs with their guard edits (C2,
-  needs the maintainer).
+  needs the maintainer). The item "attempt counts and a degraded Health reading" also covers
+  the verdict sentence naming the notes it holds ("Every check passed; N notes.", review
+  FIX-X6).
 * **AGENTS.md:** layout lines for `engine/fail_open.py` (the closed catalogue of steps allowed
   to fail, counted per minute for Health's `steps_skipped`) and `connectors/future_dated.py`
   (the held-back readings per source and feed, process memory); the `engine/source_test`
@@ -289,3 +332,38 @@ suite, watch for tests that index events after the real present and poll them (d
   `tests/test_shipped_content_portable.py` as the B8 guard; the PostgreSQL lane gains
   `tests/test_postgres_case_json_casts.py`. `docs/HANDOFF.md` says 45 checks where it
   describes Health today; that becomes 46.
+
+## 5. Review
+
+Two independent reviews of `6a10ded2` (contract and correctness; experience, copy and
+accessibility on the seeded Demo). Each finding was verified here; the table gives the verdict
+and what changed. The fixes are commits `1efd37bd` to `8b3e49c1`.
+
+| Id | Verdict | Resolution |
+|---|---|---|
+| FIX-R1 | Confirmed | The Python re-checks of a native rule read (`GET /api/logs?rule=`, the rule sheet, chat `search_logs`) read a feed's own rule fields through `feed_rule_fields`; route tests show exact totals and `search_logs` agreeing with `log_stats` (commit `1efd37bd`). |
+| FIX-R2 | Confirmed | `future_dated.cancel` and `cancel_and_wait`; the poller's rebuild cancels and its stop cancels and waits; a read that fails while it is cancelled notes nothing; three tests (commit `d6b56c8d`). |
+| FIX-R3 | Confirmed | `_scope_name_field` decides whether a feed's rule name field adds a field; such a feed is no override, reads no index list and leaves the body unchanged; parametrised test (commit `6b70dd43`). |
+| FIX-X1 | Confirmed | Hand-off: section 4 makes the C24 evidence view required for SRC part 2 and names its table, hidden key and label; the What's new figure waits for it. |
+| FIX-X2 | Confirmed | Hand-off: section 4 gives SRC part 2 the C16 view's "read position" words and the ahead line. |
+| FIX-X3 | Confirmed | Check titles group their counts as the Console does; server pins for 1,214 and 1,500 (commit `a420694f`). |
+| FIX-X4 | Confirmed | The Health page note now says a count that keeps growing means the step fails each time it tries (commit `8b3e49c1`). |
+| FIX-X5 | Confirmed | Troubleshooting names the note **Background steps failed and were skipped** and links the Health page (commit `8b3e49c1`). |
+| FIX-X6 | Confirmed, no change (S1) | Recorded for REC in section 4: a known limitation beside FIX-D13 and the ROADMAP item's verdict sentence. |
+| FIX-X7 | Confirmed, before FIX | Hand-off to SRC part 2 (section 4): return focus to the row's toggle after Re-run this check. |
+| FIX-X8 | Confirmed, before FIX | Hand-off to SRC part 2 (section 4): a scroll margin under the sticky Test toolbar. |
+| FIX-X9 | Confirmed, no change | The layout shift figure is recorded in section 3 for SRC part 2 to take to 0. |
+| FIX-X10 | Confirmed, before FIX | The Console README has no dash punctuation and says colours, with a guard in `test_webui_readme.py`; the feeds table header reads Behaviour; the knowledge corpus is regenerated (commit `8b3e49c1`). |
+
+Gates after the review fixes (head before this note `8b3e49c1`): the 129 backend test files
+that hold FIX's tests or import what the fixes changed (`engine/log_rows`, the rule summary,
+chat's log tools, the poller manager, `future_dated`, `health_assess`, rule filters) pass
+6,322 with 4 skipped (the PostgreSQL module offline) and none failed; the PostgreSQL module was
+not rerun, since nothing under `backend/app/stores` or its tests changed after `6a10ded2`,
+where the contract review ran it 4 of 4. Updater lane 109 OK; ruff fatal (0.12.5, the CI
+invocation) clean; `check_docs` (99 pages), `build_app_knowledge --check` (1,494 chunks),
+`check_version`, `build_release_notes --check`, `build_hunt_usecases --check` (18) and
+`check_ci_contract` pass. Stamped `npm run build`: 3,828 modules, entry chunk 318,059 B (no
+change); `docs:check` passes; `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` 34 of 34; the
+Health Vitest folder 162 of 162; `check:types` without drift. The spine diff against
+`92ace0fe` is empty, and no added line or commit message carries a dash.
