@@ -6814,11 +6814,16 @@ class RunbookIssue(BaseModel):
 
 class RunbookValidation(BaseModel):
     """``POST /api/runbooks/validate``: the issues and the investigator guidance
-    length against its budget. Nothing is written."""
+    length against its budget. Nothing is written.
+
+    Round 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a
+    publish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active
+    library view; a library that cannot be read gives none."""
 
     issues: list[RunbookIssue] = Field(default_factory=list)
     prompt_chars: int = 0
     prompt_budget: int = 0
+    warnings: list[RunbookIssue] = Field(default_factory=list)
 
 
 class MatchPreviewCase(BaseModel):

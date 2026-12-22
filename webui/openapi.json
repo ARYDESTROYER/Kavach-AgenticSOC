@@ -26043,7 +26043,7 @@
         "type": "object"
       },
       "RunbookValidation": {
-        "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.",
+        "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.\n\nRound 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a\npublish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active\nlibrary view; a library that cannot be read gives none.",
         "properties": {
           "issues": {
             "items": {
@@ -26061,6 +26061,13 @@
             "default": 0,
             "title": "Prompt Chars",
             "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "title": "RunbookValidation",
@@ -47923,7 +47930,7 @@
     },
     "/api/runbooks/validate": {
       "post": {
-        "description": "Every issue of a definition or Markdown source and the investigator guidance\nlength against its budget. Nothing is written. A built-in's own bundled text is\nchecked as a built-in (its Source view is not told its id is taken).",
+        "description": "Every issue of a definition or Markdown source and the investigator guidance\nlength against its budget. Nothing is written. A built-in's own bundled text is\nchecked as a built-in (its Source view is not told its id is taken).\n\nRound 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an\nunmarked copy of a built-in) are computed against the active library view and never\nblock anything; a library that cannot be read gives none.",
         "operationId": "validate_runbook_route_api_runbooks_validate_post",
         "requestBody": {
           "content": {

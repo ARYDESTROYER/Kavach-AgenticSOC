@@ -947,12 +947,70 @@ def _role_issues(path: str, value: str | None, *, what: str) -> list[RunbookIssu
     return out
 
 
+#: Round 21 (R21-RBS SPEC 4.3): the most ``*`` a rule name pattern may hold, and the fewest
+#: letters or digits it must hold besides ``*`` and ``?``, so a pattern names something.
+#: Round 21 (R21-RBS, RBS-D13): an ``applies_when.rule_ids`` entry that starts with this
+#: (after trimming) is a rule name pattern: ``*`` stands for any text and ``?`` for one
+#: character, case ignored (``runbook_match.glob_match``). Release 0.2.1 compares such an
+#: entry as a literal value that never matches, so after a rollback a runbook with a pattern
+#: fails its rule criterion (the safe direction).
+RULE_PATTERN_PREFIX = "pattern:"
+#: The bounds of a pattern: 1 to 200 characters after the prefix, at most 3 ``*``, at least 4
+#: letters or digits, at most 20 patterns per runbook. Matching reads at most this much of
+#: each pattern and at most this many patterns per runbook, whatever a stored document holds.
+RULE_PATTERN_MAX_CHARS = 200
+RULE_PATTERNS_MAX = 20
+RULE_PATTERN_MAX_STARS = 3
+RULE_PATTERN_MIN_ALNUM = 4
+
+
+def _shown_pattern(entry: str) -> str:
+    """A pattern entry as an issue names it: as written, cut to 80 characters."""
+    return entry if len(entry) <= 80 else entry[:80]
+
+
+def rule_pattern_issues(rule_ids: list[str], path: str = "applies_when.rule_ids") -> list[RunbookIssue]:
+    """The issues of the rule name patterns (``pattern:`` entries) of ``rule_ids`` (Round 21,
+    R21-RBS SPEC 4.3, 9.6): after the prefix a pattern is 1 to 200 characters, holds at most 3
+    ``*`` and at least 4 letters or digits, and a runbook holds at most 20 patterns."""
+    out: list[RunbookIssue] = []
+    count = 0
+    for i, raw in enumerate(rule_ids):
+        if not isinstance(raw, str):
+            continue
+        entry = raw.strip()
+        if not entry.startswith(RULE_PATTERN_PREFIX):
+            continue
+        count += 1
+        glob = entry[len(RULE_PATTERN_PREFIX):].strip()
+        shown = _shown_pattern(entry)
+        ipath = f"{path}[{i}]"
+        if not glob:
+            out.append(_issue(ipath, ISSUE_INVALID, f"Rule pattern '{shown}' is empty after pattern:."))
+        elif len(glob) > RULE_PATTERN_MAX_CHARS:
+            out.append(_issue(ipath, ISSUE_INVALID,
+                              f"Rule pattern '{shown}' is longer than {RULE_PATTERN_MAX_CHARS} characters."))
+        elif glob.count("*") > RULE_PATTERN_MAX_STARS:
+            out.append(_issue(ipath, ISSUE_INVALID,
+                              f"Rule pattern '{shown}' has more than {RULE_PATTERN_MAX_STARS} *."))
+        elif sum(1 for ch in glob if ch.isalnum()) < RULE_PATTERN_MIN_ALNUM:
+            out.append(_issue(ipath, ISSUE_INVALID,
+                              f"Rule pattern '{shown}' needs at least {RULE_PATTERN_MIN_ALNUM} letters or "
+                              "digits besides * and ?."))
+    if count > RULE_PATTERNS_MAX:
+        out.append(_issue(path, ISSUE_INVALID,
+                          f"A runbook can hold at most {RULE_PATTERNS_MAX} rule patterns ({count} given)."))
+    return out
+
+
 def _applies_when_issues(aw: AppliesWhen) -> list[RunbookIssue]:
     out: list[RunbookIssue] = []
     p = "applies_when"
     owner = "Applies when"
     out += _list_issues(f"{p}.rule_ids", aw.rule_ids, owner=owner, noun="rule", plural="rules",
                         max_items=RUNBOOK_APPLIES_MAX_RULES, max_chars=RUNBOOK_APPLIES_MAX_RULE_CHARS)
+    # Round 21 (R21-RBS, RBS-D13): rule name patterns.
+    out += rule_pattern_issues(aw.rule_ids, f"{p}.rule_ids")
     out += _list_issues(f"{p}.mitre", aw.mitre, owner=owner, noun="technique", plural="techniques",
                         max_items=RUNBOOK_APPLIES_MAX_MITRE, max_chars=9, check=_is_technique,
                         expected="an ATT&CK technique id such as T1110 or T1110.003")

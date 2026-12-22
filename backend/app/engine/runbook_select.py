@@ -46,12 +46,14 @@ from ..models import (
 from ..stored_text import single_line
 from ..utils import dotted_get
 from .runbook_match import (
+    RULE_PATTERN_PREFIX,
     CaseFacts,
     MatchableRunbook,
     MatchResult,
     case_facts_from_case,
     case_facts_from_cluster,
     describe_explanation,
+    glob_match,
     match,
     technique_id,
 )
@@ -95,7 +97,7 @@ DEMO_TECHNIQUE_PATH = "_demo.mitre_technique_id"
 _TECHNIQUE_SPLIT_RE = re.compile(r"[,;\s]+")
 _NORM_RULE_RE = re.compile(r"[^a-z0-9]+")
 #: A rule id entry that is a rule name pattern (RBS-D13); compared as a literal by 0.2.1.
-PATTERN_PREFIX = "pattern:"
+PATTERN_PREFIX = RULE_PATTERN_PREFIX
 
 
 # --------------------------------------------------------------------------- #
@@ -522,6 +524,7 @@ __all__ = [
     "context_from_prefs",
     "describe_selection",
     "extract_selection_facts",
+    "glob_match",
     "is_pattern_entry",
     "known_tags",
     "norm_rule",

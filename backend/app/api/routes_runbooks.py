@@ -927,7 +927,11 @@ async def validate_runbook_route(
 ) -> Any:
     """Every issue of a definition or Markdown source and the investigator guidance
     length against its budget. Nothing is written. A built-in's own bundled text is
-    checked as a built-in (its Source view is not told its id is taken)."""
+    checked as a built-in (its Source view is not told its id is taken).
+
+    Round 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an
+    unmarked copy of a built-in) are computed against the active library view and never
+    block anything; a library that cannot be read gives none."""
     moved = _content_guard(body)
     if moved is not None:
         return moved
@@ -936,9 +940,26 @@ async def validate_runbook_route(
     except CatalogError as err:
         raise _http(err) from err
     origin = catalog.validation_origin(parsed.definition)
+    warnings = await _validation_warnings(state, parsed.definition)
     return catalog.validation(parsed.definition, parsed.parse_issues, origin=origin,
                               version=parsed.version if origin == "builtin" else None,
-                              prompt_budget=_guidance_budget(state))
+                              prompt_budget=_guidance_budget(state), warnings=warnings)
+
+
+async def _validation_warnings(state: AppState, definition: Any) -> list[Any]:
+    """The editor's non-blocking warnings for ``definition`` (Round 21): the built-in its stored
+    runbook replaces is read from the library; any read failure gives no warnings."""
+    replaces: str | None = None
+    try:
+        record = await _record(state, str(getattr(definition, "id", "") or ""))
+        if record is not None:
+            replaces = record.runbook.replaces
+    except Exception:  # noqa: BLE001 - warnings are advice, never an error
+        return []
+    return await catalog.validation_warnings_for(
+        _library(state), definition, replaces=replaces,
+        builtin_overlay=catalog.builtin_overlay_of(state),
+    )
 
 
 @router.post("/runbooks/match-preview", response_model=MatchPreview,

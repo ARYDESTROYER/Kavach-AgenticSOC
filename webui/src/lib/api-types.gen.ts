@@ -6878,6 +6878,10 @@ export interface paths {
          * @description Every issue of a definition or Markdown source and the investigator guidance
          *     length against its budget. Nothing is written. A built-in's own bundled text is
          *     checked as a built-in (its Source view is not told its id is taken).
+         *
+         *     Round 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an
+         *     unmarked copy of a built-in) are computed against the active library view and never
+         *     block anything; a library that cannot be read gives none.
          */
         post: operations["validate_runbook_route_api_runbooks_validate_post"];
         delete?: never;
@@ -21374,6 +21378,10 @@ export interface components {
          * RunbookValidation
          * @description ``POST /api/runbooks/validate``: the issues and the investigator guidance
          *     length against its budget. Nothing is written.
+         *
+         *     Round 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a
+         *     publish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active
+         *     library view; a library that cannot be read gives none.
          */
         RunbookValidation: {
             /** Issues */
@@ -21388,6 +21396,8 @@ export interface components {
              * @default 0
              */
             prompt_chars: number;
+            /** Warnings */
+            warnings?: components["schemas"]["RunbookIssue"][];
         };
         /**
          * RunbookVersionBody

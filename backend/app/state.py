@@ -3863,6 +3863,15 @@ class AppState:
             await self.run_runbook_migration(project_in_background=True)
         except Exception as exc:  # noqa: BLE001 - resumed at the next start
             logger.error("Runbook migration did not finish (%s); it resumes at the next start", exc)
+        # Round 21 (R21-RBS, SPEC 4.3): a stored rule id starting with ``pattern:`` was a
+        # literal before this release and is a rule name pattern now. Logged once per
+        # Published version; nothing is rewritten.
+        try:
+            from .engine.runbook_select import scan_legacy_pattern_ids
+
+            scan_legacy_pattern_ids((await self._runbook_catalog()).operator)
+        except Exception as exc:  # noqa: BLE001 - never block startup on a log line
+            logger.info("Runbook rule pattern scan skipped (%s)", exc)
         # Round 17: a runbook trial's queue is process-local, so the records a restart
         # left waiting are excluded as lost (counted, never silently dropped).
         try:

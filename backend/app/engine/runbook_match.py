@@ -9,7 +9,8 @@ explanation. It costs nothing (no model call, #6) and never reads or writes a st
 Semantics of ``applies_when`` (``app.models.AppliesWhen``):
 
 * Every present criterion is any-of; every present criterion must match.
-  ``rule_ids`` match a case rule value exactly; ``mitre`` matches a case technique,
+  ``rule_ids`` match a case rule value exactly, and an entry starting with ``pattern:``
+  matches the rule values its glob matches (Round 21, :func:`glob_match`); ``mitre`` matches a case technique,
   a parent technique (``T1110``) matching its sub-techniques (``T1110.003``) but not
   the reverse; ``entity_types`` the case's entity kinds; ``severity_at_least`` the
   case severity on the ladder info < low < medium < high < critical; ``sources`` a
@@ -62,6 +63,7 @@ from ..models import (
 )
 from .priority import band_of_case
 from .runbook_lookup import ENTITY_TYPE_TO_KIND
+from .runbook_model import RULE_PATTERN_MAX_CHARS, RULE_PATTERN_PREFIX, RULE_PATTERNS_MAX
 
 # --------------------------------------------------------------------------- #
 # Case facts
@@ -382,12 +384,182 @@ class Evaluation:
         )
 
 
+# --------------------------------------------------------------------------- #
+# Rule name patterns (Round 21, R21-RBS, RBS-D13)
+# --------------------------------------------------------------------------- #
+#: The prefix and bounds of a rule name pattern live with its validation in
+#: ``runbook_model`` (``RULE_PATTERN_PREFIX``, ``RULE_PATTERN_MAX_CHARS``, ``RULE_PATTERNS_MAX``).
+#: How much of a case rule value a pattern is compared with.
+RULE_PATTERN_VALUE_MAX_CHARS = 512
+
+
+def split_rule_entries(entries: Iterable[Any]) -> tuple[list[str], list[str]]:
+    """``(literals, patterns)`` of ``applies_when.rule_ids``: the trimmed entries compared as
+    written, and the trimmed glob text of each ``pattern:`` entry (empty ones dropped; at
+    most :data:`RULE_PATTERNS_MAX`, each cut at :data:`RULE_PATTERN_MAX_CHARS`)."""
+    literals: list[str] = []
+    patterns: list[str] = []
+    for raw in entries:
+        if not isinstance(raw, str):
+            continue
+        entry = raw.strip()
+        if not entry:
+            continue
+        if entry.startswith(RULE_PATTERN_PREFIX):
+            glob = entry[len(RULE_PATTERN_PREFIX):].strip()
+            if glob and len(patterns) < RULE_PATTERNS_MAX:
+                patterns.append(glob[:RULE_PATTERN_MAX_CHARS])
+        else:
+            literals.append(entry)
+    return literals, patterns
+
+
+#: Compiled patterns kept between calls (a pattern is short and the catalogue small); the
+#: cache is emptied when it reaches this size, so it stays bounded whatever is stored.
+_GLOB_CACHE_MAX = 4096
+_GLOB_CACHE: dict[str, "_Glob"] = {}
+_VALUE_CACHE_MAX = 512
+_VALUE_CACHE: dict[str, "_Text"] = {}
+
+
+@dataclass(frozen=True)
+class _Piece:
+    """One run of a pattern between two ``*``: its length and its literal chunks as
+    ``(offset, text)`` (the ``?`` positions are the gaps between them)."""
+
+    length: int
+    chunks: tuple[tuple[int, str], ...]
+    literal: str | None  # the whole piece when it holds no ``?``
+
+
+@dataclass(frozen=True)
+class _Glob:
+    pieces: tuple[_Piece, ...]
+
+
+class _Text:
+    """A casefolded value (its first 512 characters) and, made on first use, one bit mask per
+    character: bit ``i`` is set where the text holds that character."""
+
+    __slots__ = ("text", "_masks")
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self._masks: dict[str, int] = {}
+
+    def mask(self, char: str) -> int:
+        found = self._masks.get(char)
+        if found is None:
+            found = 0
+            i = self.text.find(char)
+            while i >= 0:
+                found |= 1 << i
+                i = self.text.find(char, i + 1)
+            self._masks[char] = found
+        return found
+
+
+def _piece(text: str) -> _Piece:
+    chunks: list[tuple[int, str]] = []
+    start = 0
+    for index, char in enumerate(text + "?"):
+        if char == "?":
+            if index > start:
+                chunks.append((start, text[start:index]))
+            start = index + 1
+    return _Piece(length=len(text), chunks=tuple(chunks), literal=None if "?" in text else text)
+
+
+def _compiled(pattern: str) -> _Glob:
+    found = _GLOB_CACHE.get(pattern)
+    if found is None:
+        if len(_GLOB_CACHE) >= _GLOB_CACHE_MAX:
+            _GLOB_CACHE.clear()
+        found = _Glob(pieces=tuple(_piece(part) for part in pattern.casefold().split("*")))
+        _GLOB_CACHE[pattern] = found
+    return found
+
+
+def _text_of(value: str) -> _Text:
+    head = value[:RULE_PATTERN_VALUE_MAX_CHARS]
+    found = _VALUE_CACHE.get(head)
+    if found is None:
+        if len(_VALUE_CACHE) >= _VALUE_CACHE_MAX:
+            _VALUE_CACHE.clear()
+        found = _Text(head.casefold())
+        _VALUE_CACHE[head] = found
+    return found
+
+
+def _piece_at(piece: _Piece, text: str, pos: int) -> bool:
+    """Whether ``piece`` matches ``text`` exactly at ``pos``."""
+    if pos < 0 or pos + piece.length > len(text):
+        return False
+    return all(text.startswith(chunk, pos + offset) for offset, chunk in piece.chunks)
+
+
+def _piece_find(piece: _Piece, source: _Text, pos: int, end: int) -> int:
+    """The first start ``i >= pos`` where ``piece`` matches with ``i + length <= end``, or
+    ``-1``. A piece without ``?`` is a plain substring search; a piece with ``?`` intersects
+    the shifted character masks of its literal characters (bit parallel, so the cost is one
+    big-integer operation per literal character, whatever the text holds)."""
+    last = end - piece.length
+    if last < pos:
+        return -1
+    if piece.literal is not None:
+        return source.text.find(piece.literal, pos, end)
+    starts = ((1 << (last + 1)) - 1) >> pos << pos
+    for offset, chunk in piece.chunks:
+        for step, char in enumerate(chunk):
+            starts &= source.mask(char) >> (offset + step)
+            if not starts:
+                return -1
+    return (starts & -starts).bit_length() - 1
+
+
+def glob_match(pattern: str, value: str) -> bool:
+    """Whether ``value`` matches the glob ``pattern``: ``*`` any run of characters, ``?`` one
+    character, case ignored (``casefold``), against the first 512 characters of ``value``.
+
+    No regular expression. The pattern is split at each ``*``; the first piece must match at
+    the start, the last at the end, and each middle piece is found leftmost after the one
+    before (the greedy leftmost choice is always safe between two ``*``). A piece without
+    ``?`` is a substring search; a piece with ``?`` uses bit masks of the value's characters.
+    The result equals the iterative two-pointer wildcard algorithm (a differential test
+    holds them together) at a bounded cost: one Rules selection over 212 runbooks of 20
+    patterns of the slowest shape stays under 2 s."""
+    glob = _compiled(pattern)
+    source = _text_of(value)
+    text = source.text
+    pieces = glob.pieces
+    if len(pieces) == 1:
+        return len(text) == pieces[0].length and _piece_at(pieces[0], text, 0)
+    first, last = pieces[0], pieces[-1]
+    low = first.length
+    high = len(text) - last.length
+    if high < low or not _piece_at(first, text, 0) or not _piece_at(last, text, high):
+        return False
+    pos = low
+    for piece in pieces[1:-1]:
+        found = _piece_find(piece, source, pos, high)
+        if found < 0:
+            return False
+        pos = found + piece.length
+    return True
+
+
+def _rule_hit(value: str, literals: list[str], patterns: list[str]) -> bool:
+    return value in literals or any(glob_match(p, value) for p in patterns)
+
+
 def _check(name: str, aw: AppliesWhen, facts: CaseFacts) -> tuple[str, Any, Any]:
     """``("matched", value, None)``, ``("missed", expected, actual)`` or
     ``("pending", expected, None)`` for one present criterion."""
     if name == "rule_ids":
         wanted = [r.strip() for r in aw.rule_ids if r and r.strip()]
-        hits = [r for r in facts.rule_values if r in wanted]
+        literals, patterns = split_rule_entries(wanted)
+        # A pattern hit is a rule hit (tier 3); the value reported is the case's rule value.
+        hits = [r for r in facts.rule_values if _rule_hit(r, literals, patterns)]
         if hits:
             return "matched", _bounded(hits), None
         return "missed", _bounded(wanted), _bounded(facts.rule_values)
@@ -668,13 +840,18 @@ __all__ = [
     "case_event_count",
     "case_facts_from_case",
     "case_facts_from_cluster",
+    "RULE_PATTERNS_MAX",
+    "RULE_PATTERN_MAX_CHARS",
+    "RULE_PATTERN_PREFIX",
     "describe_explanation",
     "evaluate",
+    "glob_match",
     "is_near_miss",
     "match",
     "matchable_catalog",
     "near_misses",
     "present_criteria",
+    "split_rule_entries",
     "technique_id",
     "technique_matches",
 ]

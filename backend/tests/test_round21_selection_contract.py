@@ -865,3 +865,305 @@ def test_people_only_never_reaches_the_prompt_part1() -> None:
     assert guidance.selected is False and guidance.retrieval_queries == ()
     assert guidance.audit_outcome == "success" and guidance.reason == "Chosen by Weighted score."
     assert guidance.selection_payload()["selection"]["posture"] == "people_only"
+
+
+# --------------------------------------------------------------------------- #
+# Rule name patterns (SPEC 4.3, RBS-D13)
+# --------------------------------------------------------------------------- #
+def _reference_glob(pattern: str, value: str) -> bool:
+    """The iterative two-pointer wildcard algorithm the SPEC names: the reference the bounded
+    matcher must agree with."""
+    p = pattern.casefold()
+    t = value[:512].casefold()
+    pi = ti = 0
+    star = -1
+    mark = 0
+    while ti < len(t):
+        if pi < len(p) and (p[pi] == "?" or (p[pi] != "*" and p[pi] == t[ti])):
+            pi += 1
+            ti += 1
+        elif pi < len(p) and p[pi] == "*":
+            star, mark = pi, ti
+            pi += 1
+        elif star != -1:
+            pi = star + 1
+            mark += 1
+            ti = mark
+        else:
+            return False
+    while pi < len(p) and p[pi] == "*":
+        pi += 1
+    return pi == len(p)
+
+
+def test_pattern_glob_matches_case_insensitive_and_linear() -> None:
+    import random
+    import time
+
+    from app.engine.runbook_match import glob_match
+
+    assert glob_match("LP QRadar: *brute force*", "lp qradar: SSH Brute Force from 10 hosts")
+    assert glob_match("*BRUTE?FORCE*", "ssh brute-force")
+    assert not glob_match("*brute force", "brute force attempt")
+    assert glob_match("auth*", "auth") and not glob_match("auth?", "auth")
+    assert glob_match("*", "") and glob_match("*", "anything")
+    # Only the first 512 characters of a value are compared.
+    assert not glob_match("*tail", "x" * 600 + "tail")
+    assert glob_match("x*", "x" * 600 + "tail")
+    # The bounded matcher gives the reference algorithm's answer on every input.
+    rng = random.Random(21)
+    for _ in range(20_000):
+        pattern = "".join(rng.choice("abA?*") for _ in range(rng.randint(0, 9)))
+        value = "".join(rng.choice("abB") for _ in range(rng.randint(0, 12)))
+        assert glob_match(pattern, value) == _reference_glob(pattern, value), (pattern, value)
+    # The 512 by 200 worst case stays well inside its bound.
+    shapes = ["*" + "a?" * 98 + "b*", "*" + "a" * 197 + "b*", "*" + "a" * 198 + "b",
+              "*" + "a?" * 48 + "b*" + "a?" * 48 + "b*"]
+    value = "a" * 512
+    for shape in shapes:
+        started = time.perf_counter()
+        assert glob_match(shape, value) is False
+        assert (time.perf_counter() - started) < 0.05, shape
+
+
+def _definition_with_rules(rule_ids: list[str], *, runbook_id: str = "acme-patterns", priority: int | None = None):
+    from app.engine.runbook_model import builtin_runbook
+
+    base = builtin_runbook("brute-force-password-spray")
+    assert base is not None
+    applies = base.definition.applies_when.model_copy(update={"rule_ids": rule_ids})
+    update: dict = {"id": runbook_id, "applies_when": applies}
+    if priority is not None:
+        update["priority"] = priority
+    return base.definition.model_copy(update=update)
+
+
+def test_pattern_validation_messages() -> None:
+    from app.engine.runbook_model import validate_runbook
+
+    def issues(rule_ids: list[str]) -> list[tuple[str, str, str]]:
+        found = validate_runbook(_definition_with_rules(rule_ids), origin="operator")
+        return [(i.path, i.code, i.message) for i in found if "pattern" in i.message]
+
+    assert issues(["pattern:LP QRadar: *brute force*", "pattern:ssh?auth", "sshd"]) == []
+    long_glob = "a" * 201
+    assert issues(["pattern:", "pattern:*a*b*c*d", "pattern:a?b*", f"pattern:{long_glob}"]) == [
+        ("applies_when.rule_ids[0]", "invalid", "Rule pattern 'pattern:' is empty after pattern:."),
+        ("applies_when.rule_ids[1]", "invalid", "Rule pattern 'pattern:*a*b*c*d' has more than 3 *."),
+        ("applies_when.rule_ids[2]", "invalid",
+         "Rule pattern 'pattern:a?b*' needs at least 4 letters or digits besides * and ?."),
+        ("applies_when.rule_ids[3]", "invalid",
+         f"Rule pattern 'pattern:{'a' * 72}' is longer than 200 characters."),
+    ]
+    many = [f"pattern:rule{n:02d}*" for n in range(21)]
+    assert issues(many) == [
+        ("applies_when.rule_ids", "invalid", "A runbook can hold at most 20 rule patterns (21 given)."),
+    ]
+    assert issues(many[:20]) == []
+
+
+def _matchable(runbook_id: str, rule_ids: list[str], *, priority: int = 50, published_at: str | None = None):
+    from app.engine.runbook_match import MatchableRunbook
+
+    return MatchableRunbook(
+        id=runbook_id, version=1, origin="operator", published_at=published_at,
+        definition=_definition_with_rules(rule_ids, runbook_id=runbook_id, priority=priority),
+    )
+
+
+def test_pattern_is_a_rule_hit_tier_3() -> None:
+    from app.engine.runbook_match import CaseFacts, evaluate, match
+
+    entry = _matchable("acme-brute", ["pattern:LP QRadar: *brute force*"])
+    facts = CaseFacts(rule_values=("LP QRadar: SSH Brute Force", "other"), entity_types=("ip",))
+    evaluation = evaluate(facts, entry.definition)
+    assert evaluation.matches and evaluation.tier == 3
+    result = match(facts, (entry,))
+    assert result.winner is not None and result.winner.id == "acme-brute"
+    assert result.explanation is not None and result.explanation.tier == 3
+    rule = next(c for c in result.explanation.matched if c.criterion == "rule_ids")
+    assert rule.value == ["LP QRadar: SSH Brute Force"]
+    # A stored literal that does not start with the prefix still compares exactly.
+    exact = _matchable("acme-exact", ["LP QRadar: *brute force*"])
+    assert not evaluate(facts, exact.definition).matches
+
+
+def test_pattern_ranks_equal_to_exact_id() -> None:
+    from app.engine.runbook_match import CaseFacts, match
+
+    facts = CaseFacts(rule_values=("sshd",), entity_types=("ip",))
+    exact = _matchable("acme-b-exact", ["sshd"], published_at="2026-12-01T00:00:00+00:00")
+    pattern = _matchable("acme-a-pattern", ["pattern:ss?d*"], published_at="2026-12-02T00:00:00+00:00")
+    # Same tier and priority: the newer publish wins, whichever one is the pattern.
+    assert match(facts, (exact, pattern)).winner.id == "acme-a-pattern"
+    older = pattern.__class__(**{**pattern.__dict__, "published_at": "2026-11-01T00:00:00+00:00"})
+    assert match(facts, (exact, older)).winner.id == "acme-b-exact"
+    # A higher priority is how an author makes the exact id win.
+    higher = _matchable("acme-b-exact", ["sshd"], priority=60, published_at="2026-12-01T00:00:00+00:00")
+    assert match(facts, (higher, pattern)).winner.id == "acme-b-exact"
+
+
+def test_pattern_whole_catalogue_worst_case() -> None:
+    import itertools
+    import string
+    import time
+
+    from app.config import RunbookSelectionConfig
+    from app.engine import runbook_match
+    from app.engine.runbook_match import CaseFacts
+    from app.engine.runbook_select import SelectionContext, SelectionInput, select
+
+    runbook_match._GLOB_CACHE.clear()
+    runbook_match._VALUE_CACHE.clear()
+    # 20 distinct patterns of the slowest valid shape (3 stars at most) on each of 212 runbooks.
+    tails = ("".join(t) for t in itertools.product(string.ascii_lowercase[2:] + string.digits, repeat=3))
+    catalogue = []
+    for n in range(212):
+        patterns = [f"pattern:*{'a?' * 97}{next(tails)}*" for _ in range(20)]
+        catalogue.append(_matchable(f"acme-{n:03d}", patterns, priority=n % 90))
+    values = tuple("a" * 511 + str(k) for k in range(5))
+    ctx = SelectionContext(config=RunbookSelectionConfig(), fallback=False)
+    started = time.perf_counter()
+    picked = select(SelectionInput(facts=CaseFacts(rule_values=values, entity_types=("ip",))), catalogue, ctx)
+    elapsed = time.perf_counter() - started
+    assert picked.winner is None
+    assert elapsed < 2.0, elapsed
+    # A realistic catalogue: two ordinary patterns per runbook.
+    realistic = [
+        _matchable(f"acme-{n:03d}", [f"pattern:*rule {n} brute force*", f"pattern:LP QRadar: *{n} spray*"])
+        for n in range(212)
+    ]
+    real_values = ("LP QRadar: SSH brute force", "sshd", "linux_auth", "Multiple login failures", "auth")
+    timings = []
+    for _ in range(3):  # the best of three, so one noisy moment on a shared runner does not fail it
+        started = time.perf_counter()
+        select(SelectionInput(facts=CaseFacts(rule_values=real_values, entity_types=("ip",))), realistic, ctx)
+        timings.append(time.perf_counter() - started)
+    assert min(timings) < 0.02, timings
+
+
+def test_legacy_pattern_ids_logged_at_startup(caplog: pytest.LogCaptureFixture) -> None:
+    import asyncio
+
+    from app.config import Secrets
+    from app.es.fake import InMemoryESClient
+    from app.engine.runbook_select import scan_legacy_pattern_ids
+    from app.models import RunbookVersionDoc
+    from app.state import AppState
+    from app.stores.runbook_library import StoredRunbook
+
+    legacy = _matchable("acme-legacy", ["pattern:old literal", "sshd"])
+    with caplog.at_level(logging.WARNING):
+        assert scan_legacy_pattern_ids([legacy, _matchable("acme-plain", ["sshd"])]) == [("acme-legacy", 1)]
+    assert ("Runbook acme-legacy version 1 has a rule id starting with pattern:; it is read as a rule name "
+            "pattern from this release") in caplog.text
+
+    es = InMemoryESClient()
+    secrets = Secrets(_env_file=None, es_store_enabled=False, redis_url="", anthropic_api_key=None,
+                      openai_api_key=None)
+
+    async def boot(store_legacy: bool) -> None:
+        state = AppState.create(secrets=secrets, es=es)
+        await state.startup(start_poller=False)
+        if store_legacy:
+            definition = _definition_with_rules(["pattern:old literal*"], runbook_id="acme-legacy")
+            await state.runbook_library.create(StoredRunbook(
+                id="acme-legacy", created_by="alice",
+                versions=[RunbookVersionDoc(version=1, state="published", definition=definition, author="alice",
+                                            created_at="2026-10-01T00:00:00+00:00",
+                                            published_at="2026-10-02T00:00:00+00:00")],
+            ))
+        await state.shutdown()
+
+    caplog.clear()
+    with caplog.at_level(logging.WARNING):
+        asyncio.run(boot(True))
+        assert "acme-legacy" not in caplog.text
+        asyncio.run(boot(False))
+    assert "Runbook acme-legacy version 1 has a rule id starting with pattern:" in caplog.text
+
+
+# --------------------------------------------------------------------------- #
+# Editor warnings (SPEC 9.6, RBS-D14)
+# --------------------------------------------------------------------------- #
+def _library_app():
+    from fastapi.testclient import TestClient
+
+    from tests.test_runbook_library_api import make_app
+
+    box: dict = {}
+    return TestClient(make_app(box)), box
+
+
+def test_validate_warnings_shared_rule_and_builtin_copy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from app.engine import runbook_catalog
+    from app.engine.runbook_model import builtin_runbook
+    from tests.test_runbook_library_api import definition
+
+    def title(runbook_id: str) -> str:
+        found = builtin_runbook(runbook_id)
+        assert found is not None
+        return found.definition.title
+
+    client, _box = _library_app()
+    with client:
+        body = {"definition": definition("acme-brute")}
+        checked = client.post("/api/runbooks/validate", json=body).json()
+        assert checked["issues"] == []
+        codes = [w["code"] for w in checked["warnings"]]
+        assert codes.count("shared_rule") == 8 and codes[-1] == "duplicates_builtin"
+        first = checked["warnings"][0]
+        assert first == {
+            "path": "applies_when.rule_ids[0]", "code": "shared_rule",
+            "message": (f"Rule mail_auth is also in {title('brute-force-password-spray')}, which is published. "
+                        "Rules gives it to the runbook with the higher priority; the other methods let "
+                        "techniques and words decide."),
+        }
+        assert checked["warnings"][-1]["message"] == (
+            f"This runbook has the same rules and priority as the built-in {title('brute-force-password-spray')} "
+            "and does not replace it. Cases go to whichever was published last. Set Replaces to the built-in, "
+            "or change the rules or the priority.")
+        # The holder named is the published runbook with the higher priority.
+        identity = client.post("/api/runbooks/validate", json={
+            "definition": definition("acme-identity", applies_when={"rule_ids": ["identity_signin"],
+                                                                     "entity_types": ["user"]})}).json()
+        assert [w["message"].split(",")[0] for w in identity["warnings"]] == [
+            f"Rule identity_signin is also in {title('compromised-account')}"]
+        # At most 10 shared rules are listed, then one line with the others.
+        web = builtin_runbook("web-application-attack")
+        assert web is not None
+        many = [*web.definition.applies_when.rule_ids, "sshd"]
+        wide = client.post("/api/runbooks/validate", json={
+            "definition": definition("acme-wide", priority=31, applies_when={"rule_ids": many})}).json()
+        shared = [w for w in wide["warnings"] if w["code"] == "shared_rule"]
+        assert len(shared) == 11
+        assert shared[-1] == {"path": "applies_when.rule_ids", "code": "shared_rule",
+                              "message": "2 more rules are shared with other runbooks."}
+        # A copy that replaces its built-in is not warned about that built-in.
+        copy_id = client.post("/api/runbooks/brute-force-password-spray/duplicate").json()["summary"]["id"]
+        copied = client.post("/api/runbooks/validate", json={"definition": definition(copy_id)}).json()
+        assert all(w["code"] != "duplicates_builtin" for w in copied["warnings"])
+        assert all(title("brute-force-password-spray") not in w["message"] for w in copied["warnings"])
+        # A library that cannot be read gives no warnings, never an error.
+
+        async def unreadable(*_a, **_k):
+            raise RuntimeError("library down")
+
+        monkeypatch.setattr(runbook_catalog, "matchable", unreadable)
+        quiet = client.post("/api/runbooks/validate", json=body)
+        assert quiet.status_code == 200 and quiet.json()["warnings"] == [] and quiet.json()["issues"] == []
+
+
+def test_warnings_never_block_publish() -> None:
+    from tests.test_runbook_library_api import create, publish
+
+    client, box = _library_app()
+    with client:
+        create(client, "acme-brute")
+        detail = client.get("/api/runbooks/acme-brute").json()
+        working = detail["draft"] or detail["in_review"]
+        checked = client.post("/api/runbooks/validate", json={"definition": working["definition"]}).json()
+        assert checked["issues"] == [] and any(w["code"] == "duplicates_builtin" for w in checked["warnings"])
+        live = publish(client, "acme-brute")
+        assert live["summary"]["id"] == "acme-brute"
+        assert box["state"] is not None
