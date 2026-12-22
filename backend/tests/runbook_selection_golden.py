@@ -1,0 +1,340 @@
+"""The golden Rules table of runbook selection (R21-RBS SPEC section 14). A test helper,
+never shipped.
+
+The table pins every choice the Rules method makes, so a later change to how a runbook
+is chosen can prove that Rules (the default) still chooses exactly as it did before
+Round 21. It was generated once from the unchanged matcher at the RBS base commit and is
+recomputed by ``tests/test_round21_selection_rules_golden.py`` from FROZEN inputs:
+
+* Each row stores the ``CaseFacts`` it was matched with, every field, ``None`` kept as
+  ``null``, and the name of the catalogue it was matched against (``builtin``, the 12
+  bundled runbooks as they ship, or ``demo_overlay``, the same with the Demo rule mapping
+  added, as the Demo runs).
+* The file stores the Demo rule mapping once (``demo_runtime.demo_rule_runbooks()`` at
+  generation), so the test rebuilds the overlay from the stored mapping and never reseeds
+  the Demo: another package's Demo change cannot churn the table.
+* Two fingerprints name a changed catalogue apart from a changed pick: the SHA-256 of the
+  built-ins as Rules reads them (id, version, priority, Applies when) and the SHA-256 of
+  the stored mapping.
+
+Rows: the seeded Demo cases (seed 1337, :data:`NOW_MILLIS`), each at two moments
+(``before_verdict`` from ``runbook_trial.pre_verdict_facts_from_case`` and
+``after_verdict`` from ``runbook_match.case_facts_from_case``), and every scenario of
+the runbook selection corpus (``engine/runbook_selection_eval``), before the verdict.
+
+Write it (from ``backend/``)::
+
+    python tests/runbook_selection_golden.py --write
+
+Regenerating the table needs the orchestrator's sign-off recorded in the Journal: it is
+the evidence that Rules did not move.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from dataclasses import fields
+from pathlib import Path
+from typing import Any, Iterable, Mapping
+
+_BACKEND = Path(__file__).resolve().parents[1]
+if str(_BACKEND) not in sys.path:
+    sys.path.insert(0, str(_BACKEND))
+
+from app.config import Preferences, runbook_guidance_budget  # noqa: E402
+from app.engine.runbook_match import (  # noqa: E402
+    CaseFacts,
+    MatchableRunbook,
+    MatchResult,
+    case_facts_from_case,
+    match,
+    matchable_catalog,
+)
+from app.engine.runbook_model import load_builtin_runbooks, render_runbook_prompt  # noqa: E402
+
+GOLDEN_PATH = _BACKEND / "tests" / "fixtures" / "runbook_selection" / "rules_golden.json"
+#: The commit whose unchanged matcher generated the table (the RBS base).
+GENERATED_FROM = "05583ede53cb1c3ee586e259fb6ee3c52a56717b"
+GOLDEN_SCHEMA = 1
+DEMO_SEED = 1337
+#: 2026-01-01T00:00:00Z: a fixed instant for the seeded Demo history.
+NOW_MILLIS = 1_767_225_600_000
+DEMO_HISTORY_DAYS = 30
+CATALOGUE_BUILTIN = "builtin"
+CATALOGUE_DEMO = "demo_overlay"
+MOMENT_BEFORE = "before_verdict"
+MOMENT_AFTER = "after_verdict"
+
+_FACT_FIELDS: tuple[str, ...] = tuple(f.name for f in fields(CaseFacts))
+
+
+# --------------------------------------------------------------------------- #
+# Frozen facts
+# --------------------------------------------------------------------------- #
+def facts_to_json(facts: CaseFacts) -> dict[str, Any]:
+    """Every field of ``facts``, ``None`` kept as ``null``; the entity kinds sorted."""
+    out: dict[str, Any] = {}
+    for name in _FACT_FIELDS:
+        value = getattr(facts, name)
+        if isinstance(value, frozenset):
+            value = sorted(value)
+        elif isinstance(value, tuple):
+            value = list(value)
+        out[name] = value
+    return out
+
+
+def facts_from_json(data: Mapping[str, Any]) -> CaseFacts:
+    """The :class:`CaseFacts` a golden row stored (the inverse of :func:`facts_to_json`)."""
+    def tup(value: Any) -> tuple[str, ...] | None:
+        return None if value is None else tuple(value)
+
+    return CaseFacts(
+        rule_values=tuple(data.get("rule_values") or ()),
+        entity_types=frozenset(data.get("entity_types") or ()),
+        severity=data.get("severity"),
+        source_ids=tuple(data.get("source_ids") or ()),
+        source_types=tup(data.get("source_types")),
+        verdict=data.get("verdict"),
+        status=data.get("status"),
+        tags=tup(data.get("tags")),
+        event_count=data.get("event_count"),
+        mitre=tup(data.get("mitre")),
+    )
+
+
+# --------------------------------------------------------------------------- #
+# Catalogues and fingerprints
+# --------------------------------------------------------------------------- #
+def builtin_entries() -> tuple[MatchableRunbook, ...]:
+    """The 12 bundled runbooks as the matcher reads them (no operator runbook)."""
+    builtins = [
+        MatchableRunbook(id=b.id, version=b.version, definition=b.definition, origin="builtin")
+        for b in load_builtin_runbooks()
+    ]
+    return matchable_catalog(builtins, ())
+
+
+def overlay_from_mapping(entries: Iterable[MatchableRunbook],
+                         mapping: Mapping[str, str]) -> tuple[MatchableRunbook, ...]:
+    """``entries`` with the stored Demo rule mapping added to the built-ins that cover each
+    rule, as ``demo_runtime.overlay_demo_runbooks`` adds it (same order, no duplicate)."""
+    by_runbook: dict[str, list[str]] = {}
+    for rule, runbook_id in mapping.items():
+        by_runbook.setdefault(runbook_id, []).append(rule)
+    out: list[MatchableRunbook] = []
+    for entry in entries:
+        extra = by_runbook.get(entry.id)
+        if not extra or entry.origin != "builtin":
+            out.append(entry)
+            continue
+        applies = entry.definition.applies_when
+        rule_ids = list(dict.fromkeys([*applies.rule_ids, *extra]))
+        definition = entry.definition.model_copy(update={
+            "applies_when": applies.model_copy(update={"rule_ids": rule_ids}),
+        })
+        out.append(MatchableRunbook(id=entry.id, version=entry.version, definition=definition,
+                                    origin=entry.origin, published_at=entry.published_at))
+    return tuple(out)
+
+
+def catalogue(name: str, mapping: Mapping[str, str]) -> tuple[MatchableRunbook, ...]:
+    entries = builtin_entries()
+    if name == CATALOGUE_DEMO:
+        return overlay_from_mapping(entries, mapping)
+    if name == CATALOGUE_BUILTIN:
+        return entries
+    raise ValueError(f"unknown golden catalogue {name!r}")
+
+
+def _sha(value: Any) -> str:
+    text = json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def builtin_fingerprint() -> str:
+    """The SHA-256 of the built-ins as Rules reads them: id, version, priority and
+    Applies when, in the catalogue's order."""
+    return _sha([
+        {"id": e.id, "version": e.version, "priority": int(e.definition.priority),
+         "applies_when": e.definition.applies_when.model_dump(mode="json")}
+        for e in builtin_entries()
+    ])
+
+
+def mapping_fingerprint(mapping: Mapping[str, str]) -> str:
+    """The SHA-256 of the stored Demo rule mapping, in its stored order."""
+    return _sha([[rule, runbook] for rule, runbook in mapping.items()])
+
+
+# --------------------------------------------------------------------------- #
+# The unchanged Rules choice (the code at the RBS base)
+# --------------------------------------------------------------------------- #
+def guidance_status_unchanged(result: MatchResult, prefs: Preferences) -> str:
+    """The investigator guidance status ``agents.investigator.select_investigator_runbook``
+    gave at the RBS base for a match ``result`` (runbooks and guidance on, as by default):
+    no winner ``no_match``; the fallback ``fallback``; a rendering over the guidance limit
+    ``over_budget``; otherwise ``matched``."""
+    winner, explanation = result.winner, result.explanation
+    if winner is None or explanation is None:
+        return "no_match"
+    if explanation.tier == 0:
+        return "fallback"
+    if len(render_runbook_prompt(winner.definition, winner.version)) > runbook_guidance_budget(prefs):
+        return "over_budget"
+    return "matched"
+
+
+def outcome_of_match(result: MatchResult) -> dict[str, Any]:
+    """The pick of a golden row: winner, version, tier, tie, the tied count, the matched
+    criteria (name and value) and the missed criteria's names."""
+    winner, explanation = result.winner, result.explanation
+    if winner is None or explanation is None:
+        return {"winner": None, "version": None, "tier": None, "tie": False, "tied": 0,
+                "matched": [], "missed": []}
+    return {
+        "winner": winner.id,
+        "version": int(winner.version),
+        "tier": int(explanation.tier),
+        "tie": bool(explanation.tie),
+        "tied": len(result.tied),
+        "matched": [m.model_dump(mode="json") for m in explanation.matched],
+        "missed": [m.criterion for m in explanation.missed],
+    }
+
+
+def rules_outcome_unchanged(facts: CaseFacts, entries: tuple[MatchableRunbook, ...], *,
+                            moment: str, prefs: Preferences) -> dict[str, Any]:
+    """A golden row's outcome from the unchanged matcher (fallback on, as by default)."""
+    result = match(facts, entries, fallback=True)
+    out = outcome_of_match(result)
+    out["guidance_status"] = guidance_status_unchanged(result, prefs) if moment == MOMENT_BEFORE else None
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Inputs: the seeded Demo cases and the corpus
+# --------------------------------------------------------------------------- #
+def demo_source_types() -> dict[str, str]:
+    from app.engine.demo_sources import DEMO_SOURCE_SPECS
+
+    return {spec.source_id: spec.source_type.value for spec in DEMO_SOURCE_SPECS.values()}
+
+
+def seeded_demo_cases(prefs: Preferences) -> list[Any]:
+    """Every case the Demo seeds for :data:`DEMO_SEED` at :data:`NOW_MILLIS` (history, the
+    recent trio and the capability cases, in enable order), with the trigger reasons the
+    Demo sources record for them (``seed_demo_case_rows``), as Demo enable saves them."""
+    from app.engine import demo_generator as gen
+    from app.engine.demo_sources import DEMO_SOURCE_SPECS, DemoSourceMap, NativeDemoSource
+
+    org = gen.build_org(DEMO_SEED)
+    history = gen.generate_historical_cases(DEMO_SEED, org, history_days=DEMO_HISTORY_DAYS,
+                                            run_id="golden", now_millis=NOW_MILLIS, prefs=prefs)
+    recent, _hits = gen.generate_recent_preseed(DEMO_SEED, org, run_id="golden",
+                                                now_millis=NOW_MILLIS, prefs=prefs)
+    hitl, tuner = gen.generate_capability_seed_cases(DEMO_SEED, org, run_id="golden",
+                                                     now_millis=NOW_MILLIS, prefs=prefs)
+    cases = [*history, *recent, *hitl, *tuner]
+    sources = DemoSourceMap({key: NativeDemoSource(key) for key in DEMO_SOURCE_SPECS})
+    gen.seed_demo_case_rows(sources, cases, prefs)
+    return cases
+
+
+def demo_rows_inputs(prefs: Preferences) -> list[dict[str, Any]]:
+    """The Demo rows' keys and frozen facts (before and after the verdict)."""
+    from app.engine.runbook_trial import pre_verdict_facts_from_case
+
+    types = demo_source_types()
+    rows: list[dict[str, Any]] = []
+    for index, case in enumerate(seeded_demo_cases(prefs)):
+        before = pre_verdict_facts_from_case(case, prefs=prefs, source_types=types)
+        after = case_facts_from_case(case, prefs=prefs, source_types=types)
+        for moment, facts in ((MOMENT_BEFORE, before), (MOMENT_AFTER, after)):
+            rows.append({
+                "key": f"demo:{index:03d}:{case.case_id}:{moment}",
+                "moment": moment,
+                "catalogue": CATALOGUE_DEMO,
+                "facts": facts_to_json(facts),
+            })
+    return rows
+
+
+def corpus_rows_inputs() -> list[dict[str, Any]]:
+    """The corpus rows' keys and frozen facts (before the verdict, plain built-ins). Empty
+    while the corpus package does not exist yet."""
+    try:
+        from app.engine.runbook_selection_eval.corpus import load_scenarios, scenario_case_facts
+    except ImportError:
+        return []
+    rows: list[dict[str, Any]] = []
+    for scenario in load_scenarios(include_holdout=True):
+        rows.append({
+            "key": f"corpus:{scenario.split}:{scenario.id}",
+            "moment": MOMENT_BEFORE,
+            "catalogue": CATALOGUE_BUILTIN,
+            "facts": facts_to_json(scenario_case_facts(scenario)),
+        })
+    return rows
+
+
+def build_table() -> dict[str, Any]:
+    """The whole golden document, computed with the unchanged matcher."""
+    from app.engine.demo_runtime import demo_rule_runbooks
+
+    prefs = Preferences()
+    mapping = dict(demo_rule_runbooks())
+    rows = [*demo_rows_inputs(prefs), *corpus_rows_inputs()]
+    for row in rows:
+        entries = catalogue(row["catalogue"], mapping)
+        row.update(rules_outcome_unchanged(facts_from_json(row["facts"]), entries,
+                                           moment=row["moment"], prefs=prefs))
+    return {
+        "schema": GOLDEN_SCHEMA,
+        "generated_from": GENERATED_FROM,
+        "generator": "backend/tests/runbook_selection_golden.py",
+        "matcher": "engine.runbook_match.match",
+        "demo_seed": DEMO_SEED,
+        "now_millis": NOW_MILLIS,
+        "builtin_fingerprint": builtin_fingerprint(),
+        "demo_rule_mapping": mapping,
+        "demo_rule_mapping_fingerprint": mapping_fingerprint(mapping),
+        "rows": rows,
+    }
+
+
+def load_table(path: Path = GOLDEN_PATH) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_table(path: Path = GOLDEN_PATH) -> dict[str, Any]:
+    table = build_table()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(table, indent=1, ensure_ascii=True) + "\n", encoding="utf-8")
+    return table
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--write", action="store_true", help="write the golden table")
+    args = parser.parse_args(argv)
+    if not args.write:
+        table = build_table()
+        print(f"{len(table['rows'])} rows; pass --write to write {GOLDEN_PATH}")
+        return 0
+    table = write_table()
+    print(f"wrote {len(table['rows'])} rows to {GOLDEN_PATH}")
+    return 0
+
+
+__all__ = [
+    "CATALOGUE_BUILTIN", "CATALOGUE_DEMO", "GOLDEN_PATH", "MOMENT_AFTER", "MOMENT_BEFORE",
+    "builtin_fingerprint", "catalogue", "facts_from_json", "facts_to_json", "load_table",
+    "mapping_fingerprint", "outcome_of_match", "rules_outcome_unchanged",
+]
+
+if __name__ == "__main__":  # pragma: no cover - a maintainer's command
+    raise SystemExit(main())

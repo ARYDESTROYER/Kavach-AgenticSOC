@@ -1,0 +1,8209 @@
+{
+ "schema": 1,
+ "generated_from": "05583ede53cb1c3ee586e259fb6ee3c52a56717b",
+ "generator": "backend/tests/runbook_selection_golden.py",
+ "matcher": "engine.runbook_match.match",
+ "demo_seed": 1337,
+ "now_millis": 1767225600000,
+ "builtin_fingerprint": "785ac54200e6717bfecc2d563050b06a82639c5285abe768f8c5cfa37a7753ea",
+ "demo_rule_mapping": {
+  "demo_phishing_chain": "phishing-suspicious-email",
+  "LP-ES-RISK-1001": "phishing-suspicious-email",
+  "LP QRadar: account takeover and data access": "phishing-suspicious-email",
+  "100121": "phishing-suspicious-email",
+  "AUTH-ANOMALY": "phishing-suspicious-email",
+  "Entra ID Protection: credential phishing and account takeover": "phishing-suspicious-email",
+  "demo_rdp_bruteforce": "brute-force-password-spray",
+  "LP-ES-RISK-1002": "brute-force-password-spray",
+  "LP QRadar: remote access brute force": "brute-force-password-spray",
+  "100122": "brute-force-password-spray",
+  "RDP-BRUTEFORCE": "brute-force-password-spray",
+  "Entra ID Protection: password spray against privileged account": "brute-force-password-spray",
+  "demo_sqli_webshell": "web-application-attack",
+  "LP-ES-RISK-1003": "web-application-attack",
+  "LP QRadar: web exploit followed by web shell": "web-application-attack",
+  "100123": "web-application-attack",
+  "WEB-EXPLOIT": "web-application-attack",
+  "Entra ID Protection: workload identity anomaly after web exploit": "web-application-attack",
+  "demo_impossible_travel": "compromised-account",
+  "LP-ES-RISK-1004": "compromised-account",
+  "LP QRadar: impossible travel authentication": "compromised-account",
+  "100124": "compromised-account",
+  "IMPOSSIBLE-TRAVEL": "compromised-account",
+  "Entra ID Protection: atypical travel sign-in": "compromised-account",
+  "demo_ransomware_beacon": "ransomware-destructive",
+  "LP-ES-RISK-1005": "ransomware-destructive",
+  "LP QRadar: beaconing followed by encryption": "ransomware-destructive",
+  "100125": "ransomware-destructive",
+  "RANSOMWARE-BURST": "ransomware-destructive",
+  "Entra ID Protection: risky service-principal sign-in": "ransomware-destructive",
+  "demo_insider_staging": "privileged-misuse-insider",
+  "LP-ES-RISK-1006": "privileged-misuse-insider",
+  "LP QRadar: anomalous bulk data staging": "privileged-misuse-insider",
+  "100126": "privileged-misuse-insider",
+  "DATA-STAGING": "privileged-misuse-insider",
+  "Entra ID Protection: anomalous bulk-access sign-in": "privileged-misuse-insider",
+  "waf_allow": "web-application-attack",
+  "web_apache_access": "scanning-reconnaissance",
+  "demo_noisy_scanner": "scanning-reconnaissance",
+  "edr_heartbeat": "malware-endpoint",
+  "web_portal_auth": "compromised-account",
+  "LP-ES-RISK-0099": "scanning-reconnaissance",
+  "LP QRadar: low-confidence scanner offense": "scanning-reconnaissance",
+  "100190": "scanning-reconnaissance",
+  "Entra ID Protection: low-confidence unfamiliar sign-in properties": "compromised-account",
+  "osquery_process_event": "malware-endpoint",
+  "web_access": "compromised-account",
+  "Entra sign-in": "compromised-account"
+ },
+ "demo_rule_mapping_fingerprint": "c9e7a3847ae87fe650745983c78017a2da29f43b03e378b85d039a4c8c1c629f",
+ "rows": [
+  {
+   "key": "demo:000:demo-00000539-0000:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1002"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1002"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:000:demo-00000539-0000:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1002"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 8,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1002"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:001:demo-00000539-0001:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:001:demo-00000539-0001:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:002:demo-00000539-0002:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:002:demo-00000539-0002:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 3,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:003:demo-00000539-0003:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:003:demo-00000539-0003:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:004:demo-00000539-0004:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: atypical travel sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: atypical travel sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:004:demo-00000539-0004:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: atypical travel sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 9,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: atypical travel sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:005:demo-00000539-0005:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1006"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1006"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:005:demo-00000539-0005:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1006"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1006"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:006:demo-00000539-0006:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:006:demo-00000539-0006:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 9,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:007:demo-00000539-0007:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:007:demo-00000539-0007:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 4,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:008:demo-00000539-0008:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "RDP-BRUTEFORCE"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "RDP-BRUTEFORCE"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:008:demo-00000539-0008:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "RDP-BRUTEFORCE"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "RDP-BRUTEFORCE"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:009:demo-00000539-0009:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:009:demo-00000539-0009:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:010:demo-00000539-0010:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 5,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:010:demo-00000539-0010:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 5,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:011:demo-00000539-0011:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: low-confidence scanner offense"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: low-confidence scanner offense"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:011:demo-00000539-0011:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: low-confidence scanner offense"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: low-confidence scanner offense"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:012:demo-00000539-0012:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100124"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100124"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:012:demo-00000539-0012:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100124"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 8,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100124"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:013:demo-00000539-0013:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "DATA-STAGING"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "DATA-STAGING"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:013:demo-00000539-0013:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "DATA-STAGING"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 9,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "DATA-STAGING"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:014:demo-00000539-0014:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 2,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:014:demo-00000539-0014:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 2,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:015:demo-00000539-0015:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:015:demo-00000539-0015:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 8,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:016:demo-00000539-0016:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: remote access brute force"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: remote access brute force"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:016:demo-00000539-0016:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: remote access brute force"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: remote access brute force"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:017:demo-00000539-0017:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100123"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100123"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:017:demo-00000539-0017:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100123"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100123"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:018:demo-00000539-0018:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:018:demo-00000539-0018:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 4,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:019:demo-00000539-0019:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100190"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100190"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:019:demo-00000539-0019:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100190"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100190"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:020:demo-00000539-0020:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1004"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1004"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:020:demo-00000539-0020:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1004"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1004"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:021:demo-00000539-0021:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: anomalous bulk data staging"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: anomalous bulk data staging"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:021:demo-00000539-0021:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: anomalous bulk data staging"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: anomalous bulk data staging"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:022:demo-00000539-0022:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100123"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100123"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:022:demo-00000539-0022:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100123"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100123"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:023:demo-00000539-0023:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:023:demo-00000539-0023:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 4,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:024:demo-00000539-0024:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: password spray against privileged account"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: password spray against privileged account"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:024:demo-00000539-0024:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: password spray against privileged account"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: password spray against privileged account"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:025:demo-00000539-0025:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1003"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 2,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1003"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:025:demo-00000539-0025:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1003"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 2,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1003"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:026:demo-00000539-0026:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:026:demo-00000539-0026:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 7,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:027:demo-00000539-0027:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:027:demo-00000539-0027:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 8,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:028:demo-00000539-0028:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "IMPOSSIBLE-TRAVEL"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "IMPOSSIBLE-TRAVEL"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:028:demo-00000539-0028:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "IMPOSSIBLE-TRAVEL"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "IMPOSSIBLE-TRAVEL"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:029:demo-00000539-0029:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: anomalous bulk-access sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: anomalous bulk-access sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:029:demo-00000539-0029:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: anomalous bulk-access sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: anomalous bulk-access sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:030:demo-00000539-0030:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1003"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1003"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:030:demo-00000539-0030:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1003"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1003"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:031:demo-00000539-0031:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 2,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:031:demo-00000539-0031:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 2,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:032:demo-00000539-0032:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100122"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100122"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:032:demo-00000539-0032:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100122"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100122"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:033:demo-00000539-0033:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "WEB-EXPLOIT"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "WEB-EXPLOIT"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:033:demo-00000539-0033:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "WEB-EXPLOIT"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "WEB-EXPLOIT"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:034:demo-00000539-0034:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:034:demo-00000539-0034:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 3,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:035:demo-00000539-0035:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: low-confidence scanner offense"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 5,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: low-confidence scanner offense"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:035:demo-00000539-0035:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: low-confidence scanner offense"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 5,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: low-confidence scanner offense"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:036:demo-00000539-0036:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: impossible travel authentication"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: impossible travel authentication"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:036:demo-00000539-0036:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: impossible travel authentication"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: impossible travel authentication"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:037:demo-00000539-0037:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100126"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100126"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:037:demo-00000539-0037:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100126"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100126"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:038:demo-00000539-0038:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "WEB-EXPLOIT"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "WEB-EXPLOIT"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:038:demo-00000539-0038:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "WEB-EXPLOIT"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 8,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "WEB-EXPLOIT"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:039:demo-00000539-0039:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:039:demo-00000539-0039:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 3,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:040:demo-00000539-0040:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1002"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1002"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:040:demo-00000539-0040:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1002"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1002"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:041:demo-00000539-0041:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:041:demo-00000539-0041:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:042:demo-00000539-0042:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 5,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:042:demo-00000539-0042:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 5,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:043:demo-00000539-0043:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100190"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100190"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:043:demo-00000539-0043:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100190"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100190"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:044:demo-00000539-0044:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: atypical travel sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 2,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: atypical travel sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:044:demo-00000539-0044:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: atypical travel sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 2,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: atypical travel sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:045:demo-00000539-0045:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1006"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1006"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:045:demo-00000539-0045:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1006"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 8,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1006"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:046:demo-00000539-0046:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 2,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:046:demo-00000539-0046:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: web exploit followed by web shell"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 2,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: web exploit followed by web shell"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:047:demo-00000539-0047:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:047:demo-00000539-0047:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra sign-in"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 7,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra sign-in"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:048:demo-00000539-0048:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "RDP-BRUTEFORCE"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "RDP-BRUTEFORCE"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:048:demo-00000539-0048:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "RDP-BRUTEFORCE"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "RDP-BRUTEFORCE"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:049:demo-00000539-0049:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:049:demo-00000539-0049:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 9,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:050:demo-00000539-0050:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:050:demo-00000539-0050:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 7,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:051:demo-00000539-0051:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:051:demo-00000539-0051:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:052:demo-00000539-0052:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100124"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100124"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:052:demo-00000539-0052:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100124"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "escalated",
+    "tags": [
+     "identity"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100124"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:053:demo-00000539-0053:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "DATA-STAGING"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "DATA-STAGING"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:053:demo-00000539-0053:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "DATA-STAGING"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "on_hold",
+    "tags": [
+     "exfil"
+    ],
+    "event_count": 9,
+    "mitre": [
+     "T1048"
+    ]
+   },
+   "winner": "privileged-misuse-insider",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "DATA-STAGING"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:054:demo-00000539-0054:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 4,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:054:demo-00000539-0054:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "Entra ID Protection: workload identity anomaly after web exploit"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "waf"
+    ],
+    "event_count": 4,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "Entra ID Protection: workload identity anomaly after web exploit"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:055:demo-00000539-0055:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:055:demo-00000539-0055:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "web_access"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "duplicate"
+    ],
+    "event_count": 9,
+    "mitre": []
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "web_access"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:056:demo-00000539-0056:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: remote access brute force"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 9,
+    "mitre": null
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: remote access brute force"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:056:demo-00000539-0056:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: remote access brute force"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "resolved",
+    "tags": [
+     "brute-force",
+     "rdp"
+    ],
+    "event_count": 9,
+    "mitre": [
+     "T1110"
+    ]
+   },
+   "winner": "brute-force-password-spray",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: remote access brute force"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "ip"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:057:demo-00000539-0057:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100123"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 8,
+    "mitre": null
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100123"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:057:demo-00000539-0057:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "100123"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "web",
+     "sqli"
+    ],
+    "event_count": 8,
+    "mitre": [
+     "T1190"
+    ]
+   },
+   "winner": "web-application-attack",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "100123"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:058:demo-00000539-0058:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:058:demo-00000539-0058:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "osquery_process_event"
+    ],
+    "entity_types": [
+     "host"
+    ],
+    "severity": "medium",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "noise"
+    ],
+    "event_count": 7,
+    "mitre": []
+   },
+   "winner": "malware-endpoint",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "osquery_process_event"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "host"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:059:demo-00000539-0059:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: low-confidence scanner offense"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 7,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: low-confidence scanner offense"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:059:demo-00000539-0059:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: low-confidence scanner offense"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "scanner"
+    ],
+    "event_count": 7,
+    "mitre": [
+     "T1595"
+    ]
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: low-confidence scanner offense"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:060:demo-recent-00000539-0000:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1001"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "phishing-suspicious-email",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1001"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "user"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:060:demo-recent-00000539-0000:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1001"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "TRUE_POSITIVE",
+    "status": "escalated",
+    "tags": [
+     "ato",
+     "phishing",
+     "escalate"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1566",
+     "T1078"
+    ]
+   },
+   "winner": "phishing-suspicious-email",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1001"
+     ]
+    },
+    {
+     "criterion": "entity_types",
+     "value": [
+      "user"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:061:demo-recent-00000539-0001:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: impossible travel authentication"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 6,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: impossible travel authentication"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:061:demo-recent-00000539-0001:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: impossible travel authentication"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "investigating",
+    "tags": [
+     "identity",
+     "needs-human"
+    ],
+    "event_count": 6,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: impossible travel authentication"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:062:demo-recent-00000539-0002:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 5,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:062:demo-recent-00000539-0002:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-0099"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "high",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "new",
+    "tags": [
+     "waf",
+     "benign"
+    ],
+    "event_count": 5,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-0099"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:063:demo-hitl-00000539-0000:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1004"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1004"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:063:demo-hitl-00000539-0000:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP-ES-RISK-1004"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "investigating",
+    "tags": [
+     "demo",
+     "needs-human",
+     "identity"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP-ES-RISK-1004"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:064:demo-hitl-00000539-0001:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: impossible travel authentication"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 3,
+    "mitre": null
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: impossible travel authentication"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:064:demo-hitl-00000539-0001:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "LP QRadar: impossible travel authentication"
+    ],
+    "entity_types": [
+     "user"
+    ],
+    "severity": "critical",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "NEEDS_HUMAN",
+    "status": "investigating",
+    "tags": [
+     "demo",
+     "needs-human",
+     "identity"
+    ],
+    "event_count": 3,
+    "mitre": [
+     "T1078"
+    ]
+   },
+   "winner": "compromised-account",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "LP QRadar: impossible travel authentication"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:065:demo-tune-00000539-0000:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:065:demo-tune-00000539-0000:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:066:demo-tune-00000539-0001:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:066:demo-tune-00000539-0001:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:067:demo-tune-00000539-0002:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:067:demo-tune-00000539-0002:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:068:demo-tune-00000539-0003:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:068:demo-tune-00000539-0003:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:069:demo-tune-00000539-0004:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:069:demo-tune-00000539-0004:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:070:demo-tune-00000539-0005:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:070:demo-tune-00000539-0005:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:071:demo-tune-00000539-0006:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:071:demo-tune-00000539-0006:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:072:demo-tune-00000539-0007:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:072:demo-tune-00000539-0007:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:073:demo-tune-00000539-0008:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:073:demo-tune-00000539-0008:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:074:demo-tune-00000539-0009:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:074:demo-tune-00000539-0009:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:075:demo-tune-00000539-0010:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:075:demo-tune-00000539-0010:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:076:demo-tune-00000539-0011:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:076:demo-tune-00000539-0011:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:077:demo-tune-00000539-0012:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:077:demo-tune-00000539-0012:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:078:demo-tune-00000539-0013:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:078:demo-tune-00000539-0013:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:079:demo-tune-00000539-0014:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:079:demo-tune-00000539-0014:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:080:demo-tune-00000539-0015:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:080:demo-tune-00000539-0015:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:081:demo-tune-00000539-0016:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:081:demo-tune-00000539-0016:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:082:demo-tune-00000539-0017:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:082:demo-tune-00000539-0017:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:083:demo-tune-00000539-0018:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:083:demo-tune-00000539-0018:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:084:demo-tune-00000539-0019:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:084:demo-tune-00000539-0019:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:085:demo-tune-00000539-0020:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:085:demo-tune-00000539-0020:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:086:demo-tune-00000539-0021:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:086:demo-tune-00000539-0021:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:087:demo-tune-00000539-0022:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:087:demo-tune-00000539-0022:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:088:demo-tune-00000539-0023:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:088:demo-tune-00000539-0023:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:089:demo-tune-00000539-0024:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:089:demo-tune-00000539-0024:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:090:demo-tune-00000539-0025:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:090:demo-tune-00000539-0025:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-splunk"
+    ],
+    "source_types": [
+     "splunk"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:091:demo-tune-00000539-0026:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:091:demo-tune-00000539-0026:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-qradar"
+    ],
+    "source_types": [
+     "qradar"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:092:demo-tune-00000539-0027:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:092:demo-tune-00000539-0027:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-wazuh"
+    ],
+    "source_types": [
+     "wazuh"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:093:demo-tune-00000539-0028:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:093:demo-tune-00000539-0028:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-syslog"
+    ],
+    "source_types": [
+     "syslog"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  },
+  {
+   "key": "demo:094:demo-tune-00000539-0029:before_verdict",
+   "moment": "before_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": null,
+    "status": null,
+    "tags": null,
+    "event_count": 1,
+    "mitre": null
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": "matched"
+  },
+  {
+   "key": "demo:094:demo-tune-00000539-0029:after_verdict",
+   "moment": "after_verdict",
+   "catalogue": "demo_overlay",
+   "facts": {
+    "rule_values": [
+     "demo_noisy_scanner"
+    ],
+    "entity_types": [
+     "ip"
+    ],
+    "severity": "low",
+    "source_ids": [
+     "demo-entra-id"
+    ],
+    "source_types": [
+     "sentinel"
+    ],
+    "verdict": "FALSE_POSITIVE",
+    "status": "closed",
+    "tags": [
+     "demo",
+     "noise"
+    ],
+    "event_count": 1,
+    "mitre": []
+   },
+   "winner": "scanning-reconnaissance",
+   "version": 1,
+   "tier": 3,
+   "tie": false,
+   "tied": 0,
+   "matched": [
+    {
+     "criterion": "rule_ids",
+     "value": [
+      "demo_noisy_scanner"
+     ]
+    }
+   ],
+   "missed": [],
+   "guidance_status": null
+  }
+ ]
+}
