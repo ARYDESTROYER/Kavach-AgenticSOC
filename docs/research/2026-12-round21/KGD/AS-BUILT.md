@@ -11,7 +11,7 @@ is section 5 below.
 
 ## 1. What shipped
 
-Five commits on top of `05583ede`, one per SPEC section 15 step.
+Five commits on top of `05583ede`, one per SPEC section 15 step, then the commit of this note; the three review fix commits follow (section 8).
 
 ### 1.1 Contracts (step 1)
 
@@ -65,8 +65,12 @@ Five commits on top of `05583ede`, one per SPEC section 15 step.
   `docs/sources/keys.md` and `docs/administration/keys.md`, and the Console data
   `webui/src/soc/key-guides/guides.gen.json` and `guide-index.gen.json`. `--check` exits 1 on
   invalid guide data or stale output and 2 when it cannot read its inputs.
-* `scripts/test_build_key_guides.py` (38 cases) and `scripts/check_guide_links.py` (by hand,
-  needs egress; not in CI).
+* `scripts/test_build_key_guides.py` (46 cases after the review) and
+  `scripts/check_guide_links.py` (by hand, needs egress; not in CI). The checker asks the guides'
+  official links, the vendor addresses their steps name (code spans such as
+  `virustotal.com/gui/my-apikey`) and, with `--extra`, the manifest links the Console shows beside
+  guided fields, which `KEY_GUIDE_LINKS_OUT=<file> python -m pytest -q
+  tests/test_key_guides.py -k manifest_links` lists from `backend/`.
 * Help Center: two nav lines (**Where to find source keys** after the support matrix, **Where to
   find other keys** after Notifications), the anchored `/guides/` exclusion,
   `NON_BUNDLED_DOC_DIRS` gains `guides`, and the bundle check requires every guide picture
@@ -88,8 +92,9 @@ section J2 for Teams alerts that stop arriving); `docs/intelligence/enrichment.m
 needs a key, one key serves all three, `no_answer`, the guide links);
 `docs/administration/notifications.md` (a Microsoft Teams section: Workflows webhooks, the retired
 connector, the two message formats, `payload_format`); `docs/sources/http-syslog.md` (a Splunk
-HEC-compatible section with the real address, the `Splunk` header and why `/services/collector`
-senders cannot reach it; guide links; the example host is `soc.example.com`);
+HEC (HTTP Event Collector) section, headed "Splunk HEC-compatible" until the review, with the
+real address, the `Splunk` header and why `/services/collector` senders cannot reach it; guide
+links; the example host is `soc.example.com`);
 `docs/sources/pull.md` (OpenSearch and Wazuh guides wait for their read path); and
 `docs/sources/support-matrix.md` (sign-off S8: a Key guides table linking each connector's
 guide, pinned by `test_support_matrix_links_every_ready_source_guide`). The knowledge corpus is
@@ -137,25 +142,50 @@ comment because it is the frozen updater base (KGD-D27).
     SPEC 4.1's list.
 12. **Extra records.** `docs/TROUBLESHOOTING.md` section J2 (Teams) and the support matrix's
     Key guides table with its test (sign-off S8) go beyond SPEC section 14's list.
-13. **Two Console controls are named before part 2 builds them.** The guides, the Help Center
-    pages and the docs name **Generate a token** (under the webhook and HEC token fields) and
-    the Teams **Message format** select. Both arrive in part 2; part 1 and part 2 must ship in
-    the same release.
+13. **Console behaviour the part 1 docs describe before part 2 builds it.** Part 1 ships no
+    Console code, so these docs claims are true only once part 2 lands, and part 1 and part 2
+    must ship in the same release (wave 1 must not be released or promoted to `main` without KGD
+    part 2):
+    * **Generate a token** under the webhook and HEC token fields (`AuthField.generate`), named
+      by the receiver and HEC guides and `docs/sources/http-syslog.md`.
+    * The Teams channel's secret field labelled **Workflows webhook URL** (today **Incoming
+      Webhook URL**), named by the Teams guide, `notifications.md` and TROUBLESHOOTING J2.
+    * The Teams **Message format** select with **Adaptive Card (Workflows)** and **Message card
+      (older format)**, and `addChannel('teams')` writing `payload_format: 'adaptive_card'`
+      ("A new Teams channel uses it" in `notifications.md`; today a new channel writes no
+      format and so sends a MessageCard).
+    * Connector setup text rendered under **How to connect** in the **Add a source** flow
+      (`setup_help` has no renderer today), which `support-matrix.md` describes.
+    * The shared abuse.ch key state: saving the key on one panel marks all three **Key set**
+      (`enrichment.md`); today only the saving row updates (SPEC 2.1).
+
+    `test_key_guides.py::test_console_shows_what_the_docs_name` holds the five labels, the
+    `'adaptive_card'` mark and `setup_help`: it checks that the docs still name each label now,
+    and once part 2's `webui/src/soc/key-guides/lookup.ts` exists it fails unless the Console
+    source holds every one. The abuse.ch key state has no string to pin; INT and REC confirm it on
+    the merged Console.
 
 ## 3. Measurements
 
 * Drawings: 30 SVG files, 68,248 bytes in all; the largest 3,611 bytes
   (`elasticsearch-read-key/form-*`), the smallest 1,719 bytes; every one under the 16 KiB file
   bound and 640 px wide.
-* Console data: `guides.gen.json` 31,760 bytes (12 guides, 52 steps, 4 code blocks),
+* Console data: `guides.gen.json` 31,810 bytes after the review (31,760 as first built; 12
+  guides, 52 steps, 4 code blocks),
   `guide-index.gen.json` 3,955 bytes (17 entries over the source, secret, enrichment and
   notification surfaces). Neither is imported yet, so the entry chunk is unchanged: 318,013 B
   unstamped with `vite build` (the part changes two optional type fields only).
 * Help Center: 101 public pages (`check_docs.py`), a strict bundle build that excludes
   `docs/guides/` and contains `assets/guides/`, `--check-only` consistent.
 * Knowledge corpus: 1,510 chunks, current.
-* Link check (`scripts/check_guide_links.py`, by hand on 22 December 2026): 19 of 19 links
-  answered.
+* Link check (`scripts/check_guide_links.py`, by hand on 22 December 2026): 19 of 19 guide links
+  answered as first built. After the review the checker also asks the step addresses and the
+  manifest links (`--extra`): 26 of 31 addresses answered. The five that did not refuse the
+  checker's client, not the page: `auth.abuse.ch` (404 to the checker, 200 to a browser client),
+  the AbuseIPDB key page at both spellings (403, a sign-in page) and the GreyNoise key page (403
+  to the checker; to a browser client it redirects to `viz.greynoise.io/workspace/api-key`, which
+  asks to sign in). The first run of the wider check found the GreyNoise manifest's documentation
+  link answering 404; it now points at the Community API page the guide cites (section 8).
 * Rollback lane on a local PostgreSQL 16: both scenarios passed (the pinned v0.2.0 at
   `57eab676` and the self-forward), including "release-n again: the Teams channel keeps
   payload_format adaptive_card".
@@ -165,14 +195,15 @@ comment because it is the frozen updater base (KGD-D27).
 ### 4.1 Passed
 
 * New backend tests: `test_round21_kgd_manifests.py`, `test_round21_enrichment_keys.py`,
-  `test_notifications_teams.py`, `test_key_guides.py`: 69 passed, 1 skipped (the FIX guard part,
-  deviation 8).
+  `test_notifications_teams.py`, `test_key_guides.py`: 72 passed, 2 skipped after the review (69
+  and 1 as first built). The skips are the FIX guard part (deviation 8) and the Console half of
+  the label hold until part 2 (deviation 13).
 * Updated and pinned backend tests, all passing: `test_ingest_customization.py`,
   `test_round3_wave2_enrichment.py`, the enrichment, connector, receiver, health, readiness,
   notification, route coverage and records files that import or pin what changed,
   `test_app_knowledge.py`, `test_release_version_guards.py` and `test_verdict_stability_gate.py`.
   The whole backend suite is left to the merge step.
-* Scripts: `test_build_key_guides.py` 38, `test_build_docs_bundle.py` 17,
+* Scripts: `test_build_key_guides.py` 38 (46 after the review), `test_build_docs_bundle.py` 17,
   `test_check_ci_contract` 84, `test_rollback_lane` 53.
 * `build_key_guides.py --check` (12 ready, 2 held, 30 drawings), `check_docs.py`,
   `build_app_knowledge.py --check`, `check_version.py`, `build_release_notes.py --check`,
@@ -196,6 +227,10 @@ merge step; part 1 adds no Console code.
   platform". G10's step 2 keeps SPEC open point 3's fallback in mind: check the permission
   names at capture time in part 2.
 * The AbuseIPDB documentation root lands on its API v2 page.
+* The GreyNoise key page `viz.greynoise.io/account/api-key`, which G9's step 1 and the provider's
+  setup step name, redirects to `viz.greynoise.io/workspace/api-key` (seen in the review's check).
+  The old address still leads there; part 2 checks the page at capture time and, if the move is
+  permanent, updates the guide, the setup step and `verified_on` together.
 
 ## 5. Hand-off to part 2
 
@@ -214,6 +249,14 @@ merge step; part 1 adds no Console code.
   fields (`AuthField.generate == "token"`), and the Teams **Message format** select writing
   `payload_format` (`adaptive_card` for a new channel; a channel without it shows **Message card
   (older format)**). The docs describe both already.
+* **Everything deviation 13 lists** must ship in part 2; `test_console_shows_what_the_docs_name`
+  turns its Console half on when `key-guides/lookup.ts` lands. Wave 1 is not released or
+  promoted without part 2.
+* **`no_answer` in Try a lookup** (review KGD-T8). The mark sits inside the fenced raw JSON under
+  a green "no malicious verdict" badge. Part 2 (or ROADMAP if out of scope) shows a plain muted
+  line, "abuse.ch did not answer this lookup.", when a provider's `raw.query_status` ends in
+  `no_answer` (the value is fenced, so match the end of the string). Part 1's copy now says where
+  to look today: the `query_status` in the details under the provider's result.
 * **Part 2 doc edits** (SPEC 14 part 2) are untouched: `INSTALL.md`, `first-run.md`,
   `pull.md`'s "How to create a read-only key" line and `event-logs-by-push.md` become **Where do
   I find this?**.
@@ -222,8 +265,9 @@ merge step; part 1 adds no Console code.
 
 * `ConnectorManifest.read_support` is in `base.py`; SRC part 1 adds `presets` after it.
 * `registry.py`: KGD changed only `_default_setup_help`; SRC rebases `_with_browse` on it.
-* `docs/sources/http-syslog.md`: KGD added the Splunk HEC-compatible section (between the
-  webhook and Syslog sections) and changed the example host; SRC adds its Syslog "Message format"
+* `docs/sources/http-syslog.md`: KGD added the **Splunk HEC (HTTP Event Collector)** section
+  (between the webhook and Syslog sections; it was headed "Splunk HEC-compatible" until the
+  review) and changed the example host; SRC adds its Syslog "Message format"
   subsection on top.
 
 ## 7. Records for REC
@@ -296,6 +340,26 @@ New: `sources/keys.md`, `administration/keys.md` (generated; never edit by hand)
   formats.
 * The frozen compose comment, with the next updater base version.
 
+### 7.5a From the review (for REC and INT)
+
+* **Release gate bullet** for `docs/releases/channels.md` (review KGD-T4; REC owns the file):
+  "Where the network allows, run `python scripts/check_guide_links.py` (with `--extra` and the
+  manifest link list from `backend/`, see `scripts/check_guide_links.py`), walk again any guide
+  the docs lane reports as checked more than 180 days ago, update its `verified_on` and run
+  `python scripts/build_key_guides.py`." In GitHub Actions the generator now also annotates the
+  guide file with a warning when its check is due.
+* **The HEC "compatible" wording elsewhere** (review KGD-T6). KGD renamed only its own heading
+  and support matrix rows. These still call the connector HEC-compatible, and
+  `docs/INGESTION.md` still says any HEC forwarder can send: `README.md`, `COMPATIBILITY.md`,
+  `docs/INGESTION.md`, `docs/reference/compatibility.md`, `docs/sources/index.md` and the
+  `SourceType.HEC` comment in `backend/app/constants.py`. REC (or INT) aligns them to "Splunk
+  HEC (HTTP Event Collector)" and drops the any-forwarder claim.
+* **Generated-page comments in the chat corpus** (review KGD-T12). The "Generated by ...; do
+  not edit." comment of both key guide pages, like the hunt use cases page's, enters
+  `app_docs.json` as page text. A later package (INT or a ROADMAP line) strips `<!-- ... -->`
+  comments in `scripts/build_app_knowledge.py` before chunking and regenerates the corpus; KGD
+  does not own that script.
+
 ### 7.6 AGENTS.md layout lines
 
 `docs/guides/keys/` (guide data, excluded from the Help Center build), `scripts/build_key_guides.py`
@@ -304,6 +368,39 @@ under `docs/assets/guides/`, `webui/src/soc/key-guides/**` (generated JSON now, 
 part 2), `AuthField.generate`, `ConnectorManifest.read_support`, Teams `payload_format`, and the
 docs lane step. The design system and UI standard lines of SPEC section 14 are part 2's.
 
-## 8. Journal entry
+## 8. Review and fixes
+
+Two independent reviews of `51131f55` (contract and correctness; tests, docs and operability)
+reported 17 findings. Each was checked against the tree before fixing; 17 confirmed, none
+refuted. Fixed in `d699aa4e` (generator), `416a93b7` (link checks, held labels) and `898ff346`
+(copy), plus this note.
+
+| Finding | Verdict | Resolution |
+|---|---|---|
+| KGD1-R1 docs describe Console behaviour part 1 does not ship | Confirmed | Deviation 13 lists all five items; the support matrix names **Add a source**; `test_console_shows_what_the_docs_name` holds the labels for part 2; release coupling stated in sections 2 and 5 |
+| KGD1-R2 bracket and padded-mark rules untested | Confirmed | `test_refuses_brackets_and_padded_marks`; both mutations now fail the suite |
+| KGD1-R3 unused `unicodedata` import | Confirmed | Removed |
+| KGD1-R4 Journal dated a day late; "Five commits" | Confirmed | Section 1 counts the note's commit; the returned Journal entries are dated 22 December 2026 |
+| KGD-T1 tree tests break when a guide is re-checked | Confirmed (5 failures, 9 errors reproduced) | Tree tests use the newest `verified_on`; the age test follows the oldest ready guide; `test_tree_dates_follow_a_guide_checked_again`. The optional one-day slack for `verified_on` is not taken: SPEC 5.1 says "not after the generator's today" |
+| KGD-T2 no British spelling check on guide copy | Confirmed | `check_plain` refuses the Console guard's American spellings in our own words (code spans, `**` labels, drawing words and official page titles keep theirs); tested |
+| KGD-T3 link checker reads only `guide.links` | Confirmed | Step addresses and `--extra`; the manifest list test; offline checker tests; the wider check found and fixed the GreyNoise 404 |
+| KGD-T4 nothing makes the by-hand check or the re-check happen | Confirmed | The age warning says what to do and annotates the guide file in GitHub Actions; the channels.md release gate bullet is handed to REC (section 7.5a) |
+| KGD-T5 deviation 13 incomplete | Confirmed | Same fix as KGD1-R1 |
+| KGD-T6 new HEC heading and row say "compatible" | Confirmed | Heading, both support matrix rows and the page description renamed; other files handed on (section 7.5a) |
+| KGD-T7 description promises single sign-on guides | Confirmed | Named only while a ready guide targets `sso`; tested |
+| KGD-T8 `no_answer` hard to see in Try a lookup | Confirmed | Guide, setup step, enrichment page and TROUBLESHOOTING say where it shows; the Console line handed to part 2 (section 5) |
+| KGD-T9 Journal dated a day late | Confirmed | As KGD1-R4 |
+| KGD-T10 two forbidden-import assertions could never fail | Confirmed | Full dotted names checked; self-test of the check |
+| KGD-T11 write mode deletes stale drawings silently | Confirmed | Each removal is named on standard error; tested |
+| KGD-T12 generated comment enters the chat corpus | Confirmed | Not KGD's script; handed to INT or ROADMAP (section 7.5a) |
+| KGD-T13 conftest docstring calls abuse.ch keyless | Confirmed | abuse.ch dropped from the keyless list |
+
+Deviations added by the fixes: the spelling rule (KGD-T2) and the conditional administration
+description (KGD-T7) go beyond SPEC 5.4 and 5.6; the age warning gains a second sentence and a
+GitHub annotation after SPEC 5.4's pinned first sentence; the GreyNoise `docs_url` change goes
+beyond SPEC 5.7.7's copy; `check_guide_links.py` gains `--extra`; `backend/tests/conftest.py`
+(a docstring line) is outside SPEC 4.1's list. FIX's `conftest.py` change is far from that line.
+
+## 9. Journal entry
 
 Returned in the package's final report for the orchestrator to append.
