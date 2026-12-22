@@ -22,12 +22,20 @@ Rows: the seeded Demo cases (seed 1337, :data:`NOW_MILLIS`), each at two moments
 ``after_verdict`` from ``runbook_match.case_facts_from_case``), and every scenario of
 the runbook selection corpus (``engine/runbook_selection_eval``), before the verdict.
 
-Write it (from ``backend/``)::
+Add the rows of corpus scenarios the table does not hold yet (the holdout, when it lands),
+from ``backend/``::
 
-    python tests/runbook_selection_golden.py --write
+    python tests/runbook_selection_golden.py --add-corpus
 
-Regenerating the table needs the orchestrator's sign-off recorded in the Journal: it is
-the evidence that Rules did not move.
+That mode is append-only: it keeps every stored row byte for byte, recomputes each from its
+frozen facts with today's matcher and refuses to write if any outcome differs or a catalogue
+fingerprint changed, then appends only the new corpus rows and records the commit that added
+them under ``rows_appended``; ``generated_from`` stays the commit that generated the table.
+
+``--write`` writes a whole table only where none exists. Regenerating an existing table
+(``--write --regenerate --note "..."``) rebuilds every row from the live Demo seed and the
+live matcher; it needs the orchestrator's sign-off recorded in the Journal, because the table
+is the evidence that Rules did not move.
 """
 
 from __future__ import annotations
@@ -285,12 +293,9 @@ def demo_rows_inputs(prefs: Preferences) -> list[dict[str, Any]]:
 
 
 def corpus_rows_inputs() -> list[dict[str, Any]]:
-    """The corpus rows' keys and frozen facts (before the verdict, plain built-ins). Empty
-    while the corpus package does not exist yet."""
-    try:
-        from app.engine.runbook_selection_eval.corpus import load_scenarios, scenario_case_facts
-    except ImportError:
-        return []
+    """The corpus rows' keys and frozen facts (before the verdict, plain built-ins)."""
+    from app.engine.runbook_selection_eval.corpus import load_scenarios, scenario_case_facts
+
     rows: list[dict[str, Any]] = []
     for scenario in load_scenarios(include_holdout=True):
         rows.append({
@@ -331,29 +336,111 @@ def load_table(path: Path = GOLDEN_PATH) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def write_table(path: Path = GOLDEN_PATH) -> dict[str, Any]:
-    table = build_table()
+def _dump(table: Mapping[str, Any], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(table, indent=1, ensure_ascii=True) + "\n", encoding="utf-8")
+
+
+def write_table(path: Path = GOLDEN_PATH, *, note: str | None = None) -> dict[str, Any]:
+    """Write a whole table built now (:func:`build_table`); ``note`` records why an existing
+    table was regenerated."""
+    table = build_table()
+    if note:
+        table["regenerated_note"] = note
+    _dump(table, path)
     return table
 
 
-def main(argv: list[str] | None = None) -> int:
+class GoldenDrift(Exception):
+    """An append would hide a change to Rules: a stored row's outcome or a catalogue moved."""
+
+
+def append_corpus_rows(table: Mapping[str, Any], *, commit: str) -> tuple[dict[str, Any], list[str]]:
+    """The stored ``table`` with the rows of the corpus scenarios it does not hold yet appended,
+    and their keys. Append-only: every stored row is kept byte for byte and is first recomputed
+    from its frozen facts with today's matcher; a different outcome, or a changed catalogue
+    fingerprint, raises :class:`GoldenDrift` and nothing is appended. The new rows are matched
+    against the stored catalogue and recorded under ``rows_appended`` with ``commit``."""
+    prefs = Preferences()
+    mapping = dict(table["demo_rule_mapping"])
+    if builtin_fingerprint() != table["builtin_fingerprint"]:
+        raise GoldenDrift("The built-in runbooks changed since the table was generated.")
+    if mapping_fingerprint(mapping) != table["demo_rule_mapping_fingerprint"]:
+        raise GoldenDrift("The stored Demo rule mapping no longer matches its fingerprint.")
+    moved: list[str] = []
+    for row in table["rows"]:
+        got = rules_outcome_unchanged(facts_from_json(row["facts"]), catalogue(row["catalogue"], mapping),
+                                      moment=row["moment"], prefs=prefs)
+        if got != {k: row.get(k) for k in got}:
+            moved.append(row["key"])
+    if moved:
+        raise GoldenDrift(f"{len(moved)} stored rows no longer recompute the same: {', '.join(moved[:5])}")
+    present = {row["key"] for row in table["rows"]}
+    added: list[dict[str, Any]] = []
+    for row in corpus_rows_inputs():
+        if row["key"] in present:
+            continue
+        row.update(rules_outcome_unchanged(facts_from_json(row["facts"]), catalogue(row["catalogue"], mapping),
+                                           moment=row["moment"], prefs=prefs))
+        added.append(row)
+    out = json.loads(json.dumps(table))
+    if added:
+        out["rows"] = [*out["rows"], *added]
+        out["rows_appended"] = [*out.get("rows_appended", []),
+                                {"commit": commit, "keys": [row["key"] for row in added]}]
+    return out, [row["key"] for row in added]
+
+
+def _head_commit() -> str:
+    import subprocess
+
+    try:
+        return subprocess.run(["git", "rev-parse", "HEAD"], cwd=_BACKEND, capture_output=True, text=True,
+                              check=True).stdout.strip()
+    except Exception:  # noqa: BLE001 - a checkout without git records that it could not tell
+        return "unknown"
+
+
+def main(argv: list[str] | None = None, *, path: Path | None = None) -> int:
+    path = path or GOLDEN_PATH
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--write", action="store_true", help="write the golden table")
+    parser.add_argument("--add-corpus", action="store_true",
+                        help="append the rows of corpus scenarios the stored table does not hold (append-only)")
+    parser.add_argument("--commit", default=None, help="the commit the appended rows are computed at")
+    parser.add_argument("--write", action="store_true", help="write a whole table where none exists")
+    parser.add_argument("--regenerate", action="store_true",
+                        help="with --write: rebuild an existing table (needs the orchestrator's sign-off)")
+    parser.add_argument("--note", default=None, help="with --regenerate: why the table is rebuilt")
     args = parser.parse_args(argv)
+    if args.add_corpus:
+        try:
+            table, keys = append_corpus_rows(load_table(path), commit=args.commit or _head_commit())
+        except GoldenDrift as exc:
+            print(f"refused: {exc} Nothing was written.")
+            return 1
+        if keys:
+            _dump(table, path)
+        print(f"appended {len(keys)} rows to {path}")
+        return 0
     if not args.write:
         table = build_table()
-        print(f"{len(table['rows'])} rows; pass --write to write {GOLDEN_PATH}")
+        print(f"{len(table['rows'])} rows; pass --add-corpus to append new corpus rows")
         return 0
-    table = write_table()
-    print(f"wrote {len(table['rows'])} rows to {GOLDEN_PATH}")
+    if path.exists() and not args.regenerate:
+        print("refused: the golden table exists. Use --add-corpus to append new corpus rows, or "
+              "--write --regenerate --note with the orchestrator's sign-off.")
+        return 2
+    if args.regenerate and not (args.note or "").strip():
+        print("refused: --regenerate needs --note saying why, with the orchestrator's sign-off.")
+        return 2
+    table = write_table(path, note=(args.note or "").strip() or None)
+    print(f"wrote {len(table['rows'])} rows to {path}")
     return 0
 
 
 __all__ = [
-    "CATALOGUE_BUILTIN", "CATALOGUE_DEMO", "GOLDEN_PATH", "MOMENT_AFTER", "MOMENT_BEFORE",
-    "builtin_fingerprint", "catalogue", "facts_from_json", "facts_to_json", "load_table",
+    "CATALOGUE_BUILTIN", "CATALOGUE_DEMO", "GOLDEN_PATH", "GoldenDrift", "MOMENT_AFTER", "MOMENT_BEFORE",
+    "append_corpus_rows", "builtin_fingerprint", "catalogue", "facts_from_json", "facts_to_json", "load_table",
     "mapping_fingerprint", "outcome_of_match", "rules_outcome_selector", "rules_outcome_unchanged",
 ]
 

@@ -10,6 +10,7 @@ named apart from a changed pick.
 
 from __future__ import annotations
 
+import copy
 import re
 import sys
 from pathlib import Path
@@ -33,6 +34,57 @@ def test_golden_generated_from_unchanged_matcher() -> None:
     assert TABLE["schema"] == golden.GOLDEN_SCHEMA
     assert TABLE["demo_seed"] == golden.DEMO_SEED
     assert TABLE["now_millis"] == golden.NOW_MILLIS
+
+
+def test_golden_appended_rows_are_recorded() -> None:
+    """Rows added after generation (``--add-corpus``) name the commit that added them."""
+    keys = {row["key"] for row in TABLE["rows"]}
+    for entry in TABLE.get("rows_appended", []):
+        assert set(entry) == {"commit", "keys"} and entry["keys"]
+        assert set(entry["keys"]) <= keys
+        assert all(key.startswith("corpus:") for key in entry["keys"])
+
+
+def test_append_mode_keeps_every_row_and_adds_only_new_corpus_rows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """``--add-corpus`` never rewrites a stored row (review RBS1-R3): it keeps them byte for
+    byte and appends only corpus keys the table lacks, recording the commit."""
+    stored_corpus = [{"key": r["key"], "moment": r["moment"], "catalogue": r["catalogue"], "facts": r["facts"]}
+                     for r in TABLE["rows"] if r["key"].startswith("corpus:")]
+    extra = copy.deepcopy(stored_corpus[0])
+    extra["key"] = "corpus:holdout:hx-test-only"
+    monkeypatch.setattr(golden, "corpus_rows_inputs", lambda: [*copy.deepcopy(stored_corpus), extra])
+    table, keys = golden.append_corpus_rows(copy.deepcopy(TABLE), commit="c" * 40)
+    assert keys == ["corpus:holdout:hx-test-only"]
+    assert table["rows"][: len(TABLE["rows"])] == TABLE["rows"]
+    assert len(table["rows"]) == len(TABLE["rows"]) + 1
+    assert table["generated_from"] == TABLE["generated_from"]
+    assert table["rows_appended"][-1] == {"commit": "c" * 40, "keys": keys}
+    first = next(r for r in TABLE["rows"] if r["key"] == stored_corpus[0]["key"])
+    assert {k: v for k, v in table["rows"][-1].items() if k != "key"} == {k: v for k, v in first.items() if k != "key"}
+    # Nothing new: nothing appended, nothing recorded.
+    monkeypatch.setattr(golden, "corpus_rows_inputs", lambda: copy.deepcopy(stored_corpus))
+    same, none = golden.append_corpus_rows(copy.deepcopy(TABLE), commit="d" * 40)
+    assert none == [] and same == TABLE
+
+
+def test_append_mode_refuses_a_moved_row() -> None:
+    tampered = copy.deepcopy(TABLE)
+    row = next(r for r in tampered["rows"] if r["winner"])
+    row["winner"] = "generic-incident" if row["winner"] != "generic-incident" else "scanning-reconnaissance"
+    with pytest.raises(golden.GoldenDrift):
+        golden.append_corpus_rows(tampered, commit="e" * 40)
+    changed = copy.deepcopy(TABLE)
+    changed["builtin_fingerprint"] = "0" * 64
+    with pytest.raises(golden.GoldenDrift):
+        golden.append_corpus_rows(changed, commit="e" * 40)
+
+
+def test_write_refuses_an_existing_table(tmp_path: Path) -> None:
+    target = tmp_path / "rules_golden.json"
+    target.write_text("{}\n", encoding="utf-8")
+    assert golden.main(["--write"], path=target) == 2
+    assert golden.main(["--write", "--regenerate"], path=target) == 2
+    assert target.read_text(encoding="utf-8") == "{}\n"
 
 
 def test_golden_catalogue_fingerprints() -> None:
