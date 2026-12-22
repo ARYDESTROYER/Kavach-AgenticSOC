@@ -31,8 +31,8 @@ from app.models import Case, Cluster, Entity, TriggerReason
 
 APP = Path(__file__).resolve().parents[1] / "app"
 
-#: SHA-256 of the three spine files at ``92ace0fe`` (the Round 20 merge), which Round 21
-#: never edits (the spine check: ``git diff 92ace0fe`` on them is empty).
+#: SHA-256 of the three spine files at ``92ace0fe`` (the Round 19 merge into Testing),
+#: which Round 21 never edits (the spine check: ``git diff 92ace0fe`` on them is empty).
 SPINE_SHA256 = {
     "engine/case_manager.py": "df09001ff38d6e988d5210f1df99e5ff30943a766418fcdadadedcc8338bceb0",
     "engine/risk.py": "eedefbf740f5082c211c565b3774d49f553f43d513ed55bffed940a9db19b42d",

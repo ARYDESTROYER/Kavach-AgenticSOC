@@ -391,9 +391,10 @@ def _preset_receiver(p):
 
     reg = get_registry()
     manifest = reg.manifest(p.base_type)
-    config = {**p.config, "field_mappings_extra": dict(p.field_mapping)}
-    if "role" not in config:
-        config["role"] = p.role
+    # As the Console applies a preset (SRC SPEC 6.2): the mapping goes to the draft's
+    # mappings, which ``saveDraft`` writes as top-level config keys (Round 19 S12), and a
+    # push preset's role goes to ``config.role``.
+    config = {**p.config, **p.field_mapping, "role": p.role}
     source = SourceInstance(id="preset-src", source_type=p.base_type, ingest_mode=manifest.ingest_modes[0],
                             config=config, severity_scale_max=p.severity_scale_max)
     receiver = reg.get(p.base_type)(config=config, connector_id="preset-src")

@@ -20,7 +20,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.config import Preferences
-from app.connectors.receivers import objectstore, queues
+from app.connectors.receivers import queues
 from app.connectors.receivers.common import _fallback_time, epoch_ms, fallback_clock
 from app.connectors.receivers.objectstore import S3Receiver
 from app.connectors.receivers.queues import (
@@ -373,4 +373,3 @@ def test_pull_connector_unaffected() -> None:
     with fallback_clock(T0, "transport"):
         assert ecs_to_ocsf(hit, PREFS).time == 0
         assert RawEvent.from_hit(hit, PREFS).timestamp_millis == 0
-    assert objectstore is not None

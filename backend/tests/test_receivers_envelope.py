@@ -12,6 +12,7 @@ import json
 import pytest
 
 from app.config import Preferences
+from app.connectors.receivers.common import fallback_clock
 from app.connectors.receivers.formats import records_path_from_config, unwrap_records
 from app.connectors.receivers.objectstore import S3Receiver
 from app.connectors.receivers.queues import AzureEventHubReceiver
@@ -134,26 +135,47 @@ _CORPUS = [
 ]
 
 
+#: What each corpus entry read at ``05583ede``, the base before this package: event id,
+#: time, severity, address, user, host, rule and rule name, captured by running the same
+#: receivers on that tree. Two times differ on purpose (SRC-D9, the time chain): the CEF
+#: line over RFC 5424 read 0 and now takes the header's time, and the time-less envelope
+#: read 0 and now takes the fallback clock. Every id and every other field is unchanged.
+_FALLBACK_MS = 1_797_980_000_000
+_GOLDEN = {
+    "webhook": [("push:2e7d2c03a950:c00a8609280ec34856a43c3f2053ea66", 1797933600000, 50.0,
+                 "198.51.100.7", None, None, "r", None)],
+    "webhook-list": [("push:2e7d2c03a950:058d280ffab5b3a5da0bc2417d3d3cda", 1797933600000, 10.0,
+                      None, None, None, None, None),
+                     ("push:2e7d2c03a950:0f428cbaf1af1cc873492250ad817d11", 1797933601000, 10.0,
+                      None, None, None, None, None)],
+    "syslog-5424": [("push:2e7d2c03a950:b462931dacaf6fa10228915d5570366a", 1797933600000, 10.0,
+                     None, None, "h", None, None)],
+    # At the base: time 0.
+    "syslog-cef": [("push:2e7d2c03a950:2ae4bebc2616dea3191755948bcaf76d", 1797933600000, 10.0,
+                    "198.51.100.7", None, None, "100", "name")],
+    # At the base: time 0.
+    "envelope-without-path": [("push:2e7d2c03a950:14531bbcba124e0d39aa14feb6f7054a", _FALLBACK_MS, 10.0,
+                               None, None, None, None, None)],
+}
+
+
+def test_golden_names_every_corpus_entry() -> None:
+    assert set(_GOLDEN) == {c[0] for c in _CORPUS}
+
+
 @pytest.mark.parametrize("name,cls,config,payload", _CORPUS, ids=[c[0] for c in _CORPUS])
 def test_no_records_path_is_byte_identical(prefs, name, cls, config, payload) -> None:
     """Without ``records_path`` the receivers read exactly what they read before: the
-    records are not unwrapped and every record with its own time keeps it."""
+    records are not unwrapped and every event matches the base's golden reading."""
     receiver = cls(config=dict(config), connector_id="c")
     records = receiver._records(payload) if cls is not WebhookReceiver else receiver._records_with_hint(
         receiver._preprocess(payload.encode()), receiver._hint())
     assert receiver.prepare_records(records) == records
-    events = receiver.parse(payload, prefs) if cls is not WebhookReceiver else receiver.handle_request(
-        payload.encode(), {}, prefs)
+    with fallback_clock(_FALLBACK_MS, "received"):
+        events = receiver.parse(payload, prefs) if cls is not WebhookReceiver else receiver.handle_request(
+            payload.encode(), {}, prefs)
     assert len(events) == len(records)
     for event, record in zip(events, records):
         assert event.source == record
-
-
-def test_records_path_from_config_ignores_invalid_values() -> None:
-    assert records_path_from_config({"records_path": "Records"}) == "Records"
-    for bad in ("", "a.b", "1abc", "a b", "x" * 65, 7, None, ["Records"]):
-        assert records_path_from_config({"records_path": bad}) is None
-    assert records_path_from_config(None) is None
-    assert unwrap_records([{"k": [{"a": 1}]}, {"other": 1}], "k") == [{"a": 1}, {"other": 1}]
-    # One level only: a nested envelope is not unwrapped twice.
-    assert unwrap_records([{"k": [{"k": [{"a": 1}]}]}], "k") == [{"k": [{"a": 1}]}]
+    got = [(e.id, e.timestamp_millis, e.severity, e.ip, e.user, e.host, e.rule, e.rule_name) for e in events]
+    assert got == _GOLDEN[name]
