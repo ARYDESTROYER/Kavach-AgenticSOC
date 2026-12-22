@@ -90,6 +90,7 @@ from ..engine.log_rows import (
     BUFFER_FILTER_SCAN,
     LogFilter,
     event_rule_identities,
+    feed_rule_fields,
     in_ring_window,
     open_pull_connector,
     search_kept_every_hit,
@@ -436,6 +437,8 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
                                size=SAMPLE_PER_SOURCE, sort_desc=True)
         async with open_pull_connector(plan.src, state.es_client_for_source) as conn:
             effective = conn._effective_prefs(state.prefs)
+            # Round 21 (review FIX-R1): the feeds' own rule fields the native read matches.
+            feed_fields = feed_rule_fields(conn, state.prefs)
             native = source_counts_natively(conn)
             fig.possible_roles = _feed_roles(conn)
             if native:
@@ -453,7 +456,8 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
                     result = await conn.search(state.prefs, LogFilterQuery(
                         time_from=time_from, time_to=time_to, size=SAMPLE_PER_SOURCE, sort_desc=True,
                     ))
-                    kept = [ev for ev in result.events if rule in event_rule_identities(ev, effective)]
+                    kept = [ev for ev in result.events
+                            if rule in event_rule_identities(ev, effective, feed_fields=feed_fields)]
                     complete = (search_kept_every_hit(result)
                                 and result.total is not None and int(result.total) <= len(result.events)
                                 and search_total_relation(result) == "eq")
@@ -467,7 +471,8 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
                 # them: the native figures are this rule's only when every one agrees.
                 agrees = all(
                     search_kept_every_hit(read)
-                    and all(rule in event_rule_identities(ev, effective) for ev in read.events)
+                    and all(rule in event_rule_identities(ev, effective, feed_fields=feed_fields)
+                            for ev in read.events)
                     for read in (newest, oldest)
                 )
                 if agrees:
@@ -490,7 +495,7 @@ async def _read_sample(state: AppState, plan: _Plan, rule: str, time_from: str, 
                 # An IGNORE carve-out that cannot be left out natively: a native count
                 # would include muted events, so the newest events are read and kept here.
                 result = await conn.search(state.prefs, query)
-        kept = [ev for ev in result.events if rule in event_rule_identities(ev, effective)]
+        kept = [ev for ev in result.events if rule in event_rule_identities(ev, effective, feed_fields=feed_fields)]
         _sample_figures(fig, kept, total=None, total_exact=False, limit=_LIMIT_SAMPLE)
         fig.sampled_only = True
         fig.partial = _answered_in_part(result)
@@ -585,7 +590,9 @@ async def _read_aggregates(state: AppState, fig: _Figures, rule: str, time_from:
         if composite is None or tops is None:
             result = await conn.search(state.prefs, query.model_copy(update={"size": SAMPLE_PER_SOURCE}))
             effective = conn._effective_prefs(state.prefs)
-            kept = [ev for ev in result.events if rule in event_rule_identities(ev, effective)]
+            feed_fields = feed_rule_fields(conn, state.prefs)
+            kept = [ev for ev in result.events
+                    if rule in event_rule_identities(ev, effective, feed_fields=feed_fields)]
             # Every row carries the rule and every hit became a row (no muted event in
             # the native count): the native total counts this rule's events, exactly
             # when the search answered from all of its data, else as a floor.

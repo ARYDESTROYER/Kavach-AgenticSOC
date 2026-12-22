@@ -362,3 +362,99 @@ def test_a_raw_feed_rule_case_rebuilt_through_the_fallback_reads_its_events() ->
     cluster = _run(cluster_for_case(case, es=es, log_source=conn, prefs=prefs, query_source=conn))
     assert cluster is not None
     assert {e.id for e in cluster.member_events} >= {"raw-match", "ecs-match"}
+
+
+# --------------------------------------------------------------------------- #
+# Review FIX-R1: every Python re-check of a native rule read reads the feed's fields
+# --------------------------------------------------------------------------- #
+def test_the_python_identity_reads_a_feeds_own_rule_field_on_its_own_indices() -> None:
+    """A native read returns the raw feed's event through its scope; the Python identity the
+    readers re-check it with carries the feed's own rule field for that feed's index only."""
+    from app.engine.log_rows import LogFilter, event_rule_identities, feed_rule_fields
+
+    es = _es()
+    conn = _conn(es)
+    prefs = _prefs()
+    eff = conn._effective_prefs(prefs)
+    result = _run(conn.search(prefs, LogFilterQuery(rule_any=RULE, time_from="now-1h", size=50)))
+    by_id = {e.id: e for e in result.events}
+    fields = feed_rule_fields(conn, prefs)
+    assert fields is not None
+    assert RULE in event_rule_identities(by_id["raw-match"], eff, feed_fields=fields)
+    assert RULE not in event_rule_identities(by_id["raw-match"], eff)
+    assert all(LogFilter(rule=RULE).matches_event(ev, scale_max=100.0, prefs=eff, feed_fields=fields)
+               for ev in result.events)
+    # The feed's field on another feed's index is never an identity.
+    other = _run(conn.search(prefs, LogFilterQuery(time_from="now-1h", size=50)))
+    stray = next(e for e in other.events if e.id == "ecs-action-only")
+    assert RULE not in event_rule_identities(stray, eff, feed_fields=fields)
+    # A source without an overriding feed needs no resolver.
+    plain = _conn(es, [{"pattern": "logs-*", "role": "events"}, {"pattern": "raw-*", "role": "events"}])
+    assert feed_rule_fields(plain, prefs) is None
+
+
+@pytest.fixture
+def api_client(secrets, mock_provider):
+    from contextlib import asynccontextmanager
+
+    from fastapi import FastAPI
+    from fastapi.testclient import TestClient
+
+    from app.api.routes import router
+    from app.api.routes_rule_summary import router as summary_router
+    from app.state import AppState
+
+    overrides = {"anthropic": mock_provider, "openai": mock_provider, "mock": mock_provider}
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        state = AppState.create(secrets=secrets, es=_es(), provider_overrides=overrides)
+        await state.startup(start_poller=False)
+        await state.update_prefs(state.prefs.model_copy(update={"setup_complete": True, "rule_catalog": []}))
+        app.state.tlsoc = state
+        yield
+        await state.shutdown()
+
+    api = FastAPI(lifespan=lifespan)
+    api.include_router(router)
+    api.include_router(summary_router)
+    with TestClient(api) as c:
+        r = c.post("/api/sources", json={"id": "s1", "source_type": "elasticsearch",
+                                         "config": {"index_patterns": FEEDS}})
+        assert r.status_code == 200, r.text
+        yield c
+
+
+def test_the_logs_route_reads_a_raw_feed_rule_exactly(api_client) -> None:
+    r = api_client.get("/api/logs", params={"rule": RULE, "limit": 200, "from": "now-1h"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert {row["id"] for row in body["logs"]} == {"raw-match", "ecs-match"}
+    (status,) = body["sources"]
+    assert status["exact"] is True and status["total"] == 2 and status["total_relation"] == "eq"
+    assert body["matched"] == {"count": 2, "relation": "eq"}
+
+
+def test_the_rule_sheet_counts_a_raw_feed_rule_exactly(api_client) -> None:
+    r = api_client.get("/api/rules/summary", params={"rule": RULE, "window": "now-1h"})
+    assert r.status_code == 200, r.text
+    alerts = r.json()["alerts"]
+    assert alerts["count"] == 2 and alerts["count_relation"] == "eq"
+    assert alerts["sources"][0]["exact"] is True
+
+
+async def test_chat_search_logs_and_log_stats_agree_on_a_raw_feed_rule() -> None:
+    from app.agents.chat_tools.registry import build_toolbox
+    from app.agents.chat_tools.taint import TaintLedger
+
+    from tests.test_chat_tools_support import make_ctx
+
+    ctx = make_ctx(prefs=_prefs(), log_source=_conn(_es()))
+    box = build_toolbox(ctx)
+    searched = await box.execute("search_logs", {"rule": RULE, "time_from": "now-1h"}, turn_id="t1", step=1,
+                                 ordinal=1, taint=TaintLedger(max_log_reads=40))
+    stats = await box.execute("log_stats", {"rule": RULE, "time_from": "now-1h", "group_by": "ip"},
+                              turn_id="t1", step=2, ordinal=2, taint=TaintLedger(max_log_reads=40))
+    assert searched.status == "ok" and stats.status == "ok", (searched, stats)
+    assert searched.observation["total"] == 2 and not searched.observation["total_is_lower_bound"]
+    assert stats.observation["total"] == 2

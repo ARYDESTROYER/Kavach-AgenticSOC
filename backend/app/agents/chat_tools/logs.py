@@ -95,6 +95,7 @@ from ...engine.log_rows import (
     clamp_per_source_timeout,
     event_rule_identities,
     fan_out,
+    feed_rule_fields,
     log_message,
 )
 from ...engine.severity_levels import SeverityTally, level_of_raw, level_ranges, source_scale_max
@@ -1185,7 +1186,9 @@ def _rule_rechecked(ctx: ChatToolContext, conn: Any, args: _LogFilters, events: 
         prefs = conn._effective_prefs(ctx.prefs)
     except Exception:  # noqa: BLE001 -- the shared prefs still name the rule fields
         prefs = ctx.prefs
-    kept = [ev for ev in events if args.rule in event_rule_identities(ev, prefs)]
+    # Round 21 (review FIX-R1): the feeds' own rule fields the native read matched.
+    feed_fields = feed_rule_fields(conn, ctx.prefs)
+    kept = [ev for ev in events if args.rule in event_rule_identities(ev, prefs, feed_fields=feed_fields)]
     return kept, len(kept) == len(events)
 
 
