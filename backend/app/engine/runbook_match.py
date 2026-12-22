@@ -63,7 +63,7 @@ from ..models import (
 )
 from .priority import band_of_case
 from .runbook_lookup import ENTITY_TYPE_TO_KIND
-from .runbook_model import RULE_PATTERN_MAX_CHARS, RULE_PATTERN_PREFIX, RULE_PATTERNS_MAX
+from .runbook_model import RULE_PATTERN_MAX_CHARS, RULE_PATTERN_PREFIX, RULE_PATTERNS_MAX, rule_pattern_valid
 
 # --------------------------------------------------------------------------- #
 # Case facts
@@ -395,8 +395,12 @@ RULE_PATTERN_VALUE_MAX_CHARS = 512
 
 def split_rule_entries(entries: Iterable[Any]) -> tuple[list[str], list[str]]:
     """``(literals, patterns)`` of ``applies_when.rule_ids``: the trimmed entries compared as
-    written, and the trimmed glob text of each ``pattern:`` entry (empty ones dropped; at
-    most :data:`RULE_PATTERNS_MAX`, each cut at :data:`RULE_PATTERN_MAX_CHARS`)."""
+    written, and the trimmed glob text of each valid ``pattern:`` entry, at most
+    :data:`RULE_PATTERNS_MAX`. A pattern the editor's validation refuses (empty, over
+    :data:`RULE_PATTERN_MAX_CHARS` characters, more than 3 ``*``, fewer than 4 letters or digits;
+    ``runbook_model.rule_pattern_valid``) is dropped, so it never matches: a stored
+    ``pattern:*`` cannot match every case, and a long pattern is never cut to a shorter one that
+    matches more (the safe direction, as RBS-D13 takes for a rollback)."""
     literals: list[str] = []
     patterns: list[str] = []
     for raw in entries:
@@ -407,8 +411,8 @@ def split_rule_entries(entries: Iterable[Any]) -> tuple[list[str], list[str]]:
             continue
         if entry.startswith(RULE_PATTERN_PREFIX):
             glob = entry[len(RULE_PATTERN_PREFIX):].strip()
-            if glob and len(patterns) < RULE_PATTERNS_MAX:
-                patterns.append(glob[:RULE_PATTERN_MAX_CHARS])
+            if len(patterns) < RULE_PATTERNS_MAX and rule_pattern_valid(glob):
+                patterns.append(glob)
         else:
             literals.append(entry)
     return literals, patterns

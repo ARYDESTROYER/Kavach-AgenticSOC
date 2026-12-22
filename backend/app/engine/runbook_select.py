@@ -490,20 +490,31 @@ def is_pattern_entry(value: Any) -> bool:
 def scan_legacy_pattern_ids(entries: Iterable[Any]) -> list[tuple[str, int]]:
     """Log one warning per runbook version whose Applies when holds a rule id starting with
     ``pattern:`` (SPEC 4.3). Before Round 21 such an entry was a literal rule value; from this
-    release it is a rule name pattern. Nothing is rewritten. Returns ``(id, version)`` of each
-    version found. Called once at startup on the Published catalogue the pipeline reads."""
+    release it is a rule name pattern, and one that is not a valid pattern
+    (``runbook_model.rule_pattern_valid``) never matches. Nothing is rewritten. Returns ``(id,
+    version)`` of each version found. Called once at startup on the Published catalogue the
+    pipeline reads."""
+    from .runbook_model import rule_pattern_valid
+
     found: list[tuple[str, int]] = []
     for entry in entries:
         definition = getattr(entry, "definition", None)
         applies = getattr(definition, "applies_when", None)
         rule_ids = getattr(applies, "rule_ids", None) or []
-        if any(is_pattern_entry(r) for r in rule_ids):
+        patterns = [r.strip()[len(PATTERN_PREFIX):].strip() for r in rule_ids if is_pattern_entry(r)]
+        if patterns:
             runbook_id = str(getattr(entry, "id", "") or "")
             version = int(getattr(entry, "version", 0) or 0)
             logger.warning(
                 "Runbook %s version %s has a rule id starting with pattern:; it is read as a rule "
                 "name pattern from this release", runbook_id, version,
             )
+            invalid = sum(1 for glob in patterns if not rule_pattern_valid(glob))
+            if invalid:
+                logger.warning(
+                    "Runbook %s version %s: %d of its pattern: entries are not valid rule name "
+                    "patterns and never match", runbook_id, version, invalid,
+                )
             found.append((runbook_id, version))
     return found
 

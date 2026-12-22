@@ -964,6 +964,20 @@ RULE_PATTERN_MAX_STARS = 3
 RULE_PATTERN_MIN_ALNUM = 4
 
 
+def rule_pattern_valid(glob: str) -> bool:
+    """Whether ``glob`` (a pattern's text after ``pattern:``, trimmed) is within the bounds
+    :func:`rule_pattern_issues` checks: 1 to 200 characters, at most 3 ``*`` and at least 4
+    letters or digits. The matcher never matches with a pattern that fails this, so a stored
+    version written outside validation (before this release, or by hand) cannot match every
+    case."""
+    return (
+        bool(glob)
+        and len(glob) <= RULE_PATTERN_MAX_CHARS
+        and glob.count("*") <= RULE_PATTERN_MAX_STARS
+        and sum(1 for ch in glob if ch.isalnum()) >= RULE_PATTERN_MIN_ALNUM
+    )
+
+
 def _shown_pattern(entry: str) -> str:
     """A pattern entry as an issue names it: as written, cut to 80 characters."""
     return entry if len(entry) <= 80 else entry[:80]
