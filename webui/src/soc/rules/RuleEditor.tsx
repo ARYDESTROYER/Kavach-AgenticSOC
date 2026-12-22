@@ -46,6 +46,7 @@ import { NumberField } from '@/soc/components/NumberField';
 import { LabeledSlider } from '@/soc/components/LabeledSlider';
 import { TagInput } from '@/soc/components/TagInput';
 import { HelpTip } from '@/soc/components/HelpTip';
+import { LoadingGlyph } from '@/design-system/loading';
 import { StatusDot } from '@/design-system/status-dot';
 import { isAttachable, resolveAutomationRunbook } from '@/soc/runbooks/shared/legacy';
 
@@ -571,8 +572,25 @@ function AttachRunbookField({
       <Field label="Runbook" description="Only published runbooks are listed.">
         {({ id, labelledBy, describedBy }) => (
           <Select value={value} disabled={readOnly || library === null} onValueChange={onChange}>
-            <SelectTrigger id={id} aria-labelledby={labelledBy} aria-describedby={describedBy}>
-              <SelectValue placeholder={library === null ? 'Loading runbooks' : 'Choose a published runbook'} />
+            <SelectTrigger
+              id={id}
+              aria-labelledby={labelledBy}
+              aria-describedby={describedBy}
+              aria-busy={library === null ? true : undefined}
+            >
+              {/* Round 21 (RBT-D13): while the library is read, the shared ring followed by its words. */}
+              <SelectValue
+                placeholder={
+                  library === null ? (
+                    <span className="inline-flex items-center gap-1.5">
+                      <LoadingGlyph size="sm" className="size-3.5" />
+                      Loading runbooks
+                    </span>
+                  ) : (
+                    'Choose a published runbook'
+                  )
+                }
+              />
             </SelectTrigger>
             <SelectContent>
               {options.map((r) => (
@@ -588,7 +606,9 @@ function AttachRunbookField({
         <div className="space-y-0.5" role="status">
           <StatusDot tone="warning">Needs a runbook</StatusDot>
           <p className="text-sm text-muted-foreground">
-            {`The runbook this rule names (${stored}) is not published, so the rule is skipped until you choose one.`}
+            {target.runbook?.state === 'trial'
+              ? `The runbook this rule names, ${target.runbook.title || stored}, is in trial with no published version, so the rule is skipped until a version is published.`
+              : `The runbook this rule names (${stored}) is not published, so the rule is skipped until you choose one.`}
           </p>
         </div>
       ) : null}

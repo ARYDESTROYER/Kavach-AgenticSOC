@@ -2199,6 +2199,16 @@
    ]
   },
   {
+   "id": "analyst/case-manager#work-the-runbook:5",
+   "page": "analyst/case-manager.md",
+   "anchor": "work-the-runbook",
+   "heading": "Work the runbook",
+   "text": "In **Start runbook**, when no runbook is on the case yet, the best match is selected for you,\nor the fallback when there is no best match and the AI has not suggested a runbook. Once a\nrunbook is on the case, nothing is selected for you, so choose one; when the best match is the\nrunbook already on the case, the other matches are listed first. Search reads names, rules and\ntechniques. People who manage or publish runbooks also see runbooks in trial with no published\nversion, under **In trial (not published yet)**; those cannot be started until they are\npublished.",
+   "console": [
+    "page:case_manager"
+   ]
+  },
+  {
    "id": "analyst/case-manager#single-case-actions:0",
    "page": "analyst/case-manager.md",
    "anchor": "single-case-actions",
@@ -5331,7 +5341,7 @@
    "page": "automation/rules.md",
    "anchor": "attach-a-runbook",
    "heading": "Attach a runbook",
-   "text": "**Attach a runbook** attaches a published runbook to the\nmatching case, at no cost and without a model call. Pick the runbook by name; only published\nrunbooks are offered. The runbook guides the people who work the case. It never changes the\nverdict, the status or the disposition, and it never starts a new investigation.\n\nA runbook attaches to a case at most once, so a rule that fires again on the same case does\nnothing more. When the rule's runbook is not published (it is only a draft, retired or\nunknown), the rule is skipped and the audit log records why; the rule editor shows\n**Needs a runbook** on that rule until you pick a published one. A built-in runbook that your\nteam's published copy replaces for matching is still attached by a rule that names it; the\nrule editor says so and offers your copy.",
+   "text": "**Attach a runbook** attaches a published runbook to the\nmatching case, at no cost and without a model call. Pick the runbook by name; only published\nrunbooks are offered. The runbook guides the people who work the case. It never changes the\nverdict, the status or the disposition, and it never starts a new investigation.\n\nA runbook attaches to a case at most once, so a rule that fires again on the same case does\nnothing more. When the rule's runbook is not published (it is only a draft, in trial with no\npublished version, retired or unknown), the rule is skipped and the audit log records why; the rule editor shows\n**Needs a runbook** on that rule until you pick a published one. A built-in runbook that your\nteam's published copy replaces for matching is still attached by a rule that names it; the\nrule editor says so and offers your copy.",
    "console": []
   },
   {
@@ -5965,7 +5975,7 @@
    "page": "intelligence/runbooks.md",
    "anchor": "while-a-trial-runs",
    "heading": "While a trial runs",
-   "text": "trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.\n- The person who started the trial gets an Inbox notice when sampling stops, one the\n  first time the trial would have closed a case people confirmed as a threat, and one when\n  the reading moves into **Trial ahead**, **Trial behind** or **No clear difference** from\n  a different reading. The reading is worked out when the trial is read, so that notice\n  follows the read that moved it. When the missed-threat notice has already said **Trial\n  behind**, no reading notice repeats it. Each notice follows what that person could open\n  now, checked as the Trial view checks them. When they could not open it (row-level data\n  scope applies, or the account is gone, disabled or without the view's permissions), the\n  first names no figure and does not invite a read of the trial, and the other two are not\n  sent, because they name the reading, and the second a case they may not read. When that\n  cannot be checked right now, the notice waits for the next read of the trial.",
+   "text": "trial too, and retiring a runbook in trial needs `runbooks:publish`.\n- When the normal investigation closed a case and the trial would not have, a person may be\n  asked to review it in the auto-close review queue,\n  without being told why.\n- **Start runbook** on a case lists the runbook as before and starts its published version,\n  marked \"v3 in trial\". To people who manage or publish runbooks, a runbook in trial with no\n  published version is listed last, under **In trial (not published yet)**, with \"Version 1 is\n  in trial. It can be started on a case once it is published.\" and **Open the trial**. It\n  cannot be started by hand, and an automation rule that names it is skipped, until a version\n  is published.\n- The person who started the trial gets an Inbox notice when sampling stops, one the\n  first time the trial would have closed a case people confirmed as a threat, and one when\n  the reading moves into **Trial ahead**, **Trial behind** or **No clear difference** from\n  a different reading. The reading is worked out when the trial is read, so that notice\n  follows the read that moved it. When the missed-threat notice has already said **Trial\n  behind**, no reading notice repeats it. Each notice follows what that person could open\n  now, checked as the Trial view checks them. When they could not open it (row-level data\n  scope applies, or the account is gone, disabled or without the view's permissions), the\n  first names no figure and does not invite a read of the trial, and the other two are not\n  sent, because they name the reading, and the second a case they may not read. When that\n  cannot be checked right now, the notice waits for the next read of the trial.",
    "console": []
   },
   {

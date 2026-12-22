@@ -1,10 +1,19 @@
 /**
  * Start runbook (Round 14, SPEC §4.10.11): a dialog with a searchable list of Published
- * runbooks for this case. The best match is pre-selected with its explanation, then
- * "Other matches", "Fallback" (Generic incident), "Suggested by the AI" and "All published
- * runbooks". A preview of the selected runbook's phases sits beside the list; an optional
- * note goes to the team. "Suggest a runbook" (one AI call, when it is on) adds an entry
- * with its reason that a person must select: the AI never attaches a runbook (§4.10.10).
+ * runbooks for this case: "Best match" with its explanation, then "Other matches",
+ * "Fallback" (Generic incident), "Suggested by the AI" and "All published runbooks". A
+ * preview of the selected runbook's phases sits beside the list; an optional note goes to
+ * the team. "Suggest a runbook" (one AI call, when it is on) adds an entry with its reason
+ * that a person must select: the AI never attaches a runbook (§4.10.10).
+ *
+ * Round 21 (RBT): the one pre-selection rule lives in `picker.ts` (`initialChoice`): with
+ * any run on the case nothing is selected; otherwise the Best match; otherwise the
+ * fallback, only when no AI suggestion is listed. A published runbook whose next version
+ * is in trial says so in its meta line ("v3 in trial") and starts its published version.
+ * To people who manage or publish runbooks, a runbook in trial with no published version is
+ * listed last under "In trial (not published yet)", outside the radio group (never a
+ * choice), with why it cannot start and "Open the trial". The picker carries the version
+ * in trial only, never whether this case was sampled (the blinding rule).
  *
  * The list is one radio group (one tab stop, arrow keys move the choice) and fades at its
  * bottom edge when it scrolls. On a phone the dialog takes the full height and, with no
@@ -14,9 +23,12 @@
  * plain text (#9).
  */
 import * as React from 'react';
-import { BookCheck, Bot, Search } from 'lucide-react';
+import { BookCheck, Bot, FlaskConical, Search } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
+import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
+import { pageHash, useNavigateOptional } from '@/soc/router';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
@@ -45,6 +57,15 @@ import {
   runbookFailure,
 } from '@/soc/runbooks/shared';
 import { ARIA_DISABLED_LOOK } from './ui';
+import {
+  IN_TRIAL_GROUP_LABEL,
+  footerSentence,
+  inTrialSentence,
+  initialChoice,
+  isStartable,
+  trialMark,
+  trialVersion,
+} from './picker';
 
 /** The longest note a person may leave when starting a runbook. */
 export const ATTACH_NOTE_MAX_CHARS = 5_000;
@@ -57,16 +78,45 @@ const GROUPS: ReadonlyArray<{ key: RunbookCandidate['group']; label: string }> =
   { key: 'all', label: 'All published runbooks' },
 ];
 
-function initialChoice(list: RunbookCandidate[]): string {
-  return (list.find((c) => c.group === 'best') ?? list.find((c) => c.group === 'fallback'))?.id ?? '';
-}
-
 function estimateWords(estimate: AiCallEstimate | null): string {
   if (!estimate) return '';
   const parts: string[] = [];
   if (estimate.total_tokens > 0) parts.push(`≈ ${estimate.total_tokens.toLocaleString()} tokens`);
   if (typeof estimate.cost === 'number') parts.push(`≈ $${estimate.cost.toFixed(4)}${estimate.simulated ? ' simulated' : ''}`);
   return parts.join(' · ');
+}
+
+/**
+ * "Open the trial" of a runbook in trial with no published version: its Trial view in
+ * Runbooks (the `TrialsPanel` link pattern). A plain left click closes the dialog first
+ * (`onFollow`), then hands focus to the routed main landmark in the next frame, as the
+ * navigation rail does; a modified click keeps the browser's own behaviour.
+ */
+function OpenTrialLink({ item, onFollow }: { item: RunbookCandidate; onFollow: () => void }) {
+  const navigate = useNavigateOptional();
+  const href = safeRouteHref(pageHash('runbooks', { id: item.id }));
+  const fallback = useRouteLinkClick(href);
+  return (
+    <a
+      href={href}
+      onClick={(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        onFollow();
+        if (navigate) {
+          event.preventDefault();
+          navigate('runbooks', { id: item.id, runbookView: 'trial' });
+        } else {
+          fallback(event);
+        }
+        window.requestAnimationFrame(() => {
+          document.getElementById('socMain')?.focus();
+        });
+      }}
+      className="inline-flex min-h-6 items-center rounded-sm text-xs font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      Open the trial<span className="sr-only">{` of ${item.title}`}</span>
+    </a>
+  );
 }
 
 export interface StartRunbookDialogProps {
@@ -108,6 +158,13 @@ export function StartRunbookDialog({
   const [phases, setPhases] = React.useState<Record<string, Array<[PhaseId, number]> | 'error'>>({});
   const estimateAsked = React.useRef(false);
   const touched = React.useRef(false);
+  // Read by the fetch effect without being one of its dependencies: the parent passes a
+  // new array on every render, and the list must not be fetched again for that.
+  const attachedRef = React.useRef(attachedIds);
+  attachedRef.current = attachedIds;
+  // Set while "Open the trial" closes the dialog: focus then goes to the page, not back
+  // to the opener.
+  const navigatingRef = React.useRef(false);
   const listRef = React.useRef<HTMLDivElement | null>(null);
   const openerRef = React.useRef<HTMLElement | null>(null);
   if (open && !openerRef.current && typeof document !== 'undefined') {
@@ -118,6 +175,7 @@ export function StartRunbookDialog({
   const noteId = React.useId();
   const listLabelId = React.useId();
   const estimateId = React.useId();
+  const inTrialLabelId = React.useId();
 
   // Reset whenever the dialog opens afresh.
   React.useEffect(() => {
@@ -130,6 +188,7 @@ export function StartRunbookDialog({
     setLoadError(null);
     touched.current = false;
     estimateAsked.current = false;
+    navigatingRef.current = false;
     setEstimate(null);
   }, [open]);
 
@@ -144,7 +203,9 @@ export function StartRunbookDialog({
           const list = res.candidates ?? [];
           setCandidates(list);
           setLoadError(null);
-          setChoice((cur) => (touched.current && list.some((c) => c.id === cur) ? cur : initialChoice(list)));
+          setChoice((cur) =>
+            touched.current && list.some((c) => c.id === cur && isStartable(c)) ? cur : initialChoice(list, attachedRef.current),
+          );
         })
         .catch((err) => {
           if (controller.signal.aborted) return;
@@ -157,7 +218,9 @@ export function StartRunbookDialog({
     };
   }, [open, caseId, query]);
 
-  const selected = candidates?.find((c) => c.id === choice) ?? null;
+  const startable = (candidates ?? []).filter(isStartable);
+  const waiting = (candidates ?? []).filter((c) => !isStartable(c));
+  const selected = startable.find((c) => c.id === choice) ?? null;
 
   // The selected runbook's phases with their step counts, read once per runbook.
   React.useEffect(() => {
@@ -206,10 +269,18 @@ export function StartRunbookDialog({
         setSuggestNote('The AI had no suggestion for this case.');
         return;
       }
-      const suggestion: RunbookCandidate = { ...candidate, group: 'suggested' };
-      // One entry per runbook: the suggestion replaces any other listing of the same one.
-      setCandidates((prev) => [...(prev ?? []).filter((c) => c.group !== 'suggested' && c.id !== suggestion.id), suggestion]);
-      setSuggestNote(`The AI suggested ${suggestion.title}. Select it to start it.`);
+      // One entry per runbook: the suggestion replaces any other listing of the same one,
+      // and keeps that listing's trial mark when the AI's answer carries none.
+      setCandidates((prev) => {
+        const previous = (prev ?? []).find((c) => c.id === candidate.id);
+        const suggestion: RunbookCandidate = {
+          ...candidate,
+          group: 'suggested',
+          trial: candidate.trial ?? previous?.trial ?? null,
+        };
+        return [...(prev ?? []).filter((c) => c.group !== 'suggested' && c.id !== suggestion.id), suggestion];
+      });
+      setSuggestNote(`The AI suggested ${candidate.title}. Select it to start it.`);
     } catch (err) {
       setSuggestNote(runbookFailure(err, 'The AI could not answer. Try again later.').message);
     } finally {
@@ -235,7 +306,11 @@ export function StartRunbookDialog({
 
   const estimateLine = estimateWords(estimate);
   const attached = new Set(attachedIds);
-  const groups = GROUPS.map((g) => ({ ...g, items: (candidates ?? []).filter((c) => c.group === g.key) })).filter((g) => g.items.length);
+  const groups = GROUPS.map((g) => ({ ...g, items: startable.filter((c) => c.group === g.key) })).filter((g) => g.items.length);
+  const followTrial = () => {
+    navigatingRef.current = true;
+    onOpenChange(false);
+  };
   const preview = selected ? phases[selected.id] : undefined;
 
   return (
@@ -246,6 +321,12 @@ export function StartRunbookDialog({
         onCloseAutoFocus={(event) => {
           const opener = openerRef.current;
           openerRef.current = null;
+          if (navigatingRef.current) {
+            // "Open the trial" hands focus to the page it opened, never back to the opener.
+            navigatingRef.current = false;
+            event.preventDefault();
+            return;
+          }
           const target = [opener, returnFocusTo?.() ?? null].find((el): el is HTMLElement => Boolean(el && el.isConnected));
           if (target) {
             event.preventDefault();
@@ -283,9 +364,7 @@ export function StartRunbookDialog({
                       {loadError}
                     </p>
                   ) : candidates === null ? (
-                    <p className="px-2 py-3 text-sm text-muted-foreground" aria-busy="true">
-                      Loading runbooks
-                    </p>
+                    <DelayedLoadingState label="Loading runbooks" layout="table" shape="rows" shapeRows={5} />
                   ) : groups.length === 0 ? (
                     <p className="px-2 py-3 text-sm text-muted-foreground">
                       {query.trim() ? 'No published runbook matches that search.' : 'No published runbook can be started on this case.'}
@@ -311,6 +390,8 @@ export function StartRunbookDialog({
                           {group.items.map((item) => {
                             const id = `start-rb-${group.key}-${item.id}`;
                             const isOn = attached.has(item.id);
+                            const mark = trialMark(item);
+                            const later = trialVersion(item);
                             const why =
                               item.group === 'suggested'
                                 ? item.reason
@@ -330,7 +411,9 @@ export function StartRunbookDialog({
                                   id={id}
                                   value={item.id}
                                   className="mt-0.5"
-                                  aria-label={`${item.title}, ${group.label}${isOn ? ', already on this case' : ''}`}
+                                  aria-label={`${item.title}, ${group.label}${isOn ? ', already on this case' : ''}${
+                                    later !== null ? `, version ${later.toLocaleString()} is in trial` : ''
+                                  }`}
                                 />
                                 <span className="min-w-0 flex-1">
                                   <span className="flex flex-wrap items-center gap-2">
@@ -342,6 +425,13 @@ export function StartRunbookDialog({
                                   <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
                                     {item.phases.length.toLocaleString()} {item.phases.length === 1 ? 'phase' : 'phases'} · version{' '}
                                     {item.version.toLocaleString()} · {ORIGIN_LABEL[item.origin] ?? item.origin}
+                                    {mark ? (
+                                      <>
+                                        {' · '}
+                                        <FlaskConical className="inline size-3 align-[-0.125em]" aria-hidden />{' '}
+                                        {mark}
+                                      </>
+                                    ) : null}
                                   </span>
                                   {/* No preview pane on a narrow dialog: the choice shows its phases here. */}
                                   {choice === item.id && item.phases.length ? (
@@ -357,6 +447,27 @@ export function StartRunbookDialog({
                       ))}
                     </RadioGroup>
                   )}
+                  {!loadError && candidates !== null && waiting.length ? (
+                    <div role="group" aria-labelledby={inTrialLabelId} className="pb-2" data-start-in-trial="">
+                      <p id={inTrialLabelId} className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">
+                        {IN_TRIAL_GROUP_LABEL}
+                      </p>
+                      <ul>
+                        {waiting.map((item) => (
+                          <li key={`in-trial-${item.id}`} className="flex items-start gap-3 rounded-md px-2 py-2" data-in-trial-id={item.id}>
+                            <FlaskConical className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-sm font-medium text-foreground [overflow-wrap:anywhere]">{item.title}</span>
+                              <span className="mt-0.5 block text-xs text-muted-foreground">
+                                {item.unavailable_reason ?? inTrialSentence(item.trial?.version ?? item.version)}
+                              </span>
+                              <OpenTrialLink item={item} onFollow={followTrial} />
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null}
                 </div>
                 {scrolled.more ? (
                   <span aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-card to-transparent" />
@@ -443,10 +554,7 @@ export function StartRunbookDialog({
         <DialogFooter className="shrink-0 items-center gap-3 border-t border-border bg-card px-6 py-4 sm:justify-between">
           {/* Above the buttons on a phone (the footer stacks in reverse), left of them wider. */}
           <div className="order-last max-w-md space-y-1 sm:order-none">
-            <p className="text-xs text-muted-foreground">
-              Attaches the published version to this case. Its lookups run now and attach their results as evidence. A
-              runbook never closes a case.
-            </p>
+            <p className="text-xs text-muted-foreground">{footerSentence(selected)}</p>
             {startError ? (
               <p role="alert" className="text-xs text-critical-text">
                 {startError}
