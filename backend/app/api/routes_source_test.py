@@ -700,7 +700,9 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
     * ``records_path`` (payload receivers other than syslog) and ``severity_value_map``
       (push sources) are checked when they change; ``""``, ``null`` or ``{}`` removes the
       key, and the map is stored with its keys lower-cased. A value equal to the stored one
-      is left as it is, so a save that does not touch it never fails on it."""
+      is left as it is while the source keeps its type, so a save that does not touch it
+      never fails on it; a type change checks it again, so a key the new type refuses
+      answers ``422`` (SRC SPEC 4.8)."""
     from ..connectors.presets import find_preset
     from ..connectors.receivers.formats import RECORDS_PATH_RE, validate_severity_value_map
 
@@ -714,6 +716,8 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
         st, receiver = None, False
     out = dict(config or {})
     stored_cfg = dict(getattr(stored, "config", None) or {}) if stored is not None else {}
+    # An unchanged value is exempt from the checks only while the type stays the same.
+    same_type = stored is not None and _type_value(getattr(stored, "source_type", None)) == kind
 
     # 1. preset_id (SRC-D2).
     if stored is None:
@@ -729,7 +733,6 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
         out.pop("preset_id", None)
         if isinstance(kept, str) and kept:
             preset = find_preset(kept)
-            same_type = _type_value(getattr(stored, "source_type", None)) == kind
             if (preset is not None and preset.base_type.value == kind) or (preset is None and same_type):
                 out["preset_id"] = kept
 
@@ -738,7 +741,7 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
         value = out["records_path"]
         if value in (None, ""):
             out.pop("records_path")
-        elif value != stored_cfg.get("records_path"):
+        elif not same_type or value != stored_cfg.get("records_path"):
             if not receiver or st == SourceType.SYSLOG:
                 raise _error(422, "source_records_path_invalid", RECORDS_PATH_KIND_MESSAGE, **extra)
             if not isinstance(value, str) or not RECORDS_PATH_RE.match(value):
@@ -749,7 +752,7 @@ def source_config_extras(source_type: Any, stored: Any, config: dict[str, Any], 
         value = out["severity_value_map"]
         if value is None or value == {}:
             out.pop("severity_value_map")
-        elif value != stored_cfg.get("severity_value_map"):
+        elif not same_type or value != stored_cfg.get("severity_value_map"):
             if not receiver:
                 raise _error(422, "source_severity_map_invalid", SEVERITY_MAP_KIND_MESSAGE, **extra)
             try:

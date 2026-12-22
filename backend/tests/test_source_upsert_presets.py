@@ -147,6 +147,72 @@ def test_severity_map_refused_on_pull(client) -> None:
     assert r.json()["detail"]["message"] == "Severity values apply only to sources that receive events."
 
 
+def test_type_change_checks_records_path_and_map_again(client) -> None:
+    """A value equal to the stored one is exempt only while the type stays the same: a
+    type change to a kind that refuses the key answers 422, on both write routes."""
+    cfg = {"auth_mode": "none", "records_path": "Records", "severity_value_map": {"high": 75}}
+    assert _post(client, id="wh", source_type="webhook", config=dict(cfg)).status_code == 200
+    r = _post(client, id="wh", source_type="syslog", config=dict(cfg))
+    assert r.status_code == 422 and _code(r) == "source_records_path_invalid"
+    r = _post(client, id="wh", source_type="opensearch", config={"severity_value_map": {"high": 75}})
+    assert r.status_code == 422 and _code(r) == "source_severity_map_invalid"
+    stored = client.app.state.tlsoc.prefs.source_by_id("wh")
+    assert stored.source_type.value == "webhook" and _stored(client, "wh") == cfg
+    # The settings write holds the same rule.
+    sources = _settings_sources(client)
+    for s in sources:
+        if s["id"] == "wh":
+            s["source_type"], s["ingest_mode"] = "syslog", "push_syslog"
+    r = client.put("/api/settings", json={"sources": sources})
+    assert r.status_code == 422 and _code(r) == "source_records_path_invalid"
+    assert r.json()["detail"]["source_id"] == "wh"
+    # A type change to a kind that takes both keys keeps them.
+    r = _post(client, id="wh", source_type="azure_event_hub", config=dict(cfg))
+    assert r.status_code == 200, r.text
+    assert _stored(client, "wh")["records_path"] == "Records"
+
+
+def _store_config(client: TestClient, source_id: str, **extra: Any) -> None:
+    """Write config keys straight into the stored source, as another release would."""
+    state = client.app.state.tlsoc
+    sources = [s.model_copy(update={"config": {**s.config, **extra}}) if s.id == source_id else s
+               for s in state.prefs.sources]
+    state.prefs = state.prefs.model_copy(update={"sources": sources})
+
+
+def test_stored_invalid_value_survives_an_unrelated_save(client) -> None:
+    assert _post(client, id="az", source_type="azure_event_hub", config={"format_hint": "json"}).status_code == 200
+    _store_config(client, "az", records_path="not a field", severity_value_map={"High": "x"})
+    stored = _stored(client, "az")
+    r = _post(client, id="az", source_type="azure_event_hub", config={**stored, "format_hint": "auto"})
+    assert r.status_code == 200, r.text
+    after = _stored(client, "az")
+    assert after["records_path"] == "not a field" and after["severity_value_map"] == {"High": "x"}
+    assert after["format_hint"] == "auto"
+
+
+def test_unknown_stored_preset_id_kept_on_same_type_dropped_on_type_change(client) -> None:
+    assert _post(client, id="s1", source_type="syslog", config={"port": 5600}).status_code == 200
+    _store_config(client, "s1", preset_id="a-preset-from-a-later-release")
+    r = _post(client, id="s1", source_type="syslog", config={"port": 5601})
+    assert r.status_code == 200, r.text
+    assert _stored(client, "s1")["preset_id"] == "a-preset-from-a-later-release"
+    r = _post(client, id="s1", source_type="webhook", config={"auth_mode": "none"})
+    assert r.status_code == 200, r.text
+    assert "preset_id" not in _stored(client, "s1")
+
+
+def test_syslog_receiver_ignores_a_stored_records_path() -> None:
+    from app.config import Preferences
+    from app.connectors.receivers.syslog import SyslogReceiver
+
+    receiver = SyslogReceiver(config={"records_path": "records"}, connector_id="sys")
+    records = [{"records": [{"msg": "a"}, {"msg": "b"}], "message": "one line"}]
+    assert receiver.prepare_records(records) == records
+    line = '<14>1 2026-12-22T10:00:00Z h app - - - {"records": [{"msg": "a"}, {"msg": "b"}]}'
+    assert len(receiver.parse(line, Preferences())) == 1
+
+
 def _set_global_evidence(client: TestClient, fields: list[str]) -> None:
     r = client.put("/api/settings", json={"evidence_fields": fields})
     assert r.status_code == 200, r.text

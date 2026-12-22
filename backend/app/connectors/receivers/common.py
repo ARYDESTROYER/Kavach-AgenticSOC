@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 from typing import Any, Literal
 
 from ...config import Preferences
+from ...constants import SourceType
 from ...models import RawEvent
 from ...ocsf import OCSFEvent, generic_to_ocsf, record_time_ms
 from ..base import EmitFn, PushReceiver
@@ -162,9 +163,11 @@ class PayloadReceiver(PushReceiver):
 
     def prepare_records(self, records: list[Any]) -> list[Any]:
         """The records the normaliser numbers: one per entry of a records envelope when
-        the source names its list field (``config.records_path``), else unchanged."""
+        the source names its list field (``config.records_path``), else unchanged. A
+        syslog source never unwraps: the server refuses the key there (SRC-D7), so a
+        stored value is ignored at read."""
         key = records_path_from_config(self.config)
-        if key is None:
+        if key is None or self.source_type == SourceType.SYSLOG:
             return records
         return unwrap_records(records, key)
 
