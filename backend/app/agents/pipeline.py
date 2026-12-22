@@ -966,7 +966,9 @@ class InvestigationPipeline:
         (``library_unavailable``), never a partial catalog in which a built-in an
         operator copy replaces could stand in for that copy; a failure while choosing
         from a catalog that was read gives no runbook either (``selection_failed``),
-        so the audit trail says which of the two happened (#2). Advisory only (#3)."""
+        so the audit trail says which of the two happened (#2). Advisory only (#3).
+        Round 21 (R21-RBS): through the one selector, with Rules in part 1 whatever method
+        is stored (the methods other than Rules land in later parts)."""
         try:
             if self.runbook_catalog is None:
                 catalog = builtin_runbook_catalog()
@@ -1638,6 +1640,13 @@ class InvestigationPipeline:
                     "runbook_selection": guidance.selection_payload(),
                     "runbook_status": guidance.status,
                     "runbook_reason": guidance.reason,
+                    # Round 21 (R21-RBS SPEC 5.4): the method that chose, and when no runbook
+                    # was named, the selection's record here (named: inside the payload).
+                    "selection_method": guidance.method,
+                    **(
+                        {"selection": guidance.selection.model_dump(mode="json")}
+                        if guidance.selection is not None and not guidance.runbook_id else {}
+                    ),
                     "persona_selection": {
                         "id": persona.id,
                         "reason": persona_reason,
@@ -1860,6 +1869,11 @@ class InvestigationPipeline:
             existing = await self._latest_stored_case(case_id, existing)
             case_number = await self._allocate_case_number(existing, cluster, prefs)
             retrieval_measured = procedure_provenance.get("retrieval_status") == "measured"
+            # Round 21 (R21-RBS, RBS-D23): the runbook this run's investigation was given (none
+            # when it was not consulted), with the selection's method and posture.
+            guidance_record = _recorded_guidance(
+                guidance, given=bool(guidance.selected and procedure_provenance.get("runbook_consulted")),
+            )
             case = self._assemble_case(
                 case_id, cluster, verdict, source_surface, existing, cost, prefs,
                 persona_id=persona.id,
@@ -1868,6 +1882,7 @@ class InvestigationPipeline:
                     if guidance.selected and procedure_provenance.get("runbook_consulted")
                     else None
                 ),
+                guidance_record=guidance_record,
                 case_number=case_number,
                 knowledge_used=(
                     list(procedure_provenance.get("knowledge", []) or [])
@@ -2927,6 +2942,22 @@ def _fail_to_human_case(
     _carry_case_work(existing, case)
     _record_rebuild_transition(existing, case, reason=case.recommended_action)
     return case
+
+
+def _recorded_guidance(guidance: RunbookGuidance, *, given: bool) -> RecordedGuidance | None:
+    """The latest investigation's guidance as the case records it (Round 21, R21-RBS,
+    RBS-D23): the runbook the investigator was given (``None`` when it was given none, or did
+    not consult it), with the selection's method and posture. Never raises."""
+    try:
+        return RecordedGuidance(
+            runbook_id=guidance.runbook_id if given else None,
+            version=guidance.version if given else None,
+            method=guidance.method,
+            posture=guidance.posture,
+            at=iso_now(),
+        )
+    except Exception:  # noqa: BLE001 - a record never breaks the case build
+        return None
 
 
 def _selection_facts(

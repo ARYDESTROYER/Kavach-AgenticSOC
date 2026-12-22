@@ -27,20 +27,25 @@ from ..constants import (
 )
 from ..engine.cost_gate import CaseBudget
 from ..engine.precedent import PrecedentSignal
-from ..engine.runbook_match import (
-    MatchableRunbook,
-    case_facts_from_cluster,
-    describe_explanation,
-    match,
-)
+from ..engine.runbook_match import MatchableRunbook, describe_explanation
 from ..engine.runbook_model import MAX_RUNBOOK_PROMPT_CHARS, render_runbook_prompt
+from ..engine.runbook_select import (
+    Selection,
+    context_from_prefs,
+    describe_selection,
+    known_tags,
+    select,
+    selection_input_from_cluster,
+)
 from ..llm.gateway import BudgetBlocked, GatewayError, LLMGateway, UsageReceipt
 from ..models import (
+    CaseSelectionFacts,
     Cluster,
     EnrichmentResult,
     MatchExplanation,
     MemoryEntry,
     RagChunk,
+    SelectionRecord,
     VerdictResult,
 )
 from ..tools.base import ToolRegistry
@@ -84,6 +89,10 @@ GUIDANCE_MATCHED = "matched"
 GUIDANCE_FALLBACK = "fallback"
 #: No runbook matched (and the fallback is off or absent).
 GUIDANCE_NO_MATCH = "no_match"
+#: Round 21 (R21-RBS): the selection method chose a runbook without the confidence to guide
+#: the agent (a ``people_only`` pick, RBS-D3). It is named and attached for people only; the
+#: investigator is not given it. Rules never makes such a pick.
+GUIDANCE_PEOPLE_ONLY = "people_only"
 #: ``runbooks.investigator_guidance`` is off.
 GUIDANCE_OFF = "guidance_off"
 #: ``runbooks.enabled`` is off.
@@ -153,6 +162,14 @@ class RunbookGuidance:
     prompt_chars: int = 0
     #: The investigator guidance limit the selection used (the setting in force).
     prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS
+    #: Round 21 (R21-RBS): the selection method that ran and the posture of its pick
+    #: (``guides_agent``, ``people_only``, ``fallback`` or ``none``), and its bounded record
+    #: (``None`` when no selection ran: runbooks or guidance off, the library unreadable).
+    method: str = "rules"
+    posture: str = "none"
+    selection: SelectionRecord | None = None
+    #: The selection's own sentence (``describe_selection``), for a ``people_only`` pick.
+    selection_reason: str = ""
 
     @classmethod
     def none(cls, status: str) -> "RunbookGuidance":
@@ -194,6 +211,8 @@ class RunbookGuidance:
             )
         if self.status == GUIDANCE_OVER_BUDGET:
             return over_budget_sentence(self.prompt_budget)
+        if self.status == GUIDANCE_PEOPLE_ONLY:
+            return self.selection_reason or describe_explanation(self.explanation, tied=self.tied)
         return _GUIDANCE_SENTENCES.get(self.status, _GUIDANCE_SENTENCES[GUIDANCE_NO_MATCH])
 
     def selection_payload(self) -> dict[str, Any] | None:
@@ -216,7 +235,56 @@ class RunbookGuidance:
             "tied": self.tied,
             "prompt_chars": self.prompt_chars,
             "prompt_budget": self.prompt_budget,
+            # Round 21 (R21-RBS SPEC 5.4): what the selection did and why.
+            **({"selection": self.selection.model_dump(mode="json")} if self.selection is not None else {}),
         }
+
+
+def guidance_from_selection(selection: Selection, prefs: Preferences) -> RunbookGuidance:
+    """The investigator guidance of a selection (Round 21, R21-RBS). Only a ``guides_agent``
+    pick is given to the investigator, and only when its rendering fits the guidance limit in
+    force (``over_budget`` otherwise). The fallback and a ``people_only`` pick are named and
+    explained but never given (no text, no retrieval queries). Under Rules this is exactly the
+    guidance ``select_investigator_runbook`` gave before Round 21."""
+    winner, explanation, record = selection.winner, selection.explanation, selection.record
+    common = {"method": selection.method, "posture": selection.posture, "selection": record}
+    if winner is None or explanation is None or selection.posture == "none":
+        return RunbookGuidance(status=GUIDANCE_NO_MATCH, **common)
+    named = {
+        "runbook_id": winner.id,
+        "version": winner.version,
+        "title": winner.title,
+        "origin": winner.origin,
+        "explanation": explanation,
+        "tied": selection.tied,
+    }
+    if selection.posture == "fallback":
+        # The fallback: recorded on the ``runbook.selected`` row (``used`` false) so the case
+        # says which runbook people get, but no prompt text and no ``runbook:1..n`` retrieval
+        # groups reach the investigator.
+        return RunbookGuidance(status=GUIDANCE_FALLBACK, **named, **common)
+    if selection.posture == "people_only":
+        return RunbookGuidance(status=GUIDANCE_PEOPLE_ONLY, **named, **common,
+                               selection_reason=describe_selection(selection))
+    text = render_runbook_prompt(winner.definition, winner.version)
+    budget = runbook_guidance_budget(prefs)
+    base = RunbookGuidance(
+        status=GUIDANCE_MATCHED,
+        **named,
+        **common,
+        retrieval_queries=tuple(
+            q.strip() for q in (winner.definition.retrieval_queries or []) if str(q).strip()
+        ),
+        prompt_chars=len(text),
+        prompt_budget=budget,
+    )
+    if len(text) > budget:
+        logger.warning(
+            "Runbook %s v%s renders %d characters for the investigator (limit %d); "
+            "it is not used", winner.id, winner.version, len(text), budget,
+        )
+        return replace(base, status=GUIDANCE_OVER_BUDGET)
+    return replace(base, text=text)
 
 
 def select_investigator_runbook(
@@ -227,6 +295,8 @@ def select_investigator_runbook(
     severity: str | None = None,
     source_types: Mapping[str, str] | None = None,
     tags: Iterable[Any] | None = None,
+    selection_facts: CaseSelectionFacts | None = None,
+    method: str | None = "rules",
 ) -> RunbookGuidance:
     """Choose the runbook that guides the investigation of ``cluster`` (pure, $0).
 
@@ -244,7 +314,13 @@ def select_investigator_runbook(
     When the winner is the fallback (tier 0), it is named and explained but not given
     to the investigator (``status`` ``fallback``, ``text`` ``None``, no retrieval
     queries): a checklist that matches every case is not evidence about this one. It
-    still attaches to the case after the verdict, for people (``auto_attach``)."""
+    still attaches to the case after the verdict, for people (``auto_attach``).
+
+    Round 21 (R21-RBS): the choice goes through ``engine.runbook_select.select``
+    (``selection_facts`` are the cluster's, extracted from its member events when not given)
+    and :func:`guidance_from_selection`. ``method`` is the selection method to run: Rules
+    (the default, and the only method part 1 runs); ``None`` reads the stored
+    ``runbooks.selection.mode``."""
     cfg = getattr(prefs, "runbooks", None)
     if cfg is not None and not getattr(cfg, "enabled", True):
         return RunbookGuidance.none(GUIDANCE_RUNBOOKS_OFF)
@@ -252,63 +328,19 @@ def select_investigator_runbook(
         return RunbookGuidance.none(GUIDANCE_OFF)
     if catalog is None:
         return RunbookGuidance.none(GUIDANCE_LIBRARY_UNAVAILABLE)
-    facts = case_facts_from_cluster(cluster, severity=severity, source_types=source_types)
-    if tags is not None:
-        # A case's tags (set by people and by automation rules) are known on a
-        # re-investigation, so a tag condition is checked here exactly as the
-        # attachment after the verdict checks it, and the two agree.
-        facts = replace(facts, tags=_known_tags(tags))
-    result = match(facts, catalog, fallback=bool(getattr(cfg, "fallback", True)))
-    winner, explanation = result.winner, result.explanation
-    if winner is None or explanation is None:
-        return RunbookGuidance.none(GUIDANCE_NO_MATCH)
-    if explanation.tier == 0:
-        # The fallback: recorded on the ``runbook.selected`` row (``used`` false) so
-        # the case says which runbook people get, but no prompt text and no
-        # ``runbook:1..n`` retrieval groups reach the investigator.
-        return RunbookGuidance(
-            status=GUIDANCE_FALLBACK,
-            runbook_id=winner.id,
-            version=winner.version,
-            title=winner.title,
-            origin=winner.origin,
-            explanation=explanation,
-            tied=len(result.tied),
-        )
-    text = render_runbook_prompt(winner.definition, winner.version)
-    budget = runbook_guidance_budget(prefs)
-    base = RunbookGuidance(
-        status=GUIDANCE_MATCHED,
-        runbook_id=winner.id,
-        version=winner.version,
-        title=winner.title,
-        origin=winner.origin,
-        explanation=explanation,
-        tied=len(result.tied),
-        retrieval_queries=tuple(
-            q.strip() for q in (winner.definition.retrieval_queries or []) if str(q).strip()
-        ),
-        prompt_chars=len(text),
-        prompt_budget=budget,
+    # Round 21 (R21-RBS): the one selector. Part 1 selects with Rules whatever method is
+    # stored (the other methods land in later parts), so the guidance is exactly as before.
+    inputs = selection_input_from_cluster(
+        cluster, prefs, severity=severity, source_types=source_types, tags=tags,
+        selection_facts=selection_facts,
     )
-    if len(text) > budget:
-        logger.warning(
-            "Runbook %s v%s renders %d characters for the investigator (limit %d); "
-            "it is not used", winner.id, winner.version, len(text), budget,
-        )
-        return replace(base, status=GUIDANCE_OVER_BUDGET)
-    return replace(base, text=text)
+    selection = select(inputs, tuple(catalog), context_from_prefs(prefs, method=method))
+    return guidance_from_selection(selection, prefs)
 
 
 def _known_tags(tags: Iterable[Any]) -> tuple[str, ...]:
-    """The case's tags as the matcher reads them: trimmed text, first seen first."""
-    out: list[str] = []
-    for tag in tags:
-        if isinstance(tag, str):
-            text = tag.strip()
-            if text and text not in out:
-                out.append(text)
-    return tuple(out)
+    """The case's tags as the matcher reads them (``engine.runbook_select.known_tags``)."""
+    return known_tags(tags)
 
 
 def _context_summary(

@@ -218,7 +218,9 @@ def rules_outcome_unchanged(facts: CaseFacts, entries: tuple[MatchableRunbook, .
 def rules_outcome_selector(facts: CaseFacts, entries: tuple[MatchableRunbook, ...], *,
                            moment: str, prefs: Preferences) -> dict[str, Any]:
     """The same outcome through the Round 21 selector (``engine.runbook_select.select`` with
-    the Rules method): what the golden table holds the selector to."""
+    the Rules method) and the investigator's ``guidance_from_selection``: what the golden table
+    holds the selector to."""
+    from app.agents.investigator import guidance_from_selection
     from app.config import RunbookSelectionConfig
     from app.engine.runbook_select import SelectionContext, SelectionInput, select
 
@@ -230,7 +232,7 @@ def rules_outcome_selector(facts: CaseFacts, entries: tuple[MatchableRunbook, ..
     out = outcome_of_match(result)
     assert (out["winner"], out["tier"], out["tied"]) == (
         selection.winner.id if selection.winner else None, selection.tier, selection.tied)
-    out["guidance_status"] = guidance_status_unchanged(result, prefs) if moment == MOMENT_BEFORE else None
+    out["guidance_status"] = guidance_from_selection(selection, prefs).status if moment == MOMENT_BEFORE else None
     return out
 
 

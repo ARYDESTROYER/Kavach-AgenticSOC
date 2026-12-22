@@ -757,3 +757,111 @@ def test_demo_facts_deterministic() -> None:
     first = [demo_selection_facts(c).model_dump() for c in _seeded_cases()]
     second = [demo_selection_facts(c).model_dump() for c in _seeded_cases()]
     assert first == second
+
+
+# --------------------------------------------------------------------------- #
+# The record under Rules (SPEC 5.4) and the latest guidance (RBS-D23)
+# --------------------------------------------------------------------------- #
+async def test_selected_row_carries_rules_record(app_state, mock_provider) -> None:
+    from app.constants import SourceSurface
+
+    case = await app_state.pipeline.investigate_cluster(
+        _named_cluster("sshd", name="SSH brute force", technique="T1110", ip="10.10.109.81"),
+        SourceSurface.AUTOMATED_SCAN, _quiet(app_state.prefs), force=True)
+    rows = [r for r in await app_state.audit.records_for_case(case.case_id)
+            if r.get("action") == "runbook.selected"]
+    assert rows, "the runbook.selected row is written"
+    row = rows[-1]
+    tool_input = row["tool_input"]
+    assert tool_input["selection_method"] == "rules"
+    payload = tool_input["runbook_selection"]
+    assert payload["id"] == "brute-force-password-spray" and payload["status"] == "matched"
+    record = payload["selection"]
+    assert record["method"] == "rules" and record["posture"] == "guides_agent"
+    assert record["basis"] == "before_verdict" and record["weights_version"] is None
+    # ``result_summary`` keeps its ``key=value`` tokens.
+    assert "runbook=brute-force-password-spray v1" in row["result_summary"]
+    assert "reason=matched:" in row["result_summary"]
+
+
+async def test_selected_row_without_a_runbook_carries_the_record(app_state, mock_provider) -> None:
+    from app.constants import SourceSurface
+
+    prefs = _quiet(app_state.prefs)
+    prefs = prefs.model_copy(update={"runbooks": prefs.runbooks.model_copy(update={"fallback": False})})
+    case = await app_state.pipeline.investigate_cluster(
+        _named_cluster("acme_unknown", name="Unknown thing", technique="T1001", ip="10.10.109.82"),
+        SourceSurface.AUTOMATED_SCAN, prefs, force=True)
+    rows = [r for r in await app_state.audit.records_for_case(case.case_id)
+            if r.get("action") == "runbook.selected"]
+    tool_input = rows[-1]["tool_input"]
+    assert tool_input["runbook_selection"] is None and tool_input["runbook_status"] == "no_match"
+    assert tool_input["selection"]["posture"] == "none" and tool_input["selection_method"] == "rules"
+
+
+async def test_assemble_case_stamps_guidance(app_state, mock_provider) -> None:
+    from app.constants import SourceSurface
+
+    prefs = _quiet(app_state.prefs)
+    case = await app_state.pipeline.investigate_cluster(
+        _named_cluster("sshd", name="SSH brute force", technique="T1110", ip="10.10.109.83"),
+        SourceSurface.AUTOMATED_SCAN, prefs, force=True)
+    guidance = case.selection_facts.guidance
+    assert guidance is not None and guidance.method == "rules" and guidance.posture == "guides_agent"
+    assert guidance.at
+    # Given only when the investigator consulted it, as ``Case.runbook_id`` records it.
+    if case.runbook_id:
+        assert (guidance.runbook_id, guidance.version) == (case.runbook_id, case.runbook_version)
+    else:
+        assert guidance.runbook_id is None
+    # A case only the fallback matches: the investigator is given no runbook.
+    other = await app_state.pipeline.investigate_cluster(
+        _named_cluster("acme_unknown", name="Unknown thing", technique="T1001", ip="10.10.109.84"),
+        SourceSurface.AUTOMATED_SCAN, prefs, force=True)
+    fallback = other.selection_facts.guidance
+    assert fallback is not None and fallback.runbook_id is None and fallback.posture == "fallback"
+
+
+def test_recorded_guidance_given_or_not() -> None:
+    from app.agents.investigator import GUIDANCE_MATCHED, RunbookGuidance
+    from app.agents.pipeline import _recorded_guidance
+
+    guidance = RunbookGuidance(status=GUIDANCE_MATCHED, runbook_id="web-application-attack", version=2,
+                               text="...", posture="guides_agent")
+    given = _recorded_guidance(guidance, given=True)
+    assert (given.runbook_id, given.version, given.method, given.posture) == (
+        "web-application-attack", 2, "rules", "guides_agent")
+    not_given = _recorded_guidance(guidance, given=False)
+    assert (not_given.runbook_id, not_given.version) == (None, None)
+
+
+def test_people_only_never_reaches_the_prompt_part1() -> None:
+    """The ``people_only`` status exists for the methods of later parts: such a pick is named
+    and explained, never given to the investigator. Rules never makes one."""
+    from app.agents.investigator import GUIDANCE_PEOPLE_ONLY, guidance_from_selection
+    from app.config import RunbookSelectionConfig
+    from app.engine.runbook_match import CaseFacts
+    from app.engine.runbook_select import SelectionContext, SelectionInput, select
+    from app.models import SelectionRecord
+
+    rules = select(SelectionInput(facts=CaseFacts(rule_values=("sshd",), entity_types=frozenset({"ip"}))),
+                   _catalog(), SelectionContext(config=RunbookSelectionConfig()))
+    assert rules.posture == "guides_agent"
+    people = rules.__class__(
+        method="scored", winner=rules.winner, explanation=rules.explanation, posture="people_only",
+        tier=rules.tier, tied=0,
+        record=SelectionRecord(method="scored", posture="people_only", basis="before_verdict"),
+    )
+    import app.agents.investigator as inv
+
+    original = inv.describe_selection
+    inv.describe_selection = lambda selection: "Chosen by Weighted score."
+    try:
+        guidance = guidance_from_selection(people, Preferences())
+    finally:
+        inv.describe_selection = original
+    assert guidance.status == GUIDANCE_PEOPLE_ONLY == "people_only"
+    assert guidance.runbook_id == "brute-force-password-spray" and guidance.text is None
+    assert guidance.selected is False and guidance.retrieval_queries == ()
+    assert guidance.audit_outcome == "success" and guidance.reason == "Chosen by Weighted score."
+    assert guidance.selection_payload()["selection"]["posture"] == "people_only"
