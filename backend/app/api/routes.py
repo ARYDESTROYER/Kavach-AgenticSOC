@@ -2353,6 +2353,11 @@ def _reject_out_of_range_runbooks(body: Any) -> None:
     block = body.get("runbooks")
     if isinstance(block, dict) and "trial" in block:
         _reject_out_of_range_runbook_trial(block["trial"])
+    if isinstance(block, dict) and "selection" in block:
+        # Round 21 (R21-RBS SPEC 5.1): how a runbook is chosen.
+        from .runbook_selection_settings import reject_out_of_range_runbook_selection
+
+        reject_out_of_range_runbook_selection(block["selection"])
     if not isinstance(block, dict) or "investigator_guidance_max_chars" not in block:
         return
     raw = block["investigator_guidance_max_chars"]
@@ -2726,6 +2731,10 @@ async def put_settings(
         keep_changed_on_upgrade(body, merged, current)
         # Round 20 (LOGS SPEC 4.1): ``mode_version`` is a migration marker, never an edit.
         keep_mode_version(merged, current)
+        # Round 21 (R21-RBS, RBS-D27): ``runbooks.selection: null`` keeps the stored block.
+        from .runbook_selection_settings import guard_selection_mode_in_demo, keep_selection_when_null
+
+        keep_selection_when_null(body, merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -2737,6 +2746,8 @@ async def put_settings(
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
         # Round 20 (HUNT-D22): the daily event review's plan has its own editor.
         _guard_hunting_settings_change(current, validated)
+        # Round 21 (R21-RBS SPEC 5.1): the selection method cannot change in Demo Mode.
+        guard_selection_mode_in_demo(state, current, validated)
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
