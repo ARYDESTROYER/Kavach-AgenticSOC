@@ -15723,3 +15723,88 @@
 - Tests: re-ran `check_version.py` in all four contexts (branch, PR into `main`, `main` Stable, `v0.2.1` tag Stable): consistent, app 0.2.1, docs 0.2. Dash check and privacy grep of added lines: clean. Spine against `92ace0fe`: empty. The fixer's full backend run on `550e1159`: 17,546 passed, 32 skipped, 0 failed; the browser agent's Console gates on the Stable-stamped `30d5fdcd`: 11,901 passed, 1 skipped, lint 0/0, gates pass, entry 318,067 B.
 - Status: ready to push and open "release: prepare Agentic SOC 0.2.1" into `Testing`.
 - Next: the pull request's CI, the squash merge, the tree-replacement promotion to `main`, the `main` push run, the browser check on a Stable-stamped build of `main`, the annotated `v0.2.1` tag, then the exact-tag CI, the release and Documentation workflows and the REL-D26 records change. M5 stays open for 0.2.0 and 0.2.1, so v0.1.1 remains the last Stable release verified as installable.
+
+### 2026-12-21 14:10Z, release browser acceptance agent, second browser receipt on the main commit
+- Context: REL SPEC 5.6 step 6 / REL-D27, browser matrix on a Stable-stamped build of M 1575c0d2.
+- Did: built the Console stamped Stable for M (3,828 modules, entry 318,067 B, Chat route 326,139 B, first paint 34/34); ran release-walk.mjs against the seeded Demo and an empty backend, both stamped alike; the receipt for 1575c0d2 was left untracked for the records change after the tag.
+- Tests: badge "v0.2.1 · Stable", Console and backend stamps match; 44/44 interaction checks; 632 loads with 0 unexplained errors or failed requests, 0 overflow, 0 blank, 0 axe serious or critical; CI on M concluded success (22/22, CI passed).
+- Status: done; no product defect. The receipt's fixed preparation wording needs a harness text change and a RECEIPT_ONLY rewrite before it is committed.
+- Next: maintainer tag v0.2.1 from M (M4), then the records change carrying this receipt.
+
+### 2026-12-21 14:15Z, orchestrator, 0.2.1 promoted to main; the tag push refused by the session's proxy
+- Context: the user's approval of the 0.2.1 release (prepare, promote to `main`, tag).
+- Did: merged the preparation (#160) into `Testing` as `92ff4810` after every lane passed (its tree equals the prepared head's); opened the tree-replacement promotion (#161) from `92ff4810` on `main` at `57eab676` and merged it after every lane passed and the `Testing` push run passed, as `1575c0d2`, whose tree equals `Testing`'s. The `main` push run passed (`CI passed`). The browser check on a Stable-stamped build of `1575c0d2` passed (632 loads, 0 unexplained errors, 0 serious or critical axe, 44 of 44 checks) and an independent check with its own server and script confirmed the badge, both build stamps and What's new. Created the annotated `v0.2.1` tag on `1575c0d2` in a clean checkout and verified it; the push was refused by the session's git proxy (HTTP 403), as for 0.2.0, so it was not retried (REL-D14), the local tag was deleted, and the maintainer was given the tag commands.
+- Tests: CI on #160, #161, the `Testing` push run and the `main` push run all passed; the Codex and Copilot reviews did not run (their quotas).
+- Status: waiting on the maintainer's tag push (M4).
+- Next: the tag on 2026-12-21 UTC, then the exact-tag CI, the release and Documentation workflows and the REL-D26 records change.
+
+### 2026-12-22 17:15Z, release records agent, 0.2.1 records re-dated to 2026-12-22 after the tag slipped
+- Context: The v0.2.1 tag was not pushed on 2026-12-21. The preparation (PR #160, 92ff4810) and the promotion (PR #161, 1575c0d2, same tree, main run passed, Stable-stamped browser check 632 loads, 0 unexplained, 44 of 44) were done that day. The user approved re-dating and a fresh promotion (REL-D25, REL SPEC section 5.9).
+- Did:
+  - Branch claude/release-0.2.1-redate from 92ff4810, two commits.
+  - 02b2eee8:
+    - The CHANGELOG heading `## [0.2.1] - 2026-12-22`.
+    - The notes release date and the Round 20 update `0.2.1.2026-12-r20` date are 2026-12-22. The three earlier updates keep 2026-12-03, 2026-12-09 and 2026-12-14, and no id changed.
+    - The release page names 2026-12-22 as the intended tag date, with one sentence that the tag slipped from 2026-12-21 because it was not pushed that day, so the records were re-dated through Testing before a fresh promotion.
+    - The What's new outputs and the knowledge corpus (1,527 chunks) were regenerated, not edited.
+    - AGENTS.md section 10, docs/HANDOFF.md (Date 2026-12-22) and ROADMAP.md name the new date, say it was re-dated when the tag slipped, and record that 1575c0d2 is superseded and never tagged. The 21 December history facts are kept.
+  - c35f1e98:
+    - The browser walk expects "22 Dec 2026" by default, and its What's new disposition row names the date the check looked for.
+    - RECEIPT_STAGE takes prepared (default, the 30d5fdcd wording) or main (a Stable-stamped build of the promoted main commit, section 5.6 step 6, with the screenshot folder named after SHOTS_DIR).
+    - A walk saves its end time with its results, so a RECEIPT_ONLY run writes the same Date line.
+    - AS-BUILT gains "Part 2b, re-date (2026-12-22)".
+  - The 30d5fdcd receipt, the CHANGELOG entries, product code, workflows and the updater are unchanged.
+- Tests:
+  - check_version passes as the branch, as a pull request into main, as main and as the v0.2.1 tag.
+  - The release notes, knowledge, docs (98 pages), CI contract and hunt use case checks pass, and so does the release notes script's own test.
+  - 1,339 records, docs, knowledge, release and What's new backend tests passed. The frozen REL acceptance tests ran and passed with no new allowlist entry.
+  - 89 What's new and copy-spelling Vitest specs passed.
+  - npm run build is clean (entry 318,017 B) and docs:check passes. The ruff fatal set is clean.
+  - The dash, spine and privacy checks are clean.
+  - The receipt dry run reproduces the 30d5fdcd receipt byte for byte once its end time is supplied.
+  - The release page is 40,170 characters.
+- Status: done. Not pushed, merged or tagged.
+- Next: a pull request of claude/release-0.2.1-redate into Testing and its push run, then a fresh tree-replacement promotion to main and its main run. Then a browser check of a Stable-stamped build of the new main commit with RECEIPT_STAGE=main, checking What's new reads "Released 22 Dec 2026". Then the maintainer's annotated v0.2.1 tag (M4) on 2026-12-22 and the release and Documentation workflows. If the tag slips again, re-date again through Testing first.
+
+### 2026-12-22 17:40Z, release gate keeper, review fixes on the 0.2.1 re-date branch
+- Context: The review of claude/release-0.2.1-redate raised seven findings (F1 to F7). I verified each one, fixed what belonged on the branch and ran the final gates.
+- Did:
+  - Commit a2abaef6, status blocks (F1, F3). The status blocks in AGENTS.md section 10, docs/HANDOFF.md and ROADMAP.md still listed the preparation's pull request, the matrix on the prepared head and the first promotion as next. They now:
+    - record the 21 December history: 92ff4810 (PR 160), 1575c0d2 (PR 161) promoted, tag not pushed, 1575c0d2 never tagged;
+    - list what is left: this change's pull request into Testing and its push run, a fresh promotion and its main run, the browser check of a Stable-stamped build of the new main commit with What's new reading "Released 22 Dec 2026", the tag on 2026-12-22 UTC, then the release and Documentation workflows.
+  - Commit a2abaef6, release page (F3, F6):
+    - the tag step names the date as a UTC day;
+    - the slip sentence is shorter;
+    - the evidence says it was recorded before the preparation's pull request and the re-date.
+  - Commit a2abaef6, AGENTS.md reflow (F7). A line opened a list item inside the CHANGELOG heading's code span; it is reflowed. The knowledge corpus is regenerated.
+  - Commit a2abaef6, two new records assertions. Both failed before the fixes:
+    - each status block names the UTC tag day and the What's new check, derived from the notes date;
+    - no line of the main records opens a list item inside a code span.
+  - Commit 2d3da26f, release walk (F4, F5):
+    - it refuses a BUILD_FACTS file whose Stamps entry does not name EXPECT_SHA;
+    - it drops an earlier run's end time when a walk starts.
+    - A scratch dry run showed both defects in the committed harness and neither after the fix, and the 30d5fdcd receipt still renders byte for byte.
+    - The AS-BUILT re-date section records the review.
+  - F2, the missing Journal entry for the re-date, is left to the orchestrator, which appends the returned entries.
+- Tests:
+  - check_version passes in all four contexts.
+  - The notes, knowledge (1,527 chunks), docs (98 pages), CI contract and hunt use case checks pass, as do the notes script's 17 tests.
+  - The ruff fatal set is clean.
+  - 1,681 records, docs, release, knowledge and What's new backend tests pass, with none skipped.
+  - 89 What's new and copy-spelling Vitest specs pass.
+  - The Help Center rebuilds and docs:check passes.
+  - The dash, spine and privacy checks are clean.
+- Status: done. Head 2d3da26f, not pushed, merged or tagged.
+- Next:
+  - Append the builder's entry and this one to Journal.md.
+  - Open the pull request into Testing and wait for its push run.
+  - Make the fresh tree-replacement promotion to main and wait for its main run.
+  - Run the browser walk with RECEIPT_STAGE=main, a fresh BUILD_FACTS for the new main SHA, and EXPECT_RELEASED "22 Dec 2026".
+  - The maintainer cuts the annotated v0.2.1 tag on 2026-12-22 UTC. If that day is missed, re-date through Testing again first.
+
+### 2026-12-22 17:45Z, orchestrator, the tag slipped: 0.2.1 re-dated to 2026-12-22 for a fresh promotion
+- Context: the maintainer reported the tag pushed, but the remote held no `v0.2.1` ref (only `v0.2.0`), no tag run and no Release, and 2026-12-21 UTC had passed. Per REL-D25 the user approved re-dating and a fresh promotion; `1575c0d2` stays on `main`, superseded and never tagged.
+- Did: ran the re-date as a workflow on `claude/release-0.2.1-redate` from `92ff4810` (builder, independent reviewer, fixer). The review's seven findings were verified: six fixed with records assertions where they could be caught, and the missing Journal entry (F2) closed by these entries. The release page keeps one sentence on the slip. Appended the builder, fixer, browser and orchestrator entries.
+- Tests: check_version in the four release contexts; the notes, knowledge, docs, CI contract and hunt use case checks; 1,681 records, docs, release, knowledge and What's new backend tests; 89 What's new Vitest specs; dash, spine and privacy checks: all pass.
+- Status: ready for its pull request into `Testing`.
+- Next: that pull request and its push run, a fresh promotion and the `main` run, the browser check of the new `main` commit with `RECEIPT_STAGE=main` and "Released 22 Dec 2026", then the maintainer's tag on 2026-12-22 UTC. Cut-off: if the `main` run and the browser check are not both green by about 23:00Z, do not tag; re-date again through `Testing`.
