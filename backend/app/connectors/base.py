@@ -33,6 +33,7 @@ from ..config import Preferences
 from ..constants import IngestMode, SourceType
 from ..models import Cursor, RawEvent
 from ..ocsf import OCSFEvent, generic_to_ocsf
+from .presets import ConnectorPreset
 
 logger = logging.getLogger("tlsoc.connectors.base")
 
@@ -91,6 +92,10 @@ class ConnectorManifest(BaseModel):
     # how to scope a READ-ONLY key (never kibana_system / the elastic superuser, #1),
     # which index/topic/endpoint to point at. Additive/optional — empty by default.
     setup_help: str = ""
+    # Round 21 (SRC part 1): vendor presets over this connector, attached by the
+    # registry (``connectors/presets.py``; each manifest holds its own copies). Empty
+    # for a plugin connector and on a server older than 0.2.2.
+    presets: list[ConnectorPreset] = Field(default_factory=list)
 
 
 class ConnectionTest(BaseModel):

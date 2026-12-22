@@ -276,3 +276,70 @@ def test_no_engine_module_reads_preset_id() -> None:
     for folder in ("engine", "agents", "llm", "tools"):
         for path in (APP / folder).rglob("*.py"):
             assert "preset_id" not in path.read_text(encoding="utf-8"), path
+
+
+# --------------------------------------------------------------------------- #
+# Manifests (SRC SPEC 3.2)
+# --------------------------------------------------------------------------- #
+def test_manifests_carry_their_presets() -> None:
+    reg = get_registry()
+    listed = {m.source_type: [p.id for p in m.presets] for m in reg.manifests()}
+    for st, ids in listed.items():
+        assert ids == [p.id for p in PRESETS if p.base_type == st], st
+    assert sum(len(ids) for ids in listed.values()) == len(PRESETS)
+    one = reg.manifest(SourceType.SYSLOG)
+    assert [p.id for p in one.presets] == [p.id for p in PRESETS if p.base_type == SourceType.SYSLOG]
+
+
+def test_manifest_presets_are_copies() -> None:
+    reg = get_registry()
+    first = reg.manifest(SourceType.SYSLOG)
+    second = reg.manifest(SourceType.SYSLOG)
+    first.presets[0].config["port"] = 1
+    first.presets[0].field_mapping["rule_field"] = "changed"
+    assert second.presets[0].config["port"] != 1
+    assert presets_mod._BY_ID[first.presets[0].id].config["port"] != 1
+    assert "changed" not in presets_mod._BY_ID[first.presets[0].id].field_mapping.values()
+
+
+def test_plugin_manifest_has_no_presets() -> None:
+    from app.connectors.base import ConnectorManifest, PullConnector
+    from app.connectors.registry import ConnectorRegistry
+
+    class _PluginSyslog(PullConnector):
+        source_type = SourceType.SYSLOG
+
+        @classmethod
+        def manifest(cls) -> ConnectorManifest:
+            return ConnectorManifest(source_type=SourceType.SYSLOG, display_name="Plugin syslog")
+
+    reg = ConnectorRegistry()
+    reg.register(_PluginSyslog)
+    assert reg.manifest(SourceType.SYSLOG).presets == []
+
+
+def test_records_path_field_added_to_payload_receivers_not_syslog() -> None:
+    from app.connectors.receivers.common import PayloadReceiver
+
+    reg = get_registry()
+    for m in reg.manifests():
+        cls = reg.get(m.source_type)
+        keys = [f.key for f in (*m.auth_fields, *m.config_fields)]
+        if issubclass(cls, PayloadReceiver) and m.source_type != SourceType.SYSLOG:
+            assert keys.count("records_path") == 1, m.source_type
+            field = next(f for f in m.config_fields if f.key == "records_path")
+            assert field.label == "Records list field" and field.group == "Format"
+            assert field.default == "" and not field.secret
+            check_text(field.help, "records path help")
+        else:
+            assert "records_path" not in keys, m.source_type
+
+
+def test_get_connectors_lists_presets(client) -> None:
+    body = client.get("/api/connectors").json()
+    rows = body["connectors"] if isinstance(body, dict) else body
+    by_type = {row["source_type"]: row for row in rows}
+    assert [p["id"] for p in by_type["syslog"]["presets"]] == [
+        p.id for p in PRESETS if p.base_type == SourceType.SYSLOG]
+    assert by_type["hec"]["presets"] == []
+    assert len(json.dumps([r["presets"] for r in rows])) <= 49_152
