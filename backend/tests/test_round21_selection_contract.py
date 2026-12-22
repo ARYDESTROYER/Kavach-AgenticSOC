@@ -661,24 +661,55 @@ async def test_selection_facts_left_out_when_not_storable(caplog) -> None:
 
 
 def test_older_reader_compatibility() -> None:
-    """A 0.2.1 reader (a ``Case`` without the field, extra keys ignored) loads a case written
-    with ``selection_facts``; trial end reasons and ``attached_by`` keep their 0.2.1 values."""
+    """An older reader (a ``Case`` model without the field, extra keys ignored) loads a whole
+    document written with ``selection_facts``; trial end reasons and ``attached_by`` keep the
+    values an older release knows (SPEC 12.1, review RBS1-R9)."""
     from typing import get_args
 
-    from pydantic import ConfigDict
+    from pydantic import ConfigDict, create_model
 
     from app import models as m
 
-    class OlderCase(m.Case):
-        model_config = ConfigDict(extra="ignore")
-
+    older_model = create_model(  # type: ignore[call-overload]
+        "OlderCase",
+        __config__=ConfigDict(extra="ignore"),
+        **{name: (info.annotation, info) for name, info in m.Case.model_fields.items() if name != "selection_facts"},
+    )
+    assert "selection_facts" not in older_model.model_fields
     doc = _stored_case_with_facts().model_dump(mode="json")
-    older_fields = {k: v for k, v in doc.items() if k != "selection_facts"}
-    older = OlderCase.model_validate({**older_fields, "selection_facts_from_newer": doc["selection_facts"]})
-    assert older.case_id == "case-kept"
-    # 0.2.1's Case ignores an unknown key (no ``extra="forbid"``): it reads the document whole.
+    assert doc["selection_facts"]["rule_names"] == ["Earlier name"]
+    older = older_model.model_validate(doc)
+    assert older.case_id == "case-kept" and older.rule_ids == ["web_shell_php"]
+    assert "selection_facts" not in older.model_dump()
+    # Today's Case ignores an unknown key (no ``extra="forbid"``): an older reader reads it whole.
     assert m.Case.model_config.get("extra") in (None, "ignore")
     assert "selection_changed" not in set(get_args(m.RunbookTrialEndReason))
+    assert set(get_args(m.RunAttachedBy)) == {"rule", "fallback", "person", "suggestion"}
+
+
+async def test_selection_facts_round_trip_on_sqlite() -> None:
+    """The SQL case repository stores the whole document, so the facts round trip on SQLite (the
+    PostgreSQL lane's store) with no schema change (SPEC 12.1, review RBS1-T10)."""
+    from app.stores.sql import SqlCaseRepository, build_async_engine, create_all
+
+    engine = build_async_engine("sqlite+aiosqlite:///:memory:")
+    try:
+        await create_all(engine)
+        repo = SqlCaseRepository(engine)
+        case = _stored_case_with_facts()
+        await repo.save(case)
+        read = await repo.get(case.case_id)
+        assert read is not None
+        assert read.selection_facts == case.selection_facts
+        assert read.selection_facts.ai_choice.shortlist == ["web-application-attack", "scanning-reconnaissance"]
+        assert read.selection_facts.guidance.method == "rules"
+        # A case without facts reads None ("not recorded"), never an empty object.
+        bare = case.model_copy(update={"case_id": "case-bare", "cluster_signature": "sig-bare",
+                                       "selection_facts": None})
+        await repo.save(bare)
+        assert (await repo.get("case-bare")).selection_facts is None
+    finally:
+        await engine.dispose()
 
 
 # --------------------------------------------------------------------------- #
