@@ -2,7 +2,7 @@
 
 This module also installs an **autouse network guard** (see ``_no_outbound_network``)
 so the offline suite can never make a real outbound connection. That matters now that
-several keyless enrichment providers (Shodan InternetDB / IPinfo / abuse.ch / RDAP)
+several keyless enrichment providers (Shodan InternetDB / IPinfo / RDAP)
 default ON: a test that constructs a real ``EnrichTool`` against a *public* IP would
 otherwise fan out live HTTP/DNS calls that fail-open only after a multi-second timeout
 — slow and flaky in CI. The guard blocks any connect/resolve to a non-loopback address

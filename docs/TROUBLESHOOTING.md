@@ -469,7 +469,8 @@ later activity).
   read. The abuse.ch trio (URLhaus, ThreatFox, MalwareBazaar) is on by default but
   needs the free abuse.ch Auth-Key (`ABUSECH_AUTH_KEY`): without it the three show
   **Needs key** in **Settings → Integrations → Enrichment** and send nothing.
-- **abuse.ch lookups read `no_answer`**: abuse.ch did not answer the lookup, most
+- **abuse.ch lookups read `no_answer`** (the `query_status` in the details under the
+  provider's result in **Try a lookup**): abuse.ch did not answer the lookup, most
   often because the Auth-Key is wrong or has been revoked (an abuse.ch outage reads
   the same). Create a new key and save it again. The `no_answer` result is cached
   like any other, so indicators already looked up show answers once their cached

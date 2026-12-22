@@ -44,7 +44,8 @@ deployment's `.env` file, and all three show **Key set**.
 step.
 
 A lookup abuse.ch does not answer, most often because the key is wrong or has been
-revoked, returns a neutral result marked `no_answer`. It is cached like any other
+revoked, returns a neutral result marked `no_answer`: in **Try a lookup**, the details
+under the provider's result show it as the `query_status`. It is cached like any other
 result, so after you correct the key, indicators looked up again show answers once
 their cached result expires; new indicators show them at once.
 

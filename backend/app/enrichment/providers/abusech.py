@@ -65,8 +65,8 @@ _SETUP_STEPS = [
     "In the Optional section, create your personal Auth-Key and paste it into the key "
     "field below. One key serves URLhaus, ThreatFox and MalwareBazaar.",
     "To check the key, look up a domain you have not looked up recently in Try a lookup "
-    "on the Enrichment page. If URLhaus shows no_answer, abuse.ch did not answer, most "
-    "often because the key is wrong.",
+    "on the Enrichment page. If the details under the URLhaus result show no_answer as "
+    "its query_status, abuse.ch did not answer, most often because the key is wrong.",
     "A key saved here lasts until the backend restarts. To keep it, set "
     "TLSOC_ABUSECH_AUTH_KEY in the deployment's .env file; until then, the Console "
     "installs no update.",

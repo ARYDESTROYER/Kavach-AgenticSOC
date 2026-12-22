@@ -58,7 +58,7 @@ Each guide shows where to create or find a key or address, and where it goes in 
 
 3. Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three.
 
-4. To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If URLhaus shows `no_answer`, abuse.ch did not answer, most often because the key is wrong.
+4. To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If the details under the URLhaus result show `no_answer` as its `query_status`, abuse.ch did not answer, most often because the key is wrong.
 
 5. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSECH_AUTH_KEY` in the deployment's `.env` file; until then, the Console installs no update.
 

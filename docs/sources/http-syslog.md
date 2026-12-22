@@ -1,6 +1,6 @@
 ---
 title: HTTP and syslog sources
-description: Configure authenticated webhook, HEC-compatible, and network-restricted syslog ingestion in Agentic SOC 0.2.
+description: Configure authenticated webhook, Splunk HEC envelope, and network-restricted syslog ingestion in Agentic SOC 0.2.
 ---
 
 # HTTP and syslog sources
@@ -54,7 +54,7 @@ Agentic SOC 0.2 does not yet commit an independent durable receipt before correl
 process or host failure in that window can lose a pushed record, so keep the sender's
 retry/retention path authoritative.
 
-## Splunk HEC-compatible
+## Splunk HEC (HTTP Event Collector)
 
 The **Splunk HEC (HTTP Event Collector)** connector accepts HEC event envelopes (`event`,
 `time`, `host`, `source`, `sourcetype` and `fields`, one JSON object per line for a batch)

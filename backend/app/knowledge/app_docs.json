@@ -510,7 +510,7 @@
   },
   "sources/http-syslog.md": {
    "title": "HTTP and syslog sources",
-   "description": "Configure authenticated webhook, HEC-compatible, and network-restricted syslog ingestion in Agentic SOC 0.2.",
+   "description": "Configure authenticated webhook, Splunk HEC envelope, and network-restricted syslog ingestion in Agentic SOC 0.2.",
    "nav": [
     "Administer",
     "Connect data sources",
@@ -6297,7 +6297,7 @@
    "page": "intelligence/enrichment.md",
    "anchor": "abusech-needs-a-key",
    "heading": "abuse.ch needs a key",
-   "text": "URLhaus, ThreatFox and MalwareBazaar come from abuse.ch, which has required a free\nAuth-Key for its APIs since 30 June 2025. Their switches stay on by default, but the\nthree send nothing and show **Needs key** until the key is saved. One key serves all\nthree: save it once, in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY` in the\ndeployment's `.env` file, and all three show **Key set**.\nCreate an abuse.ch Auth-Key shows each\nstep.\n\nA lookup abuse.ch does not answer, most often because the key is wrong or has been\nrevoked, returns a neutral result marked `no_answer`. It is cached like any other\nresult, so after you correct the key, indicators looked up again show answers once\ntheir cached result expires; new indicators show them at once.\n\nA key saved in the Console lasts until the backend restarts. To keep it, put it in the\ndeployment's `.env` file under the variable each guide names; while a key saved only in\nthe Console differs from `.env`, the Console installs no update.",
+   "text": "URLhaus, ThreatFox and MalwareBazaar come from abuse.ch, which has required a free\nAuth-Key for its APIs since 30 June 2025. Their switches stay on by default, but the\nthree send nothing and show **Needs key** until the key is saved. One key serves all\nthree: save it once, in any of the three panels or as `TLSOC_ABUSECH_AUTH_KEY` in the\ndeployment's `.env` file, and all three show **Key set**.\nCreate an abuse.ch Auth-Key shows each\nstep.\n\nA lookup abuse.ch does not answer, most often because the key is wrong or has been\nrevoked, returns a neutral result marked `no_answer`: in **Try a lookup**, the details\nunder the provider's result show it as the `query_status`. It is cached like any other\nresult, so after you correct the key, indicators looked up again show answers once\ntheir cached result expires; new indicators show them at once.\n\nA key saved in the Console lasts until the backend restarts. To keep it, put it in the\ndeployment's `.env` file under the variable each guide names; while a key saved only in\nthe Console differs from `.env`, the Console installs no update.",
    "console": []
   },
   {
@@ -7517,7 +7517,7 @@
    "page": "administration/keys.md",
    "anchor": "abusech-auth-key",
    "heading": "Create an abuse.ch Auth-Key",
-   "text": "*Checked on 22 December 2026 against the abuse.ch authentication notice and the ThreatFox API page.*\n\nWarning:\nSince 30 June 2025 abuse.ch requires an Auth-Key. Without one, URLhaus, ThreatFox and MalwareBazaar do not run.\n\n1. Sign in at `auth.abuse.ch` with an X, LinkedIn, Google or GitHub account.\n\n2. Connect a second sign-in method as a backup and select **Save profile** (1). Then, in the **Optional** section, create your personal Auth-Key (2) and copy it.\n\n3. Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three.\n\n4. To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If URLhaus shows `no_answer`, abuse.ch did not answer, most often because the key is wrong.\n\n5. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSECH_AUTH_KEY` in the deployment's `.env` file; until then, the Console installs no update.\n\n**Official documentation:** Community First (abuse.ch), ThreatFox API (abuse.ch documentation)",
+   "text": "*Checked on 22 December 2026 against the abuse.ch authentication notice and the ThreatFox API page.*\n\nWarning:\nSince 30 June 2025 abuse.ch requires an Auth-Key. Without one, URLhaus, ThreatFox and MalwareBazaar do not run.\n\n1. Sign in at `auth.abuse.ch` with an X, LinkedIn, Google or GitHub account.\n\n2. Connect a second sign-in method as a backup and select **Save profile** (1). Then, in the **Optional** section, create your personal Auth-Key (2) and copy it.\n\n3. Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three.\n\n4. To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If the details under the URLhaus result show `no_answer` as its `query_status`, abuse.ch did not answer, most often because the key is wrong.\n\n5. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSECH_AUTH_KEY` in the deployment's `.env` file; until then, the Console installs no update.\n\n**Official documentation:** Community First (abuse.ch), ThreatFox API (abuse.ch documentation)",
    "console": []
   },
   {
@@ -7781,7 +7781,7 @@
    "page": "sources/support-matrix.md",
    "anchor": "key-guides",
    "heading": "Key guides",
-   "text": "Where to find source keys shows, step by step, where to create or find what\na connector's fields ask for:\n\n| Connector | Guide |\n|---|---|\n| Elasticsearch | Create a read-only Elasticsearch API key and Find your Elastic Cloud endpoint |\n| Generic webhook | Create a token for a webhook source |\n| Splunk HEC-compatible | Create a token for a Splunk HEC source |\n| Azure Event Hubs | Get an Azure Event Hubs connection string |\n\nOpenSearch and Wazuh indexer guides wait for their read path. The other connectors keep\ntheir setup steps in the Console's **Add source** flow.",
+   "text": "Where to find source keys shows, step by step, where to create or find what\na connector's fields ask for:\n\n| Connector | Guide |\n|---|---|\n| Elasticsearch | Create a read-only Elasticsearch API key and Find your Elastic Cloud endpoint |\n| Generic webhook | Create a token for a webhook source |\n| Splunk HEC (HTTP Event Collector) | Create a token for a Splunk HEC source |\n| Azure Event Hubs | Get an Azure Event Hubs connection string |\n\nOpenSearch and Wazuh indexer guides wait for their read path. The other connectors keep\ntheir setup steps in the Console's **Add a source** flow.",
    "console": []
   },
   {
@@ -7805,7 +7805,7 @@
    "page": "sources/support-matrix.md",
    "anchor": "receivers-available-in-core-and-full-images",
    "heading": "Receivers available in core and full images",
-   "text": "| Receiver | Mode | Formats/protocol | Important boundary |\n|---|---|---|---|\n| Generic webhook | HTTP push | JSON, NDJSON, CEF, LEEF, GELF, key/value | Use bearer or HMAC authentication; `none` is only for a trusted reverse proxy/network |\n| Splunk HEC-compatible | HTTP push | HEC event envelope and token authentication | This is an inbound HEC receiver, not a native Splunk search connector |\n| Syslog | UDP/TCP/TLS listener | RFC 3164, RFC 5424, RFC 6587 TCP framing | UDP is lossy. TLS requires mounted certificate/private-key paths; optional client-CA verification enables mTLS. Selecting TLS fails closed when its material is missing. |\n| Local file/directory | File tail | Auto-detected text formats | Container path must be mounted; byte offsets are process-local in version 0.2 |\n| Redis Streams | Queue | Consumer group via the bundled Redis client | Production replay/claim behaviour and multi-replica ownership are not yet certified |\n\nEvery push receiver has a **Receiver checks** test on its source page: Endpoint,\nAuthentication, Signed request, Listener, Consumer and Recent deliveries, as they apply\nto the transport. A queue, broker or object-store test stops at the client library, the\nreceiver's state and the deliveries it has seen; it does not send to or read from the\nbroker.",
+   "text": "| Receiver | Mode | Formats/protocol | Important boundary |\n|---|---|---|---|\n| Generic webhook | HTTP push | JSON, NDJSON, CEF, LEEF, GELF, key/value | Use bearer or HMAC authentication; `none` is only for a trusted reverse proxy/network |\n| Splunk HEC (HTTP Event Collector) | HTTP push | HEC event envelope and token authentication | This is an inbound HEC receiver, not a native Splunk search connector |\n| Syslog | UDP/TCP/TLS listener | RFC 3164, RFC 5424, RFC 6587 TCP framing | UDP is lossy. TLS requires mounted certificate/private-key paths; optional client-CA verification enables mTLS. Selecting TLS fails closed when its material is missing. |\n| Local file/directory | File tail | Auto-detected text formats | Container path must be mounted; byte offsets are process-local in version 0.2 |\n| Redis Streams | Queue | Consumer group via the bundled Redis client | Production replay/claim behaviour and multi-replica ownership are not yet certified |\n\nEvery push receiver has a **Receiver checks** test on its source page: Endpoint,\nAuthentication, Signed request, Listener, Consumer and Recent deliveries, as they apply\nto the transport. A queue, broker or object-store test stops at the client library, the\nreceiver's state and the deliveries it has seen; it does not send to or read from the\nbroker.",
    "console": []
   },
   {
@@ -8025,10 +8025,10 @@
    "console": []
   },
   {
-   "id": "sources/http-syslog#splunk-hec-compatible:0",
+   "id": "sources/http-syslog#splunk-hec-http-event-collector:0",
    "page": "sources/http-syslog.md",
-   "anchor": "splunk-hec-compatible",
-   "heading": "Splunk HEC-compatible",
+   "anchor": "splunk-hec-http-event-collector",
+   "heading": "Splunk HEC (HTTP Event Collector)",
    "text": "The **Splunk HEC (HTTP Event Collector)** connector accepts HEC event envelopes (`event`,\n`time`, `host`, `source`, `sourcetype` and `fields`, one JSON object per line for a batch)\nat the same address as a webhook source:\n\n```text\nPOST /api/ingest/<source-id>\nAuthorization: Splunk <token>\n```\n\n`Authorization: Bearer ` is accepted too. Agentic SOC does not serve\n`/services/collector`, the path a Splunk HEC endpoint uses. Splunk forwarders and the\nFluent Bit `splunk` output add that path themselves, so they cannot send to this\nconnector. Use a sender whose full address you can set, such as the Fluent\nBit `http` output or a script.\n\nYou create the HEC token yourself; **Generate a token** under **HEC token** makes one.\nCreate a token for a Splunk HEC source shows each step with an\nexample request.",
    "console": []
   },

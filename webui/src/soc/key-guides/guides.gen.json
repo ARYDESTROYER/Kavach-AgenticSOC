@@ -483,7 +483,7 @@
           "figure": null
         },
         {
-          "text": "To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If URLhaus shows `no_answer`, abuse.ch did not answer, most often because the key is wrong.",
+          "text": "To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If the details under the URLhaus result show `no_answer` as its `query_status`, abuse.ch did not answer, most often because the key is wrong.",
           "code": null,
           "figure": null
         },
