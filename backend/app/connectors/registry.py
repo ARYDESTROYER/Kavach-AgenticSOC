@@ -111,13 +111,13 @@ class ConnectorRegistry:
             if (issubclass(cls, PayloadReceiver) and not issubclass(cls, SyslogReceiver)
                     and all(f.key != RECORDS_PATH_FIELD_KEY for f in (*m.auth_fields, *m.config_fields))):
                 m.config_fields = [*m.config_fields, _records_path_field()]
-        except Exception:  # noqa: BLE001 — augmentation must never break listing
+        except Exception:  # noqa: BLE001 (augmentation must never break listing)
             pass
         # Round 21 (SRC-D17): the vendor presets over a built-in connector, fresh deep
         # copies per manifest. A plugin connector gets none.
         try:
             m.presets = presets_for(m.source_type) if _is_builtin(cls) else []
-        except Exception:  # noqa: BLE001 — augmentation must never break listing
+        except Exception:  # noqa: BLE001 (augmentation must never break listing)
             m.presets = []
         return m
 

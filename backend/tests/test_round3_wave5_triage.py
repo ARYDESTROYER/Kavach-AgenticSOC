@@ -283,7 +283,7 @@ def test_declared_ceiling_beats_the_seed_whatever_the_connector_is() -> None:
     assert seeded["value"] == 100.0
 
     # And a source of a completely different type declaring the SAME ceiling reads
-    # identically — the connector type is not an input. (Round 21, SRC-D23: a pull
+    # identically: the connector type is not an input. (Round 21, SRC-D23: a pull
     # source, since a push source's stored severity is already on 0 to 100.)
     other_type = Preferences(sources=[SourceInstance(
         id="wz1",
