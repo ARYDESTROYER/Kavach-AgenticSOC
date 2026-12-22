@@ -1,0 +1,58 @@
+# Key guide G2 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "elastic-cloud-endpoint"
+title = "Find your Elastic Cloud endpoint"
+status = "ready"
+page = "sources"
+order = 20
+verified_on = 2026-12-22
+verified_against = "Elastic Cloud Hosted and the Elastic connection details documentation"
+warnings = [
+  "Paste the Elasticsearch endpoint, not the Cloud ID. The Cloud ID is for Beats and Logstash.",
+]
+see = ["elasticsearch-read-key"]
+
+[[guide.applies_to]]
+surface = "source"
+id = "elasticsearch"
+field = "es_url"
+
+[[guide.links]]
+label = "Find your connection details"
+href = "https://www.elastic.co/docs/solutions/elasticsearch-solution-project/search-connection-details"
+publisher = "Elastic documentation"
+
+[[guide.links]]
+label = "API key types"
+href = "https://www.elastic.co/docs/deploy-manage/api-keys"
+publisher = "Elastic documentation"
+
+[[guide.steps]]
+text = "In the Elastic Cloud console, open your deployment and select **Manage**. Under **Application endpoints**, copy the **Elasticsearch** endpoint (1). In Kibana, **Help** then **Connection details** shows the same endpoint."
+[guide.steps.figure]
+frame = "endpoint"
+
+[[guide.steps]]
+text = "Paste it into **Elasticsearch URL**. A hosted deployment uses a public certificate, so leave **CA certificate (PEM)** empty."
+
+[[guide.steps]]
+text = "Create the key in the deployment's Kibana with the guide Create a read-only Elasticsearch API key. Do not use the API key that **Connection details** offers: it gets your own privileges, and Agentic SOC refuses a key with more than read access."
+
+[[guide.steps]]
+text = "Do not use an Elastic Cloud API key from the organisation settings. It manages your Cloud organisation and cannot read a deployment's data."
+
+[[guide.frames]]
+id = "endpoint"
+title = "Step 1: copy the Elasticsearch endpoint"
+alt = "A drawing of a deployment's Manage page in the Elastic Cloud console: under Application endpoints, the Elasticsearch endpoint with a Copy button (1)."
+path = ["Elastic Cloud", "Deployments", "my-deployment", "Manage"]
+heading = "Application endpoints"
+rows = [
+  { kind = "field", label = "Kibana", value = "https://my-deployment.kb.example.com" },
+  { kind = "field", id = "es", label = "Elasticsearch", value = "https://my-deployment.es.example.com" },
+  { kind = "button", label = "Copy" },
+  { kind = "note", text = "A Cloud ID is not an endpoint." },
+]
+callouts = [ { n = 1, at = "es" } ]

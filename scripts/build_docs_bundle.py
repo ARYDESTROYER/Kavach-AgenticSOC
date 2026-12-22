@@ -33,8 +33,14 @@ LEGACY_DOC_LINES = ("0.1",)
 ANCHORED_STUB_PAGE = "analyst/chat/"
 #: Folders under ``docs/`` that are generator input, not Help Center files. Each is in
 #: the ``exclude_docs`` block of ``mkdocs.yml``; the bundle check refuses a tree that
-#: still carries one (the curated What's new notes, ``docs/releases/notes/*.json``).
-NON_BUNDLED_DOC_DIRS = ("releases/notes",)
+#: still carries one (the curated What's new notes, ``docs/releases/notes/*.json``, and,
+#: since Round 21, the key guide data, ``docs/guides/keys/*.toml``).
+NON_BUNDLED_DOC_DIRS = ("releases/notes", "guides")
+#: Round 21 (KGD-D1): the key guides' pictures, generated drawings and Console crops. The
+#: bundle check requires every file under ``docs/assets/guides/`` in the built bundle, the
+#: reverse of the leak check above, so a wrong exclusion cannot drop them unnoticed.
+REQUIRED_DOC_ASSET_DIRS = ("assets/guides",)
+DOCS_SOURCE = ROOT / "docs"
 SEMVER = re.compile(
     r"^(0|[1-9]\d*)\."
     r"(0|[1-9]\d*)\."
@@ -244,8 +250,12 @@ def validate_bundle(
     version: str,
     docs_version: str,
     channel: str | None = None,
+    docs_source: Path | None = None,
 ) -> None:
-    """Fail when the generated artifact does not match the installed release."""
+    """Fail when the generated artifact does not match the installed release.
+
+    With ``docs_source`` (the build and ``--check-only`` pass the repository's ``docs/``),
+    every file under its required asset folders must also be in the built line."""
 
     required = (
         output / "index.html",
@@ -293,7 +303,31 @@ def validate_bundle(
             "documentation bundle carries generator input that mkdocs.yml excludes: "
             + ", ".join(leaked)
         )
+    missing_assets = (
+        missing_required_assets(output / docs_version, docs_source) if docs_source is not None else []
+    )
+    if missing_assets:
+        raise RuntimeError(
+            "documentation bundle is missing files it must ship: " + ", ".join(missing_assets)
+        )
     validate_legacy_redirects(output, docs_version=docs_version)
+
+
+def missing_required_assets(version_root: Path, docs_source: Path) -> list[str]:
+    """Every file under a required asset folder of ``docs_source`` (the key guides'
+    pictures) that the built line at ``version_root`` lacks, as ``/docs/<line>/`` paths."""
+    missing = []
+    for folder in REQUIRED_DOC_ASSET_DIRS:
+        source = docs_source / folder
+        if not source.is_dir():
+            continue
+        for path in sorted(source.rglob("*")):
+            if not path.is_file():
+                continue
+            relative = path.relative_to(docs_source).as_posix()
+            if not (version_root / relative).is_file():
+                missing.append(f"/docs/{version_root.name}/{relative}")
+    return missing
 
 
 def _validated_output(path: Path) -> Path:
@@ -370,6 +404,7 @@ def build(output: Path) -> None:
             version=version,
             docs_version=docs_version,
             channel=channel,
+            docs_source=DOCS_SOURCE,
         )
 
         backup = output.with_name(f".{output.name}.previous")
@@ -416,6 +451,7 @@ def main() -> int:
                 version=version,
                 docs_version=docs_version,
                 channel=release_channel(),
+                docs_source=DOCS_SOURCE,
             )
             print(f"Documentation bundle is consistent: app {version}; docs {docs_version}")
         else:

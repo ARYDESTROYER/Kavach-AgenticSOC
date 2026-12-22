@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 240" width="640" height="240" role="img" aria-labelledby="t d">
+<title id="t">Step 1: open Workflows from the channel</title>
+<desc id="d">A drawing of a Teams channel list: the More options button next to a channel (1) and its menu with Workflows (2).</desc>
+<g font-family='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'>
+<rect x="0" y="0" width="640" height="240" fill="#121821" stroke="#3a4558" stroke-width="2"/>
+<rect x="1" y="1" width="638" height="35" fill="#1a2230"/>
+<rect x="0" y="35" width="640" height="1" fill="#3a4558"/>
+<circle cx="20" cy="18" r="4" fill="#3a4558"/>
+<circle cx="32" cy="18" r="4" fill="#3a4558"/>
+<circle cx="44" cy="18" r="4" fill="#3a4558"/>
+<text x="72" y="22" font-size="12" fill="#a3aebe">Teams / Security team / alerts</text>
+<rect x="1" y="36" width="215" height="203" fill="#1a2230"/>
+<rect x="215" y="36" width="1" height="203" fill="#3a4558"/>
+<text x="16" y="68" font-size="13" fill="#e6ebf2">Channel notifications</text>
+<text x="16" y="98" font-size="13" fill="#e6ebf2">Pin</text>
+<rect x="8" y="110" width="200" height="26" rx="4" fill="#1d2a44"/>
+<rect x="8" y="110" width="3" height="26" fill="#7aa2ff"/>
+<text x="16" y="128" font-size="13" fill="#e6ebf2" font-weight="700">Workflows</text>
+<text x="16" y="158" font-size="13" fill="#e6ebf2">Manage channel</text>
+<text x="236" y="72" font-size="16" fill="#e6ebf2" font-weight="700">alerts</text>
+<rect x="236" y="90" width="119" height="32" rx="6" fill="#121821" stroke="#3a4558" stroke-width="1"/>
+<text x="252" y="111" font-size="13" fill="#e6ebf2">More options</text>
+<rect x="359" y="105" width="14" height="2" fill="#f59e0b"/>
+<circle cx="384" cy="106" r="11" fill="#f59e0b"/>
+<text x="384" y="110" font-size="12" fill="#111827" font-weight="700" text-anchor="middle">1</text>
+<rect x="89" y="122" width="102" height="2" fill="#f59e0b"/>
+<circle cx="202" cy="123" r="11" fill="#f59e0b"/>
+<text x="202" y="127" font-size="12" fill="#111827" font-weight="700" text-anchor="middle">2</text>
+<text x="604" y="228" font-size="12" fill="#a3aebe" text-anchor="end">A drawing, not a screenshot</text>
+</g>
+</svg>

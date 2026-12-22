@@ -1,0 +1,756 @@
+{
+  "schema": 1,
+  "generator": "scripts/build_key_guides.py",
+  "guides": [
+    {
+      "id": "elasticsearch-read-key",
+      "title": "Create a read-only Elasticsearch API key",
+      "verified_on": "2026-12-22",
+      "verified_against": "Kibana 8.19 and the Elastic API key documentation",
+      "warnings": [
+        "Kibana shows the key only once. Copy it before you close the page.",
+        "Never use the elastic superuser, kibana_system or a key with more than read access. Agentic SOC refuses a key that can write, delete or manage the log indices when you save a source."
+      ],
+      "steps": [
+        {
+          "text": "Sign in to Kibana as a user who may create API keys and can read the log indices. A key never has more access than the user who creates it.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Open **API keys** (1): it is under **Stack Management** in the main menu, or type API keys in the search. Then select **Create API key** (2).",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 2: open API keys",
+            "alt": "A drawing of Kibana's Stack Management menu with API keys highlighted (1) and the Create API key button at the top of the API keys page (2).",
+            "light": {
+              "src": "assets/guides/elasticsearch-read-key/open-light.svg",
+              "width": 640,
+              "height": 304
+            },
+            "dark": {
+              "src": "assets/guides/elasticsearch-read-key/open-dark.svg",
+              "width": 640,
+              "height": 304
+            }
+          }
+        },
+        {
+          "text": "Name the key `agentic-soc-read` (1) and keep the type **User API key**. Turn on the option that sets the key's privileges yourself (2); in Kibana 8 it is **Control security privileges**. Paste these role descriptors (3). `names` lists the index patterns the key may read. It must cover every pattern the source or the deployment reads; if you choose other patterns later, create a key that covers them.",
+          "code": {
+            "language": "json",
+            "body": "{\n  \"agentic_soc_read\": {\n    \"cluster\": [],\n    \"indices\": [\n      {\n        \"names\": [\"all-logs-*\"],\n        \"privileges\": [\"read\", \"view_index_metadata\"]\n      }\n    ]\n  }\n}",
+            "patterns": "all-logs-*"
+          },
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 3: name the key and limit it to reading",
+            "alt": "A drawing of the Create API key form: the name agentic-soc-read (1), the switch that sets the key's privileges turned on (2) and role descriptors that allow read and view_index_metadata on all-logs-* (3).",
+            "light": {
+              "src": "assets/guides/elasticsearch-read-key/form-light.svg",
+              "width": 640,
+              "height": 416
+            },
+            "dark": {
+              "src": "assets/guides/elasticsearch-read-key/form-dark.svg",
+              "width": 640,
+              "height": 416
+            }
+          }
+        },
+        {
+          "text": "Select **Create API key**, then copy the **Encoded** value (1). Agentic SOC sends it as `Authorization: ApiKey` followed by that value.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 4: copy the Encoded value",
+            "alt": "A drawing of the new key: the Encoded format chosen and the key's value with a Copy button (1), under a note that the key is shown only once.",
+            "light": {
+              "src": "assets/guides/elasticsearch-read-key/copy-light.svg",
+              "width": 640,
+              "height": 312
+            },
+            "dark": {
+              "src": "assets/guides/elasticsearch-read-key/copy-dark.svg",
+              "width": 640,
+              "height": 312
+            }
+          }
+        },
+        {
+          "text": "Without the Kibana form, run this request in **Dev Tools** and copy `encoded` from the answer.",
+          "code": {
+            "language": "json",
+            "body": "POST /_security/api_key\n{\n  \"name\": \"agentic-soc-read\",\n  \"role_descriptors\": {\n    \"agentic_soc_read\": {\n      \"cluster\": [],\n      \"indices\": [\n        {\n          \"names\": [\"all-logs-*\"],\n          \"privileges\": [\"read\", \"view_index_metadata\"]\n        }\n      ]\n    }\n  }\n}",
+            "patterns": "all-logs-*"
+          },
+          "figure": null
+        },
+        {
+          "text": "Paste the value into the read-only key field: **API key (read-only)** on a source, or **Elasticsearch read-only API key** in **Settings**, **Secret keys**. On a source, select **Test connection**: its identity and privileges checks confirm that the key can read and nothing more.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Elasticsearch API keys",
+          "href": "https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys",
+          "publisher": "Elastic documentation"
+        },
+        {
+          "label": "Create an API key",
+          "href": "https://www.elastic.co/docs/api/elasticsearch/operation/operation-security-create-api-key",
+          "publisher": "Elastic API reference"
+        }
+      ],
+      "help": "sources/keys/#elasticsearch-read-key",
+      "see": []
+    },
+    {
+      "id": "elastic-cloud-endpoint",
+      "title": "Find your Elastic Cloud endpoint",
+      "verified_on": "2026-12-22",
+      "verified_against": "Elastic Cloud Hosted and the Elastic connection details documentation",
+      "warnings": [
+        "Paste the Elasticsearch endpoint, not the Cloud ID. The Cloud ID is for Beats and Logstash."
+      ],
+      "steps": [
+        {
+          "text": "In the Elastic Cloud console, open your deployment and select **Manage**. Under **Application endpoints**, copy the **Elasticsearch** endpoint (1). In Kibana, **Help** then **Connection details** shows the same endpoint.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: copy the Elasticsearch endpoint",
+            "alt": "A drawing of a deployment's Manage page in the Elastic Cloud console: under Application endpoints, the Elasticsearch endpoint with a Copy button (1).",
+            "light": {
+              "src": "assets/guides/elastic-cloud-endpoint/endpoint-light.svg",
+              "width": 640,
+              "height": 312
+            },
+            "dark": {
+              "src": "assets/guides/elastic-cloud-endpoint/endpoint-dark.svg",
+              "width": 640,
+              "height": 312
+            }
+          }
+        },
+        {
+          "text": "Paste it into **Elasticsearch URL**. A hosted deployment uses a public certificate, so leave **CA certificate (PEM)** empty.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Create the key in the deployment's Kibana with the guide Create a read-only Elasticsearch API key. Do not use the API key that **Connection details** offers: it gets your own privileges, and Agentic SOC refuses a key with more than read access.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Do not use an Elastic Cloud API key from the organisation settings. It manages your Cloud organisation and cannot read a deployment's data.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Find your connection details",
+          "href": "https://www.elastic.co/docs/solutions/elasticsearch-solution-project/search-connection-details",
+          "publisher": "Elastic documentation"
+        },
+        {
+          "label": "API key types",
+          "href": "https://www.elastic.co/docs/deploy-manage/api-keys",
+          "publisher": "Elastic documentation"
+        }
+      ],
+      "help": "sources/keys/#elastic-cloud-endpoint",
+      "see": [
+        {
+          "id": "elasticsearch-read-key",
+          "title": "Create a read-only Elasticsearch API key",
+          "help": "sources/keys/#elasticsearch-read-key"
+        }
+      ]
+    },
+    {
+      "id": "receiver-token",
+      "title": "Create a token for a webhook source",
+      "verified_on": "2026-12-22",
+      "verified_against": "Agentic SOC 0.2.2 and the Fluent Bit and Vector HTTP output documentation",
+      "warnings": [
+        "Agentic SOC never shows a saved token again. Copy it for the sender before you save."
+      ],
+      "steps": [
+        {
+          "text": "No vendor issues this token: you create it. Select **Generate a token** under **Bearer token**, or run `openssl rand -base64 32`.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Set **Authentication** to `bearer`, copy the token for the sender and save the source.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Copy the **Address** the saved source shows. It is this Console's address followed by `/api/ingest/` and the source ID.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Point the sender at that address with the header `Authorization: Bearer` followed by the token. For Fluent Bit, use its `http` output:",
+          "code": {
+            "language": "yaml",
+            "body": "pipeline:\n  outputs:\n    - name: http\n      match: '*'\n      host: soc.example.com\n      port: 443\n      uri: /api/ingest/edr-webhook\n      tls: on\n      format: json\n      header:\n        - Authorization Bearer YOUR_TOKEN",
+            "patterns": null
+          },
+          "figure": null
+        },
+        {
+          "text": "For Vector, use the `http` sink with `uri` set to the address, `encoding.codec` set to `json`, and `auth.strategy` set to `bearer` with the token.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Open the source's **Test** tab. The receiver checks show the first delivery.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "HTTP output",
+          "href": "https://docs.fluentbit.io/manual/data-pipeline/outputs/http",
+          "publisher": "Fluent Bit documentation"
+        },
+        {
+          "label": "HTTP sink",
+          "href": "https://vector.dev/docs/reference/configuration/sinks/http/",
+          "publisher": "Vector documentation"
+        }
+      ],
+      "help": "sources/keys/#receiver-token",
+      "see": []
+    },
+    {
+      "id": "hec-token",
+      "title": "Create a token for a Splunk HEC source",
+      "verified_on": "2026-12-22",
+      "verified_against": "Agentic SOC 0.2.2",
+      "warnings": [
+        "Agentic SOC does not serve /services/collector. Splunk forwarders and the Fluent Bit splunk output add that path, so they cannot send here. Use a sender whose full address you can set."
+      ],
+      "steps": [
+        {
+          "text": "No vendor issues this token: you create it. Select **Generate a token** under **HEC token**, or run `openssl rand -base64 32`.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Set **Authentication** to `bearer`, copy the token for the sender and save the source.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Copy the **Address** the saved source shows. It is this Console's address followed by `/api/ingest/` and the source ID.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Point a sender whose full address you can set at that address, with the header `Authorization: Splunk` followed by the token. Send HEC event envelopes, one JSON object per line:",
+          "code": {
+            "language": "http",
+            "body": "POST https://soc.example.com/api/ingest/splunk-hec\nAuthorization: Splunk YOUR_TOKEN\nContent-Type: application/json\n\n{\"event\": {\"message\": \"Synthetic check\"}, \"time\": 1766400000, \"host\": \"sensor-07\"}",
+            "patterns": null
+          },
+          "figure": null
+        },
+        {
+          "text": "Open the source's **Test** tab to see the first delivery.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [],
+      "help": "sources/keys/#hec-token",
+      "see": []
+    },
+    {
+      "id": "event-hubs-connection",
+      "title": "Get an Azure Event Hubs connection string",
+      "verified_on": "2026-12-22",
+      "verified_against": "the Microsoft Learn page on Event Hubs connection strings",
+      "warnings": [
+        "Use a policy with Listen only. Never use the namespace's RootManageSharedAccessKey, which can manage every event hub in the namespace."
+      ],
+      "steps": [
+        {
+          "text": "In the Azure portal, open the Event Hubs namespace, select **Event Hubs** under **Entities** and open the event hub Agentic SOC should read.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Select **Shared access policies** (1) under **Settings** and add a policy (2) with **Listen** (3) only. An event hub has no policy until you add one.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 2: add a Listen-only policy",
+            "alt": "A drawing of an event hub's page in the Azure portal: Shared access policies selected in the menu (1), the Add button (2) and a new policy with only Listen ticked (3).",
+            "light": {
+              "src": "assets/guides/event-hubs-connection/policy-light.svg",
+              "width": 640,
+              "height": 296
+            },
+            "dark": {
+              "src": "assets/guides/event-hubs-connection/policy-dark.svg",
+              "width": 640,
+              "height": 296
+            }
+          }
+        },
+        {
+          "text": "Select the policy and copy **Connection string-primary key** (1). It ends with `EntityPath=` and the event hub's name.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 3: copy the connection string",
+            "alt": "A drawing of the policy's keys: the Connection string-primary key field with a Copy button (1), its value ending in EntityPath=security-logs.",
+            "light": {
+              "src": "assets/guides/event-hubs-connection/copy-light.svg",
+              "width": 640,
+              "height": 280
+            },
+            "dark": {
+              "src": "assets/guides/event-hubs-connection/copy-dark.svg",
+              "width": 640,
+              "height": 280
+            }
+          }
+        },
+        {
+          "text": "Paste it into **Connection string**, and the event hub's name into **Event Hub name**. Both name the same event hub.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Get an Event Hubs connection string",
+          "href": "https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-get-connection-string",
+          "publisher": "Microsoft Learn"
+        }
+      ],
+      "help": "sources/keys/#event-hubs-connection",
+      "see": []
+    },
+    {
+      "id": "virustotal-key",
+      "title": "Find your VirusTotal API key",
+      "verified_on": "2026-12-22",
+      "verified_against": "the VirusTotal API documentation",
+      "warnings": [
+        "The free public API allows 4 lookups a minute and 500 a day and must not be used in commercial products or services. Check VirusTotal's terms before using the free key at work."
+      ],
+      "steps": [
+        {
+          "text": "Sign in to VirusTotal, open your profile menu and select **API key** (1). The page is `virustotal.com/gui/my-apikey`. Copy the key (2).",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: open API key and copy it",
+            "alt": "A drawing of the VirusTotal profile menu with API key highlighted (1) and the API key page showing the key with a Copy button (2).",
+            "light": {
+              "src": "assets/guides/virustotal-key/apikey-light.svg",
+              "width": 640,
+              "height": 240
+            },
+            "dark": {
+              "src": "assets/guides/virustotal-key/apikey-dark.svg",
+              "width": 640,
+              "height": 240
+            }
+          }
+        },
+        {
+          "text": "Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_VIRUSTOTAL_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Public vs Premium API",
+          "href": "https://docs.virustotal.com/reference/public-vs-premium-api",
+          "publisher": "VirusTotal documentation"
+        },
+        {
+          "label": "API overview",
+          "href": "https://docs.virustotal.com/reference/overview",
+          "publisher": "VirusTotal documentation"
+        }
+      ],
+      "help": "administration/keys/#virustotal-key",
+      "see": []
+    },
+    {
+      "id": "abuseipdb-key",
+      "title": "Create an AbuseIPDB API key",
+      "verified_on": "2026-12-22",
+      "verified_against": "the AbuseIPDB API documentation",
+      "warnings": [],
+      "steps": [
+        {
+          "text": "Create a free AbuseIPDB account and open **API keys** (1), at `abuseipdb.com/account/api/keys`. Create a key (2) and copy it.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: create a key",
+            "alt": "A drawing of the AbuseIPDB account page with API keys highlighted in its menu (1) and a button that creates a key (2).",
+            "light": {
+              "src": "assets/guides/abuseipdb-key/keys-light.svg",
+              "width": 640,
+              "height": 240
+            },
+            "dark": {
+              "src": "assets/guides/abuseipdb-key/keys-dark.svg",
+              "width": 640,
+              "height": 240
+            }
+          }
+        },
+        {
+          "text": "Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSEIPDB_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "API documentation",
+          "href": "https://docs.abuseipdb.com/",
+          "publisher": "AbuseIPDB documentation"
+        }
+      ],
+      "help": "administration/keys/#abuseipdb-key",
+      "see": []
+    },
+    {
+      "id": "abusech-auth-key",
+      "title": "Create an abuse.ch Auth-Key",
+      "verified_on": "2026-12-22",
+      "verified_against": "the abuse.ch authentication notice and the ThreatFox API page",
+      "warnings": [
+        "Since 30 June 2025 abuse.ch requires an Auth-Key. Without one, URLhaus, ThreatFox and MalwareBazaar do not run."
+      ],
+      "steps": [
+        {
+          "text": "Sign in at `auth.abuse.ch` with an X, LinkedIn, Google or GitHub account.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Connect a second sign-in method as a backup and select **Save profile** (1). Then, in the **Optional** section, create your personal Auth-Key (2) and copy it.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 2: save your profile and create the key",
+            "alt": "A drawing of the abuse.ch profile page: the Save profile button (1) and, under Optional, the control that creates your Auth-Key (2).",
+            "light": {
+              "src": "assets/guides/abusech-auth-key/profile-light.svg",
+              "width": 640,
+              "height": 280
+            },
+            "dark": {
+              "src": "assets/guides/abusech-auth-key/profile-dark.svg",
+              "width": 640,
+              "height": 280
+            }
+          }
+        },
+        {
+          "text": "Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If URLhaus shows `no_answer`, abuse.ch did not answer, most often because the key is wrong.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSECH_AUTH_KEY` in the deployment's `.env` file; until then, the Console installs no update.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Community First",
+          "href": "https://abuse.ch/blog/community-first/",
+          "publisher": "abuse.ch"
+        },
+        {
+          "label": "ThreatFox API",
+          "href": "https://threatfox.abuse.ch/api/",
+          "publisher": "abuse.ch documentation"
+        }
+      ],
+      "help": "administration/keys/#abusech-auth-key",
+      "see": []
+    },
+    {
+      "id": "greynoise-key",
+      "title": "Find your GreyNoise Community API key",
+      "verified_on": "2026-12-22",
+      "verified_against": "the GreyNoise documentation",
+      "warnings": [],
+      "steps": [
+        {
+          "text": "Create a free GreyNoise account and open `viz.greynoise.io/account/api-key`. Select **View API Key** (1) and copy the key (2).",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: show and copy the key",
+            "alt": "A drawing of the GreyNoise account page: the View API Key button (1) and the key with a Copy button (2).",
+            "light": {
+              "src": "assets/guides/greynoise-key/apikey-light.svg",
+              "width": 640,
+              "height": 272
+            },
+            "dark": {
+              "src": "assets/guides/greynoise-key/apikey-dark.svg",
+              "width": 640,
+              "height": 272
+            }
+          }
+        },
+        {
+          "text": "Paste it into **GreyNoise API key** on the GreyNoise enrichment panel, select **Save** and turn the provider on. It stays off until you turn it on.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Free accounts get a small weekly allowance of lookups; the GreyNoise page shows the current figure. Results are cached, which makes the allowance go further.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_GREYNOISE_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Using the Community API",
+          "href": "https://docs.greynoise.io/docs/using-the-greynoise-community-api",
+          "publisher": "GreyNoise documentation"
+        }
+      ],
+      "help": "administration/keys/#greynoise-key",
+      "see": []
+    },
+    {
+      "id": "openai-key",
+      "title": "Create an OpenAI API key",
+      "verified_on": "2026-12-22",
+      "verified_against": "the OpenAI help article on API key permissions",
+      "warnings": [
+        "Copy the key when it is shown. If you lose it, create a new one."
+      ],
+      "steps": [
+        {
+          "text": "In the OpenAI API platform, choose the project the key belongs to and open **API keys** (1). Select **Create new secret key** (2).",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: open API keys",
+            "alt": "A drawing of the OpenAI API platform with a project's API keys page highlighted (1) and the Create new secret key button (2).",
+            "light": {
+              "src": "assets/guides/openai-key/keys-light.svg",
+              "width": 640,
+              "height": 240
+            },
+            "dark": {
+              "src": "assets/guides/openai-key/keys-dark.svg",
+              "width": 640,
+              "height": 240
+            }
+          }
+        },
+        {
+          "text": "Name the key. If your policy asks for least privilege, choose **Restricted** (1) and allow what Agentic SOC uses: model requests and embeddings, plus files and batches if you turn on batch pricing.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 2: name the key and limit it",
+            "alt": "A drawing of the Create new secret key dialog: a name, and Restricted chosen under Permissions (1).",
+            "light": {
+              "src": "assets/guides/openai-key/create-light.svg",
+              "width": 640,
+              "height": 280
+            },
+            "dark": {
+              "src": "assets/guides/openai-key/create-dark.svg",
+              "width": 640,
+              "height": 280
+            }
+          }
+        },
+        {
+          "text": "Copy the key and paste it into **OpenAI API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_OPENAI_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Assign API key permissions",
+          "href": "https://help.openai.com/en/articles/8867743-assign-api-key-permissions",
+          "publisher": "OpenAI help"
+        }
+      ],
+      "help": "administration/keys/#openai-key",
+      "see": []
+    },
+    {
+      "id": "anthropic-key",
+      "title": "Create an Anthropic API key",
+      "verified_on": "2026-12-22",
+      "verified_against": "the Claude API documentation on getting an API key",
+      "warnings": [
+        "The Claude Console shows the full key only once.",
+        "An Admin API key cannot call Claude. Create a Developer API key."
+      ],
+      "steps": [
+        {
+          "text": "Sign in to the Claude Console and open **API keys** (1), at `platform.claude.com/keys/api-keys`. Select **Create key** (2); if the dialog first offers other ways to connect, choose **Somewhere else**.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: open API keys",
+            "alt": "A drawing of the Claude Console with API keys highlighted in its menu (1) and the Create key button (2).",
+            "light": {
+              "src": "assets/guides/anthropic-key/keys-light.svg",
+              "width": 640,
+              "height": 240
+            },
+            "dark": {
+              "src": "assets/guides/anthropic-key/keys-dark.svg",
+              "width": 640,
+              "height": 240
+            }
+          }
+        },
+        {
+          "text": "Name the key and choose when it expires; you cannot change that later. Keep yourself as the linked account, or choose a service account if you are an organisation admin.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Copy the key and paste it into **Anthropic API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ANTHROPIC_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Get your Claude API key",
+          "href": "https://platform.claude.com/docs/en/get-api-key",
+          "publisher": "Anthropic documentation"
+        }
+      ],
+      "help": "administration/keys/#anthropic-key",
+      "see": []
+    },
+    {
+      "id": "teams-workflow",
+      "title": "Create a Teams Workflows webhook",
+      "verified_on": "2026-12-22",
+      "verified_against": "the Microsoft Learn page on incoming webhooks with Workflows",
+      "warnings": [
+        "Microsoft retired the Office 365 connector webhooks in May 2026. An address from the older Incoming Webhook connector no longer delivers.",
+        "A workflow belongs to the person who created it. Add a co-owner so alerts keep arriving if that person leaves."
+      ],
+      "steps": [
+        {
+          "text": "In Teams, go to the channel that should receive alerts, select **More options** (1) next to it, then **Workflows** (2).",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 1: open Workflows from the channel",
+            "alt": "A drawing of a Teams channel list: the More options button next to a channel (1) and its menu with Workflows (2).",
+            "light": {
+              "src": "assets/guides/teams-workflow/channel-light.svg",
+              "width": 640,
+              "height": 240
+            },
+            "dark": {
+              "src": "assets/guides/teams-workflow/channel-dark.svg",
+              "width": 640,
+              "height": 240
+            }
+          }
+        },
+        {
+          "text": "Choose the template **Send webhook alerts to a channel** (1), check its settings and select **Save**.",
+          "code": null,
+          "figure": {
+            "kind": "schematic",
+            "title": "Step 2: choose the webhook alert template",
+            "alt": "A drawing of the Workflows templates in Teams with the Send webhook alerts to a channel template marked (1) and a Save button.",
+            "light": {
+              "src": "assets/guides/teams-workflow/template-light.svg",
+              "width": 640,
+              "height": 248
+            },
+            "dark": {
+              "src": "assets/guides/teams-workflow/template-dark.svg",
+              "width": 640,
+              "height": 248
+            }
+          }
+        },
+        {
+          "text": "Copy the webhook link the workflow shows and paste it into **Workflows webhook URL** on the Teams channel here. Keep **Message format** on **Adaptive Card (Workflows)**.",
+          "code": null,
+          "figure": null
+        },
+        {
+          "text": "Select **Send test** to check that an alert arrives.",
+          "code": null,
+          "figure": null
+        }
+      ],
+      "links": [
+        {
+          "label": "Create an Incoming Webhook",
+          "href": "https://learn.microsoft.com/en-us/microsoftteams/platform/webhooks-and-connectors/how-to/add-incoming-webhook",
+          "publisher": "Microsoft Learn"
+        }
+      ],
+      "help": "administration/keys/#teams-workflow",
+      "see": []
+    }
+  ]
+}

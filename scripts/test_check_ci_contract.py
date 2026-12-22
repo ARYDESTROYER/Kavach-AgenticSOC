@@ -139,6 +139,7 @@ def _ci_workflow() -> dict[str, object]:
         {"run": "python scripts/build_app_knowledge.py --check"},
         {"run": "python scripts/test_build_release_notes.py\npython scripts/build_release_notes.py --check\n"},
         {"run": "python scripts/build_hunt_usecases.py --check"},
+        {"run": "python scripts/test_build_key_guides.py\npython scripts/build_key_guides.py --check\n"},
     ]
     gated = [
         "quality",
@@ -458,6 +459,15 @@ class WorkflowPolicyTests(unittest.TestCase):
         workflow = policy._load(policy.WORKFLOW_DIR / "ci.yml")
         text = policy._job_run_text(workflow["jobs"]["docs"])
         self.assertIn("python scripts/build_hunt_usecases.py --check", text)
+
+    def test_the_real_ci_workflow_checks_the_key_guides(self) -> None:
+        """Round 21 (KGD): the docs lane tests the key guide generator and checks its
+        outputs are current; removing the check fails the contract."""
+        self.assertIn("python scripts/build_key_guides.py --check", policy.DOCS_GENERATED_CHECKS)
+        workflow = policy._load(policy.WORKFLOW_DIR / "ci.yml")
+        text = policy._job_run_text(workflow["jobs"]["docs"])
+        self.assertIn("python scripts/test_build_key_guides.py", text)
+        self.assertIn("python scripts/build_key_guides.py --check", text)
 
     def test_the_contributing_guide_runs_the_hunt_lane_as_ci_does(self) -> None:
         """Review OPS-3: the local command for the Hunt evaluation gate in CONTRIBUTING.md runs

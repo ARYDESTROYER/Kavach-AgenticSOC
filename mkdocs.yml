@@ -114,6 +114,12 @@ exclude_docs: |
   # The curated What's new notes are generator input (scripts/build_release_notes.py
   # renders releases/whats-new.md from them), not Help Center files.
   releases/notes/
+  # The key guide data is generator input too (scripts/build_key_guides.py renders
+  # sources/keys.md, administration/keys.md and assets/guides/). The leading slash
+  # anchors the pattern to docs/: a pattern with only a trailing slash matches a folder
+  # of that name at any depth, so "guides/" would also drop docs/assets/guides/, every
+  # drawing and Console picture, with no warning from a strict build.
+  /guides/
   # Screenshots used only by the repository README.md and INSTALL.md, kept out
   # of the bundled Help Center and so out of the Console image.
   assets/screenshots/audit-log.webp
@@ -173,11 +179,13 @@ nav:
           - Authentication: administration/authentication.md
           - Models and spend: administration/models-spend.md
           - Notifications: administration/notifications.md
+          - Where to find other keys: administration/keys.md
           - Customization: administration/customization.md
           - Reset controls: administration/reset.md
       - Connect data sources:
           - Source overview: sources/index.md
           - Support matrix: sources/support-matrix.md
+          - Where to find source keys: sources/keys.md
           - Pull connectors: sources/pull.md
           - HTTP and syslog: sources/http-syslog.md
           - Queues and object stores: sources/queues-object-stores.md

@@ -1,0 +1,37 @@
+# Held key guide (Round 21 KGD SPEC 8.2, KGD-D6). Validated, never rendered, indexed or
+# linked until this backend can read the Wazuh indexer.
+schema = 1
+
+[guide]
+id = "wazuh-read-user"
+title = "Create a read-only Wazuh indexer user"
+status = "held"
+page = "sources"
+order = 70
+verified_on = 2026-12-22
+verified_against = "the Wazuh indexer security documentation"
+warnings = [
+  "Connect to the Wazuh indexer, not the Wazuh dashboard, and never map the user to an administrator role.",
+]
+
+[[guide.applies_to]]
+surface = "source"
+id = "wazuh"
+field = "es_api_key"
+
+[[guide.links]]
+label = "Wazuh indexer security"
+href = "https://documentation.wazuh.com/current/user-manual/wazuh-indexer/security.html"
+publisher = "Wazuh documentation"
+
+[[guide.steps]]
+text = "In the Wazuh dashboard, open the menu, then **Indexer management**, **Security** and **Internal users**, and select **Create internal user**."
+
+[[guide.steps]]
+text = "Open **Roles** and create a role with `read` on `wazuh-alerts-*`, or use the indexer's built-in read role for alerts where your version has it. Map the user to it under **Mapped users**, **Manage mapping**. Do not map it to `kibana_user`."
+
+[[guide.steps]]
+text = "The address is the Wazuh indexer, port 9200 by default, not the Wazuh dashboard."
+
+[[guide.steps]]
+text = "This backend cannot read the Wazuh indexer yet, so this guide waits for its read path."

@@ -1,0 +1,67 @@
+# Key guide G8 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "abusech-auth-key"
+title = "Create an abuse.ch Auth-Key"
+status = "ready"
+page = "administration"
+order = 30
+verified_on = 2026-12-22
+verified_against = "the abuse.ch authentication notice and the ThreatFox API page"
+warnings = [
+  "Since 30 June 2025 abuse.ch requires an Auth-Key. Without one, URLhaus, ThreatFox and MalwareBazaar do not run.",
+]
+
+[[guide.applies_to]]
+surface = "enrichment"
+id = "urlhaus"
+
+[[guide.applies_to]]
+surface = "enrichment"
+id = "threatfox"
+
+[[guide.applies_to]]
+surface = "enrichment"
+id = "malwarebazaar"
+
+[[guide.links]]
+label = "Community First"
+href = "https://abuse.ch/blog/community-first/"
+publisher = "abuse.ch"
+
+[[guide.links]]
+label = "ThreatFox API"
+href = "https://threatfox.abuse.ch/api/"
+publisher = "abuse.ch documentation"
+
+[[guide.steps]]
+text = "Sign in at `auth.abuse.ch` with an X, LinkedIn, Google or GitHub account."
+
+[[guide.steps]]
+text = "Connect a second sign-in method as a backup and select **Save profile** (1). Then, in the **Optional** section, create your personal Auth-Key (2) and copy it."
+[guide.steps.figure]
+frame = "profile"
+
+[[guide.steps]]
+text = "Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three."
+
+[[guide.steps]]
+text = "To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If URLhaus shows `no_answer`, abuse.ch did not answer, most often because the key is wrong."
+
+[[guide.steps]]
+text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSECH_AUTH_KEY` in the deployment's `.env` file; until then, the Console installs no update."
+
+[[guide.frames]]
+id = "profile"
+title = "Step 2: save your profile and create the key"
+alt = "A drawing of the abuse.ch profile page: the Save profile button (1) and, under Optional, the control that creates your Auth-Key (2)."
+path = ["abuse.ch", "Authentication portal", "Profile"]
+heading = "Your profile"
+rows = [
+  { kind = "note", text = "Connected sign-in methods: 2" },
+  { kind = "button", id = "save", label = "Save profile", primary = true },
+  { kind = "note", text = "Optional" },
+  { kind = "button", id = "key", label = "Generate Auth-Key" },
+]
+callouts = [ { n = 1, at = "save" }, { n = 2, at = "key" } ]

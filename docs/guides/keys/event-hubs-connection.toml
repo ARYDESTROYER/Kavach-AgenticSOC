@@ -1,0 +1,73 @@
+# Key guide G5 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "event-hubs-connection"
+title = "Get an Azure Event Hubs connection string"
+status = "ready"
+page = "sources"
+order = 50
+verified_on = 2026-12-22
+verified_against = "the Microsoft Learn page on Event Hubs connection strings"
+warnings = [
+  "Use a policy with Listen only. Never use the namespace's RootManageSharedAccessKey, which can manage every event hub in the namespace.",
+]
+
+[[guide.applies_to]]
+surface = "source"
+id = "azure_event_hub"
+field = "connection_string"
+
+[[guide.links]]
+label = "Get an Event Hubs connection string"
+href = "https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-get-connection-string"
+publisher = "Microsoft Learn"
+
+[[guide.steps]]
+text = "In the Azure portal, open the Event Hubs namespace, select **Event Hubs** under **Entities** and open the event hub Agentic SOC should read."
+
+[[guide.steps]]
+text = "Select **Shared access policies** (1) under **Settings** and add a policy (2) with **Listen** (3) only. An event hub has no policy until you add one."
+[guide.steps.figure]
+frame = "policy"
+
+[[guide.steps]]
+text = "Select the policy and copy **Connection string-primary key** (1). It ends with `EntityPath=` and the event hub's name."
+[guide.steps.figure]
+frame = "copy"
+
+[[guide.steps]]
+text = "Paste it into **Connection string**, and the event hub's name into **Event Hub name**. Both name the same event hub."
+
+[[guide.frames]]
+id = "policy"
+title = "Step 2: add a Listen-only policy"
+alt = "A drawing of an event hub's page in the Azure portal: Shared access policies selected in the menu (1), the Add button (2) and a new policy with only Listen ticked (3)."
+path = ["Azure portal", "Event Hubs namespace", "Event Hubs", "security-logs"]
+heading = "Shared access policies"
+menu = [
+  { label = "Overview" },
+  { label = "Consumer groups" },
+  { label = "Shared access policies", hot = true, id = "policies" },
+  { label = "Properties" },
+]
+rows = [
+  { kind = "button", id = "add", label = "Add", primary = true },
+  { kind = "field", label = "Policy name", value = "agentic-soc-listen" },
+  { kind = "toggle", id = "listen", label = "Listen", on = true },
+  { kind = "note", text = "Manage and Send stay off." },
+]
+callouts = [ { n = 1, at = "policies" }, { n = 2, at = "add" }, { n = 3, at = "listen" } ]
+
+[[guide.frames]]
+id = "copy"
+title = "Step 3: copy the connection string"
+alt = "A drawing of the policy's keys: the Connection string-primary key field with a Copy button (1), its value ending in EntityPath=security-logs."
+path = ["Azure portal", "Event Hubs", "security-logs", "agentic-soc-listen"]
+heading = "agentic-soc-listen"
+rows = [
+  { kind = "field", label = "Primary key", value = "********" },
+  { kind = "field", id = "cs", label = "Connection string-primary key", value = "Endpoint=sb://...;EntityPath=security-logs" },
+  { kind = "button", label = "Copy" },
+]
+callouts = [ { n = 1, at = "cs" } ]
