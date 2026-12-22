@@ -21,3 +21,9 @@ def test_the_console_readme_describes_the_one_write_source_save() -> None:
     text = README.read_text(encoding="utf-8")
     assert "sources/{id}/secrets" not in text
     assert "one write to `POST /api/sources`" in text
+
+
+def test_the_console_readme_has_no_dash_punctuation() -> None:
+    """Review FIX-X10: the copy rules allow no em or en dash."""
+    text = README.read_text(encoding="utf-8")
+    assert "\u2014" not in text and "\u2013" not in text

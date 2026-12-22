@@ -7959,7 +7959,7 @@
    "page": "sources/feeds-mapping.md",
    "anchor": "feed-roles",
    "heading": "Feed roles",
-   "text": "One pull source can have multiple feeds. Each feed has its own pattern and cursor, and\nevery feed needs a role: there is no default. The Console asks for a choice (\"Choose a\nrole for feed N\") before it saves, and offers the role the source's test suggests,\nmarked **(suggested)** with its reason, for example \"Suggested: Alerts, because 87% of\ndocuments are event.kind: alert.\"\n\n| Role | Behavior |\n| --- | --- |\n| **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |\n| **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |\n| **Ignore** (`ignore`) | The feed is dropped at ingest and left out of every read: its events never form cases, and Logs, chat and investigations do not show them. A pattern an index wildcard cannot express (a character class or a list) is still left out of the rows, but a count may include its events |",
+   "text": "One pull source can have multiple feeds. Each feed has its own pattern and cursor, and\nevery feed needs a role: there is no default. The Console asks for a choice (\"Choose a\nrole for feed N\") before it saves, and offers the role the source's test suggests,\nmarked **(suggested)** with its reason, for example \"Suggested: Alerts, because 87% of\ndocuments are event.kind: alert.\"\n\n| Role | Behaviour |\n| --- | --- |\n| **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |\n| **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |\n| **Ignore** (`ignore`) | The feed is dropped at ingest and left out of every read: its events never form cases, and Logs, chat and investigations do not show them. A pattern an index wildcard cannot express (a character class or a list) is still left out of the rows, but a count may include its events |",
    "console": []
   },
   {
@@ -9034,7 +9034,7 @@
    "page": "operations/health-backup.md",
    "anchor": "what-each-check-means",
    "heading": "What each check means",
-   "text": "This note never changes the verdict. A count that grows by about one every poll means the step\nfails each time it runs; read the backend log for its error.",
+   "text": "This note never changes the verdict. A count that keeps growing while the backend runs means the\nstep fails each time it tries; read the backend log for its error.",
    "console": []
   },
   {
@@ -9871,7 +9871,7 @@
    "page": "operations/troubleshooting.md",
    "anchor": "event-cases-that-wait-for-budget-room-did-not-start-on-postgresql",
    "heading": "Event cases that wait for budget room did not start on PostgreSQL",
-   "text": "Before version 0.2.2, on the PostgreSQL state backend, the pass that starts event\ninvestigations held back by the per-tick cap or by the events share of the budget could not\nread its queue: each time it ran, the backend logged \"Event-born deferred queue read failed\"\nand those cases kept waiting.\n\nVersion 0.2.2 reads the queue. After upgrading, cases decided in the last 24 hours start as\nbudget room allows; older ones start when their signal fires again. If the read fails again,\nHealth shows the note \"background steps failed and were skipped\".",
+   "text": "Before version 0.2.2, on the PostgreSQL state backend, the pass that starts event\ninvestigations held back by the per-tick cap or by the events share of the budget could not\nread its queue: each time it ran, the backend logged \"Event-born deferred queue read failed\"\nand those cases kept waiting.\n\nVersion 0.2.2 reads the queue. After upgrading, cases decided in the last 24 hours start as\nbudget room allows; older ones start when their signal fires again. If the read fails again,\nHealth shows the note **Background steps failed and were skipped** (see\nThe Health page).",
    "console": []
   },
   {

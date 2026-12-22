@@ -16,7 +16,7 @@ role for feed N") before it saves, and offers the role the source's test suggest
 marked **(suggested)** with its reason, for example "Suggested: Alerts, because 87% of
 documents are event.kind: alert."
 
-| Role | Behavior |
+| Role | Behaviour |
 | --- | --- |
 | **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |
 | **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |

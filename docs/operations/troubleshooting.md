@@ -80,7 +80,8 @@ and those cases kept waiting.
 
 Version 0.2.2 reads the queue. After upgrading, cases decided in the last 24 hours start as
 budget room allows; older ones start when their signal fires again. If the read fails again,
-Health shows the note "background steps failed and were skipped".
+Health shows the note **Background steps failed and were skipped** (see
+[The Health page](health-backup.md#the-health-page)).
 
 ## Notifications do not arrive
 

@@ -1,7 +1,7 @@
 # Agentic SOC Console (`webui/`)
 
 A self-hosted single-page app (Vite + React 18 + TypeScript + Tailwind CSS +
-shadcn-style primitives on Radix UI — **not** `@elastic/eui`) for the
+shadcn-style primitives on Radix UI, **not** `@elastic/eui`) for the
 vendor-agnostic Agentic SOC API. This **is** the primary UI (the
 legacy Kibana plugin is archived, see [`../archive/README.md`](../archive/README.md)):
 the browser talks to the FastAPI backend **directly**, with no Kibana and no
@@ -44,7 +44,7 @@ that connector in the Console.
 ## Authentication
 
 Login, 6-role RBAC (+ operator-defined custom roles), MFA (TOTP), and OIDC SSO
-are **built into this app** — not something you bring yourself. Auth is
+are **built into this app**, not something you bring yourself. Auth is
 **default OFF** (the no-auth "everyone is super_admin" mode is the out-of-the-box
 experience); set `TLSOC_AUTH_ENABLED=true` on the backend to turn on the login
 screen and enforce RBAC. See `SECURITY.md` for the full model.
@@ -95,12 +95,12 @@ commit touching `webui/` (see `AGENTS.md` §7/§8).
 ## Production (Docker)
 
 The container path bundles the build + an nginx that serves the SPA and
-reverse-proxies the API — the browser only ever calls **relative** `/api/*` paths,
+reverse-proxies the API: the browser only ever calls **relative** `/api/*` paths,
 so it never needs to know the backend's address (no CORS, no Kibana proxy):
 
-- **`webui/Dockerfile`** — multi-stage: `node:22-alpine` runs `npm ci` +
+- **`webui/Dockerfile`**, multi-stage: `node:22-alpine` runs `npm ci` +
   `npm run build`, then `nginx:1.27-alpine` serves `dist/`.
-- **`webui/nginx.conf`** — `location /api/` proxies to `http://tlsoc-backend:8088`
+- **`webui/nginx.conf`**: `location /api/` proxies to `http://tlsoc-backend:8088`
   (300s timeouts for long LLM investigations; a separate unbuffered
   `location /api/events` handles the live SSE stream); everything else falls back
   to `index.html` (SPA routing); hashed assets are long-cached, while
@@ -155,19 +155,19 @@ for the full threat model and hardening notes.
 
 ## Design system
 
-The console shares one look end-to-end — reuse it rather than re-rolling styles:
+The console shares one look end to end; reuse it rather than re-rolling styles:
 
-- **Tokens**: `src/styles/theme.css` — CSS custom properties (dual light/dark),
-  consumed through Tailwind. Semantic colors (severity/status/verdict) come from
+- **Tokens**: `src/styles/theme.css`, CSS custom properties (dual light/dark),
+  consumed through Tailwind. Semantic colours (severity/status/verdict) come from
   `src/soc/components/palette.ts`.
-- **Primitives**: `src/ui/*` — shadcn-style wrappers over Radix UI (`button`,
+- **Primitives**: `src/ui/*`, shadcn-style wrappers over Radix UI (`button`,
   `card`, `dialog`, `select`, `tabs`, `table`, `tooltip`, `sheet`, …). Wrap them,
   don't fork them.
-- **Cross-cutting catalog**: `src/design-system/*` — the public `LoadingState` /
+- **Cross-cutting catalog**: `src/design-system/*`, the public `LoadingState` /
   `LoadingGlyph` / `LoadingBar` feedback grammar, original theme-adaptive
   `SourceMark` assets, and the JSON-serializable `DESIGN_SYSTEM_CATALOG`. Import these from
   `@/design-system`; do not create page-local blocking loaders or source marks.
-- **SOC-domain components**: `src/soc/components/*` — `PageContainer`,
+- **SOC-domain components**: `src/soc/components/*`, among them `PageContainer`,
   `PageHeader`, `KpiTile`/`StatCard`, `DataTable`, `EmptyState`, `RiskGauge`,
   `Can` (the RBAC guard), `ChatPanel`, and more.
 
@@ -177,7 +177,7 @@ a design-system MCP server. See `docs/development/design-system.md` and `AGENTS.
 
 ## Notes
 
-- No Kibana / `@kbn/*` imports — this is a fully standalone npm project, so new
+- No Kibana / `@kbn/*` imports: this is a fully standalone npm project, so new
   dependencies are a deliberate decision, not a constraint imposed by a host
   plugin (unlike the archived Kibana plugin).
 - Theming: `src/soc/theme.tsx` (`ThemeProvider`/`useTheme`) drives Tailwind's
