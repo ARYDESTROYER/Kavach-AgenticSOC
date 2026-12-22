@@ -19,6 +19,8 @@ import { fmtDuration, fmtNumber } from '@/lib/format';
 import { Badge } from '@/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/ui/table';
 import { LoadingState, Panel } from '@/design-system';
+import type { PageId } from '@/soc/nav';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { LoadError } from '@/soc/components/LoadError';
 import { pageHash } from '@/soc/router';
 import { useRouteLinkClick } from '@/soc/route-link';
@@ -214,7 +216,16 @@ export function AutoCloseReviewBody({ data }: { data: AutoCloseReviewMetrics }) 
 }
 
 /** The module: loads `GET /api/metrics/auto-close-review` for the page's range. */
-export default function AutoCloseReviewModule({ hours, refreshKey = 0 }: { hours: number; refreshKey?: number }) {
+export default function AutoCloseReviewModule({
+  hours,
+  refreshKey = 0,
+  loadingPage,
+}: {
+  hours: number;
+  refreshKey?: number;
+  /** The page whose wait the first-load loader joins (Round 21, UIL-D6). */
+  loadingPage?: PageId;
+}) {
   const window = reviewWindowToken(hours);
   const [state, setState] = React.useState<{ data: AutoCloseReviewMetrics | null; error: unknown; loading: boolean }>({
     data: null,
@@ -244,7 +255,11 @@ export default function AutoCloseReviewModule({ hours, refreshKey = 0 }: { hours
       {state.loading && !state.data ? (
         // The first load holds about the settled body's height (Round 19 UIX), so the
         // evidence below does not jump when the figures land.
-        <LoadingState label="Loading the auto-close review" layout="inline" className="min-h-96" />
+        loadingPage ? (
+          <RegionLoadingState page={loadingPage} label="Loading the auto-close review" layout="inline" className="min-h-96" />
+        ) : (
+          <LoadingState label="Loading the auto-close review" layout="inline" className="min-h-96" />
+        )
       ) : state.error && !state.data ? (
         <LoadError
           error={state.error}

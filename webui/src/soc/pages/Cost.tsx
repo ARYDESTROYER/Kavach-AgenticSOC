@@ -1065,7 +1065,7 @@ function CostPage(_props: CostProps = {}) {
           label="Loading cost data"
           description="Preparing spend, token usage, and model efficiency."
           layout="page"
-          shape="page"
+          shape="panel"
         />
       </PageContainer>
     );

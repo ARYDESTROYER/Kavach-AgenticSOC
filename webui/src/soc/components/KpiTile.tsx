@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { PANEL_PADDING_X } from '@/design-system/panel';
 import { CountUp } from './CountUp';
+import { LoadingNumeral } from './LoadingNumeral';
 import { AskAboutThis } from './AskAboutThis';
 import { HelpTip } from './HelpTip';
 
@@ -272,8 +273,8 @@ export function kpiGridColumns(count: number): string {
 export interface KpiTileProps {
   /** Metric label (plain text). */
   label: string;
-  /** Metric value — string or number (plain text). */
-  value: React.ReactNode;
+  /** Metric value, a string or a number (plain text). A first load (`loading`) needs none. */
+  value?: React.ReactNode;
   /** Optional sub-line under the value (plain text). */
   sub?: string;
   /**
@@ -527,6 +528,14 @@ export interface KpiTileProps {
    * figure never reads as the new window's. Pair it with a `sub` that says what loads.
    */
   pending?: boolean;
+  /**
+   * Round 21 (UIL L2, L5, UIL-D9): the tile's first load. The numeral is a static bar the
+   * size of a numeral (`LoadingNumeral`), no caption is drawn and the line under it keeps
+   * its slot; the value, the counts, the context, the change chip and the spark wait. The
+   * strip says "Loading figures" once (`KpiStrip loading`). When it turns false the numeral
+   * lands with a 120ms fade, never a count-up.
+   */
+  loading?: boolean;
   className?: string;
 }
 
@@ -739,7 +748,8 @@ function flatDeltaLabel(label: string | undefined): string {
  * or — when `onClick` is set — a keyboard-accessible button with focus ring + calm
  * hover. Token-themed. All text plain (UNTRUSTED-safe, #9).
  */
-export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
+/** The tile's body; `KpiTile` below owns the first-load state (Round 21, UIL). */
+const KpiTileBody = React.forwardRef<HTMLElement, KpiTileProps & { landing?: boolean }>(
   (
     {
       label,
@@ -776,6 +786,8 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
       explain,
       deltaExplain,
       pending = false,
+      loading = false,
+      landing = false,
       className,
     },
     ref,
@@ -1236,6 +1248,9 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
       >
         {sub}
       </span>
+    ) : loading ? (
+      // A first load keeps the caption's line (Round 21, UIL L2): nothing moves when it lands.
+      <span aria-hidden className="mt-1 block min-h-[1lh] text-xs" data-kpi-line="none" />
     ) : null;
 
     const inner = (
@@ -1325,6 +1340,7 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
               // ("2h 14m") may still take a second line, and only after the smallest step.
               'min-w-0 max-w-full break-normal',
               sizeClass,
+              landing && 'loading-land',
               // A numeral being replaced reads muted (the token stays AA on the card),
               // never in ink or a flag colour that would claim it as current.
               pending
@@ -1483,6 +1499,7 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
           aria-pressed={pressed}
           aria-busy={pending || undefined}
           data-testid={kpiTestId}
+          data-kpi-loading={loading ? '' : undefined}
           data-kpi-break={breakBefore && !needsCellRoot ? '' : undefined}
           className={cn(
             base,
@@ -1562,6 +1579,7 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
         ref={ref as React.Ref<HTMLDivElement>}
         aria-busy={pending || undefined}
         data-testid={kpiTestId}
+        data-kpi-loading={loading ? '' : undefined}
         data-kpi-break={breakBefore ? '' : undefined}
         // A static hero tile takes the same full-height column as a clickable one, so its
         // numeral bottom-aligns too: in a strip that mixes the two, every numeral shares
@@ -1575,6 +1593,37 @@ export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>(
     );
   },
 );
+KpiTileBody.displayName = 'KpiTileBody';
+
+/**
+ * One KPI. On a first load (`loading`) the data props wait and the numeral is the static
+ * bar; on the render where `loading` turns false the numeral lands (once per mount), and a
+ * figure that arrives then shows at its value without counting (L9).
+ */
+export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>((props, ref) => {
+  const loading = Boolean(props.loading);
+  const wasLoading = React.useRef(loading);
+  const landed = React.useRef(false);
+  if (wasLoading.current && !loading) landed.current = true;
+  wasLoading.current = loading;
+  const shown: KpiTileProps = loading
+    ? {
+        ...props,
+        value: <LoadingNumeral />,
+        countTo: undefined,
+        sub: undefined,
+        context: undefined,
+        bound: undefined,
+        delta: undefined,
+        spark: undefined,
+        secondary: undefined,
+        breakdown: undefined,
+        explain: undefined,
+        deltaExplain: undefined,
+      }
+    : props;
+  return <KpiTileBody ref={ref} {...shown} landing={landed.current} />;
+});
 KpiTile.displayName = 'KpiTile';
 
 export interface KpiTileGridProps extends React.HTMLAttributes<HTMLDivElement> {

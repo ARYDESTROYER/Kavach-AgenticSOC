@@ -111,7 +111,8 @@ describe('BrandingEditor — faithful minimal login preview', () => {
     getMock.mockReturnValue(new Promise(() => {}));
     const view = renderEditor();
 
-    const loading = screen.getByRole('status', { name: 'Loading branding' });
+    // Round 21 (UIL): the box carries the layout; the status inside it the words.
+    const loading = screen.getByRole('status', { name: 'Loading branding' }).closest('[data-loading-layout]');
     expect(loading).toHaveAttribute('data-loading-layout', 'panel');
     expect(loading).toHaveClass('items-center', 'justify-center');
     expect(screen.getByText('Preparing your organization’s appearance controls.')).toBeInTheDocument();

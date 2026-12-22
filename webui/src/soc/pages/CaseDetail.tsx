@@ -2835,7 +2835,7 @@ export const CaseDetail: React.FC<CaseDetailProps> = ({
                       label="Loading case"
                       description="Retrieving the case record and its evidence."
                       layout="page"
-                      shape="page"
+                      shape="panel"
                       className="px-6"
                     />
                   ) : null

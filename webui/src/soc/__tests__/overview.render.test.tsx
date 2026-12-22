@@ -1770,15 +1770,13 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
       const strip = screen.getByTestId('kpi-strip');
       expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(6);
       expect(within(strip).getAllByText('Loading').length).toBe(6);
-      // The panel frames' loaders keep their geometry but stay invisible for 200ms.
+      // The panel frames draw at once; their rings and words wait 200ms in CSS (Round 21,
+      // UIL L3: `.loading-reveal` on the status element, no timer).
       const frames = screen.getByTestId('overview-loading-frames');
       const loaders = frames.querySelectorAll('[data-loading-layout="panel"]');
       expect(loaders.length).toBe(4);
-      loaders.forEach((el) => expect(el).toHaveClass('invisible'));
-      act(() => {
-        vi.advanceTimersByTime(250);
-      });
-      frames.querySelectorAll('[data-loading-layout="panel"]').forEach((el) => expect(el).not.toHaveClass('invisible'));
+      loaders.forEach((el) => expect(el).not.toHaveClass('invisible'));
+      frames.querySelectorAll('[data-loading-status]').forEach((el) => expect(el).toHaveClass('loading-reveal'));
     } finally {
       vi.useRealTimers();
     }

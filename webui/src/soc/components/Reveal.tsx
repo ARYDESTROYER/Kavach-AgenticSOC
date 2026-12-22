@@ -7,7 +7,8 @@
  * the theme.css reset (which collapses every animation to ~0ms), so there is no JS
  * reduced-motion branch here (unlike `useCountUp`, whose JS tween the reset can't touch).
  *
- * Use for a single element's entrance; use `<Stagger>` when you want a list to cascade.
+ * Use for a single element's entrance. A list never cascades in (Round 21, UIL L9: the
+ * Overview strip's `Stagger` is gone; content lands in place).
  */
 import * as React from 'react';
 import { cn } from '@/lib/cn';
@@ -39,7 +40,7 @@ export function Reveal({
   children,
   ...rest
 }: RevealProps) {
-  // React.createElement (like Stagger) — avoids the union-tag JSX typing pitfall.
+  // React.createElement avoids the union-tag JSX typing pitfall.
   return React.createElement(
     as,
     {

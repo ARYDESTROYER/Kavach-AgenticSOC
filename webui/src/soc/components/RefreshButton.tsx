@@ -13,10 +13,13 @@
  * stays in the DOM for assistive technology and shows in the shared tooltip on hover and
  * keyboard focus (never the native `title`, which waits for the OS delay, never shows on
  * focus and some screen readers read twice). It brings its own `TooltipProvider` (with the
- * app's delay) so it also works outside the app root. It spins only
- * while a load is in flight; a live page says it is live through the time-range pill,
- * never through a spinning refresh. `display="label"` (the default) keeps the visible
- * word for a section's own refresh (Users, Sessions).
+ * app's delay) so it also works outside the app root. Round 21 (UIL L6, UIL-D10): it turns
+ * only after its own press, while the reload that press started is in flight (`console-spin`,
+ * the one 1.35s period); a first load or a reload it did not start (a filter, a range, a
+ * realtime update) never turns it, and the page shows the slim `LoadingBar` on the region it
+ * reloads instead. A live page says it is live through the time-range pill, never through a
+ * spinning refresh. `display="label"` (the default) keeps the visible word for a section's
+ * own refresh (Users, Sessions).
  */
 import * as React from 'react';
 import { RefreshCw } from 'lucide-react';
@@ -60,6 +63,26 @@ export const RefreshButton = React.forwardRef<HTMLButtonElement, RefreshButtonPr
   ) => {
     const iconOnly = display === 'icon';
     const held = holdFocus && refreshing;
+    // A press arms the glyph for the next busy period that starts within a second; the
+    // glyph turns while that period runs, and the arm clears when it ends or after a
+    // second without one. A busy period that starts without a press never turns it.
+    const [armed, setArmed] = React.useState(false);
+    const sawBusy = React.useRef(false);
+    React.useEffect(() => {
+      if (!armed) return undefined;
+      if (refreshing) {
+        sawBusy.current = true;
+        return undefined;
+      }
+      if (sawBusy.current) {
+        sawBusy.current = false;
+        setArmed(false);
+        return undefined;
+      }
+      const timer = window.setTimeout(() => setArmed(false), 1000);
+      return () => window.clearTimeout(timer);
+    }, [armed, refreshing]);
+    const spinning = armed && refreshing;
     const button = (
       <Button
         {...props}
@@ -70,9 +93,20 @@ export const RefreshButton = React.forwardRef<HTMLButtonElement, RefreshButtonPr
         aria-busy={refreshing}
         aria-disabled={held || undefined}
         disabled={disabled || (refreshing && !holdFocus)}
-        onClick={held ? (event) => event.preventDefault() : onClick}
+        onClick={
+          held
+            ? (event) => event.preventDefault()
+            : (event) => {
+                if (!refreshing) {
+                  sawBusy.current = false;
+                  setArmed(true);
+                }
+                onClick?.(event);
+              }
+        }
         title={title}
         data-refresh-display={display}
+        data-refresh-spinning={spinning ? '' : undefined}
         className={cn(
           iconOnly &&
             // The Overview header's quiet chrome: 8px radius like every control, a hairline
@@ -85,12 +119,7 @@ export const RefreshButton = React.forwardRef<HTMLButtonElement, RefreshButtonPr
           className="inline-flex size-4 shrink-0 items-center justify-center"
           aria-hidden="true"
         >
-          <RefreshCw
-            className={cn(
-              'size-4',
-              refreshing && 'animate-spin motion-reduce:animate-none',
-            )}
-          />
+          <RefreshCw className={cn('size-4', spinning && 'console-spin')} />
         </span>
         <span className={cn(iconOnly && 'sr-only')}>{label}</span>
       </Button>

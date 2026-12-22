@@ -538,6 +538,25 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     );
     expect(biggest).toBeGreaterThan(50_000);
   });
+
+  // Round 21 package cases, in merge order: RBT's first, then UIL's, then each later
+  // package's (SIGNOFF S18).
+  it('the route outline is CSS keyed by the page id (UIL)', () => {
+    // Round 21 (UIL-D2, UIL-D14): the entry pays for the outline's markup only; the per-page
+    // geometry is CSS, and the page turn machinery and the page body frame stay lazy.
+    const entry = readEntry();
+    expect(entry).toContain('data-route-fallback');
+    expect(entry).not.toContain('"data-loading-shape":"page"');
+    const css = readHtml().match(/href="\/assets\/(index-[^"]+\.css)"/);
+    expect(css, 'the entry stylesheet').not.toBeNull();
+    expect(fs.readFileSync(path.join(DIST, 'assets', css![1]), 'utf8')).toContain('[data-route-fallback=');
+    for (const marker of ['data-page-body-frame', 'RegionLoadingState']) {
+      expect(entry, marker).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
+    const frame = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes('data-page-body-frame'));
+    expect(entryStaticImports().filter((name) => frame.includes(name))).toEqual([]);
+  });
 });
 
 /*

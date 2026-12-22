@@ -121,11 +121,25 @@ describe('Boot gate: the hand-off spinner reveals late (sign-in hand-off)', () =
     // identity canvas, so the spinner sits on that canvas, painted at once (only the
     // spinner itself waits), and neither the boot nor the hand-off changes colour around
     // the sign-in page.
-    expect(spinner).toHaveClass('login-delayed-reveal', 'min-h-dvh');
+    // Round 21 (UIL): the status is an element inside the loader's box; the box carries
+    // the reveal and the height.
+    const box = spinner.closest('[data-loading-layout]') as HTMLElement;
+    expect(box).toHaveClass('login-delayed-reveal', 'min-h-dvh');
     const canvas = spinner.closest('.login-auth-canvas') as HTMLElement;
     expect(canvas).not.toBeNull();
     expect(canvas).toHaveClass('min-h-dvh');
     expect(canvas).not.toHaveClass('login-delayed-reveal');
+  });
+
+  it('the boot spinner keeps its own reveal and has no loading-reveal (Round 21, UIL 7.8)', async () => {
+    meMock.mockImplementation(() => new Promise(() => undefined));
+    render(<App />);
+    const spinner = await screen.findByRole('status', { name: 'Starting console…' });
+    // `reveal={false}`: the shared 200ms hold never reaches the boot, so its 300ms
+    // `login-delayed-reveal` stays the only delay, and nothing changes under reduced motion.
+    expect(spinner).not.toHaveClass('loading-reveal');
+    expect(document.querySelector('.loading-reveal')).toBeNull();
+    expect(spinner.closest('[data-loading-layout]')).toHaveAttribute('data-loading-layout', 'page');
   });
 });
 

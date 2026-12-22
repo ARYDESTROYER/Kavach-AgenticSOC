@@ -343,7 +343,7 @@ function NewDashboardLink({ atLimit }: { atLimit: boolean }) {
 }
 
 function BoardLoading() {
-  return <LoadingState label="Loading dashboard" layout="page" shape="page" />;
+  return <LoadingState label="Loading dashboard" layout="page" shape="panel" />;
 }
 
 export function Dashboards() {

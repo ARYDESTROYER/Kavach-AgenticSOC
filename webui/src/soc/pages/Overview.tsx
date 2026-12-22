@@ -179,7 +179,6 @@ import { NoiseFunnel } from '@/soc/components/NoiseFunnel';
 import { useOptionalPrefs } from '@/soc/prefs';
 import { Reveal } from '@/soc/components/Reveal';
 import { CountUp } from '@/soc/components/CountUp';
-import { Stagger } from '@/soc/components/Stagger';
 import { DonutChart, type DonutSegment } from '@/soc/components/charts';
 import { token, VERDICT_COLOR, type VerdictKey } from '@/soc/components/palette';
 import {
@@ -236,6 +235,18 @@ export const PAGE_HELP =
 
 /** The phone strip's disclosure (Round 19 UIX 5.2, sweep 15): four tiles, then the rest. */
 const KPI_STRIP_ID = 'overview-kpi-strip';
+
+/**
+ * One strip cell's wrapper and its divider rules (Round 21, UIL-D16: the wrapper Stagger
+ * drew, without its entrance). Two columns below `md`: a column rule on every odd cell, no
+ * row rule on the last row (cells 5 and 6); three from `md`; six from `xl`.
+ */
+const KPI_CELL = cn(
+  'h-full min-w-0 border-b border-r border-border/70 [&:nth-child(2n)]:border-r-0 [&:nth-child(n+5)]:border-b-0',
+  'md:[&:nth-child(2n):not(:nth-child(3n))]:border-r md:[&:nth-child(3n)]:border-r-0 md:[&:nth-child(n+4)]:border-b-0',
+  'xl:border-b-0 xl:[&:nth-child(3n):not(:nth-child(6n))]:border-r',
+  'xl:[border-image:var(--panel-inset-rule)_0_1_0_0]',
+);
 const PHONE_KPI_COUNT = 4;
 
 interface OverviewProps {
@@ -4533,12 +4544,10 @@ export default function Overview({ onNavigate }: OverviewProps) {
               size). */}
           {canMetrics ? (
             <div>
-              <Stagger
+              <div
                 id={KPI_STRIP_ID}
                 data-testid="kpi-strip"
-                // First load only, and quick: 40ms a tile, ≤200ms in all (Round 12 motion).
-                step={40}
-                maxDelay={200}
+                // Round 21 (UIL L9): no entrance stagger. The tiles land in place.
                 className={cn(
                   // Two columns on a phone (Round 14, the shared strip's rule), so the six
                   // tiles take three short rows instead of six full-width ones.
@@ -4551,7 +4560,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
                     kpis.length > PHONE_KPI_COUNT &&
                     'max-sm:[&>*:nth-child(n+5)]:hidden max-sm:[&>*:nth-child(n+3)]:border-b-0',
                 )}
-                /*
+              >
+                {/*
                  * Exact divider math for SIX tiles at 2 / 3 / 6 columns. A cell may
                  * never draw a hairline into empty space or lose the rule that separates
                  * it from the next row (ui-standard, operational metric surfaces):
@@ -4574,16 +4584,7 @@ export default function Overview({ onNavigate }: OverviewProps) {
                  * `:not(:nth-child(6n))` is strictly required. (jsdom's nwsapi THROWS on
                  * `:not(:nth-child(3n))`; harmless here, but a future test that queries with
                  * that selector will error rather than fail.)
-                 */
-                itemClassName={cn(
-                  // Two columns (below `md`): a column rule on every odd cell, no row rule
-                  // on the last row (cells 5 and 6).
-                  'h-full min-w-0 border-b border-r border-border/70 [&:nth-child(2n)]:border-r-0 [&:nth-child(n+5)]:border-b-0',
-                  'md:[&:nth-child(2n):not(:nth-child(3n))]:border-r md:[&:nth-child(3n)]:border-r-0 md:[&:nth-child(n+4)]:border-b-0',
-                  'xl:border-b-0 xl:[&:nth-child(3n):not(:nth-child(6n))]:border-r',
-                  'xl:[border-image:var(--panel-inset-rule)_0_1_0_0]',
-                )}
-              >
+                 */}
                 {kpis.map((kpi, index) => {
                   const tile = (
                     <KpiTile
@@ -4653,9 +4654,8 @@ export default function Overview({ onNavigate }: OverviewProps) {
                   // either alone, and the focus return would otherwise pop one back open).
                   const formula = kpi.drilldown.explanation?.summary;
                   // A loading tile (Round 19 UIX 5.2) has no trend or arithmetic to preview.
-                  return !firstLoading && (kpi.trend || formula) ? (
+                  const cell = !firstLoading && (kpi.trend || formula) ? (
                     <MetricHoverTrend
-                      key={kpi.testId}
                       {...(kpi.trend ?? { metric: kpi.label, points: undefined, windowLabel: '' })}
                       showTrend={Boolean(kpi.trend)}
                       preview={{
@@ -4676,10 +4676,16 @@ export default function Overview({ onNavigate }: OverviewProps) {
                       {tile}
                     </MetricHoverTrend>
                   ) : (
-                    <React.Fragment key={kpi.testId}>{tile}</React.Fragment>
+                    tile
+                  );
+                  // Each tile keeps its cell wrapper (the divider rules count these cells).
+                  return (
+                    <div key={kpi.testId} className={KPI_CELL}>
+                      {cell}
+                    </div>
                   );
                 })}
-              </Stagger>
+              </div>
 
               {kpis.length > PHONE_KPI_COUNT ? (
                 // Below 640px only: the strip's first four tiles, then this button (a normal

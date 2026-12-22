@@ -1,0 +1,471 @@
+{
+  "package": "UIL",
+  "note": "Round 21 UIL ratchet for the four loading rules (inline-spinner, page-local-pulse, text-only-loading, page-layout-in-page). Part A starts every entry at the exact count the base tree holds, so the rules are green from the first commit; part B lowers each entry in the same change as its fix and deletes it at 0, until only the permanent floors of SPEC 6.11 remain (header counts, the hidden case title, the pending window captions, the Live dot and the terminal timeline marker).",
+  "entries": [
+    {
+      "rule": "inline-spinner",
+      "file": "soc/AppShell.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/chat/message/Transcript.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/chat/report/ExportMenu.tsx",
+      "max": 4
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/BudgetCard.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/CaseTasks.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/ConfirmDialog.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/DangerZone.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/DemoIndicator.tsx",
+      "max": 1
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/DemoModeSection.tsx",
+      "max": 1
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/EnrichmentProvidersEditor.tsx",
+      "max": 4
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/MfaSetupCard.tsx",
+      "max": 5
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/NotificationBell.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/NotificationPrefs.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/ReauthDialog.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/SessionPolicyEditor.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/StartDemoButton.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/SystemUpdateControl.tsx",
+      "max": 6
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/components/auth/CodeStep.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/investigations/ReinvestigateDialog.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/AutomationNudge.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Campaigns.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/CaseDetail.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/CaseManager.tsx",
+      "max": 5
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Cases.tsx",
+      "max": 3
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Inbox.tsx",
+      "max": 4
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Knowledge.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Login.tsx",
+      "max": 5
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Models.tsx",
+      "max": 7
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Security.tsx",
+      "max": 3
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Tuning.tsx",
+      "max": 3
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/Wizard.tsx",
+      "max": 5
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/casedetail/AssigneePicker.tsx",
+      "max": 3
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/casedetail/BulkCloseDialog.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/casedetail/ConfirmActionDialog.tsx",
+      "max": 4
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/casedetail/files/CaseFiles.tsx",
+      "max": 3
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/pages/casedetail/files/CloseScreenshots.tsx",
+      "max": 2
+    },
+    {
+      "rule": "inline-spinner",
+      "file": "soc/rules/lifecycle/RulePreviewPanel.tsx",
+      "max": 2
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/chat/workspace/StartLayout.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/components/DemoModeSection.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/components/TimeRangePicker.tsx",
+      "max": 2
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/components/logs/explorer/LogsExplorer.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/pages/Runbooks.tsx",
+      "max": 3
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/pages/casedetail/StageTimeline.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/runbooks/editor/RunbookEditor.tsx",
+      "max": 4
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/runbooks/library/TrialsPanel.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-local-pulse",
+      "file": "soc/runbooks/trial/TrialPanel.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/chat/composer/ComposerOptions.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/chat/composer/PromptLibrary.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/chat/composer/ScopeControls.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/chat/message/Transcript.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/components/HumanVsAiCard.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/components/audit/AuditInspector.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/components/logs/explorer/FieldSidebar.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/components/logs/explorer/LogsExplorer.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/components/metrics-explain/SamplesSheet.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/dashboard/widgets/kpi.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/hunts/LeadsTab.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/hunts/ScheduleTab.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Audit.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Campaigns.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/CaseDetail.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Cases.tsx",
+      "max": 3
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Inbox.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Knowledge.tsx",
+      "max": 3
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Memory.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Metrics.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Overview.tsx",
+      "max": 3
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Runbooks.tsx",
+      "max": 3
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/Sources.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/casedetail/InvestigationPanel.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/casedetail/records/CaseEvents.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/casedetail/records/CaseUsageButton.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/pages/team/PersonSheet.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/rules/RuleEditor.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/runbooks/run/StartRunbookDialog.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/sources/SourcePage.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/sources/add/AddSourceSteps.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/sources/add/WizardSourceFlow.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/sources/page/OverviewTab.tsx",
+      "max": 1
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/sources/page/tabs.tsx",
+      "max": 2
+    },
+    {
+      "rule": "text-only-loading",
+      "file": "soc/sources/test/CheckRow.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/chat/report/ReportsLibrary.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Campaigns.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/CaseDetail.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Cost.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Dashboards.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Inbox.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Models.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Reports.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Settings.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Standup.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Tuning.tsx",
+      "max": 1
+    },
+    {
+      "rule": "page-layout-in-page",
+      "file": "soc/pages/Workspace.tsx",
+      "max": 1
+    }
+  ]
+}

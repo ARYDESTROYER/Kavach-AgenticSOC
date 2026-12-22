@@ -452,9 +452,11 @@ describe('CaseManager', () => {
     // Let the mount-time owner list settle inside act (strict console gate).
     await act(async () => {});
 
+    // Round 21 (UIL): the box carries the layout; the status inside it the words.
     const loading = screen.getByRole('status', { name: 'Loading cases' });
-    expect(loading).toHaveAttribute('data-loading-layout', 'panel');
-    expect(loading).toHaveClass('items-center', 'justify-center');
+    const box = loading.closest('[data-loading-layout]');
+    expect(box).toHaveAttribute('data-loading-layout', 'panel');
+    expect(box).toHaveClass('items-center', 'justify-center');
     expect(within(loading).getByText('Preparing the case queue.')).toBeInTheDocument();
     expect(within(loading).getByTestId('console-loading-glyph')).toBeInTheDocument();
   });

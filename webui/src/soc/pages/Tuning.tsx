@@ -946,7 +946,7 @@ function TuningBody({ onNavigate }: TuningProps) {
           label="Loading auto-tuning"
           description="Reading rule feedback, bounded recommendations, and policy state."
           layout="page"
-          shape="page"
+          shape="panel"
         />
       ) : null}
 

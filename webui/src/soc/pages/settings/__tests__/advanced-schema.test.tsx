@@ -113,7 +113,8 @@ describe('AdvancedSchemaSection (schema-driven generic renderer)', () => {
     schemaMock.mockReturnValueOnce(new Promise(() => undefined));
     renderSection({});
 
-    const loading = screen.getByRole('status', { name: 'Loading settings schema' });
+    // Round 21 (UIL): the box carries the layout and the frame; the status inside it the words.
+    const loading = screen.getByRole('status', { name: 'Loading settings schema' }).closest('[data-loading-layout]') as HTMLElement;
     expect(loading).toHaveAttribute('data-loading-layout', 'panel');
     expect(loading.querySelector('[data-testid="console-loading-glyph"]')).toBeTruthy();
     expect(loading.querySelectorAll('[data-loading-shape]')).toHaveLength(1);

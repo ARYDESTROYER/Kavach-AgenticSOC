@@ -46,7 +46,7 @@ import { Progress } from '@/ui/progress';
 import { cn } from '@/lib/cn';
 import { humanizeToken } from '@/lib/format';
 import { ApiError } from '@/lib/api';
-import { LoadingState } from '@/design-system';
+import { LoadingState } from '@/design-system/loading';
 import { retryingLoader } from '../lazy-retry';
 import { semanticIcon, type SeverityKey } from './palette';
 // TYPE-ONLY (elided at build): importing the VALUE side of health-diagnostics-state would

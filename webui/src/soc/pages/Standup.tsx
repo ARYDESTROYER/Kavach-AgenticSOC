@@ -500,7 +500,7 @@ export default function Standup({ onNavigate }: StandupProps) {
           label="Loading shift handoff"
           description="Preparing the attention queue, SLA pressure, and action items."
           layout="page"
-          shape="page"
+          shape="panel"
         />
       ) : null}
 

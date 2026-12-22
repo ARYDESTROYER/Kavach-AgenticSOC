@@ -51,7 +51,7 @@ import { Label } from '@/ui/label';
 import { Progress } from '@/ui/progress';
 import { RadioGroup, RadioGroupItem } from '@/ui/radio-group';
 
-import { LoadingState } from '@/design-system';
+import { LoadingState } from '@/design-system/loading';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';

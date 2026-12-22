@@ -377,7 +377,14 @@ page file; a card (`Card`, `StatCard`, a framed `KpiTile`) inside a panel (`Pane
 `SectionShell rail`; a raw `type="number"`; `Alert variant="info"` in a page file; an icon
 button red at rest outside a dialog; any arbitrary text size below 11px (`text-[10px]`,
 `text-[0.65rem]`) outside the badge primitive; and any prototype preview folder or
-prototype data attribute in any file under `src`, stylesheets included. A page file is a
+prototype data attribute in any file under `src`, stylesheets included. Round 21 (UIL) added
+the four loading rules: `inline-spinner` (a lucide `Loader2` or `LoaderCircle` import under any
+alias, an `animate-spin` class, or `console-spin` outside `RefreshButton`), `page-local-pulse`
+(an `animate-pulse` class), `text-only-loading` ("Loading" as JSX text or a string child, or a
+KPI `sub="Loading"`, in `soc/`; a label, sr-only text and words after a `LoadingGlyph` are not
+counted) and `page-layout-in-page` (`layout="page"` outside the route fallback and the boot
+spinner). Their permanent floors (the header counts, the hidden case title, the pending window
+captions, the Live dot and the terminal timeline marker) are in `UIL.json`. A page file is a
 routed page or rule screen, or any other file that renders a routed (not `embedded`)
 `PageHeader`. Violations that existed when the guard landed are listed per owning package
 in `src/soc/__tests__/guard-allow/<package>.json` (one file per package, so page
@@ -2050,30 +2057,87 @@ own page instead.
 
 ## Motion and loading
 
-Every lazy route renders the shared centered route fallback immediately. A blocking
-page, panel, or empty-table load uses `LoadingState` from `@/design-system`: one named,
-centered, reduced-motion-safe indeterminate progress ring over optional static geometry. Never show a blank
-canvas, only the word “Loading”, a page-local spinner, or several competing shimmer
-animations. Keep usable content mounted during refresh and use the existing
-`LoadingBar`; do not add another animation dependency. Button-level progress remains
-local to the button it disables.
+The Console has one loading language (Round 21, UIL). Every Console surface follows these
+rules, and the grammar guard enforces L1, L4, L5 and L7.
 
-**A first load keeps the page's geometry (Round 19).** A page draws its header, its KPI strip
-and each panel's frame before the data arrives, so nothing moves when it lands. A header count
-reads "Loading {noun}" until it has a number, never a zero. A KPI tile on a first load shows
-`LoadingNumeral` (`soc/components/LoadingNumeral.tsx`, a quiet bar the size of a numeral) with
-"Loading" under it; a tile whose figure is being replaced keeps KpiTile `pending`. A panel
-frame waiting for its data uses `DelayedLoadingState` (`soc/components/DelayedLoadingState.tsx`):
-the shared `LoadingState`, geometry kept but invisible and unannounced for its first 200ms
-(`useDelayedFlag`), so a fast load never flashes a ring and a slow one still says what it waits
-for. **Hold the height until the first answer.** A region whose height depends on the answer
-(the Logs source strip, the field lists beside the results) keeps its last known height, or
-one line, until the first answer arrives, then draws in one frame, rather than drawing empty
-and pushing the content below it down.
+1. **L1 One wait, one mark.** A view shows at most one moving loading mark at a time: the
+   shared ring (`LoadingGlyph`). Every other region still loading is a static frame. The ring
+   sits in the page's primary region while that region waits (its main table, the
+   conversation being restored, the Logs results), else in the first waiting region in
+   reading order, and never in the page centre once the page header is drawn. When the ring's
+   region lands, the next waiting region takes the ring on the same clock
+   (`RegionLoadingState`, `useLoadingTurn`), so a view that still waits always shows one ring
+   and says what it waits for. A `LoadingBar` over content that is already mounted counts as
+   the view's one mark while it runs. Not loading marks: the sanctioned live markers (the time
+   range picker's Live dot, the newest terminal timeline marker, the chat activity glyph, the
+   AI run mark, the chat brand ring, and the glyph of a running background job), each marked
+   with `data-live-marker` or its own `chat-activity` or `chat-brand-ring` class; and a
+   control's own glyph while the action the person started on it runs (a waiting button, a
+   pressed Refresh).
+2. **L2 Frames match the final layout.** The route fallback (`PageSkeleton`) draws today's page
+   outline: a title bar where the page title sits, a KPI strip frame on pages that have a
+   strip, a panel frame for the main region, a section rail on Settings, and no title on Case
+   Manager and Chat. The outline is chosen in CSS by the page id (`theme.css`,
+   `.route-frame`, keyed by `data-route-fallback`). A table's first load draws its own rows,
+   with its own displayed columns, at the viewer's density. Frames are static and draw at
+   once: no pulse, no shimmer, no hold.
+3. **L3 The ring waits 200 ms.** On every blocking loader, the route fallback included, the
+   ring and its words, and any loading status a screen reader would hear, stay unseen and
+   unannounced for the first 200 ms of the wait, then fade in over 120 ms. Frames draw at
+   once, so the page keeps its shape. It is CSS (`.loading-reveal` on the loader's status
+   element), not a timer. A wait is one-shot: it opens when you navigate, or when a region of
+   the page starts waiting while none is open; every region that starts waiting while it is
+   open shares its clock, so a hand-over never restarts the hold or the ring's phase; it
+   closes one frame after its last waiting region lands, and a later wait (a filter change,
+   another report) opens its own, with the full 200 ms.
+4. **L4 Never chain page loaders.** Only the route fallback is a page-level loader
+   (`layout="page"`, beside the boot spinner). A page that still waits after its chunk arrived
+   draws its header and the controls that do not depend on the data, then frames
+   (`PageBodyFrame` for a body with a strip and panels), and puts the ring in its region. A
+   page that has nothing of its own to draw yet renders the route fallback for the same page,
+   which continues the same wait.
+5. **L5 One label per region.** The ring's label names the wait ("Loading cases"). First-load
+   states carry no description line. KPI tiles on a first load show a static numeral bar and
+   no caption (`KpiTile loading`); the strip carries one `aria-busy` and one screen reader
+   line, "Loading figures", which holds 200 ms like the ring (`KpiStrip loading`). A header
+   count keeps "Loading {noun}" until it has a number. A control whose options are still
+   loading shows the glyph followed by its words (a select's placeholder included), never the
+   words alone.
+6. **L6 Refresh is for refreshes.** `RefreshButton` turns only after its own press, never
+   during a first load and never during a reload it did not start. A reload of mounted
+   content the person did not press (a filter, a range, a tab, a realtime update) shows the
+   slim `LoadingBar` on the region it reloads.
+7. **L7 One glyph, one period.** A button or inline wait uses `LoadingGlyph size="xs"` (16 px)
+   in the place of the icon it replaces, never lucide `Loader2` or `LoaderCircle`. A waiting
+   button keeps its action label (never "Loading…", "Loading 200 more"). A running background
+   job's glyph is the same ring (a live marker, L1). One period, 1.35 s, for the ring, the
+   refresh glyph, the chat activity glyph, the AI run mark and the chat brand ring.
+   `animate-spin` does not appear in product code.
+8. **L8 Hold the height.** A frame is as tall as what replaces it. A panel that appears only
+   after its data draws its frame from the first paint. First-load layout shift is at most
+   0.05 on every page, on a production build, throttled and cold. A region whose height
+   depends on the answer (the Logs source strip, the field lists beside the results) keeps
+   its last known height, or one line, until the first answer arrives.
+9. **L9 Land quietly.** Content replaces a frame with a 120 ms opacity fade (`.loading-land`)
+   on the shared primitives (table rows, KPI numerals). No KPI entrance stagger, and a figure
+   never counts up on a first load (counting stays for changes the person caused).
+10. **L10 Reduced motion.** The ring is its static partial arc. The 200 ms hold of the ring and
+    its words stays (it is not motion); the fades are instant. Frames are static already.
+11. **L11 Long work is a job.** Work over about 10 s (exports, imports, bulk work, the
+    supervised update) shows the existing Jobs progress (determinate when known, with Cancel),
+    never a ring alone.
+12. **L12 Guarded.** `console-grammar.guard.test.ts` enforces L1, L4, L5 and L7 through four
+    rules: `inline-spinner`, `page-local-pulse`, `text-only-loading` and
+    `page-layout-in-page`.
+
+Never show a blank canvas, only the word "Loading", a page-local spinner, or several
+competing shimmer animations. Do not add another animation dependency.
 
 Manual page and queue reloads use the shared `RefreshButton`. Keep its visible action
-label and fixed icon slot mounted while the request runs; indicate progress with the
-same reduced-motion-safe rotating refresh glyph, `aria-busy`, and a disabled control.
+label and fixed icon slot mounted while the request runs; the refresh glyph turns only
+after its own press, while the reload that press started is in flight, at 1.35 s
+(`console-spin`, reduced-motion safe), with `aria-busy` and a disabled control. A reload
+you did not press shows the slim `LoadingBar` on the region it reloads, never the glyph.
 Do not swap the glyph for a differently sized spinner, rename the action to
 “Refreshing…”, or allow a second click while the request is in flight: those variants
 create toolbar movement and inconsistent feedback. Initial blocking loads and
@@ -2085,8 +2149,8 @@ terminal live marker. It does not decorate static content. Honor
 animate continuously: the newest terminal timeline marker, the agent-activity glyph
 while a chat turn is running, and the same glyph as the AI run ring while an AI
 investigation runs or waits on a case (the header chip, the queue row mark and the Case
-Manager navigation item). The glyph is a rotation or arc sweep with a period of about
-1.2 to 1.35 s, never a slow "breathing" loop. Under reduced motion it is a static mark,
+Manager navigation item). The glyph is a rotation or arc sweep with a period of 1.35 s,
+never a slow "breathing" loop. Under reduced motion it is a static mark,
 with the word "Working" for a chat turn and "AI working" or "AI queued" for a run (on a
 case header strip narrower than 30rem, the word "AI", never the mark alone). A
 successfully committed data refresh
@@ -2133,8 +2197,9 @@ density (between compact and default: `px-4 py-3` at `xl`, `px-5 py-4` at `2xl`,
 embedded in a denser surface (a panel, a tab, a chat answer), and the default density for a
 strip that stands alone. Density changes padding and numeral scale only; it must never alter
 the cell count or the per-breakpoint divider rules above, which are tuned to an exact number
-of cells. Numerals roll (count up) on the first load and on a window change, never on a LIVE
-or manual refresh (`roll={false}`): data on an automatic refresh does not animate. The rule
+of cells. Numerals never count up on a first load (they land at their value, Round 21 L9);
+they roll on a window change, never on a LIVE or manual refresh (`roll={false}`): data on an
+automatic refresh does not animate. The rule
 covers every counting numeral on the page — donut centres, hero counts and flow stage totals
 included — not only the strip; a one-shot sweep may replay on a refresh, its numerals may not. A strip tile's focus ring is drawn inset: the tile's cell clips anything
 drawn outside it, and an outset ring there is invisible to a keyboard user.

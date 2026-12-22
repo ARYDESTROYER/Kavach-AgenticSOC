@@ -2,12 +2,14 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { axe, toHaveNoViolations } from 'jest-axe';
 
 import {
   BUILTIN_CONNECTOR_SOURCE_TYPES,
   DESIGN_SYSTEM_CATALOG,
+  LoadingGlyph,
+  LoadingShape,
   LoadingState,
   SOURCE_MARK_CATALOG,
   SourceMark,
@@ -28,23 +30,14 @@ describe('application scroll policy', () => {
 
 describe('LoadingState', () => {
   it('is centered, visibly named, and explicitly reduced-motion safe', () => {
-    render(
-      <LoadingState
-        label="Loading cases"
-        description="Preparing the latest records."
-        layout="page"
-        shape="page"
-      />,
-    );
+    render(<LoadingState label="Loading cases" description="Preparing the latest records." layout="panel" shape="panel" />);
 
     const status = screen.getByRole('status', { name: 'Loading cases' });
-    expect(status).toHaveClass('items-center', 'justify-center');
-    expect(status).toHaveAttribute('aria-busy', 'true');
+    const root = status.closest('[data-loading-layout]') as HTMLElement;
+    expect(root).toHaveClass('items-center', 'justify-center');
+    expect(root).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByText('Loading cases')).toBeVisible();
-    expect(status.querySelector('[data-loading-shape="page"]')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    expect(root.querySelector('[data-loading-shape="panel"]')).toHaveAttribute('aria-hidden', 'true');
 
     const ring = screen.getByTestId('console-loading-glyph').querySelector('svg');
     expect(ring).toHaveClass('console-progress-ring');
@@ -56,6 +49,105 @@ describe('LoadingState', () => {
       '26 74',
     );
     expect(screen.getByTestId('console-loading-glyph').querySelector('span')).toBeNull();
+  });
+
+  it('LoadingState draws its frame at once and one ring and its label in a revealed status', () => {
+    render(<LoadingState data-testid="box" label="Loading cases" layout="table" shape="rows" />);
+    const root = screen.getByTestId('box');
+    expect(root).toHaveAttribute('data-loading-presence', 'ring');
+    expect(root).toHaveAttribute('data-loading-layout', 'table');
+    expect(root).toHaveAttribute('aria-busy', 'true');
+    expect(root).not.toHaveAttribute('role');
+    expect(root).not.toHaveAttribute('aria-label');
+    const statuses = root.querySelectorAll('[data-loading-status]');
+    expect(statuses).toHaveLength(1);
+    const status = statuses[0] as HTMLElement;
+    expect(status).toHaveAttribute('role', 'status');
+    expect(status).toHaveAttribute('aria-label', 'Loading cases');
+    expect(status).toHaveClass('loading-reveal');
+    expect(status).toHaveTextContent('Loading cases');
+    // The frame is the root's own child, outside the status: it draws at once.
+    expect(status.querySelector('[data-loading-shape]')).toBeNull();
+    expect(root.querySelector(':scope > [data-loading-shape="rows"]')).not.toBeNull();
+    // No description line on a first load.
+    expect(status.querySelectorAll('p')).toHaveLength(1);
+  });
+
+  it('LoadingState presence frame draws only static geometry, hidden from assistive technology', () => {
+    render(<LoadingState data-testid="box" label="Loading cases" presence="frame" shape="panel" />);
+    const root = screen.getByTestId('box');
+    expect(root).toHaveAttribute('aria-hidden', 'true');
+    expect(root).toHaveAttribute('data-loading-presence', 'frame');
+    expect(root.querySelector('[data-loading-status]')).toBeNull();
+    expect(root.querySelector('[data-testid="console-loading-glyph"]')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(root).not.toHaveTextContent('Loading cases');
+    expect(root.querySelector('[data-loading-shape="panel"]')).not.toBeNull();
+  });
+
+  it('LoadingState reveal false draws at once', () => {
+    render(<LoadingState label="Starting" reveal={false} />);
+    expect(screen.getByRole('status', { name: 'Starting' })).not.toHaveClass('loading-reveal');
+  });
+
+  it('LoadingState startedAt continues the wait', () => {
+    const now = Date.now();
+    const { rerender } = render(<LoadingState key="a" label="Loading cases" startedAt={now - 80} />);
+    let status = screen.getByRole('status', { name: 'Loading cases' });
+    expect(status).toHaveAttribute('data-loading-continued', '');
+    const elapsed = parseFloat(status.style.getPropertyValue('--loading-elapsed'));
+    expect(elapsed).toBeGreaterThanOrEqual(80);
+    expect(elapsed).toBeLessThan(200);
+    // Still inside the hold: the reveal runs for the time left.
+    expect(status).toHaveClass('loading-reveal');
+    // A wait already past its hold draws at once.
+    rerender(<LoadingState key="b" label="Loading cases" startedAt={now - 900} />);
+    status = screen.getByRole('status', { name: 'Loading cases' });
+    expect(status).toHaveAttribute('data-loading-continued', '');
+    expect(status).not.toHaveClass('loading-reveal');
+    expect(parseFloat(status.style.getPropertyValue('--loading-elapsed'))).toBeGreaterThanOrEqual(900);
+  });
+
+  it('the status element reads startedAt at its own mount', () => {
+    vi.useFakeTimers();
+    try {
+      const start = Date.now();
+      const { rerender } = render(
+        <LoadingState data-testid="box" label="Loading the trace" presence="frame" startedAt={start} />,
+      );
+      vi.advanceTimersByTime(600);
+      // The frame takes the ring now: its status mounts and reads 600ms of wait.
+      rerender(<LoadingState data-testid="box" label="Loading the trace" presence="ring" startedAt={start} />);
+      const status = screen.getByRole('status', { name: 'Loading the trace' });
+      expect(parseFloat(status.style.getPropertyValue('--loading-elapsed'))).toBe(600);
+      expect(status).not.toHaveClass('loading-reveal');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a status without startedAt never carries --loading-elapsed or data-loading-continued', () => {
+    render(<LoadingState label="Loading cases" />);
+    const status = screen.getByRole('status', { name: 'Loading cases' });
+    expect(status).not.toHaveAttribute('data-loading-continued');
+    expect(status.style.getPropertyValue('--loading-elapsed')).toBe('');
+    // theme.css resets it for every status that continues no wait.
+    expect(themeCss).toMatch(/\[data-loading-status\]:not\(\[data-loading-continued\]\)\s*\{\s*--loading-elapsed:\s*0ms;/);
+  });
+
+  it('LoadingGlyph xs is 16px, keeps the ring classes and passes data attributes through', () => {
+    render(<LoadingGlyph size="xs" data-live-marker="" />);
+    const glyph = screen.getByTestId('console-loading-glyph');
+    expect(glyph).toHaveClass('size-4');
+    expect(glyph).toHaveAttribute('aria-hidden', 'true');
+    expect(glyph).toHaveAttribute('data-live-marker', '');
+    expect(glyph.querySelector('svg')).toHaveClass('console-progress-ring');
+  });
+
+  it('LoadingShape has no page kind', () => {
+    // @ts-expect-error: the page outline lives in the route fallback (Round 21, UIL-D14).
+    render(<LoadingShape kind="page" />);
+    expect(document.querySelector('[data-loading-shape="page"]')).toBeNull();
   });
 
   it('has no detectable accessibility violations', async () => {
@@ -123,6 +215,8 @@ describe('source-mark catalog', () => {
       expect.arrayContaining([
         'feedback.loading-state',
         'feedback.loading-glyph',
+        'feedback.route-fallback',
+        'feedback.region-loading-state',
         'asset.source-mark',
         'surface.card',
         'navigation.tabs',

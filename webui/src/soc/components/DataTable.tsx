@@ -63,8 +63,10 @@ import {
 // `DataTable` (the Logs sheet) shares it without importing this one.
 import { useOverflowRight } from '@/soc/hooks/useOverflowRight';
 import { useTableDensity } from '@/soc/appearance';
+import type { PageId } from '../nav';
 import { useAnnouncer } from './announcer';
 import { EmptyState } from './EmptyState';
+import { RegionLoadingState } from './RegionLoadingState';
 import { semanticColor } from './palette';
 import { ProvenanceTag, type Provenance } from './ProvenanceTag';
 
@@ -216,10 +218,24 @@ export interface DataTableProps<T> {
    */
   showRowAction?: boolean;
 
-  /** Initial loading shows a centered table state; refresh keeps existing rows mounted. */
+  /**
+   * A first load (no rows yet) draws the table's own rows as static frames with one ring
+   * over them; a refresh keeps existing rows mounted under the slim bar.
+   */
   loading?: boolean;
-  /** Static row-shape hint behind the centered initial loader. */
+  /**
+   * Frame rows on a first load, drawn from the displayed columns at the viewer's density
+   * (Round 21, UIL-D13): default 6, clamped 1 to 20.
+   */
   loadingRows?: number;
+  /**
+   * The page whose wait the first-load ring joins (Round 21, UIL-D6): with it the ring
+   * takes turns with the page's other first-load regions (`RegionLoadingState`); without
+   * it the table waits on its own.
+   */
+  loadingPage?: PageId;
+  /** The table is its page's primary region: it holds the ring while it waits. */
+  loadingPrimary?: boolean;
   /**
    * Empty-state content shown in one row UNDER the header (string or node): use it when
    * the table is empty because of an active filter, so the columns stay in view.
@@ -334,6 +350,9 @@ const STICKY_CELL =
 
 /** Sticky header cells: the opaque fill only (the header row has no hover or selected tint). */
 const STICKY_HEAD = 'sticky z-[1] bg-card';
+
+/** The widths of a first-load frame's bars, by (row + column) % 4 (Round 21, UIL 6.8). */
+const FRAME_WIDTHS = ['72%', '56%', '88%', '64%'] as const;
 
 /** The selection announcements' noun when a table does not name its rows. */
 const DEFAULT_ROW_NOUN = { one: 'row', other: 'rows' } as const;
@@ -582,7 +601,9 @@ export function DataTable<T>({
   rowNoun = DEFAULT_ROW_NOUN,
   showRowAction = true,
   loading = false,
-  loadingRows = 8,
+  loadingRows = 6,
+  loadingPage,
+  loadingPrimary,
   empty,
   emptyState,
   density = 'compact',
@@ -732,6 +753,10 @@ export function DataTable<T>({
     (pagerHasWork || (selectable && (selected?.length ?? 0) > 0));
   const initialLoading = loading && rows.length === 0;
   const refreshing = loading && rows.length > 0;
+  // Rows that replace first-load frames land with a 120ms fade (Round 21, UIL L9).
+  const hadFrames = React.useRef(false);
+  if (initialLoading) hadFrames.current = true;
+  const landing = hadFrames.current && !initialLoading && rows.length > 0;
   // Sentence case inside the sentence (Round 19 UIX (m)): "Loading cases", never "Loading
   // Cases"; a leading acronym keeps its capitals ("Loading RBAC roles").
   const loadingLabel = ariaLabel ? `Loading ${inSentence(ariaLabel)}` : 'Loading table';
@@ -925,20 +950,46 @@ export function DataTable<T>({
               </TableRow>
             </TableHeader>
 
-            <TableBody>
+            <TableBody className={cn(landing && 'loading-land')}>
               {initialLoading ? (
-                <TableRow className="hover:bg-transparent">
-                  <TableCell colSpan={colCount} className="p-0">
-                    <LoadingState
-                      data-testid="data-table-initial-loading"
-                      label={loadingLabel}
-                      description="Preparing the latest records."
-                      layout="table"
-                      shape="rows"
-                      shapeRows={loadingRows}
-                    />
-                  </TableCell>
-                </TableRow>
+                // Round 21 (UIL L2, UIL-D13): the first load draws the table's own rows, with
+                // its displayed columns, alignment and density, as static frames.
+                Array.from({ length: Math.min(Math.max(loadingRows, 1), 20) }, (_, rowIndex) => (
+                  <TableRow key={rowIndex} data-loading-row="" aria-hidden="true" className="hover:bg-transparent">
+                    {selectable && (
+                      <TableCell className={cn(cellPad, edgeStart(true))}>
+                        <span className="block size-4 rounded-sm border border-border/80" />
+                      </TableCell>
+                    )}
+                    {displayColumns.map((col, colIndex) => {
+                      const align = columnAlign(col);
+                      return (
+                        <TableCell
+                          key={col.id}
+                          style={col.width ? { width: cssLength(col.width) } : undefined}
+                          className={cn(
+                            cellPad,
+                            alignClass(align),
+                            edgeStart(firstIsData && colIndex === firstDataIndex),
+                            edgeEnd(lastIsData && colIndex === lastDataIndex),
+                          )}
+                        >
+                          <span className="flex h-5 items-center">
+                            <span
+                              className={cn('block h-3.5 rounded-sm bg-muted/75', align === 'right' && 'ml-auto')}
+                              style={{ width: FRAME_WIDTHS[(rowIndex + colIndex) % 4] }}
+                            />
+                          </span>
+                        </TableCell>
+                      );
+                    })}
+                    {hasRowAction ? (
+                      <TableCell className={cn('w-12 px-2 py-1', edgeEnd(true))}>
+                        <span className="block h-8 w-8" />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))
               ) : rows.length === 0 ? (
                 <TableRow className="hover:bg-transparent">
                   <TableCell colSpan={colCount} className="h-48 p-0">
@@ -1110,6 +1161,27 @@ export function DataTable<T>({
             </TableBody>
           </Table>
         </div>
+        {initialLoading ? (
+          // One ring over the frame rows (Round 21, UIL L1): with `loadingPage` it takes
+          // turns with the page's other first-load regions.
+          loadingPage ? (
+            <RegionLoadingState
+              page={loadingPage}
+              primary={loadingPrimary}
+              data-testid="data-table-initial-loading"
+              label={loadingLabel}
+              layout="table"
+              className="pointer-events-none absolute inset-0 min-h-0"
+            />
+          ) : (
+            <LoadingState
+              data-testid="data-table-initial-loading"
+              label={loadingLabel}
+              layout="table"
+              className="pointer-events-none absolute inset-0 min-h-0"
+            />
+          )
+        ) : null}
         {/* The right-edge fade: more columns are scrollable to the right. Decorative (the
             scroll region itself is reachable by keyboard through its cells). */}
         {fadeRight ? (

@@ -1,11 +1,13 @@
 /**
- * DataTable loading contract: a first load is centered inside the table geometry;
- * a later refresh keeps usable rows mounted and uses the slim non-blocking bar.
+ * DataTable loading contract (Round 21, UIL L1, L2, L9, UIL-D13): a first load draws the
+ * table's own rows as static frames, from its displayed columns at the viewer's density,
+ * with one ring over them; a later refresh keeps usable rows mounted under the slim bar.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 
 import { DataTable, inSentence, type DataTableColumn } from '../DataTable';
+import { markRouteStart } from '../PageSkeleton';
 
 interface Row {
   id: string;
@@ -18,52 +20,86 @@ const columns: DataTableColumn<Row>[] = [
   { id: 'b', header: 'B', align: 'right', cell: (r) => r.b },
 ];
 
-describe('DataTable — standardized loading state', () => {
-  it('centers the shared loader inside one full-width body row on first load', () => {
+describe('DataTable: standardized loading state', () => {
+  it('draws the first load as the table\'s own rows', () => {
     const { container } = render(
       <DataTable<Row>
         columns={columns}
         rows={[]}
         getRowId={(r) => r.id}
+        selectable
+        onRowClick={() => undefined}
         loading
         loadingRows={3}
         ariaLabel="Test table"
       />,
     );
-
-    const tableCard = container.firstElementChild;
-    expect(tableCard).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByRole('status', { name: 'Loading test table' })).toBeVisible();
-    expect(screen.queryByRole('progressbar', { name: 'Loading test table' })).not.toBeInTheDocument();
-
-    const loadingCell = screen.getByTestId('data-table-initial-loading').closest('td');
-    expect(loadingCell).toHaveAttribute('colspan', '2');
-    expect(screen.getByTestId('data-table-initial-loading')).toHaveClass(
-      'items-center',
-      'justify-center',
-    );
-    expect(container.querySelector('[data-loading-shape="rows"]')).toHaveAttribute(
-      'aria-hidden',
-      'true',
-    );
+    const frames = container.querySelectorAll('tbody tr[data-loading-row]');
+    expect(frames).toHaveLength(3);
+    const first = frames[0] as HTMLElement;
+    expect(first).toHaveAttribute('aria-hidden', 'true');
+    // The selection cell, one cell a displayed column, the row action cell.
+    expect(first.querySelectorAll('td')).toHaveLength(4);
+    // A data cell's density padding (compact) and its alignment.
+    const cells = first.querySelectorAll('td');
+    expect(cells[1]).toHaveClass('px-4', 'py-2', 'text-left');
+    expect(cells[2]).toHaveClass('text-right');
+    expect(cells[2].querySelector('.ml-auto')).not.toBeNull();
+    // Static bars, no pulse.
+    expect(container.querySelector('.animate-pulse')).toBeNull();
+    expect(container.firstElementChild).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('spans the selection column too when the initial table is selectable', () => {
+  it('defaults to six frame rows', () => {
+    const { container } = render(
+      <DataTable<Row> columns={columns} rows={[]} getRowId={(r) => r.id} loading ariaLabel="Default table" />,
+    );
+    expect(container.querySelectorAll('tbody tr[data-loading-row]')).toHaveLength(6);
+  });
+
+  it('puts one ring over the rows', () => {
+    const { container } = render(
+      <DataTable<Row> columns={columns} rows={[]} getRowId={(r) => r.id} loading loadingRows={3} ariaLabel="Test table" />,
+    );
+    expect(screen.getByRole('status', { name: 'Loading test table' })).toBeInTheDocument();
+    expect(screen.queryByRole('progressbar', { name: 'Loading test table' })).not.toBeInTheDocument();
+    const ring = screen.getByTestId('data-table-initial-loading');
+    expect(ring).toHaveClass('absolute', 'inset-0', 'pointer-events-none');
+    expect(ring.closest('tbody')).toBeNull();
+    expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
+    expect(container.querySelector('[data-loading-shape="rows"]')).toBeNull();
+    // No description line on a first load.
+    expect(screen.queryByText('Preparing the latest records.')).toBeNull();
+  });
+
+  it('with loadingPage the ring takes turns with the page\'s other regions', () => {
+    markRouteStart('sources', 'datatable-turn');
     render(
-      <DataTable<Row>
-        columns={columns}
-        rows={[]}
-        getRowId={(r) => r.id}
-        selectable
-        loading
-        loadingRows={1}
-        ariaLabel="Sel table"
-      />,
+      <>
+        <DataTable<Row>
+          columns={columns}
+          rows={[]}
+          getRowId={(r) => r.id}
+          loading
+          loadingPage="sources"
+          ariaLabel="First table"
+        />
+        <DataTable<Row>
+          columns={columns}
+          rows={[]}
+          getRowId={(r) => r.id}
+          loading
+          loadingPage="sources"
+          loadingPrimary
+          ariaLabel="Main table"
+        />
+      </>,
     );
-    expect(screen.getByTestId('data-table-initial-loading').closest('td')).toHaveAttribute(
-      'colspan',
-      '3',
-    );
+    // One ring, on the primary table.
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status', { name: 'Loading main table' })).toBeInTheDocument();
+    const rings = screen.getAllByTestId('data-table-initial-loading');
+    expect(rings.map((el) => el.getAttribute('data-loading-presence'))).toEqual(['frame', 'ring']);
   });
 
   it('keeps existing rows visible and shows only the non-blocking refresh bar', () => {
@@ -83,6 +119,27 @@ describe('DataTable — standardized loading state', () => {
     expect(
       screen.getByRole('progressbar', { name: 'Loading refresh table' }),
     ).toBeVisible();
+  });
+
+  it('rows that replace the frame land with loading-land', () => {
+    const { container, rerender } = render(
+      <DataTable<Row> columns={columns} rows={[]} getRowId={(r) => r.id} loading ariaLabel="Land table" />,
+    );
+    expect(container.querySelector('tbody')).not.toHaveClass('loading-land');
+    rerender(
+      <DataTable<Row>
+        columns={columns}
+        rows={[{ id: '1', a: 'Alpha', b: 'Bravo' }]}
+        getRowId={(r) => r.id}
+        ariaLabel="Land table"
+      />,
+    );
+    expect(container.querySelector('tbody')).toHaveClass('loading-land');
+    // A table that never drew frames does not fade in.
+    const plain = render(
+      <DataTable<Row> columns={columns} rows={[{ id: '1', a: 'A', b: 'B' }]} getRowId={(r) => r.id} ariaLabel="Plain" />,
+    );
+    expect(plain.container.querySelector('tbody')).not.toHaveClass('loading-land');
   });
 
   it('lets pager controls wrap within a narrow table card instead of being clipped', () => {

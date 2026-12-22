@@ -30,7 +30,8 @@ import { LoadingState, Panel, SourceMark } from '@/design-system';
 
 The public barrel currently exposes:
 
-- `LoadingState`, `LoadingGlyph`, `LoadingShape`, and the non-blocking `LoadingBar`;
+- `LoadingState`, `LoadingGlyph`, `LoadingShape`, the `LoadingPresence` type, and the
+  non-blocking `LoadingBar`;
 - the page grammar added in Round 14 (see [Page anatomy](ui-standard.md#page-anatomy)
   and [Tables, filters and lists](ui-standard.md#tables-filters-and-lists)):
   - `Panel`, one module on the tinted borderless panel (14px corner, no border, no
@@ -221,22 +222,45 @@ system before they are written.
 
 ## Loading feedback
 
-Use one blocking-load grammar:
+Use one blocking-load grammar (the rules are L1 to L12 in the
+[Console UI standard](ui-standard.md#motion-and-loading)):
 
-- `layout="page"` for application boot or lazy-route boundaries;
+- `layout="page"` for the route fallback and the application boot only; a page never renders
+  a page-level loader of its own;
 - `layout="panel"` for the first load of a contained workflow;
 - `layout="table"` when a table has no usable rows yet;
 - `layout="inline"` only for a compact, named wait inside an existing surface.
 
+A `LoadingState` has two parts (Round 21). Its root is the box and its static frame
+(`aria-busy`, `data-loading-layout`, `data-loading-presence`), which draws at once; inside it
+the status element (`role="status"`, the ring and the label) waits 200 ms before it shows and
+is announced (`.loading-reveal`, CSS, no timer). `presence="frame"` draws only the geometry,
+hidden from assistive technology, while another region of the same wait holds the ring;
+`reveal={false}` is for a wait the person just started and can see on its control; `startedAt`
+continues an earlier wait, so the hold and the ring's phase run from its start.
+
+A page's first-load regions share its wait. The route fallback (`PageSkeleton`,
+`@/soc/components/PageSkeleton`) draws today's page outline, chosen in CSS by the page id
+(`theme.css`, `.route-frame`, keyed by `data-route-fallback`), and holds the navigation's
+wait. `RegionLoadingState` and `useLoadingTurn` (`@/soc/components/RegionLoadingState`, lazy
+callers only) join it, so the regions take turns with one ring in reading order, the
+`primary` region first; `DataTable loadingPage` does the same for a table's first load.
+`PageBodyFrame` (`@/soc/components/PageBodyFrame`, lazy) draws a page body that waits after
+its header: the KPI strip from the page's exported tile labels and the panel frames, with one
+ring. `KpiTile loading` and `KpiStrip loading` draw a strip's first load.
+
 Every blocking state has a visible label and an accessible status name. The shared
 Fluent/Material-style indeterminate progress ring is the only animation; the optional
 background shape is static and preserves the resolved content footprint. Reduced-motion
-users receive the same ring as a static partial arc.
+users receive the same ring as a static partial arc. A button or inline wait uses
+`LoadingGlyph size="xs"` (16 px) in place of the icon it replaces; a running background job's
+glyph is the same ring with `data-live-marker` (a live marker, not a loading mark).
 
 When usable content already exists, keep it mounted and use the slim shared
-`LoadingBar` for refresh progress. Button-level work may retain a small spinner
-inside that button. Do not add a page-local spinner, bouncing-dot sequence, several
-simultaneous shimmer regions, blank canvas, or text-only “Loading”.
+`LoadingBar` for refresh progress. Button-level work shows `LoadingGlyph size="xs"`
+inside that button, keeping its action label. Do not add a page-local spinner,
+bouncing-dot sequence, several simultaneous shimmer regions, blank canvas, or text-only
+“Loading”.
 
 ## Source identity assets
 

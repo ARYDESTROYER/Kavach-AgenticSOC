@@ -41,11 +41,13 @@ import type {
 } from '@/lib/types';
 import { DASH, fmtNumber, fmtPercent } from '@/lib/format';
 import { cn } from '@/lib/cn';
+import { LoadingState } from '@/design-system/loading';
 import { Panel } from '@/design-system/panel';
 
 import { Badge } from '@/ui/badge';
 
-import { DelayedLoadingState } from './DelayedLoadingState';
+import type { PageId } from '../nav';
+import { RegionLoadingState } from './RegionLoadingState';
 import { RuleLink, RuleSheetHost } from './RuleLink';
 import {
   autoCloseStatusView,
@@ -315,6 +317,11 @@ export interface HealthDiagnosticsProps {
    * header's one refresh drives it (Round 14, SPEC §4.9.2).
    */
   refreshKey?: number;
+  /**
+   * The page whose wait the first-load loader joins (Round 21, UIL-D6): with it the panel
+   * takes turns with the page's other first-load regions.
+   */
+  loadingPage?: PageId;
   className?: string;
 }
 
@@ -334,7 +341,7 @@ export function healthWindowCaption(hours: number): string {
  * Both API methods are called through a `typeof` guard so a trimmed test/mock `api`
  * surface (or an older proxy) simply yields no panel rather than throwing.
  */
-export function HealthDiagnostics({ windowHours = 24, refreshKey = 0, className }: HealthDiagnosticsProps) {
+export function HealthDiagnostics({ windowHours = 24, refreshKey = 0, loadingPage, className }: HealthDiagnosticsProps) {
   const { health, autoClose, busy, reads, reload } = useHealthDiagnosticsData(windowHours);
 
   // The page's refresh: read again when the key moves, never on the first render (the
@@ -363,7 +370,11 @@ export function HealthDiagnostics({ windowHours = 24, refreshKey = 0, className 
         data-testid="health-diagnostics-loading"
         className={className}
       >
-        <DelayedLoadingState label="Loading agent health" layout="inline" className="min-h-80" />
+        {loadingPage ? (
+          <RegionLoadingState page={loadingPage} label="Loading agent health" layout="inline" className="min-h-80" />
+        ) : (
+          <LoadingState label="Loading agent health" layout="inline" className="min-h-80" />
+        )}
       </Panel>
     );
   }

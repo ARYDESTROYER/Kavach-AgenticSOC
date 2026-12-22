@@ -121,7 +121,8 @@ describe('Wizard onboarding fixes', () => {
       await Promise.resolve();
     });
 
-    const loading = screen.getByRole('status', { name: 'Loading setup' });
+    // Round 21 (UIL): the box carries the layout; the status inside it the words.
+    const loading = screen.getByRole('status', { name: 'Loading setup' }).closest('[data-loading-layout]');
     expect(loading).toHaveAttribute('data-loading-layout', 'panel');
     expect(loading).toHaveClass('items-center', 'justify-center');
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);

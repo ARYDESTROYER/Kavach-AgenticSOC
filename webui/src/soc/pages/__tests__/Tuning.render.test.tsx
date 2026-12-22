@@ -310,7 +310,7 @@ describe('Tuning page', () => {
     getConfigMock.mockReturnValue(new Promise(() => {}));
     const view = renderTuning();
 
-    expect(screen.getByRole('status', { name: 'Loading auto-tuning' })).toHaveAttribute(
+    expect(screen.getByRole('status', { name: 'Loading auto-tuning' }).closest('[data-loading-layout]')).toHaveAttribute(
       'data-loading-layout',
       'page',
     );
