@@ -331,8 +331,8 @@ def selection_input_from_case(
     first verdict (verdict, status, tags and techniques pending again: the trial preview and
     Settings Compare); otherwise after the verdict (the attachment, the picker, the case's
     Compare), with the investigation's techniques as model techniques. The rule names and
-    source techniques come from ``Case.selection_facts``; without them ``facts_recorded`` is
-    False."""
+    source techniques come from ``Case.selection_facts``; without them (or when they were never
+    extracted, ``recorded_at`` empty) ``facts_recorded`` is False."""
     types = source_types if source_types is not None else source_types_of(prefs)
     facts = case_facts_from_case(case, prefs=prefs, source_types=types)
     if pre_verdict:
@@ -340,6 +340,9 @@ def selection_input_from_case(
     stored = getattr(case, "selection_facts", None)
     if not isinstance(stored, CaseSelectionFacts):
         stored = None
+    # ``recorded_at`` marks facts extracted from the case's events (a block holding only the
+    # guidance, written for a case whose events were not in hand, keeps it empty).
+    recorded = stored is not None and bool(stored.recorded_at)
     operator_techniques, operator_descriptions = operator_rule_facts(prefs, facts.rule_values)
     model = () if pre_verdict else tuple(selection_techniques(list(getattr(case, "mitre", None) or [])))
     rule_ids = list(getattr(case, "rule_ids", None) or [])
@@ -352,7 +355,7 @@ def selection_input_from_case(
         operator_descriptions=operator_descriptions,
         model_techniques=model,
         ai_choice=stored.ai_choice if stored is not None else None,
-        facts_recorded=stored is not None,
+        facts_recorded=recorded,
         primary_rule=(rule_ids[0] if rule_ids else None),
     )
 

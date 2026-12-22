@@ -344,7 +344,8 @@ def test_selection_input_from_case_reads_recorded_facts() -> None:
     case = Case(case_id="c", cluster_signature="s", source_surface=SourceSurface.INVESTIGATE,
                 entity=Entity(type=EntityType.USER, value="alice"), rule_ids=["identity_signin"],
                 verdict=Verdict.NEEDS_HUMAN, mitre=["T1078.004", "junk"], tags=["vip"],
-                selection_facts={"rule_names": ["Risky sign-in"], "source_techniques": ["T1078"]})
+                selection_facts={"recorded_at": "2026-12-22T00:00:00Z", "rule_names": ["Risky sign-in"],
+                                 "source_techniques": ["T1078"]})
     after = selection_input_from_case(case, prefs, pre_verdict=False)
     assert after.basis == "after_verdict" and after.facts_recorded is True
     assert after.rule_names == ("Risky sign-in",) and after.source_techniques == ("T1078",)
@@ -459,3 +460,300 @@ def test_selection_reads_no_log_source() -> None:
     assert inputs.rule_names == ("SSH brute force",) and inputs.source_techniques == ("T1110",)
     picked = select(inputs, _catalog(), SelectionContext(config=RunbookSelectionConfig()))
     assert picked.winner is not None and picked.winner.id == "brute-force-password-spray"
+
+
+# --------------------------------------------------------------------------- #
+# Selection facts on cases (SPEC 5.6, RBS-D6)
+# --------------------------------------------------------------------------- #
+def _named_cluster(rule: str = "web_shell_php", *, n: int = 3, name: str = "PHP web shell executed",
+                   technique: str = "T1505.003", ip: str = "10.10.109.72"):
+    from app.constants import EntityType
+    from app.engine.correlation import cluster_from_events
+    from tests.conftest import make_raw_event
+
+    base = 1_700_000_000_000
+    events = []
+    for i in range(n):
+        ev = make_raw_event(id=f"e{i}", ip=ip, rule=rule, ts_millis=base + i * 1000)
+        ev.rule_name = name
+        ev.source["threat"] = {"technique": {"id": [technique]}}
+        events.append(ev)
+    return cluster_from_events(EntityType.IP, ip, events)
+
+
+def _quiet(prefs):
+    return prefs.model_copy(update={"enrichment": prefs.enrichment.model_copy(update={"enabled": False})})
+
+
+async def test_pipeline_stamps_selection_facts(app_state, mock_provider) -> None:
+    """All four builders write the facts of the cluster's member events."""
+    from app.agents.pipeline import _fail_to_human_case
+    from app.config import AnalystRulePolicy
+    from app.constants import SourceSurface
+
+    prefs = _quiet(app_state.prefs)
+    # 1. The investigation (``_assemble_case``).
+    case = await app_state.pipeline.investigate_cluster(
+        _named_cluster(), SourceSurface.AUTOMATED_SCAN, prefs, force=True)
+    facts = case.selection_facts
+    assert facts is not None and facts.recorded_at
+    assert facts.rule_names == ["PHP web shell executed"]
+    assert facts.source_techniques == ["T1505.003"]
+    stored = await app_state.cases.get(case.case_id)
+    assert stored.selection_facts == facts
+    # 2. The candidate (``_register_candidate_locked``).
+    candidate = await app_state.pipeline.register_candidate(
+        _named_cluster("dns_tunnel", name="DNS tunnelling suspected", technique="T1071.004", ip="10.10.109.73"),
+        SourceSurface.AUTOMATED_SCAN, prefs, awaiting_reason="below the floor")
+    assert candidate.selection_facts.rule_names == ["DNS tunnelling suspected"]
+    assert candidate.selection_facts.source_techniques == ["T1071.004"]
+    # 3. The declared-benign close (``_close_by_analyst_policy``).
+    declared = prefs.model_copy(update={"analyst_rule_policies": [
+        AnalystRulePolicy(rule_id="ci_runner", reason="Internal CI runner.")]})
+    await app_state.update_prefs(declared)
+    closed = await app_state.pipeline.investigate_cluster(
+        _named_cluster("ci_runner", name="CI runner shell", technique="T1059", ip="10.10.109.74"),
+        SourceSurface.AUTOMATED_SCAN, app_state.prefs)
+    assert closed.analyst_policy is not None
+    assert closed.selection_facts.rule_names == ["CI runner shell"]
+    assert closed.selection_facts.source_techniques == ["T1059"]
+    # 4. The failed run (``_fail_to_human_case``).
+    failed = _fail_to_human_case("case-failed", _named_cluster(), SourceSurface.AUTOMATED_SCAN, "boom",
+                                 None, prefs)
+    assert failed.selection_facts.rule_names == ["PHP web shell executed"]
+
+
+def _stored_case_with_facts():
+    from app.constants import CaseStatus, EntityType, SourceSurface, Verdict
+    from app.models import Case, Entity
+
+    return Case(
+        case_id="case-kept", cluster_signature="sig-kept", source_surface=SourceSurface.AUTOMATED_SCAN,
+        entity=Entity(type=EntityType.IP, value="10.10.109.72"), rule_ids=["web_shell_php"],
+        verdict=Verdict.NEEDS_HUMAN, status=CaseStatus.NEEDS_HUMAN,
+        selection_facts={
+            "recorded_at": "2026-12-01T00:00:00Z", "rule_names": ["Earlier name"],
+            "source_techniques": ["T1190"],
+            "ai_choice": {"runbook_id": "web-application-attack", "version": 1, "confidence": "high",
+                          "shortlist": ["web-application-attack", "scanning-reconnaissance"],
+                          "asked_at": "2026-12-01T00:00:00Z"},
+            "guidance": {"runbook_id": "web-application-attack", "version": 1, "method": "rules",
+                         "posture": "guides_agent", "at": "2026-12-01T00:00:00Z"},
+        },
+    )
+
+
+def test_builders_keep_ai_choice_and_guidance_they_do_not_write() -> None:
+    from app.agents.pipeline import _fail_to_human_case, _selection_facts
+    from app.constants import SourceSurface
+
+    existing = _stored_case_with_facts()
+    rebuilt = _fail_to_human_case("case-kept", _named_cluster(), SourceSurface.AUTOMATED_SCAN, "boom",
+                                  existing, Preferences())
+    facts = rebuilt.selection_facts
+    assert facts.rule_names == ["PHP web shell executed"]  # this run's members
+    assert facts.ai_choice == existing.selection_facts.ai_choice
+    assert facts.guidance == existing.selection_facts.guidance
+    # The stored case is never mutated by the rebuild.
+    assert existing.selection_facts.rule_names == ["Earlier name"]
+    # The investigation path replaces only the guidance.
+    from app.models import RecordedGuidance
+
+    fresh = RecordedGuidance(runbook_id=None, method="rules", posture="fallback", at="2026-12-22T00:00:00Z")
+    out = _selection_facts(existing, _named_cluster(), guidance=fresh)
+    assert out.guidance == fresh and out.ai_choice == existing.selection_facts.ai_choice
+
+
+def test_rebuild_without_members_keeps_facts() -> None:
+    from app.agents.pipeline import _fail_to_human_case, _selection_facts
+    from app.constants import SourceSurface
+    from app.models import RecordedGuidance
+
+    existing = _stored_case_with_facts()
+    bare = _named_cluster()
+    bare.member_events = []
+    rebuilt = _fail_to_human_case("case-kept", bare, SourceSurface.AUTOMATED_SCAN, "boom", existing,
+                                  Preferences())
+    assert rebuilt.selection_facts == existing.selection_facts
+    # A case with no stored facts and no members gets none, unless a guidance is written; then
+    # the block holds only the guidance and says its facts were not recorded.
+    assert _selection_facts(None, bare) is None
+    only = _selection_facts(None, bare, guidance=RecordedGuidance(posture="none"))
+    assert only is not None and only.recorded_at == "" and only.rule_names == []
+    from app.engine.runbook_select import selection_input_from_case
+
+    legacy = existing.model_copy(update={"selection_facts": only})
+    assert selection_input_from_case(legacy, Preferences(), pre_verdict=False).facts_recorded is False
+
+
+async def test_cases_mapping_extension_adds_selection_facts_only() -> None:
+    import json
+
+    from app.es import indices as indices_mod
+    from app.es.fake import InMemoryESClient
+    from app.es.indices import CASES_INDEX, CASES_MAPPING, bootstrap_indices, index_template_body
+    from app.stores.cases import CaseStore
+
+    assert CASES_MAPPING["properties"]["selection_facts"] == {"type": "object", "enabled": False}
+    es = InMemoryESClient()
+    old = json.loads(json.dumps(CASES_MAPPING))
+    old["properties"].pop("selection_facts")
+    await es.put_index_template(f"{CASES_INDEX}-template", index_template_body(CASES_INDEX, old))
+    await es.create_index(f"{CASES_INDEX}-000001", {"aliases": {CASES_INDEX: {"is_write_index": True}},
+                                                    "mappings": old})
+    await bootstrap_indices(es)
+    template = await es.get_index_template(f"{CASES_INDEX}-template")
+    props = template["template"]["mappings"]["properties"]
+    assert props["selection_facts"] == {"type": "object", "enabled": False}
+    # Nothing else of the template moved: the only difference is the added property.
+    assert {k: v for k, v in props.items() if k != "selection_facts"} == old["properties"]
+    live = await es.get_index_mapping(f"{CASES_INDEX}-000001")
+    live_props = next(iter(live.values()))["mappings"]["properties"]
+    assert live_props["selection_facts"] == {"type": "object", "enabled": False}
+    assert indices_mod.cases_selection_facts_storable(es) is True
+    store = CaseStore(es)
+    await store.save(_stored_case_with_facts())
+    back = await store.get("case-kept")
+    assert back.selection_facts.rule_names == ["Earlier name"]
+    # The deploy template mirrors the mapping.
+    from pathlib import Path
+
+    golden = Path(__file__).resolve().parents[2] / "deploy" / "mappings" / "tlsoc-agent-cases.template.json"
+    body = json.loads(golden.read_text())
+    assert body["template"]["mappings"]["properties"]["selection_facts"] == {"type": "object", "enabled": False}
+
+
+async def test_selection_facts_left_out_when_not_storable(caplog) -> None:
+    import json
+
+    from app.es import indices as indices_mod
+    from app.es.fake import InMemoryESClient
+    from app.es.indices import CASES_INDEX, CASES_MAPPING, bootstrap_indices, index_template_body
+    from app.stores.cases import CaseStore
+
+    # A live index that already maps ``selection_facts`` another way (dynamically, as text).
+    es = InMemoryESClient()
+    other = json.loads(json.dumps(CASES_MAPPING))
+    other["properties"]["selection_facts"] = {"properties": {"rule_names": {"type": "text"}}}
+    await es.put_index_template(f"{CASES_INDEX}-template", index_template_body(CASES_INDEX, other))
+    await es.create_index(f"{CASES_INDEX}-000001", {"aliases": {CASES_INDEX: {"is_write_index": True}},
+                                                    "mappings": other})
+    await bootstrap_indices(es)
+    assert indices_mod.cases_selection_facts_storable(es) is False
+    store = CaseStore(es)
+    with caplog.at_level(logging.WARNING):
+        await store.save(_stored_case_with_facts())
+        await store.save(_stored_case_with_facts())
+    back = await store.get("case-kept")
+    assert back is not None and back.selection_facts is None
+    assert caplog.text.count("Runbook selection facts are left out of stored cases") == 1
+
+    # A client that cannot read mappings: the facts are left out too.
+    class _NoMappingES(InMemoryESClient):
+        async def get_index_mapping(self, index):
+            raise NotImplementedError("no mapping API")
+
+    blind = _NoMappingES()
+    await blind.put_index_template(f"{CASES_INDEX}-template", index_template_body(CASES_INDEX, CASES_MAPPING))
+    await blind.create_index(f"{CASES_INDEX}-000001", {"aliases": {CASES_INDEX: {"is_write_index": True}}})
+    await bootstrap_indices(blind)
+    assert indices_mod.cases_selection_facts_storable(blind) is False
+
+
+def test_older_reader_compatibility() -> None:
+    """A 0.2.1 reader (a ``Case`` without the field, extra keys ignored) loads a case written
+    with ``selection_facts``; trial end reasons and ``attached_by`` keep their 0.2.1 values."""
+    from typing import get_args
+
+    from pydantic import ConfigDict
+
+    from app import models as m
+
+    class OlderCase(m.Case):
+        model_config = ConfigDict(extra="ignore")
+
+    doc = _stored_case_with_facts().model_dump(mode="json")
+    older_fields = {k: v for k, v in doc.items() if k != "selection_facts"}
+    older = OlderCase.model_validate({**older_fields, "selection_facts_from_newer": doc["selection_facts"]})
+    assert older.case_id == "case-kept"
+    # 0.2.1's Case ignores an unknown key (no ``extra="forbid"``): it reads the document whole.
+    assert m.Case.model_config.get("extra") in (None, "ignore")
+    assert "selection_changed" not in set(get_args(m.RunbookTrialEndReason))
+
+
+# --------------------------------------------------------------------------- #
+# The seeded Demo history (SPEC 5.10)
+# --------------------------------------------------------------------------- #
+def _seeded_cases():
+    import sys
+    from pathlib import Path
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import runbook_selection_golden as golden
+
+    return golden.seeded_demo_cases(Preferences())
+
+
+def test_demo_facts_from_story_rule_names() -> None:
+    """A storyline case's stamped facts are what live extraction reads from that storyline's
+    events as the case's own Demo source renders them, for every Demo source."""
+    import random
+
+    from app.engine import demo_generator as gen
+    from app.engine.demo_runbook_selection import demo_selection_facts
+    from app.engine.demo_sources import DEMO_SOURCE_SPECS, NativeDemoSource
+    from app.engine.runbook_select import extract_selection_facts
+
+    seen_sources = set()
+    for case in _seeded_cases():
+        story = next((gen.NATIVE_RULE_TO_STORY.get(r) for r in case.rule_ids if r in gen.NATIVE_RULE_TO_STORY), None)
+        if story is None:
+            continue
+        key = next(k for k, spec in DEMO_SOURCE_SPECS.items() if spec.source_id == case.source_id)
+        fresh = NativeDemoSource(key).storyline_raw(gen._STORYLINE_BY_ID[story], random.Random(7),  # noqa: SLF001
+                                                    1_800_000_000_000, Preferences())
+        expected = extract_selection_facts(fresh, rule_values=case.rule_ids)
+        stamped = demo_selection_facts(case)
+        assert (stamped.rule_names, stamped.source_techniques) == (expected.rule_names, expected.source_techniques)
+        assert stamped.recorded_at == case.created_at
+        seen_sources.add(key)
+        if key == "qradar":
+            # A QRadar offense names the rule by its value and carries no technique.
+            assert stamped.rule_names == [] and stamped.source_techniques == []
+        else:
+            assert stamped.rule_names == [gen._STORYLINE_BY_ID[story].name]  # noqa: SLF001
+            assert stamped.source_techniques == list(gen._STORYLINE_BY_ID[story].techniques)  # noqa: SLF001
+    assert seen_sources == set(DEMO_SOURCE_SPECS)
+
+
+def test_demo_cases_without_story_get_empty_recorded_facts() -> None:
+    from app.engine.demo_runbook_selection import demo_selection_facts, stamp_demo_selection_facts
+
+    cases = _seeded_cases()
+    assert stamp_demo_selection_facts(cases) == len(cases)
+    plain = [c for c in cases if c.rule_ids and c.rule_ids[0] in ("demo_noisy_scanner", "LP-ES-RISK-0099",
+                                                                    "osquery_process_event", "web_access")]
+    assert plain
+    for case in plain:
+        facts = case.selection_facts
+        assert facts is not None and facts.recorded_at and facts.rule_names == [] and facts.source_techniques == []
+    # The generator's own storyline rule on no Demo source reads its per-event names.
+    from app.constants import EntityType, SourceSurface
+    from app.models import Case, Entity
+
+    legacy = Case(case_id="c", cluster_signature="s", source_surface=SourceSurface.AUTOMATED_SCAN,
+                  entity=Entity(type=EntityType.IP, value="198.51.100.42"), rule_ids=["demo_rdp_bruteforce"],
+                  created_at="2026-12-01T00:00:00Z")
+    facts = demo_selection_facts(legacy)
+    assert facts.rule_names == ["RDP brute-force attempt", "RDP brute-force succeeded"]
+    assert facts.source_techniques == ["T1110", "T1021.001"]
+    # A case already stamped keeps its facts.
+    assert stamp_demo_selection_facts(cases) == 0
+
+
+def test_demo_facts_deterministic() -> None:
+    from app.engine.demo_runbook_selection import demo_selection_facts
+
+    first = [demo_selection_facts(c).model_dump() for c in _seeded_cases()]
+    second = [demo_selection_facts(c).model_dump() for c in _seeded_cases()]
+    assert first == second

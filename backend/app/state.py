@@ -4437,6 +4437,15 @@ class AppState:
         # runbook the investigator would have read (the same match as the seeded runs
         # below), and the Metrics "Runbook usage" panel agrees with the Runbooks
         # library. The catalog is read once and reused for the runs. Never blocks enable.
+        # Round 21 (R21-RBS SPEC 5.10): the seeded cases carry the selection facts live
+        # extraction reads from their storylines (an empty recorded object otherwise), so the
+        # other selection methods and Compare have facts on the Demo history. Never blocks enable.
+        try:
+            from .engine.demo_runbook_selection import stamp_demo_selection_facts
+
+            stamp_demo_selection_facts([*cases, *recent_cases, *hitl_cases, *tuner_cases])
+        except Exception as exc:  # noqa: BLE001 - seeded facts never block enable
+            logger.warning("demo selection facts seeding failed: %s", exc)
         demo_runbook_catalog = None
         try:
             from .engine.demo_generator import seed_demo_runbook_guidance

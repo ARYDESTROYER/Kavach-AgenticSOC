@@ -64,7 +64,15 @@ from ..engine.risk_explain import explain_risk
 from ..engine.signatures import find_open_case_for_cluster
 from ..es.base import BaseESClient
 from ..llm.gateway import LLMGateway
-from ..models import Case, Cluster, EnrichmentResult, StatusHistoryEntry, VerdictResult
+from ..models import (
+    Case,
+    CaseSelectionFacts,
+    Cluster,
+    EnrichmentResult,
+    RecordedGuidance,
+    StatusHistoryEntry,
+    VerdictResult,
+)
 from ..stores.cases import CaseStore
 from ..tools.base import ToolRegistry
 from ..tools.enrich import EnrichTool
@@ -2299,6 +2307,8 @@ class InvestigationPipeline:
             precedent_signal=(existing.precedent_signal if existing else None),
             **_procedure_history(existing),
             analyst_policy=match.as_dict(),
+            # Round 21 (R21-RBS, RBS-D6): the selection facts of this cluster's events.
+            selection_facts=_selection_facts(existing, cluster),
         )
         try:
             await self._cases.save(case)
@@ -2444,6 +2454,8 @@ class InvestigationPipeline:
             # Reaching the candidate path means no live declaration covered this
             # cluster, so any stale marker from an earlier close is no longer true.
             analyst_policy=None,
+            # Round 21 (R21-RBS, RBS-D6): the selection facts of this cluster's events.
+            selection_facts=_selection_facts(existing, cluster),
         )
         # Round 15 (SPEC D6.10): people's work on the case survives the rebuild, and
         # the timeline names the real previous status if the candidate moved it.
@@ -2566,6 +2578,7 @@ class InvestigationPipeline:
         precedent_signal: dict[str, Any] | None = None,
         error: str | None = None,
         routing: dict[str, Any] | None = None,
+        guidance_record: RecordedGuidance | None = None,
     ) -> Case:
         created_at = existing.created_at if existing else iso_now()
         history = existing.history if existing else []
@@ -2680,6 +2693,9 @@ class InvestigationPipeline:
             # append-only ``analyst_policy`` history event keeps the trail). Leaving it
             # set would keep a genuinely investigated case out of every agent statistic.
             analyst_policy=None,
+            # Round 21 (R21-RBS, RBS-D6, RBS-D23): the selection facts of this cluster's events
+            # and the guidance this run's investigation was given.
+            selection_facts=_selection_facts(existing, cluster, guidance=guidance_record),
         )
         return _carry_case_work(existing, case)
 
@@ -2902,12 +2918,50 @@ def _fail_to_human_case(
         # A failed investigation is still an investigation: the case is NEEDS_HUMAN, not
         # closed by declaration, so the durable marker does not survive.
         analyst_policy=None,
+        # Round 21 (R21-RBS, RBS-D6): the selection facts of this cluster's events; the stored
+        # guidance and AI choice are kept.
+        selection_facts=_selection_facts(existing, cluster),
     )
     # Round 15 (SPEC D6.10): a failed run keeps people's work on the case (a review
     # grade included), and the timeline names the real previous status.
     _carry_case_work(existing, case)
     _record_rebuild_transition(existing, case, reason=case.recommended_action)
     return case
+
+
+def _selection_facts(
+    existing: Case | None, cluster: Cluster, *, guidance: RecordedGuidance | None = None,
+) -> CaseSelectionFacts | None:
+    """The selection facts a rebuilt case carries (Round 21, R21-RBS, RBS-D6): extracted from
+    the cluster's member events (``engine.runbook_select.extract_selection_facts``) when it has
+    any, else the stored ones. A builder never drops the stored AI choice or guidance it does
+    not write; ``guidance`` (the investigation path only) replaces the stored guidance. Facts
+    that were never extracted keep ``recorded_at`` empty, so a later reader says they were not
+    recorded. Never raises: an extraction failure keeps the stored facts."""
+    stored = getattr(existing, "selection_facts", None) if existing is not None else None
+    facts: CaseSelectionFacts | None = stored.model_copy(deep=True) if stored is not None else None
+    members = list(getattr(cluster, "member_events", None) or [])
+    if members:
+        try:
+            from ..engine.runbook_select import extract_selection_facts
+
+            try:
+                primary = cluster.primary_rule()
+            except Exception:  # noqa: BLE001 - a malformed cluster has no primary rule
+                primary = None
+            values = [*_merge_rules(existing, cluster), *(cluster.rule_values or []), *([primary] if primary else [])]
+            extracted = extract_selection_facts(members, rule_values=values, recorded_at=iso_now())
+            if stored is not None:
+                extracted.ai_choice = stored.ai_choice
+                extracted.guidance = stored.guidance
+            facts = extracted
+        except Exception as exc:  # noqa: BLE001 - selection facts never break a case build
+            logger.warning("Selection facts not extracted for %s: %s", cluster.signature, exc)
+    if guidance is not None:
+        if facts is None:
+            facts = CaseSelectionFacts()
+        facts.guidance = guidance
+    return facts
 
 
 def _carried_tags(existing: Case | None) -> list[str]:
