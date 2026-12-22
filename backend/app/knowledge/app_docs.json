@@ -466,7 +466,7 @@
   },
   "sources/presets.md": {
    "title": "Vendor presets",
-   "description": "Named starting points for common products over the connectors Agentic SOC already ships, with the steps on the vendor's side.",
+   "description": "Named starting points for common products over the connectors Agentic SOC already ships, with links to each vendor's setup pages.",
    "nav": [
     "Administer",
     "Connect data sources",
@@ -7674,7 +7674,7 @@
    "page": "sources/presets.md",
    "anchor": "",
    "heading": "",
-   "text": "This guide applies to **Agentic SOC 0.2**. A vendor preset is a named starting point for a\nproduct, such as Fortinet FortiGate or AWS CloudTrail, over a connector Agentic SOC already\nships. It fills in the connector, the message format, the field mapping and the severity\nladder or severity values, lists the steps on the vendor's side, and carries a synthetic\nsample you can preview before you save. Every value it fills in can be changed before you\nsave, and nothing about a preset is secret.\n\nA source remembers which preset it started from as `config.preset_id`. The id is set only\nwhen the source is created, and no later save can add or change it. A save that changes the\nsource's connector type drops it. No investigation, routing or decision reads it: a preset\nchanges what a source is configured with, never how a case is decided.",
+   "text": "This guide applies to **Agentic SOC 0.2** and is for operators connecting a product from a\npreset. A vendor preset is a named starting point for a product, such as Fortinet FortiGate\nor AWS CloudTrail, over a connector Agentic SOC already ships. It fills in the connector, the\nmessage format, the field mapping and the severity ladder or severity values, lists the steps\non the vendor's side, and carries a synthetic sample you can preview before you save. Every\nvalue it fills in can be changed before you save, and nothing about a preset is secret.\n\nA source remembers which preset it started from as `config.preset_id`. The id is set only\nwhen the source is created, and no later save can add or change it. A save that changes the\nsource's connector type drops it. No investigation, routing or decision reads it: a preset\nchanges what a source is configured with, never how a case is decided.",
    "console": []
   },
   {
@@ -7698,7 +7698,7 @@
    "page": "sources/presets.md",
    "anchor": "presets-in-this-release",
    "heading": "Presets in this release",
-   "text": "| Preset | Connector | Records are | Maps | Checked | Vendor page |\n| --- | --- | --- | --- | --- | --- |\n| Fortinet FortiGate (CEF) | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | config log syslogd setting (FortiOS 7.4.1 CLI reference) |\n| Check Point Log Exporter (CEF) | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | Log Exporter Advanced Configuration in CLI (R81) |\n| Cisco ASA (syslog) | Syslog (RFC 3164 / 5424) | Events | Message only | 2026-12-22 | ASA General Operations CLI Configuration Guide 9.22, Logging |\n| Microsoft Defender XDR events (Event Hubs) | Azure Event Hubs | Events | Partly mapped | 2026-12-22 | Stream Microsoft Defender XDR events to Azure Event Hubs |\n| Microsoft Entra ID sign-in and audit logs (Event Hubs) | Azure Event Hubs | Events | Partly mapped | 2026-12-22 | Stream Microsoft Entra logs to an event hub |\n| Amazon GuardDuty findings (S3 export) | AWS S3 / Security Lake | Alerts | Partly mapped | 2026-12-22 | Exporting generated GuardDuty findings to Amazon S3 buckets |\n| AWS CloudTrail (S3) | AWS S3 / Security Lake | Events | Partly mapped | 2026-12-22 | Getting and viewing your CloudTrail log files |\n| Google Cloud audit logs (Pub/Sub) | Google Cloud Pub/Sub | Events | Partly mapped | 2026-12-22 | Route logs to supported destinations |",
+   "text": "| Preset | Connector | Syslog port | Records are | Maps | Checked on | Vendor page |\n| --- | --- | --- | --- | --- | --- | --- |\n| Fortinet FortiGate (CEF) | Syslog (RFC 3164 / 5424) | 5515/tcp | Events | Partly mapped | 22 December 2026 | config log syslogd setting (FortiOS 7.4.1 CLI reference) |\n| Check Point Log Exporter (CEF) | Syslog (RFC 3164 / 5424) | 5516/tcp | Events | Partly mapped | 22 December 2026 | Log Exporter Advanced Configuration in CLI (R81) |\n| Cisco ASA (syslog) | Syslog (RFC 3164 / 5424) | 5517/udp | Events | Message only | 22 December 2026 | ASA General Operations CLI Configuration Guide 9.22, Logging |\n| Microsoft Defender XDR events (Event Hubs) | Azure Event Hubs |  | Events | Partly mapped | 22 December 2026 | Stream Microsoft Defender XDR events to Azure Event Hubs |\n| Microsoft Entra ID sign-in and audit logs (Event Hubs) | Azure Event Hubs |  | Events | Partly mapped | 22 December 2026 | Stream Microsoft Entra logs to an event hub |\n| Amazon GuardDuty findings (S3 export) | AWS S3 / Security Lake |  | Alerts | Partly mapped | 22 December 2026 | Exporting generated GuardDuty findings to Amazon S3 buckets |\n| AWS CloudTrail (S3) | AWS S3 / Security Lake |  | Events | Partly mapped | 22 December 2026 | Getting and viewing your CloudTrail log files |",
    "console": []
   },
   {
@@ -7706,7 +7706,7 @@
    "page": "sources/presets.md",
    "anchor": "presets-in-this-release",
    "heading": "Presets in this release",
-   "text": "| Azure resource and activity logs (Event Hubs) | Azure Event Hubs | Events | Partly mapped | 2026-12-22 | Stream Azure monitoring data to an event hub |\n| Suricata alerts (EVE JSON over HTTP) | Generic Webhook (HTTP push) | Events | Fields mapped | 2026-12-22 | EVE JSON format |\n| Zeek logs (JSON over HTTP) | Generic Webhook (HTTP push) | Events | Partly mapped | 2026-12-22 | Zeek log formats |\n| Windows Security events (Elastic Agent or Winlogbeat) | Elasticsearch / ELK | Events | Partly mapped | 2026-12-22 | Winlogbeat exported fields, security module |\n| Any CEF sender over syslog | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | Your product's own guide |\n| Any LEEF sender over syslog | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | Your product's own guide |\n| ECS JSON on Kafka (Logstash, Beats, Vector) | Apache Kafka / Redpanda | Events | Fields mapped | 2026-12-22 | Your product's own guide |\n| Log shippers over HTTP (Fluent Bit, Vector) | Generic Webhook (HTTP push) | Events | Partly mapped | 2026-12-22 | HTTP output |\n\n16 presets ship in this release.",
+   "text": "| Google Cloud audit logs (Pub/Sub) | Google Cloud Pub/Sub |  | Events | Partly mapped | 22 December 2026 | Route logs to supported destinations |\n| Azure resource and activity logs (Event Hubs) | Azure Event Hubs |  | Events | Partly mapped | 22 December 2026 | Stream Azure monitoring data to an event hub |\n| Suricata alerts (EVE JSON over HTTP) | Generic Webhook (HTTP push) |  | Events | Fields mapped | 22 December 2026 | EVE JSON format |\n| Zeek logs (JSON over HTTP) | Generic Webhook (HTTP push) |  | Events | Partly mapped | 22 December 2026 | Zeek log formats |\n| Windows Security events (Elastic Agent or Winlogbeat) | Elasticsearch / ELK |  | Events | Partly mapped | 22 December 2026 | Winlogbeat exported fields, security module |\n| Any CEF sender over syslog | Syslog (RFC 3164 / 5424) | 5518/tcp | Events | Partly mapped | 22 December 2026 | Your product's own guide |\n| Any LEEF sender over syslog | Syslog (RFC 3164 / 5424) | 5519/tcp | Events | Partly mapped | 22 December 2026 | Your product's own guide |\n| ECS JSON on Kafka (Logstash, Beats, Vector) | Apache Kafka / Redpanda |  | Events | Fields mapped | 22 December 2026 | Your product's own guide |\n| Log shippers over HTTP (Fluent Bit, Vector) | Generic Webhook (HTTP push) |  | Events | Partly mapped | 22 December 2026 | HTTP output |\n\n16 presets ship in this release.",
    "console": []
   },
   {
@@ -7730,7 +7730,7 @@
    "page": "sources/presets.md",
    "anchor": "syslog-presets-need-their-port-published",
    "heading": "Syslog presets need their port published",
-   "text": "Each syslog preset uses its own unprivileged port (5515 to 5519), so two presets can run\nside by side. Senders reach a syslog source only once the Agentic SOC backend publishes that\nport and protocol, which a Compose override does; see\nPublish the port. A supervised update recreates the\nbackend without your override, so apply it again after each update.",
+   "text": "Each syslog preset uses its own unprivileged port (5515 to 5519), listed in the Syslog port\ncolumn above, so two presets can run side by side. Senders reach a syslog source only once the Agentic SOC backend publishes that\nport and protocol, which a Compose override does; see\nPublish the port. A supervised update recreates the\nbackend without your override, so apply it again after each update.",
    "console": []
   },
   {
@@ -7746,7 +7746,7 @@
    "page": "sources/presets.md",
    "anchor": "severity-is-read-once",
    "heading": "Severity is read once",
-   "text": "A push source's severity ladder maximum, such as 10 for CEF, is applied once, when the\nrecord is read. Before 0.2.2 it was applied a second time by every later reader, so a push\nsource with a ladder maximum read every event as Critical. Pull sources are unchanged.\n\nA severity values map turns a vendor's words or an inverted ladder into numbers: Suricata\npriority 1 reads as High, Google Cloud's `ERROR` as 75. See\nFeeds and field mapping.",
+   "text": "A push source's severity ladder maximum, such as 10 for CEF, is applied once, when the\nrecord is read. Before 0.2.2 it was applied a second time by every later reader, so a push\nsource with a ladder maximum read every event as Critical. Pull sources are unchanged.\n\nBecause the maximum is applied when the record is read, a raw value above it is clamped to\nthe top of the scale there. A push source therefore never reads as \"out of range\" on a case\nand logs no line about it; if a push source's events read Critical more often than you\nexpect, check its ladder maximum against what the sender writes.\n\nA severity values map turns a vendor's words or an inverted ladder into numbers: Suricata\npriority 1 reads as High, Google Cloud's `ERROR` as 75. See\nFeeds and field mapping.",
    "console": []
   },
   {

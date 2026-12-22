@@ -194,3 +194,28 @@ def test_demo_push_sources_unchanged() -> None:
 def test_decide_and_risk_untouched() -> None:
     for rel, digest in SPINE_SHA256.items():
         assert hashlib.sha256((APP / rel).read_bytes()).hexdigest() == digest, rel
+
+
+def test_push_value_above_its_ceiling_is_clamped_at_ingest_without_a_notice(caplog) -> None:
+    """A known limitation, pinned (SRC review T3): a push source's ceiling is applied once,
+    at ingest, so a raw value above it is clamped there. The stored score never exceeds
+    100, the case reads ``source_asserted`` (never ``source_out_of_range``) and no
+    saturation line is logged; a pull source still gets both."""
+    import logging
+
+    from app.engine import priority
+
+    priority._saturation_logged.clear()
+    push = _cef_source(8.0)
+    event, prefs = _parse(push, _cef_line(10))
+    assert event.severity <= DEFAULT_SEVERITY_SCALE_MAX
+    with caplog.at_level(logging.WARNING, logger=priority.logger.name):
+        band = severity_band_from_events(_case("case-p", push.id, event.severity), prefs)
+    assert band["source"] == "source_asserted" and band["band"] == "critical"
+    assert "severity above declared ceiling" not in caplog.text
+    pull = _pull_source(8.0)
+    with caplog.at_level(logging.WARNING, logger=priority.logger.name):
+        band = severity_band_from_events(_case("case-q", pull.id, 10.0), Preferences(sources=[pull]))
+    assert band["source"] == "source_out_of_range"
+    assert "severity above declared ceiling" in caplog.text
+    priority._saturation_logged.clear()

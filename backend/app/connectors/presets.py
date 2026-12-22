@@ -916,8 +916,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
         vendor="Any",
         category="log_pipeline",
         base_type=SourceType.KAFKA,
-        summary=("Elastic Common Schema documents on a Kafka topic. Declare the severity ladder your "
-                 "pipeline uses."),
+        summary="Elastic Common Schema documents on a Kafka topic, one document per message.",
         capability="fields_mapped",
         keywords=("ecs", "kafka", "logstash", "beats", "vector", "elastic common schema"),
         config={"format_hint": "json"},

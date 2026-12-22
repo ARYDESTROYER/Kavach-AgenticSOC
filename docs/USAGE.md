@@ -231,10 +231,13 @@ choice, with the suggested role pre-selected and its reason.
   on 0–100; a narrow ladder left undeclared reads roughly ten times too low on the case
   severity chip, in the Noise-Reduction funnel and against a feed's `severity_floor`.
   One connector ships a seeded default, applied only where you have declared nothing —
-  your own declaration always wins. A raw severity **above** the declared ceiling is
-  proof the declaration is wrong: the band clamps at 100, the case's `severity_source`
-  becomes `source_out_of_range` instead of `source_asserted`, and one log line names the
-  source, its ceiling and the offending value.
+  your own declaration always wins. On a pull source, a raw severity **above** the
+  declared ceiling is proof the declaration is wrong: the band clamps at 100, the case's
+  `severity_source` becomes `source_out_of_range` instead of `source_asserted`, and one
+  log line names the source, its ceiling and the offending value. A push source's
+  ceiling is applied once, when its receiver reads the record (since 0.2.2), so a raw
+  value above it is clamped there: its cases read `source_asserted` and no line is
+  logged.
 
 For encrypted Syslog, choose `protocol: tls`, mount the server certificate and key
 inside the backend container, and enter those container paths as `tls_cert_file` and

@@ -490,16 +490,31 @@ _CAPABILITY_WORDS = {"fields_mapped": "Fields mapped", "partly_mapped": "Partly 
 _ROLE_WORDS = {"alerts": "Alerts", "events": "Events"}
 
 
+def _syslog_port(p) -> str:
+    """``5515/tcp`` for a syslog preset, blank for any other."""
+    if p.base_type != SourceType.SYSLOG:
+        return ""
+    return f"{p.config['port']}/{p.config['protocol']}"
+
+
+def _day_text(iso_day: str) -> str:
+    """``2026-12-22`` as ``22 December 2026``, the Help Center's date form."""
+    day = date.fromisoformat(iso_day)
+    return f"{day.day} {day.strftime('%B')} {day.year}"
+
+
 def render_presets_tables() -> str:
     """The generated block of ``docs/sources/presets.md``, from :data:`PRESETS`."""
     reg = get_registry()
-    lines = [_TABLE_START, "", "| Preset | Connector | Records are | Maps | Checked | Vendor page |",
-             "| --- | --- | --- | --- | --- | --- |"]
+    lines = [_TABLE_START, "",
+             "| Preset | Connector | Syslog port | Records are | Maps | Checked on | Vendor page |",
+             "| --- | --- | --- | --- | --- | --- | --- |"]
     for p in PRESETS:
         link = p.links[0]
         page = "Your product's own guide" if link.href.startswith("help:") else f"[{link.label}]({link.href})"
-        lines.append(f"| {p.name} | {reg.manifest(p.base_type).display_name} | {_ROLE_WORDS[p.role]} | "
-                     f"{_CAPABILITY_WORDS[p.capability]} | {p.verified_on} | {page} |")
+        lines.append(f"| {p.name} | {reg.manifest(p.base_type).display_name} | {_syslog_port(p)} | "
+                     f"{_ROLE_WORDS[p.role]} | {_CAPABILITY_WORDS[p.capability]} | "
+                     f"{_day_text(p.verified_on)} | {page} |")
     lines += ["", f"{len(PRESETS)} presets ship in this release.", "", "### Held presets", "",
               "| Product | Why it is held | Follow-up |", "| --- | --- | --- |"]
     for held in HELD_PRESETS:
@@ -513,4 +528,48 @@ def test_docs_presets_page_lists_every_preset() -> None:
     start = text.index(_TABLE_START)
     end = text.index(_TABLE_END) + len(_TABLE_END)
     assert text[start:end] == render_presets_tables(), (
-        "docs/sources/presets.md is out of date: paste render_presets_tables() between its markers")
+        "docs/sources/presets.md is out of date; rewrite its generated block with "
+        "`cd backend && python -m tests.test_connector_presets --write`")
+
+
+def write_presets_page() -> None:
+    """Rewrite the generated block of ``docs/sources/presets.md`` in place."""
+    text = PRESETS_PAGE.read_text(encoding="utf-8")
+    start = text.index(_TABLE_START)
+    end = text.index(_TABLE_END) + len(_TABLE_END)
+    PRESETS_PAGE.write_text(text[:start] + render_presets_tables() + text[end:], encoding="utf-8")
+
+
+def _syslog_ports() -> dict[str, str]:
+    return {p.id: _syslog_port(p) for p in PRESETS if p.base_type == SourceType.SYSLOG}
+
+
+def test_written_syslog_ports_match_the_presets() -> None:
+    """SRC-D18: the ports the prose repeats (DEPLOY.md 3.6, the presets page and the
+    syslog page) are the ones the presets seed."""
+    ports = _syslog_ports()
+    assert ports, "no syslog presets"
+    numbers = sorted(int(v.split("/")[0]) for v in ports.values())
+    deploy = (REPO / "DEPLOY.md").read_text(encoding="utf-8")
+    sentence = deploy[deploy.index("The syslog vendor presets"):]
+    sentence = sentence[:sentence.index("Publish only the")]
+    assert sorted(re.findall(r"\b(\d{4,5}/(?:tcp|udp))\b", sentence)) == sorted(ports.values())
+    span = f"{numbers[0]} to {numbers[-1]}"
+    assert numbers == list(range(numbers[0], numbers[-1] + 1)), "the ports are no longer one range"
+    presets_page = PRESETS_PAGE.read_text(encoding="utf-8")
+    assert f"({span})" in presets_page
+    syslog_page = (REPO / "docs" / "sources" / "http-syslog.md").read_text(encoding="utf-8")
+    assert f"ports {span}" in syslog_page
+    forti = ports["fortinet-fortigate-cef"]
+    number, protocol = forti.split("/")
+    assert f"`{number}:{number}/{protocol}` for the FortiGate preset" in syslog_page
+    assert f"FortiGate {forti}" in deploy
+
+
+if __name__ == "__main__":  # pragma: no cover - a maintainer command
+    import sys
+
+    if sys.argv[1:] == ["--write"]:
+        write_presets_page()
+    else:
+        print(render_presets_tables())
