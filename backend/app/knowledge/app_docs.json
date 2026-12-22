@@ -433,7 +433,7 @@
   },
   "administration/keys.md": {
    "title": "Where to find other keys",
-   "description": "Where to create the keys for enrichment providers, AI models, Teams alerts and single sign-on.",
+   "description": "Where to create the keys for enrichment providers, AI models and Teams alerts.",
    "nav": [
     "Administer",
     "Console administration",

@@ -12,9 +12,11 @@ import copy
 import datetime as dt
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -24,7 +26,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_key_guides as gen  # noqa: E402
 
 ROOT = gen.ROOT
+#: The fixed date of the synthetic guides below (``base_guide``).
 TODAY = dt.date(2026, 12, 22)
+
+
+def checked_dates(root: Path = ROOT) -> list[dt.date]:
+    """Every ``verified_on`` in a tree's guide data, read straight from the TOML files."""
+    return [tomllib.loads(path.read_text(encoding="utf-8"))["guide"]["verified_on"]
+            for path in sorted((root / gen.GUIDE_DIR).glob("*.toml"))]
+
+
+def tree_today(root: Path = ROOT) -> dt.date:
+    """The date the tests on the real guide data use: ``TODAY`` or the newest
+    ``verified_on``, whichever is later. A maintainer who checks a guide again moves its
+    date forward; the generator refuses a date after its today, so a fixed date would turn
+    that re-check into failures."""
+    return max([TODAY, *checked_dates(root)])
+
+
+#: The date for the tests that load the real tree.
+TREE_TODAY = tree_today()
 
 
 def base_guide(**overrides: object) -> dict:
@@ -96,14 +117,14 @@ def run_main(*args: str) -> tuple[int, str, str]:
 
 class TreeTests(unittest.TestCase):
     def test_renders_deterministically(self) -> None:
-        guides = gen.load_guides(ROOT, today=TODAY)
+        guides = gen.load_guides(ROOT, today=TREE_TODAY)
         first = gen.render(guides)
-        second = gen.render(gen.load_guides(ROOT, today=TODAY))
+        second = gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
         self.assertEqual(first, second)
         self.assertTrue(any(path.endswith(".svg") for path in first))
 
     def test_check_passes_on_the_tree(self) -> None:
-        code, out, err = run_main("--check", "--today", TODAY.isoformat())
+        code, out, err = run_main("--check", "--today", TREE_TODAY.isoformat())
         self.assertEqual(code, 0, err)
         self.assertIn("Key guides are current", out)
 
@@ -114,13 +135,14 @@ class TreeTests(unittest.TestCase):
             stale = root / gen.ASSET_DIR / "gone-guide" / "old-light.svg"
             stale.parent.mkdir(parents=True)
             stale.write_text("<svg/>", encoding="utf-8")
-            code, _out, err = run_main("--check", "--root", str(root), "--today", TODAY.isoformat())
+            code, _out, err = run_main("--check", "--root", str(root), "--today", TREE_TODAY.isoformat())
             self.assertEqual(code, 1)
             self.assertIn("docs/assets/guides/gone-guide/old-light.svg is a stale drawing", err)
-            # The write mode removes it.
-            code, _out, err = run_main("--root", str(root), "--today", TODAY.isoformat())
+            # The write mode removes it and says so.
+            code, _out, err = run_main("--root", str(root), "--today", TREE_TODAY.isoformat())
             self.assertEqual(code, 0, err)
             self.assertFalse(stale.exists())
+            self.assertIn("removed docs/assets/guides/gone-guide/old-light.svg (no ready guide writes it)", err)
 
     def test_check_finds_a_changed_output(self) -> None:
         with tempfile.TemporaryDirectory() as raw:
@@ -128,7 +150,7 @@ class TreeTests(unittest.TestCase):
             copy_tree(root)
             page = root / gen.PAGE_OUTPUTS["sources"]
             page.write_text(page.read_text(encoding="utf-8") + "edited\n", encoding="utf-8")
-            code, _out, err = run_main("--check", "--root", str(root), "--today", TODAY.isoformat())
+            code, _out, err = run_main("--check", "--root", str(root), "--today", TREE_TODAY.isoformat())
             self.assertEqual(code, 1)
             self.assertIn("docs/sources/keys.md is stale", err)
 
@@ -139,7 +161,7 @@ class TreeTests(unittest.TestCase):
             unused = root / gen.CONSOLE_DIR / "x.webp"
             unused.parent.mkdir(parents=True, exist_ok=True)
             unused.write_bytes(webp(1216, 760))
-            code, _out, err = run_main("--check", "--root", str(root), "--today", TODAY.isoformat())
+            code, _out, err = run_main("--check", "--root", str(root), "--today", TREE_TODAY.isoformat())
             self.assertEqual(code, 1)
             self.assertIn("docs/assets/guides/console/x.webp is a console picture no ready guide uses", err)
 
@@ -150,15 +172,71 @@ class TreeTests(unittest.TestCase):
             self.assertIn("is not a folder", err)
 
     def test_age_warning_uses_today(self) -> None:
-        code, _out, err = run_main("--check", "--today", "2027-06-21")
+        ready = [g for g in gen.load_guides(ROOT, today=TREE_TODAY) if g["status"] == "ready"]
+        oldest = min(g["verified_on"] for g in ready)
+        # 181 days after the oldest check, or later when a newer guide's date requires it
+        # (the generator refuses a date after its today).
+        late = max(oldest + dt.timedelta(days=181), TREE_TODAY)
+        days = (late - oldest).days
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+            code, out, err = run_main("--check", "--today", late.isoformat())
         self.assertEqual(code, 0, err)
-        self.assertIn("was checked 181 days ago. Check it again before the next release.", err)
-        code, _out, err = run_main("--check", "--today", "2027-06-20")
-        self.assertEqual(code, 0, err)
-        self.assertNotIn("days ago", err)
+        self.assertIn(f"was checked {days} days ago. Check it again before the next release.", err)
+        self.assertIn("python scripts/build_key_guides.py", err)
+        self.assertIn("python scripts/check_guide_links.py", err)
+        self.assertNotIn("::warning", out)
+        on_time = oldest + dt.timedelta(days=180)
+        if on_time >= TREE_TODAY:
+            code, _out, err = run_main("--check", "--today", on_time.isoformat())
+            self.assertEqual(code, 0, err)
+            self.assertNotIn("days ago", err)
+
+    def test_age_warning_names_the_file_and_annotates_in_github_actions(self) -> None:
+        guide = check(base_guide())
+        due = TODAY + dt.timedelta(days=181)
+        warnings = gen.age_warnings([guide], due)
+        self.assertEqual(len(warnings), 1)
+        file, message = warnings[0]
+        self.assertEqual(file, "test-guide.toml")
+        self.assertTrue(message.startswith(
+            "test-guide was checked 181 days ago. Check it again before the next release. "), message)
+        self.assertIn("update verified_on in test-guide.toml", message)
+        self.assertEqual(gen.age_warnings([guide], TODAY + dt.timedelta(days=180)), [])
+        for environment, annotated in (("true", True), ("", False)):
+            out, err = io.StringIO(), io.StringIO()
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": environment}), \
+                    contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+                gen._print_age_warnings(warnings)
+            self.assertIn(f"build_key_guides: {message}", err.getvalue())
+            annotation = f"::warning file=test-guide.toml,title=Key guide check is due::{message}"
+            self.assertEqual(annotation in out.getvalue(), annotated)
+
+    def test_tree_dates_follow_a_guide_checked_again(self) -> None:
+        """Moving one guide's ``verified_on`` past ``TODAY`` (a re-check) keeps the tree
+        tests valid: they use the newest date, and the regenerated tree is current."""
+        with tempfile.TemporaryDirectory() as raw:
+            root = Path(raw)
+            copy_tree(root)
+            path = root / gen.GUIDE_DIR / "greynoise-key.toml"
+            text = path.read_text(encoding="utf-8")
+            checked = tomllib.loads(text)["guide"]["verified_on"].isoformat()
+            later = TREE_TODAY + dt.timedelta(days=24)
+            path.write_text(text.replace(f"verified_on = {checked}", f"verified_on = {later.isoformat()}", 1),
+                            encoding="utf-8")
+            self.assertEqual(tree_today(root), later)
+            # With the old fixed date the generator refuses the re-checked guide ...
+            code, _out, err = run_main("--check", "--root", str(root), "--today", TREE_TODAY.isoformat())
+            self.assertEqual(code, 1)
+            self.assertIn("is after today", err)
+            # ... with the newest date it regenerates and is current.
+            code, _out, err = run_main("--root", str(root), "--today", tree_today(root).isoformat())
+            self.assertEqual(code, 0, err)
+            code, out, err = run_main("--check", "--root", str(root), "--today", tree_today(root).isoformat())
+            self.assertEqual(code, 0, err)
+            self.assertIn("Key guides are current", out)
 
     def test_held_guides_are_not_rendered(self) -> None:
-        guides = gen.load_guides(ROOT, today=TODAY)
+        guides = gen.load_guides(ROOT, today=TREE_TODAY)
         held = [g["id"] for g in guides if g["status"] == "held"]
         self.assertEqual(sorted(held), ["opensearch-read-user", "wazuh-read-user"])
         outputs = gen.render(guides)
@@ -167,8 +245,8 @@ class TreeTests(unittest.TestCase):
             self.assertNotIn(guide_id, everything)
 
     def test_outputs_never_depend_on_today(self) -> None:
-        early = gen.render(gen.load_guides(ROOT, today=TODAY))
-        late = gen.render(gen.load_guides(ROOT, today=dt.date(2030, 1, 1)))
+        early = gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
+        late = gen.render(gen.load_guides(ROOT, today=TREE_TODAY + dt.timedelta(days=1200)))
         self.assertEqual(early, late)
 
 
@@ -217,6 +295,53 @@ class FieldRuleTests(unittest.TestCase):
             data["guide"]["steps"][1]["text"] = text
             self.assertRefused(data, reason)
         self.assertRefused(base_guide(title="A `code` title"), r"only step text may carry")
+
+    def test_refuses_brackets_and_padded_marks(self) -> None:
+        for field, text, reason in (
+            ("text", "Open the keys [here now.", r"square bracket"),
+            ("text", "Open the keys here] now.", r"square bracket"),
+            ("warning", "Copy the key ] before you close the page.", r"square bracket"),
+            ("text", "Open ** API keys** now.", r"empty or padded"),
+            ("text", "Open **API keys ** now.", r"empty or padded"),
+            ("text", "Open **** now.", r"empty or padded"),
+        ):
+            data = base_guide()
+            if field == "warning":
+                data["guide"]["warnings"] = [text]
+            else:
+                data["guide"]["steps"][1]["text"] = text
+            self.assertRefused(data, reason)
+
+    def test_refuses_american_spelling_in_our_words(self) -> None:
+        for field, text in (
+            ("title", "Organize a test key"),
+            ("warning", "The key is authorized for reading only."),
+            ("text", "Choose the color of the key."),
+            ("text", "Check the behavior of the key."),
+            ("text", "Open Demo Mode first."),
+            ("alt", "A drawing of a vendor menu where you customize API keys (1) and Create (2)."),
+            ("frame title", "Step 1: organize the keys"),
+        ):
+            data = base_guide()
+            if field == "title":
+                data["guide"]["title"] = text
+            elif field == "warning":
+                data["guide"]["warnings"] = [text]
+            elif field == "alt":
+                data["guide"]["frames"][0]["alt"] = text
+            elif field == "frame title":
+                data["guide"]["frames"][0]["title"] = text
+            else:
+                data["guide"]["steps"][1]["text"] = text
+            self.assertRefused(data, r"American spelling", )
+        # Code keeps its spelling, and so do a vendor's own words: a ** label, a drawing's
+        # labels and an official page's title.
+        data = base_guide()
+        data["guide"]["steps"][1]["text"] = "Send `Authorization: Bearer` and open **Organization settings**."
+        data["guide"]["frames"][0]["menu"][0]["label"] = "Organization"
+        data["guide"]["frames"][0]["rows"].append({"kind": "field", "label": "Authorization", "value": "Bearer"})
+        data["guide"]["links"][0]["label"] = "Organization API keys"
+        check(data)
 
     def test_refuses_dashes_and_hidden_characters(self) -> None:
         for title, reason in (
@@ -385,14 +510,14 @@ class FieldRuleTests(unittest.TestCase):
             source = (ROOT / gen.GUIDE_DIR / "elastic-cloud-endpoint.toml").read_text(encoding="utf-8")
             (folder / "elastic-cloud-endpoint.toml").write_text(source, encoding="utf-8")
             with self.assertRaisesRegex(gen.GuideError, "is not another ready guide"):
-                gen.load_guides(root, today=TODAY)
+                gen.load_guides(root, today=TREE_TODAY)
             target = (ROOT / gen.GUIDE_DIR / "elasticsearch-read-key.toml").read_text(encoding="utf-8")
             (folder / "elasticsearch-read-key.toml").write_text(target, encoding="utf-8")
-            gen.load_guides(root, today=TODAY)
+            gen.load_guides(root, today=TREE_TODAY)
             twin = target.replace('id = "elasticsearch-read-key"', 'id = "elasticsearch-read-twin"')
             (folder / "elasticsearch-read-twin.toml").write_text(twin, encoding="utf-8")
             with self.assertRaisesRegex(gen.GuideError, "already has the ready guide"):
-                gen.load_guides(root, today=TODAY)
+                gen.load_guides(root, today=TREE_TODAY)
 
 
 class FrameTests(unittest.TestCase):
@@ -504,7 +629,7 @@ class FrameTests(unittest.TestCase):
         self.assertEqual(lay["circles"][0]["cx"], 622)
 
     def test_heights_are_multiples_of_8_and_at_least_240(self) -> None:
-        for guide in gen.load_guides(ROOT, today=TODAY):
+        for guide in gen.load_guides(ROOT, today=TREE_TODAY):
             for value in guide["frames"]:
                 height = gen.layout_frame(value)["height"]
                 self.assertEqual(height % 8, 0)
@@ -513,7 +638,7 @@ class FrameTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
     def test_svg_contains_no_active_content(self) -> None:
-        for guide in gen.load_guides(ROOT, today=TODAY):
+        for guide in gen.load_guides(ROOT, today=TREE_TODAY):
             for value in guide["frames"]:
                 for theme in ("light", "dark"):
                     svg = gen.render_svg(value, theme)
@@ -548,10 +673,10 @@ class RenderTests(unittest.TestCase):
         self.assertAlmostEqual(gen.contrast("#000000", "#ffffff"), 21.0, places=3)
         with mock.patch.object(gen, "PALETTE", weak):
             with self.assertRaisesRegex(gen.GuideError, "palette: light muted on bg"):
-                gen.render(gen.load_guides(ROOT, today=TODAY))
+                gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
 
     def test_refuses_size_caps(self) -> None:
-        guides = gen.load_guides(ROOT, today=TODAY)
+        guides = gen.load_guides(ROOT, today=TREE_TODAY)
         with mock.patch.object(gen, "SVG_MAX_BYTES", 1_000):
             with self.assertRaisesRegex(gen.GuideError, "bytes, at most 1,000"):
                 gen.render(guides)
@@ -563,7 +688,7 @@ class RenderTests(unittest.TestCase):
                 gen.render(guides)
 
     def test_pages_have_one_h1_and_relative_see_links(self) -> None:
-        outputs = gen.render(gen.load_guides(ROOT, today=TODAY))
+        outputs = gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
         for page, path in gen.PAGE_OUTPUTS.items():
             text = outputs[path.as_posix()]
             self.assertTrue(text.startswith("---\ntitle: "))
@@ -579,8 +704,21 @@ class RenderTests(unittest.TestCase):
         self.assertIn("## Create a test key {#test-guide}", page)
         self.assertIn("*Checked on 22 December 2026 against the test documentation.*", page)
 
+    def test_description_names_single_sign_on_only_with_a_guide_for_it(self) -> None:
+        outputs = gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
+        administration = outputs["docs/administration/keys.md"]
+        has_sso = any(t["surface"] == "sso" for g in gen.load_guides(ROOT, today=TREE_TODAY)
+                      if g["status"] == "ready" for t in g["applies_to"])
+        self.assertEqual("single sign-on" in administration.split("---")[1], has_sso)
+        guide = check(base_guide())
+        self.assertIn("description: Where to create the keys for enrichment providers, AI models and Teams alerts.",
+                      gen.render_page("administration", [guide], {"test-guide": guide}))
+        sso = dict(guide, applies_to=[{"surface": "sso", "id": "microsoft", "field": "client_id"}])
+        self.assertIn("description: Where to create the keys for enrichment providers, AI models, Teams alerts "
+                      "and single sign-on.", gen.render_page("administration", [sso], {"test-guide": sso}))
+
     def test_json_shapes(self) -> None:
-        outputs = gen.render(gen.load_guides(ROOT, today=TODAY))
+        outputs = gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
         guides = json.loads(outputs[gen.GUIDES_JSON.as_posix()])
         index = json.loads(outputs[gen.INDEX_JSON.as_posix()])
         self.assertEqual((guides["schema"], guides["generator"]), (1, "scripts/build_key_guides.py"))
@@ -602,7 +740,7 @@ class RenderTests(unittest.TestCase):
         self.assertTrue(outputs[gen.INDEX_JSON.as_posix()].endswith("}\n"))
 
     def test_intro_names_console_pictures_only_when_a_guide_has_one(self) -> None:
-        outputs = gen.render(gen.load_guides(ROOT, today=TODAY))
+        outputs = gen.render(gen.load_guides(ROOT, today=TREE_TODAY))
         has_console = any(
             step["figure"] and step["figure"]["kind"] == "console"
             for guide in json.loads(outputs[gen.GUIDES_JSON.as_posix()])["guides"] for step in guide["steps"]

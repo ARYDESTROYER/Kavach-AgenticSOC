@@ -43,9 +43,9 @@ import datetime as _dt
 import html
 import importlib.util
 import json
+import os
 import re
 import sys
-import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -111,6 +111,16 @@ TLSOC_RE = re.compile(r"tlsoc", re.IGNORECASE)
 ENV_NAME_RE = re.compile(r"TLSOC_[A-Z0-9_]+")
 CALLOUT_RE = re.compile(r"\((\d{1,2})\)")
 ALT_OPENERS = ("image of", "picture of", "photo of", "screenshot of")
+#: American spellings, the same list as the Console copy guard
+#: (``webui/src/soc/__tests__/copy-spelling.guard.test.ts``, ``AMERICAN``): guide text is
+#: Console copy too, and that guard reads only source files, never the generated JSON.
+AMERICAN_RE = (
+    re.compile(r"\b(customiz|normaliz|summariz|prioritiz|organiz|recogniz|analyz|authoriz|visualiz|standardiz"
+               r"|optimiz)(e|es|ed|ing|ation|ations)\b", re.IGNORECASE),
+    re.compile(r"\bcolor(s|ed|ing)?\b", re.IGNORECASE),
+    re.compile(r"\bbehavior(s|al)?\b", re.IGNORECASE),
+    re.compile(r"Demo Mode"),
+)
 
 # --------------------------------------------------------------------------- #
 # Drawing geometry (KGD SPEC 5.3), integer CSS pixels.
@@ -189,8 +199,11 @@ PAGE_TEXT = {
     },
     "administration": {
         "title": "Where to find other keys",
-        "description": ("Where to create the keys for enrichment providers, AI models, Teams alerts and "
-                        "single sign-on."),
+        "description": "Where to create the keys for enrichment providers, AI models and Teams alerts.",
+        #: Used instead while a ready guide on the page targets single sign-on (the stretch
+        #: guides), so the page never promises a guide it does not have.
+        "description_sso": ("Where to create the keys for enrichment providers, AI models, Teams alerts and "
+                            "single sign-on."),
         "what": "a key or address",
     },
 }
@@ -257,11 +270,13 @@ def _mints_tlsoc(text: str) -> bool:
 
 
 def check_plain(value: Any, *, file: str, path: str, low: int, high: int, marks: bool = False,
-                prose: bool = True) -> str:
-    """A plain-text field: the What's new text rules, the length bounds, the naming rule
-    and, for step text only, the two inline marks. ``prose`` is false for text that never
-    renders as Markdown prose (an alt text, a drawing's own words), where a ``*`` such as
-    ``all-logs-*`` is just a character."""
+                prose: bool = True, spelling: bool = True) -> str:
+    """A plain-text field: the What's new text rules, the length bounds, the naming rule,
+    British spelling and, for step text only, the two inline marks. ``prose`` is false for
+    text that never renders as Markdown prose (an alt text, a drawing's own words), where a
+    ``*`` such as ``all-logs-*`` is just a character. ``spelling`` is false for the vendor's
+    own words (a drawing's labels, an official page's title and publisher), which keep the
+    vendor's spelling."""
     notes = _release_notes()
     try:
         notes.check_text(value, file=file, path=path, limit=high)
@@ -277,6 +292,8 @@ def check_plain(value: Any, *, file: str, path: str, low: int, high: int, marks:
         raise GuideError(f"{where}: names tlsoc outside a TLSOC_ environment variable name")
     if "[" in text or "]" in text:
         raise GuideError(f"{where}: contains a square bracket; guide text is plain text")
+    if spelling:
+        _check_spelling(text, where)
     if marks:
         _check_marks(text, where)
     elif "`" in text or "**" in text:
@@ -284,6 +301,16 @@ def check_plain(value: Any, *, file: str, path: str, low: int, high: int, marks:
     else:
         _check_no_emphasis(text, where, emphasis=prose)
     return text
+
+
+def _check_spelling(text: str, where: str) -> None:
+    """British spelling in our own words. Code spans and ``**`` labels are left out: a
+    command or header keeps its spelling, and a vendor's label keeps the vendor's."""
+    words = re.sub(r"\*\*.*?\*\*", " ", re.sub(r"`[^`]*`", " ", text))
+    for pattern in AMERICAN_RE:
+        match = pattern.search(words)
+        if match:
+            raise GuideError(f"{where}: {match.group(0)!r} is American spelling; guide text uses British spelling")
 
 
 def _check_marks(text: str, where: str) -> None:
@@ -538,9 +565,10 @@ def _check_link(value: Any, *, file: str, path: str) -> dict:
     link = check_keys(value, file=file, path=path, allowed={"label", "href", "publisher"},
                       required={"label", "href", "publisher"})
     return {
-        "label": check_plain(link["label"], file=file, path=f"{path}.label", low=4, high=80),
+        "label": check_plain(link["label"], file=file, path=f"{path}.label", low=4, high=80, spelling=False),
         "href": check_href(link["href"], file=file, path=f"{path}.href"),
-        "publisher": check_plain(link["publisher"], file=file, path=f"{path}.publisher", low=4, high=60),
+        "publisher": check_plain(link["publisher"], file=file, path=f"{path}.publisher", low=4, high=60,
+                                 spelling=False),
     }
 
 
@@ -686,19 +714,21 @@ def _check_frame(value: Any, *, file: str, path: str) -> dict:
     title = check_plain(f["title"], file=file, path=f"{path}.title", low=8, high=80, prose=False)
     alt = check_alt(f["alt"], file=file, path=f"{path}.alt")
     crumbs = check_list(f["path"], file=file, path=f"{path}.path", low=1, high=5)
-    crumbs = [check_plain(c, file=file, path=f"{path}.path[{i}]", low=1, high=32, prose=False)
+    crumbs = [check_plain(c, file=file, path=f"{path}.path[{i}]", low=1, high=32, prose=False, spelling=False)
               for i, c in enumerate(crumbs)]
     if len(" / ".join(crumbs)) > PATH_MAX_JOINED:
         raise GuideError(f"{file}: {path}.path: {len(' / '.join(crumbs))} characters joined, at most {PATH_MAX_JOINED}")
     heading = None
     if "heading" in f:
-        heading = check_plain(f["heading"], file=file, path=f"{path}.heading", low=1, high=HEADING_MAX, prose=False)
+        heading = check_plain(f["heading"], file=file, path=f"{path}.heading", low=1, high=HEADING_MAX, prose=False,
+                              spelling=False)
     menu = []
     for index, item in enumerate(check_list(f.get("menu", []), file=file, path=f"{path}.menu", low=0,
                                             high=MENU_MAX_ITEMS)):
         where = f"{path}.menu[{index}]"
         m = check_keys(item, file=file, path=where, allowed={"label", "hot", "id"}, required={"label"})
-        label = check_plain(m["label"], file=file, path=f"{where}.label", low=1, high=MENU_LABEL_MAX, prose=False)
+        label = check_plain(m["label"], file=file, path=f"{where}.label", low=1, high=MENU_LABEL_MAX, prose=False,
+                            spelling=False)
         hot = check_bool(m.get("hot", False), file=file, path=f"{where}.hot")
         item_id = m.get("id")
         if item_id is not None and (not isinstance(item_id, str) or not ROW_ID_RE.fullmatch(item_id)):
@@ -744,10 +774,12 @@ def _check_row(value: Any, *, file: str, path: str, with_menu: bool) -> dict:
         raise GuideError(f"{file}: {path}.id: must match {ROW_ID_RE.pattern}")
     out: dict[str, Any] = {"kind": kind, "id": row_id}
     if kind in ("field", "select"):
-        out["label"] = check_plain(r["label"], file=file, path=f"{path}.label", low=1, high=60, prose=False)
+        out["label"] = check_plain(r["label"], file=file, path=f"{path}.label", low=1, high=60, prose=False,
+                                   spelling=False)
         out["value"] = check_frame_value(r["value"], file=file, path=f"{path}.value", limit=VALUE_MAX)
     elif kind == "toggle":
-        out["label"] = check_plain(r["label"], file=file, path=f"{path}.label", low=1, high=60, prose=False)
+        out["label"] = check_plain(r["label"], file=file, path=f"{path}.label", low=1, high=60, prose=False,
+                                   spelling=False)
         out["on"] = check_bool(r["on"], file=file, path=f"{path}.on")
     elif kind == "code":
         columns = CODE_ROW_COLUMNS_MENU if with_menu else CODE_ROW_COLUMNS
@@ -756,14 +788,14 @@ def _check_row(value: Any, *, file: str, path: str, with_menu: bool) -> dict:
         out["lines"] = text.split("\n")
     elif kind == "note":
         text = check_plain(r["text"], file=file, path=f"{path}.text", low=1, high=NOTE_WRAP * NOTE_MAX_LINES,
-                           prose=False)
+                           prose=False, spelling=False)
         lines = wrap_words(text, NOTE_WRAP_MENU if with_menu else NOTE_WRAP)
         if lines is None or len(lines) > NOTE_MAX_LINES:
             raise GuideError(f"{file}: {path}.text: wraps to more than {NOTE_MAX_LINES} lines")
         out["lines"] = lines
     else:
         out["label"] = check_plain(r["label"], file=file, path=f"{path}.label", low=1, high=BUTTON_LABEL_MAX,
-                                   prose=False)
+                                   prose=False, spelling=False)
         out["primary"] = check_bool(r.get("primary", False), file=file, path=f"{path}.primary")
         align = r.get("align", "left")
         if align not in ("left", "right"):
@@ -1135,10 +1167,12 @@ def render_page(page: str, guides: list[dict], by_id: dict) -> str:
     if any(step["figure"] and step["figure"].get("console") for g in guides for step in g["steps"]):
         intro += " Where a guide ends in this Console, its last picture shows it."
     intro += " Vendor screens change, so each guide says when it was last checked."
+    sso = any(t["surface"] == "sso" for g in guides for t in g["applies_to"])
+    description = text["description_sso"] if sso and "description_sso" in text else text["description"]
     lines = [
         "---",
         f"title: {text['title']}",
-        f"description: {text['description']}",
+        f"description: {description}",
         "---",
         "",
         GENERATED_COMMENT,
@@ -1211,15 +1245,29 @@ def _console_used(guides: list[dict]) -> set[str]:
     return used
 
 
-def age_warnings(guides: list[dict], today: _dt.date) -> list[str]:
+def age_warnings(guides: list[dict], today: _dt.date) -> list[tuple[str, str]]:
+    """``(guide file, message)`` for each ready guide checked more than ``AGE_DAYS`` ago."""
     out = []
     for guide in guides:
         if guide["status"] != "ready":
             continue
         days = (today - guide["verified_on"]).days
         if days > AGE_DAYS:
-            out.append(f"{guide['id']} was checked {days} days ago. Check it again before the next release.")
+            out.append((guide["_file"], (
+                f"{guide['id']} was checked {days} days ago. Check it again before the next release. "
+                f"Walk its steps at the vendor, update verified_on in {guide['_file']}, run "
+                f"python {GENERATOR} and, where the network allows, python scripts/check_guide_links.py.")))
     return out
+
+
+def _print_age_warnings(warnings: list[tuple[str, str]]) -> None:
+    """Each age warning on standard error and, in GitHub Actions, as a warning annotation on
+    the guide's file (a workflow command on standard output), so it shows on the run."""
+    annotate = os.environ.get("GITHUB_ACTIONS") == "true"
+    for file, message in warnings:
+        print(f"build_key_guides: {message}", file=sys.stderr)
+        if annotate:
+            print(f"::warning file={file},title=Key guide check is due::{message}")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1240,8 +1288,7 @@ def main(argv: list[str] | None = None) -> int:
     except GuideError as exc:
         print(f"build_key_guides: {exc}", file=sys.stderr)
         return 1
-    for warning in age_warnings(guides, today):
-        print(f"build_key_guides: {warning}", file=sys.stderr)
+    _print_age_warnings(age_warnings(guides, today))
     used = _console_used(guides)
     stale, unused = stale_files(root, {**outputs, "_console_used": used})
     ready = sum(1 for g in guides if g["status"] == "ready")
@@ -1270,6 +1317,7 @@ def main(argv: list[str] | None = None) -> int:
         path.write_text(text, encoding="utf-8", newline="\n")
     for rel in stale:
         (root / rel).unlink()
+        print(f"build_key_guides: removed {rel} (no ready guide writes it)", file=sys.stderr)
     if unused:
         for rel in unused:
             print(f"build_key_guides: {rel} is a console picture no ready guide uses", file=sys.stderr)
