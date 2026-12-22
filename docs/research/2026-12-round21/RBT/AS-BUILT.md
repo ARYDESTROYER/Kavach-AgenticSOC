@@ -130,6 +130,7 @@ No other test was renamed or changed.
 |---|---|---|---|---|
 | Base `05583ede` (`npm run build:app`) | 318,059 B | 95,660 B | 273,916 B | 3,828 |
 | RBT part 2 (`npm run build`) | **318,059 B** | 98,530 B (+2,870 B) | 274,258 B (+342 B) | 3,829 |
+| After the review fixes (`npm run build`, section 7) | **318,059 B** | 99,049 B (+519 B) | 274,288 B (+30 B) | 3,829 |
 
 Entry bytes used: **0 B** (the ledger allowance for RBT is 0 B). `bundle-first-paint.test.ts` with
 `REQUIRE_DIST_BUILD=1`: 35 of 35 (34 before, plus the RBT case). Ledger row for the merge step:
@@ -246,3 +247,53 @@ trials, read only and fail-soft, shared by the picker, the attach path and the l
 chips; it reads Published documents from the catalog); `RunbookCatalog.manual` (started by hand
 only, never matched) and `published_docs`; `webui/src/soc/runbooks/run/picker.ts` (the one
 pre-selection rule).
+
+## 7. Review and fixes
+
+Two independent reviews (contract and correctness; experience, copy and accessibility) reported
+seven and five findings. Each was verified before it was fixed: a test gap by a mutation that the
+old tests survived and the new test catches, a Console defect on a local seeded Demo before and
+after the change.
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| RBT-R1 | Confirmed | B13's older-build edit now sends version 1 back to review with other text, so the test fails when `_running` drops the content hash check. |
+| RBT-R2 | Confirmed | New Demo test: a rule naming the Demo runbook in trial is skipped as "The runbook is not published." and writes only the Demo audit. |
+| RBT-R3 | Confirmed | New test: a runbook moved back to trial with no version live is left out of the In trial group on a case that already holds its run. |
+| RBT-R4 | Confirmed | V10 listens for focus on the opener and waits past a frame, so it fails without the navigating flag. |
+| RBT-R5 | Confirmed | V9 waits past the fetch's zero-delay timer, so it fails when `attachedIds` becomes an effect dependency. |
+| RBT-R6 | Confirmed | New test of `load_catalog`: a runbook started by hand only never shadows a built-in or a Published runbook, in `manual` or in `published_docs`. |
+| RBT-R7 | Confirmed | The "One entry of the Start runbook picker." comment sits on `RunbookCandidate` again. |
+| RBT-X1 | Confirmed | `suggest()` applies `initialChoice` to the new list unless the person has chosen, so the fallback is never left selected beside a suggestion; two new Vitest cases (cleared, and a chosen fallback kept). |
+| RBT-X2 | Confirmed | The dialog has a fixed height (42rem, or the full height on a phone) and the list's 24rem cap is gone, so loading, search and the empty states keep one box. |
+| RBT-X3 | Confirmed (pre-existing) | Below 32rem of viewport height the dialog scrolls as one and the list takes its full height, so the SPEC 9 claim at 400% zoom now holds. |
+| RBT-X4 | Confirmed | When a listed entry carries a trial mark, the footer is sized by the longest sentence a choice can show (an invisible copy in a pseudo-element, never read out), on a phone and on desktop. |
+| RBT-X5 | Confirmed | C9 now ends "until a version is published or you choose another runbook." (SPEC 5.12, C9, V7's name and the REC line follow). |
+
+Measurements on a local seeded Demo (seed 1337, the scanning case, candidates delayed 1.5 s for
+the loading state), before and after:
+
+* X2, dialog box (top and height in px) while loading, loaded and searched for "approved scanner":
+  1440 by 900 went from 170/561, 114/672, 198/505 to 114/672 in all three; 390 by 844 from 90/665,
+  16/812, 110/625 to 16/812; 430 by 932 from 134/665, 54/825, 154/625 to 16/900, the list filling
+  the space the 24rem cap had left empty.
+* X3, at 320 by 256 (1280 by 1024 at 400%) the list region went from 16 px of 1,150 to its full
+  1,150 px in a dialog that scrolls (`overflow-y: auto`); at 720 by 450 (200%) from 81 px of 1,010
+  to 1,010. No horizontal overflow; Open the trial and Start runbook are reachable by scrolling.
+* X4, with a trial mark injected on one entry: the footer went from 32 to 48 px (1440) and from
+  48 to 64 px (390) when the marked entry was chosen; it now holds 48 and 64 px for every choice,
+  and the list's bottom edge stays where it is.
+* X1, on an Event activity case with no Best match: the fallback was selected before Suggest a
+  runbook and nothing is selected after it (Start runbook unavailable); reopening selects nothing.
+* axe: 0 violations on the open dialog and with the marked entry chosen, light and dark, 1440 and
+  390 px.
+
+Gates after the fixes: the two RBT backend files (41 passed; proxy and AWS variables unset) and
+ruff's fatal rules; the strict runner over `runbooks/run`, `rules`, `runbooks/shared`, `lib` and the
+source guards (72 files, 956 tests; one DetectionRulesHome case that timed out at a load average of
+13 passes alone, 31 of 31); `tsc --noEmit`, eslint on every changed file, `npm run gates`,
+`check:types` (no drift), `docs:check`; the full stamped `npm run build` (no warnings) and
+`bundle-first-paint` with `REQUIRE_DIST_BUILD=1`, 35 of 35; `check_docs.py` (99 pages),
+`build_app_knowledge.py --check` (1,492 chunks), `check_version.py`, `build_release_notes.py
+--check`, `check_ci_contract.py`. Dash check on every added line against `05583ede`: 0. Spine
+check: empty. No Help Center page or knowledge chunk changed.
