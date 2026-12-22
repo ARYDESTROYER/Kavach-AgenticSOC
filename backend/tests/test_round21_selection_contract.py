@@ -13,8 +13,8 @@ import logging
 import pytest
 
 from app.api.runbook_selection_settings import (
-    DEMO_REFUSAL_MESSAGE,
-    guard_selection_mode_in_demo,
+    hold_selection_mode_in_demo,
+    overlay_demo_selection_mode,
     reject_out_of_range_runbook_selection,
 )
 from app.config import (
@@ -136,41 +136,69 @@ def test_selection_null_means_no_change(client) -> None:
     assert client.app.state.tlsoc.prefs.runbooks.selection.mode == "scored"
 
 
-def test_mode_change_refused_in_demo_guard() -> None:
+def test_mode_change_in_demo_is_held_not_stored_unit() -> None:
+    """SIGNOFF S6: in Demo Mode the real save keeps the stored method and the method asked for
+    is returned for the Demo run to hold; off Demo Mode nothing changes."""
     from types import SimpleNamespace
 
-    from fastapi import HTTPException
-
     current = Preferences()
-    changed = Preferences.model_validate({"runbooks": {"selection": {"mode": "similar"}}})
-    other_key = Preferences.model_validate({"runbooks": {"selection": {"min_score": 0.6}}})
-    demo = SimpleNamespace(demo_active=True)
+    changed = Preferences.model_validate({"runbooks": {"selection": {"mode": "similar", "min_score": 0.6}}})
+    body = {"runbooks": {"selection": {"mode": "similar", "min_score": 0.6}}}
     real = SimpleNamespace(demo_active=False)
-    guard_selection_mode_in_demo(real, current, changed)
-    guard_selection_mode_in_demo(demo, current, other_key)
-    with pytest.raises(HTTPException) as caught:
-        guard_selection_mode_in_demo(demo, current, changed)
-    assert caught.value.status_code == 409
-    assert caught.value.detail == {"code": "runbook_selection_demo", "message": DEMO_REFUSAL_MESSAGE}
-    assert DEMO_REFUSAL_MESSAGE == "Change how runbooks are chosen after you leave Demo mode."
+    assert hold_selection_mode_in_demo(real, body, current, changed) == (changed, None)
+    demo = SimpleNamespace(demo_active=True)
+    kept, asked = hold_selection_mode_in_demo(demo, body, current, changed)
+    assert asked == "similar"
+    assert kept.runbooks.selection.mode == "rules" and kept.runbooks.selection.min_score == 0.6
+    # A body that does not name the method asks for nothing.
+    other = Preferences.model_validate({"runbooks": {"selection": {"min_score": 0.6}}})
+    assert hold_selection_mode_in_demo(demo, {"runbooks": {"selection": {"min_score": 0.6}}}, current, other) == (
+        other, None)
+    # The overlay shows the Demo's method only while one is held.
+    doc = Preferences().model_dump(mode="json")
+    assert overlay_demo_selection_mode(SimpleNamespace(demo_selection_mode=None), doc)["runbooks"]["selection"][
+        "mode"] == "rules"
+    assert overlay_demo_selection_mode(SimpleNamespace(demo_selection_mode="scored"), doc)["runbooks"][
+        "selection"]["mode"] == "scored"
 
 
-def test_mode_change_refused_in_demo(client) -> None:
+def test_mode_change_in_demo_is_held_in_the_demo(client) -> None:
+    """SIGNOFF S6 (review RBS1-R2, RBS1-T1): a person evaluating in the seeded Demo can switch
+    methods. The Demo run holds the method (its execution settings and the settings reads show
+    it, audited in the Demo audit log), the stored method never changes (so no real runbook
+    trial ends), and the choice ends with the Demo run."""
     state = client.app.state.tlsoc
-    client.portal.call(lambda: state.enable_demo(mode="seeded", seed=1337))
+    client.portal.call(lambda: state.enable_demo(mode="seeded", seed=1337, history_days=0))
     try:
         r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": "scored"}}})
-        assert r.status_code == 409, r.text
-        assert r.json()["detail"]["code"] == "runbook_selection_demo"
+        assert r.status_code == 200, r.text
+        assert r.json()["prefs"]["runbooks"]["selection"]["mode"] == "scored"
         assert state.prefs.runbooks.selection.mode == "rules"
-        # Every other selection key saves in Demo Mode.
+        assert state.execution_prefs.runbooks.selection.mode == "scored"
+        assert state.demo_selection_mode == "scored"
+        assert client.get("/api/settings").json()["prefs"]["runbooks"]["selection"]["mode"] == "scored"
+        assert client.get("/api/settings/runbooks").json()["value"]["selection"]["mode"] == "scored"
+        rows = client.portal.call(lambda: state.audit.records(surface="settings", limit=50))
+        held = [row for row in rows if any(c.get("field") == "runbooks.selection.mode"
+                                           for c in (row.get("changes") or []))]
+        assert held and held[0]["changes"][0]["before"] == "rules" and held[0]["changes"][0]["after"] == "scored"
+        # The real settings' audit log records no change of method: the stored one never moved.
+        real_rows = client.portal.call(lambda: state.control_audit.records(surface="settings", limit=50))
+        assert not [row for row in real_rows if any(c.get("field") == "runbooks.selection.mode"
+                                                    for c in (row.get("changes") or []))]
+        # Every other selection key saves to the stored settings in Demo Mode, and the Demo's
+        # method stays held.
         r = client.put("/api/settings", json={"runbooks": {"selection": {"min_score": 0.65}}})
         assert r.status_code == 200, r.text
         assert state.prefs.runbooks.selection.min_score == 0.65
         assert state.prefs.runbooks.selection.mode == "rules"
+        assert r.json()["prefs"]["runbooks"]["selection"]["mode"] == "scored"
+        assert state.execution_prefs.runbooks.selection.min_score == 0.65
     finally:
         client.portal.call(state.disable_demo)
-    # Outside Demo Mode the method saves.
+    # The choice ended with the Demo run; outside Demo Mode the method saves.
+    assert state.demo_selection_mode is None
+    assert client.get("/api/settings").json()["prefs"]["runbooks"]["selection"]["mode"] == "rules"
     r = client.put("/api/settings", json={"runbooks": {"selection": {"mode": "scored"}}})
     assert r.status_code == 200, r.text
     assert state.prefs.runbooks.selection.mode == "scored"

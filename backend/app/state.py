@@ -1459,6 +1459,25 @@ class AppState:
         return await self.mutate_prefs(mutate)
 
     @property
+    def demo_selection_mode(self) -> str | None:
+        """The runbook selection method a person chose while Demo Mode is on (Round 21,
+        R21-RBS, SIGNOFF S6), held in the Demo run and never stored; ``None`` when Demo Mode is
+        off or no method was chosen in it (the stored method is followed)."""
+        if self._demo is None:
+            return None
+        return self._demo.selection_mode_held()
+
+    def hold_demo_selection_mode(self, mode: str, *, run_id: str | None) -> bool:
+        """Hold ``mode`` as the selection method of the Demo run ``run_id`` (Round 21, SIGNOFF
+        S6). Nothing is held, and ``False`` returned, when that run is no longer the active one.
+        The stored settings are never written."""
+        demo = self._demo
+        if demo is None or run_id is None or self.demo_run_id != run_id:
+            return False
+        demo.hold_selection_mode(mode)
+        return True
+
+    @property
     def enrichment_settings(self) -> EnrichmentConfig:
         """The enrichment settings the Settings page shows and edits, for the active
         stack (Round 14 SPEC §3.5, wro-01): the stored real settings, or while Demo
