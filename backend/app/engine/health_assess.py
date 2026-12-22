@@ -6,7 +6,7 @@ inputs arrive as a :class:`HealthSnapshot` (built by :mod:`app.engine.runtime_he
 and the dwell and "since" bookkeeping as an :class:`AssessState`; :func:`assess` returns
 the checks that hold, the section states and the next state.
 
-* **Catalogue.** :data:`HEALTH_CHECK_IDS` (45 ids, catalogue order), :data:`CHECK_ARGS`
+* **Catalogue.** :data:`HEALTH_CHECK_IDS` (46 ids, catalogue order), :data:`CHECK_ARGS`
   (the typed arguments the Console words each sentence from, HEALTH-D26),
   :data:`CHECK_GRANTS` (the grant beyond ``settings:read`` each check follows,
   HEALTH-D9), the thresholds of health SPEC 4.8.1 as module constants (HEALTH-D4), the
@@ -284,6 +284,8 @@ CATALOGUE: tuple[CheckSpec, ...] = (
     CheckSpec("build_unstamped", "note", "application"),
     CheckSpec("breaker_open", "note", "ai", link="#/models"),
     CheckSpec("source_reads_refused", "note", "sources", link="#/sources"),
+    # Round 21 (FIX-D13): background steps allowed to fail, by name; never changes the verdict.
+    CheckSpec("steps_skipped", "note", "background", link=anchor("background")),
 )
 SPECS: dict[str, CheckSpec] = {spec.id: spec for spec in CATALOGUE}
 _ORDER: dict[str, int] = {spec.id: i for i, spec in enumerate(CATALOGUE)}
@@ -338,6 +340,15 @@ CHECK_ARGS: dict[str, dict[str, str]] = {
     "build_unstamped": {},
     "breaker_open": {"count": "int"},
     "source_reads_refused": {"count": "int"},
+    "steps_skipped": {"count": "int", "event_drain_read": "int", "future_count_read": "int",
+                      "rule_scope_read": "int"},
+}
+#: Round 21 (FIX-D13): the step names ``steps_skipped`` counts, in catalogue order, with their
+#: labels (``engine.fail_open.LABELS``; the Console's ``STEP_LABELS`` is pinned to it).
+STEP_LABELS: dict[str, str] = {
+    "event_drain_read": "Reading event cases that wait for budget room",
+    "future_count_read": "Counting events dated in the future",
+    "rule_scope_read": "Listing a source's indices for a rule filter",
 }
 #: The grant of each check that has one (HEALTH-D9): ``(pairs, mode, withheld args)``.
 CHECK_GRANTS: dict[str, tuple[tuple[tuple[str, str], ...], str, tuple[str, ...]]] = {
@@ -442,6 +453,8 @@ class HealthInputs:
     jobs_read: tuple[float, bool] | None = None
     #: Whether the AI readiness was read.
     ai_readiness_read: bool = True
+    #: Round 21 (FIX-D13): ``engine.fail_open`` counts of the last hour, by step name.
+    fail_open_1h: dict[str, int] = field(default_factory=dict)
 
 
 @dataclass
@@ -644,12 +657,24 @@ def check_title(check_id: str, args: Mapping[str, Any]) -> str:
         "source_reads_refused": lambda: _plural(
             int(a.get("count") or 0), "Reads from 1 source were turned away in the last hour",
             "Reads from {n} sources were turned away in the last hour"),
+        "steps_skipped": lambda: _plural(
+            int(a.get("count") or 0), "1 background step failed and was skipped in the last hour",
+            "{n} background steps failed and were skipped in the last hour"),
     }
     return titles[check_id]()
 
 
 def check_detail(check_id: str, args: Mapping[str, Any], now: datetime) -> str:
     a = args
+
+    def steps_skipped() -> str:
+        parts = ["Work carried on without them."]
+        for name, label in STEP_LABELS.items():
+            n = int(a.get(name) or 0)
+            if n > 0:
+                parts.append(f"{label}: {n:,}.")
+        parts.append("The backend log has each error.")
+        return " ".join(parts)
 
     def store_unreachable() -> str:
         head = "Cases, audit rows and settings cannot be saved until it answers."
@@ -774,6 +799,7 @@ def check_detail(check_id: str, args: Mapping[str, Any], now: datetime) -> str:
         "source_reads_refused": lambda: (
             "The source was busy with other reads; chat, investigations and the daily review each "
             "keep a share."),
+        "steps_skipped": steps_skipped,
     }
     return details[check_id]()
 
@@ -995,6 +1021,12 @@ def _evaluate(snap: HealthSnapshot, st: AssessState, prev_held: frozenset[str]) 
         refused = src.reads_refused_sources_1h
         out["source_reads_refused"] = _Hold({"count": int(refused)}) if refused else None
     out["polling_off"] = _Hold({}) if not inp.polling_enabled else None
+
+    # ---- background steps allowed to fail (Round 21, FIX-D13): process memory, always
+    # evaluated, no dwell (an hour's count is already smoothed), a note never the verdict ---- #
+    counts = {name: max(0, int((inp.fail_open_1h or {}).get(name) or 0)) for name in STEP_LABELS}
+    skipped = sum(counts.values())
+    out["steps_skipped"] = _Hold({"count": skipped, **counts}) if skipped > 0 else None
 
     # ---- AI and models ---- #
     if ai is None:

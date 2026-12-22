@@ -39,7 +39,8 @@ HealthRestriction = Literal[
     "source_rows", "providers", "budget", "spend", "investigations", "workers", "audit",
     "runtime_versions",
 ]
-#: The 45 checks of health SPEC 4.8.2, in catalogue order.
+#: The 46 checks of health SPEC 4.8.2 (Round 21 FIX-D13 appends ``steps_skipped``), in
+#: catalogue order.
 HealthCheckId = Literal[
     "store_unreachable", "schema_migration_failed", "audit_failing", "collection_stopped",
     "memory_critical", "disk_critical", "loop_stalled", "store_in_memory", "store_slow",
@@ -51,7 +52,7 @@ HealthCheckId = Literal[
     "demo_on", "kill_switch_on", "polling_off", "setup_incomplete", "background_off",
     "cache_memory_only", "budget_warning", "events_share_reached", "chat_busy",
     "live_updates_dropped", "investigations_waiting", "jobs_failed", "build_unstamped",
-    "breaker_open", "source_reads_refused",
+    "breaker_open", "source_reads_refused", "steps_skipped",
 ]
 #: The closed link targets of health SPEC 4.8.1 (``HEALTH_LINKS``).
 HealthLink = Literal[

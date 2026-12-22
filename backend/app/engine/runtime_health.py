@@ -2153,6 +2153,12 @@ async def collect(state: Any, *, with_rows: bool, refresh: bool = True, sampler:
         inputs.degraded_reasons = tuple(_degraded_reasons(state))
     except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
         inputs.degraded_reasons = None
+    try:  # Round 21 (FIX-D13): imported here, so neither module imports the other at load
+        from . import fail_open as _fail_open
+
+        inputs.fail_open_1h = dict(_fail_open.totals(60))
+    except Exception:  # noqa: BLE001 (fail-open: a health read never raises)
+        inputs.fail_open_1h = {}
     sampler_running = sampler is not None and sampler.running
     snap = HealthSnapshot(now=now, mono=mono, demo_active=demo, started_at=started_at(),
                           instance=instance_id(), inputs=inputs)

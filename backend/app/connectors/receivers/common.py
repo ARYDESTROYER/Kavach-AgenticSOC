@@ -35,7 +35,7 @@ class PayloadReceiver(PushReceiver):
     #: Default parser hint; overridden per-instance from config when present.
     default_hint: str | None = None
 
-    # SourceEditor persists mapping suggestions under this focused config object.
+    # The Add a source flow persists mapping suggestions under this focused config object.
     # Push receivers must apply the same precedence as the Elastic pull connector:
     # explicit ``field_mappings_extra`` -> legacy top-level source config -> global
     # Preferences.  Keeping this list allow-listed prevents arbitrary source config

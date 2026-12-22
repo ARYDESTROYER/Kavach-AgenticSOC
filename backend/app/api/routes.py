@@ -943,7 +943,8 @@ async def test_connector(
     state: AppState = Depends(get_state),
     _=Depends(require_permission("sources", "manage")),
 ) -> dict[str, Any]:
-    """Validate the connector instance currently shown in the source editor.
+    """Validate one connector instance in a single call (the legacy test; the Console's Test
+    connection uses ``POST /api/sources/test``).
 
     Draft config/secrets are request-scoped and never written to Preferences or the
     secret tier. With an empty body, preserve the legacy primary-source test.

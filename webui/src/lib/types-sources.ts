@@ -238,6 +238,13 @@ export interface SourceInsights {
     cursor_key: string | null;
     cursor_millis: number | null;
     lag_seconds: number | null;
+    /** Round 21 (FIX-D6): the feed's last held-back count in this process (events dated more
+     * than a minute after a poll's bound); `null` when not counted since the backend started,
+     * for an IGNORE row and on Demo rows. Absent from an older server. */
+    held_back?: { count: number; at_least: boolean; latest_at: string | null; checked_at: string } | null;
+    /** Round 21 (FIX-D5): how far the stored read position is ahead of now, in seconds, when
+     * more than a minute; else `null`. Absent from an older server. */
+    cursor_ahead_seconds?: number | null;
   }[];
   last_test: {
     finished_at: string;

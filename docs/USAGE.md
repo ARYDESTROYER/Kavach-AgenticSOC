@@ -515,7 +515,7 @@ as it lands:
 | Connection | C1 URL, C2 Reach and TLS |
 | Identity and privileges | C3 Identity, C4 Privileges, C5 Cluster and version |
 | Indices and fields | C11 Field capabilities, C7 Time field, C6 Index resolution, C12 Entity coverage, C13 Mapping coverage |
-| Data and samples | C8 Freshness, C9 Ingestion lag, C10 Volume, C14 Alerts versus events, C15 Scope filters, C18 Sample events, C22 Reporting hosts, C23 Datasets |
+| Data and samples | C8 Freshness, C24 Future-dated events, C9 Ingestion lag, C10 Volume, C14 Alerts versus events, C15 Scope filters, C18 Sample events, C22 Reporting hosts, C23 Datasets |
 | Poll preview | C16 Poll preview, C17 Point in time and window, C21 Latency |
 
 A push source runs the receiver group instead: R1 Endpoint, R2 Authentication, R3 Signed

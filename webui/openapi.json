@@ -8676,7 +8676,8 @@
               "jobs_failed",
               "build_unstamped",
               "breaker_open",
-              "source_reads_refused"
+              "source_reads_refused",
+              "steps_skipped"
             ],
             "title": "Id",
             "type": "string"
@@ -27101,7 +27102,7 @@
           "check": {
             "anyOf": [
               {
-                "pattern": "^(C(1[0-8]|[1-9]|2[123])|R[1-6])$",
+                "pattern": "^(C(1[0-8]|[1-9]|2[1-4])|R[1-6])$",
                 "type": "string"
               },
               {
@@ -39628,7 +39629,7 @@
     "/api/connectors/test": {
       "post": {
         "deprecated": true,
-        "description": "Validate the connector instance currently shown in the source editor.\n\nDraft config/secrets are request-scoped and never written to Preferences or the\nsecret tier. With an empty body, preserve the legacy primary-source test.",
+        "description": "Validate one connector instance in a single call (the legacy test; the Console's Test\nconnection uses ``POST /api/sources/test``).\n\nDraft config/secrets are request-scoped and never written to Preferences or the\nsecret tier. With an empty body, preserve the legacy primary-source test.",
         "operationId": "test_connector_api_connectors_test_post",
         "requestBody": {
           "content": {

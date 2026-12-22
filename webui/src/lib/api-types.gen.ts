@@ -2812,7 +2812,8 @@ export interface paths {
         /**
          * Test Connector
          * @deprecated
-         * @description Validate the connector instance currently shown in the source editor.
+         * @description Validate one connector instance in a single call (the legacy test; the Console's Test
+         *     connection uses ``POST /api/sources/test``).
          *
          *     Draft config/secrets are request-scoped and never written to Preferences or the
          *     secret tier. With an empty body, preserve the legacy primary-source test.
@@ -12843,7 +12844,7 @@ export interface components {
              * Id
              * @enum {string}
              */
-            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused";
+            id: "store_unreachable" | "schema_migration_failed" | "audit_failing" | "collection_stopped" | "memory_critical" | "disk_critical" | "loop_stalled" | "store_in_memory" | "store_slow" | "ai_not_ready" | "provider_unauthenticated" | "provider_quota" | "provider_unavailable" | "model_errors_high" | "knowledge_empty" | "knowledge_refused" | "sources_failing" | "sources_silent" | "receivers_retrying" | "worker_failing" | "budget_reached" | "cache_unreachable" | "memory_high" | "disk_low" | "loop_lagging" | "files_high" | "jobs_unreadable" | "live_updates_full" | "api_errors_high" | "notifications_failing" | "demo_on" | "kill_switch_on" | "polling_off" | "setup_incomplete" | "background_off" | "cache_memory_only" | "budget_warning" | "events_share_reached" | "chat_busy" | "live_updates_dropped" | "investigations_waiting" | "jobs_failed" | "build_unstamped" | "breaker_open" | "source_reads_refused" | "steps_skipped";
             /** Key */
             key: string;
             /** Link */
