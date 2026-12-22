@@ -12,8 +12,10 @@ time it was taken, so a deleted source's reading simply ages out of use.
 
 At most one count is in flight per source (:func:`busy`, :func:`start`) and at most one
 attempt is made per source and feed every :data:`COUNT_EVERY_S` seconds (:func:`due`,
-:func:`mark_attempt`). Every function swallows its own errors: a count can never reach the
-poll that started it. Standard library only.
+:func:`mark_attempt`). A poller rebuilt or stopped cancels the counts in flight before it
+closes their clients (:func:`cancel`, :func:`cancel_and_wait`), so a source edit, removal or
+shutdown never reads as a skipped step. Every function swallows its own errors: a count can
+never reach the poll that started it. Standard library only.
 """
 
 from __future__ import annotations
@@ -140,6 +142,36 @@ def reading(source_id: str, feed_id: str) -> FutureReading | None:
         return None
 
 
+def cancel(source_id: str | None = None) -> list[asyncio.Task[Any]]:
+    """Cancel the count in flight for one source, or every count (Round 21, review FIX-R2: a
+    poller rebuilt or stopped, the server shutting down). A cancelled count records no reading
+    and notes no skipped step. Returns the cancelled tasks, so an async caller can await them."""
+    out: list[asyncio.Task[Any]] = []
+    try:
+        keys = [str(source_id)] if source_id is not None else list(_TASKS)
+        for key in keys:
+            task = _TASKS.get(key)
+            if task is not None and not task.done():
+                task.cancel()
+                out.append(task)
+    except Exception:  # noqa: BLE001 (a closed loop)
+        logger.debug("held-back count cancel failed", exc_info=True)
+    return out
+
+
+async def cancel_and_wait(source_id: str | None = None, *, timeout: float = COUNT_TIMEOUT_S) -> None:
+    """:func:`cancel`, then wait (at most ``timeout`` seconds) for the cancelled counts on this
+    loop to end, so none is left pending when the loop closes."""
+    tasks = cancel(source_id)
+    try:
+        loop = asyncio.get_running_loop()
+        mine = [t for t in tasks if t.get_loop() is loop]
+        if mine:
+            await asyncio.wait(mine, timeout=timeout)
+    except Exception:  # noqa: BLE001 (never reaches the caller)
+        logger.debug("held-back count wait failed", exc_info=True)
+
+
 async def settle() -> None:
     """Await every count in flight (tests)."""
     while True:
@@ -163,5 +195,6 @@ def reset() -> None:
 
 __all__ = [
     "COUNT_EVERY_S", "COUNT_ON_POLL", "COUNT_TIMEOUT_S", "FUTURE_SLACK_MS", "FutureReading",
-    "MAX_ENTRIES", "busy", "due", "mark_attempt", "reading", "record", "reset", "settle", "start",
+    "MAX_ENTRIES", "busy", "cancel", "cancel_and_wait", "due", "mark_attempt", "reading", "record", "reset",
+    "settle", "start",
 ]

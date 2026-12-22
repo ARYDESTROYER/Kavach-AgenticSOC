@@ -1673,6 +1673,10 @@ class ElasticConnector(PullConnector):
                     latest = max(latest or 0, int(float(value)))
             at_least = int(agg.get("sum_other_doc_count") or 0) > 0
         except Exception as exc:  # noqa: BLE001 (fail-open: the poll is long gone)
+            task = asyncio.current_task()
+            if task is not None and getattr(task, "cancelling", lambda: 0)():
+                # Review FIX-R2: a count cancelled while its client closed is not a skipped step.
+                raise asyncio.CancelledError from None
             from ..engine import fail_open
 
             fail_open.note("future_count_read")

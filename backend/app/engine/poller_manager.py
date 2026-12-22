@@ -257,7 +257,11 @@ class PollerManager:
         if live is None:
             live = getattr(getattr(self, "_primary", None), "_event_funnel", None)
         self._event_funnel = live
-        # Close previously-owned non-primary clients.
+        # Close previously-owned non-primary clients. Round 21 (review FIX-R2): the held-back
+        # counts in flight are cancelled first, so none fails on a closed client.
+        from ..connectors import future_dated
+
+        future_dated.cancel()
         self._close_owned()
         self._primary = self._build_primary()
         self._children = []
@@ -699,6 +703,10 @@ class PollerManager:
             except (asyncio.CancelledError, Exception):  # noqa: BLE001
                 pass
             self._task = None
+        # Round 21 (review FIX-R2): no held-back count outlives the poller or fails on a closed client.
+        from ..connectors import future_dated
+
+        await future_dated.cancel_and_wait()
         self._close_owned()
 
 

@@ -411,6 +411,75 @@ async def test_a_failed_held_back_count_never_fails_the_poll(app_state, freeze_p
     assert not future_dated.due("s1", "")
 
 
+async def _held_count(app_state, now: int, sid: str = "s1") -> tuple[_Spy, asyncio.Task[Any]]:
+    """A poll whose held-back count is held open on its read."""
+    es = _Spy()
+    es.add_log("all-logs-a", _ev(now + HOUR), doc_id="ahead")
+    es.hold = asyncio.Event()
+    conn = ElasticConnector(es, connector_id=sid)
+    await conn.poll_scan(_prefs(app_state), Cursor(), now - HOUR)
+    for _ in range(10):  # let the held count reach its read
+        await asyncio.sleep(0)
+    assert future_dated.busy(sid)
+    return es, future_dated._TASKS[sid]  # noqa: SLF001
+
+
+async def test_rebuilding_the_poller_cancels_a_count_in_flight(app_state, freeze_poll_until, counting) -> None:
+    """Review FIX-R2: a source edit or removal rebuilds the poller and closes the clients it
+    owned; a count still reading on one is cancelled first, so it never fails on the closed
+    client and never reads as a skipped step."""
+    now = freeze_poll_until(to_millis(now_utc()))
+    es, task = await _held_count(app_state, now)
+    app_state.poller.rebuild()
+    es.count_error = RuntimeError("Session is closed")
+    es.hold.set()
+    await asyncio.gather(task, return_exceptions=True)
+    assert task.cancelled()
+    assert fail_open.totals()["future_count_read"] == 0
+    assert not future_dated.busy("s1") and future_dated.reading("s1", "") is None
+
+
+async def test_stopping_the_poller_cancels_and_awaits_every_count(app_state, freeze_poll_until, counting) -> None:
+    now = freeze_poll_until(to_millis(now_utc()))
+    es_a, task_a = await _held_count(app_state, now, "s1")
+    es_b, task_b = await _held_count(app_state, now, "s2")
+    await app_state.poller.stop()
+    assert task_a.done() and task_a.cancelled() and task_b.done() and task_b.cancelled()
+    es_a.hold.set()
+    es_b.hold.set()
+    assert fail_open.totals()["future_count_read"] == 0
+    assert not future_dated.busy("s1") and not future_dated.busy("s2")
+
+
+async def test_a_count_whose_read_fails_while_it_is_cancelled_notes_nothing(
+        app_state, freeze_poll_until, counting) -> None:
+    """The client closed under the read before the cancel reached the count: still no note."""
+    now = freeze_poll_until(to_millis(now_utc()))
+    es = _Spy()
+    es.add_log("all-logs-a", _ev(now + HOUR), doc_id="ahead")
+    conn = ElasticConnector(es, connector_id="s1")
+    started = asyncio.Event()
+
+    async def failing(index: str, body: dict[str, Any]) -> dict[str, Any]:
+        if "by_index" not in (body.get("aggs") or {}):
+            return await InMemoryESClient.search_logs(es, index, body)
+        started.set()
+        try:
+            await asyncio.sleep(3600)
+        except asyncio.CancelledError:
+            raise RuntimeError("Session is closed") from None
+        return {}
+
+    es.search_logs = failing  # type: ignore[method-assign]
+    await conn.poll_scan(_prefs(app_state), Cursor(), now - HOUR)
+    await asyncio.wait_for(started.wait(), 5)
+    task = future_dated._TASKS["s1"]  # noqa: SLF001
+    future_dated.cancel("s1")
+    await asyncio.gather(task, return_exceptions=True)
+    assert task.cancelled()
+    assert fail_open.totals()["future_count_read"] == 0
+
+
 async def test_a_poll_tick_never_moves_a_feed_cursor_past_the_present(app_state, freeze_poll_until) -> None:
     now = freeze_poll_until(to_millis(now_utc()))
     es = InMemoryESClient()
