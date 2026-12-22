@@ -2617,8 +2617,9 @@ class Case(BaseModel):
     # Round 21 (R21-RBS, RBS-D6): the selection facts that exist only before the verdict (the
     # detection's rule names, the techniques its source reported), the AI's recorded runbook
     # choice and the latest investigation's guidance. Written by the pipeline's case builders;
-    # ``None`` on a case created before 0.2.2 ("not recorded"). Untrusted and bounded; stored
-    # and never indexed; never read by ``engine.case_manager.decide()`` (#3).
+    # ``None`` on a case created before selection facts were recorded ("not recorded").
+    # Untrusted and bounded; stored and never indexed; never read by
+    # ``engine.case_manager.decide()`` (#3).
     selection_facts: CaseSelectionFacts | None = None
 
     @field_validator("selection_facts", mode="wrap")

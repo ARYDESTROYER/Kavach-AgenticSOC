@@ -947,19 +947,19 @@ def _role_issues(path: str, value: str | None, *, what: str) -> list[RunbookIssu
     return out
 
 
-#: Round 21 (R21-RBS SPEC 4.3): the most ``*`` a rule name pattern may hold, and the fewest
-#: letters or digits it must hold besides ``*`` and ``?``, so a pattern names something.
 #: Round 21 (R21-RBS, RBS-D13): an ``applies_when.rule_ids`` entry that starts with this
 #: (after trimming) is a rule name pattern: ``*`` stands for any text and ``?`` for one
-#: character, case ignored (``runbook_match.glob_match``). Release 0.2.1 compares such an
+#: character, case ignored (``runbook_match.glob_match``). An older release compares such an
 #: entry as a literal value that never matches, so after a rollback a runbook with a pattern
 #: fails its rule criterion (the safe direction).
 RULE_PATTERN_PREFIX = "pattern:"
-#: The bounds of a pattern: 1 to 200 characters after the prefix, at most 3 ``*``, at least 4
-#: letters or digits, at most 20 patterns per runbook. Matching reads at most this much of
-#: each pattern and at most this many patterns per runbook, whatever a stored document holds.
+#: The bounds of a pattern: 1 to 200 characters after the prefix, at most 20 patterns per
+#: runbook. Matching reads at most this many valid patterns per runbook, whatever a stored
+#: document holds, and never matches with a pattern these bounds refuse.
 RULE_PATTERN_MAX_CHARS = 200
 RULE_PATTERNS_MAX = 20
+#: Round 21 (R21-RBS SPEC 4.3): the most ``*`` a rule name pattern may hold, and the fewest
+#: letters or digits it must hold besides ``*`` and ``?``, so a pattern names something.
 RULE_PATTERN_MAX_STARS = 3
 RULE_PATTERN_MIN_ALNUM = 4
 

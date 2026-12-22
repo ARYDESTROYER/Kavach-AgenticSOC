@@ -96,7 +96,7 @@ SOURCE_TECHNIQUE_PATHS: tuple[str, ...] = (
 DEMO_TECHNIQUE_PATH = "_demo.mitre_technique_id"
 _TECHNIQUE_SPLIT_RE = re.compile(r"[,;\s]+")
 _NORM_RULE_RE = re.compile(r"[^a-z0-9]+")
-#: A rule id entry that is a rule name pattern (RBS-D13); compared as a literal by 0.2.1.
+#: A rule id entry that is a rule name pattern (RBS-D13); an older release compares it as a literal.
 PATTERN_PREFIX = RULE_PATTERN_PREFIX
 
 
@@ -267,7 +267,7 @@ class SelectionInput:
     """What a selection reads (SPEC 4.1). ``facts`` feeds Rules exactly as before; the rest
     feeds the other methods. ``basis`` is ``before_verdict`` or ``after_verdict``;
     ``facts_recorded`` is False for an after-the-verdict input whose case has no selection
-    facts (a case created before 0.2.2)."""
+    facts (a case created before selection facts were recorded)."""
 
     facts: CaseFacts
     basis: str = BASIS_BEFORE
