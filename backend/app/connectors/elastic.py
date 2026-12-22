@@ -1041,10 +1041,21 @@ class ElasticConnector(PullConnector):
     # --------------------------------------------------------------------- #
     # Round 21 (FIX-D10): a feed's own rule fields in rule filters
     # --------------------------------------------------------------------- #
+    @staticmethod
+    def _scope_name_field(eff: Preferences, fp: Preferences) -> str | None:
+        """A feed's rule name field as its scope needs it: ``None`` when it is the feed's own
+        rule field or a field the source already matches on every index (its rule field or rule
+        name field), since a clause on it would repeat one (Round 21, review FIX-R3)."""
+        name_field = fp.rule_name_field or None
+        if name_field in (fp.rule_field, eff.rule_field, eff.rule_name_field or None):
+            return None
+        return name_field
+
     def _rule_override_feeds(self, prefs: Preferences, *, rule_field_only: bool = False) -> list[IndexPattern]:
         """Enabled, non-IGNORE feeds whose :meth:`_feed_prefs` rule field differs from the
         source's (:meth:`_effective_prefs`), or, unless ``rule_field_only``, whose rule name
-        field differs. No read."""
+        field adds a field the source does not already match (:meth:`_scope_name_field`). No
+        read."""
         eff = self._effective_prefs(prefs)
         out: list[IndexPattern] = []
         for feed in self._index_patterns():
@@ -1053,7 +1064,7 @@ class ElasticConnector(PullConnector):
             fp = self._feed_prefs(eff, feed)
             if fp.rule_field != eff.rule_field:
                 out.append(feed)
-            elif not rule_field_only and (fp.rule_name_field or None) != (eff.rule_name_field or None):
+            elif not rule_field_only and self._scope_name_field(eff, fp) is not None:
                 out.append(feed)
         return out
 
@@ -1073,9 +1084,9 @@ class ElasticConnector(PullConnector):
             fp = self._feed_prefs(eff, feed)
             # A rule name field the source already matches on every index (its own rule or
             # rule name field) adds nothing to the scope.
-            name_field = fp.rule_name_field or None
-            if name_field in (fp.rule_field, eff.rule_field, eff.rule_name_field or None):
-                name_field = None
+            name_field = self._scope_name_field(eff, fp)
+            if fp.rule_field == eff.rule_field and name_field is None:
+                continue
             # Only a winner that can share an index with this feed changes where it applies.
             winners = tuple(w for w in self._winning_patterns(feed, feeds=feeds) if _may_overlap(w, feed.pattern))
             scopes.append(FeedRuleScope(

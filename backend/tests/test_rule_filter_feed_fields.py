@@ -215,6 +215,26 @@ def test_a_feed_overriding_only_the_rule_name_field_leaves_the_plain_term_unchan
     assert [(s.rule_field, s.rule_name_field) for s in scopes] == [("event.module", "winlog.task")]
 
 
+@pytest.mark.parametrize("mapping", [
+    {"rule_name_field": "event.module"},            # the source's rule field
+    {"rule_name_field": "rule.name"},               # the source's rule name field
+    {"rule_field": "event.module", "rule_name_field": "event.module"},
+])
+def test_a_feed_whose_name_field_the_source_already_matches_gets_no_scope(mapping) -> None:
+    """Review FIX-R3: a feed whose rule fields add no field the source does not already match
+    on every index is not an override: no index list read, the rule body byte-identical."""
+    es = _es()
+    conn = _conn(es, [{"pattern": "logs-*", "role": "events"},
+                      {"pattern": "raw-*", "role": "events", "field_mapping": mapping}])
+    assert conn._rule_override_feeds(_prefs()) == []
+    _run(conn.search(_prefs(), LogFilterQuery(rule_any=RULE, time_from="now-1h")))
+    assert es.list_reads() == 0
+    clause, kql = rule_identity_clause(_prefs(), RULE)
+    assert clause in es.bodies[-1]["query"]["bool"]["filter"]
+    raw = conn.feeds()[1]
+    assert conn.rule_scopes_from(_prefs(), {raw.id: ["raw-win-1"]}) == ()
+
+
 def test_an_index_created_after_the_list_was_read_is_scoped() -> None:
     es = _es()
     conn = _conn(es)
