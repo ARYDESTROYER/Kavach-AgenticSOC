@@ -578,7 +578,7 @@ Numbers in sentences use `toLocaleString()`.
 * Sentence: when `target.status === 'needs_runbook'` and `target.runbook?.state === 'trial'` (the
   row the viewer may see: a runbook in trial with no live version), the status text reads **The
   runbook this rule names, {title}, is in trial with no published version, so the rule is skipped
-  until a version is published.** (`title` is `target.runbook.title`, else the stored id).
+  until a version is published or you choose another runbook.** (`title` is `target.runbook.title`, else the stored id).
   Otherwise today's sentence. A viewer who cannot see the row (no `runbooks:manage` or
   `runbooks:publish`) gets today's sentence (no disclosure).
 * Loading (RBT-D13): while `library === null` the `SelectValue` placeholder is `<span
@@ -658,7 +658,7 @@ British spelling, sentence case, no dashes, no retired word, product name Agenti
 | C6 | Footer, selected entry with a trial mark | Attaches published version {v} to this case. Its lookups run now and attach their results as evidence. Version {n} is in trial; once it is published, you can switch this run to it. A runbook never closes a case. |
 | C7 | Footer otherwise (unchanged) | Attaches the published version to this case. Its lookups run now and attach their results as evidence. A runbook never closes a case. |
 | C8 | Dialog loading label (same words) | Loading runbooks |
-| C9 | Rule editor | The runbook this rule names, {title}, is in trial with no published version, so the rule is skipped until a version is published. |
+| C9 | Rule editor | The runbook this rule names, {title}, is in trial with no published version, so the rule is skipped until a version is published or you choose another runbook. |
 | C10 | Rule editor runbook select while the library loads (glyph, then the same words) | Loading runbooks |
 
 C6 matches what happens next: once version {n} is published, the run offers **Switch to version
@@ -815,7 +815,7 @@ true.
 * V10 `follows Open the trial to the runbook's Trial view, closes the dialog and leaves focus off the opener` (with a `#socMain` element present, it holds focus)
 
 `RuleEditor.attach-runbook.test.tsx` additions: V7 `says a runbook in trial with no published version
-is skipped until it is published`; V11 `shows the ring and Loading runbooks on the runbook select while
+is skipped until it is published or replaced`; V11 `shows the ring and Loading runbooks on the runbook select while
 the library loads` (the trigger has `aria-busy="true"` and holds `data-testid="console-loading-glyph"`;
 "Choose a published runbook" once read).
 
@@ -870,7 +870,7 @@ the library loads` (the trigger has `aria-busy="true"` and holds `data-testid="c
 * Demo Mode: the two published Demo operator runbooks start by hand on Demo cases, and starting
   the Demo runbook in trial says why instead of "That runbook does not exist."
 * The rule editor says when a rule's runbook is in trial with no published version, so the rule is
-  skipped until a version is published.
+  skipped until a version is published or another runbook is chosen.
 * Contracts: `RunbookCandidate` gains `group: in_trial`, `startable`, `unavailable_reason` and
   `trial {version}`; `POST /api/cases/{case_id}/runbooks` answers `409 runbook_state` with the
   in-trial sentence for a runbook in trial with no published version (to callers who may see

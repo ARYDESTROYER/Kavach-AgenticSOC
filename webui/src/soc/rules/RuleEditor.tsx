@@ -607,7 +607,7 @@ function AttachRunbookField({
           <StatusDot tone="warning">Needs a runbook</StatusDot>
           <p className="text-sm text-muted-foreground">
             {target.runbook?.state === 'trial'
-              ? `The runbook this rule names, ${target.runbook.title || stored}, is in trial with no published version, so the rule is skipped until a version is published.`
+              ? `The runbook this rule names, ${target.runbook.title || stored}, is in trial with no published version, so the rule is skipped until a version is published or you choose another runbook.`
               : `The runbook this rule names (${stored}) is not published, so the rule is skipped until you choose one.`}
           </p>
         </div>

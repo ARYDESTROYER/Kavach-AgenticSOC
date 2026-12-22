@@ -211,7 +211,7 @@ UIL may change the one `LoadingGlyph size="sm"` in `RuleEditor.tsx` to its `xs` 
 * Demo Mode: the two published Demo operator runbooks start by hand on Demo cases, and starting
   the Demo runbook in trial says why instead of "That runbook does not exist."
 * The rule editor says when a rule's runbook is in trial with no published version, so the rule is
-  skipped until a version is published.
+  skipped until a version is published or another runbook is chosen.
 * Contracts: `RunbookCandidate` gains `group: in_trial`, `startable`, `unavailable_reason` and
   `trial {version}`; `POST /api/cases/{case_id}/runbooks` answers `409 runbook_state` with the
   in-trial sentence for a runbook in trial with no published version (to callers who may see

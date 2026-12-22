@@ -165,7 +165,7 @@ describe('Attach a runbook', () => {
     expect(next.automation.payload).toEqual({ runbook_id: 'phishing-triage', playbook_id: 'phishing-triage' });
   });
 
-  it('says a runbook in trial with no published version is skipped until it is published', async () => {
+  it('says a runbook in trial with no published version is skipped until it is published or replaced', async () => {
     mocks.listRunbookLibrary.mockResolvedValue({
       runbooks: [
         makeSummary({ id: 'brute-force-password-spray', title: 'Brute force and password spray', origin: 'builtin', state: 'published', live_version: 1 }),
@@ -177,7 +177,7 @@ describe('Attach a runbook', () => {
     expect(await screen.findByText('Needs a runbook')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'The runbook this rule names, Night shift checks, is in trial with no published version, so the rule is skipped until a version is published.',
+        'The runbook this rule names, Night shift checks, is in trial with no published version, so the rule is skipped until a version is published or you choose another runbook.',
       ),
     ).toBeInTheDocument();
   });
