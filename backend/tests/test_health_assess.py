@@ -262,6 +262,10 @@ def test_steps_skipped_names_each_count_in_catalogue_order() -> None:
     assert one == "1 background step failed and was skipped in the last hour"
     many = ha.check_title("steps_skipped", {"count": 12})
     assert many == "12 background steps failed and were skipped in the last hour"
+    # Review FIX-X3: counts are grouped as the Console groups them ("1,214").
+    assert ha.check_title("steps_skipped", {"count": 1_214}) == (
+        "1,214 background steps failed and were skipped in the last hour")
+    assert ha.check_title("jobs_failed", {"count": 1_500}) == "1,500 background jobs failed in the last 24 hours"
     detail = ha.check_detail("steps_skipped", {"count": 1_214, "event_drain_read": 1_200,
                                                "future_count_read": 0, "rule_scope_read": 14}, T0)
     assert detail == ("Work carried on without them. Reading event cases that wait for budget room: 1,200. "

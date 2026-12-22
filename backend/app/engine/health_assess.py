@@ -591,7 +591,9 @@ def percent_text(fraction: Any) -> str:
 
 
 def _plural(n: int, one: str, many: str) -> str:
-    return one if n == 1 else many.format(n=n)
+    """``one`` for 1, else ``many`` with the count grouped ("1,214"), as the Console words it
+    (review FIX-X3)."""
+    return one if n == 1 else many.format(n=f"{n:,}")
 
 
 # --------------------------------------------------------------------------- #
