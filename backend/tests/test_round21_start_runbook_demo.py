@@ -128,6 +128,34 @@ def test_starting_the_demo_trial_runbook_answers_409_not_404(demo: TestClient) -
     assert demo.get(f"/api/cases/{SCAN_CASE}/runbooks").json()["runs"] == []
 
 
+def test_an_automation_rule_naming_the_demo_trial_runbook_reads_not_published(demo: TestClient) -> None:
+    """SPEC 5.6 and RBT-D11 in the Demo: automation reads the active library, so a rule
+    naming the Demo runbook in trial is skipped as "not published", never as "does not
+    exist", and the case-scoped row names no trial or version. Only the Demo audit is
+    written."""
+    from app.constants import CaseStatus, EntityType, SourceSurface
+    from app.models import Case, Entity
+
+    state = _state(demo)
+    case = Case(case_id="demo-auto-0001", cluster_signature="sig-demo-auto", source_surface=SourceSurface.INVESTIGATE,
+                rule_ids=["suricata"], entity=Entity(type=EntityType.IP, value="203.0.113.9"),
+                status=CaseStatus.NEEDS_HUMAN, case_number="CASE-000902", title="Demo automation case")
+    demo.portal.call(state.cases.save, case)
+    real_rows_before = demo.portal.call(state._real_audit.records_for_case, case.case_id)
+    run = demo.portal.call(lambda: R.attach_by_automation(state, case, TRIAL_ID, rule_id="rule-1"))
+    assert run is None
+    skipped = [r for r in demo.portal.call(state.audit.records_for_case, case.case_id)
+               if isinstance(r, dict) and r.get("action") == "run.attach_skipped"]
+    assert len(skipped) == 1
+    row = skipped[0]
+    assert row["tool_input"]["reason"] == "The runbook is not published."
+    assert row["result_summary"] == "No runbook attached: The runbook is not published."
+    text = repr(row["tool_input"]) + str(row["result_summary"])
+    assert "trial" not in text.casefold() and "version" not in text.casefold()
+    assert demo.portal.call(state._real_audit.records_for_case, case.case_id) == real_rows_before
+    assert list(demo.portal.call(state.runbook_runs.get, case.case_id).runs) == []
+
+
 def test_the_two_display_only_runbooks_are_listed_under_all_and_start_by_hand(demo: TestClient) -> None:
     state = _state(demo)
     manual = demo.portal.call(state.runbook_library_view.manual_catalog)

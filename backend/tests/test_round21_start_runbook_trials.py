@@ -336,6 +336,25 @@ def test_move_back_to_trial_with_no_version_lists_it_in_trial_and_unstartable(bo
     assert response.status_code == 409 and response.json()["detail"]["message"] == entry["unavailable_reason"]
 
 
+def test_a_runbook_in_trial_already_on_the_case_is_not_listed_in_trial(box) -> None:
+    """SPEC 5.4 step 9: a run started while the runbook was published stays on the case
+    after it moves back to trial with no version live, and the In trial group leaves it
+    out, as every group leaves out a runbook on the case."""
+    client = box["client"]
+    create(client, "acme-held", applies_when=RULES, title="Acme held")
+    publish(client, "acme-held")
+    _seed(client, _case("case-0030"))
+    assert _attach(client, "case-0030", "acme-held").status_code == 201
+    _return(client, "acme-held", "none")
+    cands = _cands(client, "case-0030")
+    assert "acme-held" not in {c["id"] for c in cands}
+    assert all(c["group"] != "in_trial" for c in cands)
+    # The same runbook on a case without it is listed in trial (the rule is the case's).
+    _seed(client, _case("case-0031"))
+    other = _by_id(_cands(client, "case-0031"))
+    assert other["acme-held"]["group"] == "in_trial" and other["acme-held"]["startable"] is False
+
+
 # --------------------------------------------------------------------------- #
 # B5: search
 # --------------------------------------------------------------------------- #
@@ -460,6 +479,50 @@ def test_the_suggestion_pool_never_holds_a_trial_version_or_a_manual_runbook(box
     assert live["summary"] == "Second text."
 
 
+def test_a_manual_runbook_never_shadows_a_built_in_or_a_published_runbook(box) -> None:
+    """``load_catalog`` skips a runbook started by hand only whose id a built-in or a
+    Published operator runbook already holds, and ``published_docs`` keeps only the manual
+    documents it kept, so the trial mark and ``next_version_in_trial`` are read against
+    the Published document (AS-BUILT deviation 7)."""
+    from types import SimpleNamespace
+
+    from app.engine.runbook_model import load_builtin_runbooks
+    from app.stores.runbook_library import PublishedRunbook
+
+    client, state = box["client"], box["state"]
+    create(client, "acme-x", applies_when=RULES, title="Acme x")
+    publish(client, "acme-x")
+    create(client, "acme-shadow", applies_when=RULES, title="Shadow text")
+    publish(client, "acme-shadow")
+    shadow = client.portal.call(state.runbook_library.get, "acme-shadow")
+    builtin_id = load_builtin_runbooks()[0].id
+
+    def manual(rid: str) -> PublishedRunbook:
+        doc = shadow.runbook.model_copy(update={"id": rid})
+        return PublishedRunbook(runbook=doc, live=doc.live, revision=shadow.revision)
+
+    class Library:
+        """The real library, plus runbooks started by hand only (the Demo view's shape)."""
+
+        async def published_catalog(self):
+            return await state.runbook_library.published_catalog()
+
+        async def manual_catalog(self):
+            return (manual("acme-x"), manual(builtin_id), manual("acme-hand"))
+
+        async def get(self, runbook_id):
+            return await state.runbook_library.get(runbook_id)
+
+    catalog = client.portal.call(lambda: R.load_catalog(SimpleNamespace(runbook_library_view=Library())))
+    assert [m.id for m in catalog.manual] == ["acme-hand"]
+    assert catalog.published("acme-x").definition.title == "Acme x"
+    assert catalog.published("acme-x").origin == "operator"
+    assert catalog.published_docs["acme-x"].live.definition.title == "Acme x"
+    assert builtin_id not in catalog.published_docs
+    assert catalog.published(builtin_id).origin == "builtin"
+    assert catalog.published_docs["acme-hand"].id == "acme-hand"
+
+
 # --------------------------------------------------------------------------- #
 # B9, B10: blinding (RBT-D2)
 # --------------------------------------------------------------------------- #
@@ -552,16 +615,24 @@ def test_the_picker_never_ends_a_trial(box, monkeypatch) -> None:
 
     monkeypatch.setattr(RunbookTrialStore, "end", spy_end)
     monkeypatch.setattr(RunbookTrialStore, "update_current", spy_update)
-    # An older build edits the version in trial: its trial no longer runs.
+    # An older build edits the version in trial and sends it back to review under the same
+    # number: version 1 is still in review, with other text, so its trial no longer runs
+    # (RBT-D5: the content hash differs, not merely the review state).
     record = client.portal.call(state.runbook_library.get, "acme-new")
     edited = record.runbook.in_review.definition.model_copy(update={"summary": "Edited elsewhere."})
+    at = "2026-12-22T00:00:00Z"
 
     async def edit() -> None:
         await state.runbook_library.update(
-            "acme-new", lambda d: catalog.t_save_draft(d, edited, actor="old-build", now="2026-12-22T00:00:00Z"),
+            "acme-new",
+            lambda d: catalog.t_submit(catalog.t_save_draft(d, edited, actor="old-build", now=at), 1,
+                                       actor="old-build", now=at),
             expected_revision=record.revision)
 
     client.portal.call(edit)
+    again = client.portal.call(state.runbook_library.get, "acme-new")
+    assert again.runbook.in_review is not None and again.runbook.in_review.version == 1
+    assert catalog.stored_hash(again.runbook.in_review) != catalog.stored_hash(record.runbook.in_review)
     cands = _by_id(_cands(client, "case-0021"))
     assert "acme-new" not in cands
     assert cands["acme-live"]["trial"] == {"version": 3}
