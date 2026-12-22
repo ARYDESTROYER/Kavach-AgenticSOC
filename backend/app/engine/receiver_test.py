@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ..connectors.registry import get_registry
-from ..constants import SourceType
+from ..constants import IngestMode, SourceType
 from ..models_sources import ReceiverParseResult, ReceiverStatus, SourceTestCheck
 from . import receiver_status
 from .source_test import (
@@ -390,14 +390,23 @@ def receiver_status_model(state: Any, source_id: str, source_type: str) -> Recei
 # --------------------------------------------------------------------------- #
 def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) -> ReceiverParseResult:
     """The receiver's parse of ``body.payload`` (the draft's config over the saved one,
-    no secrets): never ingested. HTTP receivers parse without ``verify_auth``."""
-    from ..ocsf import generic_to_ocsf
+    no secrets): never ingested. HTTP receivers parse without ``verify_auth``.
+
+    Round 21 (SRC part 1, SPEC 4.7): the preview reads the records the receiver would
+    number (a records envelope is unwrapped first, so 300 entries read as 300 records),
+    normalises them through the receiver itself (the severity value map and the time
+    chain apply), and says where each event's time came from (``time_source``). When the
+    body carries ``severity_scale_max`` (a draft has no stored source), the preview
+    projects severity with it through a transient source of the receiver's id."""
+    from ..config import SourceInstance
     from .sample_analysis import suggest_mappings
     from .source_test import _flatten_fields, plain
 
-    cls = get_registry().get(source_type)
+    reg = get_registry()
+    cls = reg.get(source_type)
     config = {**(dict(getattr(saved, "config", {}) or {}) if saved is not None else {}), **(body.config or {})}
-    receiver = cls(config=config, connector_id=getattr(saved, "id", None) or "preview")
+    connector_id = getattr(saved, "id", None) or "preview"
+    receiver = cls(config=config, connector_id=connector_id)
     payload = body.payload
     fmt = str(config.get("format_hint") or "auto")
     try:
@@ -411,16 +420,22 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
             records = receiver._records_with_hint(pre, hint)
         else:
             records = receiver._records(payload)
+        prepared = receiver.prepare_records(records)
     except Exception:  # noqa: BLE001
         return ReceiverParseResult(format=fmt, records=0, events=[], suggestions={}, truncated=False,
                                    error=f"This payload could not be parsed as {fmt}.")
-    effective = receiver._effective_prefs(prefs)
+    preview_prefs = prefs
+    ceiling = getattr(body, "severity_scale_max", None)
+    if ceiling is not None:
+        manifest = reg.manifest(source_type)
+        modes = list(getattr(manifest, "ingest_modes", None) or [])
+        transient = SourceInstance(id=connector_id, source_type=source_type,
+                                   ingest_mode=modes[0] if modes else IngestMode.PUSH_HTTP,
+                                   config=dict(config), severity_scale_max=ceiling)
+        kept = [s for s in (getattr(prefs, "sources", None) or []) if getattr(s, "id", None) != connector_id]
+        preview_prefs = prefs.model_copy(update={"sources": [*kept, transient]})
     events: list[dict[str, Any]] = []
-    for ordinal, record in enumerate(records[:MAX_PREVIEW_EVENTS]):
-        if not isinstance(record, dict):
-            record = {"message": str(record)}
-        event = generic_to_ocsf(record, effective, source_type=source_type, connector_id=receiver.connector_id,
-                                record_index=ordinal)
+    for event, time_source in receiver.normalise_ocsf(prepared[:MAX_PREVIEW_EVENTS], preview_prefs):
         dumped = event.model_dump(mode="json", exclude_none=True)
         # One entry per field path: list members (observables) repeat a path.
         filled = list(dict.fromkeys(
@@ -432,14 +447,15 @@ def parse_preview(prefs: Any, source_type: SourceType, saved: Any, body: Any) ->
                      "user": dumped.get("actor_user", {}).get("name"), "host": dumped.get("device", {}).get("hostname"),
                      "rule": event.finding_title},
             "filled": filled[:100], "unmapped_keys": [plain(k, 200) for k in list(event.unmapped or {})[:100]],
+            "time_source": time_source,
         })
-    first = records[0] if records and isinstance(records[0], dict) else {}
+    first = prepared[0] if prepared and isinstance(prepared[0], dict) else {}
     try:
         suggestions = {k: str(v) for k, v in (suggest_mappings(first) or {}).items()}
     except Exception:  # noqa: BLE001
         suggestions = {}
-    return ReceiverParseResult(format=fmt, records=len(records), events=events, suggestions=suggestions,
-                               truncated=len(records) > MAX_PREVIEW_EVENTS, error=None)
+    return ReceiverParseResult(format=fmt, records=len(prepared), events=events, suggestions=suggestions,
+                               truncated=len(prepared) > MAX_PREVIEW_EVENTS, error=None)
 
 
 __all__ = ["GROUP_CHECKS", "build_receiver_target", "parse_preview", "receiver_status_model", "run_receiver"]

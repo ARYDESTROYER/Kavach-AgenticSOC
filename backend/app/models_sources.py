@@ -169,6 +169,10 @@ class ReceiverParseRequest(BaseModel):
     config: dict[str, Any] = Field(default_factory=dict)
     payload: str = Field(max_length=262_144)
     content_type: str | None = Field(None, max_length=200)
+    #: Round 21 (SRC-D21): the severity ladder maximum a draft would declare, so the
+    #: preview projects severity as the saved source will. A Console sends it only to a
+    #: server whose manifests carry presets (an older server forbids extra fields).
+    severity_scale_max: float | None = Field(None, gt=0, allow_inf_nan=False)
 
 
 class ReceiverParseResult(BaseModel):
