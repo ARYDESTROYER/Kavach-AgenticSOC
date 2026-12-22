@@ -24,11 +24,12 @@ import gzip
 import logging
 import os
 from typing import Any
+from urllib.parse import unquote_plus
 
 from ...config import Preferences
 from ..base import AuthField, ConnectorManifest, EmitFn
 from ...constants import CursorKind, IngestMode, SourceType
-from .common import PayloadReceiver
+from .common import PayloadReceiver, epoch_ms, fallback_clock
 from .queues import _require
 
 
@@ -57,6 +58,20 @@ def _object_hint(key: str, configured: str | None) -> str | None:
     return None
 
 
+def s3_notification_object(record: Any) -> tuple[str, str]:
+    """The bucket and the decoded object key an S3 event notification record names.
+
+    Amazon S3 URL-encodes the key in a notification (a space arrives as ``+``), so it is
+    decoded before the object is fetched (Round 21, SRC-D10); a key that is not decoded
+    is never found and the message would fail forever."""
+    if not isinstance(record, dict):
+        return "", ""
+    s3info = record.get("s3") or {}
+    bucket = str((s3info.get("bucket") or {}).get("name", "") or "")
+    raw_key = str((s3info.get("object") or {}).get("key", "") or "")
+    return bucket, unquote_plus(raw_key)
+
+
 class _BaseObjectReceiver(PayloadReceiver):
     """Shared poll loop knobs for object stores. Concrete stores implement the
     list+get; this base owns the cadence and the per-object emit."""
@@ -78,12 +93,13 @@ class _BaseObjectReceiver(PayloadReceiver):
         if cur is not None and cur.object_marker:
             self._marker = cur.object_marker
 
-    async def _emit_object(self, key: str, data: bytes, prefs: Preferences, emit: EmitFn) -> None:
+    async def _emit_object(self, key: str, data: bytes, prefs: Preferences, emit: EmitFn, *,
+                           transport_ms: int | None = None) -> None:
         data = _maybe_gunzip(key, data)
         hint = _object_hint(key, self.config.get("format_hint"))
         # NB: Parquet (Security Lake) is declared but parsed lazily via pyarrow in
         # a follow-up; today we parse JSON/NDJSON/CEF/LEEF/gz objects natively.
-        await self._emit_payload_with_hint(data, hint, prefs, emit)
+        await self._emit_payload_with_hint(data, hint, prefs, emit, transport_ms=transport_ms)
         self._marker = key
         # Persist AFTER a successful emit so a crash mid-object re-processes it
         # (at-least-once) rather than skipping it (audit #7).
@@ -92,12 +108,19 @@ class _BaseObjectReceiver(PayloadReceiver):
         await self.save_cursor(Cursor(object_marker=self._marker))
 
     async def _emit_payload_with_hint(
-        self, data: bytes, hint: str | None, prefs: Preferences, emit: EmitFn
+        self, data: bytes, hint: str | None, prefs: Preferences, emit: EmitFn, *,
+        transport_ms: int | None = None,
     ) -> int:
         from .formats import records_from_payload
 
         records = records_from_payload(data, hint=hint or self.default_hint)
-        events = self._normalise_records(records, prefs)
+        # Round 21 (SRC-D27): an S3 notification's eventTime is the time for every
+        # record of that object that carries none of its own.
+        if epoch_ms(transport_ms) is not None:
+            with fallback_clock(transport_ms, "transport"):
+                events = self._normalise_records(records, prefs)
+        else:
+            events = self._normalise_records(records, prefs)
         if events:
             await emit(events)
         return len(events)
@@ -223,15 +246,14 @@ class S3Receiver(_BaseObjectReceiver):
                 try:
                     body = json.loads(message.get("Body", "{}"))
                     for record in body.get("Records", []):
-                        s3info = record.get("s3", {})
-                        bucket = s3info.get("bucket", {}).get("name", "")
-                        key = s3info.get("object", {}).get("key", "")
+                        bucket, key = s3_notification_object(record)
                         if not bucket or not key:
                             continue
                         data = await loop.run_in_executor(
                             None, lambda b=bucket, k=key: s3.get_object(Bucket=b, Key=k)["Body"].read()
                         )
-                        await self._emit_object(key, data, prefs, emit)
+                        await self._emit_object(key, data, prefs, emit,
+                                                transport_ms=epoch_ms(record.get("eventTime")))
                 except Exception as exc:  # noqa: BLE001 - leave unacked for SQS retry
                     logger.warning("S3 notification was not processed; leaving it for retry: %s", exc)
                     continue

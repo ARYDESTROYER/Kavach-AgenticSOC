@@ -462,3 +462,31 @@ async def test_due_tick_racing_manual_trigger_emits_one_incident(app_state) -> N
     )
     assert int(tick["story"]) + int(bool(manual["triggered"])) == 1
     assert after - before == 8
+
+
+# --------------------------------------------------------------------------- #
+# Round 21 (SRC-D9, SIGNOFF S10): the Demo's parse runs inside its own clock, so a
+# record without a readable time (RFC 3164 lines, QRadar epoch-string variants)
+# takes the simulator's time and the seeded history stays deterministic.
+# --------------------------------------------------------------------------- #
+def test_rfc3164_events_keep_the_signal_time() -> None:
+    prefs = Preferences()
+    source = NativeDemoSource("syslog")
+    events = source.benign_batch_raw(random.Random(10), TS, 8, prefs)
+    rfc3164 = [event for event in events
+               if re.match(r"^<\d+>[A-Z][a-z]{2} ", event.source["_demo_native"]["payload"])]
+    assert rfc3164, "the batch holds RFC 3164 lines"
+    for event in rfc3164:
+        assert event.timestamp_millis > 0
+        assert abs(event.timestamp_millis - TS) < 24 * 3_600_000
+
+
+@pytest.mark.parametrize("key", sorted(DEMO_SOURCE_SPECS))
+def test_seeded_history_times_are_deterministic(key: str) -> None:
+    prefs = Preferences()
+    a = NativeDemoSource(key, seed=2026)
+    b = NativeDemoSource(key, seed=2026)
+    times_a = [event.timestamp_millis for event in a.benign_batch_raw(random.Random(5), TS, 12, prefs)]
+    times_b = [event.timestamp_millis for event in b.benign_batch_raw(random.Random(5), TS, 12, prefs)]
+    assert times_a == times_b
+    assert all(t > 0 for t in times_a)

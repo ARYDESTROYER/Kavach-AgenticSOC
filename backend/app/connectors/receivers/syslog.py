@@ -35,7 +35,7 @@ class SyslogReceiver(PayloadReceiver):
       * ``port`` (default ``514``)
       * ``protocol`` (``udp`` | ``tcp`` | ``tls``)
       * ``framing`` (``auto`` | ``octet-counting`` | ``newline``) — TCP only
-      * ``format_hint`` (``auto`` | ``syslog5424`` | ``syslog3164``)
+      * ``format_hint`` (``auto`` | ``syslog5424`` | ``syslog3164`` | ``cef`` | ``leef`` | ``kv``)
       * ``tls_cert_file`` / ``tls_key_file`` — mounted server certificate/key
       * ``tls_client_ca_file`` — optional mounted CA for client certificates
       * ``tls_require_client_cert`` — require mTLS when true
@@ -105,8 +105,14 @@ class SyslogReceiver(PayloadReceiver):
                 AuthField(key="framing", label="TCP framing", type="select",
                           options=["auto", "octet-counting", "newline"], default="auto",
                           help="How TCP streams are split into messages (TCP only)."),
-                AuthField(key="format_hint", label="Syslog format", type="select",
-                          options=["auto", "syslog5424", "syslog3164"], default="auto"),
+                # Round 21 (SRC-D5): CEF, LEEF and key=value can be pinned, so a CEF
+                # source never reads another format's numbers as its severity.
+                AuthField(key="format_hint", label="Message format", type="select",
+                          options=["auto", "syslog5424", "syslog3164", "cef", "leef", "kv"],
+                          default="auto",
+                          help=("Auto reads the format of each message. Choose CEF, LEEF or "
+                                "key=value (cef, leef or kv) when every message from the sender "
+                                "uses it; a message in another format is kept as text.")),
                 AuthField(
                     key="tls_cert_file", label="TLS certificate path", type="string",
                     help="Mounted PEM certificate chain path inside the backend container (TLS only).",
@@ -170,7 +176,8 @@ class SyslogReceiver(PayloadReceiver):
             pass
         await self._stopped.wait()
 
-    async def _emit_payload(self, payload: Any, prefs: Preferences, emit: EmitFn) -> int:
+    async def _emit_payload(self, payload: Any, prefs: Preferences, emit: EmitFn, *,
+                            transport_ms: int | None = None) -> int:
         """Round 19 (R4): this process's listener-check datagram is dropped, never
         emitted, and marked received; every other payload is parsed as before."""
         try:
@@ -182,7 +189,7 @@ class SyslogReceiver(PayloadReceiver):
                 return 0
         except Exception:  # noqa: BLE001
             pass
-        return await super()._emit_payload(payload, prefs, emit)
+        return await super()._emit_payload(payload, prefs, emit, transport_ms=transport_ms)
 
     def _build_tls_context(self) -> ssl.SSLContext:
         """Build a fail-closed TLS 1.2+ server context from mounted PEM files.

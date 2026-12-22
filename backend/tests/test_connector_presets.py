@@ -7,6 +7,7 @@ changed or moved to held keeps every count, page and test in step with ``PRESETS
 from __future__ import annotations
 
 import importlib.util
+from types import SimpleNamespace
 import ipaddress
 import json
 import re
@@ -343,3 +344,131 @@ def test_get_connectors_lists_presets(client) -> None:
         p.id for p in PRESETS if p.base_type == SourceType.SYSLOG]
     assert by_type["hec"]["presets"] == []
     assert len(json.dumps([r["presets"] for r in rows])) <= 49_152
+
+
+# --------------------------------------------------------------------------- #
+# Samples parse as the preset says (SRC SPEC 13.1)
+# --------------------------------------------------------------------------- #
+T0 = 1_797_933_600_000  # 2026-12-22T10:00:00Z, every sample's own time
+
+#: preset id -> [(ip, user, host, rule, rule name, severity id, time source)], one per event.
+EXPECTED_PARSE: dict[str, list[tuple]] = {
+    "fortinet-fortigate-cef": [("198.51.100.7", None, None, "16384", "utm:ips signature dropped", 4, "message")],
+    "checkpoint-log-exporter-cef": [("198.51.100.7", "alice", "cp-gw1", "Log", "Drop", 4, "message")],
+    "cisco-asa-syslog": [(None, None, None, None, None, 1, "received")],
+    "defender-xdr-eventhubs": [("198.51.100.7", "alice", "ws-042.example.com",
+                                "AdvancedHunting-DeviceNetworkEvents", "ConnectionSuccess", 1, "record")],
+    "entra-id-eventhubs": [("198.51.100.7", "alice@example.com", None, "Sign-in activity",
+                            "Sign-in activity", 1, "record")],
+    "aws-guardduty-s3": [("198.51.100.7", None, "i-0abc123", "UnauthorizedAccess:EC2/SSHBruteForce",
+                          "198.51.100.7 is performing SSH brute force attacks against i-0abc123.", 3, "record")],
+    "aws-cloudtrail-s3": [
+        ("198.51.100.7", "arn:aws:iam::111122223333:user/alice", None, "CreateAccessKey", "CreateAccessKey", 1, "record"),
+        ("203.0.113.9", "arn:aws:iam::111122223333:user/bob", None, "ConsoleLogin", "ConsoleLogin", 1, "record"),
+    ],
+    "gcp-audit-pubsub": [("198.51.100.7", "alice@example.com", None, "google.iam.admin.v1.CreateServiceAccountKey",
+                          "google.iam.admin.v1.CreateServiceAccountKey", 1, "record")],
+    "azure-resource-logs-eventhubs": [("198.51.100.7", None, None, "VaultGet", "VaultGet", 1, "record")],
+    "suricata-eve-http": [("198.51.100.7", None, "sensor-1", "2018358",
+                           "ET HUNTING GENERIC SUSPICIOUS POST to Dotted Quad with Fake Browser 1", 3, "record")],
+    "zeek-json-http": [("198.51.100.7", None, None, None, None, 1, "record")],
+    "generic-cef-syslog": [("198.51.100.7", "alice", "sensor1", "1001", "Suspicious login", 4, "message")],
+    "generic-leef-syslog": [("198.51.100.7", "alice", None, "LoginFailed", None, 3, "message")],
+    "ecs-json-kafka": [("198.51.100.7", "alice", "ws-042", "R-1001", "Encoded PowerShell", 4, "record")],
+    "log-shipper-http": [("198.51.100.7", "root", "web-1", None, None, 1, "record")],
+}
+
+_PUSH_PRESETS = [p for p in PRESETS if get_registry().is_receiver(p.base_type)]
+
+
+def _preset_receiver(p):
+    from app.config import Preferences, SourceInstance
+
+    reg = get_registry()
+    manifest = reg.manifest(p.base_type)
+    config = {**p.config, "field_mappings_extra": dict(p.field_mapping)}
+    if "role" not in config:
+        config["role"] = p.role
+    source = SourceInstance(id="preset-src", source_type=p.base_type, ingest_mode=manifest.ingest_modes[0],
+                            config=config, severity_scale_max=p.severity_scale_max)
+    receiver = reg.get(p.base_type)(config=config, connector_id="preset-src")
+    return receiver, Preferences(sources=[source])
+
+
+def _preset_records(receiver, p):
+    from app.connectors.receivers.webhook import WebhookReceiver
+
+    if isinstance(receiver, WebhookReceiver):
+        from app.connectors.receivers.webhook import _ctype_hint
+
+        hint = receiver._hint() or _ctype_hint({"content-type": p.sample_content_type or ""})
+        return receiver._records_with_hint(receiver._preprocess(p.sample.encode("utf-8")), hint)
+    return receiver._records(p.sample)
+
+
+@pytest.mark.parametrize("preset", _PUSH_PRESETS, ids=[p.id for p in _PUSH_PRESETS])
+def test_every_push_preset_sample_parses_as_expected(preset) -> None:
+    assert preset.id in EXPECTED_PARSE, f"add {preset.id} to EXPECTED_PARSE"
+    receiver, prefs = _preset_receiver(preset)
+    out = receiver.normalise_ocsf(receiver.prepare_records(_preset_records(receiver, preset)), prefs)
+    got = [(ev.ip, ev.user, ev.host, ev.rule_uid, ev.finding_title, ev.severity_id, source) for ev, source in out]
+    assert got == EXPECTED_PARSE[preset.id]
+    for ev, source in out:
+        if source in ("record", "message"):
+            assert T0 <= ev.time < T0 + 60_000, preset.id
+
+
+def test_expected_parse_table_names_only_shipped_presets() -> None:
+    assert set(EXPECTED_PARSE) == {p.id for p in _PUSH_PRESETS}
+
+
+def test_preset_select_values_are_manifest_options() -> None:
+    reg = get_registry()
+    for p in PRESETS:
+        manifest = reg.manifest(p.base_type)
+        fields = {f.key: f for f in (*manifest.auth_fields, *manifest.config_fields)}
+        for key, value in p.config.items():
+            field = fields.get(key)
+            if field is not None and field.type == "select":
+                assert value in (field.options or []), (p.id, key, value)
+
+
+def test_guardduty_update_is_the_same_event() -> None:
+    from app.engine.case_members import merge_members
+    from app.models import Cluster, Entity
+    from app.constants import EntityType
+
+    preset = find_preset("aws-guardduty-s3")
+    receiver, prefs = _preset_receiver(preset)
+    finding = json.loads(preset.sample)
+    [first] = receiver.parse(json.dumps(finding), prefs)
+    finding.update(updatedAt="2026-12-22T11:00:00.000Z")
+    finding["service"]["count"] = 7
+    [update] = receiver.parse(json.dumps(finding), prefs)
+    assert update.id == first.id and update.event_key() == first.event_key()
+
+    def _cluster(ev):
+        return Cluster(signature="gd", entity=Entity(type=EntityType.IP, value="198.51.100.7"),
+                       group_by=EntityType.IP, member_event_ids=[ev.id], member_event_keys=[ev.event_key()],
+                       member_events=[ev], count=1)
+
+    opened = merge_members(None, _cluster(first))
+    assert opened.added == 1
+    case = SimpleNamespace(member_event_keys=opened.keys, member_event_ids=opened.ids,
+                           member_event_millis=opened.millis, member_floor_millis=0, member_count=opened.count)
+    again = merge_members(case, _cluster(update))
+    assert again.added == 0 and again.count == 1
+
+
+def test_windows_sample_maps_through_ecs() -> None:
+    from app.config import Preferences
+    from app.models import RawEvent
+
+    preset = find_preset("windows-security-elastic")
+    prefs = Preferences().model_copy(update=dict(preset.field_mapping))
+    event = RawEvent.from_hit({"_id": "w1", "_index": "logs-system.security-default",
+                               "_source": json.loads(preset.sample)}, prefs)
+    assert (event.rule, event.rule_name, event.ip, event.user, event.host) == (
+        "4768", "kerberos-authentication-ticket-requested", "198.51.100.7", "alice", "dc-01")
+    assert event.timestamp_millis == T0
+    assert preset.data_view_pattern == "logs-system.security-*,winlogbeat-*"

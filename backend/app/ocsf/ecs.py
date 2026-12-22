@@ -12,6 +12,7 @@ event stays reproducible/auditable.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any
 
 from ..config import Preferences
@@ -208,6 +209,32 @@ def _mapped_or_first(record: dict[str, Any], field: str, aliases: tuple[str, ...
     return _first(record, aliases)
 
 
+def _mapped_severity(raw: Any, severity_map: Mapping[str, float] | None) -> float:
+    """The severity score before the ceiling: the source's severity value map when it
+    names the raw value (``"*"`` for any value not listed), else the raw number."""
+    if severity_map:
+        from ..connectors.receivers.formats import severity_key
+
+        key = severity_key(raw)
+        if key is not None and key in severity_map:
+            return coerce_float(severity_map[key], 0.0)
+        if raw is not None and "*" in severity_map:
+            return coerce_float(severity_map["*"], 0.0)
+    return coerce_float(raw, 0.0)
+
+
+def record_time_ms(record: dict[str, Any], prefs: Preferences) -> int | None:
+    """The record's own time exactly as :func:`generic_to_ocsf` reads it, in epoch
+    milliseconds, or ``None`` when it has none Agentic SOC can read (Round 21, SRC-D9).
+    Never raises."""
+    try:
+        ts_raw = _mapped_or_first(record, prefs.time_field, _TS_ALIASES)
+        ts = parse_es_timestamp(ts_raw) if ts_raw is not None else None
+        return to_millis(ts) if ts else None
+    except Exception:  # noqa: BLE001 - an unreadable time reads as none
+        return None
+
+
 def generic_to_ocsf(
     record: dict[str, Any],
     prefs: Preferences,
@@ -216,6 +243,8 @@ def generic_to_ocsf(
     connector_id: str | None = None,
     uid: str | None = None,
     record_index: int = 0,
+    severity_map: Mapping[str, float] | None = None,
+    fallback_time_ms: int | None = None,
 ) -> OCSFEvent:
     """Map an arbitrary JSON record to OCSF.
 
@@ -225,18 +254,31 @@ def generic_to_ocsf(
     record is preserved under ``raw_data``. A per-record id (``id``/``_id``/
     ``uuid``/``event.id``) becomes the stable event uid so a batch of distinct
     alerts is never collapsed by id-dedup.
+
+    Round 21 (SRC-D8, SRC-D9): ``severity_map`` turns a vendor's words or inverted
+    ladder into numbers on the source's ladder before the declared ceiling applies;
+    ``fallback_time_ms`` is the time an event takes when the record has none Agentic SOC
+    can read. Neither changes the record, so the event id never moves, and
+    ``metadata.original_time`` keeps the raw text. Both default to ``None``, which is
+    byte-identical to the behaviour before.
     """
     ip = _as_str(_mapped_or_first(record, prefs.source_ip_field, _IP_ALIASES))
     user = _as_str(_mapped_or_first(record, prefs.user_field, _USER_ALIASES))
     host = _as_str(_mapped_or_first(record, prefs.host_field, _HOST_ALIASES))
     rule = _as_str(_mapped_or_first(record, prefs.rule_field, _RULE_ALIASES))
     rule_name = _as_str(_mapped_or_first(record, prefs.rule_name_field, _RULENAME_ALIASES))
-    severity_score = coerce_float(
-        _mapped_or_first(record, prefs.severity_field, _SEV_ALIASES), 0.0
+    severity_score = _mapped_severity(
+        _mapped_or_first(record, prefs.severity_field, _SEV_ALIASES), severity_map
     )
     message = _as_str(_mapped_or_first(record, prefs.message_field, _MSG_ALIASES)) or ""
     ts_raw = _mapped_or_first(record, prefs.time_field, _TS_ALIASES)
     ts = parse_es_timestamp(ts_raw) if ts_raw is not None else None
+    if ts:
+        event_time = to_millis(ts)
+    elif isinstance(fallback_time_ms, int) and not isinstance(fallback_time_ms, bool) and fallback_time_ms > 0:
+        event_time = fallback_time_ms
+    else:
+        event_time = 0
     event_uid = source_scoped_event_uid(
         connector_id or source_type.value,
         native_uid=uid or native_event_uid(record),
@@ -248,7 +290,7 @@ def generic_to_ocsf(
         category_uid=OCSF_CAT_FINDINGS,
         class_uid=OCSF_CLASS_DETECTION_FINDING,
         severity_id=score_to_severity_id(severity_score, _severity_scale(prefs, connector_id)),
-        time=to_millis(ts) if ts else 0,
+        time=event_time,
         message=message,
         metadata=Metadata(
             source_type=source_type.value,

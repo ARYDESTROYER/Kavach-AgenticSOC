@@ -736,3 +736,206 @@ def _resolve_hint(hint: str | None) -> str | None:
     if h in _PARSERS:
         return h
     return None
+
+
+# --------------------------------------------------------------------------- #
+# Round 21 (SRC part 1): records envelopes, severity values, time in the message
+# --------------------------------------------------------------------------- #
+#: A records list field: one top-level field name (SRC-D7).
+RECORDS_PATH_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
+#: A severity value map key after lower-casing (SRC-D8); ``*`` maps any value not listed.
+SEVERITY_MAP_KEY_RE = re.compile(r"^(\*|[a-z0-9_.-]{1,32})$")
+SEVERITY_MAP_MAX_ENTRIES = 32
+SEVERITY_MAP_MAX_VALUE = 1000.0
+
+
+def records_path_from_config(config: Any) -> str | None:
+    """The source's records list field, or ``None`` when it has none or holds an invalid
+    value (a stored value that no longer validates is ignored at read, never raised)."""
+    if not isinstance(config, dict):
+        return None
+    value = config.get("records_path")
+    if isinstance(value, str) and RECORDS_PATH_RE.match(value):
+        return value
+    return None
+
+
+def unwrap_records(records: list[Any], key: str) -> list[Any]:
+    """One record per entry of a ``{key: [...]}`` envelope, one level only.
+
+    A dict whose ``key`` holds a list yields each element (a dict as is, anything else
+    as ``{"message": str(element)}``, so nothing is dropped); an empty list yields
+    nothing; any other record passes through unchanged. Envelope fields beside the list
+    are not copied into the records."""
+    out: list[Any] = []
+    for record in records:
+        inner = record.get(key) if isinstance(record, dict) else None
+        if isinstance(inner, list):
+            for element in inner:
+                out.append(element if isinstance(element, dict) else {"message": str(element)})
+        else:
+            out.append(record)
+    return out
+
+
+def severity_key(value: Any) -> str | None:
+    """The lookup key of a raw severity value in a severity value map.
+
+    ``None`` and booleans give ``None``; an integer, or a float with an integral value,
+    gives its integer digits (``2.0`` reads as ``"2"``); another float its shortest
+    form; text is stripped and lower-cased; anything else gives ``None``."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            return None
+        return str(int(value)) if value.is_integer() else format(value, "g")
+    if isinstance(value, str):
+        return value.strip().lower()
+    return None
+
+
+def _map_value(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    number = float(value)
+    if number != number or not 0.0 <= number <= SEVERITY_MAP_MAX_VALUE:
+        return None
+    return number
+
+
+def clean_severity_value_map(raw: Any) -> dict[str, float] | None:
+    """The usable entries of a stored severity value map, or ``None`` when none remain.
+
+    Read-time repair: an invalid key or value is dropped, never raised, keys are read
+    lower-cased, and at most 32 entries are kept."""
+    if not isinstance(raw, dict):
+        return None
+    out: dict[str, float] = {}
+    for key, value in raw.items():
+        if len(out) >= SEVERITY_MAP_MAX_ENTRIES:
+            break
+        if not isinstance(key, str):
+            continue
+        lowered = key.strip().lower()
+        number = _map_value(value)
+        if number is None or not SEVERITY_MAP_KEY_RE.match(lowered):
+            continue
+        out[lowered] = number
+    return out or None
+
+
+def validate_severity_value_map(raw: Any) -> dict[str, float] | None:
+    """The write-time check of a severity value map (SRC SPEC 3.4).
+
+    ``None`` or ``{}`` removes the key (returns ``None``). Otherwise 1 to 32 entries,
+    each key matching :data:`SEVERITY_MAP_KEY_RE` after lower-casing (two keys that
+    lower-case alike are refused), each value a finite number from 0 to 1000 that is not
+    a boolean. Returns the map with its keys lower-cased; raises ``ValueError``."""
+    if raw is None or raw == {}:
+        return None
+    if not isinstance(raw, dict) or len(raw) > SEVERITY_MAP_MAX_ENTRIES:
+        raise ValueError("severity value map shape")
+    out: dict[str, float] = {}
+    for key, value in raw.items():
+        if not isinstance(key, str):
+            raise ValueError("severity value map key")
+        lowered = key.strip().lower()
+        if not SEVERITY_MAP_KEY_RE.match(lowered) or lowered in out:
+            raise ValueError("severity value map key")
+        number = _map_value(value)
+        if number is None:
+            raise ValueError("severity value map value")
+        out[lowered] = value if isinstance(value, int) else number
+    return out
+
+
+_MONTHS = {m: i for i, m in enumerate(
+    ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"), 1)}
+_EPOCH_MS_RE = re.compile(r"^\d{12,13}$")
+_ZONED_TEXT_TIME_RE = re.compile(
+    r"^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2}) (\d{4}) "
+    r"(\d{2}):(\d{2}):(\d{2})(\.\d{1,3})? (UTC|GMT|Z|[+-]\d{2}:?\d{2})$"
+)
+# FortiGate CEF lines carry ``FTNTFGTeventtime`` as epoch seconds (FortiOS 6) or
+# nanoseconds (FortiOS 7.4); the digit count names the unit, so no zone is guessed.
+_FTNT_UNITS = {10: 1_000, 13: 1, 16: 0.001, 19: 0.000_001}
+_RFC5424_HEADER_TIME_RE = re.compile(r"^<\d{1,3}>1 (\S+) ")
+_ZONED_ISO_RE = re.compile(r"(Z|z|[+-]\d{2}:\d{2})$")
+
+
+def _zoned_text_ms(text: str) -> int | None:
+    from datetime import datetime, timedelta, timezone
+
+    m = _ZONED_TEXT_TIME_RE.match(text.strip())
+    if not m:
+        return None
+    month, day, year, hh, mm, ss, frac, zone = m.groups()
+    try:
+        if zone in ("UTC", "GMT", "Z"):
+            tz = timezone.utc
+        else:
+            sign = -1 if zone[0] == "-" else 1
+            digits = zone[1:].replace(":", "")
+            tz = timezone(sign * timedelta(hours=int(digits[:2]), minutes=int(digits[2:])))
+        micro = int((frac or ".0")[1:].ljust(6, "0"))
+        moment = datetime(int(year), _MONTHS[month], int(day), int(hh), int(mm), int(ss), micro, tzinfo=tz)
+    except (ValueError, OverflowError):
+        return None
+    return int(moment.timestamp() * 1000)
+
+
+def _vendor_time_ms(value: Any) -> int | None:
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    if _EPOCH_MS_RE.match(text):
+        return int(text)
+    return _zoned_text_ms(text)
+
+
+def _ftnt_time_ms(value: Any) -> int | None:
+    if not isinstance(value, str) or not value.strip().isdigit():
+        return None
+    text = value.strip()
+    unit = _FTNT_UNITS.get(len(text))
+    if unit is None:
+        return None
+    return int(int(text) * unit)
+
+
+def message_time_ms(record: Any) -> int | None:
+    """A time the message itself carries with a time zone, in epoch milliseconds.
+
+    Pure, never raises, never changes the record (SRC-D26). In order: a CEF record's
+    ``rt``, then a FortiGate CEF record's ``FTNTFGTeventtime`` (an epoch whose digit
+    count names its unit), then a LEEF record's ``devTime``, each as epoch milliseconds
+    or ``MMM dd yyyy HH:mm:ss[.SSS]`` followed by a zone; then the RFC 5424 header time of
+    ``_raw`` when it carries ``Z`` or an offset. A time without a zone is not read (it
+    would be guessed), and the RFC 3164 header (no year, no zone) never is."""
+    try:
+        if not isinstance(record, dict):
+            return None
+        if "cef_version" in record:
+            for reader, key in ((_vendor_time_ms, "rt"), (_ftnt_time_ms, "FTNTFGTeventtime")):
+                found = reader(record.get(key))
+                if found:
+                    return found
+        if "leef_version" in record:
+            found = _vendor_time_ms(record.get("devTime"))
+            if found:
+                return found
+        raw = record.get("_raw")
+        if isinstance(raw, str):
+            m = _RFC5424_HEADER_TIME_RE.match(raw)
+            if m and m.group(1) != "-" and _ZONED_ISO_RE.search(m.group(1)):
+                from ...utils import parse_es_timestamp, to_millis
+
+                parsed = parse_es_timestamp(m.group(1))
+                if parsed is not None:
+                    return to_millis(parsed)
+    except Exception:  # noqa: BLE001 - a time hint never breaks a parse
+        return None
+    return None

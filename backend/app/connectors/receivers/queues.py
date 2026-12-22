@@ -27,13 +27,42 @@ from ...config import Preferences
 from ...models import Cursor
 from ..base import AuthField, ConnectorManifest, EmitFn
 from ...constants import CursorKind, IngestMode, SourceType
-from .common import PayloadReceiver
+from .common import PayloadReceiver, epoch_ms
 
 logger = logging.getLogger("tlsoc.connectors.receivers.queues")
 
 # How long the paho network thread waits for the async ingest of one MQTT message
 # before treating it as failed (so it is NOT acked and the broker redelivers).
 _MQTT_INGEST_TIMEOUT = 30.0
+
+
+# --------------------------------------------------------------------------- #
+# Round 21 (SRC-D27): each broker's own time for a message, in epoch milliseconds.
+# A record with no readable time takes it, so a backlog read after an outage is
+# not dated at the moment it was read. A missing or unreadable value gives None.
+# --------------------------------------------------------------------------- #
+def kafka_transport_ms(msg: Any) -> int | None:
+    """A Kafka message's timestamp, unless its type is "not available" (0)."""
+    try:
+        ts_type, ts_value = msg.timestamp()
+    except Exception:  # noqa: BLE001 - a client without timestamps passes none
+        return None
+    return epoch_ms(ts_value) if ts_type else None
+
+
+def kinesis_transport_ms(record: Any) -> int | None:
+    """A Kinesis record's approximate arrival time."""
+    return epoch_ms(record.get("ApproximateArrivalTimestamp")) if isinstance(record, dict) else None
+
+
+def eventhub_transport_ms(event: Any) -> int | None:
+    """An Event Hubs event's enqueued time."""
+    return epoch_ms(getattr(event, "enqueued_time", None))
+
+
+def pubsub_transport_ms(message: Any) -> int | None:
+    """A Pub/Sub message's publish time."""
+    return epoch_ms(getattr(message, "publish_time", None))
 
 
 def _require(module: str, pip_name: str) -> Any:
@@ -142,7 +171,7 @@ class KafkaReceiver(PayloadReceiver):
             value = msg.value()
             if value is None:
                 continue
-            await self._emit_payload(value, prefs, emit)
+            await self._emit_payload(value, prefs, emit, transport_ms=kafka_transport_ms(msg))
             await loop.run_in_executor(
                 None,
                 lambda m=msg: self._consumer.commit(message=m, asynchronous=False),
@@ -336,7 +365,8 @@ class AwsKinesisReceiver(PayloadReceiver):
                 )
                 records = resp.get("Records", [])
                 for record in records:
-                    await self._emit_payload(record.get("Data", b""), prefs, emit)
+                    await self._emit_payload(record.get("Data", b""), prefs, emit,
+                                             transport_ms=kinesis_transport_ms(record))
                 # Persist the last processed sequence AFTER emit (at-least-once).
                 if records:
                     last_seq = str(records[-1].get("SequenceNumber", "") or "")
@@ -405,7 +435,7 @@ class AzureEventHubReceiver(PayloadReceiver):
             if event is None:
                 return
             body = event.body_as_str() if hasattr(event, "body_as_str") else bytes(event.body_as_bytes())
-            await self._emit_payload(body, prefs, emit)
+            await self._emit_payload(body, prefs, emit, transport_ms=eventhub_transport_ms(event))
             await partition_context.update_checkpoint(event)
 
         async with self._client:
@@ -483,7 +513,8 @@ class GcpPubSubReceiver(PayloadReceiver):
 
         def callback(message: Any) -> None:
             fut = asyncio.run_coroutine_threadsafe(
-                self._emit_payload(message.data, prefs, emit), loop
+                self._emit_payload(message.data, prefs, emit,
+                                   transport_ms=pubsub_transport_ms(message)), loop
             )
             try:
                 fut.result()
