@@ -3,14 +3,28 @@
 This file is the whole input of the agent that writes the runbook selection holdout
 (`backend/app/engine/runbook_selection_eval/holdout.json`), as RBS-D25 and SPEC section 13.1
 require. The part 1 builder read the selection weights and therefore did not write the holdout;
-a separate agent must. Hand it this file and nothing else from the RBS folder.
+a separate agent must.
+
+## How the agent is commissioned (the orchestrator)
+
+* Give the agent the text of this file and no checkout of the repository: a session with no
+  repository attached, which returns the JSON document described below. The orchestrator then
+  writes it to `backend/app/engine/runbook_selection_eval/holdout.json`. Several files in the
+  repository state the weights, the configuration bounds or the gate thresholds the agent must
+  not see (the RBS folder's own `AS-BUILT.md` among them), so a checkout cannot keep it blind.
+* Only if a checkout cannot be avoided, the agent must not open any of these: the whole
+  `docs/research/2026-12-round21/RBS/` folder except this file;
+  `docs/research/2026-12-round21/RBSEL.md`, `RBOVR.md`, `PLAN.md` and `SIGNOFF.md`;
+  `Journal.md`; `backend/app/config.py`; `backend/app/api/runbook_selection_settings.py`;
+  `backend/app/engine/runbook_select.py`; the whole `backend/app/engine/runbook_selection_eval/`
+  folder; `backend/tests/test_round21_selection_*.py`, `backend/tests/test_runbook_selection_gate.py`
+  and `backend/tests/runbook_selection_golden.py`.
+* Record in the Journal which of the two was used.
 
 ## Rules for the holdout agent
 
-* Read only this file. Do not open `docs/research/2026-12-round21/RBS/SPEC.md`, its
-  `CRITIQUE.md`, `docs/research/2026-12-round21/RBSEL.md` or its prototype,
-  `backend/app/engine/runbook_select.py`, `backend/app/engine/runbook_selection_eval/gate.py`
-  or `backend/app/engine/runbook_selection_eval/corpus.py`.
+* Read only this file. Do not open the SPEC of runbook selection, its critique, the research
+  note on runbook selection or its prototype, the selector, the gate or the corpus code.
 * Label `acceptable` and `must_not` by what a senior SOC analyst would run on the case, never
   by what any selection method would pick.
 * Write fresh scenarios. None may come from the Demo (no Demo rule id, Demo rule name or Demo
@@ -183,10 +197,13 @@ are the values its Applies when conditions name.
 
 ## After the file is written (the orchestrator)
 
-1. Record in the Journal the agent, its inputs (this file) and the file's SHA-256
-   (`sha256sum backend/app/engine/runbook_selection_eval/holdout.json`).
+1. Record in the Journal the agent, its inputs (this file), whether it had a checkout, and the
+   file's SHA-256 (`sha256sum backend/app/engine/runbook_selection_eval/holdout.json`).
 2. Pin the SHA-256 in `backend/app/engine/runbook_selection_eval/gate.py`, `HOLDOUT_SHA256`.
 3. Add the holdout rows to the golden Rules table, from `backend/`:
-   `python tests/runbook_selection_golden.py --write` (Rules is unchanged, so only rows are added).
-4. Run `tests/test_runbook_selection_gate.py` and `tests/test_round21_selection_rules_golden.py`.
+   `python tests/runbook_selection_golden.py --add-corpus`. The mode is append-only: it keeps
+   every stored row, refuses to write if any of them no longer recomputes the same or a
+   catalogue changed, and records the commit that added the rows. Never use `--write` here.
+4. Run `tests/test_runbook_selection_gate.py` (its `test_holdout_frozen` checks every rule of
+   this brief) and `tests/test_round21_selection_rules_golden.py`.
 5. Commit the holdout before any commit that adds Weighted score or Similar description.
