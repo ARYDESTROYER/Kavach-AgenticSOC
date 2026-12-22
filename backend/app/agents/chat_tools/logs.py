@@ -1082,8 +1082,15 @@ async def compile_where(ctx: ChatToolContext, args: _LogFilters, plan: "_Plan",
             continue
     prefs = _effective(conn, ctx.prefs)
     free = list(prefs.free_text_search_fields()) if hasattr(prefs, "free_text_search_fields") else []
+    # Round 21 (FIX-D10): ``@rule`` also matches a feed's own rule fields on its own indices
+    # (no read unless a feed overrides the source's rule fields).
+    rule_scopes: tuple[Any, ...] = ()
+    scopes_of = getattr(conn, "feed_rule_scopes", None)
+    if fg.names_virtual(checked.parsed.ast, "@rule") and callable(scopes_of):
+        rule_scopes = tuple(await scopes_of(ctx.prefs, fresh_after_ms=now_ms) or ())
     compiled = checked.compile(fg.CompileContext(source_id=sid, source_name=plan.name, caps=caps, prefs=prefs,
-                                                 entities=entities, free_text_fields=free, now_ms=now_ms))
+                                                 entities=entities, free_text_fields=free, now_ms=now_ms,
+                                                 rule_scopes=rule_scopes))
     if compiled.matches_nothing:
         return (compiled.clause or {"bool": {"must_not": [{"match_all": {}}]}}, compiled.kql)
     return compiled.clause, compiled.kql

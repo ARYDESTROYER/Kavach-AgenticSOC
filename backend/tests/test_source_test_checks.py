@@ -807,3 +807,130 @@ async def test_five_feed_run_is_fast(es) -> None:
     for group in st.GROUP_ORDER:
         await st.run_group(target, group, SourceTestOptions())
     assert time.perf_counter() - started < 3.0
+
+
+# --------------------------------------------------------------------------- #
+# Round 21 (FIX-D8): C24 future-dated events, C8 freshness at or before now, C16's bound
+# --------------------------------------------------------------------------- #
+def _client(*docs: dict[str, Any], index: str = "f-1") -> InMemoryESClient:
+    c = InMemoryESClient()
+    c.log_date_fields = {"@timestamp"}
+    for i, doc in enumerate(docs):
+        c.add_log(index, doc, doc_id=f"d{i}")
+    return c
+
+
+def test_the_data_group_lists_c24_right_after_c8() -> None:
+    assert st.GROUP_CHECKS["data"][:2] == ("C8", "C24")
+    assert st.TITLES["C24"] == "Future-dated events"
+
+
+async def test_c24_passes_with_nothing_in_the_future(es) -> None:
+    r = await _run(_target(es, _saved()), "data")
+    c24 = _c(r, "C24")
+    assert c24.status == "pass"
+    assert c24.summary == "No event in 'logs-app-*' is dated more than a minute in the future."
+    assert c24.evidence["future_total"] == 0 and c24.evidence["slack_seconds"] == 60
+    # Less than a minute ahead is ordinary clock drift: not counted.
+    drift = _client(_doc(-0.5), _doc(1))
+    r2 = await _run(_target(drift, _saved({"data_view_pattern": "f-*"})), "data", check="C24")
+    assert _c(r2, "C24").status == "pass"
+
+
+async def test_c24_warns_with_the_count_and_how_far_ahead(es) -> None:
+    one = _client(_doc(-90), _doc(1))
+    r = await _run(_target(one, _saved({"data_view_pattern": "f-*"})), "data", check="C24")
+    c24 = _c(r, "C24")
+    assert c24.status == "warn"
+    assert c24.summary == ("1 event in 'f-*' is dated 1 hour in the future. "
+                           "Polling reads it once that time arrives.")
+    assert c24.remediation == st.FUTURE_REMEDIATION
+    assert c24.evidence["future_total"] == 1
+    assert c24.evidence["feeds"][0]["future"] == 1 and c24.evidence["feeds"][0]["latest"]
+    many = _client(_doc(-30), _doc(-3 * 60), _doc(-10), _doc(2))
+    r2 = await _run(_target(many, _saved({"data_view_pattern": "f-*"})), "data", check="C24")
+    assert _c(r2, "C24").summary == ("3 events in 'f-*' are dated in the future; the latest is 2 hours "
+                                     "ahead. Polling reads each one once its time arrives.")
+    assert "at least" not in _c(r2, "C24").summary
+
+
+async def test_c24_reruns_alone(es) -> None:
+    r = await _run(_target(es, _saved()), "data", check="C24")
+    assert list(r["by"]) == ["C24"]
+
+
+async def test_c24_follows_a_failed_profile(es) -> None:
+    es.log_errors = {"search": FakeHTTPError(403, "security_exception: action [indices:data/read/search] "
+                                                  "is unauthorized")}
+    r = await _run(_target(es, _saved()), "data", check="C24")
+    c24 = _c(r, "C24")
+    c8 = _c(await _run(_target(es, _saved()), "data", check="C8"), "C8")
+    assert c24.status == c8.status and c24.status in ("not_permitted", "fail")
+
+
+def test_ahead_text_rounds_down_and_never_below_a_minute() -> None:
+    assert st.ahead_text(59 * 60 + 59) == "59 minutes"
+    assert st.ahead_text(3600) == "1 hour"
+    assert st.ahead_text(47 * 3600 + 59 * 60) == "47 hours"
+    assert st.ahead_text(48 * 3600) == "2 days"
+    assert st.ahead_text(10) == "1 minute"
+    assert st.ahead_text(0) == "1 minute"
+    assert st.ahead_text(90) == "1 minute"
+
+
+def test_c24_and_c16_name_both_clocks_in_their_advice() -> None:
+    for advice in (st.FUTURE_REMEDIATION, st.CURSOR_AHEAD_REMEDIATION):
+        assert "the sender's clock" in advice and "this server's clock" in advice
+        assert "\u2014" not in advice and "\u2013" not in advice
+
+
+async def test_c8_reads_freshness_from_events_at_or_before_now() -> None:
+    mixed = _client(_doc(2), _doc(-120))
+    r = await _run(_target(mixed, _saved({"data_view_pattern": "f-*"})), "data", check="C8")
+    c8 = _c(r, "C8")
+    assert c8.status == "pass" and c8.summary.startswith("Newest event")
+    newest = datetime.fromisoformat(c8.evidence["feeds"][0]["newest"])
+    assert newest <= now_utc()
+    assert 0 <= c8.evidence["feeds"][0]["age_seconds"] <= 300
+
+
+async def test_a_future_event_does_not_hide_stale_data() -> None:
+    stale = _client(_doc(-3 * 60), _doc(8 * 60))
+    r = await _run(_target(stale, _saved({"data_view_pattern": "f-*"})), "data")
+    assert _c(r, "C8").status == "warn" and "hours old" in _c(r, "C8").summary
+    assert _c(r, "C24").status == "warn"
+
+
+async def test_c8_every_event_in_the_future_is_info() -> None:
+    ahead = _client(_doc(-60), _doc(-90))
+    r = await _run(_target(ahead, _saved({"data_view_pattern": "f-*"})), "data")
+    c8 = _c(r, "C8")
+    assert c8.status == "info" and c8.remediation is None
+    assert c8.summary == "Every event in 'f-*' is dated in the future. See Future-dated events."
+    assert _c(r, "C24").status == "warn"
+
+
+async def test_c16_counts_with_the_poll_bound(es) -> None:
+    es.add_log("logs-app-2026.12.13", _doc(-30), doc_id="ahead")
+    cursors = _Cursors({"s1:primary": Cursor(timestamp_millis=to_millis(_now() - timedelta(minutes=10)))})
+    r = await _run(_target(es, _saved(), cursor_store=cursors), "preview", check="C16")
+    c16 = _c(r, "C16")
+    # The event 30 minutes ahead is not counted: the poll would not read it yet.
+    assert c16.status == "pass" and "reads 4 events newer than" in c16.summary
+    row = c16.evidence["feeds"][0]
+    assert isinstance(row["until_millis"], int) and "cursor_ahead_seconds" not in row
+    bounds = [f for f in row["body"]["query"]["bool"]["filter"]
+              if "range" in f and "lte" in f["range"].get("@timestamp", {})]
+    assert bounds and bounds[0]["range"]["@timestamp"]["lte"] == row["until_millis"]
+
+
+async def test_c16_warns_when_the_read_position_is_ahead(es) -> None:
+    ahead = Cursor(timestamp_millis=to_millis(_now() + timedelta(minutes=95)))
+    r = await _run(_target(es, _saved(), cursor_store=_Cursors({"s1:primary": ahead})), "preview", check="C16")
+    c16 = _c(r, "C16")
+    assert c16.status == "warn"
+    assert c16.summary == ("The read position of 'logs-app-*' is 1 hour in the future, so polling waits "
+                           "until then. A sender whose clock ran ahead, or this server's clock moving back, "
+                           "put it there.")
+    assert c16.remediation == st.CURSOR_AHEAD_REMEDIATION
+    assert 94 * 60 <= c16.evidence["feeds"][0]["cursor_ahead_seconds"] <= 95 * 60

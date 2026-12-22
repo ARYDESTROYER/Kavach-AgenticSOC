@@ -218,17 +218,62 @@ def _fresh_enrichment_rate_buckets():
 
 
 @pytest.fixture(autouse=True)
-def _fresh_fail_open_and_future_counts():
-    """Autouse: every test starts with no fail-open counts (Round 21, FIX-D13).
+def _fresh_fail_open_and_future_counts(monkeypatch: pytest.MonkeyPatch):
+    """Autouse: every test starts with no fail-open counts and no held-back readings, and polls
+    start no held-back count (Round 21, FIX-D6, FIX-D13).
 
-    The counts are process memory (``engine.fail_open.COUNTERS``) and the suite runs in one
-    process: without this, a Health reading in one test would name a step an earlier test made
-    fail. A restart clears them the same way."""
+    Both are process memory (``engine.fail_open.COUNTERS``, ``connectors.future_dated``) and the
+    suite runs in one process: without this, a Health reading in one test would name a step an
+    earlier test made fail, and a poll would leave a background count running into the next
+    test. The tests of the count turn ``COUNT_ON_POLL`` back on. A restart clears them the
+    same way."""
+    from app.connectors import future_dated
     from app.engine import fail_open
 
     fail_open.reset()
+    future_dated.reset()
+    monkeypatch.setattr(future_dated, "COUNT_ON_POLL", False)
     yield
+    future_dated.reset()
     fail_open.reset()
+
+
+@pytest.fixture
+def freeze_poll_until(monkeypatch: pytest.MonkeyPatch):
+    """Freeze the bound of every poll read (Round 21, FIX-D3) at a chosen epoch millisecond.
+
+    ``freeze_poll_until(ms)`` sets it and returns ``ms``; call it again to move the bound. A test
+    that polls events dated after the real clock freezes the bound past them; the bound is never
+    widened to make a test pass."""
+    from app.connectors import elastic
+
+    def freeze(ms: int) -> int:
+        monkeypatch.setattr(elastic, "_poll_until_ms", lambda: int(ms))
+        return int(ms)
+
+    return freeze
+
+
+@pytest.fixture
+def index_wildcards(monkeypatch: pytest.MonkeyPatch):
+    """Teach the in-memory fake the ``_index`` wildcard a real cluster evaluates (its own
+    ``wildcard`` reads document fields only). Moved here from ``test_logs_rule_filter.py``
+    (Round 21) so the carve-out and feed rule scope tests share it."""
+    from typing import Any
+
+    from app.es import fake
+
+    original = fake._matches
+
+    def matches(query: dict[str, Any], doc_id: str, src: dict[str, Any], index: str = "") -> bool:
+        spec = query.get("wildcard") if isinstance(query, dict) else None
+        if isinstance(spec, dict) and set(spec) == {"_index"}:
+            value = spec["_index"]
+            pattern = value.get("value") if isinstance(value, dict) else value
+            return fake._wildcard_regex(str(pattern), False).fullmatch(index) is not None
+        return original(query, doc_id, src, index)
+
+    monkeypatch.setattr(fake, "_matches", matches)
 
 
 @pytest.fixture(autouse=True)
