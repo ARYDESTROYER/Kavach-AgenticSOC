@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Release-candidate browser acceptance for Agentic SOC (REL-D27; rel/SPEC.md section 5.5 step 9;
-// docs/development/testing.md "Release-candidate browser acceptance").
+// Release-candidate browser acceptance for Agentic SOC (REL-D27; rel/SPEC.md section 5.5 step 9 on the
+// frozen preparation and section 5.6 step 6 on the promoted main commit; docs/development/testing.md
+// "Release-candidate browser acceptance").
 //
 // It walks a Stable-stamped build of the Console served from webui/dist with its same-origin /api
 // proxy, against the seeded Demo backend and, for the first-run checks, an empty backend. It writes
@@ -16,12 +17,17 @@
 //   EXPECT_CHANNEL     stable
 //   EXPECT_SHA         the full build SHA both the Console and the backend were stamped with
 //   EXPECT_BUILD_DATE  the build date both were stamped with
-//   EXPECT_RELEASED    the release date as the Console formats it, e.g. "21 Dec 2026"
+//   EXPECT_RELEASED    the release date as the Console formats it, e.g. "22 Dec 2026"
 //   SHOTS_DIR          screenshots and results-<short sha>.json (outside the repository)
 //   AXE_PATH           optional; default webui/node_modules/axe-core/axe.min.js in this checkout
-//   BUILD_FACTS        optional JSON file with the build and Console gate results for the receipt
+//   BUILD_FACTS        optional JSON file with the build and Console gate results for the receipt;
+//                      its Stamps entry must name EXPECT_SHA (facts written for another build are refused)
 //   PHASES             optional comma list of identity,whatsnew,interact,sweep,empty,help (default all)
-//   RECEIPT_ONLY=1     write the receipt from the saved results without opening a browser
+//   RECEIPT_ONLY=1     write the receipt from the saved results without opening a browser (pass the
+//                      walk's own EXPECT_* values and RECEIPT_STAGE)
+//   RECEIPT_STAGE      prepared (default: a build of the frozen preparation, section 5.5 step 9) or
+//                      main (a build of the promoted main commit, section 5.6 step 6); it changes the
+//                      receipt's title, introduction, Setup SHA phrase and screenshot folder name only
 //   SWEEP_COMBOS       optional comma list of sweep combinations (e.g. light-1440) for a trial run
 //   SWEEP_MAX          optional cap on routes per combination for a trial run (never in a receipt run)
 //
@@ -53,8 +59,12 @@ const EXPECT = {
   channel: (env.EXPECT_CHANNEL || 'stable').toLowerCase(),
   sha: env.EXPECT_SHA || '',
   date: env.EXPECT_BUILD_DATE || '',
-  released: env.EXPECT_RELEASED || '21 Dec 2026',
+  released: env.EXPECT_RELEASED || '22 Dec 2026',
 };
+// Which build the receipt describes. "prepared" keeps the wording of the receipt the frozen preparation
+// was walked with, so that receipt regenerates from its saved results; "main" names the promoted commit.
+const STAGE = (env.RECEIPT_STAGE || 'prepared').toLowerCase();
+if (STAGE !== 'prepared' && STAGE !== 'main') throw new Error(`RECEIPT_STAGE must be prepared or main, not ${STAGE}`);
 const SHORT = (EXPECT.sha || 'unknown').slice(0, 7);
 const SHOTS = env.SHOTS_DIR || '';
 const AXE_PATH = env.AXE_PATH || path.join(REPO, 'webui/node_modules/axe-core/axe.min.js');
@@ -78,6 +88,17 @@ function loadResults() {
 const results = loadResults();
 function saveResults() {
   if (RESULTS_FILE) fs.writeFileSync(RESULTS_FILE, JSON.stringify(results, null, 2));
+}
+// The build and Console gate facts the receipt prints. Facts written for another build (the prepared
+// head's, reused for the main walk) would label this receipt wrongly, so a Stamps entry that does not
+// name EXPECT_SHA is refused, before a walk starts and again when a receipt is written.
+function loadFacts() {
+  if (!env.BUILD_FACTS || !fs.existsSync(env.BUILD_FACTS)) return null;
+  const facts = JSON.parse(fs.readFileSync(env.BUILD_FACTS, 'utf8'));
+  if (facts.Stamps && EXPECT.sha && !String(facts.Stamps).includes(EXPECT.sha)) {
+    throw new Error('BUILD_FACTS: its Stamps entry does not name EXPECT_SHA; write the facts for this build');
+  }
+  return facts;
 }
 
 // ------------------------------------------------------------------------------------------- //
@@ -1196,7 +1217,7 @@ const DISPOSITION = [
   ['AI work on a case', 'Run here in part', 'A full Reinvestigate by keyboard: the header chip "AI working · m:ss" to "AI finished", its popover, the second request refused with 409, the finish toast, the Inbox item, and one EventSource per tab. The queue row mark, the navigation count and band line, the close and bulk dialogs\' AI notes and Take action during a run were not exercised here.'],
   ['Explainable numbers', 'Run here in part', 'Every page that shows them loaded without error, overflow or a serious axe finding in all eight combinations; hover, focus and click on each number and Copy calculation have component tests in the Console suite but were not exercised in the browser here.'],
   ['Case records', 'Run here in part', 'The case Evidence tab and the event sheet from Logs by keyboard (open, Escape, focus back on the row). View all fields, trace Details, History reasons and Cites N events have component tests in the Console suite but were not exercised in the browser here.'],
-  ['What\'s new and Communication', 'Run here in part', 'The welcome once per update for an account whose marker is 0.2.0.2026-12 (and not again after Got it and a reload), a new account marked seen at create, the What\'s new page ("Released 21 Dec 2026", "Installed here") in both themes and widths, Inbox and What\'s new in the sweep, the Help Center What\'s new page. The "Show What\'s new after updates" switch, the release tracker\'s screenshots and the badge\'s What\'s new link were not exercised.'],
+  ['What\'s new and Communication', 'Run here in part', `The welcome once per update for an account whose marker is 0.2.0.2026-12 (and not again after Got it and a reload), a new account marked seen at create, the What's new page ("Released ${EXPECT.released}", "Installed here") in both themes and widths, Inbox and What's new in the sweep, the Help Center What's new page. The "Show What's new after updates" switch, the release tracker's screenshots and the badge's What's new link were not exercised.`],
   ['Overview', 'Run here in part', 'Cyber Defence Center, Dashboards and Standup loaded in all eight combinations; the KPI drill-downs, Latest Cases hover, Noise Reduction expand, each built-in board and an Edit-mode board were not exercised by this walk.'],
   ['Triage', 'Run here in part', 'Cases, Case Manager (Alt+1 to Alt+6, the divider by keyboard, [ and ], the facts sheet and column, the close dialog and Escape, a legacy tab=timeline link), Logs and the event sheet, Chat (a question answered by the Demo, the composer at 390), Investigate, Campaigns and Approvals loaded in all combinations. Selection and the bulk menu, the divider reset, case Files, an auto-close review and Entity investigation were not exercised.'],
   ['Intelligence and analytics', 'Run here in part', 'Every page loaded in all eight combinations; the runbook editor and a run, the Team activity person sheet and the Auto-tuning paths (classification, inspector, grouped actions, rollback) were not exercised by this walk.'],
@@ -1227,7 +1248,7 @@ function writeReceipt() {
   const id = results.phases.identity || {};
   const sweep = results.phases.sweep || { combos: [], loads: [] };
   const checks = allChecks();
-  const facts = env.BUILD_FACTS && fs.existsSync(env.BUILD_FACTS) ? JSON.parse(fs.readFileSync(env.BUILD_FACTS, 'utf8')) : null;
+  const facts = loadFacts();
   const loads = sweep.loads || [];
   const sum = (k) => (sweep.combos || []).reduce((a, c) => a + (c[k] || 0), 0);
   const unexplainedLoads = loads.filter((l) => l.unexplained.length || l.error);
@@ -1248,16 +1269,25 @@ function writeReceipt() {
   const b = id.buildInfo || {};
   const lines = [];
   const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
-  lines.push(`# Release-candidate browser receipt: ${EXPECT.version} preparation (${SHORT})`);
-  lines.push('');
-  lines.push('Written by `release-walk.mjs` beside it (REL-D27, rel/SPEC.md section 5.5 step 9). It walks a Stable-stamped');
-  lines.push('build of the frozen 0.2.1 preparation. It is a research record: no build includes it, and it');
-  lines.push('changes no product code. The second receipt, on the merged `main` commit before the tag, follows');
-  lines.push('rel/SPEC.md section 5.6 step 6.');
+  if (STAGE === 'main') {
+    lines.push(`# Release-candidate browser receipt: ${EXPECT.version} main commit (${SHORT})`);
+    lines.push('');
+    lines.push('Written by `release-walk.mjs` beside it (REL-D27, rel/SPEC.md section 5.6 step 6). It walks a Stable-stamped');
+    lines.push(`build of the promoted ${EXPECT.version} \`main\` commit before the tag. It is a research record: no build includes it,`);
+    lines.push('and it changes no product code. The first receipt, on the frozen preparation, followed rel/SPEC.md');
+    lines.push('section 5.5 step 9.');
+  } else {
+    lines.push(`# Release-candidate browser receipt: ${EXPECT.version} preparation (${SHORT})`);
+    lines.push('');
+    lines.push('Written by `release-walk.mjs` beside it (REL-D27, rel/SPEC.md section 5.5 step 9). It walks a Stable-stamped');
+    lines.push('build of the frozen 0.2.1 preparation. It is a research record: no build includes it, and it');
+    lines.push('changes no product code. The second receipt, on the merged `main` commit before the tag, follows');
+    lines.push('rel/SPEC.md section 5.6 step 6.');
+  }
   lines.push('');
   lines.push('```text');
   lines.push('Agentic SOC browser acceptance receipt');
-  lines.push(`Date (UTC):            ${results.started || now} to ${now}`);
+  lines.push(`Date (UTC):            ${results.started || now} to ${results.finished || now}`);
   lines.push(`Candidate:             v${EXPECT.version}, channel ${EXPECT.channel}, SHA ${EXPECT.sha},`);
   lines.push(`                       build date ${EXPECT.date}`);
   lines.push(`Console /release.json: version ${c.version}, channel ${c.channel}, commitSha ${(c.commitSha || '').slice(0, 7)}...${(c.commitSha || '').slice(-4)},`);
@@ -1294,7 +1324,7 @@ function writeReceipt() {
   lines.push('## Setup');
   lines.push('');
   lines.push('- **Build.** `npm run build` in `webui` with `TLSOC_VERSION`, `TLSOC_RELEASE_CHANNEL=stable`, `TLSOC_BUILD_SHA` (the');
-  lines.push('  full SHA of the prepared head) and `TLSOC_BUILD_DATE` (its commit date) set. The Console reads them in');
+  lines.push(`  full SHA of ${STAGE === 'main' ? 'the promoted \`main\` commit' : 'the prepared head'}) and \`TLSOC_BUILD_DATE\` (its commit date) set. The Console reads them in`);
   lines.push('  `webui/release.config.ts` and writes `/release.json`; the backend reads the same names in');
   lines.push('  `backend/app/build_identity.py`.');
   lines.push('- **Seeded Demo backend.** `scripts/run-demo.sh` with `DEMO_MODE=seeded` and the same four stamps (it keeps');
@@ -1413,7 +1443,8 @@ function writeReceipt() {
   lines.push('## Screenshots');
   lines.push('');
   lines.push(`${loads.length} sweep loads as JPEG and the interaction captures as PNG are kept in the build scratchpad folder`);
-  lines.push('`shots/REL-2b/`, outside the repository and never committed.');
+  const folder = STAGE === 'main' ? `shots/${path.basename(SHOTS) || 'unset'}/` : 'shots/REL-2b/';
+  lines.push(`\`${folder}\`, outside the repository and never committed.`);
   lines.push('');
   const text = `${lines.join('\n')}\n`;
   fs.writeFileSync(RECEIPT_FILE, text);
@@ -1430,8 +1461,13 @@ async function main() {
   }
   if (!URL_DEMO) throw new Error('CONSOLE_URL is required');
   if (!USER || !PASSWORD) throw new Error('WALK_USER and WALK_PASSWORD are required');
+  loadFacts();
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
   if (!results.started) results.started = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  // An earlier run's end time must not reach this run's receipt (a stop at the identity check, or a
+  // RECEIPT_ONLY render after a partial run): it is dropped now and saved again when the walk ends.
+  delete results.finished;
+  saveResults();
   const { chromium } = loadPlaywright();
   const browser = await chromium.launch();
   try {
@@ -1451,6 +1487,9 @@ async function main() {
   } finally {
     await browser.close();
   }
+  // The end of the walk is kept with the results, so a later RECEIPT_ONLY run writes the same Date line.
+  results.finished = new Date().toISOString().slice(0, 16).replace('T', ' ');
+  saveResults();
   writeReceipt();
 }
 

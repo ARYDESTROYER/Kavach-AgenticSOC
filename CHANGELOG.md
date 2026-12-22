@@ -14,7 +14,7 @@ History is reconstructed from `git log`.
 
 No changes yet.
 
-## [0.2.1] - 2026-12-21
+## [0.2.1] - 2026-12-22
 
 The first patch of the 0.2 line, carrying Rounds 17 to 20 as built on `Testing` after the
 `v0.2.0` tag. It brings, from Round 20, investigations that can read every log source (opt-in,
