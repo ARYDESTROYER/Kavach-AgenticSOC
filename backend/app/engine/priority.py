@@ -197,6 +197,47 @@ _SATURATION_LOG_CAP = 256
 _saturation_logged: set[tuple[str, float]] = set()
 
 
+def declared_severity_scale_max(inst: Any) -> float:
+    """The severity-ladder CEILING a configured source DECLARES for its native values.
+
+    Round 21 (SRC-D23): the body :func:`severity_scale_max_for_source` had until then. It
+    describes the source's NATIVE ladder, so it is what the one place that reads a push
+    value on that ladder (``ocsf.ecs.generic_to_ocsf``'s own projection) needs. Readers of
+    a stored ``RawEvent.severity`` call :func:`severity_scale_max_for_source` instead.
+
+    * a declared (or seeded) ``severity_scale_max`` → that number.
+    * ``None`` / unconfigured / undeclared / unusable → ``DEFAULT_SEVERITY_SCALE_MAX``.
+
+    Total + fail-open; advisory display / accounting only, never ``decide()`` (#3)."""
+    if inst is None:
+        return DEFAULT_SEVERITY_SCALE_MAX
+    ceiling = resolve_severity_scale_max(getattr(inst, "severity_scale_max", None))
+    return ceiling if ceiling is not None else DEFAULT_SEVERITY_SCALE_MAX
+
+
+def is_push_source(inst: Any) -> bool:
+    """Whether ``inst`` is a push source: its ``ingest_mode`` is not pull, or the
+    connector registry says its type is a receiver (imported here, fail-open to
+    ``False``). A push event is normalised once, so its stored severity is already on
+    the canonical 0 to 100 scale (Round 21, SRC-D23). Never raises."""
+    if inst is None:
+        return False
+    mode = getattr(inst, "ingest_mode", None)
+    mode = getattr(mode, "value", mode)
+    if mode not in (None, "", "pull"):
+        return True
+    try:
+        from ..connectors.registry import get_registry
+        from ..constants import SourceType
+
+        kind = getattr(inst, "source_type", None)
+        if not kind:
+            return False
+        return get_registry().is_receiver(SourceType(str(getattr(kind, "value", kind))))
+    except Exception:  # noqa: BLE001 - an unknown type reads as pull
+        return False
+
+
 def severity_scale_max_for_source(inst: Any) -> float:
     """THE resolver: the severity-ladder CEILING a configured source asserts severity on.
 
@@ -214,12 +255,17 @@ def severity_scale_max_for_source(inst: Any) -> float:
     never feeds ``case_manager.decide()`` (#3).
 
     ``severity_scale_for_source`` is a deprecated alias of this function, kept so the
-    existing call sites (poller / ingest / event detection / OCSF normalisation /
-    Noise-Reduction counters) keep importing the SAME one resolver."""
-    if inst is None:
+    existing call sites (poller / ingest / event detection / Noise-Reduction counters)
+    keep importing the SAME one resolver.
+
+    Round 21 (SRC-D23, severity read once): every caller reads a STORED
+    ``RawEvent.severity``. A push source's stored severity was already projected with
+    its declared ceiling when it was normalised, so for a push source this returns the
+    identity (``DEFAULT_SEVERITY_SCALE_MAX``) and the ceiling is not applied a second
+    time; for any other source it is :func:`declared_severity_scale_max`, unchanged."""
+    if is_push_source(inst):
         return DEFAULT_SEVERITY_SCALE_MAX
-    ceiling = resolve_severity_scale_max(getattr(inst, "severity_scale_max", None))
-    return ceiling if ceiling is not None else DEFAULT_SEVERITY_SCALE_MAX
+    return declared_severity_scale_max(inst)
 
 
 # Deprecated NAME for the one resolver above (it returns a numeric ceiling now, not a

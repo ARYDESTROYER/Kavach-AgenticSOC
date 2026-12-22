@@ -91,11 +91,15 @@ def _severity_scale(prefs: Any, connector_id: str | None) -> float:
     already-canonical OCSF score of 8 would be inflated to 80 (High) by it, and the
     success arm of this very function no longer does that, so the two arms would disagree
     on the same record. Lazy import keeps ocsf/ from depending on engine/ at import time;
-    never raises."""
-    try:
-        from ..engine.priority import severity_scale_for_source
+    never raises.
 
-        return severity_scale_for_source(prefs.source_by_id(connector_id) if connector_id else None)
+    Round 21 (SRC-D23): this is the one place a push value is read on its NATIVE ladder,
+    so it uses the DECLARED ceiling; readers of the stored score use the resolver, which
+    is the identity for a push source. For every pull source the two are the same number."""
+    try:
+        from ..engine.priority import declared_severity_scale_max
+
+        return declared_severity_scale_max(prefs.source_by_id(connector_id) if connector_id else None)
     except Exception:  # noqa: BLE001 — normalisation must never break on a scale lookup
         return DEFAULT_SEVERITY_SCALE_MAX
 
