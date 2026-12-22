@@ -152,6 +152,7 @@ import {
 import { useTrialView } from '../trial/useTrialView';
 import { formatDay } from '../shared/dates';
 import { trialAffordance } from './trialAffordance';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /** The Trial view (Round 17) is its own lazy chunk inside the Runbooks chunk. */
 const TrialPanel = React.lazy(() => import('../trial/TrialPanel'));
@@ -1558,7 +1559,10 @@ export function RunbookEditor({
     return (
       <div className="space-y-4" aria-busy="true" data-runbook-editor="loading">
         <PageHeader title="Runbook" back={{ label: 'All runbooks', href: '#/runbooks' }} />
-        <div className="surface-panel h-64 animate-pulse" />
+        {/* Round 21 (UIL L2, UIL-D20): a static frame holding the page's one ring. */}
+        <div className="surface-panel h-64">
+          <RegionLoadingState page="runbooks" primary layout="panel" label="Loading the editor" />
+        </div>
       </div>
     );
   }
@@ -2276,12 +2280,20 @@ export function RunbookEditor({
               </Callout>
             </Panel>
           ) : (
-            <div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" aria-label="Loading the trial" />
+            <div className="surface-panel h-64">
+              <RegionLoadingState page="runbooks" layout="panel" label="Loading the trial" />
+            </div>
           )
         ) : null}
 
         {view === 'trial' && canCases && trialState.view ? (
-          <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+          <React.Suspense
+            fallback={
+              <div className="surface-panel h-64">
+                <RegionLoadingState page="runbooks" layout="panel" label="Loading the trial" />
+              </div>
+            }
+          >
             <div data-trial-view="">
               <TrialPanel
                 runbookId={runbookId}
@@ -2303,7 +2315,13 @@ export function RunbookEditor({
         ) : null}
 
         {view === 'performance' ? (
-          <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+          <React.Suspense
+            fallback={
+              <div className="surface-panel h-64">
+                <RegionLoadingState page="runbooks" layout="panel" label="Loading performance" />
+              </div>
+            }
+          >
             <div data-performance-view="">
               <PerformancePanel runbookId={runbookId} canCases={canCases} noneLive={!detail?.live && !builtin} />
             </div>

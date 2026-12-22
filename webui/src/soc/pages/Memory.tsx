@@ -43,8 +43,7 @@ import { toast } from 'sonner';
 import { api, type MemoryPatch } from '@/lib/api';
 import type { MemoryEntry } from '@/lib/types';
 import { fmtNumber, humanizeToken } from '@/lib/format';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { useStripDensity } from '@/soc/components/strip-density';
 import { TimeText } from '@/soc/components/TimeText';
 import { errorMessage } from '@/lib/errorMessage';
@@ -86,6 +85,7 @@ import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { Panel } from '@/design-system';
 import { TagInput, usePendingTagDraft } from '@/soc/components/TagInput';
 import { headingOf, useReturnFocus } from '@/soc/hooks/useReturnFocus';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /** What memory is: the help tip on the saved-memories panel (formerly a permanent callout). */
 const MEMORY_HELP =
@@ -804,12 +804,12 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
         <PageHeader title="Memory" help={PAGE_HELP} controls={refreshAction} />
       )}
 
-      {/* summary strip: there from the first paint, a loading numeral in each tile until
+      {/* summary strip: there from the first paint, a static numeral in each tile until
           the facts land (Round 19 UIX 5.0), at the page's shared strip density. */}
       {showLoadFail ? null : initialLoading ? (
-        <KpiStrip label="Memory summary" density={stripDensity} data-testid="memory-summary">
+        <KpiStrip label="Memory summary" density={stripDensity} data-testid="memory-summary" loading>
           {['Total facts', 'Active', 'Operator-authored', 'Agent-authored'].map((label) => (
-            <KpiTile key={label} label={label} value={<LoadingNumeral />} sub="Loading" />
+            <KpiTile key={label} label={label} loading />
           ))}
         </KpiStrip>
       ) : (
@@ -829,7 +829,9 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
         </KpiStrip>
       )}
       {!showLoadFail && initialLoading ? (
-        <DelayedLoadingState
+        <RegionLoadingState
+          page="memory"
+          primary
           layout="panel"
           shape="panel"
           label="Loading memory"
@@ -861,6 +863,7 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
               : fmtNumber(stats.total)
           }
           padding="none"
+          className="relative"
           data-testid="memory-saved"
           actions={
             <>
@@ -869,6 +872,8 @@ export default function Memory({ embedded = false }: MemoryPageProps = {}) {
             </>
           }
         >
+          {/* A reload with facts on screen (Round 21, UIL 7.7): a slim bar at the top edge. */}
+          <LoadingBar active={loading && entries.length > 0} size="sm" label="Loading memory" className="absolute inset-x-0 top-0 z-10 rounded-none" />
           {entries.length > 0 ? (
             <div className="px-4 pb-3 xl:px-5 3xl:px-6">
               <FilterBar

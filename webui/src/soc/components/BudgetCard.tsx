@@ -17,7 +17,8 @@
  * Explain, and amounts only for a viewer with `cost:view` (the server withholds them).
  */
 import * as React from 'react';
-import { Gauge, Loader2, Save, AlertTriangle } from 'lucide-react';
+import { Gauge, Save, AlertTriangle } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
@@ -360,7 +361,7 @@ export function BudgetCard({ canManage = true }: BudgetCardProps) {
       {canManage ? (
         <div className="flex justify-end">
           <Button onClick={() => void save()} disabled={busy || !dirty}>
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Save className="h-4 w-4" aria-hidden />}
+            {busy ? <LoadingGlyph size="xs" /> : <Save className="h-4 w-4" aria-hidden />}
             Save budget
           </Button>
         </div>

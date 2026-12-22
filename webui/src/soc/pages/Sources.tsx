@@ -691,7 +691,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
           !firstRun && !error ? (
             <>
               <span className="text-sm tabular-nums text-muted-foreground" data-testid="sources-total">
-                {firstLoad ? 'Loading' : `${fmtNumber(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}
+                {firstLoad ? 'Loading sources' : `${fmtNumber(sources.length)} ${sources.length === 1 ? 'source' : 'sources'}`}
               </span>
               <RefreshButton onClick={() => void load()} refreshing={loading} label="Refresh sources" display="icon" />
             </>
@@ -965,6 +965,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
               getRowSelectionDisabledReason={(s) => (s.demo ? DEMO_MANAGED_REASON : undefined)}
               loading={firstLoad}
               loadingRows={6}
+              loadingPage="sources"
+              loadingPrimary
               density="compact"
               empty={
                 <EmptyState

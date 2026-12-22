@@ -15,6 +15,7 @@ import {
 import * as React from "react";
 
 import { Button } from "@/ui/button";
+import { LoadingState } from '@/design-system/loading';
 
 /**
  * The steps load as their own chunk: the wizard is on the entry path, and a static import
@@ -70,6 +71,8 @@ export interface SourceEditorProps {
   onCancel?: () => void;
   /** Whether the flow holds unsaved input (the wizard keeps its own leave guard). */
   onDirtyChange?: (dirty: boolean) => void;
+  /** When the wizard opened the flow (epoch ms): its loaders continue that wait (Round 21, UIL). */
+  startedAt?: number;
 }
 
 export function WizardSourceFlow({
@@ -79,6 +82,7 @@ export function WizardSourceFlow({
   onSaved,
   onCancel,
   onDirtyChange,
+  startedAt,
 }: SourceEditorProps) {
   const demo = useDemoGuard().active;
   return (
@@ -87,11 +91,7 @@ export function WizardSourceFlow({
       data-testid="wizard-source-flow"
     >
       <React.Suspense
-        fallback={
-          <p className="p-4 text-sm text-muted-foreground">
-            Loading the source steps
-          </p>
-        }
+        fallback={<LoadingState layout="panel" label="Loading the Add a source step" startedAt={startedAt} />}
       >
         <AddSourceSteps
           connectors={connectors}

@@ -336,6 +336,12 @@ export function healthWindowCaption(hours: number): string {
 }
 
 /**
+ * The first load's box: about the settled panel's height, so nothing below moves when the
+ * signals land (Round 21, UIL L8). A phone stacks the signals, so the panel is twice as tall.
+ */
+const HEALTH_LOADING_BOX = 'min-h-80 max-sm:min-h-[41rem]';
+
+/**
  * The full Analytics health surface. Self-fetching, self-hiding, and permission-aware.
  *
  * Both API methods are called through a `typeof` guard so a trimmed test/mock `api`
@@ -371,9 +377,9 @@ export function HealthDiagnostics({ windowHours = 24, refreshKey = 0, loadingPag
         className={className}
       >
         {loadingPage ? (
-          <RegionLoadingState page={loadingPage} label="Loading agent health" layout="inline" className="min-h-80" />
+          <RegionLoadingState page={loadingPage} label="Loading agent health" layout="inline" className={HEALTH_LOADING_BOX} />
         ) : (
-          <LoadingState label="Loading agent health" layout="inline" className="min-h-80" />
+          <LoadingState label="Loading agent health" layout="inline" className={HEALTH_LOADING_BOX} />
         )}
       </Panel>
     );

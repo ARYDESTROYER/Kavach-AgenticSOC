@@ -4,7 +4,7 @@
  * opens Catalog, and a new route request wins over the tab the person picked.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 const { catalogMock, providersMock } = vi.hoisted(() => ({ catalogMock: vi.fn(), providersMock: vi.fn() }));
@@ -66,5 +66,22 @@ describe('Models: the route tab', () => {
       </TooltipProvider>,
     );
     expect(screen.getByRole('tab', { name: 'Cost & budget' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('a reload with providers on screen shows the slim bar on the Providers tab, a first load does not, and the refresh glyph turns only after a press (Round 21, UIL 7.7)', async () => {
+    const LISTING = { providers: [{ name: 'openai_compatible', configured: true, models: [], supports_base_url: true }] };
+    providersMock.mockReset().mockResolvedValue(LISTING);
+    renderPage('providers');
+    expect(screen.queryByRole('progressbar', { name: 'Loading providers' })).toBeNull();
+    await screen.findByTestId('providers-panel');
+
+    let resolveSecond: (v: unknown) => void = () => {};
+    providersMock.mockImplementationOnce(() => new Promise((res) => { resolveSecond = res; }));
+    const refresh = screen.getByRole('button', { name: 'Refresh models' });
+    fireEvent.click(refresh);
+    expect(await screen.findByRole('progressbar', { name: 'Loading providers' })).toBeInTheDocument();
+    await waitFor(() => expect(refresh).toHaveAttribute('data-refresh-spinning'));
+    resolveSecond(LISTING);
+    await waitFor(() => expect(screen.queryByRole('progressbar', { name: 'Loading providers' })).toBeNull());
   });
 });

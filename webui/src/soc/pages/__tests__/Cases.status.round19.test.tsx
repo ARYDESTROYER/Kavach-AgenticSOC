@@ -167,7 +167,9 @@ describe('Cases loading geometry (Round 19)', () => {
     await waitFor(() => expect(screen.getByTestId('cases-count-total')).toHaveTextContent('Loading cases'));
     const strip = screen.getByRole('group', { name: 'Case summary' });
     expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(7);
-    expect(within(strip).getAllByText('Loading')).toHaveLength(7);
+    // Round 21 (UIL L5): no "Loading" caption in a tile; the strip says it once.
+    expect(within(strip).queryByText('Loading')).toBeNull();
+    expect(within(strip).getByRole('status')).toHaveTextContent('Loading figures');
     expect(screen.getByTestId('cases-count-total')).not.toHaveTextContent(/\d/);
     await act(async () => {
       release({ cases: CASES, total: CASES.length });

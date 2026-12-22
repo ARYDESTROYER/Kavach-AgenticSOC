@@ -26,7 +26,7 @@ import { CircleDollarSign } from 'lucide-react';
 
 import type { Navigate } from '@/soc/router';
 import { api } from '@/lib/api';
-import { LoadingState, Panel, PANEL_GAP } from '@/design-system';
+import { Panel, PANEL_GAP } from '@/design-system';
 import { useDemo } from '@/soc/demo';
 import type {
   UsageProcessingTier,
@@ -69,6 +69,7 @@ import { ExplainTrigger } from '@/design-system/explain';
 import { explainChange, explainRowSum } from '@/lib/explain/builders';
 import { plain } from '@/lib/explain/rounding';
 import type { Explanation } from '@/lib/explain/types';
+import { PageBodyFrame } from '@/soc/components/PageBodyFrame';
 
 // --------------------------------------------------------------------------- //
 // Local types + constants
@@ -115,6 +116,17 @@ function costLine(
  * per 1K tokens and tokens per call, each the division the tile shows. Null for a tile
  * whose denominator is 0 (the tile then shows a dash).
  */
+/** The spend strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
+export const COST_TILES = [
+  'Total cost',
+  'Tokens',
+  'LLM calls',
+  'Today',
+  'Per call',
+  'Per 1K tokens',
+  'Tokens per call',
+] as const;
+
 export function costKpiExplanations({ totalCost, totalTokens, callCount, currency, caption }: CostKpiInputs): {
   perCall: Explanation | null;
   perThousand: Explanation | null;
@@ -954,7 +966,7 @@ function CostPage(_props: CostProps = {}) {
   const strip = (
     <KpiStrip label="Spend summary" data-testid="cost-kpi-strip">
       <KpiTile
-        label="Total cost"
+        label={COST_TILES[0]}
         value={fmtMoney(totalCost, currency)}
         // One line under the numeral (Round 19 UIX 5.5, sweep 4): the range's caption only
         // when no change is shown, so the tile reads like its neighbours.
@@ -976,28 +988,28 @@ function CostPage(_props: CostProps = {}) {
         testId="cost-total"
       />
       <KpiTile
-        label="Tokens"
+        label={COST_TILES[1]}
         value={fmtTokens(totalTokens)}
         context={`across ${fmtNumber(callCount)} ${callCount === 1 ? 'call' : 'calls'}, ${caption}`}
         explain={slot(totalsExplain.tokens)}
         testId="cost-tokens"
       />
       <KpiTile
-        label="LLM calls"
+        label={COST_TILES[2]}
         value={fmtNumber(callCount)}
         context={caption}
         explain={slot(totalsExplain.calls)}
         testId="cost-calls"
       />
       <KpiTile
-        label="Today"
+        label={COST_TILES[3]}
         value={fmtMoney(num(data?.today_cost), currency)}
         context={demoActive ? 'simulated spend' : 'spend so far today'}
         explain={slot(totalsExplain.today)}
         testId="cost-today"
       />
       <KpiTile
-        label="Per call"
+        label={COST_TILES[4]}
         value={
           Number.isFinite(overallAvgCost) ? (
             <ExplainTrigger explanation={kpiExplain.perCall}>{fmtMoney(overallAvgCost, currency)}</ExplainTrigger>
@@ -1010,7 +1022,7 @@ function CostPage(_props: CostProps = {}) {
         testId="cost-per-call"
       />
       <KpiTile
-        label="Per 1K tokens"
+        label={COST_TILES[5]}
         value={
           Number.isFinite(overallCostPerKTok) ? (
             <ExplainTrigger explanation={kpiExplain.perThousand}>{fmtMoney(overallCostPerKTok, currency)}</ExplainTrigger>
@@ -1022,7 +1034,7 @@ function CostPage(_props: CostProps = {}) {
         testId="cost-per-1k"
       />
       <KpiTile
-        label="Tokens per call"
+        label={COST_TILES[6]}
         value={
           Number.isFinite(overallTokensPerCall) ? (
             <ExplainTrigger explanation={kpiExplain.tokensPerCall}>{fmtTokens(overallTokensPerCall)}</ExplainTrigger>
@@ -1058,14 +1070,16 @@ function CostPage(_props: CostProps = {}) {
 
   // ----- States ---------------------------------------------------------- //
   if (loading && !data) {
+    // The header, then the page's own frame (Round 21, UIL 7.1).
     return (
       <PageContainer variant="wide">
         {header}
-        <LoadingState
-          label="Loading cost data"
-          description="Preparing spend, token usage, and model efficiency."
-          layout="page"
-          shape="panel"
+        <PageBodyFrame
+          page="cost"
+          label="Loading cost"
+          tiles={COST_TILES}
+          stripLabel="Spend summary"
+          panels={['chart', 'rows', 'rows']}
         />
       </PageContainer>
     );

@@ -20,13 +20,13 @@ import {
   Clock3,
   DatabaseZap,
   Info,
-  Loader2,
   Play,
   Radar,
   ShieldCheck,
   Undo2,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import {
@@ -63,7 +63,7 @@ import { AgentEffectivenessSummary } from './AgentEffectiveness';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { PageHeader } from '@/soc/components/PageHeader';
-import { LoadingState, Panel, StatusDot } from '@/design-system';
+import { Panel, StatusDot } from '@/design-system';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { LoadingBar } from '@/soc/components/LoadingBar';
 import { KpiTile } from '@/soc/components/KpiTile';
@@ -106,6 +106,10 @@ import {
   type SchedulerHealthResponse,
   type TelemetryRecommendationsResponse,
 } from './Tuning.api';
+import { PageBodyFrame } from '@/soc/components/PageBodyFrame';
+
+/** The health strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
+export const TUNING_TILES = ['Needs attention', 'Collecting evidence', 'Within target'] as const;
 
 const CADENCES: TuningCadence[] = ['hourly', 'nightly', 'weekly', 'manual'];
 
@@ -893,7 +897,7 @@ function TuningBody({ onNavigate }: TuningProps) {
                 onClick={() => rollbackRule(row.rule_id)}
               >
                 {busyKeys.has(`rule:${row.rule_id}`) ? (
-                  <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />
+                  <LoadingGlyph size="xs" className="mr-1 size-3.5" />
                 ) : (
                   <Undo2 className="mr-1 size-3.5" aria-hidden />
                 )}
@@ -908,17 +912,17 @@ function TuningBody({ onNavigate }: TuningProps) {
 
   const kpis: Array<{ label: string; value: number; sub: string }> = [
     {
-      label: 'Needs attention',
+      label: TUNING_TILES[0],
       value: needsAttention,
       sub: `${fmtNumber(recommendations.length)} bounded ${recommendations.length === 1 ? 'change' : 'changes'}`,
     },
     {
-      label: 'Collecting evidence',
+      label: TUNING_TILES[1],
       value: collecting,
       sub: `Below ${fmtNumber(data?.min_samples ?? 0)} samples`,
     },
     {
-      label: 'Within target',
+      label: TUNING_TILES[2],
       value: withinTarget,
       sub: 'Enough evidence, no change',
     },
@@ -942,11 +946,14 @@ function TuningBody({ onNavigate }: TuningProps) {
       />
 
       {loading && !data ? (
-        <LoadingState
+        // The page's own frame under the header (Round 21, UIL 7.1).
+        <PageBodyFrame
+          page="tuning"
           label="Loading auto-tuning"
-          description="Reading rule feedback, bounded recommendations, and policy state."
-          layout="page"
-          shape="panel"
+          tiles={TUNING_TILES}
+          stripLabel="Health summary"
+          panels={['rows']}
+          rows={10}
         />
       ) : null}
 
@@ -1781,7 +1788,7 @@ function RuleDetailPanel({
               aria-label={`Process all changes for ${rule.rule_id}`}
             >
               {processing ? (
-                <Loader2 className="mr-1 size-3.5 animate-spin" aria-hidden />
+                <LoadingGlyph size="xs" className="mr-1 size-3.5" />
               ) : (
                 <Play className="mr-1 size-3.5" aria-hidden />
               )}

@@ -22,12 +22,12 @@ import {
   CheckCheck,
   Download,
   Inbox as InboxIcon,
-  LoaderCircle,
   Settings2,
   Square,
   Trash2,
   X,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import { toast } from 'sonner';
 
 import { useNavigateOptional, type Navigate } from '@/soc/router';
@@ -73,6 +73,8 @@ import {
   jobDestinationForKind,
   jobDestinationFromUrl,
 } from '@/soc/jobs/jobs';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { LoadingBar } from '@/design-system/loading-bar';
 
 /* ---------------------------------------------------------------- constants - */
 
@@ -228,7 +230,7 @@ const InboxRow: React.FC<{
           >
             <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
-                {activeJob ? <LoaderCircle className="size-3.5 motion-safe:animate-spin" aria-hidden /> : null}
+                {activeJob ? <LoadingGlyph size="xs" className="size-3.5" data-live-marker="" /> : null}
                 {relatedLlmBatch
                   ? activeJob
                     ? 'Related LLM Batch running'
@@ -722,19 +724,24 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
         />
       ) : null}
 
-      {/* The blocking loader only appears on the FIRST load (no items yet). Refresh and
-          filter reloads keep the current list on screen (stale-while-revalidate), with the
-          header Refresh's own spinner signalling the in-flight fetch. */}
+      {/* The first load (no items yet) draws the Notifications panel with its view
+          controls and one region inside it (Round 21, UIL 7.1). Refresh and filter reloads
+          keep the current list on screen (stale-while-revalidate), with a slim bar,
+          "Loading notifications", at the panel's top edge while they run (UIL 7.7). */}
       {error && items.length === 0 ? null : loading && items.length === 0 ? (
-        <LoadingState
-          label="Loading inbox"
-          description="Preparing notifications, assignments, and approvals."
-          layout="page"
-          shape="rows"
-          shapeRows={5}
-        />
-      ) : (
         <Panel title="Notifications" padding="none" actions={viewControls} data-testid="inbox-panel">
+          <RegionLoadingState
+            page="inbox"
+            primary
+            layout="table"
+            shape="rows"
+            shapeRows={6}
+            label="Loading notifications"
+          />
+        </Panel>
+      ) : (
+        <Panel title="Notifications" padding="none" actions={viewControls} className="relative" data-testid="inbox-panel">
+          <LoadingBar active={loading && items.length > 0} size="sm" label="Loading notifications" className="absolute inset-x-0 top-0 z-10 rounded-none" />
           {groupMode === 'category' && items.length > 0 ? (
             grouped.map(({ cat, items: groupItems }) => (
               <GroupBlock
@@ -769,10 +776,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
             </div>
           ) : items.length === 0 ? (
             // Page cleared but more exist server-side: the effect above is fetching them.
-            <p className="flex items-center justify-center gap-2 px-4 pb-6 pt-2 text-sm text-muted-foreground">
-              <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden />
-              Loading more…
-            </p>
+            <LoadingState layout="inline" label="Loading more notifications" className="mx-auto px-4 pb-6 pt-2" />
           ) : (
             <ul className="divide-y divide-border/70 border-t border-border/70">{rows(items)}</ul>
           )}
@@ -788,7 +792,7 @@ export default function Inbox({ onNavigate }: InboxProps = {}) {
           </p>
           {hasMore ? (
             <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={loadingMore}>
-              {loadingMore ? <LoaderCircle className="size-4 motion-safe:animate-spin" aria-hidden /> : null}
+              {loadingMore ? <LoadingGlyph size="xs" /> : null}
               Load more
             </Button>
           ) : null}

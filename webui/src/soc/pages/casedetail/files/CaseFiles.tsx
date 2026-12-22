@@ -16,7 +16,8 @@
  * are text a person typed: text nodes only (#9).
  */
 import * as React from 'react';
-import { ChevronDown, ChevronLeft, ChevronRight, Download, ImageOff, Loader2, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronLeft, ChevronRight, Download, ImageOff, Trash2 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { fetchCaseFileBlob, deleteCaseFile, listCaseFiles } from '@/lib/api-case-files';
 import { cn } from '@/lib/cn';
@@ -188,7 +189,7 @@ function FileThumb({ caseId, entry, index, total, onOpen, fetcher }: ThumbProps)
         ) : failed ? (
           <ImageOff className="h-5 w-5 text-muted-foreground" aria-hidden="true" />
         ) : (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-hidden="true" />
+          <LoadingGlyph size="xs" />
         )}
       </button>
       <div className="min-w-0">
@@ -298,7 +299,10 @@ function Lightbox({ caseId, files, index, onIndexChange, onDelete, fetcher, focu
           ) : failed ? (
             <EmptyState compact state="error" title="The screenshot could not be loaded." />
           ) : (
-            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-label="Loading the screenshot" />
+            <>
+              <LoadingGlyph size="sm" />
+              <span className="sr-only">Loading the screenshot</span>
+            </>
           )}
         </div>
         {entry?.filename ? <p className="truncate text-xs text-muted-foreground">{entry.filename}</p> : null}

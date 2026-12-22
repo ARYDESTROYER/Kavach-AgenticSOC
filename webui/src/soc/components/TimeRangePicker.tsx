@@ -867,6 +867,8 @@ export function TimeRangePicker({
                 <span
                   className="block size-2 shrink-0 animate-pulse rounded-full bg-success ring-2 ring-success/20 motion-reduce:animate-none"
                   aria-hidden="true"
+                  // A live marker (Round 21, UIL L11): it shows Live is on, not a wait.
+                  data-live-marker=""
                 />
               ) : (
                 <Timer className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" data-refresh-icon="" />
@@ -882,6 +884,7 @@ export function TimeRangePicker({
                     <span
                       className="h-2 w-2 animate-pulse rounded-full bg-success ring-2 ring-success/20 motion-reduce:animate-none"
                       aria-hidden="true"
+                      data-live-marker=""
                     />
                   ) : null}
                   {o.label}

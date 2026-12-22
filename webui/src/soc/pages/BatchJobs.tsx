@@ -28,7 +28,7 @@ import * as React from 'react';
 import { ArrowRight, Download, Layers, Percent, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api';
-import { ListRow, ListRows, LoadingState, Panel, StatusDot } from '@/design-system';
+import { ListRow, ListRows, Panel, StatusDot } from '@/design-system';
 import { cn } from '@/lib/cn';
 import { errorMessage } from '@/lib/errorMessage';
 import type { BackgroundJob, BackgroundJobStatus, SystemWorkerHealth } from '@/lib/types';
@@ -62,6 +62,7 @@ import {
 } from '@/soc/jobs/jobs';
 import { jobKindLabel } from '@/soc/jobs/job-kind';
 import { auditExportView } from '@/soc/jobs/audit-export-view';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 const JOB_POLL_MS = 15_000;
 const JOB_POLL_MS_LIVE = 60_000;
@@ -480,7 +481,7 @@ export function BatchJobsInner() {
       />
 
       {initialLoading ? (
-        <LoadingState
+        <RegionLoadingState page="batchjobs" primary
           label="Loading jobs"
           description="Preparing durable work, related model batches, and worker health."
           layout="panel"

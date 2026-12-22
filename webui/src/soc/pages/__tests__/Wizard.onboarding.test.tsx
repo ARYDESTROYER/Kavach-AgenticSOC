@@ -127,7 +127,8 @@ describe('Wizard onboarding fixes', () => {
     expect(loading).toHaveClass('items-center', 'justify-center');
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(screen.queryByTestId('loading-bar-indicator')).toBeNull();
-    expect(screen.getByText(/Preparing workspace choices and deployment readiness/i)).toBeVisible();
+    // Round 21 (UIL 8.2): a first load carries no description line.
+    expect(screen.queryByText(/Preparing workspace choices and deployment readiness/i)).toBeNull();
   });
 
   it('F5: Continue on the Keys step auto-saves a typed provider key', async () => {

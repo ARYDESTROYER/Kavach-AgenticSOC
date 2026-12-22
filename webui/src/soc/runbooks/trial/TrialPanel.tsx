@@ -33,6 +33,7 @@ import { explainSampledLine, explainVerdictDecision } from './explain-telemetry'
 import { TrialFigure } from './parts';
 import { EXCLUSION_LABEL, NO_TRIAL_TEXT, RATE_FROM_TEXT, READING_LABEL, TRIAL_WHAT, money, plural, type TrialTab } from './text';
 import { useTrialTelemetry } from './useTrialTelemetry';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /** One line of "Not in the comparison": a count with its explanation, then the words. */
 interface ApartLine {
@@ -345,7 +346,13 @@ export function TrialPanel({
           telemetry={telemetry.telemetry}
         />
       ) : (
-        <React.Suspense fallback={<div className="surface-panel h-64 animate-pulse motion-reduce:animate-none" aria-busy="true" />}>
+        <React.Suspense
+          fallback={
+            <div className="surface-panel h-64">
+              <RegionLoadingState page="runbooks" layout="panel" shape="panel" label="Loading the trial" />
+            </div>
+          }
+        >
           <TrialTelemetryView
             tab={tab}
             state={telemetry}

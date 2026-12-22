@@ -29,7 +29,8 @@
  * All text renders plain (#9).
  */
 import * as React from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 import {
   AlertDialog,
   AlertDialogContent,
@@ -203,7 +204,7 @@ export function ConfirmDialog({
                 onConfirm();
               }}
             >
-              {working ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden /> : null}
+              {working ? <LoadingGlyph size="xs" /> : null}
               {confirmLabel}
             </AlertDialogAction>
           )}

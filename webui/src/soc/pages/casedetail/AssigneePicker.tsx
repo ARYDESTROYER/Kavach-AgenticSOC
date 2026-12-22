@@ -7,7 +7,8 @@
  * text. #3-safe: assigning never changes the case decision.
  */
 import * as React from 'react';
-import { LoaderCircle, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { toast } from 'sonner';
 
@@ -93,11 +94,9 @@ export const AssigneePicker: React.FC<{
           </SelectContent>
         </Select>
         {saving ? (
-          <LoaderCircle
-            className="h-4 w-4 shrink-0 text-muted-foreground motion-safe:animate-spin"
-            role="status"
-            aria-label="Saving the assignee"
-          />
+          <span role="status" aria-label="Saving the assignee" className="inline-flex shrink-0">
+            <LoadingGlyph size="xs" />
+          </span>
         ) : null}
       </div>
     );
@@ -122,7 +121,7 @@ export const AssigneePicker: React.FC<{
         onClick={() => void save(free)}
       >
         {saving ? (
-          <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+          <LoadingGlyph size="xs" />
         ) : (
           <Save className="h-4 w-4" aria-hidden />
         )}

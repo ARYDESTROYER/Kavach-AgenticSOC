@@ -28,7 +28,7 @@ import { ApiError } from '@/lib/api';
 import { cn } from '@/lib/cn';
 import { getAuditRecord, listAuditPage } from '@/lib/api-audit';
 import type { AuditPage, AuditRecord, AuditRetention } from '@/lib/types-audit';
-import { Callout, LoadingState, Panel } from '@/design-system';
+import { Callout, LoadingGlyph, Panel } from '@/design-system';
 import { Button } from '@/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/ui/dialog';
 
@@ -77,6 +77,7 @@ import { useInspectorBeside } from '@/ui/side-sheet';
 import { useElementWidth } from '@/soc/hooks/useElementWidth';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { pageHash, useRoute, type Navigate } from '@/soc/router';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 const PAGE_HELP = 'Every action by people, the AI agent and the system, kept append-only. Open a row to see the full record.';
 const EXPIRED_COPY = 'The list was refreshed because it had been open a long time.';
@@ -795,7 +796,7 @@ function AuditLog({ onNavigate }: AuditProps) {
 
   let body: React.ReactNode;
   if (firstLoad) {
-    body = <LoadingState label="Loading the audit log" layout="table" shape="rows" shapeRows={8} />;
+    body = <RegionLoadingState page="audit" primary label="Loading the audit log" layout="table" shape="rows" shapeRows={8} />;
   } else if (error && !sameRead) {
     // The rows on screen belong to another view: never show them under this one.
     body = loadError;
@@ -875,8 +876,15 @@ function AuditLog({ onNavigate }: AuditProps) {
         </Panel>
         {list.nextCursor ? (
           <div className="flex flex-col items-center gap-1">
-            <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={loadingMore || !canPage}>
-              {loadingMore ? 'Loading' : 'Load more'}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadMore()}
+              disabled={loadingMore || !canPage}
+              aria-busy={loadingMore || undefined}
+            >
+              {loadingMore ? <LoadingGlyph size="xs" /> : null}
+              Load more
             </Button>
           </div>
         ) : null}

@@ -413,7 +413,10 @@ describe('Metrics Operational tab (§4.9.4)', () => {
     render(<Metrics />);
     const strip = await screen.findByTestId('analytics-kpi-strip');
     expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(6);
-    expect(within(strip).getAllByText('Loading').length).toBe(6);
+    // Round 21 (UIL L5): no "Loading" caption in a tile; the strip says it once.
+    expect(within(strip).queryByText('Loading')).toBeNull();
+    expect(strip).toHaveAttribute('aria-busy', 'true');
+    expect(within(strip).getByRole('status')).toHaveTextContent('Loading figures');
     expect(within(strip).getByTestId('kpi-needs_human')).toHaveTextContent('Needs human');
     expect(document.querySelector('[data-loading-layout="page"]')).toBeNull();
     expect(screen.getByTestId('analytics-loading-frames').querySelectorAll('[data-loading-layout="panel"]').length).toBe(3);

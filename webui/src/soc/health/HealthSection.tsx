@@ -19,7 +19,7 @@ import * as React from 'react';
 import { usePermission } from '@/soc/pages/PageAccess';
 import { useTimeFormat } from '@/soc/appearance';
 import { DemoNotice } from '@/soc/components/DemoNotice';
-import { DelayedLoadingState } from '@/soc/components/DelayedLoadingState';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { Button } from '@/ui/button';
 import type { HealthSectionId } from '@/lib/types-health';
@@ -100,7 +100,8 @@ function anchorSection(): HealthSectionId | null {
 export function HealthLoadingBox() {
   return (
     <div className="min-h-[36rem]" data-testid="health-loading">
-      <DelayedLoadingState
+      <RegionLoadingState
+        page="settings"
         label={HEALTH_COPY.checking}
         description={HEALTH_COPY.checkingDescription}
         layout="panel"

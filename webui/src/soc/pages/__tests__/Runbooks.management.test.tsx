@@ -333,7 +333,10 @@ describe('Runbooks library', () => {
     mocks.getRunbookMetrics.mockReturnValue(new Promise(() => undefined));
     renderPage();
     const strip = screen.getByRole('group', { name: 'Runbook figures' });
-    expect(within(strip).getAllByText('Loading')).toHaveLength(5);
+    // Round 21 (UIL L5): five static numerals, no "Loading" caption; the strip says it once.
+    expect(within(strip).queryByText('Loading')).toBeNull();
+    expect(strip.querySelectorAll('[data-kpi-loading]')).toHaveLength(5);
+    expect(within(strip).getByRole('status')).toHaveTextContent('Loading figures');
     expect(within(strip).queryByText('0')).toBeNull();
     expect(within(strip).queryByText('Hidden')).toBeNull();
   });

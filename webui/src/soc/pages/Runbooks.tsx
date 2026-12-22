@@ -42,7 +42,8 @@ import { DemoNotice } from '@/soc/components/DemoNotice';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 // A figure still being read: the one first-load numeral (UIX promoted this page's own shape).
-import { LoadingNumeral } from '@/soc/components/LoadingNumeral';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { TRIALS_BODY_CLASS } from '@/soc/runbooks/shared/trials-frame';
 import { KpiStrip } from '@/soc/components/KpiStrip';
 import { KpiTile } from '@/soc/components/KpiTile';
 import { LoadError } from '@/soc/components/LoadError';
@@ -80,6 +81,12 @@ import { ORIGIN_LABEL, PEOPLE_ONLY_GUIDANCE_TEXT, RUNBOOK_LIMITS, RUNBOOK_STATE_
 const RunbookEditor = React.lazy(() => import('@/soc/runbooks/editor/RunbookEditor'));
 /** Round 19: the library's Trials panel, its own lazy chunk. */
 const TrialsPanel = React.lazy(() => import('@/soc/runbooks/library/TrialsPanel'));
+
+/**
+ * The library's first-load frame (Round 21, UIL L8): twelve rows, the read-only built-in
+ * runbooks every deployment ships, so the default view lands at the height it drew.
+ */
+const LIBRARY_FRAME_ROWS = 12;
 
 export const PAGE_TITLE = 'Runbooks';
 /** The definition of SPEC §4.10.1, word for word (the Help Center page opens with it too). */
@@ -698,7 +705,10 @@ export default function Runbooks(_props: RunbooksProps = {}) {
           fallback={
             <div className="space-y-4" aria-busy="true">
               <PageHeader title="Runbook" back={{ label: 'All runbooks', href: '#/runbooks' }} />
-              <div className="surface-panel h-64 animate-pulse" />
+              {/* Round 21 (UIL L2, L3): a frame with the page's one ring, never a pulse. */}
+              <Panel>
+                <RegionLoadingState page="runbooks" primary layout="panel" shape="panel" label="Loading the runbook" />
+              </Panel>
             </div>
           }
         >
@@ -863,7 +873,7 @@ function RunbookLibraryView({
   /** A run figure that is not known yet: loading, hidden (no access) or unavailable (failed). */
   const unknownFigure =
     figures.kind === 'loading'
-      ? { value: <LoadingNumeral />, sub: 'Loading' }
+      ? { loading: true }
       : figures.kind === 'hidden'
         ? { value: 'Hidden', sub: HIDDEN_TEXT[figures.why] }
         : figures.kind === 'error'
@@ -1054,7 +1064,11 @@ function RunbookLibraryView({
         </Callout>
       ) : null}
 
-      <KpiStrip label="Runbook figures" density="comfortable">
+      <KpiStrip
+        label="Runbook figures"
+        density="comfortable"
+        loading={(!libraryReady && libraryState !== 'error') || figures.kind === 'loading'}
+      >
         <KpiTile
           label="Published runbooks"
           {...(libraryReady
@@ -1066,7 +1080,7 @@ function RunbookLibraryView({
               }
             : libraryState === 'error'
               ? { value: 'Unavailable', sub: 'The library could not be read.' }
-              : { value: <LoadingNumeral />, sub: 'Loading' })}
+              : { loading: true })}
         />
         <KpiTile label="Runs (30 days)" {...runCount(started, windowLabel)} />
         <KpiTile
@@ -1097,12 +1111,30 @@ function RunbookLibraryView({
               }
             : libraryState === 'error'
               ? { value: 'Unavailable', sub: 'The library could not be read.' }
-              : { value: <LoadingNumeral />, sub: 'Loading' })}
+              : { loading: true })}
         />
       </KpiStrip>
 
       {canCases ? (
-        <React.Suspense fallback={<div className="surface-panel h-24 animate-pulse motion-reduce:animate-none" aria-hidden />}>
+        <React.Suspense
+          fallback={
+            // Round 21 (UIL L8): the panel's own first-load frame, a header and one row in
+            // the body box the loaded panel keeps; nothing for a viewer who cannot publish,
+            // who sees the panel only when a trial runs.
+            canPublish ? (
+              <Panel as="section" title="Trials" padding="none">
+                <div className={cn('relative', TRIALS_BODY_CLASS)}>
+                  <RegionLoadingState
+                    page="runbooks"
+                    layout="table"
+                    label="Loading trials"
+                    className="pointer-events-none absolute inset-0 min-h-0"
+                  />
+                </div>
+              </Panel>
+            ) : null
+          }
+        >
           <TrialsPanel canCases={canCases} canPublish={canPublish} username={username} refreshKey={refreshKey} />
         </React.Suspense>
       ) : null}
@@ -1179,10 +1211,19 @@ function RunbookLibraryView({
           </div>
         ) : isPhone ? (
           libraryState === 'loading' && !library ? (
-            <div className="space-y-2 px-4 pb-4" aria-busy="true">
-              {[0, 1, 2, 3].map((i) => (
-                <div key={i} className="h-14 animate-pulse rounded-md bg-muted/60" />
+            <div className="relative space-y-2 px-4 pb-4" aria-busy="true">
+              {/* Round 21 (UIL L2, L8): twelve static rows, the built-in library's length,
+                  under the page's one ring. */}
+              {Array.from({ length: LIBRARY_FRAME_ROWS }, (_, i) => (
+                <div key={i} className="h-14 rounded-md bg-muted/60" aria-hidden />
               ))}
+              <RegionLoadingState
+                page="runbooks"
+                primary
+                layout="table"
+                label="Loading runbooks"
+                className="pointer-events-none absolute inset-0 min-h-0"
+              />
             </div>
           ) : rows.length ? (
             <ListRows aria-label="Runbooks" className="px-2 pb-2">
@@ -1221,7 +1262,9 @@ function RunbookLibraryView({
             getRowId={(r) => r.id}
             surface="panel"
             loading={libraryState === 'loading' && !library}
-            loadingRows={6}
+            loadingRows={LIBRARY_FRAME_ROWS}
+            loadingPage="runbooks"
+            loadingPrimary
             onRowClick={(r) => onOpen(r.id)}
             showRowAction={false}
             sort={sort}

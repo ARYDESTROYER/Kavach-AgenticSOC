@@ -18,6 +18,7 @@ import type { PageId } from '../nav';
 import { KpiStrip } from './KpiStrip';
 import { KpiTile } from './KpiTile';
 import { useLoadingTurn } from './RegionLoadingState';
+import { useStripDensity, type StripDensity } from './strip-density';
 
 export type PageBodyPanel = 'rows' | 'chart' | 'list';
 
@@ -35,8 +36,12 @@ export interface PageBodyFrameProps {
   stripLabel?: string;
   /** Panel frames in reading order; the first carries the ring. Default ['rows']. */
   panels?: readonly PageBodyPanel[];
-  /** Two panels a row from 1280px. Default 1. */
+  /** Two panels a row (from `twoColumnFrom`). Default 1. */
   columns?: 1 | 2;
+  /** Where a two-column body splits, as the loaded page does: `xl` (1280px, default) or `lg`. */
+  twoColumnFrom?: 'lg' | 'xl';
+  /** The strip's density; default the page strip rule (`useStripDensity`). */
+  stripDensity?: StripDensity;
   /** The first panel spans the whole row in a two-column body (a full-width lead panel). */
   leadFullWidth?: boolean;
   /** Rows in a 'rows' or 'list' frame (default 6, clamped 1 to 20). */
@@ -58,22 +63,31 @@ export function PageBodyFrame({
   stripLabel = 'Figures',
   panels = ['rows'],
   columns = 1,
+  twoColumnFrom = 'xl',
+  stripDensity,
   leadFullWidth = false,
   rows = 6,
   'data-testid': testId,
 }: PageBodyFrameProps) {
   const turn = useLoadingTurn(page, true, { primary: true });
+  const pageDensity = useStripDensity();
   const count = Math.min(Math.max(Math.round(rows), 1), 20);
   return (
     <div className={cn('flex min-w-0 flex-col', PANEL_GAP)} aria-busy="true" data-page-body-frame="" data-testid={testId}>
       {tiles && tiles.length ? (
-        <KpiStrip label={stripLabel} loading>
+        <KpiStrip label={stripLabel} density={stripDensity ?? pageDensity} loading>
           {tiles.map((tile) => (
             <KpiTile key={tile} label={tile} loading />
           ))}
         </KpiStrip>
       ) : null}
-      <div className={cn('grid min-w-0 grid-cols-1', PANEL_GAP, columns === 2 && 'xl:grid-cols-2')}>
+      <div
+        className={cn(
+          'grid min-w-0 grid-cols-1',
+          PANEL_GAP,
+          columns === 2 && (twoColumnFrom === 'lg' ? 'lg:grid-cols-2' : 'xl:grid-cols-2'),
+        )}
+      >
         {panels.map((kind, index) => {
           const first = index === 0;
           const table = kind !== 'chart';
@@ -82,7 +96,7 @@ export function PageBodyFrame({
               key={index}
               as="div"
               padding="none"
-              className={cn(first && leadFullWidth && columns === 2 && 'xl:col-span-2')}
+              className={cn(first && leadFullWidth && columns === 2 && (twoColumnFrom === 'lg' ? 'lg:col-span-2' : 'xl:col-span-2'))}
             >
               <LoadingState
                 ref={first ? (turn.ref as React.Ref<HTMLDivElement>) : undefined}

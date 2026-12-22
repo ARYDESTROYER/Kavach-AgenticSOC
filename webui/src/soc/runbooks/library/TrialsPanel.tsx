@@ -24,6 +24,7 @@ import { formatDay } from '../shared/dates';
 import { isCaseFiguresHidden, runbookFailure } from '../shared/errors';
 import { explainTrialsPanelReading } from '../trial/explain-telemetry';
 import { END_SHORT_LABEL, READING_LABEL, READING_TONE, TRIAL_SCOPE_TEXT, money } from '../trial/text';
+import { TRIALS_BODY_CLASS } from '../shared/trials-frame';
 
 /** The heading id the Agent effectiveness link lands on (`runbookPanel: 'trials'`). */
 export const TRIALS_HEADING_ID = 'runbook-trials-heading';
@@ -153,7 +154,9 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
 
   if (!canCases) return null;
   const data = state.kind === 'ready' ? state.data : null;
-  if (data && !data.trials.length && !canPublish) return null;
+  // A viewer who cannot publish sees the panel only when a trial runs (Round 21, UIL L8):
+  // nothing is drawn while the answer is read, so the page moves only where a trial runs.
+  if (!canPublish && (state.kind === 'loading' || (data && !data.trials.length))) return null;
   const columns: DataTableColumn<RunbookTrialListItem>[] = [
     { id: 'runbook', header: 'Runbook', minWidth: '12rem', wrap: true, cell: (t) => <RunbookLink t={t} />, text: (t) => t.title },
     {
@@ -199,6 +202,7 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
       padding="none"
       data-trials-panel={state.kind}
     >
+      <div className={TRIALS_BODY_CLASS}>
       {state.kind === 'scope' ? (
         <p className="px-4 pb-4 text-sm text-muted-foreground xl:px-5">{TRIAL_SCOPE_TEXT}</p>
       ) : state.kind === 'error' ? (
@@ -223,7 +227,7 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
       ) : isPhone ? (
         <ul className="divide-y divide-border/70" aria-label="Trials">
           {state.kind === 'loading'
-            ? [0, 1, 2].map((i) => <li key={i} className="mx-4 my-2 h-14 animate-pulse rounded-md bg-muted/60 motion-reduce:animate-none" aria-hidden />)
+            ? [0].map((i) => <li key={i} className="mx-4 my-2 h-14 rounded-md bg-muted/60" aria-hidden />)
             : (data?.trials ?? []).map((t) => (
                 <li key={t.trial_id} className="space-y-1.5 px-4 py-3" data-trial-card={t.trial_id}>
                   <RunbookLink t={t} />
@@ -241,10 +245,12 @@ export function TrialsPanel({ canCases, canPublish, username, refreshKey = 0 }: 
           getRowId={(t) => t.trial_id}
           surface="panel"
           loading={state.kind === 'loading'}
-          loadingRows={3}
+          loadingRows={1}
+          loadingPage="runbooks"
           ariaLabel="Trials"
         />
       )}
+      </div>
     </Panel>
   );
 }

@@ -20,7 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
-import { LoadingGlyph } from '@/design-system/loading';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import { cn } from '@/lib/cn';
 import type { SourceTestCheck, SourceTestFix, SourceTestStatus } from '@/lib/types-sources';
 import { Button } from '@/ui/button';
@@ -157,7 +157,7 @@ export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function 
       {hasDetail && open && check ? (
         <div id={panelId} role="region" aria-label={`${check.title} details`} className="space-y-3 px-3 pb-3 pl-[2.375rem] sm:pl-[8.875rem]">
           {check.id === 'C18' && sampleProps ? (
-            <React.Suspense fallback={<p className="text-xs text-muted-foreground">Loading samples</p>}>
+            <React.Suspense fallback={<LoadingState layout="inline" label="Loading samples" />}>
               <SampleViewer check={check} view={sampleProps.view} onView={sampleProps.onView} />
             </React.Suspense>
           ) : (

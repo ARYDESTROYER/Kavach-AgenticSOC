@@ -305,15 +305,15 @@ describe('Tuning page', () => {
     expect(screen.queryByText('Tuning policy')).not.toBeInTheDocument();
   });
 
-  it('uses one shared centered blocking loader on the initial page load', () => {
+  it('draws the page body frame with one ring on the initial page load, never a page loader (Round 21, UIL L4)', () => {
     recsMock.mockReturnValue(new Promise(() => {}));
     getConfigMock.mockReturnValue(new Promise(() => {}));
     const view = renderTuning();
 
-    expect(screen.getByRole('status', { name: 'Loading auto-tuning' }).closest('[data-loading-layout]')).toHaveAttribute(
-      'data-loading-layout',
-      'page',
-    );
+    const status = screen.getByRole('status', { name: 'Loading auto-tuning' });
+    expect(status.closest('[data-loading-layout]')).toHaveAttribute('data-loading-layout', 'table');
+    expect(status.closest('[data-page-body-frame]')).not.toBeNull();
+    expect(view.container.querySelector('[data-loading-layout="page"]')).toBeNull();
     expect(
       view.container.querySelectorAll('[data-loading-motion="indeterminate-ring"]'),
     ).toHaveLength(1);

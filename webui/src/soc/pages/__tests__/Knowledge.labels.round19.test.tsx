@@ -140,6 +140,8 @@ describe('the Knowledge page', () => {
     renderKnowledge();
     const strip = screen.getByTestId('knowledge-summary');
     expect(strip.querySelectorAll('[data-loading-numeral]').length).toBe(3);
-    expect(within(strip).getAllByText('Loading').length).toBe(3);
+    // Round 21 (UIL L5): no "Loading" caption in a tile; the strip says it once.
+    expect(within(strip).queryByText('Loading')).toBeNull();
+    expect(within(strip).getByRole('status')).toHaveTextContent('Loading figures');
   });
 });

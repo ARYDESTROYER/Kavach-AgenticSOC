@@ -23,7 +23,8 @@
  * SECURITY (#9): option labels are fixed enums; the note is collected as plain text.
  */
 import * as React from 'react';
-import { Check, CheckCircle2, ListChecks, LoaderCircle } from 'lucide-react';
+import { Check, CheckCircle2, ListChecks } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { Button } from '@/ui/button';
 import { Label } from '@/ui/label';
@@ -279,7 +280,7 @@ export const BulkCloseDialog: React.FC<BulkCloseDialogProps> = ({
             </Button>
             <Button onClick={submit} disabled={!disposition || busy}>
               {busy ? (
-                <LoaderCircle className="h-4 w-4 motion-safe:animate-spin" aria-hidden />
+                <LoadingGlyph size="xs" />
               ) : (
                 <Check className="h-4 w-4" aria-hidden />
               )}

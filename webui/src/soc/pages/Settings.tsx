@@ -51,7 +51,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/ui/sheet';
-import { Callout, LoadingState } from '@/design-system';
+import { Callout } from '@/design-system';
 
 import { PageHeader } from '@/soc/components/PageHeader';
 import { settingsTopic } from '@/soc/components/ask-topics';
@@ -84,6 +84,7 @@ import { useAuth } from '@/soc/auth';
 import { GRANTS_UNKNOWN_TITLE, GrantsUnknownNotice, usePageGrants } from './PageAccess';
 import { usePrefersReducedMotion } from '@/soc/hooks/usePrefersReducedMotion';
 import { useUnsavedChanges } from '@/soc/hooks/useDirtyDraft';
+import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 
 /* -------------------------------------------------------------------- page -- */
 
@@ -631,15 +632,17 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
   /* ------------------------------------------------------------- states ---- */
 
   if (loading) {
+    // The header, then the page's own grid: a static rail frame and the content column's
+    // region (Round 21, UIL 7.1).
     return (
       <PageContainer variant="wide">
         <PageHeader title="Settings" help={SETTINGS_HELP} />
-        <LoadingState
-          label="Loading settings"
-          description="Retrieving your preferences and access controls."
-          layout="page"
-          shape="panel"
-        />
+        <div className="grid border-t border-border lg:grid-cols-[248px_minmax(0,1fr)]" data-testid="settings-loading">
+          <span className="route-frame__rail hidden lg:block" aria-hidden />
+          <div className="min-w-0 py-6 lg:pl-6">
+            <RegionLoadingState page="settings" layout="panel" shape="panel" label="Loading settings" />
+          </div>
+        </div>
       </PageContainer>
     );
   }

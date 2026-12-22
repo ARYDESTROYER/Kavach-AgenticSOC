@@ -1587,8 +1587,19 @@
       height: 8rem;
     }
   }
+  /* The Settings section rail's frame: quiet bars where the section names sit. Shown by the
+     settings outline from 1024px, and by the Settings page's own first-load grid. */
   .route-frame__rail {
     display: none;
+    align-self: start;
+    height: 20rem;
+    border-right: 1px solid hsl(var(--border));
+    background: repeating-linear-gradient(
+        to bottom,
+        hsl(var(--muted) / 0.75) 0 0.875rem,
+        transparent 0.875rem 2.25rem
+      )
+      no-repeat 0 1.25rem / calc(100% - 1.25rem) 15rem;
   }
   .route-frame__main {
     min-height: clamp(18rem, calc(100dvh - var(--header-h) - 12rem), 48rem);
@@ -1633,15 +1644,6 @@
     }
     [data-route-fallback='settings'] .route-frame__rail {
       display: block;
-      align-self: start;
-      height: 20rem;
-      border-right: 1px solid hsl(var(--border));
-      background: repeating-linear-gradient(
-          to bottom,
-          hsl(var(--muted) / 0.75) 0 0.875rem,
-          transparent 0.875rem 2.25rem
-        )
-        no-repeat 0 1.25rem / calc(100% - 1.25rem) 15rem;
     }
   }
   @media (forced-colors: active) {

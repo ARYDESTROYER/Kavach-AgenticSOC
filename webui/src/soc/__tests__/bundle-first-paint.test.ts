@@ -550,12 +550,16 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     const css = readHtml().match(/href="\/assets\/(index-[^"]+\.css)"/);
     expect(css, 'the entry stylesheet').not.toBeNull();
     expect(fs.readFileSync(path.join(DIST, 'assets', css![1]), 'utf8')).toContain('[data-route-fallback=');
-    for (const marker of ['data-page-body-frame', 'RegionLoadingState']) {
-      expect(entry, marker).not.toContain(marker);
-    }
+    expect(entry, 'the page body frame').not.toContain('data-page-body-frame');
     const assets = fs.readdirSync(path.join(DIST, 'assets')).filter((f) => f.endsWith('.js'));
     const frame = assets.filter((f) => fs.readFileSync(path.join(DIST, 'assets', f), 'utf8').includes('data-page-body-frame'));
-    expect(entryStaticImports().filter((name) => frame.includes(name))).toEqual([]);
+    // The page body frame is emitted (Cost, Standup, Models, Auto-tuning and the report use
+    // it), in a chunk the entry never imports statically. The page turn machinery is a chunk
+    // of its own that many lazy pages share: the entry may name it in its preload map, but
+    // never imports it statically.
+    expect(frame.length, 'a chunk carries the page body frame').toBeGreaterThan(0);
+    const turns = assets.filter((f) => f.startsWith('RegionLoadingState-'));
+    expect(entryStaticImports().filter((name) => frame.includes(name) || turns.includes(name))).toEqual([]);
   });
 });
 

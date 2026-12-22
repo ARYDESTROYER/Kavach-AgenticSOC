@@ -22,10 +22,10 @@ import {
   CircleDot,
   Clock,
   ListChecks,
-  Loader2,
   MessageSquarePlus,
   Plus,
 } from 'lucide-react';
+import { LoadingGlyph } from '@/design-system/loading';
 
 import { cn } from '@/lib/cn';
 import { DASH, humanizeAge } from '@/lib/format';
@@ -127,7 +127,7 @@ const TaskRow: React.FC<TaskRowProps> = ({ task, canWrite, busy, onStatus, onLog
             (!canWrite || busy) && 'cursor-default opacity-70',
           )}
         >
-          {busy ? <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" /> : <Check className="h-3.5 w-3.5" />}
+          {busy ? <LoadingGlyph size="xs" className="size-3" /> : <Check className="h-3.5 w-3.5" />}
         </IconButton>
 
         <div className="min-w-0 flex-1">

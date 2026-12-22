@@ -697,7 +697,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
       </div>
     </div>
   ) : restoringOther || (hintedHistory && !hasTurns) ? (
-    <RestoringLoader />
+    <RestoringLoader page={caseScoped ? 'case_manager' : 'chat'} />
   ) : null;
 
   const empty = (
@@ -938,6 +938,7 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
                       }
                 }
                 replace={replace}
+                restoringPage={caseScoped ? 'case_manager' : 'chat'}
                 // A pending send intent lands in an empty lane, never the start (5.1).
                 empty={layout === 'conversation' ? null : empty}
                 highlight={highlight}

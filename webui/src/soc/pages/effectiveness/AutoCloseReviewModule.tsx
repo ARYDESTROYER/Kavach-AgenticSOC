@@ -215,6 +215,12 @@ export function AutoCloseReviewBody({ data }: { data: AutoCloseReviewMetrics }) 
   );
 }
 
+/**
+ * The first load's box, about the settled body's height (Round 19 UIX; Round 21, UIL L8: a
+ * phone stacks the figures, so the body is taller there).
+ */
+const AUTO_CLOSE_LOADING_BOX = 'min-h-96 max-sm:min-h-[41rem]';
+
 /** The module: loads `GET /api/metrics/auto-close-review` for the page's range. */
 export default function AutoCloseReviewModule({
   hours,
@@ -256,9 +262,9 @@ export default function AutoCloseReviewModule({
         // The first load holds about the settled body's height (Round 19 UIX), so the
         // evidence below does not jump when the figures land.
         loadingPage ? (
-          <RegionLoadingState page={loadingPage} label="Loading the auto-close review" layout="inline" className="min-h-96" />
+          <RegionLoadingState page={loadingPage} label="Loading the auto-close review" layout="inline" className={AUTO_CLOSE_LOADING_BOX} />
         ) : (
-          <LoadingState label="Loading the auto-close review" layout="inline" className="min-h-96" />
+          <LoadingState label="Loading the auto-close review" layout="inline" className={AUTO_CLOSE_LOADING_BOX} />
         )
       ) : state.error && !state.data ? (
         <LoadError
