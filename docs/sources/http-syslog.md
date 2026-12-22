@@ -78,6 +78,30 @@ reachability.
 UDP can lose or reorder messages and cannot report a persistence failure to the
 sender. Prefer TCP or a durable queue for loss-sensitive telemetry.
 
+### Message format
+
+**Message format** is **Auto** by default: each message is read in the format it looks like.
+Choose CEF, LEEF or key=value (`cef`, `leef` or `kv`) when every message from the sender
+uses it, as the CEF and LEEF [vendor presets](presets.md) do. A message in another format
+is then kept as text without fields, with no severity, rather than read with another
+format's numbers. RFC 5424 and RFC 3164 can be pinned the same way.
+
+A CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise; set the
+source's severity ladder maximum to the sender's ladder (10 for most CEF senders, 8 for
+FortiGate) so High reads as High. A line whose own time cannot be read takes a time from the
+message, or the time it arrived; see
+[The time of a pushed record](presets.md#the-time-of-a-pushed-record).
+
+### Publish the port
+
+A syslog source listens on its own port inside the backend container. Senders reach it only
+once the backend publishes that port and protocol to the network, which a Compose override
+does (deployment section 3.6 shows the file). The syslog presets use ports 5515 to 5519;
+publish the one your source uses, for example `5515:5515/tcp` for the FortiGate preset. A
+supervised update recreates the backend without your override, so apply it again after each
+update. The source's **Listener** check reports a listener that could not start, such as a
+port another source already uses.
+
 ## Check delivery
 
 A push receiver is tested after it is saved. The last step of the Add flow, and the
@@ -115,6 +139,7 @@ Nothing received is never reported as a failed connection: the source reads
 
 ## Related pages
 
+- [Vendor presets](presets.md)
 - [Feeds and field mapping](feeds-mapping.md)
 - [Queues and object stores](queues-object-stores.md)
 - [Known limitations](../releases/known-limitations.md)

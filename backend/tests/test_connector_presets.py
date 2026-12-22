@@ -472,3 +472,39 @@ def test_windows_sample_maps_through_ecs() -> None:
         "4768", "kerberos-authentication-ticket-requested", "198.51.100.7", "alice", "dc-01")
     assert event.timestamp_millis == T0
     assert preset.data_view_pattern == "logs-system.security-*,winlogbeat-*"
+
+
+# --------------------------------------------------------------------------- #
+# The Help Center page lists every preset from the data (SRC SPEC 14)
+# --------------------------------------------------------------------------- #
+PRESETS_PAGE = REPO / "docs" / "sources" / "presets.md"
+_TABLE_START = "<!-- Generated from backend/app/connectors/presets.py; test_connector_presets keeps it current. -->"
+_TABLE_END = "<!-- End of the generated tables. -->"
+_CAPABILITY_WORDS = {"fields_mapped": "Fields mapped", "partly_mapped": "Partly mapped", "message_only": "Message only"}
+_ROLE_WORDS = {"alerts": "Alerts", "events": "Events"}
+
+
+def render_presets_tables() -> str:
+    """The generated block of ``docs/sources/presets.md``, from :data:`PRESETS`."""
+    reg = get_registry()
+    lines = [_TABLE_START, "", "| Preset | Connector | Records are | Maps | Checked | Vendor page |",
+             "| --- | --- | --- | --- | --- | --- |"]
+    for p in PRESETS:
+        link = p.links[0]
+        page = "Your product's own guide" if link.href.startswith("help:") else f"[{link.label}]({link.href})"
+        lines.append(f"| {p.name} | {reg.manifest(p.base_type).display_name} | {_ROLE_WORDS[p.role]} | "
+                     f"{_CAPABILITY_WORDS[p.capability]} | {p.verified_on} | {page} |")
+    lines += ["", f"{len(PRESETS)} presets ship in this release.", "", "### Held presets", "",
+              "| Product | Why it is held | Follow-up |", "| --- | --- | --- |"]
+    for held in HELD_PRESETS:
+        lines.append(f"| {held.name} | {held.reason} | {held.follow_up} |")
+    lines += ["", _TABLE_END]
+    return "\n".join(lines)
+
+
+def test_docs_presets_page_lists_every_preset() -> None:
+    text = PRESETS_PAGE.read_text(encoding="utf-8")
+    start = text.index(_TABLE_START)
+    end = text.index(_TABLE_END) + len(_TABLE_END)
+    assert text[start:end] == render_presets_tables(), (
+        "docs/sources/presets.md is out of date: paste render_presets_tables() between its markers")

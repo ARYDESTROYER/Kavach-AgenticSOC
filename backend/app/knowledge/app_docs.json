@@ -464,6 +464,17 @@
    "path": "sources/",
    "tier": "guide"
   },
+  "sources/presets.md": {
+   "title": "Vendor presets",
+   "description": "Named starting points for common products over the connectors Agentic SOC already ships, with the steps on the vendor's side.",
+   "nav": [
+    "Administer",
+    "Connect data sources",
+    "Vendor presets"
+   ],
+   "path": "sources/presets/",
+   "tier": "guide"
+  },
   "sources/support-matrix.md": {
    "title": "Source support matrix",
    "description": "Connector availability, dependencies, acknowledgement boundaries, and validation status for Agentic SOC 0.2.",
@@ -7659,6 +7670,94 @@
    "console": []
   },
   {
+   "id": "sources/presets#:0",
+   "page": "sources/presets.md",
+   "anchor": "",
+   "heading": "",
+   "text": "This guide applies to **Agentic SOC 0.2**. A vendor preset is a named starting point for a\nproduct, such as Fortinet FortiGate or AWS CloudTrail, over a connector Agentic SOC already\nships. It fills in the connector, the message format, the field mapping and the severity\nladder or severity values, lists the steps on the vendor's side, and carries a synthetic\nsample you can preview before you save. Every value it fills in can be changed before you\nsave, and nothing about a preset is secret.\n\nA source remembers which preset it started from as `config.preset_id`. The id is set only\nwhen the source is created, and no later save can add or change it. A save that changes the\nsource's connector type drops it. No investigation, routing or decision reads it: a preset\nchanges what a source is configured with, never how a case is decided.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#how-much-a-preset-maps:0",
+   "page": "sources/presets.md",
+   "anchor": "how-much-a-preset-maps",
+   "heading": "How much a preset maps",
+   "text": "| Word | Meaning |\n| --- | --- |\n| Fields mapped | Address, user, host, rule, severity and time come from each record. |\n| Partly mapped | Some fields come from each record; the preset says which do not. |\n| Message only | Stored and searchable as text. Addresses, users and rules are not extracted yet. |",
+   "console": []
+  },
+  {
+   "id": "sources/presets#presets-in-this-release:0",
+   "page": "sources/presets.md",
+   "anchor": "presets-in-this-release",
+   "heading": "Presets in this release",
+   "text": "<!-- Generated from backend/app/connectors/presets.py; test_connector_presets keeps it current. -->",
+   "console": []
+  },
+  {
+   "id": "sources/presets#presets-in-this-release:1",
+   "page": "sources/presets.md",
+   "anchor": "presets-in-this-release",
+   "heading": "Presets in this release",
+   "text": "| Preset | Connector | Records are | Maps | Checked | Vendor page |\n| --- | --- | --- | --- | --- | --- |\n| Fortinet FortiGate (CEF) | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | config log syslogd setting (FortiOS 7.4.1 CLI reference) |\n| Check Point Log Exporter (CEF) | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | Log Exporter Advanced Configuration in CLI (R81) |\n| Cisco ASA (syslog) | Syslog (RFC 3164 / 5424) | Events | Message only | 2026-12-22 | ASA General Operations CLI Configuration Guide 9.22, Logging |\n| Microsoft Defender XDR events (Event Hubs) | Azure Event Hubs | Events | Partly mapped | 2026-12-22 | Stream Microsoft Defender XDR events to Azure Event Hubs |\n| Microsoft Entra ID sign-in and audit logs (Event Hubs) | Azure Event Hubs | Events | Partly mapped | 2026-12-22 | Stream Microsoft Entra logs to an event hub |\n| Amazon GuardDuty findings (S3 export) | AWS S3 / Security Lake | Alerts | Partly mapped | 2026-12-22 | Exporting generated GuardDuty findings to Amazon S3 buckets |\n| AWS CloudTrail (S3) | AWS S3 / Security Lake | Events | Partly mapped | 2026-12-22 | Getting and viewing your CloudTrail log files |\n| Google Cloud audit logs (Pub/Sub) | Google Cloud Pub/Sub | Events | Partly mapped | 2026-12-22 | Route logs to supported destinations |",
+   "console": []
+  },
+  {
+   "id": "sources/presets#presets-in-this-release:2",
+   "page": "sources/presets.md",
+   "anchor": "presets-in-this-release",
+   "heading": "Presets in this release",
+   "text": "| Azure resource and activity logs (Event Hubs) | Azure Event Hubs | Events | Partly mapped | 2026-12-22 | Stream Azure monitoring data to an event hub |\n| Suricata alerts (EVE JSON over HTTP) | Generic Webhook (HTTP push) | Events | Fields mapped | 2026-12-22 | EVE JSON format |\n| Zeek logs (JSON over HTTP) | Generic Webhook (HTTP push) | Events | Partly mapped | 2026-12-22 | Zeek log formats |\n| Windows Security events (Elastic Agent or Winlogbeat) | Elasticsearch / ELK | Events | Partly mapped | 2026-12-22 | Winlogbeat exported fields, security module |\n| Any CEF sender over syslog | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | Your product's own guide |\n| Any LEEF sender over syslog | Syslog (RFC 3164 / 5424) | Events | Partly mapped | 2026-12-22 | Your product's own guide |\n| ECS JSON on Kafka (Logstash, Beats, Vector) | Apache Kafka / Redpanda | Events | Fields mapped | 2026-12-22 | Your product's own guide |\n| Log shippers over HTTP (Fluent Bit, Vector) | Generic Webhook (HTTP push) | Events | Partly mapped | 2026-12-22 | HTTP output |\n\n16 presets ship in this release.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#held-presets:0",
+   "page": "sources/presets.md",
+   "anchor": "held-presets",
+   "heading": "Held presets",
+   "text": "| Product | Why it is held | Follow-up |\n| --- | --- | --- |\n| Palo Alto Networks firewall (CEF) | Palo Alto Networks publishes CEF formats only up to PAN-OS 10.0 and does not support them on current releases. | Delimited parser or a key=value custom format |\n| CrowdStrike Falcon SIEM Connector | Its setup documentation needs a customer sign-in to check. The generic CEF preset covers its CEF output. | Revisit with a tenant |\n| GitHub audit log streaming | It posts to an HTTP Event Collector path that Agentic SOC does not serve. | HTTP Event Collector alias path |\n| Stock HTTP Event Collector senders | Fluent Bit's splunk output and Splunk forwarders post to an HTTP Event Collector path that Agentic SOC does not serve. | HTTP Event Collector alias path |\n| OpenTelemetry Collector | Its HTTP exporter sends OTLP, one nested document per request, which needs an OTLP unwrap. | OTLP envelope |\n| AWS VPC Flow Logs | Space-delimited text with a header line, which needs a delimited parser. | Delimited parser |\n| PAN-OS default CSV | Comma-separated fields per log type, which needs a delimited parser. | Delimited parser or a key=value custom format |\n| CrowdStrike Falcon Data Replicator | Its SQS message is not an S3 object created notification. | Data Replicator message shape |\n| Okta event hooks | Okta asks for a one-time verification handshake that the webhook receiver does not answer. | Webhook verification |\n| Cisco ASA with fields | The ASA puts addresses inside the message text, which needs a message ID parser. | ASA message ID parser |",
+   "console": []
+  },
+  {
+   "id": "sources/presets#held-presets:1",
+   "page": "sources/presets.md",
+   "anchor": "held-presets",
+   "heading": "Held presets",
+   "text": "<!-- End of the generated tables. -->\n\nEach preset was checked against the vendor pages named on it on the date it shows. Vendor\nsteps can change; if a step no longer matches your product, follow the vendor's page and\ntell us.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#syslog-presets-need-their-port-published:0",
+   "page": "sources/presets.md",
+   "anchor": "syslog-presets-need-their-port-published",
+   "heading": "Syslog presets need their port published",
+   "text": "Each syslog preset uses its own unprivileged port (5515 to 5519), so two presets can run\nside by side. Senders reach a syslog source only once the Agentic SOC backend publishes that\nport and protocol, which a Compose override does; see\nPublish the port. A supervised update recreates the\nbackend without your override, so apply it again after each update.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#the-time-of-a-pushed-record:0",
+   "page": "sources/presets.md",
+   "anchor": "the-time-of-a-pushed-record",
+   "heading": "The time of a pushed record",
+   "text": "A pushed record keeps its own time when Agentic SOC can read it. When it cannot (an RFC 3164\nsyslog line has no year and no time zone, and a CEF line over syslog loses its syslog\nheader), the event takes, in order:\n\n1. a time read from the message that carries a time zone: CEF `rt`, FortiGate\n   `FTNTFGTeventtime`, LEEF `devTime` or the RFC 5424 header;\n2. the queue's own time, for Kafka, Amazon Kinesis, Azure Event Hubs, Google Cloud Pub/Sub and\n   S3 event notifications; or\n3. the time Agentic SOC received it.\n\nThe record itself is unchanged and its event id does not move. A time without a zone is\nnever read, because it would be a guess.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#severity-is-read-once:0",
+   "page": "sources/presets.md",
+   "anchor": "severity-is-read-once",
+   "heading": "Severity is read once",
+   "text": "A push source's severity ladder maximum, such as 10 for CEF, is applied once, when the\nrecord is read. Before 0.2.2 it was applied a second time by every later reader, so a push\nsource with a ladder maximum read every event as Critical. Pull sources are unchanged.\n\nA severity values map turns a vendor's words or an inverted ladder into numbers: Suricata\npriority 1 reads as High, Google Cloud's `ERROR` as 75. See\nFeeds and field mapping.",
+   "console": []
+  },
+  {
+   "id": "sources/presets#trademarks:0",
+   "page": "sources/presets.md",
+   "anchor": "trademarks",
+   "heading": "Trademarks",
+   "text": "Product names are trademarks of their owners. Agentic SOC uses them only to say which\nproducts it works with, and this implies no endorsement.",
+   "console": []
+  },
+  {
    "id": "sources/support-matrix#:0",
    "page": "sources/support-matrix.md",
    "anchor": "",
@@ -7867,6 +7966,22 @@
    "console": []
   },
   {
+   "id": "sources/http-syslog#message-format:0",
+   "page": "sources/http-syslog.md",
+   "anchor": "message-format",
+   "heading": "Message format",
+   "text": "**Message format** is **Auto** by default: each message is read in the format it looks like.\nChoose CEF, LEEF or key=value (`cef`, `leef` or `kv`) when every message from the sender\nuses it, as the CEF and LEEF vendor presets do. A message in another format\nis then kept as text without fields, with no severity, rather than read with another\nformat's numbers. RFC 5424 and RFC 3164 can be pinned the same way.\n\nA CEF line's severity is on a ladder of 0 to 10 unless the sender says otherwise; set the\nsource's severity ladder maximum to the sender's ladder (10 for most CEF senders, 8 for\nFortiGate) so High reads as High. A line whose own time cannot be read takes a time from the\nmessage, or the time it arrived; see\nThe time of a pushed record.",
+   "console": []
+  },
+  {
+   "id": "sources/http-syslog#publish-the-port:0",
+   "page": "sources/http-syslog.md",
+   "anchor": "publish-the-port",
+   "heading": "Publish the port",
+   "text": "A syslog source listens on its own port inside the backend container. Senders reach it only\nonce the backend publishes that port and protocol to the network, which a Compose override\ndoes (deployment section 3.6 shows the file). The syslog presets use ports 5515 to 5519;\npublish the one your source uses, for example `5515:5515/tcp` for the FortiGate preset. A\nsupervised update recreates the backend without your override, so apply it again after each\nupdate. The source's **Listener** check reports a listener that could not start, such as a\nport another source already uses.",
+   "console": []
+  },
+  {
    "id": "sources/http-syslog#check-delivery:0",
    "page": "sources/http-syslog.md",
    "anchor": "check-delivery",
@@ -7920,6 +8035,22 @@
    "anchor": "check-delivery",
    "heading": "Check delivery",
    "text": "The **Receiver checks** for a queue, broker, object store or file are:\n\n- **Consumer**: whether the client package is installed in this backend image (the\n  lean `core` image omits most), and whether the consumer started and has run without\n  failing since. A consumer that keeps failing reads **Fail** with the error, its\n  credentials redacted. For a file receiver: whether the path is readable and how many\n  files match.\n- **Recent deliveries**: events received in the last 24 hours and the newest one, or\n  \"Listening, nothing received yet.\"\n\nThese checks stop at the client library, the receiver's state and the deliveries it has\nseen: the test does not connect to the broker, read a topic, measure consumer lag or\npeek at messages. **Preview parse** on the last step of the Add flow and on the\nsource's **Test** tab shows how a pasted payload would be parsed and normalised, and\nsuggests field mappings, without ingesting anything.",
+   "console": []
+  },
+  {
+   "id": "sources/queues-object-stores#records-lists-notification-keys-and-time:0",
+   "page": "sources/queues-object-stores.md",
+   "anchor": "records-lists-notification-keys-and-time",
+   "heading": "Records lists, notification keys and time",
+   "text": "Some services wrap many records in one message or file: AWS CloudTrail files hold\n`{\"Records\": [...]}`, and Azure diagnostic settings, Microsoft Entra ID and Microsoft\nDefender XDR send `{\"records\": [...]}` to Event Hubs. Set **Records list field** to the\nlist's field name (`Records` or `records`) and each entry becomes one event, numbered in\nthe order it arrives, so a retried message gives the same event ids. Entries that are not\nobjects are kept as message records, an empty list gives no events, and fields beside the\nlist are not copied into the records. Leave the field blank when each message is one\nrecord. It applies to every payload receiver except syslog\n(`422 source_records_path_invalid` elsewhere).\n\nFor S3, choose the **sqs-notification** discovery mode when the service names its files\nout of order, as CloudTrail and GuardDuty do: **list** mode reads the keys after the last one\nit processed and would skip a file written later under an earlier name. Amazon S3\nURL-encodes the object key in a notification (a space arrives as `+`); Agentic SOC decodes it\nbefore reading the object.",
+   "console": []
+  },
+  {
+   "id": "sources/queues-object-stores#records-lists-notification-keys-and-time:1",
+   "page": "sources/queues-object-stores.md",
+   "anchor": "records-lists-notification-keys-and-time",
+   "heading": "Records lists, notification keys and time",
+   "text": "A record whose own time cannot be read takes the queue's own time when there is one: the\nKafka message timestamp, the Kinesis approximate arrival time, the Event Hubs enqueued time,\nthe Pub/Sub publish time or the S3 notification's event time. A backlog read after an\noutage is then dated when it was queued, not when it was read. SQS, RabbitMQ, NATS, MQTT and\nRedis Streams use the time Agentic SOC received the message. See\nVendor presets for the presets over these receivers.",
    "console": []
   },
   {
@@ -8000,6 +8131,14 @@
    "anchor": "mapping-priority",
    "heading": "Mapping priority",
    "text": "The native ID (`event.id`, `_id`, `uuid`) is not mapped; it is read from the record.\nThe OCSF mapper preserves the original record even when a field has no canonical home.\nCorrect mapping is still essential because correlation, risk, filters, and case\nreadability depend on canonical fields. The test's **Mapping coverage** and **Entity\ncoverage** checks report how often each mapped field is set in the data, and the\nsource page's **Fields** tab shows what the last test saw.",
+   "console": []
+  },
+  {
+   "id": "sources/feeds-mapping#severity-values:0",
+   "page": "sources/feeds-mapping.md",
+   "anchor": "severity-values",
+   "heading": "Severity values",
+   "text": "A source's severity is read on its own ladder. Set the **severity ladder maximum** when the\nsource rates severity on a numeric ladder other than 0 to 100: 10 for most CEF senders, 8 for\nFortiGate, 16 for Wazuh rule levels. On a push source the maximum is applied once, when the\nrecord is read; on a pull source, when the stored value is read.\n\nWhen a source sends words, or a ladder where a low number is the most severe, a push source\ncan carry **severity values** (`config.severity_value_map`): a map from up to 32 values to\nnumbers, read before the ladder maximum. Keys are matched without regard to case, and `*`\nmaps any value not listed. Suricata's priority is an example: `{\"1\": 75, \"2\": 50, \"3\": 30,\n\"*\": 10}` reads priority 1 as High, 2 as Medium, 3 as Low and anything else as\nInformational. A preset sets either a ladder maximum or severity values, never both. The\nmap never changes the stored record, so event ids do not move. A pull source refuses the\nkey (`422 source_severity_map_invalid`).\n\nA pushed record whose own time cannot be read takes a time from the message, the queue's\nown time or the time it arrived; see\nThe time of a pushed record.",
    "console": []
   },
   {

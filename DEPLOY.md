@@ -387,6 +387,11 @@ and pass the same `-f` on every later command that creates or recreates containe
 supervised update recreates the backend from the base file and its release override
 only, so run that command again after an update.
 
+The syslog vendor presets (Help Center, Connect data sources, Vendor presets) each seed
+their own port so they can run side by side: FortiGate 5515/tcp, Check Point 5516/tcp,
+Cisco ASA 5517/udp, any CEF sender 5518/tcp and any LEEF sender 5519/tcp. Publish only the
+ones your sources use, with the protocol the source uses, in the same override.
+
 For encrypted Syslog, set the source protocol to `tls`, mount the server certificate
 and private key into the backend container, and configure their **container paths** as
 `tls_cert_file` and `tls_key_file`. A private-key password, when required, is supplied

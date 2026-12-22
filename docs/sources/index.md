@@ -125,6 +125,7 @@ boundary in the [support matrix](support-matrix.md).
 
 ## Related pages
 
+- [Vendor presets](presets.md)
 - [Pull sources](pull.md)
 - [HTTP and syslog](http-syslog.md)
 - [Queues and object stores](queues-object-stores.md)
