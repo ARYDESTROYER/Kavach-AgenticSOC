@@ -39,7 +39,8 @@ held), S18 (`engine/priority.py` and `engine/demo_sources.py` are SRC part 1 row
   "Format", default blank, placeholder "Records", the section 10 help sentence) to every payload
   receiver except syslog. Both augmentations are guarded so a failure never breaks the listing.
 * `GET /api/connectors` therefore carries `presets` on each manifest; the whole list serialises to
-  36,519 bytes against the 49,152 byte cap the tests hold.
+  36,497 bytes against the 49,152 byte cap the tests hold (36,519 before the review's one sentence
+  Kafka summary).
 
 ### 1.3 Severity read once (SRC-D23, S9)
 
@@ -103,7 +104,8 @@ held), S18 (`engine/priority.py` and `engine/demo_sources.py` are SRC part 1 row
     save the stored value is kept and a request value ignored; a type change drops it when the
     preset's base type no longer matches.
   * `records_path`: payload receivers other than syslog only, one field name of letters, digits and
-    underscores up to 64 characters, else `422 source_records_path_invalid`; blank removes it.
+    underscores up to 64 characters, else `422 source_records_path_invalid`; blank removes it. A
+    syslog receiver ignores a stored value at read.
   * `severity_value_map`: sources that receive events only, up to 32 values mapped to numbers 0 to
     1000, else `422 source_severity_map_invalid`; `null` or `{}` removes it; keys stored lower-cased.
 * `seed_preset_evidence_fields` (SRC-D16): a new source created from the Windows preset gets its own
@@ -157,19 +159,22 @@ seeded history times are deterministic.
    ships severity values for the words and the numbers 0 to 10 instead of a ceiling, its time comes
    from `rt` (epoch milliseconds), and its capability is `partly_mapped` (the SPEC allowed 5.5 to
    change it from `fields_mapped`).
-4. **Unchanged stored values are not checked again.** On an update, `records_path` and
-   `severity_value_map` are validated only when the request changes them from the stored value, and
-   a stored `preset_id` unknown to this release is kept while the type is unchanged. A value stored
-   by an older or newer release therefore never blocks an unrelated edit; the read path ignores or
-   repairs an invalid stored value as the SPEC says.
+4. **Unchanged stored values are not checked again while the type stays the same.** On an update
+   that keeps the source's type, `records_path` and `severity_value_map` are validated only when the
+   request changes them from the stored value, and a stored `preset_id` unknown to this release is
+   kept. A value stored by an older or newer release therefore never blocks an unrelated edit; the
+   read path ignores or repairs an invalid stored value as the SPEC says. A type change checks both
+   keys again, so a key the new type refuses answers `422` as SPEC 4.8 says (review R1 and T2).
 5. **Commit order.** The severity split (SPEC step 4) was committed before the receiver changes
    (step 3), because the receivers' tests read the resolver. The content of each step is as written.
 6. **The push role control** in `feeds-mapping.md` is part 2's (it documents a Console control); part
    1 documents severity values and the time of a pushed record there.
 7. **The KGD link rule test** in `test_connector_presets.py` skips while `scripts/build_key_guides.py`
-   is absent (KGD part 1 is a sibling package). After the merge it asserts the shared hosts are in
-   both allowlists and, if KGD exposes a link check function under one of four names, that both
-   rules agree on the shared table.
+   is absent (KGD part 1 is a sibling package). After the merge it requires `LINK_HOSTS` and
+   `check_href`, asserts the shared hosts are in both allowlists, and calls
+   `check_href(href, file=..., path=...)` on every https row of the shared table (a `GuideError`
+   is a refusal). `check_link`'s https branch uses `check_href`'s pattern and character rule, so the
+   test passes after the merge; the fixer ran it against KGD's generator at `7b0a7e37` (review T1).
 8. **Hand-off file.** The hand-off the SPEC names `HANDOFF-SRC-part2.md` is section 6 of this note;
    that file only points here.
 
@@ -243,10 +248,16 @@ address after redirects). The results are in each preset's `verified_against` an
   `links` (`label`, `href` (`https:` or `help:`), `publisher`), `verified_on`, `verified_against`,
   `unmapped_note`, `sample`, `sample_content_type`. Held rows are server data in `HELD_PRESETS`
   (`name`, `reason`, `follow_up`), not on the wire; the presets page lists them.
-* **Applying a preset** (the Console does it at create, SRC-D1): copy `config` into the draft, set
-  `config.preset_id`, copy `field_mapping`, `severity_scale_max` and, for the pull preset,
+* **Applying a preset** (the Console does it at create, SRC-D1, SPEC 6.2): copy `config` into the
+  draft and set `config.preset_id`; for a push preset write `preset.role` to `config.role` (ingest
+  reads it through `push_role_declared`, so leaving it out changes routing), and for the pull
+  preset use it as the suggested feed role in Choose data; copy each `field_mapping` entry into
+  `draft.mappings`, which `saveDraft` writes as top-level config keys such as `source_ip_field`
+  (Round 19 S12: one place for mappings; both the receivers' `_effective_prefs` and the
+  Elasticsearch connector read those keys, and `saveDraft` strips mapping keys from
+  `field_mappings_extra`); copy `severity_scale_max` and, for the pull preset,
   `data_view_pattern`. The server checks `preset_id` only at create and seeds the Windows evidence
-  list itself.
+  list itself. `test_connector_presets._preset_receiver` applies a preset the same way.
 * **Parse preview.** `POST /api/sources/parse-preview` takes `severity_scale_max` (send it only to a
   server whose manifests carry `presets`, SRC-D21); each event has `time_source`; the preview
   unwraps `records_path` and applies `severity_value_map` from the draft config.
@@ -259,6 +270,15 @@ address after redirects). The results are in each preset's `verified_against` an
 * **Records field order.** The Records list field sits in the "Format" group after the connector's
   own fields; the syslog select's new option values are listed in 1.4 (labels are the raw values
   until readable option labels land, a ROADMAP item).
+* **Copy.** SPEC 10's Browse detail line "From rt or the syslog header" is now incomplete: a time
+  read from the message also comes from FortiGate `FTNTFGTeventtime` and LEEF `devTime`. Write "From
+  the time in the message" (or name `rt`, `FTNTFGTeventtime`, `devTime` and the RFC 5424 header).
+* **Docs for part 2.** Part 1 documents only what the server does; part 2 adds, with the Console:
+  a "Start from a preset" how-to on `docs/sources/presets.md` (Add a source, search the product,
+  review the filled values, preview the sample, save) and Browse connectors; the Severity values
+  control and the push role control in `docs/sources/feeds-mapping.md`; and a check, for REC, that
+  `presets.md` describes the shipped Console. Until then `presets.md` describes the presets' data
+  and links, not a Console flow.
 
 ## 7. Merge notes
 
@@ -268,7 +288,10 @@ Files this package shares with sibling wave 1 packages: `connectors/base.py` and
 `webui/src/lib/types.ts`, `types-sources.ts`, `docs/sources/http-syslog.md` (KGD's edits first, per
 S7), `mkdocs.yml`, `DEPLOY.md`. After the merge, regenerate `webui/openapi.json`,
 `api-types.gen.ts` (`npm run gen:types`) and the knowledge corpus, and run
-`test_connector_presets.py` so the KGD link rule test runs instead of skipping.
+`test_connector_presets.py` so the KGD link rule test runs instead of skipping; it is expected to
+pass. When a preset or a connector's display name changes, rewrite the generated presets table
+with `cd backend && python -m tests.test_connector_presets --write` (the test's failure message
+names the same command).
 
 ## 8. For REC
 
@@ -278,8 +301,9 @@ S7), `mkdocs.yml`, `DEPLOY.md`. After the merge, regenerate `webui/openapi.json`
   from. Changed: pushed records without a readable time take the time in the message, the queue's
   time or the time they arrive, in that order; syslog Message format offers CEF, LEEF and key=value.
   Fixed: a severity ladder maximum on a push source was applied twice, so its events read as
-  Critical; S3 notification keys with spaces or special characters. (Part 2 adds Browse, the
-  push role control, category marks and the source page.)
+  Critical; S3 notification keys with spaces or special characters; a settings write that changes
+  a source now reaches its running receiver without a restart (review R3). (Part 2 adds Browse,
+  the push role control, category marks and the source page.)
 * **What's new.** The SPEC's highlight with `{n}` = 16: "Find your product in Add a source. 16 vendor
   presets fill in the connector, the format, the field mapping and the severity ladder, with the
   steps on the vendor's side and a sample you can preview. In Demo Mode, Browse connectors shows them
@@ -298,14 +322,66 @@ S7), `mkdocs.yml`, `DEPLOY.md`. After the merge, regenerate `webui/openapi.json`
   lose messages while Agentic SOC restarts and is message only; the Windows preset's evidence list
   is a copy of the global list at creation; hunts read a push source only through its newest 500
   events; a rollback to 0.2.1 stops applying records lists, severity values and the time chain, and
-  a ceiling on a push source reads Critical again.
+  a ceiling on a push source reads Critical again; a push source's ceiling is applied once, at
+  ingest, so a raw value above it is clamped there with no "out of range" reading on the case and
+  no log line (pull sources keep both; review T3); a re-delivered record with no readable time is
+  dated by its arrival, so when a rule-only record (no address, user or host) is retried after the
+  correlation look-back window or a restart, the retry can fall into another five-minute rule
+  bucket and open a second case holding the same event id (webhook, HTTP Event Collector, SQS raw,
+  RabbitMQ, NATS, MQTT, Redis Streams, file and syslog; queues with a transport time are not
+  affected; review R2).
 * **ROADMAP (Round 21).** The held presets with their follow ups (delimited parser, HTTP Event
   Collector alias path, OTLP envelope, webhook verification, ASA message ID parser, Data Replicator
   message shape, a tenant check of the CrowdStrike SIEM Connector); LEEF `devTime` and CEF `rt`
   forms without a zone; storing a push event's projected magnitude; readable option labels for
   manifest selects; `eventID` and other vendor ids as event identity; GuardDuty updates as new
-  activity on a case; a server-side preset application for API clients if asked for.
+  activity on a case; a server-side preset application for API clients if asked for; an ingest
+  time notice when a push value is above its declared ceiling (one log line per source and
+  ceiling, reusing the bounded dedupe set in `engine/priority.py`; review T3); a lookup of open
+  cases of the same source and rule for an event id already held, before a rule-grouped cluster of
+  arrival-dated events opens a new case (review R2); re-verify every preset's vendor pages each
+  release, with an age warning at 180 days like the key guides' (review T10).
 * **AGENTS.md layout lines.** `connectors/presets.py` (presets as data, `PRESETS`, `HELD_PRESETS`,
   the text and link rules); the receiver config keys `records_path` and `severity_value_map` and the
   time chain (`receivers/common.fallback_clock`, `formats.message_time_ms`);
   `priority.declared_severity_scale_max` and `is_push_source`; `ConnectorManifest.presets`.
+
+## 9. Review and fixes
+
+Two independent reviews read part 1 at `e69618a5`: one on the contract, correctness and the
+non-negotiables (R1 to R4), one on tests, docs and operability (T1 to T12). The fixer checked each
+finding against the code, fixed the confirmed ones on `r21/src` and recorded the rest here.
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| R1, T2 (type change gets round the kind rules) | Confirmed | `source_config_extras` exempts an unchanged `records_path` or `severity_value_map` only while the type stays the same, on both write routes; a syslog receiver ignores a stored `records_path` at read. Tests: the type change answers `422` on both routes, an invalid stored value survives an unrelated save, an unknown stored `preset_id` is kept on a same type save and dropped on a type change |
+| R2 (#4 edge: an arrival-dated retry can open a second case) | Confirmed | A known limitation for REC (section 8) with a ROADMAP item for an event id lookup; SPEC 8 #4 holds for event ids, not for the rule bucket of an arrival-dated retry after the look-back window or a restart. `test_rule_clusters_no_longer_share_bucket_zero` already pins the bucket change |
+| R3 (settings write never reconciles receivers) | Confirmed (predates this package) | `PUT /api/settings` reconciles the receivers when its sources differ from the stored ones, as `POST /api/sources` does. Test in `test_receiver_reconciliation.py`, which fails before the change |
+| R4 (hand-off leaves out `role` and where the mapping goes) | Confirmed | Section 6 says a push preset's `role` goes to `config.role` and the mapping goes to `draft.mappings`, saved as top-level config keys. The review's suggested `field_mappings_extra` would contradict Round 19 S12 and `saveDraft`, so it is not used; the parse table test now applies a preset as the Console does |
+| T1 (KGD seam test fails after the merge; rules disagree) | Confirmed | `check_link`'s https branch uses `check_href`'s pattern and character rule; the test calls `check_href(href, file=, path=)` and catches only `GuideError`; seven rows added. Run against KGD's generator at `7b0a7e37`: the old test fails, the new one passes |
+| T3 (push sources never read out of range; docs still promise it) | Confirmed | `USAGE.md` and `presets.md` say the out of range reading and its log line are for pull sources; known limitation and a ROADMAP item for an ingest time notice (section 8); a test pins the push clamp and the pull notice |
+| T4 (syslog ports written by hand) | Confirmed | The generated table gains a Syslog port column; `test_written_syslog_ports_match_the_presets` checks DEPLOY.md 3.6, the presets page range and the syslog page against `PRESETS` |
+| T5 (API reference not updated) | Confirmed | `docs/reference/api.md`: the three `422` codes with their messages, the parse preview's `severity_scale_max` and `time_source`, manifest `presets`, how a client applies a preset and the `preset_id` rule; knowledge regenerated (1,507 chunks) |
+| T6 (corpus test asserts too little) | Confirmed | The corpus test compares id, time, severity, address, user, host, rule and rule name with what the same receivers read at `05583ede`, run by the fixer on that tree; two times differ on purpose (SRC-D9) and the test names them |
+| T7 (page promises steps it does not hold; part 2 docs not handed off) | Confirmed | The page description now says it links to each vendor's setup pages; section 6 lists the docs part 2 adds |
+| T8 (no command to regenerate the table) | Confirmed | `cd backend && python -m tests.test_connector_presets --write` rewrites the block; the failure message and section 7 name it |
+| T9 (ISO dates, banner, two sentence summary) | Confirmed | "Checked on" dates read "22 December 2026"; the banner names its audience; the Kafka preset's summary is one sentence (presets JSON 36,497 bytes) |
+| T10 (no stale check on presets) | Confirmed | A ROADMAP item for REC: re-verify each release, with an age warning at 180 days like the key guides' (a failing test would break CI on a calendar date) |
+| T11 (spine comment names the wrong round; dead assertion) | Confirmed | The comment names the Round 19 merge into Testing; the dead assertion and its import are gone |
+| T12 (hand-off: mapping destination; message time copy) | Confirmed | Section 6 as in R4, and a copy note for the Browse detail line |
+
+The fixer added eight tests (four in `test_source_upsert_presets.py`, one each in
+`test_receiver_reconciliation.py`, `test_connector_presets.py`, `test_receivers_envelope.py` and
+`test_severity_read_once.py`) and corrected three (the link seam, the corpus golden and the parse
+table's preset application).
+
+Fixer gates, 22 December 2026, with proxy and AWS variables unset: 126 backend test files (every
+file that imports or pins a module the fixes changed: the settings and source routes, the
+receivers, the presets, the knowledge corpus, plus the package's own files and the verdict
+stability gate) read 4,526 passed, 11 skipped and 0 failed; ruff 0.12.5 fatal set clean over
+`backend/app` and `backend/tests`; `check:types` no drift; `npm run lint` 0 errors and 0 warnings;
+`npm run build:app` clean (3,828 modules, entry 318,013 bytes unstamped, unchanged);
+`scripts/check_docs.py` (100 pages), `build_app_knowledge.py --check` (1,507 chunks),
+`docs:bundle` and `docs:check`, `check_version.py`, `build_release_notes.py --check` and
+`check_ci_contract.py` pass. The spine (`case_manager.py`, `risk.py`, `signatures.py`) still has
+an empty diff against `92ace0fe`, and no added line or commit message carries an en or em dash.
