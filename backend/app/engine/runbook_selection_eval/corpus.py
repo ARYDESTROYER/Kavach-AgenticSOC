@@ -103,6 +103,37 @@ def scenario_case_facts(scenario: SelectionScenario) -> CaseFacts:
     )
 
 
+def scenario_selection_input(scenario: SelectionScenario) -> Any:
+    """The selector's input for ``scenario`` before the verdict: Rules' facts, plus the rule
+    names, the source-reported techniques and the operator's declared techniques and
+    descriptions for the methods other than Rules."""
+    from ..runbook_select import BASIS_BEFORE, SelectionInput
+
+    facts = scenario_case_facts(scenario)
+    wanted = set(facts.rule_values)
+    techniques: list[str] = []
+    descriptions: list[str] = []
+    for rule in scenario.operator_rules:
+        if rule.name not in wanted:
+            continue
+        for raw in rule.mitre:
+            technique = technique_id(raw)
+            if technique and technique not in techniques:
+                techniques.append(technique)
+        if rule.description.strip() and rule.description.strip() not in descriptions:
+            descriptions.append(rule.description.strip())
+    return SelectionInput(
+        facts=facts,
+        basis=BASIS_BEFORE,
+        rule_names=tuple(scenario.rule_names),
+        source_techniques=tuple(t for t in (technique_id(v) for v in scenario.source_techniques) if t),
+        operator_techniques=tuple(techniques),
+        operator_descriptions=tuple(descriptions),
+        facts_recorded=True,
+        primary_rule=facts.rule_values[0] if facts.rule_values else None,
+    )
+
+
 # --------------------------------------------------------------------------- #
 # The tune split
 # --------------------------------------------------------------------------- #
@@ -490,5 +521,6 @@ def kinds_count(scenarios: Iterable[SelectionScenario]) -> dict[str, int]:
 __all__ = [
     "FALLBACK_ID", "HOLDOUT_PATH", "OperatorRule", "SCENARIO_KINDS", "SelectionScenario",
     "holdout_present", "kinds_count", "load_holdout", "load_scenarios", "scenario_case_facts",
-    "scenario_from_json", "scenario_json", "scenarios_of", "tune_scenarios",
+    "scenario_from_json", "scenario_json", "scenario_selection_input", "scenarios_of",
+    "tune_scenarios",
 ]

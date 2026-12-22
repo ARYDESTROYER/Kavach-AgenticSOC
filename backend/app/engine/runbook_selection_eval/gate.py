@@ -19,7 +19,7 @@ import random
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Iterable, Sequence
+from typing import Any, Callable, Iterable, Sequence
 
 from ..runbook_match import MatchableRunbook, matchable_catalog
 from .corpus import FALLBACK_ID, HOLDOUT_PATH, SelectionScenario
@@ -123,32 +123,41 @@ def builtin_catalogue() -> tuple[MatchableRunbook, ...]:
     return matchable_catalog(builtins, ())
 
 
-def _rules_pick(scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook]) -> Pick:
-    from ..runbook_match import match
-    from .corpus import scenario_case_facts
+def _pick(method: str, scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook],
+          config: Any = None) -> Pick:
+    from ..runbook_select import SelectionContext, select
+    from .corpus import scenario_selection_input
 
-    result = match(scenario_case_facts(scenario), catalogue, fallback=True)
-    if result.winner is None or result.explanation is None:
-        return Pick(scenario.id, None, "none")
-    tier = int(result.explanation.tier)
-    posture = "fallback" if tier == 0 else "guides_agent"
-    return Pick(scenario.id, result.winner.id, posture, tier)
+    selection = select(scenario_selection_input(scenario), catalogue,
+                       SelectionContext(config=config, fallback=True, method=method))
+    winner = selection.winner
+    return Pick(scenario.id, winner.id if winner is not None else None, selection.posture,
+                selection.tier, selection.needs_model)
 
 
-def picker(method: str) -> Callable[[SelectionScenario, Sequence[MatchableRunbook]], Pick]:
-    """The code path that picks for ``method``. Only Rules exists in part 1; the other
-    methods raise ``NotImplementedError`` until their part lands."""
-    if method == "rules":
-        return _rules_pick
-    if method in METHODS:
-        raise NotImplementedError(f"the {method} selection method lands in a later part")
-    raise ValueError(f"unknown selection method {method!r}")
+def picker(method: str, config: Any = None) -> Callable[[SelectionScenario, Sequence[MatchableRunbook]], Pick]:
+    """The code path that picks for ``method`` (``engine.runbook_select.select``), with
+    ``config`` (a ``RunbookSelectionConfig``; the defaults when ``None``). A method whose part
+    has not landed raises ``NotImplementedError`` on its first pick."""
+    if method not in METHODS:
+        raise ValueError(f"unknown selection method {method!r}")
+    if config is None:
+        from ...config import RunbookSelectionConfig
+
+        config = RunbookSelectionConfig()
+
+    def pick(scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook]) -> Pick:
+        return _pick(method, scenario, catalogue, config)
+
+    return pick
 
 
 def run_method(method: str, scenarios: Iterable[SelectionScenario], *,
-               catalogue: Sequence[MatchableRunbook] | None = None) -> tuple[tuple[Pick, ...], float]:
-    """Every scenario's pick under ``method`` and the milliseconds spent per scenario."""
-    pick = picker(method)
+               catalogue: Sequence[MatchableRunbook] | None = None,
+               config: Any = None) -> tuple[tuple[Pick, ...], float]:
+    """Every scenario's pick under ``method`` (with ``config``) and the milliseconds spent per
+    scenario."""
+    pick = picker(method, config)
     entries = tuple(catalogue) if catalogue is not None else builtin_catalogue()
     items = list(scenarios)
     started = time.perf_counter()

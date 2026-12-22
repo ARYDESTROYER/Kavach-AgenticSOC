@@ -67,6 +67,8 @@ def test_rules_golden_unchanged(row: dict) -> None:
     got = golden.rules_outcome_unchanged(facts, entries, moment=row["moment"], prefs=prefs)
     want = {k: row[k] for k in got}
     assert got == want
+    # The Round 21 selector, with the Rules method, chooses exactly the same.
+    assert golden.rules_outcome_selector(facts, entries, moment=row["moment"], prefs=prefs) == want
 
 
 def test_overlay_from_mapping_is_the_demo_overlay() -> None:

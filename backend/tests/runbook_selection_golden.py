@@ -215,6 +215,25 @@ def rules_outcome_unchanged(facts: CaseFacts, entries: tuple[MatchableRunbook, .
     return out
 
 
+def rules_outcome_selector(facts: CaseFacts, entries: tuple[MatchableRunbook, ...], *,
+                           moment: str, prefs: Preferences) -> dict[str, Any]:
+    """The same outcome through the Round 21 selector (``engine.runbook_select.select`` with
+    the Rules method): what the golden table holds the selector to."""
+    from app.config import RunbookSelectionConfig
+    from app.engine.runbook_select import SelectionContext, SelectionInput, select
+
+    basis = "before_verdict" if moment == MOMENT_BEFORE else "after_verdict"
+    selection = select(SelectionInput(facts=facts, basis=basis), entries,
+                       SelectionContext(config=RunbookSelectionConfig(), fallback=True, method="rules"))
+    result = selection.match_result
+    assert result is not None
+    out = outcome_of_match(result)
+    assert (out["winner"], out["tier"], out["tied"]) == (
+        selection.winner.id if selection.winner else None, selection.tier, selection.tied)
+    out["guidance_status"] = guidance_status_unchanged(result, prefs) if moment == MOMENT_BEFORE else None
+    return out
+
+
 # --------------------------------------------------------------------------- #
 # Inputs: the seeded Demo cases and the corpus
 # --------------------------------------------------------------------------- #
@@ -333,7 +352,7 @@ def main(argv: list[str] | None = None) -> int:
 __all__ = [
     "CATALOGUE_BUILTIN", "CATALOGUE_DEMO", "GOLDEN_PATH", "MOMENT_AFTER", "MOMENT_BEFORE",
     "builtin_fingerprint", "catalogue", "facts_from_json", "facts_to_json", "load_table",
-    "mapping_fingerprint", "outcome_of_match", "rules_outcome_unchanged",
+    "mapping_fingerprint", "outcome_of_match", "rules_outcome_selector", "rules_outcome_unchanged",
 ]
 
 if __name__ == "__main__":  # pragma: no cover - a maintainer's command
