@@ -4210,7 +4210,9 @@ class NotificationChannelConfig(BaseModel):
                    region (SES)
     * ``slack`` / ``teams`` / ``webhook`` — the webhook URL may be EITHER a non-secret
                    ``config["url"]`` OR the per-channel secret (preferred for sensitive
-                   URLs); the secret takes precedence.
+                   URLs); the secret takes precedence. Round 21 (KGD-D9): ``teams`` also
+                   takes ``payload_format`` (``adaptive_card`` for a Workflows webhook,
+                   ``message_card`` for the older format; absent means ``message_card``).
     * ``pagerduty`` — routing_key is the SECRET; source_name is non-secret config.
     * ``telegram``  — bot_token is the SECRET; chat_id is non-secret config.
     """

@@ -1181,5 +1181,71 @@ class Round19PlantTests(unittest.TestCase):
         self.assertIn('{"events_routing": dict(EVENTS_ROUTING_CHOICES)}', inspect.getsource(lane.Lane.plant_round19))
 
 
+def _teams_settings(channel: object) -> dict:
+    channels = [] if channel is None else [channel]
+    return {"prefs": {"notifications": {"enabled": False, "channels": channels}}}
+
+
+class Round21KgdPlantTests(unittest.TestCase):
+    """KGD-D9: N saves a Teams channel whose free ``config`` names the Adaptive Card
+    payload format; N-1 reads it and rewrites the preferences; N reads it back unchanged."""
+
+    def test_the_planted_channel_is_one_the_settings_model_accepts(self) -> None:
+        try:
+            with _Backend():
+                from app.config import NotificationChannelConfig
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        channel = NotificationChannelConfig.model_validate(lane.teams_channel())
+        self.assertEqual(channel.id, lane.TEAMS_CHANNEL_ID)
+        self.assertEqual(channel.type, "teams")
+        self.assertEqual(channel.config, {"payload_format": "adaptive_card"})
+        # No address in config and no secret: nothing is ever sent by the lane.
+        self.assertNotIn("url", channel.config)
+        self.assertEqual(channel.configured_secrets, [])
+
+    def test_the_planted_channel_picks_the_adaptive_card(self) -> None:
+        try:
+            with _Backend():
+                from app.notifications.webhook import TeamsChannel
+        except ImportError:  # pragma: no cover
+            self.skipTest("the backend's dependencies are not installed")
+        self.assertEqual(lane.teams_channel()["config"]["payload_format"], lane.TEAMS_PAYLOAD_FORMAT)
+        self.assertEqual(lane.TEAMS_PAYLOAD_FORMAT, "adaptive_card")
+        self.assertIn('== "adaptive_card"', inspect_source(TeamsChannel.send))
+
+    def test_the_channel_is_read_back_or_the_lane_fails(self) -> None:
+        instance = _bare_lane()
+        good = {("GET", "/api/settings"): (200, _teams_settings(lane.teams_channel())),
+                ("PUT", "/api/settings"): (200, {"ok": True})}
+        boot = _FakeBoot("release-n", good)
+        instance.plant_round21_kgd(boot)  # type: ignore[arg-type]
+        writes = [call for call in boot.calls if call[0] == "PUT"]
+        self.assertEqual(writes, [("PUT", "/api/settings", {"notifications": {"channels": [lane.teams_channel()]}})])
+        dropped = dict(lane.teams_channel(), config={})
+        older = dict(lane.teams_channel(), config={"payload_format": "message_card"})
+        for reason, settings in {
+            "the channel is missing": _teams_settings(None),
+            "the payload format was dropped": _teams_settings(dropped),
+            "the payload format changed": _teams_settings(older),
+        }.items():
+            with self.assertRaises(lane.LaneFailure, msg=reason):
+                instance.assert_teams_channel(_FakeBoot("release-n-again", {("GET", "/api/settings"): (200, settings)}))  # type: ignore[arg-type]
+        with self.assertRaises(lane.LaneFailure, msg="a refused write fails the lane"):
+            instance.plant_round21_kgd(_FakeBoot("release-n", {("PUT", "/api/settings"): (422, {"detail": "x"})}))  # type: ignore[arg-type]
+
+    def test_each_phase_carries_the_round21_kgd_step_unconditionally(self) -> None:
+        import inspect
+
+        phase_n = inspect.getsource(lane.Lane.phase_n)
+        self.assertLess(phase_n.index("self.plant_round20(boot)"), phase_n.index("self.plant_round21_kgd(boot)"))
+        self.assertLess(phase_n.index("self.plant_round21_kgd(boot)"), phase_n.index("self.stop(boot)"))
+        previous = inspect.getsource(lane.Lane.phase_previous)
+        self.assertLess(previous.index("self.assert_teams_channel(boot)"), previous.index("self.stop(boot)"))
+        back = inspect.getsource(lane.Lane.phase_return)
+        self.assertLess(back.index("self.assert_teams_channel(boot)"), back.index("self.stop(boot)"))
+        self.assertNotIn("forward_contract", phase_n + previous + back)
+
+
 if __name__ == "__main__":
     unittest.main()
