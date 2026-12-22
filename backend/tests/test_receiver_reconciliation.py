@@ -66,3 +66,33 @@ async def test_failed_receiver_is_restarted_with_backoff(app_state, monkeypatch)
     assert receiver.starts == 2
     assert receiver.stops == 1
     sleep.assert_awaited_once_with(1.0)
+
+
+def test_settings_write_that_changes_sources_reconciles_receivers(client, monkeypatch):
+    """Round 21 (SRC review R3): ``PUT /api/settings`` reaches the live receivers when it
+    changes the sources, as ``POST /api/sources`` does, and only then."""
+    state = client.app.state.tlsoc
+    created = client.post(
+        "/api/sources",
+        json={"id": "settings-hub", "source_type": "azure_event_hub", "config": {}},
+    )
+    assert created.status_code == 200
+    reconcile = AsyncMock()
+    monkeypatch.setattr(state, "reconcile_receivers", reconcile)
+
+    sources = [s.model_dump(mode="json") for s in state.prefs.sources]
+    unchanged = client.put("/api/settings", json={"sources": sources})
+    assert unchanged.status_code == 200, unchanged.text
+    assert reconcile.await_count == 0
+
+    for source in sources:
+        if source["id"] == "settings-hub":
+            source["config"]["records_path"] = "records"
+    changed = client.put("/api/settings", json={"sources": sources})
+    assert changed.status_code == 200, changed.text
+    assert state.prefs.source_by_id("settings-hub").config["records_path"] == "records"
+    assert reconcile.await_count == 1
+
+    other = client.put("/api/settings", json={"poll_interval_seconds": 45})
+    assert other.status_code == 200, other.text
+    assert reconcile.await_count == 1

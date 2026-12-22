@@ -2818,6 +2818,13 @@ async def put_settings(
     kept_ids = {s.id for s in prefs.sources}
     for removed in {s.id for s in old_prefs.sources} - kept_ids:
         state.secrets.connector_secrets.pop(removed, None)
+    # Round 21 (SRC review R3): a write that changed the sources reaches the running
+    # receivers, as POST /api/sources does, so their config (records list field,
+    # severity values, ceiling) applies without a restart.
+    if [s.model_dump(mode="json") for s in old_prefs.sources] != [
+        s.model_dump(mode="json") for s in prefs.sources
+    ]:
+        await state.reconcile_receivers()
     # #10 / G6 R5: record an immutable version snapshot for every rule this save CHANGED
     # (detection / correlation / case-automation) so DetectionRulesHome edits populate the
     # ledger + rollback UI. Best-effort; a versioning glitch never fails the save.
