@@ -24,7 +24,6 @@ import json
 import re
 from datetime import date
 from typing import Any, Literal
-from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -76,6 +75,11 @@ WINDOWS_EVIDENCE_FIELDS: tuple[str, ...] = (
 
 _ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{2,62}$")
 _HELP_LINK_RE = re.compile(r"^help:[A-Za-z0-9_/-]+(?:#[A-Za-z0-9_/-]+)?$")
+#: KGD SPEC 5.2 (``check_href`` in ``scripts/build_key_guides.py``), byte for byte:
+#: https, an authority, an optional path with no query, an optional fragment of letters,
+#: digits, dots, underscores and hyphens.
+_HTTPS_LINK_RE = re.compile(r"https://([^/?#]+)(/[^?#\s]*)?(#[A-Za-z0-9._-]*)?")
+_UNSAFE_LINK_CHARS = "<>\"'\\`"
 _ISO_DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _RETIRED_WORD = "play" + "book"
 _COMPAT_PREFIX = "tl" + "soc"
@@ -118,32 +122,26 @@ def check_text(value: str, where: str) -> str:
 def check_link(href: Any) -> bool:
     """True when ``href`` may be shown as a preset link.
 
-    Either ``https://`` with no user info, no port and no query string (a fragment is
-    allowed) on a host in :data:`PRESET_LINK_HOSTS`, or ``help:`` followed by a Help
-    Center article path (letters, digits, ``/``, ``-``, ``_`` and an optional ``#``
-    fragment of the same characters), which the Console resolves to the bundled Help
-    Center. Total: never raises."""
+    Either an ``https://`` address under KGD SPEC 5.2's rule (no user info, no port, no
+    query string, a fragment of letters, digits, ``.``, ``_`` and ``-``, printable ASCII
+    only and none of ``< > " ' \\`` or a backtick) on a host in
+    :data:`PRESET_LINK_HOSTS`, or ``help:`` followed by a Help Center article path
+    (letters, digits, ``/``, ``-``, ``_`` and an optional ``#`` fragment of the same
+    characters), which the Console resolves to the bundled Help Center. Total: never
+    raises."""
     if not isinstance(href, str) or not href or len(href) > 400:
         return False
     if any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in href):
         return False
     if href.startswith("help:"):
         return bool(_HELP_LINK_RE.match(href))
-    if not href.startswith("https://"):
+    match = _HTTPS_LINK_RE.fullmatch(href)
+    if match is None:
         return False
-    try:
-        parts = urlsplit(href)
-        port = parts.port
-    except ValueError:
+    authority = match.group(1)
+    if "@" in authority or ":" in authority or authority not in PRESET_LINK_HOSTS:
         return False
-    if parts.scheme != "https" or port is not None or parts.query or "?" in href:
-        return False
-    if "@" in parts.netloc or ":" in parts.netloc:
-        return False
-    host = parts.hostname or ""
-    if parts.netloc != host:      # upper case, a trailing dot or anything unusual
-        return False
-    return host in PRESET_LINK_HOSTS
+    return all("!" <= ch <= "~" and ch not in _UNSAFE_LINK_CHARS for ch in href)
 
 
 class PresetLink(BaseModel):

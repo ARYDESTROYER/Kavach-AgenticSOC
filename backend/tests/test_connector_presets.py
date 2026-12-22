@@ -162,6 +162,14 @@ _LINK_TABLE: list[tuple[str, bool]] = [
     ("https://learn.microsoft.com.evil.example/page", False),
     ("javascript:alert(1)", False),
     ("https://learn.microsoft.com/a b", False),
+    ("https://learn.microsoft.com/page#a/b", False),
+    ("https://learn.microsoft.com/a'b", False),
+    ('https://learn.microsoft.com/a"b', False),
+    ("https://learn.microsoft.com/<x>", False),
+    ("https://learn.microsoft.com/a\\b", False),
+    ("https://learn.microsoft.com/a`b", False),
+    ("https://learn.microsoft.com/caf\u00e9", False),
+    ("https://learn.microsoft.com", True),
     ("help:sources/presets", True),
     ("help:sources/http-syslog#publish-the-port", True),
     ("help:../etc/passwd", False),
@@ -180,19 +188,16 @@ def test_link_rule_matches_key_guides() -> None:
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     spec.loader.exec_module(module)
-    kgd_hosts = set(getattr(module, "LINK_HOSTS", ()) or ())
+    assert hasattr(module, "LINK_HOSTS"), "build_key_guides.py no longer exposes LINK_HOSTS"
+    assert callable(getattr(module, "check_href", None)), "build_key_guides.py no longer exposes check_href"
     shared = {"www.elastic.co", "learn.microsoft.com", "docs.fluentbit.io", "vector.dev"}
-    assert shared <= kgd_hosts and shared <= PRESET_LINK_HOSTS
-    rule = next((getattr(module, name) for name in ("check_link", "link_ok", "check_href", "valid_link")
-                 if callable(getattr(module, name, None))), None)
-    if rule is None:
-        return
+    assert shared <= set(module.LINK_HOSTS) and shared <= PRESET_LINK_HOSTS
     for href, expected in _LINK_TABLE:
         if href.startswith("help:") or not href.startswith("https://"):
             continue
         try:
-            got = bool(rule(href))
-        except Exception:  # noqa: BLE001 - a raising rule refuses the link
+            got = module.check_href(href, file="presets", path="links") == href
+        except module.GuideError:
             got = False
         assert got is expected, href
 
