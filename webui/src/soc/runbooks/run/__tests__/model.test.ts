@@ -138,6 +138,34 @@ describe('run model', () => {
     );
   });
 
+  it('words an automatic run by the selection method that chose it (Round 21, R21-RBS 8.5)', () => {
+    const reason = (selection: Record<string, unknown>) =>
+      ({ tier: 3, matched: [], missed: [], tie: false, selection: { basis: 'after_verdict', ...selection } }) as never;
+    // Rules with a record, and an older run without one, read as before.
+    expect(attachedLine(makeRun({ attached_reason: reason({ method: 'rules', posture: 'guides_agent' }) }), undefined, NOW)).toBe(
+      'Matched automatically · 12:52 UTC',
+    );
+    expect(attachedLine(makeRun({ attached_reason: reason({ method: 'scored', posture: 'guides_agent' }) }), undefined, NOW)).toBe(
+      'Chosen by Weighted score · 12:52 UTC',
+    );
+    expect(attachedLine(makeRun({ attached_reason: reason({ method: 'similar', posture: 'guides_agent' }) }), undefined, NOW)).toBe(
+      'Chosen by Similar description · 12:52 UTC',
+    );
+    expect(
+      attachedLine(makeRun({ attached_reason: reason({ method: 'ai_shortlist', posture: 'guides_agent', decided_by: 'ai_shortlist' }) }), undefined, NOW),
+    ).toBe('Chosen by the AI from a shortlist · 12:52 UTC');
+    expect(
+      attachedLine(makeRun({ attached_reason: reason({ method: 'ai_shortlist', posture: 'guides_agent', decided_by: 'scored' }) }), undefined, NOW),
+    ).toBe('Chosen by Weighted score · 12:52 UTC');
+    expect(attachedLine(makeRun({ attached_reason: reason({ method: 'scored', posture: 'people_only' }) }), undefined, NOW)).toBe(
+      'Attached for people only · 12:52 UTC',
+    );
+    // A person's start keeps its words whatever the record says.
+    expect(
+      attachedLine(makeRun({ attached_by: 'person', attached_actor: 'asha', attached_reason: reason({ method: 'scored', posture: 'guides_agent' }) }), () => 'Asha Rao', NOW),
+    ).toBe('Added by Asha Rao · 12:52 UTC');
+  });
+
   it('writes the quiet status line under each step', () => {
     const run = makeRun();
     expect(statusLine(STEPS[0], run.steps.scope, undefined, NOW)).toBe('Collected automatically at 12:53 UTC');
@@ -230,6 +258,8 @@ describe('run model', () => {
       title: 'Brute force',
       reason: 'Rule ssh_auth_failed',
       consulted: true,
+      // Round 21 (R21-RBS 8.5): no posture recorded before 0.2.2.
+      posture: null,
     });
     expect(guidance && guidanceName(guidance)).toBe('Brute force · v4');
     // Selected but never received: the selection stays visible, never claimed as used.

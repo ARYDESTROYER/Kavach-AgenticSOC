@@ -187,6 +187,43 @@ describe('InvestigationInputs', () => {
     expect(screen.queryByText(/These inputs informed preprocessing/)).toBeNull();
   });
 
+  it('says a choice that was not confident went to people only, never to the investigator (Round 21, R21-RBS 8.5)', () => {
+    render(
+      <InvestigationInputs
+        rationale={{
+          case_id: 'case-r21-people-only',
+          knowledge: [],
+          runbook: {
+            id: '',
+            version: null,
+            title: 'Account takeover',
+            reason: 'Chosen by Weighted score: 0.25 against a bar of 0.40.',
+            consulted: false,
+            selected_id: 'account-takeover',
+            selection_method: 'scored',
+            posture: 'people_only',
+          },
+          procedure_provenance: {
+            persona: { selected_id: '', selection_reason: '', consulted: false },
+            playbook: { selected_id: '', selection_reason: '', consulted: false },
+            consultation_path: 'kill_switch',
+            retrieval_status: 'not_attempted',
+            retrieval_query_groups: [],
+            knowledge: [],
+          },
+        } as unknown as CaseRationale}
+        onReview={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Account takeover · For people only')).toBeInTheDocument();
+    // The detail is the row's tooltip and accessible name.
+    expect(
+      screen.getByLabelText(
+        'Runbook: Account takeover · For people only. The latest run chose this runbook for people only; the investigator was not given it. Chosen because: Chosen by Weighted score: 0.25 against a bar of 0.40.',
+      ),
+    ).toBeInTheDocument();
+  });
+
   it('discloses selected-only procedures in the Investigation view without calling them inputs', () => {
     render(
       <InvestigationInputs

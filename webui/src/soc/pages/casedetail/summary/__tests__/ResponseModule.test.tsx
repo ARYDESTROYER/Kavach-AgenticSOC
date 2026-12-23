@@ -110,3 +110,37 @@ describe('ResponseModule: readable phase names (A11Y-4)', () => {
     expect(within(screen.getByTestId('summary-next-step')).getByText('Other sign-ins')).toBeInTheDocument();
   });
 });
+
+describe('ResponseModule: the selection method chip (Round 21, R21-RBS 8.5, RBS-D22)', () => {
+  const withReason = (attached_by: string, selection: Record<string, unknown> | null) =>
+    ({
+      ...RUN,
+      attached_by,
+      attached_reason: { tier: 3, matched: [], missed: [], tie: false, ...(selection ? { selection: { basis: 'after_verdict', ...selection } } : {}) },
+    }) as unknown as RunbookRun;
+
+  it('shows no chip for Rules or an older run', () => {
+    measured = 640;
+    const { rerender } = render(<ResponseModule run={withReason('rule', { method: 'rules', posture: 'guides_agent' })} open />);
+    expect(screen.queryByTestId('summary-response-method')).not.toBeInTheDocument();
+    rerender(<ResponseModule run={withReason('rule', null)} open />);
+    expect(screen.queryByTestId('summary-response-method')).not.toBeInTheDocument();
+  });
+
+  it('names another method, or a pick for people only, beside the title', () => {
+    measured = 640;
+    const { rerender } = render(<ResponseModule run={withReason('rule', { method: 'scored', posture: 'guides_agent' })} open />);
+    expect(screen.getByTestId('summary-response-method')).toHaveTextContent('Weighted score');
+    expect(screen.getByTestId('summary-response-runbook')).toHaveTextContent('Account compromise');
+    rerender(<ResponseModule run={withReason('rule', { method: 'ai_shortlist', posture: 'guides_agent' })} open />);
+    expect(screen.getByTestId('summary-response-method')).toHaveTextContent('AI picks');
+    rerender(<ResponseModule run={withReason('rule', { method: 'scored', posture: 'people_only' })} open />);
+    expect(screen.getByTestId('summary-response-method')).toHaveTextContent('For people only');
+  });
+
+  it('shows no chip on a run a person started', () => {
+    measured = 640;
+    render(<ResponseModule run={withReason('person', { method: 'scored', posture: 'guides_agent' })} open />);
+    expect(screen.queryByTestId('summary-response-method')).not.toBeInTheDocument();
+  });
+});

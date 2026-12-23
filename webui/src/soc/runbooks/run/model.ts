@@ -36,6 +36,7 @@ import type {
   StepStatus,
 } from '@/lib/types-runbooks';
 import { PHASE_LABEL, PHASE_ORDER, type StepDisplayStatus } from '@/soc/runbooks/shared/labels';
+import { selectionOfReason, stripLine } from '@/soc/runbooks/selection/method-words';
 
 /** Statuses that finish a step (the run's required-open count leaves them out). */
 export const FINISHED_STATUSES: readonly StepStatus[] = ['done', 'not_applicable'];
@@ -457,7 +458,12 @@ export function attachedLine(run: RunbookRun, nameOf: NameOf = plainName, now: D
   else if (run.attached_by === 'fallback') what = 'Fallback';
   else if (run.attached_by === 'person') what = `Added by ${who}`;
   else if (run.attached_by === 'suggestion') what = `Suggested by the AI, accepted by ${who}`;
-  else what = 'Matched automatically';
+  else {
+    // Round 21 (R21-RBS 8.5): a run attached under another selection method says so; Rules,
+    // and an older run without a selection record, read "Matched automatically" as before.
+    const record = run.attached_by === 'rule' ? selectionOfReason(run.attached_reason) : null;
+    what = record ? stripLine(record) : 'Matched automatically';
+  }
   return when ? `${what} · ${when}` : what;
 }
 

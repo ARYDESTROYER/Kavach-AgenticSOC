@@ -21,6 +21,8 @@ export interface RunbookGuidance {
   title: string;
   reason: string;
   consulted: boolean;
+  /** Round 21 (R21-RBS 8.5): how sure the latest run's choice was; null before 0.2.2. */
+  posture: string | null;
 }
 
 function text(value: unknown): string {
@@ -52,6 +54,7 @@ export function rationaleRunbook(rationale: CaseRationale | null | undefined): R
     title: text(top?.title) || text(procedure?.title),
     reason: text(procedure?.selection_reason) || text(top?.reason),
     consulted: consulted && Boolean(id || selectedId),
+    posture: text(top?.posture) || null,
   };
 }
 

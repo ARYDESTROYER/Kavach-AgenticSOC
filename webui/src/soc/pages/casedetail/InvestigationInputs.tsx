@@ -25,6 +25,7 @@ import type { LucideIcon } from 'lucide-react';
 
 import type { CaseRationale, RationalePlatformTuning } from '@/lib/types';
 import { guidanceName, rationaleRunbook } from '@/soc/runbooks/run/provenance';
+import { PEOPLE_ONLY_CHIP, peopleOnlyInputDetail } from '@/soc/runbooks/selection/method-words';
 import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { Skeleton } from '@/ui/skeleton';
@@ -164,18 +165,25 @@ export const InvestigationInputs: React.FC<{
       informed: personaConsulted,
     });
   }
-  if (guidance && (guidance.consulted || showSelectionStatus)) {
+  const peopleOnly = guidance?.posture === 'people_only' && !guidance.consulted;
+  if (guidance && (guidance.consulted || showSelectionStatus || peopleOnly)) {
     const reason = guidance.reason;
     items.push({
       key: 'runbook-guidance',
       label: 'Runbook',
-      value: guidance.consulted
-        ? `${guidanceName(guidance)} · Consulted`
-        : `${guidance.title || guidance.selectedId} · Selected only`,
+      // Round 21 (R21-RBS 8.5): a choice that was not confident is for people only and never
+      // reached the investigator.
+      value: peopleOnly
+        ? `${guidance.title || guidance.selectedId} · ${PEOPLE_ONLY_CHIP}`
+        : guidance.consulted
+          ? `${guidanceName(guidance)} · Consulted`
+          : `${guidance.title || guidance.selectedId} · Selected only`,
       icon: Workflow,
-      detail: guidance.consulted
-        ? `The latest run received this Published runbook as guidance.${reason ? ` Matched because: ${reason}` : ''}`
-        : `The latest run matched this runbook but did not receive its guidance.${reason ? ` Matched because: ${reason}` : ''}`,
+      detail: peopleOnly
+        ? peopleOnlyInputDetail(reason)
+        : guidance.consulted
+          ? `The latest run received this Published runbook as guidance.${reason ? ` Matched because: ${reason}` : ''}`
+          : `The latest run matched this runbook but did not receive its guidance.${reason ? ` Matched because: ${reason}` : ''}`,
       informed: guidance.consulted,
     });
   } else if (!guidance && (playbookConsulted || (showSelectionStatus && selectedPlaybook))) {
