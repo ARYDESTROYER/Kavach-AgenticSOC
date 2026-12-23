@@ -583,7 +583,7 @@ function AttachRunbookField({
                 placeholder={
                   library === null ? (
                     <span className="inline-flex items-center gap-1.5">
-                      <LoadingGlyph size="sm" className="size-3.5" />
+                      <LoadingGlyph size="xs" className="size-3.5" />
                       Loading runbooks
                     </span>
                   ) : (

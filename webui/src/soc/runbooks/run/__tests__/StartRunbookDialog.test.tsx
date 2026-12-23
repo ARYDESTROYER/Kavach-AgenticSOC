@@ -170,7 +170,10 @@ describe('StartRunbookDialog', () => {
     renderDialog();
     const dialog = await screen.findByRole('dialog');
     // Round 21 (RBT-D13): the shared loading state, one status region named for its wait.
-    expect(within(dialog).getByRole('status', { name: 'Loading runbooks' })).toHaveAttribute('aria-busy', 'true');
+    // Since UIL the status element holds the ring and its words, and the loading box around
+    // it carries aria-busy.
+    const status = within(dialog).getByRole('status', { name: 'Loading runbooks' });
+    expect(status.closest('[data-loading-layout]')).toHaveAttribute('aria-busy', 'true');
     // Nothing is selected yet, so Start runbook says it cannot start.
     expect(within(dialog).getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
     await act(async () => answer({ candidates: CANDIDATES }));
