@@ -132,7 +132,7 @@ import { Can, ProtectedRoute } from '@/soc/components/Can';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { OwnerMonogram } from '@/soc/components/OwnerMonogram';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
-import { OutcomeBadge } from '@/soc/components/badges';
+import { OutcomeWord } from '@/soc/components/fact-words';
 import { caseOutcome } from '@/soc/components/outcome';
 import { semanticIcon } from '@/soc/components/palette';
 import { useAnnouncer } from '@/soc/components/announcer';
@@ -662,7 +662,8 @@ const QueueRow: React.FC<{
     >
       {job?.pending ? <LoadingGlyph size="xs" className="size-3" data-live-marker="" /> : null}
       {runMark}
-      <OutcomeBadge outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
+      {/* Round 21 (UIG1, SPEC 4.4.5): the outcome's actor glyph and short words, no chip. */}
+      <OutcomeWord outcome={outcome} compact className={cn('max-w-[10rem]', run && RUN_MARK_OUTCOME)} />
     </span>
   );
   // Neutral, and the explainer's mouse-only row hover card (S11).

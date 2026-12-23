@@ -949,7 +949,7 @@ describe('CaseManager', () => {
     expect((otherSeverity.nextElementSibling as HTMLElement).className).not.toMatch(/\bhidden\b/);
   });
 
-  it('lets the outcome badge of an ended case give way to a run mark below a 30rem queue (XFCM)', async () => {
+  it('lets the outcome of an ended case give way to a run mark below a 30rem queue (XFCM)', async () => {
     const closed: Case = {
       ...RESOLVED_LOW,
       decision_by: 'analyst',
@@ -966,6 +966,12 @@ describe('CaseManager', () => {
     const outcome = within(row).getByTestId('case-queue-outcome');
     expect(within(outcome).getByTestId('ai-run-mark-words').className).not.toMatch(/\bhidden\b/);
     expect(within(outcome).getByTestId('case-outcome')).toHaveClass('hidden', '@[30rem]/queue:inline-flex');
+    // Round 21 (UIG1, SPEC 4.4.5): the outcome is its actor glyph and words, no chip.
+    const word = within(outcome).getByTestId('case-outcome');
+    expect(word).not.toHaveClass('border');
+    expect(word).not.toHaveClass('px-1.5');
+    expect(word).toHaveTextContent('Benign');
+    expect(word.querySelector('[data-outcome-glyph="analyst"]')).not.toBeNull();
   });
 
   // Round 18 (UI/UX item 10): the status truncated on almost every row at the 340px
