@@ -229,7 +229,7 @@ choice, with the suggested role pre-selected and its reason.
   **Declare it whenever the source does not rate severity on 0–100** (e.g. `10` for a
   0–10 ladder, `16` for a 0–16 rule level). Leave it blank and the number is read as-is
   on 0–100; a narrow ladder left undeclared reads roughly ten times too low on the case
-  severity chip, in the Noise-Reduction funnel and against a feed's `severity_floor`.
+  severity, in the Noise-Reduction funnel and against a feed's `severity_floor`.
   One connector ships a seeded default, applied only where you have declared nothing —
   your own declaration always wins. On a pull source, a raw severity **above** the
   declared ceiling is proof the declaration is wrong: the band clamps at 100, the case's

@@ -746,8 +746,9 @@ yearly reset across years or a changed prefix keeps every number whole. A status
 the one word the row exists to show. A secondary fact that adds to the title stays in the row's
 accessible name. The word carries severity. A left rail marks a Critical or High case
 nobody has responded to yet, by the SLA response rule (Round 21, `queueRail`); that fact is
-also in the row's accessible name ("awaiting a first response"), the severity word's title and
-the page help, so the rail is never the only place it is said. Hover, keyboard focus, selected (checked box and a
+also in the row's accessible name ("awaiting a first response"), the severity word's title, the
+queue footer's count of the railed rows beside a swatch of the rail, and the page help, so the rail
+is never the only place it is said. Hover, keyboard focus, selected (checked box and a
 light tint) and open (a stronger tint, a primary edge rail and `aria-current`) never
 look alike. Labels and titles are sentence case, never tracked capitals. Panels inside a
 resizable pane lay out against the pane width with container queries, not the viewport.
