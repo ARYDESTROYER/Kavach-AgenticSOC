@@ -27,15 +27,41 @@ import * as React from 'react';
 
 import { listRunbookLibrary } from '@/lib/api-runbooks';
 import type { Preferences } from '@/lib/types';
+import type { RunbookSelectionMethod } from '@/lib/types-runbooks';
 import { useOptionalAuth } from '@/soc/auth';
+import {
+  fieldsFor,
+  RUNBOOK_SELECTION_BOUNDS,
+  runbookSelectionConfig,
+  storedSelectionBlock,
+  type RunbookSelectionSettings,
+} from '@/soc/runbooks/selection/config';
+import {
+  COMPARE_ROW,
+  FIELD_AI_CLOSE_CALLS,
+  FIELD_AI_SHORTLIST,
+  FIELD_MIN_SCORE,
+  FIELD_SIMILAR_MARGIN,
+  FIELD_SIMILAR_MIN,
+  FIELD_SOURCE_TECHNIQUES,
+  GROUP_CAPTION,
+} from '@/soc/runbooks/selection/method-words';
+import { SelectionCards, useSelectionAvailability } from '@/soc/runbooks/selection/SelectionCards';
+import { Button } from '@/ui/button';
 
 import {
   NumPref,
   SettingRow,
   SettingsGroup,
   SettingsSection,
+  SettingsSectionContext,
   type SecProps,
 } from './primitives';
+
+// Round 21 (R21-RBS SPEC 8.3): the Compare methods sheet is its own chunk, fetched when the
+// Compare button is pointed at or focused, so it is usually there by the click.
+const loadCompareSheet = () => import('@/soc/runbooks/selection/CompareMethodsSheet');
+const CompareMethodsSheet = React.lazy(loadCompareSheet);
 
 /** `Preferences.runbooks`, mirrored from backend `RunbookConfig`. */
 export interface RunbookSettings {
@@ -247,13 +273,196 @@ export function GuidanceOverCount({ value, disabled = false }: { value: number; 
   );
 }
 
-export function RunbooksSection({ prefs, update }: SecProps) {
+/** The refused save that names the selection block (the server's words), or null. */
+function useSelectionSaveError(): string | null {
+  const message = React.useContext(SettingsSectionContext).saveError;
+  if (!message) return null;
+  const text = message.replace(/^Invalid settings:\s*/i, '');
+  return text.startsWith('runbooks.selection') ? text : null;
+}
+
+/**
+ * Round 21 (R21-RBS SPEC 8.1): "How a runbook is chosen", the first rows of Runbooks on cases:
+ * the method cards, the fields of the chosen method and Compare methods.
+ */
+function SelectionRows({
+  prefs,
+  persistedPrefs,
+  off,
+  onChange,
+}: {
+  prefs: Preferences;
+  persistedPrefs: Preferences;
+  off: boolean;
+  onChange: (patch: Partial<RunbookSelectionSettings>) => void;
+}) {
+  const { available } = useSelectionAvailability();
+  const sel = runbookSelectionConfig(prefs, available);
+  const saved = runbookSelectionConfig(persistedPrefs, available).mode;
+  const fields = fieldsFor(sel.mode);
+  const auth = useOptionalAuth();
+  const canCompare = auth ? auth.hasPermission('runbooks', 'read') && auth.hasPermission('cases', 'read') : true;
+  const [compareOpen, setCompareOpen] = React.useState(false);
+  const compareRef = React.useRef<HTMLButtonElement | null>(null);
+  const compareHintId = React.useId();
+  const error = useSelectionSaveError();
+  const [lo, hi] = RUNBOOK_SELECTION_BOUNDS.min_score;
+  const [simLo, simHi] = RUNBOOK_SELECTION_BOUNDS.similar_min_score;
+  const [marLo, marHi] = RUNBOOK_SELECTION_BOUNDS.similar_margin;
+  const [listLo, listHi] = RUNBOOK_SELECTION_BOUNDS.ai_shortlist_size;
+  const shortlistOptions = Array.from({ length: listHi - listLo + 1 }, (_, i) => {
+    const n = listLo + i;
+    return { value: String(n), label: `${n.toLocaleString()} runbooks` };
+  });
+  return (
+    <>
+      <SettingRow variant="block" width="form">
+        <div id="runbooks-selection" className="scroll-mt-24">
+          <SelectionCards
+            value={sel.mode}
+            saved={saved}
+            shortlistSize={sel.ai_shortlist_size}
+            available={available}
+            disabled={off}
+            error={error}
+            onChange={(mode: RunbookSelectionMethod) => onChange({ mode })}
+          />
+        </div>
+      </SettingRow>
+      {fields.minScore ? (
+        <SettingRow variant="field">
+          <NumPref
+            label={FIELD_MIN_SCORE.label}
+            help={FIELD_MIN_SCORE.help}
+            value={sel.min_score}
+            min={lo}
+            max={hi}
+            step={0.05}
+            disabled={off}
+            onChange={(v) => onChange({ min_score: Math.round(v * 100) / 100 })}
+          />
+        </SettingRow>
+      ) : null}
+      {fields.similar ? (
+        <>
+          <SettingRow variant="field">
+            <NumPref
+              label={FIELD_SIMILAR_MIN.label}
+              help={FIELD_SIMILAR_MIN.help}
+              value={sel.similar_min_score}
+              min={simLo}
+              max={simHi}
+              step={0.5}
+              disabled={off}
+              onChange={(v) => onChange({ similar_min_score: Math.round(v * 100) / 100 })}
+            />
+          </SettingRow>
+          <SettingRow variant="field">
+            <NumPref
+              label={FIELD_SIMILAR_MARGIN.label}
+              help={FIELD_SIMILAR_MARGIN.help}
+              unit="%"
+              value={Math.round(sel.similar_margin * 100)}
+              min={Math.round(marLo * 100)}
+              max={Math.round(marHi * 100)}
+              step={5}
+              disabled={off}
+              onChange={(v) => onChange({ similar_margin: Math.round(v) / 100 })}
+            />
+          </SettingRow>
+        </>
+      ) : null}
+      {fields.ai ? (
+        <>
+          <SettingRow
+            variant="switch"
+            label={FIELD_AI_CLOSE_CALLS.label}
+            help={FIELD_AI_CLOSE_CALLS.help}
+            checked={sel.ai_close_calls_only}
+            disabled={off}
+            onCheckedChange={(v) => onChange({ ai_close_calls_only: v })}
+          />
+          <SettingRow
+            variant="select"
+            label={FIELD_AI_SHORTLIST.label}
+            help={FIELD_AI_SHORTLIST.help}
+            value={String(sel.ai_shortlist_size)}
+            options={shortlistOptions}
+            disabled={off}
+            onValueChange={(v) => onChange({ ai_shortlist_size: Number(v) })}
+          />
+        </>
+      ) : null}
+      {fields.sourceTechniques ? (
+        <SettingRow
+          variant="switch"
+          label={FIELD_SOURCE_TECHNIQUES.label}
+          help={FIELD_SOURCE_TECHNIQUES.help}
+          checked={sel.use_source_techniques}
+          disabled={off}
+          onCheckedChange={(v) => onChange({ use_source_techniques: v })}
+        />
+      ) : null}
+      <SettingRow
+        variant="action"
+        label={COMPARE_ROW.label}
+        help={
+          canCompare ? (
+            COMPARE_ROW.help
+          ) : (
+            <>
+              {COMPARE_ROW.help} <span id={compareHintId}>{COMPARE_ROW.disabledHint}</span>
+            </>
+          )
+        }
+        action={
+          <Button
+            ref={compareRef}
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={off || !canCompare}
+            aria-describedby={canCompare ? undefined : compareHintId}
+            onPointerEnter={() => void loadCompareSheet()}
+            onFocus={() => void loadCompareSheet()}
+            onClick={() => setCompareOpen(true)}
+            data-testid="selection-compare"
+          >
+            {COMPARE_ROW.button}
+          </Button>
+        }
+      />
+      {compareOpen ? (
+        <React.Suspense fallback={null}>
+          <CompareMethodsSheet
+            open={compareOpen}
+            onOpenChange={setCompareOpen}
+            draft={{ ...storedSelectionBlock(prefs), ...sel }}
+          />
+        </React.Suspense>
+      ) : null}
+    </>
+  );
+}
+
+export function RunbooksSection({ prefs, update, persistedPrefs }: SecProps & { persistedPrefs?: Preferences }) {
   const cfg = runbooksConfig(prefs);
   const stored = ((prefs as { runbooks?: unknown }).runbooks ?? {}) as Record<string, unknown>;
   // Merge onto the stored block so a key this editor does not know is kept as it is.
   const set = (patch: Partial<RunbookSettings>) =>
     update({ runbooks: { ...stored, ...cfg, ...patch } } as Partial<Preferences>);
   const off = !cfg.enabled;
+  // Round 21 (R21-RBS): the selection block, merged onto the stored one so a key this editor
+  // does not know is kept.
+  const setSelection = (patch: Partial<RunbookSelectionSettings>) =>
+    update({
+      runbooks: {
+        ...stored,
+        ...cfg,
+        selection: { ...storedSelectionBlock(prefs), ...runbookSelectionConfig(prefs), ...patch },
+      },
+    } as Partial<Preferences>);
+  const selectionMode = runbookSelectionConfig(prefs).mode;
   // Round 17: the trial block, merged onto the stored one so a key this editor does not know is kept.
   const trial = runbookTrialConfig(prefs);
   const storedTrial = (stored.trial && typeof stored.trial === 'object' ? stored.trial : {}) as Record<string, unknown>;
@@ -293,11 +502,8 @@ export function RunbooksSection({ prefs, update }: SecProps) {
       {/* With runbooks off, every control below is disabled and dims itself; the group
           titles, captions and help stay at full contrast. */}
       <div className="space-y-10">
-        <SettingsGroup
-          id="runbooks-cases"
-          title="Runbooks on cases"
-          caption="Matching is deterministic, and each case says why its runbook was attached."
-        >
+        <SettingsGroup id="runbooks-cases" title="Runbooks on cases" caption={GROUP_CAPTION[selectionMode]}>
+          <SelectionRows prefs={prefs} persistedPrefs={persistedPrefs ?? prefs} off={off} onChange={setSelection} />
           <SettingRow
             variant="switch"
             label="Attach the matching runbook"
