@@ -343,7 +343,7 @@ note says what was built and why (section 12). `STEP-2.md` and `STEP-3.md` point
 
 | Commit | What |
 |---|---|
-| `d3b5e67a` | The holdout split first (`engine/runbook_selection_eval/holdout.json`, 109 scenarios), written from `HOLDOUT-BRIEF.md` alone before any Weighted score or Similar description code existed, its SHA-256 pinned in `gate.HOLDOUT_SHA256`, and its Rules rows appended to the golden table with `--add-corpus`. |
+| `d3b5e67a` | The holdout split first (`engine/runbook_selection_eval/holdout.json`, 109 scenarios), committed in a tree that holds no Weighted score or Similar description code, but written by the same builder after reading SPEC 4.4 to 4.6 (D-18; review RBS-A3), its SHA-256 pinned in `gate.HOLDOUT_SHA256`, and its Rules rows appended to the golden table with `--add-corpus`. |
 | `38417fd8` | Weighted score (three stages: an exact Applies when match first, then a confident structural pick, then a pick for people only) and Similar description (lexical BM25 over the detection's whitelisted words and each runbook's own text, exact matches first, structure needed to guide) in `engine/runbook_select.py`; AI picks' code path; the weights table at version 1, pinned by hash after the holdout gate ran on it; `RUNBOOK_SELECTION_AVAILABLE_MODES` in `config.py` and the write check that refuses a method outside it (SIGNOFF S5); `gate.GATES_MISSED`; the Weighted score and Similar description tests. |
 | `6cb592d4` | Part 2's integration: automatic attachment and re-evaluation through the selector on the case after its verdict (`plan_attachment`, `_reevaluate`, `attachment_record`, the run ledger row's selection fields, `_existing_tier` reading a `people_only` run as tier 0, so such a pick never stacks); the Start runbook picker's best match from the method in force (`_picker_ranking`, the selection record on the best entry); trials recording `selection_method`, the eager end after a save that changes the method (`after_settings_saved`, audited first, `end_reason` `stopped`, `ended_because` `selection_changed`, the starter's Inbox notice through `notify_selection_changed`) and the read-time backstop (`method_in_force`); eligibility and the population following the method; `MatchPreviewBody.method`; the new feature router `api/routes_runbook_selection.py` with `GET /api/cases/{case_id}/runbooks/selection`, `POST /api/runbook-selection/compare` and `GET /api/runbook-selection/trials-affected`; selection over many cases in `asyncio.to_thread` under `selection_work_slot()` (two slots; `429 runbook_compare_busy`, `429 runbook_preview_busy`); the audit action `runbook.selection_changed` in both catalogues; the rationale projection; the explain contract's `selection` entry; `runbook_performance.attached_people_only`; the verdict pressure fixtures and the performance tests. `webui/openapi.json`, `api-types.gen.ts` and the `types-runbooks.ts` hand mirror were regenerated with it. |
 | `b5fb2d14` | The v1 investigator golden reads the `run.attached` row's new keys (`selection_method`, `posture`, `guided_investigation`, `guided_by`) as named additions (RBS-D18). |
@@ -758,3 +758,129 @@ value; and the frame's first heights were a guess well short of the cards.
   editor's technique hint needs `cases:read` (D-34).
 * **TOUR**: the Settings anchor `runbooks-selection` is in the search catalogue and can carry a
   tour step.
+
+## 23. Review of parts 2 to 4 (two lenses), one line per finding
+
+Lens A (contract, correctness and the non-negotiables) and lens X (experience, copy and
+accessibility) reviewed `e5109aaf..981035f4`. Each finding was checked again on this branch
+before it was fixed; the verdict and the fix:
+
+* **RBS-A1** Confirmed: after Demo Mode ended on the same page, a save of any Runbooks setting
+  sent the Demo-held method as stored and ended every real trial without a confirm. Fixed in
+  `e40994b7`: Settings reads the settings again when a confirmed Demo status changes (unsaved
+  changes are cleared with a notice, D-39), and the save patch leaves out an unchanged
+  `runbooks.selection` (`settings-dirty.ts`, which the backend deep merge keeps).
+  `Settings.demoSelection.test.tsx` fails on the old code. The optional `demo_selection_held`
+  flag on the settings read was not added.
+* **RBS-A2** Confirmed by reproduction: a version naming only entity types and sources was
+  refused under Weighted score while the selector guided it and the population held it. Fixed
+  in `acab75b2`: under a method other than Rules a version Rules accepts stays trialable; only a
+  version Rules blocks (no rule, a technique or tag waiting) needs a technique. The tags-only
+  message now says so.
+* **RBS-A3** Confirmed as a records overstatement. Section 10's `d3b5e67a` row now says the
+  holdout was committed in a tree without the code but written by the same builder after
+  reading SPEC 4.4 to 4.6 (D-18). Weighted score stays in `RUNBOOK_SELECTION_AVAILABLE_MODES`:
+  under SIGNOFF S5 whether it ships on this evidence is the orchestrator's ruling, not the
+  fixer's; the options are in the hand-off below.
+* **RBS-A4** Confirmed: AI picks' fact sheet always held source techniques. Fixed in `76f7ba97`:
+  `fact_sheet(inputs, config=...)` with the selection's own config.
+* **RBS-A5** Confirmed: a cancelled request freed its slot while its thread still ran. Fixed in
+  `76f7ba97`: `selection_work_slot()` yields a `SelectionSlot` whose `run` holds the slot until
+  the thread returns; Compare, the match preview (`match_preview(run=...)`) and the trial
+  preview use it.
+* **RBS-A6** Confirmed. Fixed in `acab75b2`: `after_settings_saved` runs after the source key
+  clean-up and the receiver reconcile, and a failure there is logged; the save answers 200.
+* **RBS-A7** Confirmed. Fixed in `76f7ba97` and `427751b6`: `GET
+  /api/runbook-selection/trials-affected?to=` leaves out the trials recorded under the method
+  chosen (an unavailable `to` answers `422 runbook_selection_method_unavailable`, D-41), and the
+  cards pass it.
+* **RBS-A8** Confirmed. Fixed in `7c398503`: the sampler passes the live case's selection facts
+  (without the AI choice and guidance, as `_selection_read`) to the population.
+* **RBS-A9** Confirmed: a same-family operator technique is structural for Weighted score but was
+  refused for a trial. Fixed in `acab75b2` (`_same_family`).
+* **RBS-A10** Confirmed. Fixed in `12c91322`: "before Round 21", and the backend comment that
+  named 0.2.1.
+* **RBS-X1** Confirmed. Fixed in `427751b6`: the Why button takes focus back before the sheet
+  opens, and the sheet hands focus to it on close (`returnFocusRef`). Live in the seeded Demo,
+  both themes at 1440 and 390: focus is on "Why this runbook" after Escape and after Close.
+* **RBS-X2** Confirmed. Each radio is named by the method (`aria-labelledby`; Rules with its
+  Default badge); live AX names "Rules Default", "Weighted score", "Similar description", "AI
+  picks from a shortlist", each described once.
+* **RBS-X3** Confirmed. The group caption follows the saved method; Compare marks the saved row
+  "(in use)" and the draft "(chosen, not saved)".
+* **RBS-X4** Confirmed. The anchor wraps the lazy rows and their frame; a cold deep link lands at
+  the top (93 to 94 px at 390 and 1440, the cached position).
+* **RBS-X5** Confirmed. The disclosure reads "How {method} works" with that method's text for a
+  run another method chose; Rules and older runs keep the three paragraphs.
+* **RBS-X6** Confirmed. A muted "Not available in this release. This shows what it would choose."
+  under Preview with; the list is read from `method-words` (`METHODS_OFFERED`, pinned to
+  `config.ts`), since importing `config.ts` in the editor put a shared chunk in the entry's
+  preload map (32 B, `feb0f912`).
+* **RBS-X7** Confirmed. Number columns align right, the detection identifier is one box cut with
+  its title, method columns keep at least 9rem.
+* **RBS-X8** Confirmed. `forced-colors:border-2` on the chosen card (not checked again in a forced
+  colours browser).
+* **RBS-X9** Confirmed. The Compare and details sheet titles take no ring, as the case sheets.
+* **RBS-X10** Confirmed. A card shows hover on its edge (`border-strong`), not a wash, so the
+  chips keep their outline in both themes (D-42).
+* **RBS-X11** Confirmed. After 200 ms a pending read says "Checking running runbook trials" in a
+  polite line that holds its place; the frame grew by the line's 2rem (`cc0cdf2e`), measured in
+  the seeded Demo at 104.3, 65.8, 91.8 and 61.7 rem against frames of 104, 66, 92 and 61.
+* **RBS-X12** Confirmed. In the Demo a card change neither reads the trials nor asks; the
+  unreadable confirm starts "From {old} to {new}."
+* **RBS-X13** Confirmed. "1 close call would ask the AI".
+* **RBS-X14** Confirmed for the wording: "In testing before release it attached the wrong runbook
+  too often, so it is held back." The reason stays on each card (each radio's description).
+* **RBS-X15** Confirmed for the plain lines: two decimals, half up (`plainScore`), and the four
+  digits when two would misstate the comparison with the bar (D-40). The Explain panel keeps
+  four. The "Least score" field still shows 0.4: the shared number field has no display
+  precision.
+* **RBS-X16** Confirmed. The Summary chip is spoken "Chosen by Weighted score" or "Attached For
+  people only".
+* **RBS-X17** Confirmed. Compare's Demo line is in the Demo notice, without the server's own
+  "Demo mode:" prefix.
+* **RBS-X18** Confirmed. The formula reads "Sum of each factor's weight"; the rounding row is
+  unchanged, and the first-paint marker now looks for the rounding text.
+* **RBS-X19** Confirmed. Other methods holds 15.5rem while it loads; no runner-up reads "no other
+  runbook came close"; AI picks' shortlist shows titles the case knows, ids otherwise.
+
+Deviations added by the fixes: **D-39** a confirmed Demo change clears unsaved Settings changes
+(a stale read is no longer the stored state). **D-40** plain score lines keep four decimals only
+where two would misstate the bar. **D-41** the trials-affected `to` refuses a method this release
+does not offer. **D-42** X10 is met with an edge hover instead of a stronger chip edge.
+
+Gates after the fixes:
+
+* Backend (proxy and AWS variables unset): every selection, trial and preview file
+  (`test_round21_selection_*`, `test_round21_match_preview_method`, `test_round21_start_runbook_*`,
+  `test_round21_suggest_shortlist`, `test_runbook_selection_gate`, `_verdict_pressure`,
+  `test_round19_trial_*`, `test_round19_demo_trials`, `test_runbook_trial_*`,
+  `test_playbook_selection`), `test_source_upsert_atomic`, `test_settings_roundtrip`,
+  `test_explain_contract`, `test_investigator_mode_trial`, `test_investigator_trials_mode`,
+  `test_round14_contracts`, `test_runbook_library_api`, `test_round15_wp5_auto_close_review`,
+  `test_route_auth_coverage` and `test_app_knowledge`: passing. Each new backend test fails on the
+  code before its fix. Ruff with the CI's fatal rules: clean.
+* Console: `tsc --noEmit` clean; eslint on the changed files clean; `npm run gates` passes;
+  `check:types` with `TLSOC_REQUIRE_TYPEGEN=1` no drift after regenerating the types; Vitest over
+  `soc/runbooks`, `lib/explain`, `pages/settings`, `pages/__tests__`, `pages/casedetail` and the
+  Settings, grammar, spelling and loading guards (275 files, 3,458 tests, then the selection and
+  editor suites again after the last two commits), no stderr. `review-fixes.test.tsx` (15 cases)
+  fails on the code before the fixes.
+* Stamped entry (`TLSOC_VERSION=0.2.2`, testing, the 40-character SHA, an ISO date): 310,091 B,
+  the base's size; `bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1`: 37 of 37.
+* Seeded Demo (Weighted score held, CASE `demo-evt-7008f306514a34d96981` reopened): axe 0 on the
+  cards, Compare, the Why popover and the details sheet in both themes at 1440 and 390.
+* `npm run gen:console-map` unchanged; `build_app_knowledge.py --check` current (1,534 chunks);
+  `check_docs.py` 102 pages; the spine diff against `92ace0fe` empty; no em or en dash in an added
+  line or a commit message since `e5109aaf`.
+
+Hand-offs from the review:
+
+* **Orchestrator (SIGNOFF S5, RBS-A3)**: whether Weighted score stays selectable on a holdout the
+  weights' builder wrote after reading SPEC 4.4 to 4.6, or is held back (out of
+  `RUNBOOK_SELECTION_AVAILABLE_MODES`, with a `not_independent` marker in `GATES_MISSED`) until a
+  fresh agent given only `HOLDOUT-BRIEF.md` writes a second holdout and G1 to G11 run on it.
+* **REC**: known limitations gain "the Weighted score gate ran on a holdout that is not
+  independent of the weights" (unless the orchestrator holds the method back);
+  `docs/reference/api.md` gains `to` on the trials-affected read and its 422.
+* **Merge step**: unchanged from section 22; the full `test:strict` covers the new suites.
