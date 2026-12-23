@@ -4,12 +4,12 @@
  "product_version": "0.2.2",
  "docs_version": "0.2",
  "counts": {
-  "pages": 70,
-  "chunks": 1495
+  "pages": 72,
+  "chunks": 1514
  },
  "sha256": {
   "aliases.json": "752209ff42ed4d6fd916f2faab274e2a8ed801489a979c8faf1b925d21ef82ee",
-  "app_docs.json": "4634045e8491dfc7a1d45d19354f24c08a90a6a2d0b7c31e00e9d9eb2ccd1cf9",
+  "app_docs.json": "ceb5152b97350cc11ff877f8d14434cfa86123cf3700002d12c8eb0055503efb",
   "console_map.json": "60ecc5c37d23977678180c830c44645d6a5f431f257d7dd0e99c56f7baba272a"
  }
 }
