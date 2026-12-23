@@ -199,4 +199,18 @@ describe('Standup facts (Round 21, UIG1)', () => {
     // A row with no escalated or awaiting cases shows no counts.
     expect(screen.getAllByTestId('standup-workload-counts')).toHaveLength(1);
   });
+
+  it('the open total carries its noun, set apart from the breakdown', async () => {
+    await renderLoaded();
+    const [alice, unassigned] = within(screen.getByRole('list', { name: 'Analyst workload' })).getAllByRole('listitem');
+    // "1 escalated · 1 awaiting · 3 open": the total never reads as a third breakdown count.
+    expect(alice).toHaveTextContent('alice1 escalated·1 awaiting·3 open');
+    const total = within(alice).getByTestId('standup-workload-total');
+    expect(within(total).getByText('3')).toHaveClass('font-semibold', 'text-foreground');
+    expect(within(total).getByText('open')).toHaveClass('text-muted-foreground');
+    // A row with no breakdown shows the total alone, with no separator before it.
+    expect(unassigned).toHaveTextContent('Unassigned2 open');
+    expect(within(alice).getByTestId('standup-workload-sep')).toHaveAttribute('aria-hidden');
+    expect(within(unassigned).queryByTestId('standup-workload-sep')).toBeNull();
+  });
 });

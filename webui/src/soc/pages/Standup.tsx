@@ -924,12 +924,18 @@ function WorkloadPanel({ workload }: { workload: StandupReport['workload'] }) {
                   <span className="truncate text-sm font-medium text-foreground">{workloadName(w.analyst)}</span>
                   <span className="flex shrink-0 items-center gap-2">
                     {/* Round 21 (UIG1-D2): a count beside a noun is a foreground figure with the
-                        noun muted, never a coloured chip. */}
+                        noun muted, never a coloured chip; the open total carries its own noun
+                        and a separator, so it never reads as a third breakdown count. */}
                     <WorkloadCounts escalated={w.escalated} awaiting={w.needs_human} />
+                    {w.escalated > 0 || w.needs_human > 0 ? (
+                      <span aria-hidden className="-mx-1 text-sm text-muted-foreground" data-testid="standup-workload-sep">
+                        ·
+                      </span>
+                    ) : null}
                     <ExplainTrigger explanation={explainWorkload(w)}>
-                      <span className="text-sm font-semibold tabular-nums text-foreground">
-                        {fmtNumber(w.open)}
-                        <span className="sr-only"> open</span>
+                      <span className="whitespace-nowrap text-sm" data-testid="standup-workload-total">
+                        <span className="font-semibold tabular-nums text-foreground">{fmtNumber(w.open)}</span>
+                        <span className="text-muted-foreground"> open</span>
                       </span>
                     </ExplainTrigger>
                   </span>
