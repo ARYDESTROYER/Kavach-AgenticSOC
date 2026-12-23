@@ -439,12 +439,17 @@ normalised when read (a bad value is removed, never rejected):
 | `misc.dismissed_intros` | Ids of the introductory notes the user dismissed (lower-case ids, at most 50) |
 | `misc.whats_new_seen` | The newest release-notes update id the user has seen in **What's new** (the same id grammar); absent means the account predates the feature, so the welcome shows once |
 | `misc.whats_new_auto` | `false` turns off the **What's new** welcome after updates (**Show What's new after updates**); absent means on |
+| `misc.tours_seen` | The guided tours the user finished, each as `<tour>.<version>` (at most 30, newest kept); a tour closed early is not listed |
+| `misc.tours_offer` | The one-time offer of a guided tour, `<tour>:<times left>` (1 to 3); absent means no offer is pending |
+| `misc.tours_auto` | `false` turns off the one-time tour offer (**Offer guided tours**); absent means on |
 
-A change to `dashboards_hidden`, `dismissed_intros` or `whats_new_seen` is recorded in
-the audit log before it is saved. A new account starts with `whats_new_seen` set to the
-newest update id this build ships, and the setup wizard sets it when it completes. With
-sign-in off, every caller shares one set of preferences, so the marker counts once per
-installation.
+A change to `dashboards_hidden`, `dismissed_intros`, `whats_new_seen` or `tours_seen` is
+recorded in the audit log before it is saved; the tour offer and its switch are not. A new
+account starts with `whats_new_seen` set to the newest update id this build ships, and the
+setup wizard sets it when it completes. A new account also starts with `tours_offer` set to
+`console:3`, and the first completion of the setup wizard sets it for the person who ran
+it; an existing account is never offered a tour. With sign-in off, every caller shares one
+set of preferences, so the marker counts once per installation.
 
 The organization's default theme has one home: `branding.default_theme`, edited under
 **Settings → Organization → Branding**. The older `customization.default_theme` is read

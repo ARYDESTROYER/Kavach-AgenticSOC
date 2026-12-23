@@ -79,4 +79,7 @@ export const UIX_FILES: readonly string[] = [
   'soc/health/',
   'soc/pages/settings/health.tsx',
   'lib/api-health.ts',
+  // New in Round 21 (TOUR): the guided tour engine and the helpers it shares with What's new.
+  'soc/tours/',
+  'soc/onboarding.ts',
 ];

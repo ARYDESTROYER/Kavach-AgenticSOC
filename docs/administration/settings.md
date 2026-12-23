@@ -97,7 +97,10 @@ the signed-in user. System follows the organization default theme, which is set 
 place: **Default theme** in **Settings → Organization → Branding**. Appearance shows that
 default as a read-only line, and administrators get a link to Branding. Appearance also
 holds **Show What's new after updates**, a personal switch that is on unless you turn it
-off.
+off, and **Offer guided tours**, which controls only the one-time offer of a short tour
+that a new account sees, at most three times. Turning it off also clears an offer that is
+still pending; turning it on never brings one back. Every tour stays in the Help Center
+and in search either way.
 
 ### Saving
 

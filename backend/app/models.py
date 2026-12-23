@@ -1258,6 +1258,54 @@ _ROUND19_PREFS: dict[str, Any] = {
     TIME_ZONE_PREF_KEY: _normalise_choice(TIME_ZONE_CHOICES),
 }
 
+#: Round 21 (TOUR, D18): the guided tour keys in ``UserPrefs.misc``. ``tours_seen`` lists
+#: the tours this person finished (``<tour>.<version>``); ``tours_offer`` is the one-time
+#: offer stamped on a new account (``<tour>:<times left>``); ``tours_auto`` is the
+#: personal switch "Offer guided tours" (a bool, absent means on). Normalised on load: an
+#: invalid value is removed, never coerced. Nothing on the server reads them to decide
+#: anything.
+TOURS_SEEN_PREF_KEY = "tours_seen"
+TOURS_OFFER_PREF_KEY = "tours_offer"
+TOURS_AUTO_PREF_KEY = "tours_auto"
+TOUR_SEEN_PATTERN = r"^[a-z][a-z-]{1,23}\.[1-9][0-9]{0,2}$"
+TOUR_OFFER_PATTERN = r"^[a-z][a-z-]{1,23}:[1-3]$"
+_TOUR_SEEN_RE = re.compile(TOUR_SEEN_PATTERN)
+_TOUR_OFFER_RE = re.compile(TOUR_OFFER_PATTERN)
+MAX_TOURS_SEEN = 30
+#: The offer a new account is stamped with: the Console tour, at most three showings.
+TOUR_OFFER_NEW_ACCOUNT = "console:3"
+
+
+def _normalise_tours_seen(value: Any) -> list[str] | None:
+    """``misc.tours_seen``: ``<tour>.<version>`` strings; a repeated value keeps only its
+    last position; the newest :data:`MAX_TOURS_SEEN` are kept. ``None`` for a non-list
+    (the key is then removed); invalid items are dropped."""
+    if not isinstance(value, (list, tuple)):
+        return None
+    out: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not _TOUR_SEEN_RE.fullmatch(item):
+            continue
+        if item in out:
+            out.remove(item)
+        out.append(item)
+    return out[-MAX_TOURS_SEEN:]
+
+
+def _normalise_tours_offer(value: Any) -> str | None:
+    """``misc.tours_offer``: ``<tour>:<times left>`` as written; ``None`` for anything
+    else, ``null`` included (the key is then removed)."""
+    if isinstance(value, str) and _TOUR_OFFER_RE.fullmatch(value):
+        return value
+    return None
+
+
+_ROUND21_PREFS: dict[str, Any] = {
+    TOURS_SEEN_PREF_KEY: _normalise_tours_seen,
+    TOURS_OFFER_PREF_KEY: _normalise_tours_offer,
+    TOURS_AUTO_PREF_KEY: _normalise_whats_new_auto,
+}
+
 
 class ChatPrompt(BaseModel):
     """One saved composer prompt (chat revamp SPEC §10.4). Plain user text: rendered
@@ -1340,6 +1388,9 @@ class UserPrefs(BaseModel):
       on) are normalised on load; an invalid value is removed. Round 19 (UIF):
       ``misc.table_density`` (``default`` or ``compact``) and ``misc.time_zone``
       (``local`` or ``utc``) are the Appearance choices, normalised the same way.
+      Round 21 (TOUR): ``misc.tours_seen`` (finished tours, at most 30),
+      ``misc.tours_offer`` (the one-time offer) and ``misc.tours_auto`` (a bool, absent
+      means on) are normalised the same way.
     * ``chat_prompts`` — the user's saved chat prompts (chat revamp SPEC §10.4).
     """
 
@@ -1369,13 +1420,20 @@ class UserPrefs(BaseModel):
             and not any(k in value for k in _ROUND14_LIST_PREFS)
             and not any(k in value for k in _ROUND16_PREFS)
             and not any(k in value for k in _ROUND19_PREFS)
+            and not any(k in value for k in _ROUND21_PREFS)
         ):
             return value
         out = dict(value)
         # Round 14 (SPEC §4.4.1, §4.9.2): the personal list keys are normalised, a
         # non-list value is removed, never coerced. Round 16 (SPEC D7): the What's new
         # marker and switch the same way. Round 19 (UIF): the Appearance choices too.
-        normalisers = (*_ROUND14_LIST_PREFS.items(), *_ROUND16_PREFS.items(), *_ROUND19_PREFS.items())
+        # Round 21 (TOUR): the guided tour keys too.
+        normalisers = (
+            *_ROUND14_LIST_PREFS.items(),
+            *_ROUND16_PREFS.items(),
+            *_ROUND19_PREFS.items(),
+            *_ROUND21_PREFS.items(),
+        )
         for key, normalise in normalisers:
             if key in out:
                 cleaned = normalise(out[key])
@@ -1448,6 +1506,23 @@ class UserPrefs(BaseModel):
         """Round 19: the zone the viewer reads times in (``local`` when none is stored)."""
         value = self.misc.get(TIME_ZONE_PREF_KEY)
         return value if value in TIME_ZONE_CHOICES else "local"
+
+    @property
+    def tours_seen(self) -> list[str]:
+        """Round 21: the guided tours this viewer finished (``<tour>.<version>``)."""
+        value = self.misc.get(TOURS_SEEN_PREF_KEY)
+        return list(value) if isinstance(value, list) else []
+
+    @property
+    def tours_offer(self) -> str | None:
+        """Round 21: the one-time tour offer (``<tour>:<times left>``), or ``None``."""
+        value = self.misc.get(TOURS_OFFER_PREF_KEY)
+        return value if isinstance(value, str) else None
+
+    @property
+    def tours_auto(self) -> bool:
+        """Round 21: the viewer's "Offer guided tours" switch (default on)."""
+        return self.misc.get(TOURS_AUTO_PREF_KEY) is not False
 
 
 # --------------------------------------------------------------------------- #
