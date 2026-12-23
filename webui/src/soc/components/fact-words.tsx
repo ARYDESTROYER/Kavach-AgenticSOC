@@ -397,7 +397,8 @@ export interface UrgencyWordProps extends React.HTMLAttributes<HTMLSpanElement> 
 
 /**
  * How urgent an open case is, read like severity (UIG1-D7): the band glyph and the word
- * ("Urgent", "High", "Medium", "Low") in the band's text colour. A closed case reads the dash.
+ * ("Urgent", "High", "Medium", "Low") in the band's text colour. A closed case draws the dash
+ * and reads "Not urgent".
  * The same derivation as `UrgencyPill` (`caseUrgency`).
  */
 export const UrgencyWord = React.forwardRef<HTMLSpanElement, UrgencyWordProps>(function UrgencyWord(
@@ -408,7 +409,8 @@ export const UrgencyWord = React.forwardRef<HTMLSpanElement, UrgencyWordProps>(f
   if (!u) {
     return (
       <span ref={ref} data-urgency="" {...rest} className={cn('inline-flex items-center', WORDS[size], MUTED, className)}>
-        {DASH}
+        <span aria-hidden>{DASH}</span>
+        <span className="sr-only">Not urgent</span>
       </span>
     );
   }

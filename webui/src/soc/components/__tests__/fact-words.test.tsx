@@ -343,15 +343,29 @@ describe('UrgencyWord', () => {
       { createdAt: hoursAgo(1), riskScore: 10, status: 'resolved', band: 'critical' },
       { createdAt: null, riskScore: null, status: null, band: 'bogus' },
     ];
+    // What is drawn (the word's screen reader text is its own, pinned below).
+    const visible = (el: HTMLElement) => {
+      const copy = el.cloneNode(true) as HTMLElement;
+      for (const sr of copy.querySelectorAll('.sr-only')) sr.remove();
+      return copy.textContent;
+    };
     for (const input of inputs) {
       const pill = render(<UrgencyPill {...input} />);
       const word = render(<UrgencyWord {...input} />);
       const expected = caseUrgency(input);
-      expect(word.container.textContent, JSON.stringify(input)).toBe(pill.container.textContent);
+      expect(visible(word.container), JSON.stringify(input)).toBe(pill.container.textContent);
       expect(word.container.firstElementChild).toHaveAttribute('data-urgency', expected?.band ?? '');
       pill.unmount();
       word.unmount();
     }
+  });
+
+  it('a closed case draws the dash and reads "Not urgent", as the risk and confidence figures do', () => {
+    const { container } = render(<UrgencyWord riskScore={90} status="closed" />);
+    const word = container.firstElementChild as HTMLElement;
+    expect(word).toHaveAttribute('data-urgency', '');
+    expect(word.querySelector('[aria-hidden]')).toHaveTextContent('\u2014');
+    expect(word.querySelector('.sr-only')).toHaveTextContent('Not urgent');
   });
 });
 
