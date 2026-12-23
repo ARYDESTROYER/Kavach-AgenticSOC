@@ -44,12 +44,8 @@ import { LoadError } from '@/soc/components/LoadError';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
 import { BarList, type BarListItem } from '@/soc/components/BarList';
 import { CodeBlock, InlineCode } from '@/soc/components/CodeBlock';
-import {
-  VerdictBadge,
-  RiskBadge,
-  ConfidenceBadge,
-  CaseStatus,
-} from '@/soc/components/badges';
+import { CaseStatus } from '@/soc/components/badges';
+import { AiVerdictWord, ConfidenceFigure, RiskFigure } from '@/soc/components/fact-words';
 import { TimeRangePicker, type TimeRange } from '@/soc/components/TimeRangePicker';
 import { TimeText } from '@/soc/components/TimeText';
 
@@ -204,11 +200,11 @@ const ResultCard: React.FC<{ c: Case; onOpen?: (caseId: string) => void }> = ({
       </div>
 
       <div className="mt-5 space-y-6">
-        {/* Badge row */}
-        <div className="flex flex-wrap items-center gap-2">
-          <VerdictBadge verdict={c.verdict} />
-          <RiskBadge score={c.risk_score} />
-          <ConfidenceBadge confidence={c.confidence} />
+        {/* The case facts in words (Round 21 UIG2-D26): no badge for a case fact. */}
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1" data-testid="investigate-facts">
+          <AiVerdictWord verdict={c.verdict} labelled={false} />
+          <RiskFigure score={c.risk_score} />
+          <ConfidenceFigure confidence={c.confidence} suffix=" confidence" />
           <CaseStatus status={c.status} />
         </div>
 
@@ -647,8 +643,8 @@ export default function Investigate({ onNavigate, embedded = false }: Investigat
                       </p>
                     </div>
                   </button>
-                  <VerdictBadge verdict={r.case.verdict} />
-                  <RiskBadge score={r.case.risk_score} />
+                  <AiVerdictWord verdict={r.case.verdict} labelled={false} />
+                  <RiskFigure score={r.case.risk_score} />
                   {r.case.case_id ? (
                     <Button
                       variant="ghost"
