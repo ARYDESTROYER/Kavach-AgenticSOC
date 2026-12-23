@@ -3,16 +3,9 @@ import { HoverCard, HoverCardTrigger, HoverCardContent } from '@/ui/hover-card';
 import type { Case } from '@/lib/types';
 import { humanizeToken } from '@/lib/format';
 import { cn } from '@/lib/cn';
-import {
-  CaseStatus,
-  RiskBadge,
-  ConfidenceBadge,
-  SeverityBadge,
-  AutoClosedBadge,
-  AiVerdictChip,
-  OutcomeBadge,
-  severityBand,
-} from './badges';
+import { CaseStatus, severityBand } from './badges';
+import { AiVerdictWord, ConfidenceFigure, OutcomeWord, RiskFigure } from './fact-words';
+import { SeverityWord } from './SeverityWord';
 import { caseOutcome } from './outcome';
 import { ProvenanceTag, severityProvenance } from './ProvenanceTag';
 import { InlineCode } from './CodeBlock';
@@ -162,24 +155,22 @@ export function CaseHoverCard({
           </p>
         ) : null}
 
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {/* Round 21 (UIG1, SPEC 4.4.2): the facts as glyph and words, 12px apart. The outcome
+            of record (a person's, an automatic close, or its review) replaces the old outcome
+            and "Auto-closed by AI" chips; an automatic close is still decide()'s call (#3). */}
+        <div data-testid="case-hover-facts" className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
           {severityBandValue ? (
             <span className="inline-flex items-center gap-1">
-              <SeverityBadge severity={severityBandValue} />
+              <SeverityWord severity={severityBandValue} />
               <ProvenanceTag kind={severityProvenance(c.severity_source)} variant="icon" />
             </span>
           ) : null}
-          {humanOutcome ? <OutcomeBadge outcome={outcome} /> : null}
-          {c.verdict ? <AiVerdictChip verdict={c.verdict} labelled={humanOutcome} /> : null}
-          {typeof c.risk_score === 'number' ? <RiskBadge score={c.risk_score} /> : null}
-          {typeof c.confidence === 'number' ? <ConfidenceBadge confidence={c.confidence} /> : null}
-          {/* Self-hiding: renders null unless the AI auto-closed the case (terminal +
-              decision_by==='agent'). The CLOSE itself is still decide()'s call (#3). */}
-          <AutoClosedBadge
-            status={c.status}
-            decisionBy={c.decision_by}
-            objectionWindowExpiresAt={c.objection_window_expires_at}
-          />
+          {outcome.source !== 'pending' ? <OutcomeWord outcome={outcome} /> : null}
+          {c.verdict ? <AiVerdictWord verdict={c.verdict} labelled={outcome.source !== 'pending'} /> : null}
+          {typeof c.risk_score === 'number' ? <RiskFigure score={c.risk_score} /> : null}
+          {typeof c.confidence === 'number' ? (
+            <ConfidenceFigure confidence={c.confidence} suffix=" confidence" className="text-xs" />
+          ) : null}
         </div>
 
         {c.entity?.value ? (
