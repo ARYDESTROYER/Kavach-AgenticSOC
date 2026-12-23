@@ -119,6 +119,44 @@ describe('StartRunbookDialog', () => {
     expect(dialog.textContent).not.toMatch(/—|playbook/i);
   });
 
+  it('says which selection method chose the best match (Round 21, R21-RBS 8.6)', async () => {
+    const selection = {
+      method: 'scored',
+      posture: 'guides_agent',
+      basis: 'after_verdict',
+      score: 0.505,
+      bar: 0.4,
+      exact_matches: 0,
+      factors: [],
+    };
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: CANDIDATES.map((c) => (c.group === 'best' ? { ...c, selection } : c)),
+    });
+    renderDialog();
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Best match by Weighted score · score 0.505')).toBeInTheDocument();
+    // The groups and the pre-selection are unchanged.
+    expect(within(dialog).getByRole('radio', { name: /Brute force and password spray, Best match/ })).toBeChecked();
+  });
+
+  it('says a best match is for people only, and keeps the Rules explanation under Rules', async () => {
+    const peopleOnly = { method: 'scored', posture: 'people_only', basis: 'after_verdict', score: 0.25, bar: 0.4, exact_matches: 0, factors: [] };
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: CANDIDATES.map((c) => (c.group === 'best' ? { ...c, selection: peopleOnly } : c)),
+    });
+    const { unmount } = render(
+      <StartRunbookDialog open onOpenChange={vi.fn()} caseId="case-1" caseLine="CASE-1" aiSuggest attachedIds={[]} onStarted={vi.fn()} />,
+    );
+    expect(await screen.findByText('Best match by Weighted score · score 0.25, for people only')).toBeInTheDocument();
+    unmount();
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: CANDIDATES.map((c) => (c.group === 'best' ? { ...c, selection: { ...peopleOnly, method: 'rules', posture: 'guides_agent' } } : c)),
+    });
+    renderDialog();
+    await screen.findByText('Best match');
+    expect(screen.queryByText(/^Best match by/)).not.toBeInTheDocument();
+  });
+
   it('starts the selected runbook with the note and hands the run back', async () => {
     const user = userEvent.setup();
     const run = makeRun({ runbook_id: 'account-takeover', title: 'Account takeover', attached_by: 'person', attached_actor: 'ben' });

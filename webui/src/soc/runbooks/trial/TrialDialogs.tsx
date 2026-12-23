@@ -32,6 +32,7 @@ import { Label } from '@/ui/label';
 import { Textarea } from '@/ui/textarea';
 
 import { RUNBOOK_LIMITS } from '../shared/labels';
+import { trialStartMethodLine } from '../selection/method-words';
 import { runbookFailure } from '../shared/errors';
 import { explainEstimatedCost, explainEstimatedDays } from './explain-telemetry';
 import { TrialFigure } from './parts';
@@ -219,6 +220,12 @@ export function StartTrialDialog({ open, onOpenChange, runbookId, version, onSta
               <p className="text-foreground" data-trial-preview="">
                 {previewVolumeText(preview)}
               </p>
+              {/* Round 21 (R21-RBS 8.8): the count follows the selection method in force. */}
+              {preview.selection_method && preview.selection_method !== 'rules' ? (
+                <p className="text-muted-foreground" data-trial-preview-method={preview.selection_method}>
+                  {trialStartMethodLine(preview.selection_method)}
+                </p>
+              ) : null}
               <dl className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
                 <div>
                   <dt className="text-xs text-muted-foreground">Sample</dt>

@@ -67,6 +67,7 @@ import {
   trialMark,
   trialVersion,
 } from './picker';
+import { bestMatchLine } from '@/soc/runbooks/selection/method-words';
 
 /** The longest note a person may leave when starting a runbook. */
 export const ATTACH_NOTE_MAX_CHARS = 5_000;
@@ -419,12 +420,21 @@ export function StartRunbookDialog({
                             const isOn = attached.has(item.id);
                             const mark = trialMark(item);
                             const later = trialVersion(item);
+                            // Round 21 (R21-RBS 8.6): the Best match a selection method other
+                            // than Rules chose says which, with its score or that it is for
+                            // people only; under Rules, today's explanation.
+                            const byMethod =
+                              item.group === 'best' && item.selection && item.selection.method !== 'rules'
+                                ? bestMatchLine(item.selection)
+                                : null;
                             const why =
                               item.group === 'suggested'
                                 ? item.reason
-                                : item.explanation
-                                  ? describeExplanation(item.explanation)
-                                  : null;
+                                : byMethod
+                                  ? byMethod
+                                  : item.explanation
+                                    ? describeExplanation(item.explanation)
+                                    : null;
                             return (
                               <label
                                 key={`${group.key}-${item.id}`}
