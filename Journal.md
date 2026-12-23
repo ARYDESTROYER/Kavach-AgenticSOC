@@ -15808,3 +15808,22 @@
 - Tests: check_version in the four release contexts; the notes, knowledge, docs, CI contract and hunt use case checks; 1,681 records, docs, release, knowledge and What's new backend tests; 89 What's new Vitest specs; dash, spine and privacy checks: all pass.
 - Status: ready for its pull request into `Testing`.
 - Next: that pull request and its push run, a fresh promotion and the `main` run, the browser check of the new `main` commit with `RECEIPT_STAGE=main` and "Released 22 Dec 2026", then the maintainer's tag on 2026-12-22 UTC. Cut-off: if the `main` run and the browser check are not both green by about 23:00Z, do not tag; re-date again through `Testing`.
+
+### 2026-12-22 19:40Z, REL browser acceptance agent, 0.2.1 main commit browser receipt (4ef7663)
+- Context: REL SPEC section 5.6 step 6 and section 5.9: repeat the browser matrix on a Stable-stamped build of the re-dated main commit M=4ef76639 (#163).
+- Did: Built the Console with the four stamps (3,828 modules; entry 318,067 B; Chat route 326,139 B; first paint 34 of 34). Ran release-walk.mjs with RECEIPT_STAGE=main against the seeded Demo and an empty backend behind vite preview. Wrote receipt-4ef76639683e0dac92d58446fc0f5f2e5ec302a5.md, left untracked for the orchestrator to commit.
+- Tests: 44 of 44 interaction checks passed. 632 sweep loads, all with 0 unexplained errors, 0 overflow, 0 blank areas and 0 serious axe findings. Main CI run 51143556813 concluded success, 22 of 22 jobs.
+- Status: done; no defects.
+- Next: the orchestrator commits the receipt if wanted, then the tag step; the M5 rehearsals remain with the maintainer.
+
+### 2026-12-22 19:45Z, orchestrator, 0.2.1 promoted again to main as 4ef76639; tag commands handed over
+- Context: the re-dated records (PR #162, merged into `Testing` as `dfbcd6bf`) and the fresh promotion (REL-D25, REL SPEC section 5.9).
+- Did: opened and merged the tree-replacement promotion PR #163 after every lane passed on it and on the `Testing` push run of `dfbcd6bf`; `main` became `4ef76639`, whose tree equals `Testing`'s. The `main` push run passed every lane and `CI passed`; the browser check of a Stable-stamped build of `4ef76639` with `RECEIPT_STAGE=main` passed and was confirmed by an independent check with its own server and script. Handed the maintainer the tag commands for `4ef76639`, to be pushed before 24:00 UTC.
+- Status: the tag was not pushed on 2026-12-22.
+- Next: re-date again through `Testing` (REL-D25) once the maintainer names the tag day.
+
+### 2026-12-23 17:05Z, orchestrator, 0.2.1 re-dated to 2026-12-23 for a third promotion
+- Context: the maintainer chose to tag on 2026-12-23. No `v0.2.1` ref exists on the remote; `main` is still `4ef76639`.
+- Did: on `claude/release-0.2.1-redate2` from `dfbcd6bf`, re-dated the `[0.2.1]` heading, the notes date and the Round 20 update's date to 2026-12-23 (earlier updates and every id unchanged), the release page's intended date and its slip sentence (both earlier dates passed without a tag), the status blocks in `AGENTS.md`, `docs/HANDOFF.md` and `ROADMAP.md` (both superseded promotions, the check of the new `main` commit reading "Released 23 Dec 2026", the tag on 2026-12-23 UTC), the browser walk's default expected date, and a second re-date section in the REL AS-BUILT; regenerated the What's new outputs and the knowledge corpus. `4ef76639` is superseded and never tagged.
+- Tests: `check_version.py` passes as the branch, a PR into `main`, `main` Stable and the `v0.2.1` tag; notes and knowledge checks current; `check_docs` 98 pages; 909 records, docs, release and knowledge backend tests and 80 What's new Vitest specs pass; no dashes in added lines.
+- Next: the pull request into `Testing` and its run, a fresh promotion to `main` and its run, the browser check of the new `main` commit, then the maintainer's tag on 2026-12-23 UTC.
