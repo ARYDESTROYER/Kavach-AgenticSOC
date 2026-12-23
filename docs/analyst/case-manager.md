@@ -584,6 +584,14 @@ step changed since you opened it. Showing the latest."; what you typed stays in 
 field, and when someone else finished that step meanwhile, its row opens with your text
 and the note. In Demo Mode the tab works the same way on the Demo cases.
 
+In **Start runbook**, when no runbook is on the case yet, the best match is selected for you,
+or the fallback when there is no best match and the AI has not suggested a runbook. Once a
+runbook is on the case, nothing is selected for you, so choose one; when the best match is the
+runbook already on the case, the other matches are listed first. Search reads names, rules and
+techniques. People who manage or publish runbooks also see runbooks in trial with no published
+version, under **In trial (not published yet)**; those cannot be started until they are
+published.
+
 ## Single-case actions
 
 **Take action** exposes only actions allowed by the case state and the signed-in

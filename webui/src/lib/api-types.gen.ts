@@ -18313,6 +18313,12 @@ export interface components {
         /**
          * RunbookCandidate
          * @description One entry of the Start runbook picker (``GET .../runbooks/candidates``).
+         *
+         *     Round 21 (RBT): ``in_trial`` entries (a runbook in trial with no published version,
+         *     shown to people who manage or publish runbooks) come last and cannot start
+         *     (``startable`` false, ``unavailable_reason`` says why); ``trial`` marks a published
+         *     entry whose later version is in trial. An older server sends none of the three, and
+         *     ``startable`` then reads true.
          */
         RunbookCandidate: {
             explanation?: components["schemas"]["MatchExplanation"] | null;
@@ -18320,7 +18326,7 @@ export interface components {
              * Group
              * @enum {string}
              */
-            group: "best" | "other" | "fallback" | "all" | "suggested";
+            group: "best" | "other" | "fallback" | "all" | "suggested" | "in_trial";
             /** Id */
             id: string;
             /**
@@ -18333,6 +18339,11 @@ export interface components {
             /** Reason */
             reason?: string | null;
             /**
+             * Startable
+             * @default true
+             */
+            startable: boolean;
+            /**
              * Summary
              * @default
              */
@@ -18342,6 +18353,19 @@ export interface components {
              * @default
              */
             title: string;
+            trial?: components["schemas"]["RunbookCandidateTrial"] | null;
+            /** Unavailable Reason */
+            unavailable_reason?: string | null;
+            /** Version */
+            version: number;
+        };
+        /**
+         * RunbookCandidateTrial
+         * @description Round 21 (RBT): the only trial fact the Start runbook picker carries, the version
+         *     in trial. Never the trial's id, phase, reading or figures, and never whether this
+         *     case was sampled (the blinding rule, RBT-D2).
+         */
+        RunbookCandidateTrial: {
             /** Version */
             version: number;
         };

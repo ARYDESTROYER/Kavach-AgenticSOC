@@ -20142,7 +20142,7 @@
         "type": "object"
       },
       "RunbookCandidate": {
-        "description": "One entry of the Start runbook picker (``GET .../runbooks/candidates``).",
+        "description": "One entry of the Start runbook picker (``GET .../runbooks/candidates``).\n\nRound 21 (RBT): ``in_trial`` entries (a runbook in trial with no published version,\nshown to people who manage or publish runbooks) come last and cannot start\n(``startable`` false, ``unavailable_reason`` says why); ``trial`` marks a published\nentry whose later version is in trial. An older server sends none of the three, and\n``startable`` then reads true.",
         "properties": {
           "explanation": {
             "anyOf": [
@@ -20160,7 +20160,8 @@
               "other",
               "fallback",
               "all",
-              "suggested"
+              "suggested",
+              "in_trial"
             ],
             "title": "Group",
             "type": "string"
@@ -20204,6 +20205,11 @@
             ],
             "title": "Reason"
           },
+          "startable": {
+            "default": true,
+            "title": "Startable",
+            "type": "boolean"
+          },
           "summary": {
             "default": "",
             "title": "Summary",
@@ -20213,6 +20219,27 @@
             "default": "",
             "title": "Title",
             "type": "string"
+          },
+          "trial": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunbookCandidateTrial"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "unavailable_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unavailable Reason"
           },
           "version": {
             "title": "Version",
@@ -20226,6 +20253,22 @@
           "group"
         ],
         "title": "RunbookCandidate",
+        "type": "object"
+      },
+      "RunbookCandidateTrial": {
+        "additionalProperties": false,
+        "description": "Round 21 (RBT): the only trial fact the Start runbook picker carries, the version\nin trial. Never the trial's id, phase, reading or figures, and never whether this\ncase was sampled (the blinding rule, RBT-D2).",
+        "properties": {
+          "version": {
+            "minimum": 1.0,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "version"
+        ],
+        "title": "RunbookCandidateTrial",
         "type": "object"
       },
       "RunbookCandidates": {

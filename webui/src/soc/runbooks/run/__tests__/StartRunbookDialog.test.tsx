@@ -5,10 +5,19 @@
  * note goes with the attach. A runbook never closes a case. Also its states (loading,
  * nothing to start, a failed read), the keyboard (one radio group, arrow keys) and the
  * phone structure (the selected entry carries its phases when there is no preview).
+ *
+ * Round 21 (RBT): runbooks in trial with no published version are listed outside the radio
+ * group under "In trial (not published yet)" with why they cannot start and "Open the
+ * trial"; a published runbook whose next version is in trial says so; nothing is
+ * pre-selected once a runbook is on the case; the first load is the shared loading state.
  */
+import * as React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { axe, toHaveNoViolations } from 'jest-axe';
+
+expect.extend(toHaveNoViolations);
 
 const api = vi.hoisted(() => ({
   getRunbookCandidates: vi.fn(),
@@ -21,6 +30,12 @@ vi.mock('@/lib/api-runbooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/api-runbooks')>();
   return { ...actual, ...api };
 });
+
+const navigate = vi.hoisted(() => vi.fn());
+vi.mock('@/soc/router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/soc/router')>()),
+  useNavigateOptional: () => navigate,
+}));
 
 import type { RunbookCandidate } from '@/lib/types-runbooks';
 import { StartRunbookDialog } from '../StartRunbookDialog';
@@ -51,7 +66,18 @@ const CANDIDATES: RunbookCandidate[] = [
   candidate({ id: 'phishing', title: 'Phishing', group: 'all' }),
 ];
 
+const IN_TRIAL = candidate({
+  id: 'night-checks',
+  title: 'Night shift checks',
+  group: 'in_trial',
+  origin: 'operator',
+  startable: false,
+  unavailable_reason: 'Version 1 is in trial. It can be started on a case once it is published.',
+  trial: { version: 1 },
+});
+
 beforeEach(() => {
+  navigate.mockReset();
   for (const fn of Object.values(api)) fn.mockReset();
   api.getRunbookCandidates.mockResolvedValue({ candidates: CANDIDATES });
   api.getRunbookDetail.mockResolvedValue({ live: { definition: DEFINITION } });
@@ -143,10 +169,12 @@ describe('StartRunbookDialog', () => {
     api.getRunbookCandidates.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     renderDialog();
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Loading runbooks')).toHaveAttribute('aria-busy', 'true');
+    // Round 21 (RBT-D13): the shared loading state, one status region named for its wait.
+    expect(within(dialog).getByRole('status', { name: 'Loading runbooks' })).toHaveAttribute('aria-busy', 'true');
     // Nothing is selected yet, so Start runbook says it cannot start.
     expect(within(dialog).getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
     await act(async () => answer({ candidates: CANDIDATES }));
+    expect(within(dialog).queryByRole('status', { name: 'Loading runbooks' })).toBeNull();
     expect(within(dialog).queryByText('Loading runbooks')).toBeNull();
   });
 
@@ -200,5 +228,259 @@ describe('StartRunbookDialog', () => {
     const dialog = screen.getByTestId('start-runbook-dialog');
     expect(dialog.className).toContain('max-h-[calc(100dvh-2rem)]');
     expect(dialog.textContent).not.toMatch(/—|playbook/i);
+  });
+  // ------------------------------------------------------------------------- //
+  // Round 21 (RBT)
+  // ------------------------------------------------------------------------- //
+  it('renders the In trial group outside the radio group with its reason and link', async () => {
+    api.getRunbookCandidates.mockResolvedValue({ candidates: [...CANDIDATES, IN_TRIAL] });
+    renderDialog();
+    const group = await screen.findByRole('group', { name: 'In trial (not published yet)' });
+    expect(within(group).getByText('Night shift checks')).toBeInTheDocument();
+    expect(within(group).getByText('Version 1 is in trial. It can be started on a case once it is published.')).toBeInTheDocument();
+    const link = within(group).getByRole('link', { name: 'Open the trial of Night shift checks' });
+    expect(link.getAttribute('href')).toContain('runbooks');
+    expect(link.getAttribute('href')).toContain('night-checks');
+    // Never a choice: no radio for it, and the radio group does not hold it.
+    expect(screen.queryByRole('radio', { name: /Night shift checks/ })).toBeNull();
+    expect(within(screen.getByRole('radiogroup')).queryByText('Night shift checks')).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(CANDIDATES.length);
+    // The best match is still the choice.
+    expect(screen.getByRole('radio', { name: /Brute force and password spray, Best match/ })).toBeChecked();
+  });
+
+  it('keeps the arrow keys among the runbooks that can start', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({ candidates: [...CANDIDATES, IN_TRIAL] });
+    renderDialog();
+    const best = await screen.findByRole('radio', { name: /Brute force and password spray, Best match/ });
+    act(() => best.focus());
+    await user.keyboard('{ArrowUp>}');
+    // Up from the first entry wraps to the last runbook that can start, never the trial.
+    await waitFor(() => expect(screen.getByRole('radio', { name: /Phishing, All published runbooks/ })).toBeChecked());
+    await user.keyboard('{/ArrowUp}');
+    // Tab leaves the radio group for the link, then the Suggest button.
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Open the trial of Night shift checks' }));
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Suggest a runbook' }));
+  });
+
+  it('leaves Start runbook unavailable when nothing can be started', async () => {
+    api.getRunbookCandidates.mockResolvedValue({ candidates: [IN_TRIAL] });
+    renderDialog();
+    const line = await screen.findByText('No published runbook can be started on this case.');
+    const group = screen.getByRole('group', { name: 'In trial (not published yet)' });
+    expect(line.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Pick a runbook to see its phases.')).toBeInTheDocument();
+  });
+
+  it('marks a runbook whose next version is in trial and names both versions in the footer', async () => {
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: CANDIDATES.map((c) => (c.id === 'brute-force' ? { ...c, trial: { version: 5 } } : c)),
+    });
+    renderDialog();
+    const radio = await screen.findByRole('radio', {
+      name: 'Brute force and password spray, Best match, version 5 is in trial',
+    });
+    expect(radio).toBeChecked();
+    expect(screen.getByText(/v5 in trial/)).toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'Attaches published version 4 to this case. Its lookups run now and attach their results as evidence. Version 5 is in trial; once it is published, you can switch this run to it. A runbook never closes a case.',
+    );
+    expect(dialog.textContent).not.toMatch(/[\u2013\u2014]|playbook/i);
+  });
+
+  it('shows the no-match line above the In trial group when a search finds only runbooks in trial', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockImplementation((_case: string, q?: string) =>
+      Promise.resolve({ candidates: q ? [IN_TRIAL] : [...CANDIDATES, IN_TRIAL] }),
+    );
+    renderDialog();
+    await screen.findByText('Best match');
+    await user.type(screen.getByLabelText('Search runbooks'), 'night');
+    const line = await screen.findByText('No published runbook matches that search.');
+    const group = screen.getByRole('group', { name: 'In trial (not published yet)' });
+    expect(line.compareDocumentPosition(group) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('selects nothing once a runbook is on the case', async () => {
+    renderDialog({ attachedIds: ['generic'] });
+    await screen.findByText('Best match');
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(screen.getByText('Pick a runbook to see its phases.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('never selects the fallback beside an AI suggestion', async () => {
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: [
+        candidate({ id: 'phishing', title: 'Phishing', group: 'suggested', reason: 'A lure email came first.' }),
+        candidate({ id: 'generic', title: 'Generic incident', group: 'fallback' }),
+      ],
+    });
+    renderDialog();
+    await screen.findByText('Suggested by the AI');
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+  });
+
+  it('clears the pre-selected fallback when the AI suggests a runbook', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: [
+        candidate({ id: 'generic', title: 'Generic incident', group: 'fallback' }),
+        candidate({ id: 'phishing', title: 'Phishing', group: 'all' }),
+      ],
+    });
+    api.suggestRunbook.mockImplementation((_case: string, opts?: { dryRun?: boolean }) =>
+      Promise.resolve(
+        opts?.dryRun
+          ? { candidate: null, estimate: null }
+          : { candidate: candidate({ id: 'phishing', title: 'Phishing', group: 'suggested', reason: 'A lure email came first.' }), estimate: null },
+      ),
+    );
+    renderDialog();
+    expect(await screen.findByRole('radio', { name: 'Generic incident, Fallback' })).toBeChecked();
+    await user.click(screen.getByRole('button', { name: 'Suggest a runbook' }));
+    expect(await screen.findByText('The AI suggested Phishing. Select it to start it.')).toBeInTheDocument();
+    for (const radio of screen.getAllByRole('radio')) expect(radio).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByText('Pick a runbook to see its phases.')).toBeInTheDocument();
+  });
+
+  it('keeps a fallback the person chose when the AI suggests a runbook', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: [
+        candidate({ id: 'generic', title: 'Generic incident', group: 'fallback' }),
+        candidate({ id: 'phishing', title: 'Phishing', group: 'all' }),
+        candidate({ id: 'account-takeover', title: 'Account takeover', group: 'all' }),
+      ],
+    });
+    api.suggestRunbook.mockImplementation((_case: string, opts?: { dryRun?: boolean }) =>
+      Promise.resolve(
+        opts?.dryRun
+          ? { candidate: null, estimate: null }
+          : { candidate: candidate({ id: 'phishing', title: 'Phishing', group: 'suggested', reason: 'A lure email came first.' }), estimate: null },
+      ),
+    );
+    renderDialog();
+    await user.click(await screen.findByRole('radio', { name: 'Account takeover, All published runbooks' }));
+    await user.click(screen.getByRole('radio', { name: 'Generic incident, Fallback' }));
+    await user.click(screen.getByRole('button', { name: 'Suggest a runbook' }));
+    expect(await screen.findByText('The AI suggested Phishing. Select it to start it.')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'Generic incident, Fallback' })).toBeChecked();
+    expect(screen.getByRole('button', { name: 'Start runbook' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('has no axe violations with the In trial group', async () => {
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: [...CANDIDATES.map((c) => (c.id === 'phishing' ? { ...c, version: 2, trial: { version: 3 } } : c)), IN_TRIAL],
+    });
+    renderDialog();
+    await screen.findByRole('group', { name: 'In trial (not published yet)' });
+    expect(await axe(screen.getByRole('dialog'))).toHaveNoViolations();
+  });
+
+  it("renders an older server's answer exactly as before", async () => {
+    renderDialog();
+    await screen.findByText('Best match');
+    expect(screen.queryByRole('group', { name: 'In trial (not published yet)' })).toBeNull();
+    expect(screen.queryByText(/in trial/)).toBeNull();
+    expect(screen.getAllByRole('radio')).toHaveLength(CANDIDATES.length);
+    expect(screen.getByRole('radio', { name: 'Brute force and password spray, Best match' })).toBeChecked();
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      'Attaches the published version to this case. Its lookups run now and attach their results as evidence. A runbook never closes a case.',
+    );
+  });
+
+  it('keeps the mark when the AI suggests a runbook whose next version is in trial', async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({
+      candidates: CANDIDATES.map((c) => (c.id === 'phishing' ? { ...c, version: 2, trial: { version: 3 } } : c)),
+    });
+    api.suggestRunbook.mockImplementation((_case: string, opts?: { dryRun?: boolean }) =>
+      Promise.resolve(
+        opts?.dryRun
+          ? { candidate: null, estimate: null }
+          : { candidate: candidate({ id: 'phishing', title: 'Phishing', group: 'all', version: 2, reason: 'A lure email.' }), estimate: null },
+      ),
+    );
+    renderDialog();
+    await screen.findByText('Best match');
+    await user.click(screen.getByRole('button', { name: 'Suggest a runbook' }));
+    expect(
+      await screen.findByRole('radio', { name: 'Phishing, Suggested by the AI, version 3 is in trial' }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('radio', { name: /^Phishing/ })).toHaveLength(1);
+  });
+
+  it('does not refetch when the parent re-renders with the same runs', async () => {
+    const props = {
+      open: true,
+      onOpenChange: vi.fn(),
+      caseId: 'case-1',
+      caseLine: 'CASE-000214 · Password spray',
+      aiSuggest: false,
+      onStarted: vi.fn(),
+    };
+    const { rerender } = render(<StartRunbookDialog {...props} attachedIds={[]} />);
+    await screen.findByText('Best match');
+    rerender(<StartRunbookDialog {...props} attachedIds={[]} />);
+    rerender(<StartRunbookDialog {...props} attachedIds={[]} />);
+    // Wait past the fetch's zero-delay timer, so a refetch would have been made by now.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    });
+    expect(api.getRunbookCandidates).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows Open the trial to the runbook's Trial view, closes the dialog and leaves focus off the opener", async () => {
+    const user = userEvent.setup();
+    api.getRunbookCandidates.mockResolvedValue({ candidates: [...CANDIDATES, IN_TRIAL] });
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open the picker
+          </button>
+          <main id="socMain" tabIndex={-1}>
+            Case page
+          </main>
+          <StartRunbookDialog
+            open={open}
+            onOpenChange={setOpen}
+            caseId="case-1"
+            caseLine="CASE-000214 · Password spray"
+            aiSuggest={false}
+            attachedIds={[]}
+            onStarted={vi.fn()}
+          />
+        </>
+      );
+    }
+    render(<Harness />);
+    const opener = screen.getByRole('button', { name: 'Open the picker' });
+    await user.click(opener);
+    const link = await screen.findByRole('link', { name: 'Open the trial of Night shift checks' });
+    // Focus must never go back to the opener on the way: in the app the close animation can
+    // outlast the frame that focuses the page, and the opener would then keep focus.
+    const openerFocus = vi.fn();
+    opener.addEventListener('focus', openerFocus);
+    await user.click(link);
+    expect(navigate).toHaveBeenCalledWith('runbooks', { id: 'night-checks', runbookView: 'trial' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const main = document.getElementById('socMain');
+    await waitFor(() => expect(document.activeElement).toBe(main));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(openerFocus).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(main);
   });
 });

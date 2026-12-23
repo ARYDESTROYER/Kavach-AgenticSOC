@@ -7,9 +7,13 @@ runbooks, versions, governance) is ``routes_runbooks.py``. This router serves:
   redacted for this viewer by the grant its tool needs (§4.8), progress, newer
   Published versions and the case's other tasks (``runbooks:read`` and ``cases:read``).
 * ``GET .../candidates``: the Start runbook picker list with the match explanation.
+  Round 21: a runbook in trial with no published version is listed last, not
+  startable, to holders of ``runbooks:manage`` or ``runbooks:publish`` only.
 * ``POST /api/cases/{case_id}/runbooks``: start a Published runbook by hand
   (``runbooks:run``); idempotent per case and runbook (#4): ``201`` new, ``200``
-  ``already_attached``.
+  ``already_attached``. A runbook with no published version answers ``409
+  runbook_state``; to holders of ``runbooks:manage`` or ``runbooks:publish`` a runbook in
+  trial says which version is in trial.
 * ``POST .../suggest`` and ``POST .../steps/{step_id}/draft``: the AI's help, ONE
   gateway call each (#6), budget-gated on the ``runbook`` surface; ``dry_run=true``
   returns the estimate only. The AI never attaches, never marks a step and never
@@ -97,6 +101,14 @@ async def _view(request: Request) -> AccessView:
     return await resolve_access(request)
 
 
+def _sees_unpublished(view: AccessView) -> bool:
+    """Round 21 (RBT): whether the caller may see unpublished runbooks, the library's
+    rule (``routes_runbooks._Viewer.can_see_unpublished``): ``runbooks:manage`` or
+    ``runbooks:publish``; an unrestricted view (auth or RBAC off) may. Never audited (a
+    missing grant hides a runbook in trial, it does not refuse the request)."""
+    return view.allows("runbooks", "manage") or view.allows("runbooks", "publish")
+
+
 async def _require_tool_grant(request: Request, tool: str) -> None:
     """The grant a lookup tool needs (§4.10.8), enforced with the audited 403."""
     resource, action = LOOKUP_TOOL_GRANTS.get(tool, ("runbooks", "read"))
@@ -170,8 +182,9 @@ async def get_runbook_candidates(
     match with its explanation, other matches, the fallback, then every other
     Published runbook."""
     case = await _case_or_404(state, case_id)
+    view = await _view(request)
     return RunbookCandidates(candidates=await runs_engine.candidates_for_case(
-        state, case, q, actor=_actor(request),
+        state, case, q, actor=_actor(request), can_see_unpublished=_sees_unpublished(view),
     ))
 
 
@@ -222,6 +235,7 @@ async def attach_case_runbook(
     view = await _view(request)
     result = await runs_engine.attach_by_person(
         state, case, body.runbook_id, note=body.note, actor=_actor(request), context=audit_context(request),
+        can_see_unpublished=_sees_unpublished(view),
     )
     if result.already_attached:
         response.status_code = 200

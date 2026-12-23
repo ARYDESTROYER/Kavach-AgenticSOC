@@ -1551,8 +1551,12 @@ runs one read-only query with values from the case, under the caller's own grant
 result is labelled "Collected automatically" and shown as untrusted data. **Start runbook**
 attaches another Published runbook by hand (`POST /api/cases/{case_id}/runbooks` with
 `{ "runbook_id": "...", "note": "..." }`), and the AI can suggest one or draft a step's note
-(each one gateway call, labelled "AI draft" until a person confirms it). Working a run needs
-`runbooks:run`; reading it needs `runbooks:read`.
+(each one gateway call, labelled "AI draft" until a person confirms it). A runbook whose next
+version is in trial starts its published version. Starting a runbook in trial that has no
+published version answers `409 runbook_state`: "Version 1 is in trial. It can be started on a
+case once it is published." to people who manage or publish runbooks, and "Only a published
+runbook can be started." to everyone else. Working a run needs `runbooks:run`; reading it
+needs `runbooks:read`.
 
 **Trials.** A version in review can run **In trial** beside the normal investigation on a
 sample of the cases it matches, and then be published (Round 17). Since Round 19 a publisher

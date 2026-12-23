@@ -376,6 +376,18 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     for (const name of statement) expect(entryStaticImports()).not.toContain(name);
   });
 
+  it("Start runbook's picker stays off first paint (Round 21, RBT)", () => {
+    // The In trial heading is a literal of the picker only (`runbooks/run/picker.ts`), which
+    // the case page's lazy chunk loads.
+    expect(readEntry(), 'entry contains the In trial heading').not.toContain('In trial (not published yet)');
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'run');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`))
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'Start runbook modules on the first-paint graph').toEqual([]);
+  });
+
   it('entry chunk is well under the pre-Coupling-A 537 kB (page bodies are lazy)', () => {
     const html = readHtml();
     const m = html.match(/src="\/assets\/(index-[^"]+\.js)"/);
