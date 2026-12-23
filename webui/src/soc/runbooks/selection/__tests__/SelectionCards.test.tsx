@@ -40,8 +40,9 @@ import type { Preferences } from '@/lib/types';
 import { RunbooksSection } from '@/soc/pages/settings/runbooks';
 import { TooltipProvider } from '@/ui/tooltip';
 
+import { SELECTION_METHODS_AVAILABLE_FALLBACK } from '../config';
 import { SelectionCards } from '../SelectionCards';
-import { affected } from './fixtures';
+import { affected, OFFERED_WITH_WEIGHTED_SCORE } from './fixtures';
 
 beforeEach(() => {
   h.demo = false;
@@ -55,10 +56,22 @@ afterEach(() => {
   document.documentElement.classList.remove('dark');
 });
 
+/**
+ * The cards in a release where Weighted score may be chosen beside Rules, so the change flow (the
+ * arrows, the confirm, going back) has a second method to move to. This release offers Rules
+ * alone (SIGNOFF W6); the test below renders that too.
+ */
 function renderCards(over: Partial<React.ComponentProps<typeof SelectionCards>> = {}) {
   const onChange = vi.fn();
   const utils = render(
-    <SelectionCards value="rules" saved="rules" shortlistSize={3} available={['rules', 'scored']} onChange={onChange} {...over} />,
+    <SelectionCards
+      value="rules"
+      saved="rules"
+      shortlistSize={3}
+      available={OFFERED_WITH_WEIGHTED_SCORE}
+      onChange={onChange}
+      {...over}
+    />,
   );
   return { onChange, ...utils };
 }
@@ -98,10 +111,25 @@ describe('SelectionCards', () => {
     const ai = screen.getByRole('radio', { name: /^AI picks from a shortlist/ });
     expect(similar).toBeDisabled();
     expect(ai).toBeDisabled();
-    expect(similar).toHaveAccessibleDescription(/Not available in this release\. In testing before release it attached the wrong runbook too often/);
+    expect(similar).toHaveAccessibleDescription(
+      /Not available in this release\. In testing before release it gave the investigator a runbook that would have misled it/,
+    );
     await user.click(similar);
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole('radio', { name: /^Weighted score/ })).toBeEnabled();
+  });
+
+  it('offers Rules alone in this release: the other three cards say why and cannot be chosen', async () => {
+    const user = userEvent.setup();
+    const { onChange } = renderCards({ available: SELECTION_METHODS_AVAILABLE_FALLBACK });
+    expect(screen.getByRole('radio', { name: /^Rules/ })).toBeEnabled();
+    for (const name of [/^Weighted score/, /^Similar description/, /^AI picks from a shortlist/]) {
+      const radio = screen.getByRole('radio', { name });
+      expect(radio).toBeDisabled();
+      expect(radio).toHaveAccessibleDescription(/Not available in this release\./);
+      await user.click(radio);
+    }
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('moves with the arrow keys and asks the server about trials before a change', async () => {
@@ -178,9 +206,12 @@ describe('Runbooks on cases, the selection rows', () => {
   });
 
   it('shows the Weighted score fields and keeps the values in bounds', async () => {
+    // A server that offers Weighted score (this release offers Rules alone, SIGNOFF W6).
+    h.getRunbookSelectionTrialsAffected.mockResolvedValue(affected({ available_methods: [...OFFERED_WITH_WEIGHTED_SCORE] }));
     const { update, lastSelection } = renderSection({ selection: { mode: 'scored', min_score: 0.4, future_key: 1 } });
     await act(async () => undefined);
-    expect(screen.getByText(/Runbooks are chosen by a weighted score/)).toBeInTheDocument();
+    // The group caption reads the Console's own list, which ships with the server's: Rules alone.
+    expect(screen.getByText(/Runbooks are chosen by their Applies when conditions/)).toBeInTheDocument();
     const field = screen.getByLabelText('Least score to guide the agent');
     expect(screen.getByRole('switch', { name: 'Use techniques the source reports' })).toBeChecked();
     fireEvent.change(field, { target: { value: '5' } });
@@ -194,10 +225,16 @@ describe('Runbooks on cases, the selection rows', () => {
   });
 
   it('reads a stored method this release holds back as Rules, as the server does', async () => {
-    renderSection({ selection: { mode: 'similar' } });
+    const { unmount } = renderSection({ selection: { mode: 'similar' } });
     await act(async () => undefined);
     expect(screen.getByRole('radio', { name: /^Rules/ })).toBeChecked();
     expect(screen.queryByLabelText('Least similarity')).not.toBeInTheDocument();
+    unmount();
+    // Weighted score too, since the second holdout (SIGNOFF W6).
+    renderSection({ selection: { mode: 'scored' } });
+    await act(async () => undefined);
+    expect(screen.getByRole('radio', { name: /^Rules/ })).toBeChecked();
+    expect(screen.queryByLabelText('Least score to guide the agent')).not.toBeInTheDocument();
   });
 
   it('disables Compare with its reason without runbooks or cases read', async () => {
@@ -211,6 +248,7 @@ describe('Runbooks on cases, the selection rows', () => {
 
   it('opens Compare methods with the unsaved draft', async () => {
     const user = userEvent.setup();
+    h.getRunbookSelectionTrialsAffected.mockResolvedValue(affected({ available_methods: [...OFFERED_WITH_WEIGHTED_SCORE] }));
     renderSection({ selection: { mode: 'scored', min_score: 0.55 } });
     await act(async () => undefined);
     await user.click(screen.getByRole('button', { name: 'Compare' }));

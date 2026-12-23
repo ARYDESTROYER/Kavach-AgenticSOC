@@ -385,7 +385,7 @@ that chooses among the Published runbooks.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `mode` | `rules` | `rules` or `scored` (Weighted score). `similar` and `ai_shortlist` are built but not available in this release: a stored value reads `rules`, and a write naming either answers `422` |
+| `mode` | `rules` | `rules`, the only method available in this release. `scored` (Weighted score), `similar` and `ai_shortlist` are built but not available: a stored value reads `rules`, and a write naming one answers `422` |
 | `min_score` | 0.40 | Weighted score's bar to guide the agent, 0.20 to 0.90. A runbook below it but at least half of it is attached for people only |
 | `similar_min_score` | 2.5 | Similar description's least similarity, 1 to 10 |
 | `similar_margin` | 0.40 | Similar description's lead over the next runbook, 0.05 to 0.70 |

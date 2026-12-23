@@ -6,6 +6,7 @@ import type {
   RunbookCaseSelection,
   RunbookMethodPick,
   RunbookSelectionComparison,
+  RunbookSelectionMethod,
   RunbookSelectionRecord,
   RunbookSelectionTrialsAffected,
 } from '@/lib/types-runbooks';
@@ -89,6 +90,15 @@ export const PEOPLE_ONLY = record({
   guided_by: null,
 });
 
+/**
+ * A release where Weighted score may be chosen beside Rules: the case and comparison fixtures
+ * below model one, with Weighted score in force, so the tests of what a person sees once a
+ * second method is chosen keep a consistent picture. This release offers Rules alone (SIGNOFF
+ * W6, `config.ts`'s `SELECTION_METHODS_AVAILABLE_FALLBACK`), which `affected()` returns by
+ * default.
+ */
+export const OFFERED_WITH_WEIGHTED_SCORE: readonly RunbookSelectionMethod[] = ['rules', 'scored'];
+
 export function pick(partial: Partial<RunbookMethodPick> & Pick<RunbookMethodPick, 'method'>): RunbookMethodPick {
   return {
     runbook_id: 'brute-force',
@@ -119,7 +129,7 @@ export const CASE_SELECTION: RunbookCaseSelection = {
     }),
   ],
   note: null,
-  available_methods: ['rules', 'scored'],
+  available_methods: [...OFFERED_WITH_WEIGHTED_SCORE],
 } as RunbookCaseSelection;
 
 export const COMPARISON: RunbookSelectionComparison = {
@@ -129,7 +139,7 @@ export const COMPARISON: RunbookSelectionComparison = {
   basis: 'before_verdict',
   methods: [
     { method: 'rules', guides: 30, people_only: 0, fallback_or_none: 90, same_as_in_force: 120, close_calls: null, estimated_cost_usd: null, estimate_simulated: false, available: true },
-    { method: 'scored', guides: 61, people_only: 4, fallback_or_none: 55, same_as_in_force: 72, close_calls: null, estimated_cost_usd: null, estimate_simulated: false, available: true },
+    { method: 'scored', guides: 61, people_only: 4, fallback_or_none: 55, same_as_in_force: 72, close_calls: null, estimated_cost_usd: null, estimate_simulated: false, available: false },
     { method: 'similar', guides: 52, people_only: 30, fallback_or_none: 38, same_as_in_force: 50, close_calls: null, estimated_cost_usd: null, estimate_simulated: false, available: false },
     { method: 'ai_shortlist', guides: 63, people_only: 33, fallback_or_none: 24, same_as_in_force: 49, close_calls: 18, estimated_cost_usd: 0.0123, estimate_simulated: false, available: false },
   ],
@@ -150,7 +160,7 @@ export const COMPARISON: RunbookSelectionComparison = {
   truncated: false,
   facts_missing: 0,
   note: null,
-  available_methods: ['rules', 'scored'],
+  available_methods: [...OFFERED_WITH_WEIGHTED_SCORE],
 } as RunbookSelectionComparison;
 
 export function affected(partial: Partial<RunbookSelectionTrialsAffected> = {}): RunbookSelectionTrialsAffected {
@@ -159,7 +169,7 @@ export function affected(partial: Partial<RunbookSelectionTrialsAffected> = {}):
     trials: [],
     hidden: 0,
     demo: false,
-    available_methods: ['rules', 'scored'],
+    available_methods: ['rules'],
     ...partial,
   } as RunbookSelectionTrialsAffected;
 }

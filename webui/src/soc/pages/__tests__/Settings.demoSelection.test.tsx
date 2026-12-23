@@ -28,6 +28,8 @@ vi.mock('@/lib/api', async (importOriginal) => {
   };
 });
 
+// A server that offers Weighted score beside Rules, so the Demo has a second method to hold. This
+// release offers Rules alone (SIGNOFF W6); the hold path stays covered for when one passes.
 vi.mock('@/lib/api-runbooks', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-runbooks')>()),
   getRunbookSelectionTrialsAffected: vi.fn().mockResolvedValue({
