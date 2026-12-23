@@ -25,7 +25,7 @@
  * advisory plumbing and never touches `decide()`.
  */
 import * as React from 'react';
-import { ArrowRight, Download, Layers, Percent, Square } from 'lucide-react';
+import { ArrowRight, Download, Layers, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, ApiError } from '@/lib/api';
 import { ListRow, ListRows, Panel, StatusDot } from '@/design-system';
@@ -34,7 +34,6 @@ import { errorMessage } from '@/lib/errorMessage';
 import type { BackgroundJob, BackgroundJobStatus, SystemWorkerHealth } from '@/lib/types';
 import { useEventStream } from '@/lib/useEventStream';
 import { fmtNumber, humanizeAge, humanizeToken, DASH } from '@/lib/format';
-import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Progress } from '@/ui/progress';
 import { PageHeader } from '@/soc/components/PageHeader';
@@ -49,7 +48,6 @@ import { pageHash, settingsSectionHash } from '@/soc/router';
 import { GrantsUnknownNotice, usePageGrants } from './PageAccess';
 import {
   batchApi,
-  BATCH_STATE_META,
   BATCH_STATE_ORDER,
   type BatchJobRow,
 } from '@/soc/Batch.api';
@@ -63,42 +61,33 @@ import {
 import { jobKindLabel } from '@/soc/jobs/job-kind';
 import { auditExportView } from '@/soc/jobs/audit-export-view';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
+import { batchState, jobState, schedulerWorkerState } from '@/soc/components/system-states';
 
 const JOB_POLL_MS = 15_000;
 const JOB_POLL_MS_LIVE = 60_000;
 
-function JobStatusBadge({ status }: { status: BackgroundJobStatus }) {
-  const variant =
-    status === 'succeeded'
-      ? 'success'
-      : status === 'partial'
-        ? 'warning'
-        : status === 'failed'
-          ? 'critical'
-          : status === 'cancelled'
-            ? 'secondary'
-            : 'info';
-  return <Badge variant={variant}>{humanizeToken(status)}</Badge>;
+/**
+ * A job's state as a status dot (Round 21, UIG1-D2 and SIGNOFF S13): neutral when queued,
+ * succeeded or cancelled, the info tone while it runs, coloured for partial and failed.
+ */
+function JobStatus({ status }: { status: BackgroundJobStatus }) {
+  const state = jobState(status);
+  return <StatusDot tone={state.tone}>{state.words}</StatusDot>;
 }
 
-/** A controlled, colour-coded state badge (plain-text label, #9). */
-function StateBadge({ state }: { state: string }) {
-  const meta = BATCH_STATE_META[state] ?? { label: humanizeToken(state), variant: 'secondary' as const };
-  return <Badge variant={meta.variant}>{meta.label}</Badge>;
+/** An LLM Batch state as a status dot: the `BATCH_STATE_META` words (plain text, #9). */
+function BatchStateDot({ state }: { state: string }) {
+  const s = batchState(state);
+  return <StatusDot tone={s.tone}>{s.words}</StatusDot>;
 }
 
-/** A compact discount pill (e.g. "50% off"). */
-function DiscountPill({ discount }: { discount: number }) {
+/** The Batch discount as a plain figure ("50% off"), muted: a number, not a state (UIG1-D2). */
+function DiscountFigure({ discount }: { discount: number }) {
   const pct = Number.isFinite(discount) ? Math.round((1 - discount) * 100) : 0;
   if (pct <= 0) {
     return <span className="text-xs text-muted-foreground">{DASH}</span>;
   }
-  return (
-    <Badge variant="info" className="gap-1">
-      <Percent className="h-3 w-3" aria-hidden />
-      {pct}% off
-    </Badge>
-  );
+  return <span className="text-xs tabular-nums text-muted-foreground">{pct}% off</span>;
 }
 
 /** The Batch panel's tiles: strip tiles at the compact density, on the panel's grid. */
@@ -289,7 +278,7 @@ export function BatchJobsInner() {
       {
         id: 'status',
         header: 'Status',
-        cell: (job) => <JobStatusBadge status={job.status} />,
+        cell: (job) => <JobStatus status={job.status} />,
       },
       {
         id: 'progress',
@@ -427,7 +416,7 @@ export function BatchJobsInner() {
       {
         id: 'state',
         header: 'State',
-        cell: (r) => <StateBadge state={r.state} />,
+        cell: (r) => <BatchStateDot state={r.state} />,
       },
       {
         id: 'requests',
@@ -444,7 +433,7 @@ export function BatchJobsInner() {
         id: 'discount',
         header: 'Discount',
         align: 'right',
-        cell: (r) => <DiscountPill discount={r.discount} />,
+        cell: (r) => <DiscountFigure discount={r.discount} />,
       },
       {
         id: 'submitted_at',
@@ -549,11 +538,8 @@ export function BatchJobsInner() {
                         </>
                       }
                       status={
-                        <StatusDot
-                          tone={worker.last_error && !worker.running ? 'critical' : worker.running ? 'info' : 'neutral'}
-                        >
-                          {worker.running ? 'Running' : worker.gated ? 'Gated' : worker.enabled ? 'Idle' : 'Disabled'}
-                        </StatusDot>
+                        // Round 21 (UIG1-D12): the Health page's worker words and tones.
+                        <StatusDot tone={schedulerWorkerState(worker).tone}>{schedulerWorkerState(worker).words}</StatusDot>
                       }
                     />
                   ))}
