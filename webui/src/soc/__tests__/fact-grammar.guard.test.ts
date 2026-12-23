@@ -177,18 +177,27 @@ export function lexFacts(text: string): Lexed {
 /** Import and re-export declarations (`import ... from '...'`, `export { ... } from '...'`). */
 const DECLARATION = /^[ \t]*(?:import|export)\b[^;'"`]*?\bfrom\s*(['"])[^'"\n]*\1\s*;?|^[ \t]*import\s*(['"])[^'"\n]*\2\s*;?/gm;
 
-/** Count every whole-identifier reference to each retired name, imports and declarations out. */
+/**
+ * Count every whole-identifier reference to each retired name, imports and declarations out.
+ * A declaration that imports or re-exports a retired name under another name (`RiskBadge as
+ * Risk`) counts as one use of it, since the uses that follow carry the alias, not the name.
+ */
 export function countRetired(text: string): Partial<Record<Retired, number>> {
   const { withStrings, code } = lexFacts(text);
   const chars = code.split('');
+  const aliased: Partial<Record<Retired, number>> = {};
   for (const match of withStrings.matchAll(DECLARATION)) {
     const from = match.index ?? 0;
+    for (const name of RETIRED_FACT_CHIPS) {
+      const renames = match[0].matchAll(new RegExp(`(?<![A-Za-z0-9_$])${name}\\s+as\\s+([A-Za-z0-9_$]+)`, 'g'));
+      for (const rename of renames) if (rename[1] !== name) aliased[name] = (aliased[name] ?? 0) + 1;
+    }
     for (let k = from; k < from + match[0].length; k += 1) if (chars[k] !== '\n') chars[k] = ' ';
   }
   const body = chars.join('');
   const counts: Partial<Record<Retired, number>> = {};
   for (const name of RETIRED_FACT_CHIPS) {
-    const n = (body.match(new RegExp(`(?<![A-Za-z0-9_$])${name}(?![A-Za-z0-9_$])`, 'g')) ?? []).length;
+    const n = (body.match(new RegExp(`(?<![A-Za-z0-9_$])${name}(?![A-Za-z0-9_$])`, 'g')) ?? []).length + (aliased[name] ?? 0);
     if (n > 0) counts[name] = n;
   }
   return counts;
@@ -251,6 +260,21 @@ describe('fact grammar guard (Round 21, UIG1)', () => {
       'const t = `${AiVerdictChip}`;',
     ].join('\n');
     expect(countRetired(used)).toEqual({ VerdictBadge: 1, RiskBadge: 1, OutcomeBadge: 1, AiVerdictChip: 1 });
+  });
+
+  it('an aliased import or re-export of a retired chip counts as a use', () => {
+    const aliased = [
+      "import { RiskBadge as Risk, OutcomeBadge as Out } from '@/soc/components/badges';",
+      'const el = <><Risk score={1} /><Out outcome={o} /></>;',
+    ].join('\n');
+    expect(countRetired(aliased)).toEqual({ RiskBadge: 1, OutcomeBadge: 1 });
+    const reexported = [
+      'export {',
+      '  VerdictBadge as Verdict,',
+      '  ConfidenceBadge,',
+      "} from './badges';",
+    ].join('\n');
+    expect(countRetired(reexported)).toEqual({ VerdictBadge: 1 });
   });
 
   it('badges.tsx keeps the retired chips exported and marked deprecated', () => {
