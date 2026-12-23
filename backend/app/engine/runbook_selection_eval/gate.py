@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Iterable, Sequence
 
 from ..runbook_match import MatchableRunbook, matchable_catalog
-from .corpus import FALLBACK_ID, HOLDOUT_PATH, SelectionScenario
+from .corpus import FALLBACK_ID, HOLDOUT2_PATH, HOLDOUT_PATH, SelectionScenario
 
 METHODS: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
 #: The methods that are graded by G1 to G11 (Rules is the baseline they are compared with).
@@ -69,6 +69,11 @@ AWAITING_SECOND_HOLDOUT: tuple[str, ...] = ("similar", "ai_shortlist")
 #: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
 #: A change to the holdout changes this pin and needs the orchestrator's sign-off.
 HOLDOUT_SHA256: str | None = "21bd5880d604aec464518604cd162f21d9b537a88eba359f567ea0c49eec4313"
+#: The SHA-256 of ``holdout2.json``, the second holdout of SIGNOFF W6: written from
+#: ``HOLDOUT-BRIEF.md`` alone by an agent with no file tools and no checkout, written to the tree
+#: as it was returned (no scenario changed) and pinned before any gate ran on it. A change to it
+#: changes this pin and needs the orchestrator's sign-off.
+HOLDOUT2_SHA256: str | None = "a4bc8345111ec58452c82da21cd27f0e0dc70ea07e7d925403f05f2cbf6614c7"
 
 
 # --------------------------------------------------------------------------- #
@@ -408,13 +413,18 @@ def holdout_sha256(path: Path = HOLDOUT_PATH) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def holdout2_sha256(path: Path = HOLDOUT2_PATH) -> str | None:
+    return holdout_sha256(path)
+
+
 def print_table(reports: Iterable[SplitReport]) -> str:
     return "\n".join(r.line() for r in reports)
 
 
 __all__ = [
     "AWAITING_SECOND_HOLDOUT", "G10_KINDS", "G11_MIN_SCORES", "GATES_MISSED", "GRADED_METHODS",
-    "HOLDOUT_SHA256", "METHODS", "Pick", "SplitReport", "builtin_catalogue", "determinism_failures",
-    "gate_failures", "holdout_sha256", "improvement_failures", "picker", "print_table", "report",
+    "HOLDOUT2_SHA256", "HOLDOUT_SHA256", "METHODS", "Pick", "SplitReport", "builtin_catalogue",
+    "determinism_failures", "gate_failures", "holdout2_sha256", "holdout_sha256",
+    "improvement_failures", "picker", "print_table", "report",
     "run_method", "subset", "superset_failures",
 ]

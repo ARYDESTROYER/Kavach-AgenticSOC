@@ -7,7 +7,7 @@ the severity band and the source type) and what a senior analyst would run on it
 mislead the investigation). The catalogue is the 12 built-ins as they ship, without the Demo
 rule mapping.
 
-Two splits:
+Three splits:
 
 * ``tune`` (this module, at least 70 scenarios): the six Demo storylines under each of the
   five Demo vendor namings, with the names and techniques the Demo events carry; each specific
@@ -15,9 +15,15 @@ Two splits:
   technique context that should break the tie; the Demo's routine telemetry, which must get
   the fallback; adversarial seeds; and a few operator catalogue scenarios. Part 2 may tune the
   weights on this split only.
-* ``holdout`` (``holdout.json`` beside this module, at least 90 scenarios): written by a
-  separate agent that never saw the weights (RBS-D25) and frozen by a SHA-256 pin
-  (``gate.HOLDOUT_SHA256``). Absent until that agent's commit lands.
+* ``holdout`` (``holdout.json`` beside this module, at least 90 scenarios): written from the
+  brief and frozen by a SHA-256 pin (``gate.HOLDOUT_SHA256``). Its writer had read the method
+  specification (AS-BUILT D-18), so under SIGNOFF W6 it is a development split: Similar
+  description and AI picks were retuned on it and the tune split.
+* ``holdout2`` (``holdout2.json`` beside this module): the second holdout of SIGNOFF W6, written
+  from ``HOLDOUT-BRIEF.md`` alone by an agent with no file tools and no checkout, frozen by
+  ``gate.HOLDOUT2_SHA256`` before any gate ran on it. It decides which methods other than Rules a
+  person may choose. Its ids repeat the first holdout's (each file numbers its own scenarios
+  from ``RS-001``), so a scenario is named by its split and its id together.
 
 Every value is synthetic. ``origin`` names the public naming convention a scenario imitates,
 never a URL.
@@ -33,7 +39,7 @@ from typing import Any, Iterable, Literal, Mapping
 
 from ..runbook_match import CASE_ENTITY_KINDS, CaseFacts, technique_id
 
-ScenarioSplit = Literal["tune", "holdout"]
+ScenarioSplit = Literal["tune", "holdout", "holdout2"]
 ScenarioKind = Literal["vendor_rename", "builtin_positive", "shared_rule", "routine",
                        "adversarial", "opaque", "operator_catalog"]
 SCENARIO_KINDS: tuple[str, ...] = ("vendor_rename", "builtin_positive", "shared_rule", "routine",
@@ -41,6 +47,8 @@ SCENARIO_KINDS: tuple[str, ...] = ("vendor_rename", "builtin_positive", "shared_
 #: The bundled fallback runbook's id: the acceptable pick for routine and opaque scenarios.
 FALLBACK_ID = "generic-incident"
 HOLDOUT_PATH = Path(__file__).resolve().parent / "holdout.json"
+#: The second holdout (SIGNOFF W6), the split that decides availability.
+HOLDOUT2_PATH = Path(__file__).resolve().parent / "holdout2.json"
 _SEVERITY_BANDS = ("info", "low", "medium", "high", "critical")
 _ENTITY_KINDS = frozenset(CASE_ENTITY_KINDS.values())
 
@@ -491,22 +499,44 @@ def holdout_present(path: Path = HOLDOUT_PATH) -> bool:
     return path.is_file()
 
 
-def load_holdout(path: Path = HOLDOUT_PATH) -> tuple[SelectionScenario, ...]:
-    """The holdout split, or ``()`` while ``holdout.json`` does not exist. The file is a JSON
-    object with a ``scenarios`` list, or a bare list."""
+def holdout2_present(path: Path = HOLDOUT2_PATH) -> bool:
+    return path.is_file()
+
+
+def load_holdout(path: Path = HOLDOUT_PATH, *, split: ScenarioSplit = "holdout",
+                 ) -> tuple[SelectionScenario, ...]:
+    """A holdout split (``split``, the first holdout by default), or ``()`` while its file does
+    not exist. The file is a JSON object with a ``scenarios`` list, or a bare list."""
     if not path.is_file():
         return ()
     raw = json.loads(path.read_text(encoding="utf-8"))
     items = raw.get("scenarios") if isinstance(raw, Mapping) else raw
     if not isinstance(items, list):
-        raise ValueError("holdout.json holds no scenario list")
-    return tuple(scenario_from_json(item, split="holdout") for item in items)
+        raise ValueError(f"{path.name} holds no scenario list")
+    scenarios = tuple(scenario_from_json(item, split=split) for item in items)
+    ids = [s.id for s in scenarios]
+    repeated = sorted({i for i in ids if ids.count(i) > 1})
+    if repeated:
+        raise ValueError(f"{path.name} uses these ids more than once: {', '.join(repeated[:5])}")
+    return scenarios
 
 
-def load_scenarios(*, include_holdout: bool = True) -> tuple[SelectionScenario, ...]:
-    """The tune split, then the holdout split when it exists and is asked for."""
-    tune = tune_scenarios()
-    return (*tune, *load_holdout()) if include_holdout else tune
+def load_holdout2(path: Path = HOLDOUT2_PATH) -> tuple[SelectionScenario, ...]:
+    """The second holdout split (SIGNOFF W6), or ``()`` while ``holdout2.json`` does not exist."""
+    return load_holdout(path, split="holdout2")
+
+
+def load_scenarios(*, include_holdout: bool = True,
+                   include_holdout2: bool = False) -> tuple[SelectionScenario, ...]:
+    """The tune split, then the first holdout and the second when they exist and are asked for.
+    The second is asked for by name: the development checks (the tune split and the first
+    holdout together, SIGNOFF W6) never read it."""
+    out: tuple[SelectionScenario, ...] = tune_scenarios()
+    if include_holdout:
+        out = (*out, *load_holdout())
+    if include_holdout2:
+        out = (*out, *load_holdout2())
+    return out
 
 
 def scenarios_of(split: str) -> tuple[SelectionScenario, ...]:
@@ -514,6 +544,8 @@ def scenarios_of(split: str) -> tuple[SelectionScenario, ...]:
         return tune_scenarios()
     if split == "holdout":
         return load_holdout()
+    if split == "holdout2":
+        return load_holdout2()
     raise ValueError(f"unknown split {split!r}")
 
 
@@ -545,8 +577,8 @@ def kinds_count(scenarios: Iterable[SelectionScenario]) -> dict[str, int]:
 
 
 __all__ = [
-    "FALLBACK_ID", "HOLDOUT_PATH", "OperatorRule", "SCENARIO_KINDS", "SelectionScenario",
-    "holdout_present", "kinds_count", "load_holdout", "load_scenarios", "scenario_case_facts",
-    "scenario_from_json", "scenario_json", "scenario_selection_input", "scenarios_of",
-    "tune_scenarios",
+    "FALLBACK_ID", "HOLDOUT2_PATH", "HOLDOUT_PATH", "OperatorRule", "SCENARIO_KINDS",
+    "SelectionScenario", "holdout2_present", "holdout_present", "kinds_count", "load_holdout",
+    "load_holdout2", "load_scenarios", "scenario_case_facts", "scenario_from_json", "scenario_json",
+    "scenario_selection_input", "scenarios_of", "tune_scenarios",
 ]
