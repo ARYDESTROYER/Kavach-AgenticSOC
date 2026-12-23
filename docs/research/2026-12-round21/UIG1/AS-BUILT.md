@@ -11,7 +11,9 @@ mapping or dependency changes, and `engine/case_manager.py`, `engine/risk.py` an
 The build was stopped once by a usage limit after part 3, the docs and the first measurements.
 The session that finished it found a clean tree, kept every commit, and added the entry fix
 (section 3.4), two test fixes, the capture script's missing pictures, the after captures on the
-final build, the measurements and this note.
+final build, the measurements and this note. Two review lenses then read the branch; the fixer's
+verdicts, fixes and the idle smoothness rerun are in section 7, and sections 2 to 6 are brought
+up to date with them.
 
 ## 1. What shipped
 
@@ -84,13 +86,18 @@ DOM audit, per row (both themes read the same unless noted):
 | Approvals 1440 | 2 | 4 to 3 (kind, category and "Requested" stay labels) | unchanged | |
 | Approvals 390 | 2 | 4 to 3 | 417.9 to 413.9 | |
 | Inbox 1440 and 390 | 3 | 1.67 to 1.67 (unchanged: the seeded items show no severity or job state, only their labels) | unchanged | |
-| Hover card, CASE-000042 (closed by an analyst) | 1 | 9 to 4 | 303.3 to 311.3 (section 2.2, question 3) | |
+| Auto-tuning 1440 (first page, 10 of 17 rules) | 10 | 2 to 0 (the rule state and "Threshold change would not help" chips are dots) | 100.5, 119 to 96.5, 115 | |
+| Auto-tuning 390 | 10 | 2 to 0 | 307, 308 to 303, 304 | |
+| Hover card, CASE-000042 (closed by an analyst) | 1 | 9 to 4 | 303.3 to 291.3 (311.3 before the review's X2 fix, section 7) | |
 | Hover card, CASE-000048 (automatic close) | 1 | 8 to 3 | 265.4 to 251.4 | |
 
 No fact word is cut that was whole before: every element the audit lists as cut is the same on
 both builds (screen reader text, the owner's name in the Assignee column, entity titles), and the
-header strip's cut lists are its designed give-way (section 3.2). Auto-tuning has no rows in the
-seeded Demo, so its states were checked in the tests only.
+header strip's cut lists are its designed give-way (section 3.2). The Auto-tuning rows were
+first missed: the audit looked for table rows and the rule list is not a table, so it read none.
+The fixer added a `tuning` audit kind (each row is the parent of its inspect button) and measured
+both builds on the same seeded Demo (section 7); the cut list there (long rule names, a time's
+zone) is the same on both.
 
 ### 2.2 The builder's answers to SPEC 10.2 (the lens reviews decide)
 
@@ -103,17 +110,22 @@ seeded Demo, so its states were checked in the tests only.
 2. **Cut or hover-only facts.** None found (section 2.1).
 3. **Rows that grew.** No table, list or queue row grew. The hover card of an analyst's close
    grew 8px: with words in place of chips its facts wrap to a third line at the card's width
-   ("51% confidence" on its own line). An automatic close's card is 14px shorter.
+   ("51% confidence" on its own line). An automatic close's card is 14px shorter. (Resolved by the
+   review's X2: the confidence now rides with the verdict, and the card is 12px shorter than at
+   the base.)
 4. **Audit counts and gates.** Boxes per row drop or hold on every page (section 2.1); the gates
    pass (section 4).
 5. **The band word beside a severity.** On the Standup attention row and the hover card the
    risk reads "Risk 26 Medium" (amber) beside "Critical" (red). The builder reads the band as the
    risk's, because it follows the label and the figure; it is the reviewers' call, and
-   `bandWord={false}` on those two surfaces is the agreed fallback (UIG1-D5).
+   `bandWord={false}` on those two surfaces is the agreed fallback (UIG1-D5). (The experience lens
+   kept the band word: the muted "Risk" label always comes first, and it is the only band cue the
+   tinted chip gave.)
 6. **The queue at rest.** Ten rows (nine Critical and the High CASE-000045) carry the bar and the
    five acknowledged rows do not; the bar is the only visible mark, and the reason is in the
    severity word's hover title ("Nobody has responded to this case yet."), the row's accessible
-   name ("awaiting a first response") and the page help.
+   name ("awaiting a first response") and the page help. (After the review's X3 the queue footer
+   also counts the railed rows beside a swatch of the bar, "10 awaiting response".)
 7. **System rows.** Jobs and Auto-tuning name their workers in the Health page's words and tones
    (pinned against a rendered Health row in `system-states.test.ts`); job, LLM Batch, proposal and
    rule states are dots with their words.
@@ -198,6 +210,12 @@ without the severity word (Approvals, the chat answer chunks) now downloads its 
 * Two test fixes found under load: `Cases.facts.round21.test.tsx` waits for the optional columns,
   which arrive with the preferences, not only for the row; `Standup.facts.round21.test.tsx` lets
   KpiTile's lazily loaded numeral resolve inside `act`.
+* From the review (section 7): the hover card passes the confidence to `AiVerdictWord` and draws
+  `ConfidenceFigure` only when there is no verdict (SPEC 4.4.2 item 5 drew it after the risk); the
+  queue reads each visible row's rail once per change of the rows and passes it to `QueueRow`
+  (SPEC 4.4.6 computed it in the row), so the new footer count and the bars come from one read;
+  the capture script stops before any write unless `GET /api/demo/status` reports a seeded Demo
+  that is on, and audits Auto-tuning's rule rows.
 
 ## 4. Measurements and gates
 
@@ -211,6 +229,8 @@ without the severity word (Approvals, the chat answer chunks) now downloads its 
 
 The ledger allows UIG1 0 B; this is 21 B under it. The full `npm run build` is clean (3,834
 modules, no warnings); `bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1` passes 37 of 37.
+After the review fixes (section 7) the stamped entry still reads **310,070 B**: every fix is in a
+lazy chunk.
 
 ### 4.2 Lazy chunks (bytes, base then as built)
 
@@ -231,12 +251,15 @@ modules, no warnings); `bundle-first-paint.test.ts` with `REQUIRE_DIST_BUILD=1` 
 | tables (dashboard widgets) | 5,195 | 5,322 | +127 |
 
 All JavaScript together grows 2,435 B. The Cases, Case Manager and Standup chunks stay well
-under the SPEC's 3 KB.
+under the SPEC's 3 KB. After the review fixes: Cases 47,878, CaseManager 69,635 (+960 on the base,
+the footer count among it), Home 212,332, CaseHoverCard 3,671, badges 17,881, Approvals 21,168;
+the others are unchanged.
 
 ### 4.3 Accessibility and motion (`measure-smoothness.mjs` of Round 19, the final build)
 
 axe reads 0 violations on Overview, Dashboards, Standup, Cases, Case Manager with a case open,
-Approvals, Jobs, Inbox and Auto-tuning and on the twelve overlays, in both themes. The
+Approvals, Jobs, Inbox and Auto-tuning and on the twelve overlays, in both themes (read again on
+the fixer's final build: 21 surfaces in each theme, all 0). The
 reduced-motion context reads 0 non-identity samples and no transform animation on the same pages
 and the three overlays, in both themes.
 
@@ -264,7 +287,7 @@ dark after run with an INP is the one outlier. The script records INP only when 
 lands in the window, which the scale column rarely gives. The earlier session's runs, on a
 quieter machine, read the base at 62ms (light) and 54ms (dark) longest task. `queueRail` itself
 walks a case's history once (pinned over 2,000 generated cases in `queue-rail.test.ts`). The
-measurement should be repeated on an idle machine at the merge (section 6.1).
+fixer repeated the measurement on a quiet machine (section 7.3): the bound holds.
 
 ### 4.5 Tests and gates
 
@@ -305,10 +328,22 @@ table, namespace or dependency (#12). The capture script writes only to the buil
 * **UIG2's follow-up** (UIG2 AS-BUILT, Deviations): apply
   `merge-followup-investigate-facts.patch` after UIG1 merges; it converts Entity investigation and
   deletes the `soc/pages/Investigate.tsx` row from `fact-grammar.guard.test.ts`'s `ALLOWANCE`, which
-  then holds only the two chat renderers. The patch was checked against this branch at `eeb13174`;
-  the API it uses (`AiVerdictWord labelled={false}`, `RiskFigure`, `ConfidenceFigure`) is
-  unchanged. Swap `RUNNING_TONE` in `HuntsPage.tsx` for `jobState('running').tone` (Hunts already
-  loads the `ProvenanceTag` and `status-dot` chunks, so the swap costs the entry nothing).
+  then holds only the two chat renderers. The API it uses (`AiVerdictWord labelled={false}`,
+  `RiskFigure`, `ConfidenceFigure`) is unchanged, and its three `Investigate.tsx` hunks and its new
+  test apply. Its guard hunk does not: it was cut when the guard still listed the dashboard widget
+  rows, which commit `d2cb1181` deleted. Apply it without that hunk and apply UIG1's re-cut instead:
+
+  ```
+  git apply --exclude=webui/src/soc/__tests__/fact-grammar.guard.test.ts <UIG2>/merge-followup-investigate-facts.patch
+  git apply docs/research/2026-12-round21/UIG1/merge-followup-guard.patch
+  ```
+
+  The re-cut only deletes the Investigate row and rewrites the comment above `ALLOWANCE`. The
+  fixer applied both on this branch's head and ran `fact-grammar.guard.test.ts`: 5 of 5 pass
+  (UIG2's own `Investigate.facts.round21.test.tsx` also needs UIG2's other Investigate changes,
+  so it is run on the merged tree). Swap `RUNNING_TONE` in `HuntsPage.tsx` for
+  `jobState('running').tone` (Hunts already loads the `ProvenanceTag` and `status-dot` chunks, so
+  the swap costs the entry nothing).
 * **`webui/vite.config.ts`** is shared: `lazyHomeEdgesPlugin` keeps the two re-export edges. A
   later package that moves `SeverityWord.tsx` or `system-states.ts`, or re-exports another module
   for the same reason, adds it there; the first paint test fails if either gets a chunk of its own.
@@ -319,9 +354,14 @@ table, namespace or dependency (#12). The capture script writes only to the buil
   `.d.mts` and `soc/__tests__/design-gates.test.ts` are UIG1's; `design-system/catalog.ts` after UIL
   and SRC part 2; `bundle-first-paint.test.ts` after KGD part 2 and before TOUR part 2; and now
   `webui/vite.config.ts` (this note, 3.4).
-* **Smoothness on an idle machine** (section 4.4): rerun
-  `measure-smoothness.mjs --pages case_manager --scale` against the base and the merged build in
-  one session; the 5ms bound of SPEC section 9 needs a quiet machine to be read.
+* **Smoothness** (section 7.3): measured on a quiet machine by the fixer; the bound holds. The
+  merge reruns it only if the merged tree changes `CaseManager.tsx` again.
+* **For the orchestrator, outside UIG1** (pre-existing on the base, found by the experience lens):
+  with real job rows axe reports `aria-progressbar-name` on every Jobs and Inbox job progress bar
+  and `scrollable-region-focusable` on the Jobs table at 390px (the Demo has no jobs, so no axe run
+  renders them); the Cases search placeholder says "Search by ID" but its client-side haystack in
+  `Cases.tsx` holds `case_id` and not `case_number`, so "CASE-000022" finds nothing until the server
+  query answers. A backend follow-up for L1-5 (section 7) belongs with FIX or ROADMAP.
 * **The review lenses** decide SPEC 10.2 from the pictures (section 2). The two open calls are
   question 5 (drop the band word on the Standup row and the hover card) and question 3 (the
   analyst-close hover card's third line).
@@ -332,7 +372,7 @@ table, namespace or dependency (#12). The capture script writes only to the buil
   the AI verdict are a glyph and words on Cases, Standup, Case Manager, the Overview's latest
   cases, the dashboards and the case hover card, with no chips; chips are kept for labels and
   tags." "In the Case Manager queue the coloured bar at a row's edge now marks only a Critical or
-  High case that nobody has responded to yet." "Jobs, Auto-tuning, Approvals and Inbox show states
+  High case that nobody has responded to yet, and the queue footer counts those cases." "Jobs, Auto-tuning, Approvals and Inbox show states
   as a dot and words, and scheduler workers use the Health page's words." No Demo seed line
   (SIGNOFF S12).
 * **What's new** (0.2.2): title "Calmer case facts"; text "Outcome, risk and the AI verdict now
@@ -347,15 +387,97 @@ table, namespace or dependency (#12). The capture script writes only to the buil
   follow-up is not applied, "Entity investigation still shows case facts as chips.") "A process
   started without background work shows Not started on Health and Stopped on Jobs and Auto-tuning
   for the same worker." "Below a 44rem case pane the header's risk shows its figure without the
-  band word."
+  band word." "A worker error recorded outside a pass reads Running on Health, Jobs and
+  Auto-tuning, with the error text beside it." (review L1-5)
 * **ROADMAP**: chat answer blocks onto the fact grammar (with the BLOCKS amendments); whether an
   open case's AI-mapped disposition should read muted (critique item 4); the Cases table's 8px of
   sideways scroll at 1440px with the navigation docked and bulk actions; a Demo seed that records
   the seeded analysts' holds (SPEC 10.3, SIGNOFF S12); the Demo's three system-made Investigating
-  moves; removing the deprecated chips after one release.
+  moves; removing the deprecated chips after one release; `_scheduler_failure` in
+  `backend/app/state.py` stamping `last_attempt_at`, so a recorded worker error always reads
+  Failing (review L1-5); a focus ring with room around the shared text explain trigger (review X8).
 * **AGENTS.md** layout lines under the webui SOC components: `soc/components/fact-words.tsx` (the
   case fact words and figures), `soc/components/system-states.ts` (one vocabulary for system rows),
   `soc/pages/casedetail/queue-rail.ts` (the queue rail rule) and `lazyHomeEdgesPlugin` in
   `vite.config.ts`; the Round 21 summary names the fact grammar and the rail rule.
 * **Help Center**: done in part 3 (section 1); regenerate the console map and the corpus last, as
   usual.
+
+## 7. The review
+
+Two lenses read the branch at `c00646e3`: contract, correctness and the non-negotiables (L1-1 to
+L1-9), and experience, copy, accessibility and grammar (X1 to X9). The fixer checked each finding
+against the code before acting; a fix that a test can hold has a test that failed before it and
+passes after it. No uncommitted work was found when the fixer started.
+
+### 7.1 Verdicts
+
+| Finding | Verdict | What was done |
+|---|---|---|
+| L1-1 smoothness gate open | Confirmed (open gate) | Measured on a quiet machine (7.3): the bound holds. The queue also reads each row's rail once per change of the rows and passes it to `QueueRow`, so a parent render no longer walks every row's history. |
+| L1-2 UIG2's patch no longer applies | Confirmed (`git apply --check` fails at the guard) | Re-cut the guard hunk as `UIG1/merge-followup-guard.patch`; section 6.1 says how to apply both; trial-applied on this head, guard 5 of 5. |
+| L1-3 plugin name with the compatibility prefix | Confirmed | `lazy-home-edges`; output unchanged (entry 310,070 B). |
+| L1-4 guard bypassed by an aliased import | Confirmed (a new test returned `{}`) | `countRetired` counts a retired name imported or re-exported under another name as one use; test "an aliased import or re-export of a retired chip counts as a use". |
+| L1-5 Auto-tuning error words | Confirmed (`_tuner_cadence_elapsed` and the startup reconciliation record an error without an attempt) | Console kept as built (UIG1-D12, it matches Health); backend follow-up and known-limitations line handed to REC (6.2). |
+| L1-6 catalogue purpose contradicts S13 | Confirmed | Purpose names the running job's info tone. |
+| L1-7 detached JSDoc in `gate-contrast.mjs` | Confirmed | Comment moved back onto `PANEL_MUTED_SEPARATION`. |
+| L1-8 capture script writes without checking the target | Confirmed | A run that writes stops unless `GET /api/demo/status` reports a seeded Demo that is on; exercised on the fixer's Demo (five acknowledgements went through after the check). |
+| L1-9 cut Cases verdict has no words in its title | Confirmed (test failed on the policy sentence) | The cell's title is the verdict words, as the Recent cases widget does. |
+| X1 Standup workload total reads as a breakdown count | Confirmed | "2 escalated · 3 open": a muted separator and the "open" noun inside the explain trigger; rows stay 30px; test "the open total carries its noun, set apart from the breakdown". |
+| X2 hover card confidence on its own line | Confirmed | The confidence rides with the verdict ("AI verdict True positive 51%"), as in the header; `ConfidenceFigure` only without a verdict. The analyst-close card is 291.3px (303.3 at the base, 311.3 as built). |
+| X3 the bar's meaning hard to find | Confirmed (help tip hidden in the compact band) | The queue footer counts the railed rows beside a 3px swatch of the bar, "10 awaiting response", whole at the 1440px docked width, with the whole sentence as its title; test pins count, swatch, title and the live update. Docs name it. |
+| X4 AS-BUILT says Auto-tuning has no rows | Confirmed (17 rules in the Demo) | The capture script gained a `tuning` audit kind; both builds measured (section 2.1). |
+| X5 two Help Center sentences say chip | Confirmed | `analyst/analytics.md` says risk figure, `USAGE.md` the case's severity; corpus regenerated. |
+| X6 Approvals tooltips unreachable by keyboard | Confirmed (pre-existing gap; SPEC 11.1 focus case missing) | Both triggers are tab stops with a focus ring; test "the tooltip of the confidence/expiry opens on keyboard focus too". |
+| X7 empty urgency reads a bare dash | Confirmed | The dash is hidden and "Not urgent" is read; test added; the parity test with `UrgencyPill` compares the drawn text. |
+| X8 focus ring touches the words | Confirmed, not changed | It is the shared text explain trigger's treatment everywhere in the Console; a header-only offset would split the grammar. Handed to ROADMAP (6.2) for the shared trigger. |
+| X9 Why panel Decision row has no live surface | Confirmed | Record only: the only live caller (`InvestigationPanel`) passes `hideDecision`, so 4.4.8 is held by `WhyPanel.test.tsx` alone. |
+
+Open calls of SPEC 10.2: question 3 is resolved by X2; question 5 keeps the band word, as the
+experience lens advised.
+
+### 7.2 The fixer's captures
+
+On the fixer's own seeded Demo, both themes, the base build (`e5109aaf`) and the final build served
+by `vite preview`, kept with the round's screenshots (`UIG1/fixer`): Auto-tuning before and after;
+Case Manager, Standup, Approvals and the two hover cards after. Case Manager after acknowledging the
+five held cases reads 10 rails of 15 and the footer "6 of 15 active · 15 loaded · 10 awaiting
+response", whole. Standup's workload rows read "2 escalated · 3 open" at 30px. axe on the final
+build: 0 on all 21 surfaces (9 pages, 12 overlays) in both themes; reduced motion 0 non-identity
+samples.
+
+### 7.3 Smoothness on a quiet machine (SPEC section 9)
+
+`measure-smoothness.mjs --pages case_manager --scale --runs 5`, both themes, five pairs alternating
+base and fixed build (fix first in two pairs), load average 1.0 to 3.6 on four CPUs. Longest task
+and INP in ms (medians of five runs; "nm" is not measured, no interaction landed):
+
+| Pair | Base light | Fixed light | Base dark | Fixed dark |
+|---|---|---|---|---|
+| 1 | 0, nm | 65, INP 72 | 0, nm | 0, nm |
+| 2 | 0, nm | 0, nm | 0, nm | 0, nm |
+| 3 | 50, INP 72 | 52, INP 56 | 0, nm | 0, nm |
+| 4 | 0, nm | 0, nm | 58, INP 88 | 0, nm |
+| 5 | 0, nm | 0, nm | 62, nm | 0, nm |
+
+Most runs record no task over 50ms on either build. The runs that do appear on both builds in the
+same way (the script's interaction lands in the window): longest task 50, 58 and 62 on the base
+against 65 and 52 on the fixed build, INP 72 and 88 against 72 and 56. Over all ten theme runs the
+median longest task is 0 on both and the mean is 17.0 on the base against 11.7; the worst INP is
+88 on the base against 72. The 5ms bound holds at this resolution, and INP is no worse. Cold ready
+reads 277 to 593ms on both builds.
+
+### 7.4 Gates after the fixes
+
+* `tsc --noEmit` clean; eslint on every TS and TSX file UIG1 changed (53): 0 errors, 0 warnings.
+* `npm run gates`: 37 tokens, contrast on 430 axes, no new arbitrary size or hex, CVD, 365 login
+  composites. `check:types`: no drift.
+* Vitest under the strict runner: the 131 files that UIG1 changed or that import the changed
+  modules, 1,773 passed, 1 skipped, nothing on stderr; the changed suites again after the last
+  wording change.
+* Stamped full `npm run build` (3,834 modules, no warnings): entry **310,070 B**;
+  `bundle-first-paint` with `REQUIRE_DIST_BUILD=1` 37 of 37.
+* `build_app_knowledge --check` current (1,530 chunks); backend `test_app_knowledge.py` and
+  `test_chat_tools_knowledge.py` 239 passed.
+* Dash check on every line added since `e5109aaf`: 0. Spine (`case_manager.py`, `risk.py`,
+  `signatures.py`) against `92ace0fe`: no change.
