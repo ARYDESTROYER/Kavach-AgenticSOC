@@ -444,6 +444,10 @@ describe('Inbox page (read-state)', () => {
     expect(within(header).getByRole('button', { name: 'About Inbox' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: 'Refresh inbox' })).toBeInTheDocument();
     expect(within(header).getByRole('button', { name: /preferences/i })).toBeInTheDocument();
+    // Round 21 (UIG2-D23): Preferences sits in the header's menu slot as a ghost button.
+    const menu = header.querySelector('[data-page-header-menu]') as HTMLElement;
+    const preferences = within(menu).getByRole('button', { name: /preferences/i });
+    expect(preferences.className).not.toMatch(/\bborder-input\b/);
     // The plain-text disclaimer moved into the help tip: no footer line.
     expect(screen.queryByText(/never executed as markup/i)).toBeNull();
     await screen.findByText('Case escalated: brute force');

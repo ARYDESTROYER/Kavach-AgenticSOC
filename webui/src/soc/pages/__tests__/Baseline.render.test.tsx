@@ -191,6 +191,11 @@ describe('Baseline on the Round 14 console grammar (BL1 to BL4)', () => {
     // The slider readout is gone: the value is in the field only.
     expect(within(policy).queryByRole('slider')).toBeNull();
     expect(within(policy).getByRole('spinbutton', { name: /Half-life/ })).toBeInTheDocument();
+    // Round 21 (UIG2-D17): the panel takes the page's width; the switch row keeps the row cap
+    // and the fields take three columns from 1280px.
+    expect(policy.className).not.toMatch(/max-w-\[44rem\]/);
+    expect(within(policy).getByTestId('baseline-enable-row').className).toMatch(/max-w-/);
+    expect(within(policy).getByTestId('baseline-fields')).toHaveClass('xl:grid-cols-3');
   });
 
   it('states the backend default truthfully: on by default (config.BaselineConfig.enabled = True)', async () => {

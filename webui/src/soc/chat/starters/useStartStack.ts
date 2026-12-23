@@ -351,6 +351,11 @@ export interface StartStack {
   bookRunning: boolean;
   visible: ChatStarter[];
   catchUp: ChatCatchUp | null;
+  /**
+   * The zone the catch-up label was written in (the operator zone, `ChatStartersInfo.timezone`),
+   * named after a clock label (Round 21 UIG2-D4); null without one.
+   */
+  zone: string | null;
   loading: boolean;
   /** The read failed (or Retry is busy): the Retry row shows. */
   showError: boolean;
@@ -813,6 +818,7 @@ export function useStartStack({
     bookRunning,
     visible,
     catchUp,
+    zone: info?.timezone || null,
     loading,
     showError,
     waiting,

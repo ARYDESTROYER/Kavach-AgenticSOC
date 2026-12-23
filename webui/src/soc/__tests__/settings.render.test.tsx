@@ -242,6 +242,13 @@ describe('Settings IA consolidation (Round-5 Sett-B: 5 groups, Security promoted
     renderWithProviders(<Settings />);
     await screen.findByLabelText('Log index pattern');
     expect(screen.getByTestId('settings-save-note')).toBeInTheDocument();
+    // Round 21 (UIG2-D13): the save note, the save bar and the section's title row share the
+    // column's right edge; only the section's groups keep the 44rem form measure.
+    expect(screen.getByTestId('settings-save-note').className).not.toMatch(/max-w-/);
+    const general = screen.getByTestId('settings-active-section').querySelector('[data-settings-section]') as HTMLElement;
+    expect(general).toHaveAttribute('data-settings-section', 'form');
+    expect(general.className).not.toMatch(/max-w-/);
+    expect(general.querySelector('[data-settings-groups]')).toHaveClass('max-w-[44rem]');
     await userEvent.click(screen.getByTestId('settings-section-admin_users'));
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Users', level: 2 })).toBeInTheDocument());
     expect(screen.queryByTestId('settings-save-note')).not.toBeInTheDocument();
@@ -840,6 +847,8 @@ describe('Settings Round 14 review fixes', () => {
     const warning = screen.getByTestId('settings-view-only');
     expect(warning).toHaveTextContent('You can view these settings but not change them');
     expect(warning).toHaveAttribute('data-callout', 'warning');
+    // Round 21 (UIG2-D13): the notice spans the column like the title row under it.
+    expect(warning.className).not.toMatch(/max-w-/);
     expect(screen.getByRole('switch', { name: 'Batch routing' })).toBeDisabled();
 
     // A section that saves through the page: an edit shows the bar with Save off.

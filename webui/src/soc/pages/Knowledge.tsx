@@ -992,8 +992,11 @@ const CorpusSourceSection: React.FC<{
   documents: RagDocument[];
   loading: boolean;
   emptyHint: string;
+  /** The empty list's title: the outcome it names (Round 21 UIG2-D20). */
+  emptyTitle: string;
+  emptyState: 'first-use' | 'no-data';
   onOpen: (id: string) => void;
-}> = ({ icon: Icon, title, description, match, documents, loading, emptyHint, onOpen }) => {
+}> = ({ icon: Icon, title, description, match, documents, loading, emptyHint, emptyTitle, emptyState, onOpen }) => {
   const rows = React.useMemo(() => {
     const picked = documents.filter((d) => match(d.source));
     // Resolved cases read newest closed first (Round 19 UIX 5.9).
@@ -1015,7 +1018,7 @@ const CorpusSourceSection: React.FC<{
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <EmptyState icon={Icon} compact title="Nothing here yet" description={emptyHint} />
+        <EmptyState icon={Icon} compact state={emptyState} title={emptyTitle} description={emptyHint} />
       ) : (
         <ul className="divide-y divide-border/70">
           {rows.map((d) => (
@@ -1856,6 +1859,8 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           documents={documents}
           loading={loading}
           emptyHint="Import a threat-intel note below to seed this corpus."
+          emptyState="first-use"
+          emptyTitle="No threat-intel notes yet"
           onOpen={openDocument}
         />
         <CorpusSourceSection
@@ -1866,6 +1871,8 @@ export default function Knowledge({ embedded = false }: KnowledgeProps = {}) {
           documents={documents}
           loading={loading}
           emptyHint="Resolved cases are indexed automatically when a case closes."
+          emptyState="no-data"
+          emptyTitle="No resolved cases indexed yet"
           onOpen={openDocument}
         />
       </div>

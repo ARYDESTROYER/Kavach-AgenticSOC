@@ -50,7 +50,7 @@ import { ProtectedRoute, Can, useCan } from '@/soc/components/Can';
 import { BaselineStatsOverview } from '@/soc/components/BaselineGauge';
 import { Field } from '@/soc/components/Field';
 import { NumberField } from '@/soc/components/NumberField';
-import { StickySaveBar } from '@/soc/components/SettingsGrid';
+import { SETTINGS_ROW_CONTENT_MAX_WIDTH, StickySaveBar } from '@/soc/components/SettingsGrid';
 import { useConfigEditor } from '@/soc/components/rules';
 import { fetchBaselineStats, type BaselineStats } from '@/soc/Baseline.api';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
@@ -210,7 +210,9 @@ export function BaselineInner() {
           id="baseline-policy"
           title="Baseline policy"
           caption="On by default. An off detector emits no candidates and changes nothing."
-          className="max-w-[44rem] scroll-mt-24"
+          // The page's full width (Round 21 UIG2-D17); the switch row keeps within reach of
+          // its label and the fields take three columns from 1280px.
+          className="scroll-mt-24"
           data-testid="baseline-policy"
         >
             {cfg.loading ? (
@@ -225,7 +227,7 @@ export function BaselineInner() {
             ) : (
             <fieldset disabled={!canManage} className="divide-y divide-border/70">
               <legend className="sr-only">Baseline policy</legend>
-              <div className={cn(POLICY_ROW, 'pt-0 sm:items-center')}>
+              <div className={cn(POLICY_ROW, 'pt-0 sm:items-center', SETTINGS_ROW_CONTENT_MAX_WIDTH)} data-testid="baseline-enable-row">
                 <div className="min-w-0 space-y-0.5">
                   <Label htmlFor="baseline-enabled" className="text-base font-medium">
                     Enable anomaly baseline
@@ -242,7 +244,7 @@ export function BaselineInner() {
                 />
               </div>
 
-              <div className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2">
+              <div className="grid gap-x-6 gap-y-4 py-4 sm:grid-cols-2 xl:grid-cols-3" data-testid="baseline-fields">
                 <NumberField
                   label="Half-life"
                   description="EWMA decay half-life. Longer remembers more history."

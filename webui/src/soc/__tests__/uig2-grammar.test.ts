@@ -66,4 +66,23 @@ describe('UIG2 grammar', () => {
   it('TimeRangePicker exports no formatStamp', () => {
     expect(read('soc/components/TimeRangePicker.tsx')).not.toMatch(/export function formatStamp/);
   });
+
+  it('the Health page writes its checked and newest-row times as stamps', () => {
+    for (const file of ['soc/health/HealthToolbar.tsx', 'soc/health/groups/AuditGroup.tsx']) {
+      const source = read(file);
+      expect(source, file).not.toMatch(/kind="event"/);
+      expect(source, file).toMatch(/kind="stamp"/);
+    }
+  });
+
+  it('Settings caps a form section\'s groups, not its chrome', () => {
+    expect(read('soc/pages/Settings.tsx')).not.toMatch(/SETTINGS_FORM_MAX_WIDTH|saveWidth/);
+    const primitives = read('soc/pages/settings/primitives.tsx');
+    expect(primitives).toMatch(/'mt-6 space-y-10 xl:mt-8', measure === 'form' && SETTINGS_FORM_MAX_WIDTH/);
+    expect(primitives).not.toMatch(/measure === 'form' \? SETTINGS_FORM_MAX_WIDTH : 'max-w-none'/);
+  });
+
+  it('the Dashboards header button carries no native title at the board limit', () => {
+    expect(read('soc/pages/Dashboards.tsx')).not.toMatch(/title=\{BOARD_LIMIT_TEXT\}/);
+  });
 });

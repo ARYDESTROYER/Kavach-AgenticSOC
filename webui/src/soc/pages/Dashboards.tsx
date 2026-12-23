@@ -59,7 +59,6 @@ import { pageHash, useNavigateOptional, useRoute } from '@/soc/router';
 import type { BoardTarget } from '@/soc/dashboard/BoardView';
 import { DashboardsLibrary, NEW_BOARD_HREF, builtinVisible, type PersonalBoardEntry } from '@/soc/dashboard/Library';
 import {
-  BOARD_LIMIT_TEXT,
   MAX_PERSONAL_BOARDS,
   MY_DASHBOARD_ID,
   MY_DASHBOARD_NAME,
@@ -309,7 +308,7 @@ function useHiddenBuiltins() {
 /**
  * The header's "New dashboard" (a link to the draft, styled as an outline button). At the
  * board limit it is a disabled button: a draft there could never be saved, and the Yours
- * tile says why.
+ * tile says why (Round 21, UIG2: no native title repeats it; the UI standard allows none).
  */
 function NewDashboardLink({ atLimit }: { atLimit: boolean }) {
   const onClick = useRouteLinkClick(NEW_BOARD_HREF);
@@ -322,7 +321,6 @@ function NewDashboardLink({ atLimit }: { atLimit: boolean }) {
         className="max-sm:h-9"
         disabled
         aria-label="New dashboard"
-        title={BOARD_LIMIT_TEXT}
         data-testid="dashboards-new"
       >
         <Plus className="size-3.5" aria-hidden />

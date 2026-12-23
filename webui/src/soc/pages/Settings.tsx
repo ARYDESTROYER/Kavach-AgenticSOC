@@ -58,7 +58,7 @@ import { settingsTopic } from '@/soc/components/ask-topics';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { LoadError } from '@/soc/components/LoadError';
 import { Can, Unauthorized } from '@/soc/components/Can';
-import { SETTINGS_FORM_MAX_WIDTH, StickySaveBar } from '@/soc/components/SettingsGrid';
+import { StickySaveBar } from '@/soc/components/SettingsGrid';
 import {
   changedKeys as computeChangedKeys,
   changedPatch,
@@ -810,7 +810,6 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
   // Without settings:manage the server refuses every save, so Save stays off whatever the
   // lock says (the lock's own exception, turning it off, needs the same permission).
   const saveLocked = !canSave || (readOnly && !unlockingNow);
-  const saveWidth = fullWidth ? 'full' : 'form';
 
   return (
     <PageContainer variant="wide">
@@ -930,14 +929,14 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
             <Callout
               intent="warning"
               title="You can view these settings but not change them"
-              className={cn('mb-6 xl:mb-8', saveWidth === 'form' && SETTINGS_FORM_MAX_WIDTH)}
+              className="mb-6 xl:mb-8"
               data-testid="settings-view-only"
             >
               Changing them needs the settings management permission. Ask an administrator.
             </Callout>
           ) : saveGrantUnknown ? (
             <GrantsUnknownNotice
-              className={cn('mb-6 xl:mb-8', saveWidth === 'form' && SETTINGS_FORM_MAX_WIDTH)}
+              className="mb-6 xl:mb-8"
               onRetry={grants.reload}
               fallback="Try again to check whether you can change these settings."
             />
@@ -945,15 +944,14 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
           {renderSection(activeDef)}
 
           {/* One Settings-wide save and discard bar for ordinary preferences and
-              write-only secret drafts, capped to the section's width. Each API keeps its
-              narrow partial-update contract. */}
+              write-only secret drafts, as wide as the section's title row (Round 21,
+              UIG2-D13). Each API keeps its narrow partial-update contract. */}
           <StickySaveBar
             visible={dirty || pendingSecretCount > 0}
             busy={saving}
             saveDisabled={saveLocked}
             onSave={() => void save()}
             onDiscard={discard}
-            width={saveWidth}
             saveLabel={unlockingNow ? 'Unlock and save' : 'Save changes'}
             message={
               !canSave
@@ -974,10 +972,7 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
 
           {showSaveNote ? (
             <p
-              className={cn(
-                'mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground',
-                saveWidth === 'form' && SETTINGS_FORM_MAX_WIDTH,
-              )}
+              className="mt-10 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground"
               data-testid="settings-save-note"
             >
               <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />

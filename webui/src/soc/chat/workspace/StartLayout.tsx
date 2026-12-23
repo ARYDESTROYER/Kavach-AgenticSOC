@@ -96,7 +96,7 @@ export function StartHead({ stack, variant, className }: StartHeadProps) {
   const hero = variant === 'hero';
   const { catchUp, paused, shortLane, onActivate } = stack;
   const line = catchUp ? (
-    <CatchUpLine catchUp={catchUp} onSend={onActivate} disabled={paused} align={hero ? 'center' : 'start'} />
+    <CatchUpLine catchUp={catchUp} zone={stack.zone} onSend={onActivate} disabled={paused} align={hero ? 'center' : 'start'} />
   ) : (
     <p
       className={cn(
