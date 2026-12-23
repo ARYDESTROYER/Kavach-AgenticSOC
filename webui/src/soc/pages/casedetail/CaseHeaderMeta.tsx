@@ -610,8 +610,14 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
         <span className={cn('shrink-0 items-center', META_HIDE.risk)} data-meta-item="risk">
           <RiskExplain caseId={c.case_id} score={c.risk_score} breakdown={c.risk_breakdown} assetRange={assetRange}>
             {/* Round 21 (UIG1-D5): "Risk 21 Low", the figure and its band word, by the one
-                rounding rule the explanation uses. */}
-            <RiskFigure data-testid="case-detail-risk" score={risk} />
+                rounding rule the explanation uses. Below a 44rem pane the band word hides
+                (UIG1-D13): at a risk of 100 "Risk 100 Critical" cut the status words at 30rem,
+                where the chip it replaced did not. The figure and its explanation stay. */}
+            <RiskFigure
+              data-testid="case-detail-risk"
+              score={risk}
+              bandClassName="hidden @[44rem]/case:inline"
+            />
           </RiskExplain>
         </span>
       ) : null}

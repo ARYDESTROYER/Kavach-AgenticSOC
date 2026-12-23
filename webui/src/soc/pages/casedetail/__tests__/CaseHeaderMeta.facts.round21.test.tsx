@@ -83,6 +83,16 @@ describe('the meta strip draws its facts as words (UIG1)', () => {
     expect(within(risk).getByText('Critical')).toHaveClass('text-critical-text');
   });
 
+  it('hides the band word below a 44rem pane and keeps the figure (UIG1-D13 fallback)', () => {
+    // Measured on the fixture at a risk of 100: "Risk 100 Critical" cut the status words at a
+    // 30rem pane, where the chip it replaced did not, so the band word gives way first.
+    renderMeta({ risk_score: 100 } as Partial<Case>);
+    const risk = screen.getByTestId('case-detail-risk');
+    expect(within(risk).getByText('Critical')).toHaveClass('hidden', '@[44rem]/case:inline');
+    expect(within(risk).getByText('100')).not.toHaveClass('hidden');
+    expect(within(risk).getByText('Risk')).not.toHaveClass('hidden');
+  });
+
   it('reads the AI verdict as the AI glyph and words, no chip', () => {
     renderMeta();
     const verdict = screen.getByTestId('case-ai-verdict');
