@@ -71,7 +71,7 @@ from ..engine import runbook_trial as RT
 from ..engine import runbook_trial_stats as stats
 from ..engine.runbook_catalog import CatalogError
 from ..engine.runbook_model import builtin_runbook
-from ..engine.runbook_trial_running import read_running_trials, trial_hashes
+from ..engine.runbook_trial_running import method_in_force, read_running_trials, trial_hashes
 from ..models import (
     RunbookDetail,
     RunbookTrialLimits,
@@ -153,8 +153,10 @@ async def _self_heal(state: AppState, runbook_id: str, meta: RunbookTrialMeta | 
     if meta is None or meta.phase == "ended":
         return meta
     in_review_version, in_review_hash, live_version, live_hash = _hashes(doc)
+    # Round 21 (RBS-D9): a trial a selection method change ended reads as ended here too.
     ended = RT.end_on_read(meta, in_review_version=in_review_version, in_review_hash=in_review_hash,
-                           live_version=live_version, live_hash=live_hash, at=iso_now())
+                           live_version=live_version, live_hash=live_hash, at=iso_now(),
+                           selection_method=method_in_force(state))
     if ended is None:
         return meta
     try:
@@ -207,6 +209,15 @@ async def trial_summaries(state: AppState) -> dict[str, RunbookTrialSummary]:
             continue
         out[meta.runbook_id] = RT.summary_of(_with_phase(meta, None))
     return out
+
+
+def _selection_method(state: AppState) -> str:
+    """The runbook selection method in force (Round 21, RBS-D9), recorded on every trial
+    this release starts: a later change of method ends it."""
+    from ..engine.runbook_select import context_from_prefs
+
+    prefs = getattr(state, "execution_prefs", None) or state.prefs
+    return context_from_prefs(prefs).effective_method
 
 
 def _library(state: AppState) -> Any:
@@ -1179,11 +1190,28 @@ async def get_trial_preview(
                                origin=getattr(doc, "origin", "operator"))
     as_published = RT.as_published_catalog(entries, entry, replaces=getattr(doc, "replaces", None))
     cases, capped = await _recent_cases(state)
-    preview = RT.trial_preview(
-        cases, as_published, runbook_id=runbook_id, version=version, days=PREVIEW_DAYS, capped=capped,
-        fallback=bool(getattr(prefs.runbooks, "fallback", True)), prefs=prefs,
-        source_types=catalog.source_types_of(prefs),
-    )
+
+    def run_preview() -> Any:
+        return RT.trial_preview(
+            cases, as_published, runbook_id=runbook_id, version=version, days=PREVIEW_DAYS, capped=capped,
+            fallback=bool(getattr(prefs.runbooks, "fallback", True)), prefs=prefs,
+            source_types=catalog.source_types_of(prefs),
+        )
+
+    if _selection_method(state) == "rules":
+        preview = run_preview()
+    else:
+        # Round 21 (RBS-D21): a method other than Rules runs over the cases off the event loop,
+        # under the process limiter shared with Settings Compare and the match preview.
+        import asyncio
+
+        from ..engine.runbook_select import SelectionBusy, selection_work_slot
+
+        try:
+            async with selection_work_slot():
+                preview = await asyncio.to_thread(run_preview)
+        except SelectionBusy as exc:
+            raise _http(429, "runbook_preview_busy", "The trial preview is busy. Try again in a moment.") from exc
     out.considered, out.matched = preview.considered, preview.matched
     out.per_day, out.at_least = preview.per_day, preview.at_least
     per_paired, days, median, estimate = RT.trial_estimates(
@@ -1331,6 +1359,7 @@ async def start_trial(
     meta = RunbookTrialMeta(
         trial_id=RT.new_trial_id(), runbook_id=runbook_id, version=int(working.version),
         content_hash=body.content_hash, started_at=now, started_by=actor, settings=settings,
+        selection_method=_selection_method(state),  # type: ignore[arg-type]
     )
 
     async def write() -> Any:
@@ -1563,6 +1592,7 @@ async def return_to_trial(
         content_hash=catalog.stored_hash(live), started_at=now, started_by=actor, settings=settings,
         origin="returned", returned_from_version=number, meanwhile=meanwhile,
         restored_version=restored_number, published_from_trial=published_from,
+        selection_method=_selection_method(state),  # type: ignore[arg-type]
     )
     reproject = _reproject_ids(doc)
 

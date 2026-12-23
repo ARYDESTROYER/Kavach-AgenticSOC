@@ -213,6 +213,13 @@ class RunbookLedgerRow(BaseModel):
     required_total: int = Field(default=0, ge=0)
     skipped_step_ids: list[str] = Field(default_factory=list)
     step_durations: dict[str, int] = Field(default_factory=dict)
+    # Round 21 (R21-RBS SPEC 5.5): how an automatic attachment chose the runbook (null and empty
+    # for a run a person started). Additive: the row allows extra fields, so 0.2.1 reads them.
+    selection_method: str | None = None
+    selection_posture: str | None = None
+    alternatives: list[dict[str, Any]] = Field(default_factory=list)
+    weights_version: int | None = None
+    guided_investigation: bool | None = None
 
 
 @dataclass(frozen=True)

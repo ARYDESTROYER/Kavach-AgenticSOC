@@ -13,7 +13,13 @@
  * runbook never closes a case and never changes a verdict (#3).
  */
 import type { CaseTask } from '@/soc/pages/CaseDetail.api';
+import type { components } from './api-types.gen';
 import type { SeverityLevel } from './types-rules';
+
+/** Round 21 (R21-RBS): how a runbook is chosen. */
+export type RunbookSelectionMethod = 'rules' | 'scored' | 'similar' | 'ai_shortlist';
+/** Round 21 (R21-RBS): what a selection did and why, as the server records it (untrusted text). */
+export type RunbookSelectionRecord = components['schemas']['SelectionRecord'];
 
 export type { SeverityLevel };
 
@@ -650,6 +656,10 @@ export interface MatchPreview {
   near_misses: MatchPreviewNearMiss[];
   counts: MatchPreviewCounts;
   truncated: boolean;
+  /** Round 21 (R21-RBS): the method the preview chose with. Absent from an older server: Rules. */
+  method?: RunbookSelectionMethod;
+  /** AI picks from a shortlist's close calls (the AI is never asked by a preview). */
+  close_calls?: number;
 }
 
 export interface RunbookMetricsRunbookRow {
@@ -776,6 +786,8 @@ export interface RunbookPerformance {
   runs: RunbookPerformanceVersionRow;
   by_version: RunbookPerformanceVersionRow[];
   attached_by: Record<'rule' | 'fallback' | 'person' | 'suggestion', number>;
+  /** Round 21 (R21-RBS): the `rule` runs a selection method attached for people only. */
+  attached_people_only?: number;
   phases: RunbookPerformancePhaseRow[];
   steps: RunbookPerformanceStepRow[];
   guided: RunbookPerformanceGuided;
@@ -834,6 +846,8 @@ export interface RunbookCandidate {
   unavailable_reason?: string | null;
   /** A later version of this runbook is in trial (on an `in_trial` entry, its own version). */
   trial?: RunbookCandidateTrial | null;
+  /** Round 21 (R21-RBS): the selection record, on the Best match entry only. */
+  selection?: RunbookSelectionRecord | null;
 }
 
 export interface RunbookCandidates {
@@ -1403,6 +1417,10 @@ export interface RunbookTrialMetaView {
   published_from_trial?: string | null;
   /** Round 20 (LOGS-D15). Absent reads `runbook`. */
   subject?: RunbookTrialSubject;
+  /** Round 21 (R21-RBS): the selection method in force when the trial started (null: unknown). */
+  selection_method?: RunbookSelectionMethod | null;
+  /** `selection_changed`: a change of selection method ended the trial. */
+  ended_because?: 'selection_changed' | null;
 }
 
 /** `GET /api/runbooks/{id}/trial`. Every cost is null (and `cost_withheld` true) without `cost:view`. */

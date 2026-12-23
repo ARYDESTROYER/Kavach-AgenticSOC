@@ -58,6 +58,7 @@ from ..models import (
     RUNBOOK_STEP_MAX_REASON_CHARS,
     AuditTarget,
     MatchPreview,
+    MatchPreviewBody,
     RunbookDetail,
     RunbookDiscardResult,
     RunbookDraftBody,
@@ -965,7 +966,7 @@ async def _validation_warnings(state: AppState, definition: Any) -> list[Any]:
 @router.post("/runbooks/match-preview", response_model=MatchPreview,
              dependencies=[Depends(_READ), Depends(_CASES_READ), Depends(_old_shape_guard)])
 async def match_preview_route(
-    body: RunbookSourceBody,
+    body: MatchPreviewBody,
     request: Request,
     state: AppState = Depends(get_state),
     _read=Depends(_READ),
@@ -1006,13 +1007,32 @@ async def match_preview_route(
             if record is not None:
                 origin, replaces = record.runbook.origin, record.runbook.replaces
     prefs = state.execution_prefs
+    # Round 21 (R21-RBS 5.3): the method to preview with, the method in force by default. A
+    # method other than Rules runs over the cases in a worker thread under the process
+    # limiter it shares with Settings Compare and the trial preview (RBS-D21).
+    from ..engine.runbook_select import SelectionBusy, context_from_prefs, selection_work_slot
+
+    method = context_from_prefs(prefs, method=body.method).effective_method
+    slot = selection_work_slot() if method != "rules" else None
     try:
+        if slot is not None:
+            async with slot:
+                return await catalog.match_preview(
+                    library_store=state.runbook_library, cases_store=state.cases, prefs=prefs,
+                    definition=definition, origin=origin, replaces=replaces,
+                    fallback=bool(getattr(getattr(prefs, "runbooks", None), "fallback", True)),
+                    builtin_overlay=catalog.builtin_overlay_of(state), method=method,
+                )
         return await catalog.match_preview(
             library_store=state.runbook_library, cases_store=state.cases, prefs=prefs,
             definition=definition, origin=origin, replaces=replaces,
             fallback=bool(getattr(getattr(prefs, "runbooks", None), "fallback", True)),
-            builtin_overlay=catalog.builtin_overlay_of(state),
+            builtin_overlay=catalog.builtin_overlay_of(state), method=method,
         )
+    except SelectionBusy as exc:
+        raise HTTPException(status_code=429, detail={
+            "code": "runbook_preview_busy", "message": "The match preview is busy. Try again in a moment.",
+        }) from exc
     except (RunbookStoreError, RunbookNotFound) as exc:
         await _raise(state, viewer, definition.id, exc)
         raise AssertionError("unreachable")  # pragma: no cover

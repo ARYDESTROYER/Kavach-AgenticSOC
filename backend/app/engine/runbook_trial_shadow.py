@@ -1011,6 +1011,23 @@ class TrialShadowService:
             # Exactly as the live selection read them (``select_investigator_runbook``).
             facts = dc_replace(facts, tags=_known_tags(snapshot.selection_tags))
         fallback = bool(getattr(getattr(snapshot.prefs, "runbooks", None), "fallback", True))
+        # Round 21 (R21-RBS 5.8): the live method ends a runbook trial recorded under another
+        # (the read-time backstop; never in the Demo, whose synthetic trial no method ends), and
+        # the population follows the snapshot's method on the cluster's selection facts.
+        from .runbook_select import context_from_prefs, selection_input_from_cluster
+
+        live_method = None if self.env.demo else context_from_prefs(self._live_prefs(snapshot)).effective_method
+        context = context_from_prefs(snapshot.prefs)
+        selection_inputs = None
+        if context.effective_method != "rules":
+            try:
+                selection_inputs = selection_input_from_cluster(
+                    snapshot.cluster, snapshot.prefs, severity=snapshot.severity,
+                    source_types=dict(snapshot.source_types),
+                    tags=list(snapshot.selection_tags) if snapshot.selection_tags is not None else None,
+                )
+            except Exception:  # noqa: BLE001 - facts alone, as Rules reads them
+                selection_inputs = None
         out: list[_Candidate] = []
         for trial in trials:
             if MT.is_mode_trial(trial):
@@ -1041,6 +1058,7 @@ class TrialShadowService:
                 live_version=getattr(live, "version", None),
                 live_hash=stored_hash(live) if live is not None else None,
                 at=_iso(_now()),
+                selection_method=live_method,
             )
             if ended is not None:
                 try:
@@ -1054,7 +1072,9 @@ class TrialShadowService:
                                        started_at=trial.started_at, origin=getattr(doc, "origin", "operator"))
             as_published = RT.as_published_catalog(entries, entry, replaces=getattr(doc, "replaces", None))
             population = RT.population_match(facts, as_published, runbook_id=trial.runbook_id,
-                                             version=trial.version, fallback=fallback)
+                                             version=trial.version, fallback=fallback,
+                                             selection=context if selection_inputs is not None else None,
+                                             inputs=selection_inputs)
             if population.in_population:
                 out.append(_Candidate(trial=trial, definition=in_review.definition,
                                       replaces=getattr(doc, "replaces", None),
@@ -2107,7 +2127,35 @@ async def notify_mode_changed(env: TrialEnv, trial: RunbookTrialMeta) -> bool:
                          body=MT.MODE_CHANGED_BODY)
 
 
+#: The Inbox notice of a trial a selection method change ended (SPEC 9.7).
+SELECTION_CHANGED_TITLE = "Your runbook trial ended"
+
+
+def selection_changed_body(title: str, version: int, old: str | None, new: str) -> str:
+    from .runbook_select import METHOD_LABELS
+
+    return (f"Your trial of {title}, version {int(version)}, ended because the runbook selection method "
+            f"changed from {METHOD_LABELS.get(str(old), str(old or 'unknown'))} to "
+            f"{METHOD_LABELS.get(str(new), str(new))}. Its reading so far is kept.")
+
+
+async def notify_selection_changed(env: TrialEnv, trial: RunbookTrialMeta, *, title: str, old: str | None,
+                                   new: str) -> bool:
+    """Round 21 (R21-RBS 5.8): a change of the runbook selection method ended ``trial``. One
+    notice to the starter, with the recipient check of :func:`notify_mode_changed`. Returns
+    whether it was sent. No audit row (as the other trial notices)."""
+    recipient = str(trial.started_by or "").strip()
+    if not recipient:
+        return False
+    access = await _recipient_access(env, trial, recipient)
+    if access not in (RECIPIENT_READS, RECIPIENT_SCOPED):
+        return False
+    return await _notify(env, trial, event="selection_changed", title=SELECTION_CHANGED_TITLE,
+                         body=selection_changed_body(title, trial.version, old, new))
+
+
 __all__ = [
+    "SELECTION_CHANGED_TITLE", "notify_selection_changed", "selection_changed_body",
     "COMPLETE_BODY", "COMPLETE_BODY_NO_ACCESS", "COMPLETE_BODY_SCOPED", "IDLE_RECHECK_S", "MAX_STEP_ROWS",
     "READING_BODY", "READING_WORDS", "day_snapshot", "live_usage_join", "lookup_step_ids", "notify_reading",
     "record_day_snapshot",

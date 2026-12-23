@@ -121,6 +121,17 @@ from .runbook_match import (
     matchable_catalog,
 )
 from .runbook_model import load_builtin_runbooks
+from .runbook_select import (
+    BASIS_AFTER,
+    RankedPick,
+    Selection,
+    SelectionContext,
+    SelectionInput,
+    context_from_prefs,
+    describe_selection,
+    select,
+    selection_input_from_case,
+)
 from .runbook_trial_running import active_library, running_trial_for, running_trials
 
 logger = logging.getLogger("tlsoc.engine.runbook_runs")
@@ -147,6 +158,7 @@ __all__ = [
     "load_catalog",
     "next_step",
     "open_required_steps",
+    "attachment_record",
     "plan_attachment",
     "preview_lookup",
     "record_closed_with_open_steps",
@@ -952,12 +964,30 @@ def _ledger_row(run: RunbookRun) -> RunbookLedgerRow:
                 seconds = _seconds_between(st.started_at, st.completed_at)
                 if seconds is not None:
                     durations[step.id] = seconds
+    selection = _run_selection(run)
     return RunbookLedgerRow(
         run_id=run.run_id, case_id=run.case_id, runbook_id=run.runbook_id, version=run.version,
         attached_by=run.attached_by, started_at=run.attached_at or iso_now(),
         completed_at=run.completed_at, status=run.status, total=len(run.snapshot.steps),
         required_total=required_total, skipped_step_ids=skipped, step_durations=durations,
+        # Round 21 (R21-RBS SPEC 5.5): how an automatic attachment chose it (no rule values).
+        selection_method=selection.get("method") if selection else None,
+        selection_posture=selection.get("posture") if selection else None,
+        alternatives=[{"id": a.get("id"), "tier": a.get("tier")}
+                      for a in (selection.get("alternatives") or [])[:3] if isinstance(a, dict)]
+        if selection else [],
+        weights_version=selection.get("weights_version") if selection else None,
+        guided_investigation=selection.get("guided_investigation") if selection else None,
     )
+
+
+def _run_selection(run: RunbookRun) -> dict[str, Any] | None:
+    """The selection record an automatic attachment stored in ``attached_reason`` (Round 21),
+    or ``None`` (a run a person started, or one attached before Round 21)."""
+    if run.attached_by not in ("rule", "fallback"):
+        return None
+    record = (run.attached_reason or {}).get("selection")
+    return record if isinstance(record, dict) else None
 
 
 def _seconds_between(start: str, end: str) -> int | None:
@@ -1171,6 +1201,11 @@ def _existing_tier(run: RunbookRun) -> int:
     automation never stacks a runbook on top of a person's choice."""
     if run.attached_by in ("person", "suggestion"):
         return 3
+    # Round 21 (RBS-D5): a run a selection method attached for people only counts as the
+    # fallback does, so a later confident pick may still stack on it.
+    selection = _run_selection(run)
+    if selection is not None and selection.get("posture") == "people_only":
+        return 0
     try:
         return int((run.attached_reason or {}).get("tier", 0))
     except (TypeError, ValueError):
@@ -1182,33 +1217,82 @@ class AttachmentPlan:
     entry: MatchableRunbook
     explanation: MatchExplanation
     tied: int = 0
+    #: The selection method's choice (Round 21), when the plan was made with a context.
+    selection: Selection | None = None
 
     @property
     def tier(self) -> int:
         return self.explanation.tier
 
+    @property
+    def posture(self) -> str:
+        if self.selection is not None:
+            return self.selection.posture
+        return "fallback" if self.tier == 0 else "guides_agent"
+
 
 def plan_attachment(
     facts: CaseFacts, catalog: RunbookCatalog, existing: Sequence[RunbookRun], *, fallback: bool,
+    context: SelectionContext | None = None, inputs: SelectionInput | None = None,
 ) -> AttachmentPlan | None:
     """Pure: the runbook automatic attachment adds to a case, or ``None``.
 
-    The winner of :func:`runbook_match.match` attaches when the case has no run; with
-    runs on the case it attaches only when its tier is higher than every run already
-    there (never the fallback, which attaches only to a case with no run), and never
-    a runbook the case already has, even an abandoned run of it (#4)."""
-    result = match(facts, catalog.matchable, fallback=fallback)
-    if result.winner is None or result.explanation is None:
-        return None
-    winner, explanation = result.winner, result.explanation
+    The winner attaches when the case has no run; with runs on the case it attaches only
+    when its tier is higher than every run already there (never the fallback, which
+    attaches only to a case with no run), and never a runbook the case already has, even
+    an abandoned run of it (#4).
+
+    Round 21 (R21-RBS): without ``context`` the winner is Rules' (:func:`runbook_match.match`)
+    and the plan carries no selection record (Demo seeding plans this way). With a context
+    the method in force chooses (``engine.runbook_select.select`` on ``inputs``, the case
+    after the verdict); its record is kept on the plan. A ``people_only`` pick attaches only
+    to a case with no run, as the fallback does (RBS-D5), so anything that stacks is a
+    confident pick of a higher tier."""
+    if context is None:
+        result = match(facts, catalog.matchable, fallback=fallback)
+        if result.winner is None or result.explanation is None:
+            return None
+        winner, explanation, tied, chosen = result.winner, result.explanation, len(result.tied), None
+        weak = explanation.tier == 0
+    else:
+        given = inputs if inputs is not None else SelectionInput(facts=facts, basis=BASIS_AFTER)
+        chosen = select(given, catalog.matchable, replace_fallback(context, fallback))
+        if chosen.winner is None or chosen.explanation is None or chosen.posture == "none":
+            return None
+        winner, explanation, tied = chosen.winner, chosen.explanation, chosen.tied
+        weak = chosen.posture in ("fallback", "people_only")
     if any(run.runbook_id == winner.id for run in existing):
         return None
     if existing:
-        if explanation.tier == 0:
+        if weak:
             return None
         if explanation.tier <= max(_existing_tier(run) for run in existing):
             return None
-    return AttachmentPlan(entry=winner, explanation=explanation, tied=len(result.tied))
+    return AttachmentPlan(entry=winner, explanation=explanation, tied=tied, selection=chosen)
+
+
+def replace_fallback(context: SelectionContext, fallback: bool) -> SelectionContext:
+    """``context`` with ``runbooks.fallback`` as the caller read it."""
+    from dataclasses import replace as _replace
+
+    return _replace(context, fallback=fallback)
+
+
+def attachment_record(plan: AttachmentPlan, case: Any) -> dict[str, Any] | None:
+    """The selection record an automatic attachment stores (RBS-D23): the plan's record with
+    ``guided_investigation`` and ``guided_by`` from ``Case.selection_facts.guidance`` (null
+    when the case records no guidance)."""
+    if plan.selection is None:
+        return None
+    record = plan.selection.record
+    facts = getattr(case, "selection_facts", None)
+    guidance = getattr(facts, "guidance", None) if facts is not None else None
+    if guidance is not None:
+        record = record.model_copy(update={
+            "guided_investigation": guidance.runbook_id == plan.entry.id,
+            "guided_by": guidance.runbook_id,
+        })
+    return record.model_dump(mode="json")
 
 
 async def reevaluate_case(
@@ -1237,6 +1321,12 @@ async def _reevaluate(state: Any, case: Any, *, trigger: str, actor: str) -> Run
     catalog = await load_catalog(state)
     facts = case_facts(case, stack.prefs)
     fallback = bool(cfg.fallback)
+    # Round 21 (R21-RBS): the method in force chooses, on the case after the verdict (the
+    # execution settings, so the Demo's own method applies in Demo Mode). Never a model call:
+    # a recorded AI choice is reused while it is still on the shortlist (RBS-D7).
+    context = context_from_prefs(stack.prefs)
+    inputs = selection_input_from_case(case, stack.prefs, pre_verdict=False,
+                                       source_types=_source_types(stack.prefs))
     # One attachment at a time per case in this process: the plan is made on the runs
     # as they are once the lock is held, so two triggers at once (the pipeline and a
     # person's reopen) never stack two runbooks the tier rule allows only one of.
@@ -1245,24 +1335,35 @@ async def _reevaluate(state: Any, case: Any, *, trigger: str, actor: str) -> Run
             existing = await stack.runs.get(str(case.case_id))
         except _STORE_ERRORS as exc:
             raise map_store_error(exc) from exc
-        plan = plan_attachment(facts, catalog, existing.runs, fallback=fallback)
+        plan = plan_attachment(facts, catalog, existing.runs, fallback=fallback, context=context, inputs=inputs)
         if plan is None:
             return None
 
         def admit(runs: Sequence[RunbookRun]) -> bool:
             # The same rule again on the runs the store holds at write time (another
             # process may have attached in between).
-            again = plan_attachment(facts, catalog, runs, fallback=fallback)
+            again = plan_attachment(facts, catalog, runs, fallback=fallback, context=context, inputs=inputs)
             return again is not None and again.entry.id == plan.entry.id
 
-        attached_by = "fallback" if plan.tier == 0 else "rule"
+        attached_by = "fallback" if plan.posture == "fallback" else "rule"
+        record = attachment_record(plan, case)
         reason = plan.explanation.model_dump(mode="json")
-        summary = describe_explanation(plan.explanation, tied=plan.tied)
+        if record is not None:
+            reason["selection"] = record
+        if plan.selection is not None and plan.selection.method != "rules":
+            summary = describe_selection(plan.selection)
+        else:
+            summary = describe_explanation(plan.explanation, tied=plan.tied)
+        info: dict[str, Any] = {"trigger": trigger, "tier": plan.tier}
+        if record is not None:
+            info.update(selection_method=record.get("method"), posture=record.get("posture"),
+                        guided_investigation=record.get("guided_investigation"),
+                        guided_by=record.get("guided_by"))
         run, already, _case_runs = await _attach(
             state, stack, case, plan.entry, attached_by=attached_by, attached_reason=reason,
             actor=actor, actor_type="system", context=None,
             result_summary=f"Runbook {plan.entry.title} v{plan.entry.version} attached. {summary}",
-            tool_input={"trigger": trigger, "tier": plan.tier}, admit=admit,
+            tool_input=info, admit=admit,
         )
     return None if already else run
 
@@ -3004,6 +3105,37 @@ def _ranked_groups(
         yield ranked.runbook, "other", ranked.explanation
 
 
+@dataclass(frozen=True)
+class _Ranking:
+    """The ranked picks :func:`_ranked_groups` reads (``candidates`` with ``runbook``, ``tier``
+    and ``explanation``), built from a selection method's choice."""
+
+    candidates: tuple[Any, ...]
+
+
+def _picker_ranking(case: Any, prefs: Any, catalog: RunbookCatalog) -> tuple[Any, Selection | None]:
+    """The picker's ranking by the method in force and the selection behind it. Under Rules the
+    matcher's result, unchanged (RBT's best slot rule); under another method its pick first
+    (its posture recorded on the entry), then the runbooks it ranked after it, then the
+    fallback."""
+    facts = case_facts(case, prefs)
+    result = match(facts, catalog.matchable, fallback=True)
+    context = replace_fallback(context_from_prefs(prefs), True)
+    inputs = selection_input_from_case(case, prefs, pre_verdict=False, source_types=_source_types(prefs))
+    chosen = select(inputs, catalog.matchable, context)
+    if chosen.method == "rules":
+        return result, chosen
+    picks: list[Any] = []
+    if chosen.winner is not None and chosen.posture in ("guides_agent", "people_only"):
+        first = next((p for p in chosen.ranked if p.runbook.id == chosen.winner.id), None)
+        if first is None:
+            first = RankedPick(runbook=chosen.winner, tier=int(chosen.tier or 1), explanation=chosen.explanation)
+        picks.append(first)
+        picks += [p for p in chosen.ranked if p.runbook.id != chosen.winner.id and p.tier >= 1]
+    picks += [c for c in result.candidates if c.tier == 0]
+    return _Ranking(candidates=tuple(p for p in picks if p.explanation is not None)), chosen
+
+
 def _search_values(candidate: RunbookCandidate, definition: RunbookDefinition | None) -> Iterator[str]:
     """What Start runbook search reads, value by value (RBT-D10): the title, summary and
     id, then each rule id and technique the runbook applies to. Never a join of values,
@@ -3052,7 +3184,9 @@ async def candidates_for_case(
     trials = await running_trials(state, docs=catalog.published_docs, include_unpublished=can_see_unpublished)
     on_case = {run.runbook_id for run in current.runs}
     left_out = on_case | set(catalog.replaced)
-    result = match(case_facts(case, stack.prefs), catalog.matchable, fallback=True)
+    # Round 21 (R21-RBS): Best match by the method in force, on the case after the verdict
+    # (never a model call), and its selection record on the best entry.
+    result, chosen = _picker_ranking(case, stack.prefs, catalog)
     out: list[RunbookCandidate] = []
     listed: set[str] = set()
     definitions: dict[str, RunbookDefinition] = {}
@@ -3065,10 +3199,13 @@ async def candidates_for_case(
         running = trials.get(entry.id)
         mark = (RunbookCandidateTrial(version=running.version)
                 if running is not None and running.version > entry.version else None)
+        record = (chosen.record if chosen is not None and group == "best" and chosen.winner is not None
+                  and chosen.winner.id == entry.id else None)
         out.append(RunbookCandidate(
             id=entry.id, title=entry.definition.title, summary=entry.definition.summary,
             version=entry.version, origin=entry.origin, group=group,  # type: ignore[arg-type]
             phases=list(entry.definition.phases), explanation=explanation, reason=reason, trial=mark,
+            selection=record,
         ))
         definitions[entry.id] = entry.definition
         return True

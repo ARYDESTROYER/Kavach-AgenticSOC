@@ -43,6 +43,7 @@ __all__ = [
     "TrialRead",
     "active_library",
     "ended_on_read",
+    "method_in_force",
     "read_running_trials",
     "running_trial_for",
     "running_trials",
@@ -74,13 +75,31 @@ def trial_hashes(doc: Any) -> tuple[int | None, str | None, int | None, str | No
     )
 
 
-def ended_on_read(meta: RunbookTrialMeta, doc: Any) -> RunbookTrialMeta | None:
-    """What the self-healing end would end ``meta`` as, or None while it runs (pure)."""
+def ended_on_read(meta: RunbookTrialMeta, doc: Any, *, selection_method: str | None = None) -> RunbookTrialMeta | None:
+    """What the self-healing end would end ``meta`` as, or None while it runs (pure).
+    Round 21 (R21-RBS, RBS-D9): ``selection_method`` is the runbook selection method in force;
+    a trial whose recorded method differs reads as ended."""
     in_review_version, in_review_hash, live_version, live_hash = trial_hashes(doc)
     return RT.end_on_read(
         meta, in_review_version=in_review_version, in_review_hash=in_review_hash,
-        live_version=live_version, live_hash=live_hash, at=iso_now(),
+        live_version=live_version, live_hash=live_hash, at=iso_now(), selection_method=selection_method,
     )
+
+
+def method_in_force(state: Any) -> str | None:
+    """The runbook selection method in force on the real stack, read once per call; None when
+    it cannot be read, and while Demo Mode is on (the Demo's synthetic trial is never ended by
+    a method the Demo run holds, and the real trials are not read then): no trial then ends on
+    read for the method."""
+    try:
+        from .runbook_select import context_from_prefs
+
+        if bool(getattr(state, "demo_active", False)):
+            return None
+        prefs = getattr(state, "execution_prefs", None) or getattr(state, "prefs", None)
+        return context_from_prefs(prefs).effective_method if prefs is not None else None
+    except Exception:  # noqa: BLE001 (a reader never fails on the method)
+        return None
 
 
 @dataclass(frozen=True)
@@ -114,13 +133,14 @@ class RunningTrial:
     definition: RunbookDefinition
 
 
-def _running(meta: RunbookTrialMeta, doc: Any) -> RunningTrial | None:
+def _running(meta: RunbookTrialMeta, doc: Any, *, selection_method: str | None = None) -> RunningTrial | None:
     """``meta`` as a :class:`RunningTrial` over ``doc``, or None when it is not running
-    (ended, another subject, no version in review, or a version that changed)."""
+    (ended, another subject, no version in review, a version that changed, or a selection
+    method that changed)."""
     if doc is None or meta.phase == "ended" or meta.subject != "runbook":
         return None
     in_review = getattr(doc, "in_review", None)
-    if in_review is None or ended_on_read(meta, doc) is not None:
+    if in_review is None or ended_on_read(meta, doc, selection_method=selection_method) is not None:
         return None
     definition = in_review.definition
     live = getattr(doc, "live", None)
@@ -149,13 +169,15 @@ async def read_running_trials(state: Any) -> list[TrialRead]:
         logger.warning("runbook trials not read: %s", exc)
         return []
     library = active_library(state)
+    method = method_in_force(state)
     out: list[TrialRead] = []
     for meta in sorted(metas, key=lambda m: m.runbook_id):
         try:
             record = await library.get(meta.runbook_id) if library is not None else None
         except Exception:  # noqa: BLE001 (one unreadable runbook keeps its chip as stored)
             record = None
-        ended = ended_on_read(meta, getattr(record, "runbook", None)) if record is not None else None
+        ended = (ended_on_read(meta, getattr(record, "runbook", None), selection_method=method)
+                 if record is not None else None)
         out.append(TrialRead(meta=meta, record=record, ended=ended))
     return out
 
@@ -179,6 +201,7 @@ async def running_trials(
         logger.info("runbook trials not read for Start runbook: %s", exc)
         return {}
     library = None
+    method = method_in_force(state)
     out: dict[str, RunningTrial] = {}
     for meta in metas:
         try:
@@ -192,7 +215,7 @@ async def running_trials(
                     continue
                 record = await library.get(meta.runbook_id)
                 doc = getattr(record, "runbook", None) if record is not None else None
-            running = _running(meta, doc)
+            running = _running(meta, doc, selection_method=method)
         except Exception as exc:  # noqa: BLE001 (skip the one trial)
             logger.info("runbook trial for %s not read for Start runbook: %s", str(meta.runbook_id)[:80], exc)
             continue
@@ -214,7 +237,7 @@ async def running_trial_for(state: Any, runbook_id: str, doc: Any | None) -> Run
         meta = await store.current(runbook_id)
         if meta is None:
             return None
-        return _running(meta, doc)
+        return _running(meta, doc, selection_method=method_in_force(state))
     except Exception as exc:  # noqa: BLE001 (a start never fails on a trial read)
         logger.info("runbook trial for %s not read: %s", str(runbook_id)[:80], exc)
         return None

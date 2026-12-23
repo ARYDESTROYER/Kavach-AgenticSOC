@@ -2832,6 +2832,10 @@ async def put_settings(
             sso_authority["checked"] = True
     # Round 20 (BS-7): an SLA zone change that moves the daily event review's zone.
     await _note_review_zone_move(request, state, old_prefs, prefs)
+    # Round 21 (R21-RBS, RBS-D9): a change of selection method ends the running runbook trials.
+    from .runbook_selection_settings import after_settings_saved
+
+    await after_settings_saved(state, request, old_prefs, prefs)
     # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
     # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
     # never inherits a key bound to the old address.

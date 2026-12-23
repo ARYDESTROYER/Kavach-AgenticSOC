@@ -681,13 +681,18 @@ def demo_runbooks(now: datetime) -> dict[str, Any]:
     }
 
 
-def demo_trial_meta(*, seed: int, now: datetime, content_hash: str) -> RunbookTrialMeta:
+def demo_trial_meta(*, seed: int, now: datetime, content_hash: str,
+                    selection_method: str | None = "rules") -> RunbookTrialMeta:
+    """The Demo trial's metadata. Round 21 (R21-RBS 5.8): ``selection_method`` is the Demo
+    settings' method when it is seeded; a method held later in the Demo run never ends it
+    (``runbook_trial_running.method_in_force`` reads no method while Demo Mode is on)."""
     started = now - timedelta(days=DEMO_TRIAL_DAYS)
     digest = hashlib.sha256(f"demo-trial-id:{seed}".encode("utf-8")).hexdigest()
     return RunbookTrialMeta(
         trial_id=f"trial-{digest[:12]}", runbook_id=DEMO_TRIAL_RUNBOOK_ID, version=1,
         content_hash=content_hash, started_at=_iso(started), started_by=DEMO_TRIAL_STARTER,
         settings=RunbookTrialSettings(max_cases_per_day=DEMO_TRIAL_MAX_CASES_PER_DAY),
+        selection_method=selection_method,  # type: ignore[arg-type]
     )
 
 
@@ -713,7 +718,10 @@ async def seed_demo_runbook_trial(
     try:
         now = datetime.fromtimestamp(now_millis / 1000, tz=timezone.utc)
         version = record.runbook.in_review
-        meta = demo_trial_meta(seed=seed, now=now, content_hash=stored_hash(version))
+        from .runbook_select import context_from_prefs
+
+        meta = demo_trial_meta(seed=seed, now=now, content_hash=stored_hash(version),
+                               selection_method=context_from_prefs(prefs).effective_method)
         started = _parse(meta.started_at) or now
         cases = list(cases)
         by_id = {str(c.case_id): c for c in cases}

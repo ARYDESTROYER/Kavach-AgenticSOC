@@ -45,6 +45,8 @@ from .runbook_match import (
     case_facts_from_case,
     match,
     present_criteria,
+    technique_id,
+    technique_matches,
 )
 from .runbook_model import BUILTIN_RUNBOOK_IDS, prompt_chars, validate_runbook
 
@@ -108,6 +110,17 @@ INELIGIBLE_MESSAGES: dict[str, str] = {
     "never_matches_before_verdict": (
         "This runbook names techniques or tags but no rule. Those are not known before "
         "the investigation, so it never guides the investigator. Add a rule to run a trial."
+    ),
+    # Round 21 (R21-RBS SPEC 9.7): the same code under a selection method other than Rules.
+    "never_matches_before_verdict:no_rule_no_technique": (
+        "This runbook names no rule and no technique, so with the selection method in force it "
+        "never guides the investigator. Add a rule or a technique to run a trial."
+    ),
+    "never_matches_before_verdict:techniques_off": (
+        "This runbook names techniques but no rule. Techniques the source reports are turned off "
+        "in Settings, and no detection rule in Detection & Rules declares one of its techniques, so "
+        "it never guides the investigator. Add a rule, declare one of its techniques on a detection "
+        "rule, or turn source techniques on to run a trial."
     ),
     "invalid": "This version has problems to fix before it can be trialled or published.",
     "over_guidance_limit": (
@@ -215,10 +228,38 @@ _PENDING_WITHOUT_RULE = ("mitre", "any_tags")
 def _eligibility(reason: str | None) -> RunbookTrialEligibility:
     if reason is None:
         return RunbookTrialEligibility(eligible=True)
-    return RunbookTrialEligibility(eligible=False, reason=reason, message=INELIGIBLE_MESSAGES[reason])
+    # A worded variant (``code:variant``) keeps the stable code on the wire.
+    code = reason.split(":", 1)[0]
+    return RunbookTrialEligibility(eligible=False, reason=code, message=INELIGIBLE_MESSAGES[reason])
 
 
-def pre_verdict_blocker(defn: RunbookDefinition) -> str | None:
+def selection_terms(prefs: Any) -> tuple[str, bool, frozenset[str]]:
+    """The selection method in force, whether source techniques count, and every technique an
+    enabled ``Preferences.rule_catalog`` entry declares (held to the grammar), for trial
+    eligibility under a method other than Rules (RBS-D10)."""
+    from .runbook_select import context_from_prefs
+
+    context = context_from_prefs(prefs)
+    config = getattr(getattr(prefs, "runbooks", None), "selection", None)
+    use_source = bool(getattr(config, "use_source_techniques", True))
+    declared: set[str] = set()
+    for entry in getattr(prefs, "rule_catalog", None) or []:
+        if not getattr(entry, "enabled", True):
+            continue
+        for raw in getattr(entry, "mitre", None) or []:
+            technique = technique_id(raw)
+            if technique:
+                declared.add(technique)
+    return context.effective_method, use_source, frozenset(declared)
+
+
+def pre_verdict_blocker(
+    defn: RunbookDefinition,
+    *,
+    method: str = "rules",
+    use_source_techniques: bool = True,
+    operator_techniques: frozenset[str] = frozenset(),
+) -> str | None:
     """Why ``defn`` can never be the investigator's runbook on a new case, or None.
 
     Evaluates Applies when against the facts as they stand before the verdict
@@ -234,8 +275,21 @@ def pre_verdict_blocker(defn: RunbookDefinition) -> str | None:
         return "no_criteria"
     if any(name in OUTCOME_CRITERIA for name in names):
         return "after_verdict"
-    if not aw.rule_ids and any(name in _PENDING_WITHOUT_RULE for name in names):
-        return "never_matches_before_verdict"
+    if method == "rules":
+        if not aw.rule_ids and any(name in _PENDING_WITHOUT_RULE for name in names):
+            return "never_matches_before_verdict"
+        return None
+    # Round 21 (RBS-D10): under Weighted score, Similar description and AI picks a version that
+    # names no rule guides only through a technique: one the source reports (when that counts)
+    # or one an operator declares on a detection rule.
+    if aw.rule_ids:
+        return None
+    techniques = [t for t in (technique_id(v) for v in (*(aw.mitre or ()), *(defn.mitre or ()))) if t]
+    if not techniques:
+        return "never_matches_before_verdict:no_rule_no_technique"
+    if not use_source_techniques and not any(
+            technique_matches(t, declared) for t in techniques for declared in operator_techniques):
+        return "never_matches_before_verdict:techniques_off"
     return None
 
 
@@ -274,7 +328,9 @@ def trial_eligibility(
         return _eligibility("not_in_review")
     if content_hash and live_hash and content_hash == live_hash:
         return _eligibility("same_as_live")
-    blocker = pre_verdict_blocker(defn)
+    method, use_source, declared = selection_terms(prefs)
+    blocker = pre_verdict_blocker(defn, method=method, use_source_techniques=use_source,
+                                  operator_techniques=declared)
     if blocker is not None:
         return _eligibility(blocker)
     if validate_runbook(defn, origin="operator", version=version):
@@ -370,17 +426,41 @@ def population_match(
     runbook_id: str,
     version: int,
     fallback: bool = True,
+    selection: Any = None,
+    inputs: Any = None,
 ) -> PopulationMatch:
     """Match ``facts`` (the facts the live selection used, before the verdict) in the
     as-if-published catalog. In the population when the winner is the trial version and
     its tier is 1 or higher (the fallback, tier 0, is never given to the investigator).
-    This is exactly the runbook's own Applies when, as the matcher resolves it."""
-    result = match(facts, catalog_as_published, fallback=fallback)
-    winner, explanation = result.winner, result.explanation
-    tier = explanation.tier if explanation is not None else None
+    This is exactly the runbook's own Applies when, as the matcher resolves it.
+
+    Round 21 (R21-RBS 5.8): with ``selection`` (an ``engine.runbook_select.SelectionContext``)
+    naming a method other than Rules, the method's code path chooses on ``inputs`` (a
+    ``SelectionInput``; ``facts`` alone when not given): in the population when it picks the
+    trial version with the posture ``guides_agent``. Under AI picks a close call without an
+    exact match is never in the population (its code path does not guide)."""
+    catalog = tuple(catalog_as_published)
+    result = match(facts, catalog, fallback=fallback)
+    method = getattr(selection, "effective_method", "rules") if selection is not None else "rules"
+    if method == "rules":
+        winner, explanation = result.winner, result.explanation
+        tier = explanation.tier if explanation is not None else None
+        ok = (
+            winner is not None and winner.id == runbook_id and int(winner.version) == int(version)
+            and tier is not None and tier >= 1
+        )
+        return PopulationMatch(in_population=ok, tier=tier, result=result)
+    from dataclasses import replace as _replace
+
+    from .runbook_select import SelectionInput, select
+
+    given = inputs if inputs is not None else SelectionInput(facts=facts)
+    chosen = select(given, catalog, _replace(selection, fallback=fallback))
+    winner = chosen.winner
+    tier = chosen.tier
     ok = (
         winner is not None and winner.id == runbook_id and int(winner.version) == int(version)
-        and tier is not None and tier >= 1
+        and chosen.posture == "guides_agent" and tier is not None and tier >= 1
     )
     return PopulationMatch(in_population=ok, tier=tier, result=result)
 
@@ -432,16 +512,24 @@ def trial_preview(
     it was, is left out (Round 19): it is never investigated, so a trial never samples it,
     and its cost of nothing would pull the median down."""
     from .events_routing import closed_as_event_activity, is_event_activity
+    from .runbook_select import context_from_prefs, selection_input_from_case
 
     catalog = tuple(catalog_as_published)
     considered = matched = 0
     costs: list[float] = []
+    # Round 21 (R21-RBS 5.8): the method in force; under one other than Rules the stored
+    # case's recorded selection facts feed it, as they stood before the verdict.
+    context = context_from_prefs(prefs) if prefs is not None else None
+    by_method = context is not None and context.effective_method != "rules"
     for case in cases:
         if is_event_activity(case) or closed_as_event_activity(case):
             continue
         considered += 1
         facts = pre_verdict_facts_from_case(case, prefs=prefs, source_types=source_types)
-        if population_match(facts, catalog, runbook_id=runbook_id, version=version, fallback=fallback).in_population:
+        inputs = (selection_input_from_case(case, prefs, pre_verdict=True, source_types=source_types)
+                  if by_method else None)
+        if population_match(facts, catalog, runbook_id=runbook_id, version=version, fallback=fallback,
+                            selection=context if by_method else None, inputs=inputs).in_population:
             matched += 1
             try:
                 costs.append(float(getattr(case, "token_cost", 0.0) or 0.0))
@@ -692,6 +780,23 @@ def ended(trial: RunbookTrialMeta, *, reason: str, by: str | None, at: str, note
     })
 
 
+def selection_changed_note(old: str | None, new: str | None) -> str:
+    """The ``end_note`` of a trial a selection method change ended (SPEC 9.7)."""
+    from .runbook_select import METHOD_LABELS
+
+    return (f"The runbook selection method changed from {METHOD_LABELS.get(str(old), str(old or 'unknown'))} "
+            f"to {METHOD_LABELS.get(str(new), str(new))}.")
+
+
+def ended_by_selection(trial: RunbookTrialMeta, *, new_method: str, by: str | None, at: str) -> RunbookTrialMeta:
+    """``trial`` ended because the selection method changed (RBS-D9): ``end_reason``
+    ``stopped`` (a value every build reads, for rollback), ``ended_because``
+    ``selection_changed`` and the sentence as ``end_note``."""
+    out = ended(trial, reason="stopped", by=by, at=at,
+                note=selection_changed_note(trial.selection_method, new_method))
+    return out.model_copy(update={"ended_because": "selection_changed"})
+
+
 def end_on_read(
     trial: RunbookTrialMeta | None,
     *,
@@ -700,6 +805,7 @@ def end_on_read(
     live_version: int | None,
     live_hash: str | None,
     at: str,
+    selection_method: str | None = None,
 ) -> RunbookTrialMeta | None:
     """The self-healing end: an active trial whose version is no longer in review with
     the pinned content hash ends on read. When the trialled text is now the live
@@ -711,6 +817,12 @@ def end_on_read(
         return None
     assert trial is not None
     if in_review_version == trial.version and (in_review_hash or "") == trial.content_hash:
+        # Round 21 (RBS-D9): the backstop for an eager end that failed. A runbook trial whose
+        # recorded method is known and is not the method in force ends here (no audit row,
+        # reading or notice, as ``version_changed``); an unknown method never ends on read.
+        if (selection_method is not None and trial.subject == "runbook"
+                and trial.selection_method is not None and trial.selection_method != selection_method):
+            return ended_by_selection(trial, new_method=selection_method, by=None, at=at)
         return None
     if live_version == trial.version and (live_hash or "") == trial.content_hash:
         return ended(trial, reason="published", by=None, at=at)

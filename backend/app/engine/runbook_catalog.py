@@ -57,9 +57,9 @@ import logging
 import os
 import re
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable, Collection, Iterable, Literal, Mapping
+from typing import Any, Callable, Collection, Iterable, Literal, Mapping, Sequence
 
 from fastapi.responses import JSONResponse
 
@@ -1733,6 +1733,7 @@ async def match_preview(
     replaces: str | None,
     fallback: bool,
     builtin_overlay: BuiltinOverlay | None = None,
+    method: str | None = None,
 ) -> MatchPreview:
     """Which of the last 500 cases of 30 days ``definition`` would get if it were
     Published now (SPEC §4.10.12): "Gets it" (it would win), "Another wins" (it
@@ -1742,7 +1743,12 @@ async def match_preview(
     ``builtin_overlay`` is the active stack's view of the built-ins
     (:func:`builtin_overlay_of`). A previewed built-in goes through it too, and its
     own criteria (Another wins, Near misses) are checked as overlaid, so in Demo Mode
-    a built-in is previewed with the Demo rule names it is attached on."""
+    a built-in is previewed with the Demo rule names it is attached on.
+
+    Round 21 (R21-RBS 5.3): ``method`` is the selection method to preview with (the method
+    in force when ``None``). Under a method other than Rules the cases are chosen on their
+    code path in a worker thread (RBS-D21: the caller holds a selection work slot); AI picks'
+    close calls are counted in ``close_calls``, never decided (no model call)."""
     overlay = MatchableRunbook(id=definition.id, version=1, definition=definition,
                                origin=origin, published_at=iso_now())
     if origin == "builtin":
@@ -1751,30 +1757,57 @@ async def match_preview(
     catalog = await matchable(library_store, overlay=overlay, overlay_replaces=replaces,
                               builtin_overlay=builtin_overlay)
     cases = await recent_cases(cases_store, days=MATCH_PREVIEW_WINDOW_DAYS, limit=MATCH_PREVIEW_MAX_CASES)
+    from .runbook_select import context_from_prefs
+
+    context = replace(context_from_prefs(prefs, method=method), fallback=fallback)
+    chosen_method = context.effective_method
+    if chosen_method == "rules":
+        return _match_preview_cases(cases, catalog, definition, prefs=prefs, fallback=fallback, context=None)
+    return await asyncio.to_thread(_match_preview_cases, cases, catalog, definition, prefs=prefs,
+                                   fallback=fallback, context=context)
+
+
+def _match_preview_cases(
+    cases: Sequence[Any], catalog: Sequence[MatchableRunbook], definition: RunbookDefinition, *,
+    prefs: Any, fallback: bool, context: Any,
+) -> MatchPreview:
+    """The match preview's loop over the cases (pure): Rules' matcher (``context`` None), or the
+    selection method of ``context`` on each case after its verdict."""
+    from .runbook_select import select, selection_input_from_case
+
     mapping = source_types_of(prefs)
     titles = {item.id: item.title for item in catalog}
     gets: list[MatchPreviewCase] = []
     others: list[MatchPreviewOther] = []
     near: list[MatchPreviewNearMiss] = []
     counts = MatchPreviewCounts()
+    close_calls = 0
     for case in cases:
         facts = case_facts_from_case(case, prefs=prefs, source_types=mapping)
-        result = match(facts, catalog, fallback=fallback)
         own = evaluate(facts, definition)
+        if context is None:
+            result = match(facts, catalog, fallback=fallback)
+            winner, explanation = result.winner, result.explanation
+        else:
+            chosen = select(selection_input_from_case(case, prefs, pre_verdict=False, source_types=mapping),
+                            catalog, context)
+            winner = chosen.winner if chosen.posture != "none" else None
+            explanation = chosen.explanation
+            close_calls += int(chosen.needs_model)
         case_id = str(getattr(case, "case_id", ""))
         number = str(getattr(case, "case_number", "") or "")
         title = _clip(getattr(case, "title", "") or getattr(case, "summary", "") or "", 200)
-        if result.winner is not None and result.winner.id == definition.id:
+        if winner is not None and winner.id == definition.id:
             counts.gets_it += 1
             if len(gets) < MATCH_PREVIEW_MAX_LISTED:
                 gets.append(MatchPreviewCase(case_id=case_id, case_number=number, title=title,
-                                             explanation=result.explanation))
+                                             explanation=explanation))
         elif own.matches and not (definition.applies_when.always and not fallback):
             counts.another_wins += 1
-            if len(others) < MATCH_PREVIEW_MAX_LISTED and result.winner is not None:
+            if len(others) < MATCH_PREVIEW_MAX_LISTED and winner is not None:
                 others.append(MatchPreviewOther(case_id=case_id, case_number=number, title=title,
-                                                winner_id=result.winner.id,
-                                                winner_title=titles.get(result.winner.id, result.winner.id)))
+                                                winner_id=winner.id,
+                                                winner_title=titles.get(winner.id, winner.id)))
         elif _preview_near_miss(own):
             counts.near_misses += 1
             if len(near) < MATCH_PREVIEW_MAX_LISTED:
@@ -1788,6 +1821,8 @@ async def match_preview(
                       if len(cases) >= MATCH_PREVIEW_MAX_CASES
                       else f"Last {MATCH_PREVIEW_WINDOW_DAYS} days"),
         gets_it=gets, another_wins=others, near_misses=near, counts=counts, truncated=truncated,
+        method=context.effective_method if context is not None else "rules",  # type: ignore[arg-type]
+        close_calls=close_calls,
     )
 
 

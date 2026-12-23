@@ -37,7 +37,7 @@ import weakref
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, AsyncIterator, Callable, Iterable, Mapping, Sequence
+from typing import Any, AsyncIterator, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 from ..models import (
     CaseSelectionFacts,
@@ -64,7 +64,6 @@ from .runbook_match import (
     case_facts_from_case,
     case_facts_from_cluster,
     describe_explanation,
-    evaluate,
     glob_match,
     match,
     present_criteria,
@@ -601,8 +600,13 @@ def _technique_words(technique: str) -> str:
 def _runbook_techniques(definition: Any) -> tuple[str, ...]:
     """The techniques that choose a runbook under B, C and D: Applies when's ``mitre`` and the
     header's ``mitre`` (RBS-D26), held to the grammar."""
+    return _techniques_of(tuple(definition.applies_when.mitre or ()), tuple(definition.mitre or ()))
+
+
+@lru_cache(maxsize=4096)
+def _techniques_of(applies: tuple[str, ...], header: tuple[str, ...]) -> tuple[str, ...]:
     out: list[str] = []
-    for raw in (*(definition.applies_when.mitre or ()), *(definition.mitre or ())):
+    for raw in (*applies, *header):
         technique = technique_id(raw)
         if technique and technique not in out:
             out.append(technique)
@@ -628,33 +632,58 @@ def _case_techniques(inputs: SelectionInput, config: Any) -> tuple[tuple[str, st
     return tuple(out)
 
 
+class _Factor(NamedTuple):
+    """A factor as the hot loop counts it; :meth:`_Member.factor_models` makes the bounded
+    ``SelectionFactor`` records only for the members a selection records."""
+
+    name: str
+    weight: float
+    value: str | None = None
+    origin: str | None = None
+
+
 @dataclass(frozen=True)
 class _Member:
     """One pool member under B, C and D: whether it is an exact match (RBS-D3) with Rules'
-    evaluation, whether it passed the gates (SPEC 4.2), and its weighted score."""
+    evaluation, whether it passed the gates (SPEC 4.2), and its weighted score. The
+    explanation and the factor records are built only when a selection reads them."""
 
     runbook: MatchableRunbook
-    evaluation: Evaluation
+    evaluation: Evaluation | None
     exact: bool
     gated: bool
     score: float
-    factors: tuple[SelectionFactor, ...]
+    factors: tuple[_Factor, ...]
     evidence: bool
     structural: bool
     tier: int
-    explanation: MatchExplanation
+    matched: tuple[tuple[str, Any], ...] = ()
+    missed: tuple[tuple[str, Any], ...] = ()
+
+    @property
+    def explanation(self) -> MatchExplanation:
+        if self.exact and self.evaluation is not None:
+            return self.evaluation.explanation()
+        return MatchExplanation(
+            tier=self.tier,
+            matched=[MatchedCriterion(criterion=name, value=value) for name, value in self.matched],
+            missed=[MissedCriterion(criterion=name, expected=value, actual=None) for name, value in self.missed],
+        )
+
+    def factor_models(self) -> list[SelectionFactor]:
+        return [SelectionFactor(name=f.name, weight=f.weight, value=f.value, origin=f.origin) for f in self.factors]
 
 
 def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techniques: Sequence[str],
-                      ) -> SelectionFactor | None:
+                      ) -> _Factor | None:
     """The one technique factor a runbook earns (SPEC 4.4): an equal technique (0.50) or the
     runbook naming its parent (0.45); else the same base id (0.35); else a shared tactic
     (0.15); each times the origin multiplier, the best value over every case technique."""
     if not case_techniques or not runbook_techniques:
         return None
-    best: tuple[float, SelectionFactor] | None = None
+    best: tuple[float, _Factor] | None = None
 
-    def offer(weight: float, factor: SelectionFactor) -> None:
+    def offer(weight: float, factor: _Factor) -> None:
         nonlocal best
         if best is None or weight > best[0]:
             best = (weight, factor)
@@ -664,11 +693,11 @@ def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techni
         for wanted in runbook_techniques:
             if technique == wanted:
                 weight = round4(WEIGHT_TECHNIQUE * multiplier)
-            elif technique_matches(wanted, technique):
+            elif _names_parent(wanted, technique):
                 weight = round4(WEIGHT_TECHNIQUE_PARENT * multiplier)
             else:
                 continue
-            offer(weight, SelectionFactor(name="technique", weight=weight, value=technique, origin=origin))
+            offer(weight, _Factor("technique", weight, technique, origin))
     if best is not None:
         return best[1]
     for technique, origin in case_techniques:
@@ -677,8 +706,7 @@ def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techni
         for wanted in runbook_techniques:
             if wanted.split(".")[0] == base:
                 weight = round4(WEIGHT_TECHNIQUE_FAMILY * multiplier)
-                offer(weight, SelectionFactor(name="technique_family", weight=weight, value=technique,
-                                              origin=origin))
+                offer(weight, _Factor("technique_family", weight, technique, origin))
     if best is not None:
         return best[1]
     for technique, origin in case_techniques:
@@ -690,15 +718,21 @@ def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techni
             shared = [t for t in tactics if t in _tactics_of(wanted)]
             if shared:
                 weight = round4(WEIGHT_TACTIC * multiplier)
-                offer(weight, SelectionFactor(name="tactic", weight=weight, value=shared[0], origin=origin))
+                offer(weight, _Factor("tactic", weight, shared[0], origin))
     return best[1] if best is not None else None
+
+
+@lru_cache(maxsize=16384)
+def _names_parent(wanted: str, technique: str) -> bool:
+    """Whether the runbook's ``wanted`` covers the case's ``technique`` (its parent), as
+    :func:`runbook_match.technique_matches` decides; cached, both are grammar-held ids."""
+    return technique_matches(wanted, technique)
 
 
 def _rule_hits(facts: CaseFacts, rule_ids: Iterable[str]) -> list[str]:
     """The case rule values the runbook's rule ids name under :func:`norm_rule`, or that one of
     its ``pattern:`` entries matches."""
-    literals, patterns = split_rule_entries(rule_ids)
-    wanted = {norm_rule(r) for r in literals} - {""}
+    wanted, patterns = _rule_split(tuple(rule_ids))
     hits: list[str] = []
     for value in facts.rule_values:
         if (norm_rule(value) in wanted or any(glob_match(p, value) for p in patterns)) and value not in hits:
@@ -706,61 +740,76 @@ def _rule_hits(facts: CaseFacts, rule_ids: Iterable[str]) -> list[str]:
     return hits
 
 
+@lru_cache(maxsize=4096)
+def _rule_split(rule_ids: tuple[str, ...]) -> tuple[frozenset[str], tuple[str, ...]]:
+    """A runbook's rule ids as :func:`_rule_hits` compares them: the normalised literals and the
+    ``pattern:`` entries."""
+    literals, patterns = split_rule_entries(rule_ids)
+    return frozenset(norm_rule(r) for r in literals) - {""}, tuple(patterns)
+
+
 _EVIDENCE_FACTORS = frozenset({"rule", "applies_when", "technique", "technique_family", "tactic"})
 _GATE_CRITERIA = ("entity_types", "severity_at_least", "sources", "verdicts", "statuses", "any_tags",
                   "min_event_count")
 
 
+_W_RULE = round4(WEIGHT_RULE)
+_W_APPLIES_WHEN = round4(WEIGHT_APPLIES_WHEN)
+_W_ENTITY_TYPE = round4(WEIGHT_ENTITY_TYPE)
+_W_SOURCE = round4(WEIGHT_SOURCE)
+_W_SEVERITY = round4(WEIGHT_SEVERITY)
+
+
 def _member(item: MatchableRunbook, inputs: SelectionInput, config: Any,
-            case_techniques: Sequence[tuple[str, str]]) -> _Member:
+            case_techniques: Sequence[tuple[str, str]], evaluation: Evaluation | None = None,
+            criteria: Sequence[str] | None = None) -> _Member:
+    """``evaluation`` is Rules' evaluation of ``item`` when Rules matched it (the one match of
+    :func:`_prepare`, so no runbook is evaluated twice); ``None``: Rules did not match it."""
     definition = item.definition
     aw = definition.applies_when
     facts = inputs.facts
-    evaluation = evaluate(facts, definition)
-    exact = bool(evaluation.matches and evaluation.tier is not None and evaluation.tier >= 1)
-    factors: list[SelectionFactor] = []
-    matched: list[MatchedCriterion] = []
+    exact = bool(evaluation is not None and evaluation.matches and evaluation.tier is not None
+                 and evaluation.tier >= 1)
+    factors: list[_Factor] = []
+    matched: list[tuple[str, Any]] = []
     rule_hits = _rule_hits(facts, aw.rule_ids) if aw.rule_ids else []
     if rule_hits:
-        factors.append(SelectionFactor(name="rule", weight=round4(WEIGHT_RULE), value=rule_hits[0]))
-        matched.append(MatchedCriterion(criterion="rule_ids", value=rule_hits[:20]))
+        factors.append(_Factor("rule", _W_RULE, rule_hits[0]))
+        matched.append(("rule_ids", rule_hits[:20]))
     if exact:
-        factors.append(SelectionFactor(name="applies_when", weight=round4(WEIGHT_APPLIES_WHEN)))
+        factors.append(_Factor("applies_when", _W_APPLIES_WHEN))
     technique = _technique_factor(case_techniques, _runbook_techniques(definition))
     if technique is not None:
         factors.append(technique)
         if technique.name == "technique":
-            matched.append(MatchedCriterion(criterion="mitre", value=[technique.value]))
-    missed: list[MissedCriterion] = []
+            matched.append(("mitre", [technique.value]))
+    missed: list[tuple[str, Any]] = []
     gate_missed = False
     waits_for_outcome = False
     pending_kept: list[str] = []
-    for name in present_criteria(aw):
+    for name in (present_criteria(aw) if criteria is None else criteria):
         if name not in _GATE_CRITERIA:
             continue
         state, a, b = _check(name, aw, facts)
         if state == "matched":
-            matched.append(MatchedCriterion(criterion=name, value=a))
+            matched.append((name, a))
             if name == "entity_types":
                 value = a[0] if isinstance(a, list) and a else a
-                factors.append(SelectionFactor(name="entity_type", weight=round4(WEIGHT_ENTITY_TYPE),
-                                               value=str(value)))
+                factors.append(_Factor("entity_type", _W_ENTITY_TYPE, str(value)))
             elif name == "sources":
                 value = a[0] if isinstance(a, list) and a else a
-                factors.append(SelectionFactor(name="source", weight=round4(WEIGHT_SOURCE), value=str(value)))
+                factors.append(_Factor("source", _W_SOURCE, str(value)))
             elif name == "severity_at_least":
-                factors.append(SelectionFactor(name="severity", weight=round4(WEIGHT_SEVERITY),
-                                               value=str(aw.severity_at_least)))
+                factors.append(_Factor("severity", _W_SEVERITY, str(aw.severity_at_least)))
         elif state == "missed":
             gate_missed = True
         else:
             if name in OUTCOME_CRITERIA:
                 waits_for_outcome = True
             pending_kept.append(name)
-            missed.append(MissedCriterion(criterion=name, expected=a, actual=None))
+            missed.append((name, a))
     priority = int(definition.priority)
-    factors.append(SelectionFactor(name="priority", weight=round4(priority / PRIORITY_DIVISOR),
-                                   value=str(priority)))
+    factors.append(_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)))
     names = {f.name for f in factors}
     evidence = bool(names & _EVIDENCE_FACTORS)
     structural = bool({"rule", "applies_when"} & names) or any(
@@ -768,19 +817,17 @@ def _member(item: MatchableRunbook, inputs: SelectionInput, config: Any,
     gated = exact or (not gate_missed and not waits_for_outcome and (not pending_kept or evidence))
     score = round4(sum(f.weight for f in factors))
     if exact:
+        assert evaluation is not None
         tier = int(evaluation.tier or 1)
-        explanation = evaluation.explanation()
+    elif "rule" in names:
+        tier = 3
+    elif names & {"technique", "technique_family"}:
+        tier = 2
     else:
-        if "rule" in names:
-            tier = 3
-        elif names & {"technique", "technique_family"}:
-            tier = 2
-        else:
-            tier = 1
-        explanation = MatchExplanation(tier=tier, matched=matched, missed=missed)
+        tier = 1
     return _Member(runbook=item, evaluation=evaluation, exact=exact, gated=gated, score=score,
                    factors=tuple(factors), evidence=evidence, structural=structural, tier=tier,
-                   explanation=explanation)
+                   matched=tuple(matched), missed=tuple(missed))
 
 
 def _band_rank(members: Sequence[_Member], score: Callable[[_Member], float]) -> list[_Member]:
@@ -956,13 +1003,20 @@ def _config_of(ctx: SelectionContext) -> Any:
     return RunbookSelectionConfig()
 
 
-def _prepare(inputs: SelectionInput, catalog: Sequence[MatchableRunbook], ctx: SelectionContext) -> _Prepared:
+def _prepare(inputs: SelectionInput, catalog: Sequence[MatchableRunbook], ctx: SelectionContext,
+             rules: MatchResult | None = None) -> _Prepared:
     config = _config_of(ctx)
-    rules = match(inputs.facts, catalog, fallback=ctx.fallback)
-    pool = tuple(item for item in catalog
-                 if not item.definition.applies_when.always and present_criteria(item.definition.applies_when))
+    if rules is None:
+        rules = match(inputs.facts, catalog, fallback=ctx.fallback)
+    # Rules' evaluation of every runbook it matched, by object: the members reuse it.
+    evaluations = {id(c.runbook): c.evaluation for c in rules.candidates}
+    present = [(item, present_criteria(item.definition.applies_when)) for item in catalog
+               if not item.definition.applies_when.always]
+    present = [(item, names) for item, names in present if names]
+    pool = tuple(item for item, _names in present)
     case_techniques = _case_techniques(inputs, config)
-    members = tuple(_member(item, inputs, config, case_techniques) for item in pool)
+    members = tuple(_member(item, inputs, config, case_techniques, evaluations.get(id(item)), names)
+                    for item, names in present)
     by_id = {m.runbook.id: m for m in members}
     exact = tuple(by_id[c.runbook.id] for c in rules.candidates
                   if c.tier >= 1 and c.runbook.id in by_id and by_id[c.runbook.id].exact)
@@ -1046,7 +1100,7 @@ def _select_scored(prep: _Prepared) -> Selection:
         return _fallback_or_none(prep, "scored", {"bar": bar, "score": best})
     winner = chosen[0]
     runner = ranked[1] if len(ranked) > 1 else None
-    record = {"score": winner.score, "bar": bar, "factors": list(winner.factors),
+    record = {"score": winner.score, "bar": bar, "factors": winner.factor_models(),
               "runner_up": runner.runbook.id if runner else None,
               "runner_up_score": runner.score if runner else None}
     return _member_selection(prep, "scored", winner, posture, ranked=ranked, score=score,
@@ -1151,7 +1205,7 @@ def _ai_record(prep: _Prepared, member: _Member | None, *, decided_by: str, ai: 
         record["fallback_reason"] = fallback_reason
     if member is not None:
         record["score"] = member.score
-        record["factors"] = list(member.factors)
+        record["factors"] = member.factor_models()
     return record
 
 
@@ -1350,8 +1404,8 @@ def select_all(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx:
                ) -> dict[str, Selection]:
     """Every method's code path pick on one input, sharing one preparation (Compare)."""
     entries = tuple(catalog)
-    rules = _rules_selection(inputs, match(inputs.facts, entries, fallback=ctx.fallback))
     prep = _prepare(inputs, entries, ctx)
+    rules = _rules_selection(inputs, prep.rules)
     return {
         "rules": rules,
         "scored": _with_handle(_select_scored(prep), prep),

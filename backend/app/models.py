@@ -2413,6 +2413,103 @@ class CaseSelectionFacts(BaseModel):
         return out
 
 
+class MethodPick(BaseModel):
+    """One selection method's pick on one case now (Round 21, R21-RBS 5.3)."""
+
+    method: SelectionMethod
+    runbook_id: str | None = None
+    title: str = ""
+    version: int | None = None
+    posture: SelectionPosture
+    needs_ai: bool = False
+    #: False for a method that missed its corpus gate (SIGNOFF S5): shown here, not offered.
+    available: bool = True
+    record: SelectionRecord
+
+
+class CaseSelectionComparison(BaseModel):
+    """``GET /api/cases/{case_id}/runbooks/selection``: what each method would choose on the
+    case now, at $0 (no model call), after the verdict. ``note`` is the honesty line for a case
+    created before selection facts were recorded."""
+
+    case_id: str
+    in_force: SelectionMethod
+    basis: SelectionBasis = "after_verdict"
+    facts_recorded: bool = True
+    picks: list[MethodPick] = Field(default_factory=list)
+    note: str | None = None
+    available_methods: list[SelectionMethod] = Field(default_factory=list)
+
+
+class SelectionCompareBody(BaseModel):
+    """``POST /api/runbook-selection/compare``: an optional unsaved ``runbooks.selection``
+    draft, checked as a settings write is."""
+
+    model_config = ConfigDict(extra="forbid")
+    settings: dict[str, Any] | None = None
+
+
+class SelectionMethodSummary(BaseModel):
+    method: SelectionMethod
+    guides: int = 0
+    people_only: int = 0
+    fallback_or_none: int = 0
+    same_as_in_force: int = 0
+    close_calls: int | None = None
+    estimated_cost_usd: float | None = None
+    estimate_simulated: bool = False
+    available: bool = True
+
+
+class MethodPickBrief(BaseModel):
+    runbook_id: str | None = None
+    title: str = ""
+    posture: SelectionPosture
+    needs_ai: bool = False
+
+
+class SelectionDifference(BaseModel):
+    case_id: str
+    case_number: str = ""
+    title: str = ""
+    rule: str = ""
+    picks: dict[str, MethodPickBrief] = Field(default_factory=dict)
+
+
+class SelectionComparison(BaseModel):
+    """``POST /api/runbook-selection/compare``: each method over the recent cases, before the
+    verdict, at $0. ``differences`` lists at most 50 cases where the four picks differ."""
+
+    considered: int = 0
+    window_label: str = ""
+    in_force: SelectionMethod
+    basis: SelectionBasis = "before_verdict"
+    methods: list[SelectionMethodSummary] = Field(default_factory=list)
+    differences: list[SelectionDifference] = Field(default_factory=list)
+    truncated: bool = False
+    facts_missing: int = 0
+    note: str | None = None
+    available_methods: list[SelectionMethod] = Field(default_factory=list)
+
+
+class SelectionTrialRef(BaseModel):
+    runbook_id: str
+    title: str = ""
+    version: int
+
+
+class SelectionTrialsAffected(BaseModel):
+    """``GET /api/runbook-selection/trials-affected``: the running runbook trials a change of
+    method would end (the investigator log access comparison never counts), with those the
+    viewer may open listed and the rest counted in ``hidden``."""
+
+    total: int = 0
+    trials: list[SelectionTrialRef] = Field(default_factory=list)
+    hidden: int = 0
+    demo: bool = False
+    available_methods: list[SelectionMethod] = Field(default_factory=list)
+
+
 class Case(BaseModel):
     case_id: str
     cluster_signature: str
@@ -6875,6 +6972,10 @@ class MatchPreview(BaseModel):
     near_misses: list[MatchPreviewNearMiss] = Field(default_factory=list)
     counts: MatchPreviewCounts = Field(default_factory=MatchPreviewCounts)
     truncated: bool = False
+    #: Round 21 (R21-RBS 5.2): the selection method the preview chose with, and under AI picks
+    #: from a shortlist the close calls it counted (previewed without the AI, never decided).
+    method: SelectionMethod = "rules"
+    close_calls: int = 0
 
 
 class RunbookMetricsRunbookRow(BaseModel):
@@ -7038,6 +7139,9 @@ class RunbookPerformance(BaseModel):
     runs: RunbookPerformanceVersionRow = Field(default_factory=RunbookPerformanceVersionRow)
     by_version: list[RunbookPerformanceVersionRow] = Field(default_factory=list)
     attached_by: dict[str, int] = Field(default_factory=dict)
+    #: Round 21 (R21-RBS): of the ``rule`` runs, those a selection method attached for people
+    #: only (its choice was not confident enough to guide the agent).
+    attached_people_only: int = 0
     phases: list[RunbookPerformancePhaseRow] = Field(default_factory=list)
     steps: list[RunbookPerformanceStepRow] = Field(default_factory=list)
     guided: RunbookPerformanceGuided = Field(default_factory=RunbookPerformanceGuided)
@@ -7093,6 +7197,8 @@ class RunbookCandidate(BaseModel):
     startable: bool = True
     unavailable_reason: str | None = None
     trial: RunbookCandidateTrial | None = None
+    #: Round 21 (R21-RBS): on the best entry, how the selection method in force chose it.
+    selection: SelectionRecord | None = None
 
 
 class RunbookCandidates(BaseModel):
@@ -7343,6 +7449,12 @@ class RunbookTrialMeta(BaseModel):
     #: log access comparison (``runbook_id`` ``@investigator-logs``, ``version`` 2: the mode it
     #: trials); absent reads ``runbook``, so every stored trial loads unchanged.
     subject: RunbookTrialSubject = "runbook"
+    #: Round 21 (R21-RBS, RBS-D9): the runbook selection method in force when the trial
+    #: started (``None``: unknown, a document an older build rewrote; such a trial never ends on
+    #: read for the method). ``ended_because`` is ``selection_changed`` for a trial a method
+    #: change ended (its ``end_reason`` stays ``stopped``, a value every build reads).
+    selection_method: SelectionMethod | None = None
+    ended_because: Literal["selection_changed"] | None = None
 
 
 class RunbookTrialIncumbent(BaseModel):
@@ -7660,6 +7772,9 @@ class RunbookTrialMetaView(BaseModel):
     published_from_trial: str | None = None
     #: Round 20 (LOGS-D15), as on :class:`RunbookTrialMeta`.
     subject: RunbookTrialSubject = "runbook"
+    #: Round 21 (R21-RBS), as on :class:`RunbookTrialMeta`.
+    selection_method: SelectionMethod | None = None
+    ended_because: Literal["selection_changed"] | None = None
 
 
 class RunbookTrialView(BaseModel):
@@ -8221,6 +8336,14 @@ class RunbookSourceBody(_RunbookRequest):
     @classmethod
     def _bounded_definition(cls, value: Any) -> Any:
         return _within_transport_bound(value, RUNBOOK_DEFINITION_TRANSPORT_MAX_CHARS, "The definition")
+
+
+class MatchPreviewBody(RunbookSourceBody):
+    """``POST /api/runbooks/match-preview`` (Round 21, R21-RBS 5.2): the source body plus the
+    selection ``method`` to preview with (the method in force when absent). Only this route
+    takes it; create, validate and import keep refusing an unknown ``method`` key."""
+
+    method: SelectionMethod | None = None
 
 
 class RunbookDraftBody(_RunbookRequest):
