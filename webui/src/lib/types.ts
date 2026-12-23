@@ -595,6 +595,11 @@ export interface AuthField {
   help_link?: string;
   help_code?: string;
   help_code_language?: string;
+  /**
+   * Round 21 (KGD-D11): the Console may offer to generate this secret. `token` offers 32
+   * random bytes, base64url; absent or `''` offers nothing (an older server sends neither).
+   */
+  generate?: '' | 'token';
 }
 
 export type ConnectorCategory =
@@ -623,8 +628,14 @@ export interface ConnectorManifest {
   /**
    * A concise "how to add this source" guide (F9), authored per connector. Markdown-
    * ish plain text (trusted) — rendered as plain text, never as live markup.
+   * Round 21 (KGD-D7): one `N. ` step per line with only `**UI name**` and `code` marks.
    */
   setup_help?: string;
+  /**
+   * Round 21 (KGD-D6): `not_yet` when this backend cannot read the source yet (OpenSearch,
+   * the Wazuh indexer). Absent reads as `supported` (an older server).
+   */
+  read_support?: 'supported' | 'not_yet';
 }
 
 export interface ConnectorsResponse {

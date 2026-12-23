@@ -72,18 +72,19 @@ class KafkaReceiver(PayloadReceiver):
             ingest_modes=[IngestMode.QUEUE],
             capabilities=["subscribe", "test"],
             docs_url="https://kafka.apache.org/documentation/#security",
+            # Round 21 (KGD-D7): plain numbered steps (connector F of the KGD SPEC). The
+            # consumer group default below is an accepted compatibility literal (KGD-D24).
             setup_help=(
-                "## Connect Apache Kafka / Redpanda\n"
-                "1. **Bootstrap servers** — comma-separated `host:port` brokers.\n"
-                "2. **Security** — pick the protocol (`SASL_SSL` for most managed "
-                "clusters) and SASL mechanism; set the SASL username/password (the "
-                "password goes in the secret tier).\n"
-                "3. **Topic + consumer group** — the topic to consume and a stable "
-                "group id. Offsets commit after successful processing; validate "
-                "rebalance/retry behaviour for your deployment (no exactly-once claim).\n"
-                "4. **Offset reset** — `latest` (only new events) or `earliest` "
-                "(backfill the topic) on first connect.\n"
-                "_Requires the `confluent-kafka` client to be installed on the backend._"
+                "1. **Bootstrap servers**: the brokers as `host:port`, separated by commas.\n"
+                "2. **Security protocol**: `SASL_SSL` for most managed clusters. Then "
+                "**SASL mechanism**, **SASL username** and **SASL password**. The password "
+                "is stored write-only.\n"
+                "3. **Topic** and **Consumer group**: the topic to read and a stable group "
+                "id. Offsets are committed after each message is processed; there is no "
+                "exactly-once promise.\n"
+                "4. **Offset reset**: `latest` reads only new messages; `earliest` reads "
+                "the topic from its start on the first connection.\n"
+                "5. This connector needs the `confluent-kafka` package in the backend image."
             ),
             auth_fields=[
                 AuthField(key="bootstrap_servers", label="Bootstrap servers", type="string",
@@ -376,10 +377,14 @@ class AzureEventHubReceiver(PayloadReceiver):
             capabilities=["subscribe", "test"],
             auth_fields=[
                 AuthField(key="connection_string", label="Connection string", type="password",
-                          secret=True, required=True),
+                          secret=True, required=True,
+                          help=("The connection string of a Listen-only shared access policy "
+                                "on the event hub. It ends with EntityPath= and the event "
+                                "hub's name.")),
             ],
             config_fields=[
-                AuthField(key="eventhub_name", label="Event Hub name", type="string", required=True),
+                AuthField(key="eventhub_name", label="Event Hub name", type="string", required=True,
+                          help="The event hub's name, the same as EntityPath in the connection string."),
                 AuthField(key="consumer_group", label="Consumer group", type="string",
                           default="$Default"),
                 AuthField(key="starting_position", label="Start position", type="select",

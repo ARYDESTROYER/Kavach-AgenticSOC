@@ -33,8 +33,7 @@ class AbuseIPDBProvider(EnrichmentProvider):
             name=cls.name,
             display_name="AbuseIPDB",
             description=(
-                "Crowd-sourced IP abuse reputation (0..100 abuse-confidence). "
-                "Free tier: ~1000 checks/day with a free API key."
+                "Crowd-reported IP abuse reputation: an abuse confidence from 0 to 100."
             ),
             indicator_kinds=[IndicatorKind.IP],
             config_key="use_abuseipdb",
@@ -43,22 +42,24 @@ class AbuseIPDBProvider(EnrichmentProvider):
                     key="abuseipdb_api_key",
                     label="AbuseIPDB API key",
                     required=True,
-                    help="Free API key from your AbuseIPDB account (Account → API).",
-                    help_link="https://www.abuseipdb.com/account/api",
+                    help="Your AbuseIPDB API key, sent as the Key header.",
+                    help_link="https://www.abuseipdb.com/account/api/keys",
                 ),
             ],
             keyless=False,
-            free_tier="~1000 checks/day (free key required)",
+            free_tier="1,000 checks a day with a free key, reset at midnight UTC",
             docs_url="https://docs.abuseipdb.com/",
             default_enabled=True,
             setup_steps=[
-                "Create a free account at abuseipdb.com and open Account → API.",
-                "Create an API key (the free tier allows ~1,000 checks/day).",
-                "Set TLSOC_ABUSEIPDB_API_KEY in .env (compose maps it to "
-                "ABUSEIPDB_API_KEY), or paste the key in this card. UI-set keys are "
-                "in-memory only and are lost on restart.",
-                "The provider is enabled by default; it starts firing as soon as the "
-                "key is present.",
+                "Create a free AbuseIPDB account and open API keys, "
+                "abuseipdb.com/account/api/keys.",
+                "Create a key and paste it into the key field below. The free plan allows "
+                "1,000 checks a day, reset at midnight UTC.",
+                "The provider is on by default and starts looking up addresses as soon as "
+                "the key is saved.",
+                "A key saved here lasts until the backend restarts. To keep it, set "
+                "TLSOC_ABUSEIPDB_API_KEY in the deployment's .env file; until then, the "
+                "Console installs no update.",
             ],
             example=(
                 "An SSH brute-force alert from an IP with a 100/100 abuse-confidence "

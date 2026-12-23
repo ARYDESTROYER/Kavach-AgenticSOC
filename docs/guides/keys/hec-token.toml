@@ -1,0 +1,42 @@
+# Key guide G4 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "hec-token"
+title = "Create a token for a Splunk HEC source"
+status = "ready"
+page = "sources"
+order = 40
+verified_on = 2026-12-22
+verified_against = "Agentic SOC 0.2.2"
+warnings = [
+  "Agentic SOC does not serve /services/collector. Splunk forwarders and the Fluent Bit splunk output add that path, so they cannot send here. Use a sender whose full address you can set.",
+]
+
+[[guide.applies_to]]
+surface = "source"
+id = "hec"
+field = "token"
+
+[[guide.steps]]
+text = "No vendor issues this token: you create it. Select **Generate a token** under **HEC token**, or run `openssl rand -base64 32`."
+
+[[guide.steps]]
+text = "Set **Authentication** to `bearer`, copy the token for the sender and save the source."
+
+[[guide.steps]]
+text = "Copy the **Address** the saved source shows. It is this Console's address followed by `/api/ingest/` and the source ID."
+
+[[guide.steps]]
+text = "Point a sender whose full address you can set at that address, with the header `Authorization: Splunk` followed by the token. Send HEC event envelopes, one JSON object per line:"
+[guide.steps.code]
+language = "http"
+body = """
+POST https://soc.example.com/api/ingest/splunk-hec
+Authorization: Splunk YOUR_TOKEN
+Content-Type: application/json
+
+{"event": {"message": "Synthetic check"}, "time": 1766400000, "host": "sensor-07"}"""
+
+[[guide.steps]]
+text = "Open the source's **Test** tab to see the first delivery."

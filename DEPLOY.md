@@ -168,15 +168,18 @@ Optional for Mode A:
   entirely and let the gateway fall back to `OPENAI_API_KEY`. See
   `docs/ENVIRONMENT.md` §2.6.
 - **More enrichment providers (Round 3, optional):** 17 providers behind an
-  `EnrichmentProvider` SPI. Keyless ones (Shodan InternetDB, IPinfo Lite, abuse.ch
-  URLhaus/MalwareBazaar/ThreatFox, RDAP/DoH) are **default-on, no key**. Keyed +
+  `EnrichmentProvider` SPI. Keyless ones (Shodan InternetDB, IPinfo Lite, RDAP/DoH)
+  are **default-on, no key**. The abuse.ch trio (URLhaus/MalwareBazaar/ThreatFox) is
+  default-on and runs once `TLSOC_ABUSECH_AUTH_KEY` holds its free Auth-Key (abuse.ch
+  has required one since 30 June 2025); until then it shows **Needs key**. Keyed +
   default-off: `TLSOC_GREYNOISE_API_KEY`, `TLSOC_SHODAN_API_KEY`, `TLSOC_CENSYS_API_ID`/
   `_SECRET`, `TLSOC_BINARYEDGE_API_KEY`, `TLSOC_IPINFO_TOKEN`, `TLSOC_OTX_API_KEY`,
   `TLSOC_PULSEDIVE_API_KEY`, `TLSOC_SPUR_API_KEY`, `TLSOC_XFORCE_API_KEY`/`_PASSWORD`,
-  `TLSOC_URLSCAN_API_KEY`, `TLSOC_HIBP_API_KEY`, `TLSOC_HONEYPOT_ACCESS_KEY`,
-  `TLSOC_ABUSECH_AUTH_KEY`. Toggle each in Settings → Enrichment. See
-  `docs/ENVIRONMENT.md` §2.7. (The agnostic Compose file already forwards every key
-  listed here and the cloud provider keys above; set only the `TLSOC_*` value in `.env`.)
+  `TLSOC_URLSCAN_API_KEY`, `TLSOC_HIBP_API_KEY`, `TLSOC_HONEYPOT_ACCESS_KEY`.
+  Toggle each in Settings → Enrichment. See `docs/ENVIRONMENT.md` §2.7, and the Help
+  Center's **Where to find other keys** for where to create each key. (The agnostic
+  Compose file already forwards every key named here and the cloud provider keys
+  above; set only the `TLSOC_*` value in `.env`.)
 - `TLSOC_EMBEDDING_API_KEY` — embeddings for RAG (falls back to the OpenAI key,
   then to local hashing embeddings).
 - `TLSOC_PG_USER` / `TLSOC_PG_DB` (default `tlsoc` / `tlsoc`), `TLSOC_REDIS_URL`,

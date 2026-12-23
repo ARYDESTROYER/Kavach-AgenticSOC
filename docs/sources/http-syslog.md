@@ -1,6 +1,6 @@
 ---
 title: HTTP and syslog sources
-description: Configure authenticated webhook, HEC-compatible, and network-restricted syslog ingestion in Agentic SOC 0.2.
+description: Configure authenticated webhook, Splunk HEC envelope, and network-restricted syslog ingestion in Agentic SOC 0.2.
 ---
 
 # HTTP and syslog sources
@@ -21,7 +21,8 @@ Select a body format or automatic detection, and choose one authentication mode:
 | `none` | Only behind a trusted authenticating proxy and restricted network |
 
 Enter the token or shared secret on **Configure**; it is saved with the source in one
-request and never shown again. Post records to:
+request and never shown again. You create the token yourself;
+[Create a token for a webhook source](keys.md#receiver-token) shows how. Post records to:
 
 ```text
 POST /api/ingest/<source-id>
@@ -34,14 +35,14 @@ key/value data. The API caps one request body at 25 MiB.
 
 ```bash
 curl --fail-with-body \
-  -X POST https://tlsoc.example.com/api/ingest/edr-webhook \
+  -X POST https://soc.example.com/api/ingest/edr-webhook \
   -H 'Authorization: Bearer REPLACE_WITH_SOURCE_TOKEN' \
   -H 'Content-Type: application/json' \
   -d '{"event":{"id":"example-001"},"source":{"ip":"192.0.2.10"},"message":"Synthetic check"}'
 ```
 
 Use the HEC connector for a Splunk HEC event envelope and `Authorization: Splunk
-<token>` semantics.
+<token>` semantics (next section).
 
 ### Delivery contract
 
@@ -52,6 +53,27 @@ retain and retry the complete request with stable native event IDs.
 Agentic SOC 0.2 does not yet commit an independent durable receipt before correlation. A
 process or host failure in that window can lose a pushed record, so keep the sender's
 retry/retention path authoritative.
+
+## Splunk HEC (HTTP Event Collector)
+
+The **Splunk HEC (HTTP Event Collector)** connector accepts HEC event envelopes (`event`,
+`time`, `host`, `source`, `sourcetype` and `fields`, one JSON object per line for a batch)
+at the same address as a webhook source:
+
+```text
+POST /api/ingest/<source-id>
+Authorization: Splunk <token>
+```
+
+`Authorization: Bearer <token>` is accepted too. Agentic SOC does not serve
+`/services/collector`, the path a Splunk HEC endpoint uses. Splunk forwarders and the
+Fluent Bit `splunk` output add that path themselves, so they cannot send to this
+connector. Use a sender whose full address you can set, such as the Fluent
+Bit `http` output or a script.
+
+You create the HEC token yourself; **Generate a token** under **HEC token** makes one.
+[Create a token for a Splunk HEC source](keys.md#hec-token) shows each step with an
+example request.
 
 ## Syslog
 

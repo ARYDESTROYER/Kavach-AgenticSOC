@@ -72,19 +72,22 @@ class SyslogReceiver(PayloadReceiver):
             ingest_modes=[IngestMode.PUSH_SYSLOG, IngestMode.PUSH_SOCKET],
             capabilities=["subscribe"],
             docs_url="https://datatracker.ietf.org/doc/html/rfc5424",
+            # Round 21 (KGD-D7): plain numbered steps (connector S of the KGD SPEC).
             setup_help=(
-                "## Connect Syslog\n"
-                "1. **Bind address + port** — the interface/port this backend listens on "
-                "(default `0.0.0.0:514`). Privileged ports (<1024) need "
-                "`CAP_NET_BIND_SERVICE`; a high port like `5514` avoids that.\n"
-                "2. **Protocol** — `udp` (lossy, simplest), `tcp` (reliable, framed), or "
-                "`tls` (encrypted TCP using a mounted certificate and private key).\n"
-                "3. **TLS files** — for `tls`, mount the certificate/key read-only into the "
-                "backend and enter their container paths. Add a client CA and enable mTLS "
-                "when senders must authenticate with certificates.\n"
-                "4. **Point your devices/hosts/appliances** at `host:port` for syslog; "
-                "RFC 5424 (structured-data aware) and RFC 3164 (BSD) are both parsed.\n"
-                "UDP/TCP have no inbound auth; restrict reachability at the network layer."
+                "1. **Bind address** and **Port**: where this backend listens, "
+                "`0.0.0.0:514` by default. Ports below 1024 need the "
+                "`CAP_NET_BIND_SERVICE` capability; a high port such as `5514` avoids "
+                "that.\n"
+                "2. **Protocol**: `udp` (simplest, can lose messages), `tcp` (reliable) or "
+                "`tls` (encrypted TCP with a mounted certificate and private key).\n"
+                "3. **TLS certificate path** and **TLS private-key path**: for `tls`, mount "
+                "the certificate and key into the backend read-only and enter their paths. "
+                "Add a **Client CA path** and turn on **Require client certificate** when "
+                "senders must present certificates.\n"
+                "4. Point devices and hosts at this address and port with syslog. RFC 5424 "
+                "and RFC 3164 messages are both read.\n"
+                "5. UDP and TCP have no sign-in of their own, so limit who can reach the "
+                "port on the network."
             ),
             auth_fields=[
                 AuthField(

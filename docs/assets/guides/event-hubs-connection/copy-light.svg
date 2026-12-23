@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 280" width="640" height="280" role="img" aria-labelledby="t d">
+<title id="t">Step 3: copy the connection string</title>
+<desc id="d">A drawing of the policy&#x27;s keys: the Connection string-primary key field with a Copy button (1), its value ending in EntityPath=security-logs.</desc>
+<g font-family='system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'>
+<rect x="0" y="0" width="640" height="280" fill="#ffffff" stroke="#c9d0da" stroke-width="2"/>
+<rect x="1" y="1" width="638" height="35" fill="#f1f3f6"/>
+<rect x="0" y="35" width="640" height="1" fill="#c9d0da"/>
+<circle cx="20" cy="18" r="4" fill="#c9d0da"/>
+<circle cx="32" cy="18" r="4" fill="#c9d0da"/>
+<circle cx="44" cy="18" r="4" fill="#c9d0da"/>
+<text x="72" y="22" font-size="12" fill="#4d5766">Azure portal / Event Hubs / security-logs / agentic-soc-listen</text>
+<text x="24" y="72" font-size="16" fill="#1c2330" font-weight="700">agentic-soc-listen</text>
+<text x="24" y="96" font-size="12" fill="#4d5766">Primary key</text>
+<rect x="24" y="102" width="580" height="28" rx="4" fill="#ffffff" stroke="#c9d0da" stroke-width="1"/>
+<text x="32" y="121" font-size="13" fill="#1c2330">********</text>
+<text x="24" y="156" font-size="12" fill="#4d5766">Connection string-primary key</text>
+<rect x="24" y="162" width="580" height="28" rx="4" fill="#ffffff" stroke="#c9d0da" stroke-width="1"/>
+<text x="32" y="181" font-size="13" fill="#1c2330">Endpoint=sb://...;EntityPath=security-logs</text>
+<rect x="24" y="210" width="61" height="32" rx="6" fill="#ffffff" stroke="#c9d0da" stroke-width="1"/>
+<text x="40" y="231" font-size="13" fill="#1c2330">Copy</text>
+<rect x="604" y="175" width="7" height="2" fill="#b45309"/>
+<circle cx="622" cy="176" r="11" fill="#b45309"/>
+<text x="622" y="180" font-size="12" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="604" y="268" font-size="12" fill="#4d5766" text-anchor="end">A drawing, not a screenshot</text>
+</g>
+</svg>

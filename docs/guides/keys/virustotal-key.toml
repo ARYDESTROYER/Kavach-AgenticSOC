@@ -1,0 +1,61 @@
+# Key guide G6 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "virustotal-key"
+title = "Find your VirusTotal API key"
+status = "ready"
+page = "administration"
+order = 10
+verified_on = 2026-12-22
+verified_against = "the VirusTotal API documentation"
+warnings = [
+  "The free public API allows 4 lookups a minute and 500 a day and must not be used in commercial products or services. Check VirusTotal's terms before using the free key at work.",
+]
+
+[[guide.applies_to]]
+surface = "enrichment"
+id = "virustotal"
+
+[[guide.applies_to]]
+surface = "secret"
+id = "virustotal_api_key"
+
+[[guide.links]]
+label = "Public vs Premium API"
+href = "https://docs.virustotal.com/reference/public-vs-premium-api"
+publisher = "VirusTotal documentation"
+
+[[guide.links]]
+label = "API overview"
+href = "https://docs.virustotal.com/reference/overview"
+publisher = "VirusTotal documentation"
+
+[[guide.steps]]
+text = "Sign in to VirusTotal, open your profile menu and select **API key** (1). The page is `virustotal.com/gui/my-apikey`. Copy the key (2)."
+[guide.steps.figure]
+frame = "apikey"
+
+[[guide.steps]]
+text = "Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**."
+
+[[guide.steps]]
+text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_VIRUSTOTAL_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."
+
+[[guide.frames]]
+id = "apikey"
+title = "Step 1: open API key and copy it"
+alt = "A drawing of the VirusTotal profile menu with API key highlighted (1) and the API key page showing the key with a Copy button (2)."
+path = ["VirusTotal", "API key"]
+heading = "API key"
+menu = [
+  { label = "Profile" },
+  { label = "Settings" },
+  { label = "API key", hot = true, id = "key" },
+  { label = "Sign out" },
+]
+rows = [
+  { kind = "field", id = "value", label = "API key", value = "0123456789abcdef0123456789abcdef" },
+  { kind = "button", id = "copy", label = "Copy" },
+]
+callouts = [ { n = 1, at = "key" }, { n = 2, at = "copy" } ]

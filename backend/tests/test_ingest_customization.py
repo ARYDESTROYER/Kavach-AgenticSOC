@@ -264,8 +264,12 @@ def test_elastic_manifest_exposes_help_and_setup_help():
     m = ElasticConnector.manifest()
     assert m.setup_help and "read-only" in m.setup_help.lower()
     api_key = next(f for f in m.auth_fields if f.key == "es_api_key")
-    assert api_key.help_link  # a doc link
-    assert api_key.help_code and "_security/api_key" in api_key.help_code
+    # Round 21 (KGD-D5): the one read-only key request, and the Elastic API keys page.
+    from app.connectors.elastic import READ_ONLY_KEY_REQUEST
+
+    assert api_key.help_link == "https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys"
+    assert api_key.help_code == READ_ONLY_KEY_REQUEST
+    assert "_security/api_key" in api_key.help_code
     assert api_key.help_code_language == "json"
 
 

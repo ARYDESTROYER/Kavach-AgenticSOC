@@ -1,0 +1,47 @@
+# Key guide G9 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "greynoise-key"
+title = "Find your GreyNoise Community API key"
+status = "ready"
+page = "administration"
+order = 40
+verified_on = 2026-12-22
+verified_against = "the GreyNoise documentation"
+
+[[guide.applies_to]]
+surface = "enrichment"
+id = "greynoise"
+
+[[guide.links]]
+label = "Using the Community API"
+href = "https://docs.greynoise.io/docs/using-the-greynoise-community-api"
+publisher = "GreyNoise documentation"
+
+[[guide.steps]]
+text = "Create a free GreyNoise account and open `viz.greynoise.io/account/api-key`. Select **View API Key** (1) and copy the key (2)."
+[guide.steps.figure]
+frame = "apikey"
+
+[[guide.steps]]
+text = "Paste it into **GreyNoise API key** on the GreyNoise enrichment panel, select **Save** and turn the provider on. It stays off until you turn it on."
+
+[[guide.steps]]
+text = "Free accounts get a small weekly allowance of lookups; the GreyNoise page shows the current figure. Results are cached, which makes the allowance go further."
+
+[[guide.steps]]
+text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_GREYNOISE_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."
+
+[[guide.frames]]
+id = "apikey"
+title = "Step 1: show and copy the key"
+alt = "A drawing of the GreyNoise account page: the View API Key button (1) and the key with a Copy button (2)."
+path = ["GreyNoise", "Account", "API key"]
+heading = "API key"
+rows = [
+  { kind = "button", id = "view", label = "View API Key" },
+  { kind = "field", id = "value", label = "API key", value = "0123456789abcdef0123456789abcdef" },
+  { kind = "button", id = "copy", label = "Copy" },
+]
+callouts = [ { n = 1, at = "view" }, { n = 2, at = "copy" } ]

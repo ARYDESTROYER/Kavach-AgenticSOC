@@ -660,6 +660,10 @@ jobs:
           python scripts/build_release_notes.py --check
       - name: Verify the hunt use cases page is current
         run: python scripts/build_hunt_usecases.py --check
+      - name: Verify the key guides are valid and current
+        run: |
+          python scripts/test_build_key_guides.py
+          python scripts/build_key_guides.py --check
       - name: Build and revalidate the versioned Help Center
         env:
           TLSOC_RELEASE_CHANNEL: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && 'stable' || 'testing' }}

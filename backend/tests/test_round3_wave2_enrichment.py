@@ -94,12 +94,18 @@ def test_all_providers_registered_and_well_formed() -> None:
 def test_keyless_providers_default_on_key_gated_default_off() -> None:
     by = {c.manifest().name: c.manifest() for c in BUILTIN_PROVIDERS}
     for keyless_on in (
-        "shodan_internetdb", "ipinfo", "urlhaus", "threatfox", "malwarebazaar", "rdap",
+        "shodan_internetdb", "ipinfo", "rdap",
         # Round 11 quota-safe keyless trio
         "circl_hashlookup", "dshield", "onionoo",
     ):
         assert by[keyless_on].default_enabled is True, keyless_on
         assert (by[keyless_on].keyless or not by[keyless_on].secret_fields), keyless_on
+    # Key-gated yet default-ON: the toggle is on and the provider runs once its key is set.
+    # Round 21 (KGD-D8): the abuse.ch trio joins AbuseIPDB and VirusTotal here, since
+    # abuse.ch requires its free Auth-Key.
+    for keyed_on in ("abuseipdb", "virustotal", "urlhaus", "threatfox", "malwarebazaar"):
+        assert by[keyed_on].default_enabled is True, keyed_on
+        assert by[keyed_on].keyless is False and by[keyed_on].secret_fields, keyed_on
     # Round 11 keyless-but-caveated providers (own-resolver / latency caveats):
     # keyless yet DEFAULT-OFF — a supported combination via the use_* toggle.
     for keyless_off in ("spamhaus", "cymru_mhr", "robtex", "crt_sh"):
@@ -142,9 +148,14 @@ def test_registry_routes_indicator_kinds_to_the_right_providers() -> None:
     cfg2 = EnrichmentConfig(use_hibp=True, use_emailrep=True)
     email_providers2 = [c.name for c in reg.for_indicator(IndicatorKind.EMAIL, cfg2, s2)]
     assert email_providers2 == ["emailrep", "hibp"]  # sorted by name, deterministic
-    # A file hash → the keyless abuse.ch + (keyed) providers that handle FILE_HASH.
+    # A file hash → the keyless CIRCL lookup out of the box; the abuse.ch pair once their
+    # shared Auth-Key is set (Round 21, KGD-D8).
     hash_providers = set(c.name for c in reg.for_indicator(IndicatorKind.FILE_HASH, EnrichmentConfig(), _secrets()))
-    assert {"malwarebazaar", "threatfox", "circl_hashlookup"}.issubset(hash_providers)  # keyless, default-on
+    assert "circl_hashlookup" in hash_providers  # keyless, default-on
+    assert not {"malwarebazaar", "threatfox"} & hash_providers  # no Auth-Key, so not run
+    keyed_hash = set(c.name for c in reg.for_indicator(
+        IndicatorKind.FILE_HASH, EnrichmentConfig(), _secrets(abusech_auth_key="k")))
+    assert {"malwarebazaar", "threatfox", "circl_hashlookup"}.issubset(keyed_hash)
     assert "hibp" not in hash_providers
     # The keyless-but-default-OFF Round-11 providers do NOT fire out of the box.
     ip_providers = set(c.name for c in reg.for_indicator(IndicatorKind.IP, EnrichmentConfig(), _secrets()))
@@ -521,7 +532,8 @@ async def test_rate_guard_unknown_provider_is_noop() -> None:
 # Dispatch over the real registry — multi-indicator + fail-open + cache
 # --------------------------------------------------------------------------- #
 async def test_dispatch_domain_uses_keyless_providers(monkeypatch) -> None:
-    # urlhaus/threatfox/rdap are keyless + default-on for a domain. Mock their HTTP.
+    # rdap is keyless and urlhaus/threatfox are default-on with the abuse.ch Auth-Key
+    # (Round 21, KGD-D8) for a domain. Mock their HTTP.
     import app.enrichment.providers.abusech as abusech
     import app.enrichment.providers.rdap as rdap
 
@@ -535,7 +547,7 @@ async def test_dispatch_domain_uses_keyless_providers(monkeypatch) -> None:
     monkeypatch.setattr(abusech, "http_json", ok_json)
     monkeypatch.setattr(rdap, "http_json", ok_json)
     out = await enrich_indicator("bad.example", IndicatorKind.DOMAIN, EnrichmentConfig(),
-                                 _secrets(), cache=None)
+                                 _secrets(abusech_auth_key="k"), cache=None)
     by = {r.provider: r for r in out}
     assert "urlhaus" in by and by["urlhaus"].score == 90
     assert "rdap" in by  # keyless, fired

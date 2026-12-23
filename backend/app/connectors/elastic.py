@@ -661,6 +661,29 @@ class CompositeAggregate:
     rendering: QueryRendering | None = None
 
 
+#: Round 21 (KGD-D5): the one read-only key request the Console, the manifest and the key guide
+#: show. It grants read and view_index_metadata on the log patterns and nothing else (#1). It
+#: names the default pattern (``data_view_pattern``'s default); the Console writes a source's own
+#: patterns in when it knows them.
+READ_ONLY_KEY_REQUEST = (
+    "POST /_security/api_key\n"
+    "{\n"
+    '  "name": "agentic-soc-read",\n'
+    '  "role_descriptors": {\n'
+    '    "agentic_soc_read": {\n'
+    '      "cluster": [],\n'
+    '      "indices": [\n'
+    "        {\n"
+    '          "names": ["all-logs-*"],\n'
+    '          "privileges": ["read", "view_index_metadata"]\n'
+    "        }\n"
+    "      ]\n"
+    "    }\n"
+    "  }\n"
+    "}"
+)
+
+
 class ElasticConnector(PullConnector):
     """Pull connector for Elasticsearch / the Elastic (ELK) stack.
 
@@ -1292,22 +1315,19 @@ class ElasticConnector(PullConnector):
             ingest_modes=[IngestMode.PULL],
             query_language="kuery",
             capabilities=["poll", "search", "fetch_by_ids", "test", "browse"],
-            docs_url="https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-api-key.html",
+            docs_url="https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys",
+            # Round 21 (KGD-D7): plain numbered steps (connector E of the KGD SPEC).
             setup_help=(
-                "## Connect Elasticsearch (read-only)\n"
-                "1. **URL** — the Elasticsearch HTTP API base URL (e.g. "
-                "`https://elasticsearch:9200`). On the deploy network use the container "
-                "name.\n"
-                "2. **Create a READ-ONLY, scoped API key** — never use `kibana_system` "
-                "or the `elastic` superuser (non-negotiable #1). In Kibana Dev Tools run "
-                "the snippet on the API-key field: it grants ONLY `read` on your log "
-                "index pattern.\n"
-                "3. **Index pattern** — set the data view the agent reads (e.g. "
-                "`all-logs-*`). Comma-separated patterns are allowed.\n"
-                "4. **CA cert** — paste the PEM (or a mounted path) if your cluster uses "
-                "a private CA; leave blank for a public CA.\n"
-                "5. **Test connection** — a correctly-scoped read-only key verifies via a "
-                "cheap scoped read (it cannot do cluster monitor — that's expected)."
+                "1. **Elasticsearch URL**: the address of the Elasticsearch HTTP API, for "
+                "example `https://elasticsearch:9200` on the deployment's network. For "
+                "Elastic Cloud, the deployment's Elasticsearch endpoint, not its Cloud ID.\n"
+                "2. **API key (read-only)**: a key that can only read the log indices. Never "
+                "use `kibana_system` or the `elastic` superuser. The guide **Create a "
+                "read-only Elasticsearch API key** shows how to create one.\n"
+                "3. **CA certificate (PEM)**: paste the PEM text, or a path mounted into the "
+                "backend, when the cluster uses a private CA.\n"
+                "4. Select **Test connection**. A key with more access than reading is "
+                "refused."
             ),
             auth_fields=[
                 AuthField(
@@ -1317,9 +1337,10 @@ class ElasticConnector(PullConnector):
                     required=True,
                     placeholder="https://elasticsearch:9200",
                     help=(
-                        "Base URL of the Elasticsearch HTTP API. Use the in-cluster "
-                        "container name on the deploy network (e.g. "
-                        "https://elasticsearch:9200)."
+                        "The address of the Elasticsearch HTTP API, for example "
+                        "https://elasticsearch:9200 on the deployment's network. For "
+                        "Elastic Cloud, use the deployment's Elasticsearch endpoint, not "
+                        "its Cloud ID."
                     ),
                     help_link="https://www.elastic.co/guide/en/elasticsearch/reference/current/rest-apis.html",
                     group="Connection",
@@ -1330,25 +1351,11 @@ class ElasticConnector(PullConnector):
                     type="password",
                     secret=True,
                     help=(
-                        "A READ-ONLY API key scoped to the log index pattern only "
-                        "(never kibana_system or the elastic superuser). Stored in "
-                        "the secret store; shown only as configured."
+                        "A key that can only read the log indices. Never use "
+                        "kibana_system or the elastic superuser. Stored write-only."
                     ),
-                    help_link="https://www.elastic.co/guide/en/elasticsearch/reference/current/security-api-create-api-key.html",
-                    help_code=(
-                        "POST /_security/api_key\n"
-                        "{\n"
-                        '  "name": "tlsoc-readonly",\n'
-                        '  "role_descriptors": {\n'
-                        '    "tlsoc_ro": {\n'
-                        '      "cluster": [],\n'
-                        '      "indices": [\n'
-                        '        { "names": ["all-logs-*"], "privileges": ["read", "view_index_metadata"] }\n'
-                        "      ]\n"
-                        "    }\n"
-                        "  }\n"
-                        "}"
-                    ),
+                    help_link="https://www.elastic.co/docs/deploy-manage/api-keys/elasticsearch-api-keys",
+                    help_code=READ_ONLY_KEY_REQUEST,
                     help_code_language="json",
                     group="Connection",
                 ),
@@ -1384,9 +1391,9 @@ class ElasticConnector(PullConnector):
                     default="all-logs-*",
                     placeholder="all-logs-*",
                     help=(
-                        "The index pattern / data view the agent reads (read-only). "
-                        "Comma-separated patterns are allowed (e.g. "
-                        "'fosstlsoc-logs-*,all-logs-*')."
+                        "The index pattern or data view the agent reads, read-only. "
+                        "Separate several patterns with commas, for example "
+                        "logs-*,all-logs-*."
                     ),
                     help_link="https://www.elastic.co/guide/en/kibana/current/data-views.html",
                     group="Field mapping",

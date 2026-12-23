@@ -1,0 +1,61 @@
+# Key guide G3 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "receiver-token"
+title = "Create a token for a webhook source"
+status = "ready"
+page = "sources"
+order = 30
+verified_on = 2026-12-22
+verified_against = "Agentic SOC 0.2.2 and the Fluent Bit and Vector HTTP output documentation"
+warnings = [
+  "Agentic SOC never shows a saved token again. Copy it for the sender before you save.",
+]
+
+[[guide.applies_to]]
+surface = "source"
+id = "webhook"
+field = "token"
+
+[[guide.links]]
+label = "HTTP output"
+href = "https://docs.fluentbit.io/manual/data-pipeline/outputs/http"
+publisher = "Fluent Bit documentation"
+
+[[guide.links]]
+label = "HTTP sink"
+href = "https://vector.dev/docs/reference/configuration/sinks/http/"
+publisher = "Vector documentation"
+
+[[guide.steps]]
+text = "No vendor issues this token: you create it. Select **Generate a token** under **Bearer token**, or run `openssl rand -base64 32`."
+
+[[guide.steps]]
+text = "Set **Authentication** to `bearer`, copy the token for the sender and save the source."
+
+[[guide.steps]]
+text = "Copy the **Address** the saved source shows. It is this Console's address followed by `/api/ingest/` and the source ID."
+
+[[guide.steps]]
+text = "Point the sender at that address with the header `Authorization: Bearer` followed by the token. For Fluent Bit, use its `http` output:"
+[guide.steps.code]
+language = "yaml"
+body = """
+pipeline:
+  outputs:
+    - name: http
+      match: '*'
+      host: soc.example.com
+      port: 443
+      uri: /api/ingest/edr-webhook
+      tls: on
+      format: json
+      header:
+        - Authorization Bearer YOUR_TOKEN"""
+
+[[guide.steps]]
+text = "For Vector, use the `http` sink with `uri` set to the address, `encoding.codec` set to `json`, and `auth.strategy` set to `bearer` with the token."
+
+[[guide.steps]]
+text = "Open the source's **Test** tab. The receiver checks show the first delivery."

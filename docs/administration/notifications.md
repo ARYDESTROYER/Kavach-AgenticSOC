@@ -24,6 +24,27 @@ saved and never determine whether a case closes or escalates.
 `POST /api/notifications/test` performs a test send. Per-channel secrets use
 `POST /api/notifications/channels/{channel_id}/secret` and are never returned.
 
+## Microsoft Teams
+
+Microsoft retired the Office 365 connector webhooks in May 2026, so an address from
+the older Incoming Webhook connector no longer delivers. In the Teams channel, create
+a Workflows webhook from the template **Send webhook alerts to a channel** and paste
+the address it gives you into the channel's **Workflows webhook URL** field.
+[Create a Teams Workflows webhook](keys.md#teams-workflow) shows each step.
+
+Workflows webhooks accept two message formats, chosen with **Message format** on the
+Teams channel:
+
+- **Adaptive Card (Workflows)**, the current format. A new Teams channel uses it.
+- **Message card (older format)**. A Teams channel saved before version 0.2.2 keeps
+  sending it until you change the format. Choose it only for a receiver that needs it.
+
+Both formats carry the same subject, case facts and text. Teams renders a subset of
+Markdown in both, so a value taken from a log, such as an entity name, can show as a
+link. Through the API the format is `payload_format` in the channel's `config`:
+`adaptive_card` sends the Adaptive Card, and any other value, or none, sends the
+message card.
+
 ## Templates and safety
 
 Agentic SOC includes a bounded mustache-style template system. Rendered variables are

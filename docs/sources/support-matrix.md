@@ -22,6 +22,21 @@ All sources should be validated against a non-production tenant and a synthetic
 alert before wider rollout. Packaging and offline contract tests do not constitute
 live-vendor certification for Agentic SOC `0.2.1`.
 
+## Key guides
+
+[Where to find source keys](keys.md) shows, step by step, where to create or find what
+a connector's fields ask for:
+
+| Connector | Guide |
+|---|---|
+| Elasticsearch | [Create a read-only Elasticsearch API key](keys.md#elasticsearch-read-key) and [Find your Elastic Cloud endpoint](keys.md#elastic-cloud-endpoint) |
+| Generic webhook | [Create a token for a webhook source](keys.md#receiver-token) |
+| Splunk HEC (HTTP Event Collector) | [Create a token for a Splunk HEC source](keys.md#hec-token) |
+| Azure Event Hubs | [Get an Azure Event Hubs connection string](keys.md#event-hubs-connection) |
+
+OpenSearch and Wazuh indexer guides wait for their read path. The other connectors keep
+their setup steps in the Console's **Add a source** flow.
+
 ## Pull sources
 
 | Source | Mode | Image status | Current capability | Boundary |
@@ -45,7 +60,7 @@ Elasticsearch does. A read path for them is on the roadmap.
 | Receiver | Mode | Formats/protocol | Important boundary |
 |---|---|---|---|
 | Generic webhook | HTTP push | JSON, NDJSON, CEF, LEEF, GELF, key/value | Use bearer or HMAC authentication; `none` is only for a trusted reverse proxy/network |
-| Splunk HEC-compatible | HTTP push | HEC event envelope and token authentication | This is an inbound HEC receiver, not a native Splunk search connector |
+| Splunk HEC (HTTP Event Collector) | HTTP push | HEC event envelope and token authentication | This is an inbound HEC receiver, not a native Splunk search connector |
 | Syslog | UDP/TCP/TLS listener | RFC 3164, RFC 5424, RFC 6587 TCP framing | UDP is lossy. TLS requires mounted certificate/private-key paths; optional client-CA verification enables mTLS. Selecting TLS fails closed when its material is missing. |
 | Local file/directory | File tail | Auto-detected text formats | Container path must be mounted; byte offsets are process-local in version 0.2 |
 | Redis Streams | Queue | Consumer group via the bundled Redis client | Production replay/claim behaviour and multi-replica ownership are not yet certified |

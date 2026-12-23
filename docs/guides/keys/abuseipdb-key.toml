@@ -1,0 +1,52 @@
+# Key guide G7 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "abuseipdb-key"
+title = "Create an AbuseIPDB API key"
+status = "ready"
+page = "administration"
+order = 20
+verified_on = 2026-12-22
+verified_against = "the AbuseIPDB API documentation"
+
+[[guide.applies_to]]
+surface = "enrichment"
+id = "abuseipdb"
+
+[[guide.applies_to]]
+surface = "secret"
+id = "abuseipdb_api_key"
+
+[[guide.links]]
+label = "API documentation"
+href = "https://docs.abuseipdb.com/"
+publisher = "AbuseIPDB documentation"
+
+[[guide.steps]]
+text = "Create a free AbuseIPDB account and open **API keys** (1), at `abuseipdb.com/account/api/keys`. Create a key (2) and copy it."
+[guide.steps.figure]
+frame = "keys"
+
+[[guide.steps]]
+text = "Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC."
+
+[[guide.steps]]
+text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSEIPDB_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."
+
+[[guide.frames]]
+id = "keys"
+title = "Step 1: create a key"
+alt = "A drawing of the AbuseIPDB account page with API keys highlighted in its menu (1) and a button that creates a key (2)."
+path = ["AbuseIPDB", "Account", "API keys"]
+heading = "API keys"
+menu = [
+  { label = "Account" },
+  { label = "API keys", hot = true, id = "keys" },
+  { label = "Plans" },
+]
+rows = [
+  { kind = "note", text = "Keys are sent as the Key header." },
+  { kind = "button", id = "create", label = "Create key", primary = true },
+]
+callouts = [ { n = 1, at = "keys" }, { n = 2, at = "create" } ]

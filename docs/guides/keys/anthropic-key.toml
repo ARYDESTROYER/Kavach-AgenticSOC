@@ -1,0 +1,56 @@
+# Key guide G11 (Round 21 KGD SPEC 8.2). Generator input for scripts/build_key_guides.py.
+schema = 1
+
+[guide]
+id = "anthropic-key"
+title = "Create an Anthropic API key"
+status = "ready"
+page = "administration"
+order = 60
+verified_on = 2026-12-22
+verified_against = "the Claude API documentation on getting an API key"
+warnings = [
+  "The Claude Console shows the full key only once.",
+  "An Admin API key cannot call Claude. Create a Developer API key.",
+]
+
+[[guide.applies_to]]
+surface = "secret"
+id = "anthropic_api_key"
+
+[[guide.links]]
+label = "Get your Claude API key"
+href = "https://platform.claude.com/docs/en/get-api-key"
+publisher = "Anthropic documentation"
+
+[[guide.steps]]
+text = "Sign in to the Claude Console and open **API keys** (1), at `platform.claude.com/keys/api-keys`. Select **Create key** (2); if the dialog first offers other ways to connect, choose **Somewhere else**."
+[guide.steps.figure]
+frame = "keys"
+
+[[guide.steps]]
+text = "Name the key and choose when it expires; you cannot change that later. Keep yourself as the linked account, or choose a service account if you are an organisation admin."
+
+[[guide.steps]]
+text = "Copy the key and paste it into **Anthropic API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**."
+
+[[guide.steps]]
+text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ANTHROPIC_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."
+
+[[guide.frames]]
+id = "keys"
+title = "Step 1: open API keys"
+alt = "A drawing of the Claude Console with API keys highlighted in its menu (1) and the Create key button (2)."
+path = ["Claude Console", "API keys"]
+heading = "API keys"
+menu = [
+  { label = "Workspaces" },
+  { label = "API keys", hot = true, id = "keys" },
+  { label = "Usage" },
+  { label = "Billing" },
+]
+rows = [
+  { kind = "note", text = "A key is shown in full only once." },
+  { kind = "button", id = "create", label = "Create key", primary = true },
+]
+callouts = [ { n = 1, at = "keys" }, { n = 2, at = "create" } ]

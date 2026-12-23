@@ -87,6 +87,14 @@ step 3, N serves the report again, and the plan as N-1 left it: the 21-day histo
 defines ``hunting`` or keeps unknown preference keys, the default 14 otherwise (the DEPLOY
 rollback line).
 
+Round 21 (KGD-D9) adds, unconditionally: in step 1, N saves a Teams notification channel
+whose free ``config`` holds ``payload_format: "adaptive_card"`` through ``PUT /api/settings``
+(the channel's address is left unset, so nothing is sent). In step 2, N-1 boots healthy and
+reads the settings with the channel, and its graceful stop rewrites the preferences. In step
+3, N reads the channel back with ``payload_format`` still ``adaptive_card``: a channel's
+``config`` is a free dictionary in 0.2.0 and later. The lane has no network, so it proves the
+round trip, not delivery; ``backend/tests/test_notifications_teams.py`` pins both formats.
+
 With ``"forward_contract": true`` in the pin file (set it once N-1 is a release that
 carries the forward-compatibility contract: tolerated unknown job kinds, preserved
 unknown preference keys, corpus-migration markers), the lane also plants synthetic
@@ -254,6 +262,12 @@ SOURCE_TEST_SOURCE_ID = "rollback-lane-source"
 #: How a release's source names each Round 19 field (``previous_defines``).
 DEFINES_MEMBER_COUNT = "member_count: int"
 DEFINES_EVENTS_ROUTING = "class EventsRoutingConfig("
+
+
+# Round 21 (KGD-D9): a Teams channel with the Adaptive Card payload format and no address.
+TEAMS_CHANNEL_ID = "rollback-lane-teams"
+TEAMS_CHANNEL_NAME = "Rollback lane Teams"
+TEAMS_PAYLOAD_FORMAT = "adaptive_card"
 
 
 class LaneFailure(AssertionError):
@@ -631,6 +645,18 @@ def source_test_report(now_iso: str) -> dict[str, Any]:
             {"id": "C16", "group": "data", "title": "First poll", "status": "warn",
              "summary": "The first poll starts 60 minutes back.", "duration_ms": 1, "metrics": {"minutes": 60}},
         ],
+    }
+
+
+def teams_channel() -> dict[str, Any]:
+    """The Round 21 KGD plant: a Teams channel whose free ``config`` names the Adaptive
+    Card payload format. It has no address (no ``url`` and no secret), so nothing is sent."""
+    return {
+        "id": TEAMS_CHANNEL_ID,
+        "type": "teams",
+        "enabled": True,
+        "name": TEAMS_CHANNEL_NAME,
+        "config": {"payload_format": TEAMS_PAYLOAD_FORMAT},
     }
 
 
@@ -1534,6 +1560,31 @@ class Lane:
         )
         return out
 
+    # ----- Round 21 (KGD): the Teams payload format ---------------------- #
+    def plant_round21_kgd(self, boot: Boot) -> None:
+        """On release N: the Teams channel through N's settings route, read back."""
+        status, body = boot.put("/api/settings", {"notifications": {"channels": [teams_channel()]}})
+        check(status == 200, f"release-n: the Teams channel write answered {status} {body}")
+        self.assert_teams_channel(boot)
+
+    def assert_teams_channel(self, boot: Boot) -> None:
+        """The Teams channel as this build reads it: present, with its payload format."""
+        status, settings = boot.get("/api/settings")
+        check(status == 200 and isinstance(settings, dict), f"{boot.label}: /api/settings answered {status}")
+        prefs = settings.get("prefs") or settings
+        channels = ((prefs.get("notifications") or {}).get("channels") or []) if isinstance(prefs, dict) else []
+        channel = next(
+            (c for c in channels if isinstance(c, dict) and c.get("id") == TEAMS_CHANNEL_ID), None,
+        )
+        check(channel is not None, f"{boot.label}: the Teams channel is missing")
+        assert channel is not None
+        check(channel.get("type") == "teams", f"{boot.label}: the Teams channel reads type {channel.get('type')!r}")
+        got = (channel.get("config") or {}).get("payload_format")
+        check(
+            got == TEAMS_PAYLOAD_FORMAT,
+            f"{boot.label}: the Teams channel's payload_format reads {got!r}, expected {TEAMS_PAYLOAD_FORMAT!r}",
+        )
+
     # ----- the phases -------------------------------------------------- #
     def phase_n(self) -> None:
         boot = self.boot("release-n", BACKEND, sys.executable)
@@ -1563,6 +1614,7 @@ class Lane:
         self.plant_round17(boot)
         self.plant_round19(boot)
         self.plant_round20(boot)
+        self.plant_round21_kgd(boot)
         self.stop(boot)
         self.results.append("release-n: wrote an audit export, the migrated corpus and runbook settings")
         self.results.append("release-n: recorded an auto-close review and a screenshot on an agent-closed case")
@@ -1578,6 +1630,7 @@ class Lane:
             "events_routing and stored a source test report"
         )
         self.results.append("release-n: saved a daily event review plan and wrote a report and its hunt_run job row")
+        self.results.append("release-n: saved a Teams channel with the Adaptive Card payload format")
 
     def phase_previous(self) -> None:
         boot = self.boot("release-n-1", self.previous_backend, self.previous_python)
@@ -1602,6 +1655,8 @@ class Lane:
         self.round17_on_previous(boot)
         # The Round 19 plants (REL-D16): N-1 reads the event activity case and saves it.
         self.round19_on_previous(boot)
+        # The Round 21 KGD plant: N-1 reads the Teams channel with its payload format.
+        self.assert_teams_channel(boot)
         self.stop(boot)
         self.results.append("release-n-1: healthy on release N data; corpus served; settings intact")
         self.results.append("release-n-1: made a full save of the reviewed case")
@@ -1611,6 +1666,7 @@ class Lane:
         )
         self.results.append("release-n-1: read the long runbook as N published it, and the settings")
         self.results.append("release-n-1: read the event activity case and made a full save of it")
+        self.results.append("release-n-1: read the Teams channel with its payload format")
 
     def phase_return(self) -> None:
         boot = self.boot("release-n-again", BACKEND, sys.executable)
@@ -1628,6 +1684,7 @@ class Lane:
         round17 = self.assert_round17_return(boot)
         round19 = self.assert_round19_return(boot)
         round20 = self.assert_round20_return(boot)
+        self.assert_teams_channel(boot)
         self.stop(boot)
         self.results.append("release-n again: the runbook settings survived the round trip")
         self.results.append(review_marker_note(case))
@@ -1636,6 +1693,7 @@ class Lane:
         self.results.extend(round17)
         self.results.extend(round19)
         self.results.extend(round20)
+        self.results.append("release-n again: the Teams channel keeps payload_format adaptive_card")
 
     # ----- synthetic future data (forward_contract) -------------------- #
     async def _plant_future(self) -> dict[str, Any]:

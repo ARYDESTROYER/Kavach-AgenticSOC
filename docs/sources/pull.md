@@ -19,6 +19,10 @@ cursor and also uses a primary pull source for ad-hoc read-only investigation qu
 
 Use the [support matrix](support-matrix.md) for exact current limits.
 
+OpenSearch and Wazuh sources save, but Agentic SOC cannot read them yet, so their key
+guides wait for that read path. [Where to find source keys](keys.md) shows how to
+create a read-only Elasticsearch API key and where to find an Elastic Cloud endpoint.
+
 ## Least-privilege credential
 
 The source credential should have only read and index-metadata access on the exact
