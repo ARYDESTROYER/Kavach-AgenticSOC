@@ -159,6 +159,22 @@ describe('Cases rows (Round 19)', () => {
   });
 });
 
+describe('Cases phone first load (Round 21, UIL L1, L2, L6)', () => {
+  it('draws static list rows under one ring, never the slim bar', async () => {
+    mockViewport(true);
+    listCasesMock.mockImplementation(() => new Promise(() => {}));
+    renderCases();
+    const frame = await screen.findByTestId('cases-phone-frame');
+    expect(frame.querySelectorAll('[data-loading-row]')).toHaveLength(6);
+    expect(frame.querySelector('ul')).toHaveAttribute('aria-hidden', 'true');
+    // The primary region of the page's wait: one ring and its words, no progress bar.
+    expect(within(frame).getByRole('status', { name: 'Loading cases' })).toBeInTheDocument();
+    expect(within(frame).getAllByTestId('console-loading-glyph')).toHaveLength(1);
+    expect(screen.queryByRole('progressbar', { name: 'Loading cases' })).toBeNull();
+    expect(frame.querySelector('.animate-pulse')).toBeNull();
+  });
+});
+
 describe('Cases loading geometry (Round 19)', () => {
   it('says "Loading cases" and shows loading numerals before the first page', async () => {
     let release: (value: unknown) => void = () => undefined;
