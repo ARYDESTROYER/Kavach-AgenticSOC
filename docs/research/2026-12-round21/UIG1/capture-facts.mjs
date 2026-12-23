@@ -28,7 +28,8 @@
  * that rule, so the queue at rest holds rows with and without the rail. The Console offers
  * Resume, not Acknowledge, on an On hold case, so the script sends the request the Console's
  * Acknowledge action sends (`POST /api/cases/{id}/action`, `{action: "acknowledge"}`) from the
- * signed-in page. Run it on your own freshly seeded Demo only.
+ * signed-in page. Run it on your own freshly seeded Demo only: a run that writes stops unless
+ * `GET /api/demo/status` reports a seeded Demo that is on.
  *
  * The theme is presented by rewriting the `GET /api/prefs/effective` and `prefs/user`
  * responses in the browser (as the UIL measurement does), with the device's stored choice and
@@ -161,6 +162,26 @@ async function installRoutes(context, theme, state) {
     }
     await route.continue().catch(() => {});
   });
+}
+
+/**
+ * The script writes (the five acknowledgements and the Recent cases board), so before any write
+ * it asks the signed-in page whether this is a seeded Demo, and stops unless it is.
+ */
+async function requireSeededDemo(page) {
+  const status = await page.evaluate(async () => {
+    try {
+      const res = await fetch('/api/demo/status', { credentials: 'include' });
+      return res.ok ? await res.json() : { http: res.status };
+    } catch (err) {
+      return { error: String(err) };
+    }
+  });
+  if (!status || status.active !== true || status.mode !== 'seeded') {
+    throw new Error(
+      `this run writes to the Console it signs in to, and that is not a seeded Demo (demo status ${JSON.stringify({ active: status && status.active, mode: status && status.mode, http: status && status.http })}); start your own seeded Demo, or pass --no-acknowledge with --only and no dashboard-recent for a read-only run`,
+    );
+  }
 }
 
 /** Read the open cases through the signed-in page. */
@@ -543,6 +564,8 @@ async function main() {
       const page = await context.newPage();
       await signIn(page, env);
       if (index === 0) {
+        const writes = !args.fixture && (args.acknowledge || !args.only || args.only.includes('dashboard-recent'));
+        if (writes) await requireSeededDemo(page);
         const cases = await openCases(page);
         if (args.fixture) {
           const rows = reduceForFixture(cases);
