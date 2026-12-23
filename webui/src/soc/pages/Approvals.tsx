@@ -386,7 +386,13 @@ function ConfidenceLine({ confidence }: { confidence?: number }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <ConfidenceFigure confidence={confidence} suffix=" confidence" className="text-sm" />
+        {/* A tab stop, so the tooltip opens on keyboard focus as well as on hover (WCAG 1.4.13). */}
+        <ConfidenceFigure
+          confidence={confidence}
+          suffix=" confidence"
+          tabIndex={0}
+          className="rounded-sm text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        />
       </TooltipTrigger>
       <TooltipContent>The agent&apos;s confidence in this recommendation</TooltipContent>
     </Tooltip>
@@ -498,8 +504,13 @@ function ProposalRow({
           {proposal.expires_at && !decided ? (
             <Tooltip>
               <TooltipTrigger asChild>
-                {/* Round 21 (UIG1, SPEC 4.6.3): a muted line with its clock, no chip. */}
-                <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
+                {/* Round 21 (UIG1, SPEC 4.6.3): a muted line with its clock, no chip; a tab
+                    stop, so the exact time opens on keyboard focus as well as on hover. */}
+                <span
+                  // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the line is a tooltip trigger: its content must be reachable by keyboard too (WCAG 1.4.13), as TimeText's detail does
+                  tabIndex={0}
+                  className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   <Clock className="size-3.5" aria-hidden />
                   Expires {humanizeUntil(proposal.expires_at)}
                 </span>

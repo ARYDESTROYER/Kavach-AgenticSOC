@@ -5,7 +5,7 @@
  * the mocks below are the union the pages read.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import type { BackgroundJob, BackgroundJobsResponse, Proposal } from '@/lib/types';
@@ -425,6 +425,21 @@ describe('Approvals (UIG1 4.6.3)', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+
+  it.each([
+    ['the confidence', (card: HTMLElement) => card.querySelector('[data-confidence="82"]') as HTMLElement, /The agent's confidence in this recommendation/],
+    ['the expiry', (card: HTMLElement) => within(card).getByText(/^Expires/), /^Expires/],
+  ])('Approvals: the tooltip of %s opens on keyboard focus too', async (_name, pick, text) => {
+    mocks.listProposals.mockResolvedValue({ proposals: [proposal({ id: 'open' })] });
+    renderApprovals();
+    const open = (await screen.findAllByRole('article', { name: 'Suppression proposal' }))[0];
+    const trigger = pick(open);
+    // A tooltip's content is reachable by keyboard (WCAG 1.4.13): the trigger is a tab stop.
+    expect(trigger).toHaveAttribute('tabindex', '0');
+    act(() => trigger.focus());
+    expect(trigger).toHaveFocus();
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
   });
 });
 
