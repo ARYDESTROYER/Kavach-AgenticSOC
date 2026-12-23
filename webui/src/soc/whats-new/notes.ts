@@ -57,6 +57,11 @@ export interface NotesHighlight {
   requires: string | null;
   /** The Console page "Open" goes to. */
   open: string | null;
+  /**
+   * Round 21 (TOUR-D14): a guided tour id from `tours/catalog.json`, offered as "Take the
+   * tour" instead of Open (the generator refuses a highlight that names both).
+   */
+  tour: string | null;
   /** A Help Center path (`analyst/case-manager/#tabs`). */
   help: string | null;
   screenshot: NotesScreenshot | null;

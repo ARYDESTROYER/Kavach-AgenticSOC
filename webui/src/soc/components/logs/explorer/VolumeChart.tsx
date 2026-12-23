@@ -243,6 +243,7 @@ export function VolumeChart({ result, phase, error, split, onSplit, onZoom, onRe
       }
       className="space-y-1.5"
       data-testid="logs-volume"
+      data-tour="logs.chart"
       data-ready={phase === 'ready' ? '' : undefined}
     >
       <div className="relative">

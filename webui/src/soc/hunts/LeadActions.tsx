@@ -266,7 +266,7 @@ export function LeadActions({
 
   if (compact) {
     return (
-      <div className={className}>
+      <div className={className} data-tour="hunt.lead-actions">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -337,6 +337,7 @@ export function LeadActions({
     <div
       className={cn("flex flex-wrap items-center gap-2", className)}
       data-testid="lead-actions"
+      data-tour="hunt.lead-actions"
     >
       {grants.grade ? (
         <div className="inline-flex items-center gap-2">

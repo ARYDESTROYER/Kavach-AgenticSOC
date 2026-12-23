@@ -357,7 +357,7 @@ export function ScopeControls({ target, context, sources, sourcesState, merged, 
         }}
       >
         <PopoverTrigger asChild>
-          <button type="button" className={cn(chipButton, 'max-w-[14rem] shrink')} aria-label={accessibleName}>
+          <button type="button" className={cn(chipButton, 'max-w-[14rem] shrink')} aria-label={accessibleName} data-tour="chat.scope">
             {/* The narrow "Scope · n" chip names itself; without the icon it fits the row
                 beside the Read-only lock and the meter instead of truncating its count. */}
             {merged ? null : <Database aria-hidden="true" />}

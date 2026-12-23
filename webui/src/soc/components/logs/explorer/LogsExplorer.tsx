@@ -45,6 +45,7 @@ import { EmptyState } from '@/soc/components/EmptyState';
 import { IconButton } from '@/soc/components/IconButton';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { TourStart } from '@/soc/tours/TourStart';
 import { RefreshButton } from '@/soc/components/RefreshButton';
 import { RuleSheetScope, useRuleSheet } from '@/soc/components/RuleLink';
 import { TimeRangePicker, labelForRange, type RefreshValue, type TimeRange } from '@/soc/components/TimeRangePicker';
@@ -717,6 +718,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     <PageHeader
       title="Logs"
       help="Search every event your sources hold. Values are source data, shown as text."
+      helpFooter={<TourStart tour="logs" variant="help-tip" />}
       controls={
         // Round 21 UIG2 (H1, UIG2-D21): 32px controls, so the title sits where every page's
         // does; the shared RefreshButton (UIL L6: it turns only after its own press).
@@ -1092,7 +1094,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
             {sidebarEnabled ? (
               <aside className={cn('w-60 shrink-0', !sidebarShown && 'hidden')} data-testid="logs-sidebar">
                 {/* On a panel (Round 21 UIG2-D15); the panel's title names the field lists. */}
-                <Panel title="Fields" as="div">
+                <Panel title="Fields" as="div" data-tour="logs.fields">
                   {sidebarInPanel}
                 </Panel>
               </aside>

@@ -623,7 +623,7 @@ export function HistoryRail({
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       <div className={cn('shrink-0 space-y-2 px-3 pb-1 pt-3', inSheet && 'pr-12')}>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1.5" data-tour="chat.history">
           <button
             type="button"
             className={cn(
@@ -1037,6 +1037,7 @@ export function HistoryStrip({ onNewChat, onSearch, onExpand, shortcuts }: Histo
         hint={SHORTCUT_HINT_KEYS.toggleHistory}
         tooltipSide="right"
         onClick={onExpand}
+        data-tour="chat.history"
         aria-keyshortcuts={shortcuts?.toggle}
         data-history-toggle=""
         aria-description={elsewhere ? (elsewhere.status === 'running' ? 'An answer is being written in another chat' : 'Another chat has news') : undefined}

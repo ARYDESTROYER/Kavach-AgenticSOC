@@ -77,7 +77,7 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
   const native = sources.filter((s) => s.mode !== 'ring' && !s.skipped && (s.kql || s.dsl));
   if (!sources.length) return null;
   return (
-    <div className="min-w-0 space-y-1.5" data-testid="logs-source-strip">
+    <div className="min-w-0 space-y-1.5" data-testid="logs-source-strip" data-tour="logs.sources">
       {/* A phone keeps the chips on one scrolling line, so the results stay near the top. The
           list is the containing block of the chips' visually hidden text, so that text never
           widens the page (a phone scrolled sideways into blank space without it). */}

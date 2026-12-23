@@ -10,13 +10,12 @@
 import * as React from 'react';
 import { toast } from 'sonner';
 
-import { usePrefs } from '../prefs';
+import { useOptionalPrefs } from '../prefs';
 import { getTourRequest, loadTourHost, setTourRequest, subscribeTour } from '../whats-new/OnboardingHosts';
 import { tourAvailable as catalogAvailable, tourEntry, type TourId } from './catalog';
 import { TOUR_COPY } from './copy';
 import type { HasPermission } from '../onboarding';
 import { asSeenList, readProgress, readSeenMirror } from './storage';
-import { useAuth } from '../auth';
 
 export { tourMinutesText } from './copy';
 
@@ -67,12 +66,23 @@ export function tourStateOf(id: TourId, user: string | null | undefined, account
   return 'not-taken';
 }
 
-/** The state of tour `id` for the signed-in person; re-read when a tour starts or ends. */
-export function useTourState(id: TourId): TourState {
-  const { username } = useAuth();
-  const { prefs } = usePrefs();
+/**
+ * The state of tour `id` for `user` (the signed-in username, from the caller's sign-in
+ * context); re-read when a tour starts or ends. It reads the preferences through the optional
+ * context, so an entry point rendered outside the shell shows the tour as not taken.
+ */
+export function useTourState(id: TourId, user: string | null | undefined): TourState {
+  const prefs = useOptionalPrefs()?.prefs;
   // The request store changes when a tour starts, pauses or ends: the moments progress
   // and the finished list change.
   React.useSyncExternalStore(subscribeTour, getTourRequest, getTourRequest);
-  return tourStateOf(id, username, prefs.misc?.tours_seen);
+  return tourStateOf(id, user, prefs?.misc?.tours_seen);
+}
+
+/** True while tour `id` is paused or running in this browser tab for `user` (Resume). */
+export function useTourInProgress(id: TourId, user: string | null | undefined): boolean {
+  React.useSyncExternalStore(subscribeTour, getTourRequest, getTourRequest);
+  const entry = tourEntry(id);
+  const progress = readProgress(user);
+  return Boolean(entry && progress && progress.id === id && progress.version === entry.version);
 }

@@ -29,6 +29,8 @@ import {
   seenMirrorKey,
 } from './notes';
 import { WhatsNewDialog, type WhatsNewTarget } from './WhatsNewDialog';
+import { isTourId, tourAvailable, type TourId } from '../tours/catalog';
+import { startTour } from '../tours/entry';
 import {
   anotherDialogOpen,
   markPushed,
@@ -129,11 +131,16 @@ export default function WhatsNewHost({
       setOpen(false);
       // "See all changes": the page marks as new what this person had not seen yet.
       if (target?.page === 'whats_new') rememberMarkerBeforeClose(marker);
-      if (target) navigate(target.page, target.opts);
+      if (target?.page) navigate(target.page, target.opts);
       done.current?.();
-      if (marker === latest) return;
+      // Round 21 (TOUR-D14): "Take the tour" writes the marker first (below), then starts it.
+      const tour = target?.tour;
+      if (marker === latest) {
+        if (tour) void startTour(tour);
+        return;
+      }
       // Written once, whatever closed the dialog. The save is audited on the server.
-      void Promise.resolve(patchMisc({ whats_new_seen: latest })).then((saved) => {
+      const write = Promise.resolve(patchMisc({ whats_new_seen: latest })).then((saved) => {
         if (saved) return;
         try {
           window.localStorage.setItem(seenMirrorKey(username), latest);
@@ -141,6 +148,7 @@ export default function WhatsNewHost({
           /* storage blocked: the dialog may show again in this browser */
         }
       });
+      if (tour) void write.then(() => startTour(tour));
     },
     [latest, marker, navigate, patchMisc, username],
   );
@@ -153,6 +161,7 @@ export default function WhatsNewHost({
       runningVersion={release.version}
       channelLabel={release.channelLabel}
       canOpen={(page): page is PageId => pageOpenable(page, hasPermission)}
+      canTour={(tour): tour is TourId => isTourId(tour) && tourAvailable(tour, hasPermission)}
       returnFocusTo={invoker}
       onClose={close}
     />

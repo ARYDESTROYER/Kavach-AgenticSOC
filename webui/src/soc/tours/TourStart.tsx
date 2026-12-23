@@ -7,13 +7,15 @@
  *
  * In a help tip it is wrapped in `PopoverClose`, so the tip closes before the tour starts.
  */
+import { Compass } from 'lucide-react';
+
 import { Button } from '@/ui/button';
 import { DropdownMenuItem } from '@/ui/dropdown-menu';
 import { PopoverClose } from '@/ui/popover';
 import { useAuth } from '../auth';
 import { tourEntry, type TourId } from './catalog';
 import { TOUR_COPY, tourMinutesText } from './copy';
-import { startTour, tourAvailable, useTourState } from './entry';
+import { startTour, tourAvailable, useTourInProgress } from './entry';
 
 export interface TourStartProps {
   tour: TourId;
@@ -21,19 +23,25 @@ export interface TourStartProps {
   /** The take label (default "Take the tour", or "Take the tour of this page" in a help tip). */
   label?: string;
   ariaLabel?: string;
+  /**
+   * What the control is for, when its words alone are not enough ("Guided tours", a What's
+   * new highlight's title): the accessible name becomes "{shown words}: {for}", so it reads
+   * "Take the tour: Guided tours" or "Resume the tour: Guided tours" by the tour's state.
+   */
+  labelFor?: string;
   /** Called before the tour starts (a dialog that closes first). */
   onBeforeStart?: () => void;
   className?: string;
 }
 
-export function TourStart({ tour, variant, label, ariaLabel, onBeforeStart, className }: TourStartProps) {
-  const { hasPermission } = useAuth();
-  const state = useTourState(tour);
+export function TourStart({ tour, variant, label, ariaLabel: fixedName, labelFor, onBeforeStart, className }: TourStartProps) {
+  const { hasPermission, username } = useAuth();
+  const resume = useTourInProgress(tour, username);
   const entry = tourEntry(tour);
   if (!entry || !tourAvailable(tour, hasPermission)) return null;
-  const resume = state === 'in-progress';
   const takeLabel = label ?? (variant === 'help-tip' ? TOUR_COPY.takePage : TOUR_COPY.take);
   const text = resume ? TOUR_COPY.resumeTour : takeLabel;
+  const ariaLabel = fixedName ?? (labelFor ? `${text}: ${labelFor}` : undefined);
   const start = (invoker: HTMLElement | null) => {
     onBeforeStart?.();
     void startTour(tour, { invoker, resume });
@@ -47,7 +55,8 @@ export function TourStart({ tour, variant, label, ariaLabel, onBeforeStart, clas
         data-tour-start={tour}
         onSelect={(event) => start(event.currentTarget instanceof HTMLElement ? event.currentTarget : null)}
       >
-        {text}
+        <Compass aria-hidden />
+        <span className="flex-1">{text}</span>
       </DropdownMenuItem>
     );
   }

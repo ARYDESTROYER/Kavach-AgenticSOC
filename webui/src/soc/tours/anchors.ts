@@ -20,11 +20,32 @@ export interface AliasSelectors {
 }
 
 /**
- * Shell aliases (TOUR SPEC 6.1). Filled by part 2 with the shell literals the seven tours
- * point at (the navigation panel, Case Manager's row, search, the Demo chip, the Help Center
- * row), each pinned by the anchor contract test.
+ * Shell aliases (TOUR SPEC 6.1): the literals the shell already renders, so the entry chunk
+ * gains no attribute. Each literal is pinned by `tour-anchors.contract.test.ts`:
+ *
+ * - `shell.nav`: the navigation panel (`aside[aria-label="Primary navigation"]` and its
+ *   `nav-clip` panel in `components/NavSidebar.tsx`, never the 6px `nav-strip`); on a phone the
+ *   menu button (`aria-label="Open navigation"`, `AppShell.tsx`);
+ * - `shell.case-manager` and `shell.help`: the navigation rows (`nav-${item.id}`), desktop only;
+ * - `shell.search`: the top bar's search field, else the compact Open search button;
+ * - `shell.demo`: the Demo chip (`components/DemoIndicator.tsx`);
+ * - `page.title`: the routed page header's title row (`components/PageHeader.tsx`), drawn on a
+ *   page's first render, for a first step whose page waits for its data (W10).
  */
-export const ALIASES: Readonly<Record<AnchorId, AliasSelectors>> = {};
+export const ALIASES: Readonly<Record<AnchorId, AliasSelectors>> = {
+  'shell.nav': {
+    desktop: ['aside[aria-label="Primary navigation"] .nav-clip'],
+    phone: ['button[aria-label="Open navigation"]'],
+  },
+  'shell.case-manager': { desktop: ['[data-testid="nav-case_manager"]'], phone: [] },
+  'shell.search': {
+    desktop: ['[data-testid="top-bar-search"]', 'button[aria-label="Open search"]'],
+    phone: ['button[aria-label="Open search"]'],
+  },
+  'shell.demo': { desktop: ['[data-testid="demo-indicator"]'] },
+  'shell.help': { desktop: ['[data-testid="nav-docs"]'], phone: [] },
+  'page.title': { desktop: ['#socMain [data-page-header="page"] [data-page-header-title-row]'] },
+};
 
 /** The CSS selectors an anchor id stands for, on desktop or on a phone. */
 export function selectorsFor(

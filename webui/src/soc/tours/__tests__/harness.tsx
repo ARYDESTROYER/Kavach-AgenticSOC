@@ -81,19 +81,21 @@ export function personNavigates(page: string, opts?: NavOpts): void {
   act(() => env.route.set({ page, opts }));
 }
 
-export const prefsModule = {
-  usePrefs: () => {
-    const p = React.useSyncExternalStore(env.prefs.subscribe, env.prefs.get);
-    return { prefs: { misc: p.misc }, loaded: p.loaded, ready: true, patchMisc: env.patchMisc };
-  },
-};
+function usePrefsFake() {
+  const p = React.useSyncExternalStore(env.prefs.subscribe, env.prefs.get);
+  return { prefs: { misc: p.misc }, loaded: p.loaded, ready: true, patchMisc: env.patchMisc };
+}
 
-export const authModule = {
-  useAuth: () => ({
+export const prefsModule = { usePrefs: usePrefsFake, useOptionalPrefs: usePrefsFake };
+
+function useAuthFake() {
+  return {
     username: env.username,
     hasPermission: (resource: string, action: string) => env.grants.has(`${resource}:${action}`),
-  }),
-};
+  };
+}
+
+export const authModule = { useAuth: useAuthFake, useOptionalAuth: useAuthFake };
 
 export const demoModule = { useDemo: () => ({ active: env.demo }) };
 

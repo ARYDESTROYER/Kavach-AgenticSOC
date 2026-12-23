@@ -33,6 +33,7 @@ import { ExplainTrigger } from '@/design-system/explain';
 import { ListRow, ListRows, Panel, StatusDot } from '@/design-system';
 import { useTimeFormat } from '@/soc/appearance';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { TourStart } from '@/soc/tours/TourStart';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { FilterBar, type FilterChip } from '@/soc/components/FilterBar';
 import { KpiStrip } from '@/soc/components/KpiStrip';
@@ -525,7 +526,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const lastTestCell = (s: SourceInstance) => {
     const lt = readLastTest(health[s.id]);
     return (
-      <div className="w-28 whitespace-nowrap" data-testid={`source-last-test-${s.id}`}>
+      <div className="w-28 whitespace-nowrap" data-testid={`source-last-test-${s.id}`} data-tour="src.last-test">
         {lt.kind === 'none' ? (
           <span className="text-sm text-muted-foreground">Not tested</span>
         ) : (
@@ -633,6 +634,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         <div className="flex flex-wrap items-center gap-1.5">
           <a
             href={`#/sources?sourceId=${encodeURIComponent(s.id)}`}
+            data-tour="src.source-link"
             onClick={(e) => {
               if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
               e.preventDefault();
@@ -711,7 +713,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     ...(filters.type !== ANY ? [{ id: 'type', label: `Type: ${typeName(filters.type)}`, onRemove: () => setFilter('type', ANY) }] : []),
   ];
   const addSourceButton = (
-    <Button onClick={() => setAdding(true)}>
+    <Button onClick={() => setAdding(true)} data-tour="src.add">
       <Plus className="mr-1.5 size-4" aria-hidden /> Add source
     </Button>
   );
@@ -720,6 +722,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const browseButton = (
     <Button
       variant="outline"
+      data-tour="src.browse"
       onClick={() => {
         setBrowseMounted(true);
         setBrowsing(true);
@@ -735,6 +738,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       <PageHeader
         title="Sources"
         help={PAGE_HELP}
+        helpFooter={<TourStart tour="sources" variant="help-tip" />}
         controls={
           !firstRun && !error ? (
             <>
@@ -748,7 +752,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         actions={firstRun ? null : offerBrowse ? browseButton : addSourceButton}
       />
       {demoManaged ? (
-        <DemoNotice data-testid="sources-demo-fixed">
+        <DemoNotice data-testid="sources-demo-fixed" data-tour="src.demo-note">
           These sources are managed for you. Browse connectors to see what Agentic SOC can connect.
         </DemoNotice>
       ) : null}
@@ -793,7 +797,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       ) : null}
 
       {!error && !firstRun ? (
-        <KpiStrip label="Ingest coverage" density="compact" data-testid="coverage-banner">
+        <KpiStrip label="Ingest coverage" density="compact" data-testid="coverage-banner" data-tour="src.figures">
           <KpiTile
             testId="coverage-sources"
             label="Sources enabled"
@@ -827,7 +831,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       ) : null}
 
       {error ? null : firstRun ? (
-        <Panel as="div" ref={listRef}>
+        <Panel as="div" ref={listRef} data-tour="src.first-run">
           <EmptyState
             icon={Plug}
             title="Connect your first source"
@@ -859,6 +863,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
           count={activeFilters > 0 ? `${fmtNumber(filteredSorted.length)} of ${fmtNumber(sources.length)} shown` : undefined}
           actions={mobile ? undefined : <ColumnsMenu columns={columnMenuItems} state={effectiveColumnState} onChange={handleColumnState} />}
           data-testid="sources-panel"
+          data-tour="src.list"
         >
           <div className="px-4 pb-3 xl:px-5 3xl:px-6">
             <FilterBar
@@ -981,6 +986,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
                   return (
                     <ListRow
                       key={s.id}
+                      data-tour="src.source-link"
                       leading={<SourceOrPresetMark source={s} manifests={connectors} className="size-5 text-muted-foreground" />}
                       title={sourceLabel(s, connectorFor(s))}
                       onOpen={() => open(s)}

@@ -874,6 +874,7 @@ export const Composer = React.forwardRef<ComposerHandle, ComposerProps>(function
               COMPOSER_FOCUS_FRAME,
             )}
             data-testid="composer-frame"
+            data-tour="chat.composer"
           >
             {textarea}
             {/* One inset control row: 44px with its padding, the chips and Send in 32px. */}

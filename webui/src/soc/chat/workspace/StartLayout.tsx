@@ -226,6 +226,7 @@ export function StartBody({ stack, variant, className }: StartBodyProps) {
           <ul
             ref={stack.setGrid}
             aria-label="Suggested questions"
+            data-tour="chat.starters"
             aria-describedby={bookRunning ? stack.reasonId : undefined}
             className={startGridClass(columns)}
           >

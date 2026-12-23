@@ -156,6 +156,7 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
       caption={`dates in ${zone}`}
       className="self-start lg:sticky lg:top-4"
       data-testid="hunt-day-panel"
+      data-tour="hunt.days"
     >
       <nav aria-label="Reports by day" data-testid="hunt-day-list">
         <ul className="max-h-[70vh] divide-y divide-border/70 overflow-y-auto">

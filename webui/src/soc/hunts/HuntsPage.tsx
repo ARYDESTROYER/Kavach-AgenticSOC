@@ -38,6 +38,7 @@ import { DemoNotice } from '@/soc/components/DemoNotice';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { TourStart } from '@/soc/tours/TourStart';
 import { jobState } from '@/soc/components/system-states';
 import { useDemo } from '@/soc/demo';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
@@ -237,6 +238,7 @@ function HuntsView() {
     <PageHeader
       title={PAGE_TITLE}
       help={PAGE_HELP}
+      helpFooter={<TourStart tour="hunts" variant="help-tip" />}
       controls={
         schedule && state.chip ? (
           <Mark tone={state.tone} className="text-sm" data-testid="hunt-state-chip">
@@ -278,7 +280,7 @@ function HuntsView() {
           </Panel>
         ) : null}
         <Tabs value={tab} onValueChange={(v) => goTab(v as HuntTab)}>
-          <TabsList variant="underline" aria-label="Hunts views">
+          <TabsList variant="underline" aria-label="Hunts views" data-tour="hunt.tabs">
             {HUNT_TABS.map((id) => (
               <TabsTrigger key={id} value={id} data-hunt-tab={id}>
                 {TAB_LABELS[id]}
@@ -348,7 +350,7 @@ function HuntsView() {
     <PageContainer variant="wide">
       <div className="space-y-4 pb-10">
         {header}
-        {demo ? <DemoNotice data-testid="hunts-demo-note">{DEMO_SENTENCE}</DemoNotice> : null}
+        {demo ? <DemoNotice data-testid="hunts-demo-note" data-tour="hunt.demo-note">{DEMO_SENTENCE}</DemoNotice> : null}
         {body}
       </div>
     </PageContainer>
