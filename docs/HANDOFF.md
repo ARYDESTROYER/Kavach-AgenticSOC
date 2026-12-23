@@ -702,7 +702,7 @@ backend/app/
                    /account/me, /demo/*, /proposals, /settings/schema, `/chat`, and
                    per-user `/chat/conversations` list/detail/rename/delete).
                    api/deps.py =
-                   auth/RBAC gates (+ custom-role union). **56 feature routers total**,
+                   auth/RBAC gates (+ custom-role union). **57 feature routers total**,
                    ALL auto-discovered at boot
                    (`main.py::discover_feature_routers()` walks `app.api.routes_*`, needs
                    only a top-level `router: APIRouter` — no manual registration):
@@ -768,7 +768,9 @@ backend/app/
                    routes_investigator_logs (a case's investigation reads and the log
                    access comparison), routes_hunts (the daily event review's 21 routes
                    under /api/hunts) and routes_health (the Health page's runtime reading
-                   and support summary).
+                   and support summary); Round 21 added routes_runbook_selection (what each
+                   way of choosing a runbook picks, on a case and on the recent cases, and
+                   the trials a change of method ends).
                    Direct reset mutation also returns 410;
                    canonical tiered reset is a Job.
   auth/            passwords (PBKDF2) · tokens (stdlib HS256 JWT, sid/tv claims) · service ·

@@ -30,7 +30,7 @@ that first-writer stamp. Legacy records are not backfilled and therefore return 
 an unset current build SHA is the explicit string `unknown`, not `null`. This is additive:
 it arrived with the 0.1.13 candidate, ships in `0.2.0` and requires no SQL migration.
 
-The committed 0.2 OpenAPI snapshot contains 355 paths. It is the
+The committed 0.2 OpenAPI snapshot contains 358 paths. It is the
 best source for current request-body models, enums, parameters, and operation IDs.
 Some handlers return plain dictionaries without a FastAPI `response_model`, so their
 generated response schema is intentionally less specific than the runtime payload.
@@ -323,6 +323,17 @@ Start and stop are audited first (`runbook.trial_started`, `runbook.trial_stoppe
 separate investigation writes one `runbook.trial_shadow_run` row and one
 `runbook.trial_shadow_step` row per tool step, with no case and no verdict, and its model
 calls are on the `runbook_trial` usage surface.
+
+### How a runbook is chosen
+
+Round 21 adds a choice of method for picking a case's runbook (`runbooks.selection.mode`).
+These reads change nothing and call no model.
+
+| Operation | Contract |
+| --- | --- |
+| `GET /api/cases/{case_id}/runbooks/selection` | What each method would choose on the case now, after its verdict (`CaseSelectionComparison`), each pick with its posture and whether the method is available in this release. Needs `runbooks:read` and `cases:read`. `404 case_not_found`; `409 runbook_state` while runbooks are off |
+| `POST /api/runbook-selection/compare` | `{settings?}`, an unsaved `runbooks.selection` draft: what each method would choose on the last 500 cases of the last 30 days, before their verdict, and where they differ (`SelectionComparison`). Needs `runbooks:read` and `cases:read`; the AI estimate needs `cost:view`. Cached per viewer for 30 seconds. `429 runbook_compare_busy` when the selection work is busy; `409 runbook_scope_unsupported` under row-level data scope |
+| `GET /api/runbook-selection/trials-affected?to=` | The running runbook trials a change of method would end, for the confirm dialog (`SelectionTrialsAffected`): those the viewer may open, the rest counted in `hidden`. A trial recorded under the method `to` keeps running. Needs `settings:read`; `422 runbook_selection_method_unavailable` for a method not available in this release |
 
 ### Runs on cases
 
