@@ -4,13 +4,22 @@
  * the retired SourceEditor). A secret is write-only: never echoed, shown as "Saved" or,
  * when its value was lost at restart, "Enter again (lost at restart)". A secret shows the
  * manifest's help once (the old doubled sentence is gone, S12).
+ *
+ * Round 21 (KGD-D4, F4, F5, F16): no help popover in any branch. The help stays under the
+ * field; `help_link` is an inline **Learn more** link and `help_code` a closed **Show an
+ * example** disclosure with **Copy**, both under the help line, never beside a label or a
+ * switch. A field with a ready guide shows **Where do I find this?** in the example's place
+ * and carries `data-guide-field`. A receiver's token or shared secret offers **Generate a
+ * token** (KGD-D11) unless the form is read-only.
  */
 import * as React from 'react';
-import { CheckCircle2, FileUp } from 'lucide-react';
+import { CheckCircle2, Copy, ExternalLink, FileUp } from 'lucide-react';
+import { toast } from 'sonner';
 
+import { copyText } from '@/lib/clipboard';
 import type { AuthField } from '@/lib/types';
 import { cn } from '@/lib/cn';
-import { ConnectorFieldHelp } from '@/soc/components/HelpTip';
+import { findGuide, GeneratedSecret, KeyGuideTrigger, type GuidePatterns } from '@/soc/key-guides';
 import { NumberField } from '@/soc/components/NumberField';
 import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
@@ -65,6 +74,89 @@ function CertFilePicker({ id, onText }: { id: string; onText: (text: string) => 
   );
 }
 
+/** The field's **Learn more** link, under its help line (KGD-D4). */
+function LearnMore({ href, label }: { href: string; label: string }) {
+  if (!/^https?:\/\//i.test(href)) return null;
+  return (
+    <p className="text-xs">
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        referrerPolicy="no-referrer"
+        className="inline-flex items-center gap-1 rounded-sm text-muted-foreground underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        Learn more<span className="sr-only"> about {label} (opens in a new tab)</span>
+        <ExternalLink className="size-3" aria-hidden />
+      </a>
+    </p>
+  );
+}
+
+/** The field's example code in a closed **Show an example** disclosure, with **Copy**. */
+function FieldExample({ code, language }: { code: string; language?: string }) {
+  const copy = async () => {
+    if (await copyText(code)) toast.success('Copied');
+    else toast.error('The example could not be copied. Select it and copy it instead.');
+  };
+  return (
+    <details className="rounded-md border border-border bg-muted/30 px-3 py-1.5 text-xs" data-testid="field-example">
+      <summary className="cursor-pointer rounded-sm font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+        Show an example
+      </summary>
+      <div className="mt-2 space-y-1.5 pb-1">
+        <div className="flex items-center justify-between gap-2">
+          {language ? <span className="font-mono text-muted-foreground">{language}</span> : <span />}
+          <Button type="button" variant="outline" size="sm" className="h-7 px-2" onClick={() => void copy()}>
+            <Copy aria-hidden />
+            Copy
+          </Button>
+        </div>
+        <pre className="overflow-x-auto whitespace-pre rounded bg-card p-2 font-mono text-xs leading-relaxed text-foreground">
+          {code}
+        </pre>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * What follows a field's help line: **Learn more**, then the field's guide trigger or,
+ * without a guide, its example (KGD-D4).
+ */
+function FieldAfterHelp({
+  field: f,
+  sourceType,
+  patterns,
+}: {
+  field: AuthField;
+  sourceType?: string;
+  patterns?: GuidePatterns;
+}) {
+  const guide = sourceType ? findGuide('source', sourceType, f.key) : null;
+  const hasGuide = Boolean(guide && guide.field === f.key);
+  const link = f.help_link || '';
+  const code = f.help_code || '';
+  if (!link && !hasGuide && !code) return null;
+  return (
+    <div className="space-y-1.5">
+      {link ? <LearnMore href={link} label={f.label} /> : null}
+      {hasGuide && sourceType ? (
+        <KeyGuideTrigger surface="source" id={sourceType} field={f.key} patterns={patterns} />
+      ) : code ? (
+        <FieldExample code={code} language={f.help_code_language} />
+      ) : null}
+    </div>
+  );
+}
+
+/** Whether this field of this connector has a ready guide (it then spans the grid, KGD-D16). */
+export function fieldHasGuide(sourceType: string | undefined, f: AuthField): boolean {
+  if (!sourceType) return false;
+  const guide = findGuide('source', sourceType, f.key);
+  return Boolean(guide && guide.field === f.key);
+}
+
 export interface FieldRowProps {
   field: AuthField;
   idBase: string;
@@ -77,6 +169,10 @@ export interface FieldRowProps {
   setConfig: (key: string, v: unknown) => void;
   setSecret: (key: string, v: string) => void;
   disabled?: boolean;
+  /** The connector's `source_type`: guides are looked up by it (KGD-D12). */
+  sourceType?: string;
+  /** The index patterns the Elasticsearch key guide may write in (KGD-D15). */
+  patterns?: GuidePatterns;
 }
 
 export function FieldRow({
@@ -90,8 +186,12 @@ export function FieldRow({
   setConfig,
   setSecret,
   disabled,
+  sourceType,
+  patterns,
 }: FieldRowProps) {
   const id = `${idBase}-${f.key}`;
+  const guided = fieldHasGuide(sourceType, f);
+  const after = <FieldAfterHelp field={f} sourceType={sourceType} patterns={patterns} />;
   const helpId = `${id}-help`;
   const lost = Boolean(f.secret) && secretLost.includes(f.key);
   const saved = Boolean(f.secret) && configuredSecrets.includes(f.key) && !lost;
@@ -116,6 +216,7 @@ export function FieldRow({
           ? Number(stored)
           : fallback ?? null;
     return (
+      <div className="space-y-1.5" data-guide-field={guided ? f.key : undefined}>
       <NumberField
         label={
           <>
@@ -123,7 +224,6 @@ export function FieldRow({
             {f.required ? <RequiredMark /> : null}
           </>
         }
-        labelAction={<ConnectorFieldHelp field={f} />}
         description={f.help}
         error={invalid ? `${f.label} is required.` : undefined}
         value={current}
@@ -135,13 +235,15 @@ export function FieldRow({
         required={f.required}
         disabled={disabled}
       />
+      {after}
+      </div>
     );
   }
 
   if (f.type === 'bool') {
     const checked = config[f.key] === undefined ? Boolean(f.default) : Boolean(config[f.key]);
     return (
-      <div className="space-y-1.5">
+      <div className="space-y-1.5" data-guide-field={guided ? f.key : undefined}>
         <div className="flex items-center gap-2">
           <Switch
             id={id}
@@ -153,9 +255,9 @@ export function FieldRow({
           <Label htmlFor={id} className="cursor-pointer">
             {f.label}
           </Label>
-          <ConnectorFieldHelp field={f} />
         </div>
         {help}
+        {after}
       </div>
     );
   }
@@ -265,14 +367,16 @@ export function FieldRow({
       );
   }
 
+  // A receiver's token or shared secret the person makes in the browser (KGD-D11).
+  const offersToken = f.generate === 'token' && !disabled && (f.type === 'password' || (f.type === 'textarea' && Boolean(f.secret)));
+
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" data-guide-field={guided ? f.key : undefined}>
       <div className="flex flex-wrap items-center gap-1.5">
         <Label htmlFor={id}>
           {f.label}
           {f.required && f.default == null ? <RequiredMark /> : null}
         </Label>
-        <ConnectorFieldHelp field={f} />
         {saved ? (
           <span className="inline-flex items-center gap-1 text-xs font-normal text-success-text">
             <CheckCircle2 className="size-3.5" aria-hidden /> Saved
@@ -282,8 +386,18 @@ export function FieldRow({
         ) : null}
       </div>
       {control}
+      {offersToken ? (
+        <GeneratedSecret
+          fieldKey={f.key}
+          value={secrets[f.key] || ''}
+          saved={saved}
+          onGenerate={(value) => setSecret(f.key, value)}
+          inputId={id}
+        />
+      ) : null}
       {help}
       {invalid ? <p className="text-xs text-critical-text">{f.label} is required.</p> : null}
+      {after}
     </div>
   );
 }
