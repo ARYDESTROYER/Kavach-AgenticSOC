@@ -184,6 +184,30 @@ export const SUMMARY_FILL_AXES = [
   'panel-warning-text',
 ];
 /** The panel's muted step against the panel (the canvas's own muted step is 1.07:1). */
+/**
+ * Round 21 (UIG1, SPEC 4.8): the fact words (a severity, an outcome, a pending disposition, an
+ * urgency or a risk band in its axis colour, with no chip behind it). Inside a panel each is
+ * measured on the panel, its hovered and selected washes and the Case Manager queue's row
+ * grounds; outside, the `-text` step on the canvas, a card and a popover (the case hover card).
+ */
+export const FACT_WORD_AXES = ['critical', 'high', 'medium', 'low', 'info', 'warning'];
+/**
+ * Round 21 (UIG1-D9): the queue row's left rail for an open Critical or High case nobody has
+ * responded to, a 3px fill measured at 3:1 on the panel and every queue row ground.
+ */
+export const QUEUE_RAIL_AXES = ['critical', 'high'];
+/**
+ * The queue's row grounds over the panel (`CaseManager.tsx` QueueRow): hovered
+ * (`hover:bg-muted/70`, the panel's muted inside a panel), open (`bg-primary/[0.09]`, dark
+ * `0.12`), selected (`bg-primary/[0.04]`, dark `0.06`) and selected while hovered (`0.06`).
+ */
+export const QUEUE_ROW_GROUNDS = {
+  hovered: { token: '--panel-muted', light: 0.7, dark: 0.7 },
+  open: { token: '--primary', light: 0.09, dark: 0.12 },
+  selected: { token: '--primary', light: 0.04, dark: 0.06 },
+  'selected hovered': { token: '--primary', light: 0.06, dark: 0.06 },
+};
+
 export const PANEL_MUTED_SEPARATION = 1.07;
 /** The in-panel hover (and the selected wash) against the panel. */
 export const PANEL_HOVER_SEPARATION = 1.1;
@@ -467,6 +491,28 @@ export function checkContrast() {
       // A translucent fill (the neutral notice's muted at 60%) is composited on the canvas.
       const fill = alpha && base && canvas ? composite(base, canvas, alpha) : base;
       push(results, theme, name, 'chat-text', AA_TEXT, resolveTokenRgb(fg, map), fill);
+    }
+    // Bar 9 (Round 21 UIG1, SPEC 4.8): the fact words on every ground they sit on, and the
+    // queue rail on the panel and every queue row ground.
+    const rowGrounds = Object.entries(QUEUE_ROW_GROUNDS).map(([name, g]) => {
+      const fill = resolveTokenRgb(g.token, map);
+      return [`queue ${name} row`, fill && panel ? composite(fill, panel, g[theme]) : null];
+    });
+    for (const axis of FACT_WORD_AXES) {
+      const panelWord = resolveTokenRgb(`--panel-${axis}-text`, map);
+      for (const [ground, bg] of [['panel', panel], ['panel-hover', panelHover], ['panel-accent', panelAccent], ...rowGrounds]) {
+        push(results, theme, `panel-${axis}-text (fact word) on ${ground}`, 'fact-word', AA_TEXT, panelWord, bg);
+      }
+      const word = resolveTokenRgb(`--${axis}-text`, map);
+      for (const t of ['--background', '--card', '--popover']) {
+        push(results, theme, `${axis}-text (fact word) on ${t.slice(2)}`, 'fact-word', AA_TEXT, word, resolveTokenRgb(t, map));
+      }
+    }
+    for (const axis of QUEUE_RAIL_AXES) {
+      const rail = resolveTokenRgb(`--${axis}`, map);
+      for (const [ground, bg] of [['panel', panel], ...rowGrounds]) {
+        push(results, theme, `${axis} rail (queue) on ${ground}`, 'queue-rail', AA_NONTEXT, rail, bg);
+      }
     }
   }
   return { ok: results.every((r) => r.pass), results };

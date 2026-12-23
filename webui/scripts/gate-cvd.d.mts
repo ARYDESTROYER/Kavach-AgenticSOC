@@ -13,6 +13,10 @@ export interface CvdProblem {
   b: string;
   /** Measured CIELAB ΔE (rounded), or null for 'structure'. */
   de: number | null;
+  /** The floor of the problem's group (the JND, 2.3, unless the group sets its own). */
+  floor: number;
+  /** The group the pair belongs to. */
+  group?: string;
 }
 
 export interface CvdResult {
@@ -32,3 +36,5 @@ export const CHART_TOKENS: string[];
 export const SEMANTIC_AXES: Record<string, string[]>;
 /** Round 18: charts that mix semantic and ramp tokens (the disposition donut), one group each. */
 export const CATEGORICAL_SETS: Record<string, string[]>;
+/** Round 21 (UIG1-D11): sets with their own ΔE floor (the Case Manager queue rail). */
+export const RAIL_SETS: Record<string, { tokens: string[]; floor: number }>;
