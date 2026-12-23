@@ -38,6 +38,7 @@ text = "Set **Authentication** to `bearer`, copy the token for the sender and sa
 text = "Copy the **Address** the saved source shows. It is this Console's address followed by `/api/ingest/` and the source ID."
 [guide.steps.figure]
 console = "guide-webhook-address"
+title = "Step 3: copy the Address the saved source shows"
 alt = "A saved Generic Webhook source's Connection section in this Console: the Address, ending in /api/ingest/edr-webhook, with its Copy button."
 
 [[guide.steps]]

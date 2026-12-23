@@ -133,7 +133,8 @@ describe('KeyGuidePanel', () => {
     expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 3 of 4: step 4');
     fireEvent.click(within(viewer).getByRole('button', { name: 'Next picture' }));
     expect(screen.getByTestId('key-guide-live')).toHaveTextContent('Picture 4 of 4: step 6');
-    expect(screen.getByTestId('key-guide-caption')).toHaveTextContent('Step 6. In this Console');
+    // Review KX-15: this Console's picture is titled like a drawing, by its step and what it shows.
+    expect(screen.getByTestId('key-guide-caption')).toHaveTextContent('Step 6: paste the key into API key (read-only)');
     expect(within(viewer).getByText('From this Console.')).toBeInTheDocument();
     expect(within(viewer).getByTestId('key-guide-picture')).toHaveAttribute(
       'src',
@@ -295,7 +296,7 @@ describe('KeyGuidePanel', () => {
   });
 
   it('leads a caption with its step unless the title names it', () => {
-    expect(pictureCaption(6, { title: 'In this Console' })).toBe('Step 6. In this Console');
+    expect(pictureCaption(6, { title: 'A plugin picture' })).toBe('Step 6. A plugin picture');
     expect(pictureCaption(2, { title: 'Step 2: open API keys' })).toBe('Step 2: open API keys');
   });
 });

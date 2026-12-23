@@ -37,9 +37,10 @@ text = "Sign in to VirusTotal, open your profile menu and select **API key** (1)
 frame = "apikey"
 
 [[guide.steps]]
-text = "Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**."
+text = "Paste it into **VirusTotal API key**: on the VirusTotal enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**."
 [guide.steps.figure]
 console = "guide-enrichment-virustotal"
+title = "Step 2: paste the key and select Save"
 alt = "The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button."
 
 [[guide.steps]]

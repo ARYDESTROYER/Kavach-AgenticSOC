@@ -1,142 +1,158 @@
 {
-  "schema": 1,
+  "schema": 2,
   "generator": "scripts/build_key_guides.py",
-  "entries": [
-    {
-      "surface": "source",
-      "id": "elasticsearch",
-      "field": "es_api_key",
-      "guide": "elasticsearch-read-key",
+  "guides": {
+    "elasticsearch-read-key": {
       "title": "Create a read-only Elasticsearch API key",
       "help": "sources/keys/#elasticsearch-read-key"
     },
-    {
-      "surface": "secret",
-      "id": "es_api_key",
-      "field": null,
-      "guide": "elasticsearch-read-key",
-      "title": "Create a read-only Elasticsearch API key",
-      "help": "sources/keys/#elasticsearch-read-key"
-    },
-    {
-      "surface": "source",
-      "id": "elasticsearch",
-      "field": "es_url",
-      "guide": "elastic-cloud-endpoint",
+    "elastic-cloud-endpoint": {
       "title": "Find your Elastic Cloud endpoint",
       "help": "sources/keys/#elastic-cloud-endpoint"
     },
-    {
-      "surface": "source",
-      "id": "webhook",
-      "field": "token",
-      "guide": "receiver-token",
+    "receiver-token": {
       "title": "Create a token for a webhook source",
       "help": "sources/keys/#receiver-token"
     },
-    {
-      "surface": "source",
-      "id": "hec",
-      "field": "token",
-      "guide": "hec-token",
+    "hec-token": {
       "title": "Create a token for a Splunk HEC source",
       "help": "sources/keys/#hec-token"
     },
-    {
-      "surface": "source",
-      "id": "azure_event_hub",
-      "field": "connection_string",
-      "guide": "event-hubs-connection",
+    "event-hubs-connection": {
       "title": "Get an Azure Event Hubs connection string",
       "help": "sources/keys/#event-hubs-connection"
     },
-    {
-      "surface": "enrichment",
-      "id": "virustotal",
-      "field": null,
-      "guide": "virustotal-key",
+    "virustotal-key": {
       "title": "Find your VirusTotal API key",
       "help": "administration/keys/#virustotal-key"
     },
-    {
-      "surface": "secret",
-      "id": "virustotal_api_key",
-      "field": null,
-      "guide": "virustotal-key",
-      "title": "Find your VirusTotal API key",
-      "help": "administration/keys/#virustotal-key"
-    },
-    {
-      "surface": "enrichment",
-      "id": "abuseipdb",
-      "field": null,
-      "guide": "abuseipdb-key",
+    "abuseipdb-key": {
       "title": "Create an AbuseIPDB API key",
       "help": "administration/keys/#abuseipdb-key"
     },
-    {
-      "surface": "secret",
-      "id": "abuseipdb_api_key",
-      "field": null,
-      "guide": "abuseipdb-key",
-      "title": "Create an AbuseIPDB API key",
-      "help": "administration/keys/#abuseipdb-key"
-    },
-    {
-      "surface": "enrichment",
-      "id": "urlhaus",
-      "field": null,
-      "guide": "abusech-auth-key",
+    "abusech-auth-key": {
       "title": "Create an abuse.ch Auth-Key",
       "help": "administration/keys/#abusech-auth-key"
     },
-    {
-      "surface": "enrichment",
-      "id": "threatfox",
-      "field": null,
-      "guide": "abusech-auth-key",
-      "title": "Create an abuse.ch Auth-Key",
-      "help": "administration/keys/#abusech-auth-key"
-    },
-    {
-      "surface": "enrichment",
-      "id": "malwarebazaar",
-      "field": null,
-      "guide": "abusech-auth-key",
-      "title": "Create an abuse.ch Auth-Key",
-      "help": "administration/keys/#abusech-auth-key"
-    },
-    {
-      "surface": "enrichment",
-      "id": "greynoise",
-      "field": null,
-      "guide": "greynoise-key",
+    "greynoise-key": {
       "title": "Find your GreyNoise Community API key",
       "help": "administration/keys/#greynoise-key"
     },
-    {
-      "surface": "secret",
-      "id": "openai_api_key",
-      "field": null,
-      "guide": "openai-key",
+    "openai-key": {
       "title": "Create an OpenAI API key",
       "help": "administration/keys/#openai-key"
     },
-    {
-      "surface": "secret",
-      "id": "anthropic_api_key",
-      "field": null,
-      "guide": "anthropic-key",
+    "anthropic-key": {
       "title": "Create an Anthropic API key",
       "help": "administration/keys/#anthropic-key"
     },
-    {
-      "surface": "notification",
-      "id": "teams",
-      "field": null,
-      "guide": "teams-workflow",
+    "teams-workflow": {
       "title": "Create a Teams Workflows webhook",
       "help": "administration/keys/#teams-workflow"
     }
+  },
+  "targets": [
+    [
+      "source",
+      "elasticsearch",
+      "es_api_key",
+      "elasticsearch-read-key"
+    ],
+    [
+      "secret",
+      "es_api_key",
+      null,
+      "elasticsearch-read-key"
+    ],
+    [
+      "source",
+      "elasticsearch",
+      "es_url",
+      "elastic-cloud-endpoint"
+    ],
+    [
+      "source",
+      "webhook",
+      "token",
+      "receiver-token"
+    ],
+    [
+      "source",
+      "hec",
+      "token",
+      "hec-token"
+    ],
+    [
+      "source",
+      "azure_event_hub",
+      "connection_string",
+      "event-hubs-connection"
+    ],
+    [
+      "enrichment",
+      "virustotal",
+      null,
+      "virustotal-key"
+    ],
+    [
+      "secret",
+      "virustotal_api_key",
+      null,
+      "virustotal-key"
+    ],
+    [
+      "enrichment",
+      "abuseipdb",
+      null,
+      "abuseipdb-key"
+    ],
+    [
+      "secret",
+      "abuseipdb_api_key",
+      null,
+      "abuseipdb-key"
+    ],
+    [
+      "enrichment",
+      "urlhaus",
+      null,
+      "abusech-auth-key"
+    ],
+    [
+      "enrichment",
+      "threatfox",
+      null,
+      "abusech-auth-key"
+    ],
+    [
+      "enrichment",
+      "malwarebazaar",
+      null,
+      "abusech-auth-key"
+    ],
+    [
+      "enrichment",
+      "greynoise",
+      null,
+      "greynoise-key"
+    ],
+    [
+      "secret",
+      "openai_api_key",
+      null,
+      "openai-key"
+    ],
+    [
+      "secret",
+      "anthropic_api_key",
+      null,
+      "anthropic-key"
+    ],
+    [
+      "notification",
+      "teams",
+      null,
+      "teams-workflow"
+    ]
   ]
 }

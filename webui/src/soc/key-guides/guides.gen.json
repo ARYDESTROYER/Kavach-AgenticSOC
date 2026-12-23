@@ -92,7 +92,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 6: paste the key into API key (read-only)",
             "alt": "The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it.",
             "light": {
               "src": "assets/guides/console/guide-elastic-connect-light.webp",
@@ -155,7 +155,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 2: paste the endpoint into Elasticsearch URL",
             "alt": "The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it.",
             "light": {
               "src": "assets/guides/console/guide-elastic-connect-light.webp",
@@ -225,7 +225,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 3: copy the Address the saved source shows",
             "alt": "A saved Generic Webhook source's Connection section in this Console: the Address, ending in /api/ingest/edr-webhook, with its Copy button.",
             "light": {
               "src": "assets/guides/console/guide-webhook-address-light.webp",
@@ -374,7 +374,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 4: paste the connection string and the event hub name",
             "alt": "The Configure step of Add a source for Azure Event Hubs in this Console: the Connection string field with Where do I find this? under it, then the Event Hub name field.",
             "light": {
               "src": "assets/guides/console/guide-eventhub-connect-light.webp",
@@ -428,11 +428,11 @@
           }
         },
         {
-          "text": "Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**.",
+          "text": "Paste it into **VirusTotal API key**: on the VirusTotal enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**.",
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 2: paste the key and select Save",
             "alt": "The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button.",
             "light": {
               "src": "assets/guides/console/guide-enrichment-virustotal-light.webp",
@@ -494,11 +494,11 @@
           }
         },
         {
-          "text": "Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC.",
+          "text": "Paste it into **AbuseIPDB API key**: on the AbuseIPDB enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**. The free plan allows 1,000 checks a day, reset at midnight UTC.",
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 2: paste the key and select Save",
             "alt": "The AbuseIPDB enrichment panel in this Console: the Key section with the AbuseIPDB API key field and its Save button.",
             "light": {
               "src": "assets/guides/console/guide-enrichment-abuseipdb-light.webp",
@@ -566,7 +566,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 3: paste the Auth-Key and select Save",
             "alt": "The URLhaus enrichment panel in this Console: the Key section with the abuse.ch Auth-Key field and its Save button.",
             "light": {
               "src": "assets/guides/console/guide-enrichment-urlhaus-light.webp",
@@ -637,7 +637,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 2: paste the key and select Save",
             "alt": "The GreyNoise Community enrichment panel in this Console: the Key section with the GreyNoise API key field and its Save button.",
             "light": {
               "src": "assets/guides/console/guide-enrichment-greynoise-light.webp",
@@ -724,7 +724,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 3: the OpenAI API key field in the setup wizard",
             "alt": "The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it.",
             "light": {
               "src": "assets/guides/console/guide-ai-keys-light.webp",
@@ -793,7 +793,7 @@
           "code": null,
           "figure": {
             "kind": "console",
-            "title": "In this Console",
+            "title": "Step 3: the Anthropic API key field in the setup wizard",
             "alt": "The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it.",
             "light": {
               "src": "assets/guides/console/guide-ai-keys-light.webp",

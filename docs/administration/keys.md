@@ -21,7 +21,7 @@ Each guide shows where to create or find a key or address, and where it goes in 
     ![A drawing of the VirusTotal profile menu with API key highlighted (1) and the API key page showing the key with a Copy button (2).](../assets/guides/virustotal-key/apikey-light.svg#only-light)
     ![A drawing of the VirusTotal profile menu with API key highlighted (1) and the API key page showing the key with a Copy button (2).](../assets/guides/virustotal-key/apikey-dark.svg#only-dark)
 
-2. Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**.
+2. Paste it into **VirusTotal API key**: on the VirusTotal enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**.
 
     ![The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button.](../assets/guides/console/guide-enrichment-virustotal-light.webp#only-light)
     ![The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button.](../assets/guides/console/guide-enrichment-virustotal-dark.webp#only-dark)
@@ -39,7 +39,7 @@ Each guide shows where to create or find a key or address, and where it goes in 
     ![A drawing of the AbuseIPDB account page with API keys highlighted in its menu (1) and a button that creates a key (2).](../assets/guides/abuseipdb-key/keys-light.svg#only-light)
     ![A drawing of the AbuseIPDB account page with API keys highlighted in its menu (1) and a button that creates a key (2).](../assets/guides/abuseipdb-key/keys-dark.svg#only-dark)
 
-2. Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC.
+2. Paste it into **AbuseIPDB API key**: on the AbuseIPDB enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**. The free plan allows 1,000 checks a day, reset at midnight UTC.
 
     ![The AbuseIPDB enrichment panel in this Console: the Key section with the AbuseIPDB API key field and its Save button.](../assets/guides/console/guide-enrichment-abuseipdb-light.webp#only-light)
     ![The AbuseIPDB enrichment panel in this Console: the Key section with the AbuseIPDB API key field and its Save button.](../assets/guides/console/guide-enrichment-abuseipdb-dark.webp#only-dark)

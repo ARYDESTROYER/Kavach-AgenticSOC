@@ -5,14 +5,20 @@
  */
 import type { AuthField, ConnectorManifest } from '@/lib/types';
 
-import rawIndex from './guide-index.gen.json';
+// Named imports only, so the bundle carries the two used keys and not `schema` or `generator`.
+import { guides as rawGuides, targets as rawTargets } from './guide-index.gen.json';
 import type { GuideSurface, KeyGuideIndexEntry, KeyGuideIndexFile } from './types';
 
-const INDEX = rawIndex as KeyGuideIndexFile;
+const GUIDES = rawGuides as KeyGuideIndexFile['guides'];
+
+/** The index rows as entries, each with its guide's title and Help Center path. */
+const ENTRIES: readonly KeyGuideIndexEntry[] = (rawTargets as KeyGuideIndexFile['targets']).map(
+  ([surface, id, field, guide]) => ({ surface, id, field, guide, title: GUIDES[guide].title, help: GUIDES[guide].help }),
+);
 
 /** Every index entry (tests and the Browse connectors list read it). */
 export function guideIndexEntries(): readonly KeyGuideIndexEntry[] {
-  return INDEX.entries;
+  return ENTRIES;
 }
 
 /**
@@ -21,7 +27,7 @@ export function guideIndexEntries(): readonly KeyGuideIndexEntry[] {
  * (`secret`, `notification`) the entry's field is `null` and `field` is ignored.
  */
 export function findGuide(surface: GuideSurface, id: string, field?: string | null): KeyGuideIndexEntry | null {
-  const forTarget = INDEX.entries.filter((entry) => entry.surface === surface && entry.id === id);
+  const forTarget = ENTRIES.filter((entry) => entry.surface === surface && entry.id === id);
   if (!forTarget.length) return null;
   if (field) {
     const exact = forTarget.find((entry) => entry.field === field);

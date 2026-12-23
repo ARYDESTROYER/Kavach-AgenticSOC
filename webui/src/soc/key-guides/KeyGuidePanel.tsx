@@ -53,8 +53,9 @@ export function checkedOnText(guide: Pick<KeyGuide, 'verified_on' | 'verified_ag
 }
 
 /**
- * A picture's caption. A drawing's title already names its step ("Step 2: open API keys"),
- * so it is shown as written; any other title is led by its step ("Step 6. In this Console").
+ * A picture's caption. A drawing's or this Console's picture title already names its step
+ * ("Step 2: open API keys", "Step 6: paste the key into API key (read-only)"), so it is shown
+ * as written; any other title is led by its step.
  */
 export function pictureCaption(step: number, figure: Pick<KeyGuideFigure, 'title'>): string {
   return /^Step \d+:/.test(figure.title) ? figure.title : `Step ${step}. ${figure.title}`;

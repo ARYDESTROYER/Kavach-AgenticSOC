@@ -20,10 +20,20 @@ export interface KeyGuideIndexEntry {
   help: string;
 }
 
+/** One target row of the index file: `[surface, id, field, guide id]`. */
+export type KeyGuideIndexTarget = [GuideSurface, string, string | null, string];
+
+/**
+ * `guide-index.gen.json` (schema 2, review KGD2-C1): each guide's title and Help Center path
+ * once, then one compact row per target, so the hosts' shared chunk repeats no text.
+ * `lookup.ts` reads `guides` and `targets` as named imports, so the bundle leaves out
+ * `schema` and `generator`.
+ */
 export interface KeyGuideIndexFile {
-  schema: 1;
+  schema: 2;
   generator: 'scripts/build_key_guides.py';
-  entries: KeyGuideIndexEntry[];
+  guides: Record<string, { title: string; help: string }>;
+  targets: KeyGuideIndexTarget[];
 }
 
 /**
@@ -39,7 +49,7 @@ export interface KeyGuideImage {
 
 export interface KeyGuideFigure {
   kind: 'schematic' | 'console';
-  /** The frame title; for a Console crop the fixed "In this Console". */
+  /** The picture title: "Step n: " and what it shows, for a drawing and a Console crop alike. */
   title: string;
   alt: string;
   light: KeyGuideImage;

@@ -93,6 +93,7 @@ POST /_security/api_key
 text = "Paste the value into the read-only key field: **API key (read-only)** on a source, or **Elasticsearch read-only API key** in **Settings**, **Secret keys**. On a source, select **Test connection**: its identity and privileges checks confirm that the key can read and nothing more."
 [guide.steps.figure]
 console = "guide-elastic-connect"
+title = "Step 6: paste the key into API key (read-only)"
 alt = "The Connection section of a new Elasticsearch source in this Console: the Elasticsearch URL field and below it the API key (read-only) field, each with Where do I find this? under it."
 
 [[guide.frames]]

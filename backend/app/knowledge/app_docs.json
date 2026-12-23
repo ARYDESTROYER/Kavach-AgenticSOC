@@ -7522,7 +7522,7 @@
    "page": "administration/keys.md",
    "anchor": "virustotal-key",
    "heading": "Find your VirusTotal API key",
-   "text": "*Checked on 22 December 2026 against the VirusTotal API documentation.*\n\nWarning:\nThe free public API allows 4 lookups a minute and 500 a day and must not be used in commercial products or services. Check VirusTotal's terms before using the free key at work.\n\n1. Sign in to VirusTotal, open your profile menu and select **API key** (1). The page is `virustotal.com/gui/my-apikey`. Copy the key (2).\n\n2. Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**.\n\n3. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_VIRUSTOTAL_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.\n\n**Official documentation:** Public vs Premium API (VirusTotal documentation), API overview (VirusTotal documentation)",
+   "text": "*Checked on 22 December 2026 against the VirusTotal API documentation.*\n\nWarning:\nThe free public API allows 4 lookups a minute and 500 a day and must not be used in commercial products or services. Check VirusTotal's terms before using the free key at work.\n\n1. Sign in to VirusTotal, open your profile menu and select **API key** (1). The page is `virustotal.com/gui/my-apikey`. Copy the key (2).\n\n2. Paste it into **VirusTotal API key**: on the VirusTotal enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**.\n\n3. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_VIRUSTOTAL_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.\n\n**Official documentation:** Public vs Premium API (VirusTotal documentation), API overview (VirusTotal documentation)",
    "console": []
   },
   {
@@ -7530,7 +7530,7 @@
    "page": "administration/keys.md",
    "anchor": "abuseipdb-key",
    "heading": "Create an AbuseIPDB API key",
-   "text": "*Checked on 22 December 2026 against the AbuseIPDB API documentation.*\n\n1. Create a free AbuseIPDB account and open **API keys** (1), at `abuseipdb.com/account/api/keys`. Create a key (2) and copy it.\n\n2. Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC.\n\n3. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSEIPDB_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.\n\n**Official documentation:** API documentation (AbuseIPDB documentation)",
+   "text": "*Checked on 22 December 2026 against the AbuseIPDB API documentation.*\n\n1. Create a free AbuseIPDB account and open **API keys** (1), at `abuseipdb.com/account/api/keys`. Create a key (2) and copy it.\n\n2. Paste it into **AbuseIPDB API key**: on the AbuseIPDB enrichment panel, then select **Save**; or in **Settings**, **Secret keys**, then select **Save changes**. The free plan allows 1,000 checks a day, reset at midnight UTC.\n\n3. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSEIPDB_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.\n\n**Official documentation:** API documentation (AbuseIPDB documentation)",
    "console": []
   },
   {
