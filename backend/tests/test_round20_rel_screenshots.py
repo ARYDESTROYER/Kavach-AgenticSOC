@@ -117,6 +117,19 @@ def test_the_validator_bounds_a_desktop_width_and_a_crop_top() -> None:
     assert not take._crop_ok({"selector": "main", "box": [752, 470], "top": "8"})
 
 
+def test_a_fit_crop_names_its_column_and_the_key_guide_crops_use_one() -> None:
+    """Round 21 (KGD review KX-1): ``fit`` names the column the capture draws at most the
+    box's width, so a wide form wraps inside the frame; only a boxed crop may carry it, and
+    every key guide crop does."""
+    assert take._crop_ok({"selector": "main", "box": [608, 380], "top": 16, "fit": "main"})
+    assert not take._crop_ok({"selector": "main", "box": [608, 380], "fit": ""})
+    assert not take._crop_ok({"selector": "main", "box": [608, 380], "fit": 576})
+    assert not take._crop_ok({"selector": "main", "fit": "main"})
+    guides = [t for t in MANIFEST["targets"] if t["out"].startswith("docs/assets/guides/console/")]
+    assert guides
+    assert all(isinstance(t["crop"].get("fit"), str) and t["crop"]["fit"] for t in guides)
+
+
 def test_predecessors_and_dependants_follow_the_step_table() -> None:
     assert take.predecessors(STEPS, "fresh.test")[-2:] == ["fresh.choose-connector", "fresh.connect"]
     assert take.predecessors(STEPS, "fresh.create-admin") == []

@@ -241,6 +241,45 @@ async function removeCallouts(page) {
   await page.evaluate(() => document.getElementById('__shots_callouts')?.remove());
 }
 
+/**
+ * A crop's `fit` (Round 21, KGD review KX-1): the column the selector names (the crop
+ * element's nearest ancestor that matches, or itself) is drawn narrower for the shot, so the
+ * crop element is the box's width less 16 px a side and a column wider than the box wraps
+ * inside the frame instead of being cut at its right edge. A column with padding of its own is
+ * widened by that padding, measured once. Returns whether it applied; `unfitCrop` puts the
+ * width back.
+ */
+async function fitCrop(page, crop) {
+  if (!crop || typeof crop.fit !== 'string' || !Array.isArray(crop.box)) return false;
+  const width = crop.box[0] - 32;
+  const element = page.locator(crop.selector).first();
+  const applied = await element.evaluate((el, { fit, width }) => {
+    const target = el.closest(fit) || document.querySelector(fit);
+    if (!target) return false;
+    target.setAttribute('data-shots-fit', target.style.maxWidth);
+    target.style.maxWidth = `${width}px`;
+    return true;
+  }, { fit: crop.fit, width });
+  if (!applied) throw new Error(`the crop's fit element ${crop.fit} was not found`);
+  await sleep(150);
+  await element.evaluate((el, { width }) => {
+    const target = document.querySelector('[data-shots-fit]');
+    const short = width - el.getBoundingClientRect().width;
+    if (target && short > 0.5) target.style.maxWidth = `${width + Math.round(short)}px`;
+  }, { width });
+  await sleep(300);
+  return true;
+}
+
+async function unfitCrop(page) {
+  await page.evaluate(() => {
+    for (const el of document.querySelectorAll('[data-shots-fit]')) {
+      el.style.maxWidth = el.getAttribute('data-shots-fit') || '';
+      el.removeAttribute('data-shots-fit');
+    }
+  });
+}
+
 /** The box of a crop: the element padded 16 px, or a 16:10 box of `box` CSS pixels around it. */
 async function cropClip(page, crop, viewport) {
   if (!crop) return null;
@@ -295,6 +334,7 @@ async function shoot(state, target, keys) {
   }
   await parkPointer(page, viewport);
   await settle(page);
+  const fitted = await fitCrop(page, target.crop);
   const snapshot = await page.evaluate(collectSnapshot);
   const clip = await cropClip(page, target.crop, viewport);
   const frame = clip ? [clip.width, clip.height] : [viewport.width, viewport.height];
@@ -340,6 +380,7 @@ async function shoot(state, target, keys) {
     caret: target.motion ? 'initial' : 'hide',
   });
   if (drawable.length) await removeCallouts(page);
+  if (fitted) await unfitCrop(page);
   result.targets[target.id] = {
     png,
     snapshot,
@@ -795,16 +836,13 @@ const STEPS = {
     const sheet = main.locator('[data-testid="enrichment-provider-sheet"]');
     if (await sheet.isVisible().catch(() => false)) await main.keyboard.press('Escape');
     // A saved push source's Address is this Console's own address. A second browser opens
-    // the Console under a documentation host name that resolves to it, so the Address reads
-    // http://soc.example.com/api/ingest/edr-webhook and never a loopback address or a port.
-    const port = new globalThis.URL(URL).port;
-    const base = `http://${SHOWN_CONSOLE_HOST}`;
-    const other = await chromium.launch({
-      args: [
-        `--host-resolver-rules=MAP ${SHOWN_CONSOLE_HOST}:80 127.0.0.1:${port}`,
-        `--unsafely-treat-insecure-origin-as-secure=${base}`,
-      ],
-    });
+    // the Console under an https documentation host whose every request the browser context
+    // answers from the scene's Console, so the Address reads
+    // https://soc.example.com/api/ingest/edr-webhook (the TLS a token needs, KGD review C4) and
+    // never a loopback address or a port. The page is a secure context, so a reload keeps its
+    // sign-in.
+    const base = `https://${SHOWN_CONSOLE_HOST}`;
+    const other = await chromium.launch();
     s.restorePage = async () => {
       s.page = main;
       s.restorePage = null;
@@ -817,6 +855,17 @@ const STEPS = {
       timezoneId: 'UTC',
       colorScheme: 'light',
       reducedMotion: 'reduce',
+    });
+    await context.route(`${base}/**`, async (route) => {
+      const asked = new globalThis.URL(route.request().url());
+      // The realtime stream never ends, so it cannot be answered whole: the Console polls.
+      if (asked.pathname === '/api/events') return route.abort();
+      try {
+        const response = await route.fetch({ url: `${URL}${asked.pathname}${asked.search}`, maxRedirects: 0 });
+        await route.fulfill({ response });
+      } catch {
+        await route.abort().catch(() => {});
+      }
     });
     const page = await context.newPage();
     page.setDefaultTimeout(30_000);
@@ -868,7 +917,7 @@ const STEPS = {
     await sleep(300);
     s.facts['fresh.webhook-saved'] = { address: await textOf(address.locator('code').first()) };
     notes.length = 0;
-    if (!/^http:\/\/soc\.example\.com\/api\/ingest\/edr-webhook$/.test(s.facts['fresh.webhook-saved'].address)) {
+    if (!/^https:\/\/soc\.example\.com\/api\/ingest\/edr-webhook$/.test(s.facts['fresh.webhook-saved'].address)) {
       throw new Error('the saved source does not show its address under the documentation host');
     }
     return {};

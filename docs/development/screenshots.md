@@ -125,7 +125,10 @@ run the pipeline with `--only`, and run `backend/tests/test_round20_rel_screensh
   above, 0 to 64, for an element with something close above it), and an element whose top is
   off screen is first scrolled to the top of its pane. The chat page, the investigator's reads,
   the daily event review and the Health page are taken narrower than 1440 so the column or
-  panel they show fits the box whole.
+  panel they show fits the box whole. A key guide's Console crop is the same kind of box, 608 by
+  380, and names a `fit` column: for the shot that column is drawn so the crop's element is the
+  box less 16 pixels a side, so a form wider than the box wraps inside the frame instead of
+  being cut at its right edge.
 - Numbered callouts are drawn over the page, then removed: a 3 pixel amber ring with a 1 pixel
   dark ink line inside it, and an amber disc with the number just outside the ring's left edge,
   centred on its height, so targets that touch keep their numbers beside their own rings. When

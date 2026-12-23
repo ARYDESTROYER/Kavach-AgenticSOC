@@ -1220,7 +1220,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1243,7 +1244,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1266,7 +1268,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"wizard-ai-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1289,7 +1292,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"wizard-ai-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1312,7 +1316,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1335,7 +1340,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "section[id^=\"source-section-\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1358,7 +1364,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1381,7 +1388,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1404,7 +1412,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1427,7 +1436,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1450,7 +1460,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1473,7 +1484,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1496,7 +1508,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1519,7 +1532,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"enrichment-provider-keys\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1542,7 +1556,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"source-configuration\"]"
       },
       "motion": false,
       "annotate": [],
@@ -1565,7 +1580,8 @@
           608,
           380
         ],
-        "top": 16
+        "top": 16,
+        "fit": "[data-testid=\"source-configuration\"]"
       },
       "motion": false,
       "annotate": [],

@@ -217,6 +217,10 @@ def _crop_ok(crop: Any) -> bool:
         if not isinstance(top, int) or not 0 <= top <= 64:
             return False
         box = crop.get("box")
+        # ``fit`` (Round 21, KGD review KX-1): the selector of the column ``capture.mjs`` draws
+        # at most the box's width for the shot, so a wide column wraps instead of being cut.
+        if "fit" in crop and (box is None or not isinstance(crop["fit"], str) or not crop["fit"].strip()):
+            return False
         if box is None:
             return isinstance(crop["selector"], str) and bool(crop["selector"])
         return (isinstance(box, list) and len(box) == 2 and all(isinstance(v, int) for v in box)
