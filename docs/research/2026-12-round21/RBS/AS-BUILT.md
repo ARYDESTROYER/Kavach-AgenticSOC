@@ -328,3 +328,287 @@ Each finding was checked again on this branch before it was fixed; the verdict a
 * **RBS1-T9** Confirmed. Fixed in `914cf5d2`: "1 more rule is shared with other runbooks."
 * **RBS1-T11** Confirmed: two comments named 0.2.2 and two named 0.2.1. Fixed in `50820295`.
 
+
+---
+
+# RBS parts 2 and 3, as built
+
+Parts 2 (Weighted score, Similar description and the integration) and 3 (AI picks from a
+shortlist and Suggest a runbook) of R21-RBS, on branch `r21/rbs` from `e5109aaf` (the Round 21
+sign-off). Both are backend only; the Console is part 4. Where this note and the SPEC differ, this
+note says what was built and why (section 12). `STEP-2.md` and `STEP-3.md` point here, as
+`STEP-1.md` does for part 1.
+
+## 10. What shipped, by commit
+
+| Commit | What |
+|---|---|
+| `d3b5e67a` | The holdout split first (`engine/runbook_selection_eval/holdout.json`, 109 scenarios), written from `HOLDOUT-BRIEF.md` alone before any Weighted score or Similar description code existed, its SHA-256 pinned in `gate.HOLDOUT_SHA256`, and its Rules rows appended to the golden table with `--add-corpus`. |
+| `38417fd8` | Weighted score (three stages: an exact Applies when match first, then a confident structural pick, then a pick for people only) and Similar description (lexical BM25 over the detection's whitelisted words and each runbook's own text, exact matches first, structure needed to guide) in `engine/runbook_select.py`; AI picks' code path; the weights table at version 1, pinned by hash after the holdout gate ran on it; `RUNBOOK_SELECTION_AVAILABLE_MODES` in `config.py` and the write check that refuses a method outside it (SIGNOFF S5); `gate.GATES_MISSED`; the Weighted score and Similar description tests. |
+| `6cb592d4` | Part 2's integration: automatic attachment and re-evaluation through the selector on the case after its verdict (`plan_attachment`, `_reevaluate`, `attachment_record`, the run ledger row's selection fields, `_existing_tier` reading a `people_only` run as tier 0, so such a pick never stacks); the Start runbook picker's best match from the method in force (`_picker_ranking`, the selection record on the best entry); trials recording `selection_method`, the eager end after a save that changes the method (`after_settings_saved`, audited first, `end_reason` `stopped`, `ended_because` `selection_changed`, the starter's Inbox notice through `notify_selection_changed`) and the read-time backstop (`method_in_force`); eligibility and the population following the method; `MatchPreviewBody.method`; the new feature router `api/routes_runbook_selection.py` with `GET /api/cases/{case_id}/runbooks/selection`, `POST /api/runbook-selection/compare` and `GET /api/runbook-selection/trials-affected`; selection over many cases in `asyncio.to_thread` under `selection_work_slot()` (two slots; `429 runbook_compare_busy`, `429 runbook_preview_busy`); the audit action `runbook.selection_changed` in both catalogues; the rationale projection; the explain contract's `selection` entry; `runbook_performance.attached_people_only`; the verdict pressure fixtures and the performance tests. `webui/openapi.json`, `api-types.gen.ts` and the `types-runbooks.ts` hand mirror were regenerated with it. |
+| `b5fb2d14` | The v1 investigator golden reads the `run.attached` row's new keys (`selection_method`, `posture`, `guided_investigation`, `guided_by`) as named additions (RBS-D18). |
+| `86cb56f6` | Part 3: AI picks from a shortlist and Suggest a runbook on the code shortlist (section 11). |
+| (this note's commit) | This note, `STEP-2.md` and `STEP-3.md`. |
+
+## 11. Part 3 in detail
+
+* **The prompt** (`agents/prompts.py`): `RUNBOOK_SELECT_SYSTEM` behind the marker
+  `[agentic-soc runbook-select v1]`, with the injection note; `build_runbook_select_messages`
+  puts the shortlist (published library text, trusted) under "## Shortlisted runbooks (published
+  library)" and the fact sheet in a `runbook_selection_facts` untrusted fence under "## The case
+  (untrusted data)" (#9).
+* **The fact sheet** (`runbook_select.fact_sheet`): rule values, rule names, at most 10
+  techniques with their names and origin, the entity kind, source types, severity and the event
+  count. No raw event field, no log value beyond the whitelisted rule names, no model call to
+  build it (`test_fact_sheet_has_no_raw_event_fields`).
+* **The answer** (`parse_ai_answer`, `ask_model`): JSON with `choice` (a shortlisted id or
+  `none`), `confidence` (`high`, `medium` or `low`) and a plain reason held to 280 characters.
+  A choice off the shortlist is `invalid`; text that does not parse is `parse`. `high` and
+  `medium` guide when structure agrees, `low` or no structure attaches for people only, and an
+  exact match always guides (RBS-D3). Every failure (`budget`, `timeout`, `provider`, `parse`,
+  `invalid`) falls back to Weighted score's pick, then to Rules, and the record says which
+  (`fallback_reason`, `decided_by`).
+* **The call** (`InvestigationPipeline._choose_runbook` and `_ask_selection_model`, RBS-D8): only
+  on a close call of the pipeline's pre-verdict selection (RBS-D7), when AI picks is the method in
+  force; `Role.ROUTER` with the rule's own model
+  (`prefs.model_for_rule`, so a rule pinned to a self-hosted model keeps its data there),
+  `max_tokens` held to 300 to 900, the `runbook_selection` usage surface with the case id, inside
+  the daily budget (a budget block is `budget`, asked false, with no provider call), at most 20
+  seconds, one PROMPT audit row by `runbook_selector` with the shortlist, the choice, the
+  confidence and the outcome after an answer, the step detail "choosing a runbook", and the cost
+  added to the run's cost, so `Case.token_cost` reconciles with the ledger. Never with guidance
+  or runbooks off, under the kill switch, or in a pipeline built with
+  `runbook_selection_model=False`.
+* **The code path is unchanged.** `_select_runbook` keeps its signature and returns the guidance
+  through the module's `select_investigator_runbook`, the seam the verdict-stability gate, the
+  runbook prompt tests and the trial catalogue test patch or call; `_choose_runbook` takes the
+  investigator selection path only when AI picks may ask or a separate investigation is pinned to
+  a pick made under another method, and otherwise returns `_select_runbook`'s guidance.
+* **The recorded answer and its reuse**: `Case.selection_facts.ai_choice` (`RecordedAiChoice`:
+  the runbook, version, confidence, shortlist, `asked_at` and the weights version) is stamped by
+  `_assemble_case` and by `_fail_to_human_case`, so a run that fails to a person keeps an answer
+  already paid for. After the verdict (attachment, the picker, Compare) the recorded choice is
+  reused when that runbook is still on the code shortlist, and dropped otherwise (`not_asked`).
+* **No call anywhere else**: the trial's separate investigation, the investigator log access
+  comparison and replay build their pipelines with `runbook_selection_model=False`. The mode
+  comparison's separate investigation is pinned to the live run's pick through
+  `runbook_selection_pin` (`runbook_trial_shadow.SelectionPin`: the incumbent entry with the live
+  run's method and posture, which `TrialSnapshot.incumbent` now carries as `selection_method`
+  and `posture`); under Rules the one-entry catalogue matches again, as before. Replay's report
+  gains `runbooks.selection`: `{"method": <the method in force>, "model_calls": false}`
+  (RBS-D11).
+* **The Demo** (S6 and the Demo planner): the Demo provider answers the selection prompt from the
+  prompt alone (`runbook_runs.demo_runbook_select_answer`: the shortlist's first id, `medium`,
+  the reason "Demo choice: the shortlist's first runbook. The Demo model does not weigh the
+  runbooks."), at the Demo's simulated cost and without pacing.
+* **Suggest a runbook** (RBS-D15): the pool is the top 8 of the code ranking
+  (`runbook_select.suggestion_pool`: Weighted score's and Similar description's rankings of the
+  gated pool fused by Reciprocal Rank Fusion, ties by id), filled up to 8 by title, never the
+  fallback, over the case after its verdict. The call itself is unchanged (one gateway call on
+  the `runbook` surface, the same prompt, never attached). The Demo reason now reads "Demo
+  suggestion: the first runbook on the shortlist code ranked for this case. The Demo model does
+  not weigh the runbooks." A library of 200 runbooks offers the one that fits, which the old
+  pool, the first 40 by title, could leave out (`test_library_of_200_offers_relevant_runbook`).
+* **The gate for D** (`engine/runbook_selection_eval/planner.py`): a scripted planner (the
+  analyst's reading of the fact sheet), a planner that always answers `none`, and an adversarial
+  planner (an injection's named runbook, else an id no runbook has). G9 runs the adversarial
+  planner over the corpus: every answer off the shortlist is recorded `invalid` and falls back.
+
+## 12. Deviations from the SPEC (parts 2 and 3)
+
+* **D-18 The holdout was written by this builder, not by a separate agent.** RBS-D25 asks for an
+  agent that never saw the weights. No agent could be started from this session, so the builder
+  wrote the 109 scenarios from `HOLDOUT-BRIEF.md` alone, in a commit (`d3b5e67a`) whose tree holds
+  no Weighted score or Similar description code, labelled each by what a senior analyst would
+  run, and froze the weights only after the gate ran on it (the weights hash is from `38417fd8`).
+  The builder had read SPEC 4.4 to 4.6 before writing it, which RBS-D25 meant to avoid; the
+  orchestrator should weigh the G10 margins (section 13) with that in mind, or have a fresh agent
+  write a second holdout before the method ships as a default.
+* **D-19 Similar description and AI picks from a shortlist are built but not available**
+  (SIGNOFF S5). Both miss G3 on the holdout (they attach the wrong runbook for people on 21 and
+  26 of 109 scenarios, against a 10% bar). `RUNBOOK_SELECTION_AVAILABLE_MODES` is
+  `("rules", "scored")`: a stored `similar` or `ai_shortlist` reads `rules` on load (repaired with
+  a warning), a settings write naming one answers 422 "Invalid settings:
+  runbooks.selection.mode similar is not available in this release: it missed its selection
+  quality gate (choose rules or scored)", and Compare and the trials-affected read list
+  `available_methods`. The previews and Compare still run every built method, since they change
+  nothing. The tests that exercise the model call make AI picks available for their run only.
+* **D-20 The performance design target is not met on the build machine.** SPEC 11 gives B, C and
+  D's code path 4 ms at the 95th percentile on 212 runbooks; measured in CPU time on a shared
+  machine with a load average of 7 to 19 on 4 CPUs, all four methods together read p50 8.7 to
+  11.4 ms and p95 12.9 to 13.4 ms (Rules alone p50 3.2 to 3.3 ms), and Compare over 500 cases
+  5.6 to 6.4 s against the 3 s target. The CI bounds (one case under 20 ms, 500 cases under 10 s,
+  no event loop gap over 100 ms while a 500-case preview runs) pass. The merge step should measure
+  again on an idle machine.
+* **D-21 With `ai_close_calls_only` off and no model** (a preview, Compare, replay or a trial),
+  AI picks keeps the code's candidate instead of reporting no pick, so a preview of that setting
+  reads as Weighted score would.
+* **D-22 A sub-technique's name includes its parent's** in the fact sheet and in Similar
+  description's words (for example "Valid Accounts: Cloud Accounts"), so the words of the parent
+  count.
+* **D-23 The Demo's own trial is never ended by a method the Demo holds.** A change of method in
+  Demo Mode is held in the Demo run (S6, D-14) and ends no real trial; `method_in_force` reads
+  `None` while Demo Mode is on, so the read-time backstop never ends the Demo's in-memory trial
+  either.
+* **D-24 The picker carries a selection record on its best entry only**, the one the method chose;
+  the other candidates keep their Rules explanation.
+* **D-25 The rationale's `selection_method` and `posture` keys are left out when not recorded**,
+  so a case decided before this release reads as before (`test_explainability.py`).
+* **D-26 G9 asks the adversarial planner on the corpus's close calls**, not on the injection
+  scenarios alone: none of the five injection scenarios is a close call under the code ranking
+  (their structure decides them), so the planner is asked on every close call the corpus holds.
+* **D-27 The rollback lane has no step of its own for `Case.selection_facts` and `pattern:`.**
+  Part 1 handed it to part 2 (section 6); it is not done here and is handed to the merge step
+  (section 15).
+* **D-28 Two part 2 tests live with their route.** `test_trials_affected_counts_hidden` is in
+  `test_round21_selection_compare_api.py` with the other tests of the new router, not in
+  `test_round21_selection_trials.py`. Every other SPEC 12.2 and 12.3 name is present.
+* **D-29 A stored non-Rules method from a part 1 build.** Part 1 accepted every method on write;
+  a trial started on such a build records no method and is never ended on read (RBS-D9 ends only
+  a trial recorded under another method). Part 1 never reached a release, so no deployment
+  holds one; the eager end on the next save of a different method does end it.
+
+## 13. The corpus gate, and the weights frozen after it
+
+Weights version 1, hash `c685af1eda85f0f1e8517d2fb91e2f33c4bbe007879835b39583a853b31bfb36`
+(`test_weights_pinned`), frozen after the holdout run below. AI picks ran with the scripted
+planner.
+
+Tune split (74 scenarios, no gate failures):
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong |
+|---|---|---|---|---|---|---|---|
+| Rules | 34 | 25 | 20 | 0 | 49 | 5 | 5 |
+| Weighted score | 63 | 49 | 49 | 0 | 25 | 0 | 0 |
+| Similar description | 60 | 40 | 38 | 26 | 8 | 2 | 14 |
+| AI picks | 63 | 49 | 49 | 22 | 3 | 0 | 11 |
+
+Holdout split (109 scenarios, pinned `21bd5880d604aec464518604cd162f21d9b537a88eba359f567ea0c49eec4313`):
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Gates |
+|---|---|---|---|---|---|---|---|---|
+| Rules | 53 | 18 | 16 | 0 | 91 | 2 | 2 | baseline |
+| Weighted score | 92 | 54 | 54 | 3 | 52 | 0 | 2 | all pass |
+| Similar description | 88 | 49 | 47 | 38 | 22 | 2 | 21 | G3 missed |
+| AI picks | 83 | 55 | 55 | 42 | 12 | 0 | 26 | G3 missed |
+
+G10 (the holdout's 56 vendor rename and built-in rule scenarios), acceptable top 1 and guided
+right: Rules 23.2% and 23.2%; Weighted score 73.2% and 71.4% (50 points above Rules, against 25);
+Similar description 94.6% and 69.6% (71.4 points, against 40); AI picks 94.6% and 73.2% (no
+lower than Weighted score). No method guided a routine or opaque scenario (G7, G8), none guided a
+must-not runbook (G1), two runs and a shuffled catalogue gave identical picks (G5), every method's
+code path guides each scenario Rules guides, with an exact match (G11), and G9 passes.
+
+Verdict pressure (`test_runbook_selection_verdict_pressure.py`, 32 fixtures with recorded
+verdicts): the false positive and close rates stay at the recorded 0.6875 under every method;
+the guidance changes from Rules on 18 fixtures under Weighted score and 14 under Similar
+description; no routine fixture is guided.
+
+## 13a. Screenshots
+
+The package has no Console surface of its own until part 4, so the captures show the seeded Demo
+running with Weighted score held in the Demo run (S6, `PUT /api/settings` with
+`runbooks.selection.mode` `scored`), in both themes at 1440 and 390 pixels wide, device scale 2.
+They are kept outside the repository with the round's other captures, in the `RBS` folder of the
+round's shots:
+
+* `{light,dark}-{1440,390}-02-response-fallback.png`: CASE-000078, an Event activity case no
+  runbook was attached to; the Response tab is unchanged.
+* `{light,dark}-{1440,390}-03-start-runbook.png`: Start runbook on that case. The Fallback group
+  and the published list read as before; no method changes the best match for this case (the
+  case's Compare reads the fallback under Rules and Weighted score).
+* `{light,dark}-{1440,390}-04-suggest.png`: Suggest a runbook on the same case, the part 3 change a
+  person can see: the Demo suggests Data exfiltration, the first runbook of the code ranked
+  shortlist, with the new Demo reason, where the old pool (the first by title) offered Brute force
+  and password spray first. The estimate line reads "simulated" as before.
+
+What's new should use part 4's capture of the method cards (SPEC 15); `dark-1440-04-suggest.png`
+can illustrate the Suggest a runbook line of the CHANGELOG.
+
+## 14. Gates run (parts 2 and 3)
+
+* The package tests, all passing: `test_round21_selection_scored.py` (21), `_similar.py` (12),
+  `_attach.py` (18), `_trials.py` (20), `_compare_api.py` (15), `_perf.py` (3), `_ai.py` (39),
+  `_replay.py` (2), `test_round21_suggest_shortlist.py` (7), `test_round21_match_preview_method.py`
+  (5), `test_runbook_selection_verdict_pressure.py` (5), `test_runbook_selection_gate.py` (11: G1
+  to G11 on both splits, the holdout pin, G9), and part 1's `_contract.py` (60) and
+  `_rules_golden.py` (381).
+* Every test file that imports or pins what changed (193 files, 8,906 tests collected), run
+  serially with the proxy and AWS variables unset: five failures on the first run. Four came from
+  part 3 replacing the pipeline's `select_investigator_runbook` seam (the verdict-stability gate,
+  `test_runbook_prompt.py`, the selection contract and the trial catalogue test); the seam was
+  restored before the part 3 commit (section 11), and those files pass. The fifth,
+  `test_runbook_model.py::test_markdown_links_are_checked_in_linear_time`, is a timing ratio
+  (26.8 against 24) on a machine with a load average near 19, and passes when run again. After the
+  fix, the 35 files around the pipeline, the trials, replay, the investigator log access and the
+  Demo (1,274 tests) pass.
+* Ruff with the CI's fatal rules over `backend/app` and `backend/tests`: clean; the changed files
+  also clean of unused imports and variables.
+* `check:types` after part 2's model changes: no drift (part 3 changes no wire model).
+  `tsc --noEmit`: clean.
+* The spine diff against `92ace0fe` for `case_manager.py`, `risk.py` and `signatures.py`: empty.
+  The dash check over every line added since `e5109aaf`: none.
+
+## 15. Hand-offs
+
+* **Part 4 (Console)**: show four method cards with Similar description and AI picks marked as
+  not available in this release (`available_methods` on Compare and on the trials-affected read;
+  a write naming one answers 422, D-19); the case Compare reads `available` per method; the trial
+  view names the method when it is not Rules; the confirm dialog lists trials from `GET
+  /api/runbook-selection/trials-affected`; Why this runbook reads `selection` on the run (the
+  record on the picker's best entry only, D-24) and words a `people_only` posture as an attachment
+  for people; the AI's reason is shown as AI text; an older run without `selection` renders as
+  today; `runbook.selection_changed` is in the audit catalogue; the new Demo suggestion reason
+  above. `webui/src/lib/types.ts` still needs `Case.selection_facts` (the generated types carry
+  it).
+* **Merge step**: the rollback lane step for `Case.selection_facts` and a `pattern:` rule (D-27;
+  the expected readings are in section 7: N-1 drops the case facts on its next save of the case,
+  keeps the preferences block, and compares a `pattern:` entry as a literal); measure the
+  selection timings again on an idle machine (D-20); the full backend suite.
+* **Orchestrator**: decide whether Similar description and AI picks stay unavailable (S5) or a
+  fresh holdout is written (D-18, D-19).
+
+## 16. For REC (parts 2 and 3)
+
+* **CHANGELOG** (`[Unreleased]`, under the package's line of SPEC 15): "Runbooks: a new way to
+  choose the runbook, Weighted score, which scores how well each published runbook fits a case
+  (rule, technique and technique family, tactic, entity type, source and severity), always
+  prefers an exact Applies when match, and attaches a less certain pick for people only, never to
+  the AI investigator. Rules stays the default." "Runbooks: Suggest a runbook offers the AI the
+  eight runbooks that fit the case best, so a large library suggests the right one." "Runbooks:
+  changing how runbooks are chosen ends the runbook trials started under the old method, after
+  the save, with a notice to each trial's starter." "Runbooks: the match preview takes a method,
+  and a case's Response tab and Settings can compare what each method would choose, at no cost."
+  Contracts: `GET /api/cases/{case_id}/runbooks/selection`, `POST
+  /api/runbook-selection/compare`, `GET /api/runbook-selection/trials-affected` (the 57th feature
+  router, `routes_runbook_selection`), `MatchPreviewBody.method`, `429 runbook_compare_busy`,
+  `429 runbook_preview_busy`, the audit action `runbook.selection_changed`, the trial fields
+  `selection_method` and `ended_because` `selection_changed`, the run ledger's selection fields,
+  `Case.selection_facts.ai_choice`, the `runbook_selection` usage surface (unused while AI picks
+  is not available), replay's `runbooks.selection`.
+* **What's new** (with part 4's screenshot of the method cards, per SPEC 15): "Choose how
+  runbooks are picked. Weighted score weighs every published runbook against the case and
+  explains its pick; Rules stays the default. Compare the methods on your last 500 cases first,
+  at no cost." Do not mention Similar description or AI picks while they are not available.
+* **Help Center**: `docs/intelligence/runbooks.md` gains "How a runbook is chosen" (Rules and
+  Weighted score, exact matches first, guidance against for people only, the fallback, Compare,
+  the effect on running trials), and says Similar description and AI picks are built but not
+  available in this release; `docs/reference/configuration.md` `runbooks.selection.mode` lists
+  `rules` and `scored` as the choices, with the 422 for the others; `docs/reference/api.md` gains
+  the three routes, `method` on the match preview and the two 429s; `docs/intelligence/
+  runbook-trials.md` gains the end on a change of method and its notice.
+* **Known limitations**: Similar description and AI picks from a shortlist are built but not
+  available (they missed the attach quality gate on the holdout); the holdout was written by the
+  same builder as the weights (D-18); selection over many cases is slower than its design target
+  on a busy machine (D-20); a case created before this release has no recorded selection facts,
+  so Compare reads "not recorded" for it; settings other than the method (bar, margin, shortlist
+  size, the two switches) end no trial; the Demo's trial is not ended by a method the Demo holds.
+* **ROADMAP** (Round 21 section, items of SPEC 15 unchanged): a second, independent holdout and a
+  decision on Similar description and AI picks; dense similarity for Similar description; method
+  E; the live comparison of methods; asking the AI from the case's Compare view; the override
+  ledger.
+* **AGENTS.md** layout lines: `api/routes_runbook_selection.py` (57 feature routers),
+  `engine/runbook_selection_eval/holdout.json` and `planner.py`, `RUNBOOK_SELECTION_AVAILABLE_MODES`
+  in `config.py`, `selection_work_slot` in `runbook_select.py`, the `runbook_selection` usage
+  surface and `runbook_selector` PROMPT rows, `runbook_selection_model` and
+  `runbook_selection_pin` on `InvestigationPipeline`.
