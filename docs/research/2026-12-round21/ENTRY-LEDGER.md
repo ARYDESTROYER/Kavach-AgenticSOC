@@ -66,3 +66,11 @@ appends the merged figure.
 | SRC part 1 | 318,059 B | 0 B | 927 B | Console types only |
 | UIL | 310,091 B | 7,968 B smaller | 8,895 B | as built; the S4 imports take the design-system barrel out (8,602 B), UIL's own code adds 634 B against its 300 B allowance (UIL-R7, for the orchestrator) |
 | Wave 1 merged (`5616538d`) | **310,091 B** | 7,968 B smaller than R21-BASE | 8,895 B | measured on the merged head, stamped as CI builds it; equal to UIL's figure (WAVE1.md section 5) |
+| SRC part 2 | 310,091 B | 0 B | 8,895 B | measured on the merge commit `50e193e8`; marks and Browse connectors stay lazy |
+| KGD part 2 | 310,091 B | 0 B | 8,895 B | measured on `09d73798`; the trigger rides in the SecretField chunk, the panel is its own chunk (KGD C1 is a host chunk question, not the entry) |
+| UIG1 | 310,070 B | 21 B smaller | 8,916 B | as built and measured on `1098cb35`; the fact words, the severity word and the system states ride in chunks their pages already load (UIG1 AS-BUILT 3.4); the 21 B are not an allowance (W1) |
+| UIG2 | 310,094 B | 24 B | 8,892 B | measured on `2c76ae40`; 24 B of its 80 B allowance (the release pill as CSS) |
+| UIG2 follow-ups | 309,954 B | 140 B smaller | 9,032 B | measured on `2164c040`: with `HuntsPage` importing `system-states.ts`, Rollup moves `toPercentValue` off the entry into a lazy shared chunk; the preload map is unchanged; not an allowance (W1) |
+| RBS parts 2 to 4 | 309,954 B | 0 B | 9,032 B | measured on `7911bd5e`; the selection kit and Compare methods stay lazy |
+| TOUR part 1 | 309,954 B | 0 B | 9,032 B | measured on `044547d9`; part 2 holds TOUR's 350 B (best measured gate +351 B) |
+| Wave 2 merged (`12de7044`) | **309,954 B** | 137 B smaller than wave 1 | 9,032 B | the full `npm run build`, stamped as CI builds it; `bundle-first-paint` 41 of 41 (WAVE2.md section 5) |
