@@ -1,11 +1,8 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/cn';
-import {
-  FALLBACK_SOURCE_MARK,
-  SOURCE_MARK_BY_TYPE,
-  type SourceMarkDefinition,
-} from './assets/source-marks';
+import { FALLBACK_SOURCE_MARK, SOURCE_MARK_BY_TYPE } from './assets/source-marks';
+import { MarkGeometry } from './mark-geometry';
 
 export interface SourceMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>, 'children'> {
   /** Wire-compatible connector/source type. Unknown values use the generic mark. */
@@ -14,57 +11,6 @@ export interface SourceMarkProps extends Omit<React.SVGAttributes<SVGSVGElement>
   decorative?: boolean;
   /** Optional accessible override for plugin-defined connector names. */
   label?: string;
-}
-
-function MarkGeometry({ definition }: { definition: SourceMarkDefinition }) {
-  return (
-    <>
-      {definition.paths?.map((path, index) => (
-        <path
-          key={`p-${index}`}
-          d={path.d}
-          fill={path.fill ? 'currentColor' : 'none'}
-          stroke={path.fill ? 'none' : 'currentColor'}
-          strokeWidth={path.strokeWidth}
-          opacity={path.opacity}
-        />
-      ))}
-      {definition.circles?.map((circle, index) => (
-        <circle
-          key={`c-${index}`}
-          cx={circle.cx}
-          cy={circle.cy}
-          r={circle.r}
-          fill={circle.fill ? 'currentColor' : 'none'}
-          stroke={circle.fill ? 'none' : 'currentColor'}
-          opacity={circle.opacity}
-        />
-      ))}
-      {definition.rects?.map((rect, index) => (
-        <rect
-          key={`r-${index}`}
-          x={rect.x}
-          y={rect.y}
-          width={rect.width}
-          height={rect.height}
-          rx={rect.rx}
-          fill={rect.fill ? 'currentColor' : 'none'}
-          stroke={rect.fill ? 'none' : 'currentColor'}
-          opacity={rect.opacity}
-        />
-      ))}
-      {definition.lines?.map((line, index) => (
-        <line
-          key={`l-${index}`}
-          x1={line.x1}
-          y1={line.y1}
-          x2={line.x2}
-          y2={line.y2}
-          opacity={line.opacity}
-        />
-      ))}
-    </>
-  );
 }
 
 /** Theme-adaptive custom vector identity for a connector/source type. */
