@@ -42,6 +42,8 @@ export interface ConnectionSectionProps {
   /** The saved source id of an HTTP receiver (its address is shown). */
   savedId?: string | null;
   readOnly?: boolean;
+  /** Problems with a field's value found outside it, by field key (shown under that field). */
+  fieldErrors?: Partial<Record<string, string>>;
 }
 
 export function ingestAddress(sourceId: string): string {
@@ -59,6 +61,7 @@ export function ConnectionSection({
   deploymentAvailable,
   savedId,
   readOnly,
+  fieldErrors,
 }: ConnectionSectionProps) {
   const elastic = manifestIsElasticFamily(manifest);
   const fields = connectionFields(manifest).filter((f) => !(draft.useDeployment && DEPLOYMENT_ONLY_KEYS.has(f.key)));
@@ -102,7 +105,7 @@ export function ConnectionSection({
       ) : null}
       <div className="grid gap-4 md:grid-cols-2">
         {fields.map((f) => (
-          <div key={f.key} className={f.type === 'textarea' ? 'md:col-span-2' : undefined}>
+          <div key={f.key} className={f.type === 'textarea' ? 'md:col-span-2' : undefined} data-field-key={f.key}>
             <FieldRow
               field={f}
               idBase={`src-${manifest.source_type}${ids}`}
@@ -114,6 +117,7 @@ export function ConnectionSection({
               setConfig={setConfig}
               setSecret={setSecret}
               disabled={readOnly}
+              error={fieldErrors?.[f.key]}
             />
           </div>
         ))}

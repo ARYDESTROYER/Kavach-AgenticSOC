@@ -77,6 +77,8 @@ export interface FieldRowProps {
   setConfig: (key: string, v: unknown) => void;
   setSecret: (key: string, v: string) => void;
   disabled?: boolean;
+  /** A problem with this field's value from outside it (a syslog port another source listens on). */
+  error?: string | null;
 }
 
 export function FieldRow({
@@ -90,9 +92,12 @@ export function FieldRow({
   setConfig,
   setSecret,
   disabled,
+  error,
 }: FieldRowProps) {
   const id = `${idBase}-${f.key}`;
   const helpId = `${id}-help`;
+  const errorId = error ? `${id}-error` : undefined;
+  const describedBy = [f.help ? helpId : null, errorId].filter(Boolean).join(' ') || undefined;
   const lost = Boolean(f.secret) && secretLost.includes(f.key);
   const saved = Boolean(f.secret) && configuredSecrets.includes(f.key) && !lost;
   const invalid =
@@ -125,7 +130,7 @@ export function FieldRow({
         }
         labelAction={<ConnectorFieldHelp field={f} />}
         description={f.help}
-        error={invalid ? `${f.label} is required.` : undefined}
+        error={error || (invalid ? `${f.label} is required.` : undefined)}
         value={current}
         onChange={(next) => setConfig(f.key, next)}
         step="any"
@@ -163,9 +168,9 @@ export function FieldRow({
   let control: React.ReactNode;
   const common = {
     id,
-    'aria-invalid': invalid || undefined,
+    'aria-invalid': invalid || Boolean(error) || undefined,
     'aria-required': (Boolean(f.required) && f.default == null) || undefined,
-    'aria-describedby': f.help ? helpId : undefined,
+    'aria-describedby': describedBy,
     disabled,
   };
   switch (f.type) {
@@ -283,7 +288,12 @@ export function FieldRow({
       </div>
       {control}
       {help}
-      {invalid ? <p className="text-xs text-critical-text">{f.label} is required.</p> : null}
+      {error ? (
+        <p id={errorId} role="alert" className="text-xs text-critical-text">
+          {error}
+        </p>
+      ) : null}
+      {invalid && !error ? <p className="text-xs text-critical-text">{f.label} is required.</p> : null}
     </div>
   );
 }

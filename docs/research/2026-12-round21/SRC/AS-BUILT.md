@@ -385,3 +385,302 @@ stability gate) read 4,526 passed, 11 skipped and 0 failed; ruff 0.12.5 fatal se
 `docs:bundle` and `docs:check`, `check_version.py`, `build_release_notes.py --check` and
 `check_ci_contract.py` pass. The spine (`case_manager.py`, `risk.py`, `signatures.py`) still has
 an empty diff against `92ace0fe`, and no added line or commit message carries an en or em dash.
+
+---
+
+# SRC part 2, as built
+
+Branch `r21/src`, built on `e5109aaf` (Round 21 sign-off, wave 1 merged, UIL's loading language
+and FIX's held-back counts in place). Console only: no backend file, model, route, KV namespace,
+index, table, audit action or npm dependency is added. The entry chunk is unchanged in size.
+
+## 10. What shipped
+
+### 10.1 Marks and the logo policy (SPEC 7, SRC-D12, SRC-D24)
+
+* Ten source marks redrawn under their existing ids (Elasticsearch, Splunk, Microsoft Sentinel,
+  CrowdStrike, SentinelOne, Microsoft Defender, Wazuh, Kafka, RabbitMQ, Redis Streams), each a
+  category or transport drawing: three offset index cards, lines with a rising pulse, a radar
+  quarter with a sweep line, a tablet with a lens, a tower with a pulse, a laptop beside a phone with
+  a check, two server units with an eye, three lanes with a chevron, a hub with one line in and two
+  out, two wavy lines with dots.
+* Ten category marks (`design-system/assets/category-marks.ts`, `CategoryMark` on its own subpath
+  `@/design-system/category-mark`, never in the barrel): firewall (brick wall), endpoint (device
+  with a dot), identity and sign-in (person card), cloud audit (small cloud with a round check
+  badge), threat finding (flag), network detection (tripwire), network monitoring (small lens over a
+  two way arrow), operating system events (monitor with list lines), standard log format (key chips
+  with value lines), log pipeline (three short lines into a funnel, then an arrow).
+* `mark-geometry.tsx` holds the one geometry renderer both mark components use. Both catalogue maps
+  are built inside `/* @__PURE__ */` calls.
+* `DESIGN_SYSTEM_CATALOG.categoryAssets` lists the category marks; `assets` is unchanged. The
+  design system guide carries the seven point logo policy and the trademark notice.
+* `source-marks.policy.test.tsx` (9 tests): 31 source and 10 category marks, ids and geometry unique
+  across both, no two marks sharing more than half of their primitives, the ten redrawn ids kept and
+  none of their old paths left, no text, tspan, textPath, image or foreignObject element, every preset
+  category has a mark, the barrel exports neither `CategoryMark` nor the catalogue.
+* Mark sheet: `mark-sheet.html` and `build-mark-sheet.mjs` beside this note. Reviewed at 16 and
+  24 px in light, dark and forced colours: no two marks read as the same object. The groups compared
+  side by side were the laptops (Defender, endpoint), the monitors (syslog, operating system events),
+  the clouds (GCS, cloud audit), the lines with arrows (Kafka, Kinesis, log pipeline) and the lists
+  (SQS, standard log format); each pair differs in outline at 16 px. No mark carries a letterform or
+  traces a vendor logo: the redraws were compared against the Elastic cluster, the Splunk chevron,
+  the Sentinel shield, the CrowdStrike falcon, the SentinelOne letter, the Defender shield, the Wazuh
+  letter, the Kafka node graph, the RabbitMQ rabbit and the Redis stack.
+
+### 10.2 The catalogue (SPEC 5.3, 6.1, SRC-D13, SRC-D19)
+
+`ConnectorPicker` is one catalogue: the products (presets) in their eight groups in order, an empty
+group left out, then "Or choose a connector" and the connector groups. One search reads vendor,
+product name, keywords, group, connector name and ingest word ("fortinet", "cef" and "syslog" all find
+FortiGate); a visually hidden status line counts the matches ("1 product or connector matches"),
+and a visible sentence says when nothing does. Cards carry no bordered chip: the mark sits on the
+card, the title takes up to two lines, then the ingest word with the capability glyph and word
+(Fields mapped, Partly mapped, Message only), then the preset summary or the connector's full first
+sentence on up to three lines. "Not read by this backend yet" comes from `manifest.read_support`
+(KGD C2; absent reads as supported). One roving tab stop runs across products and connectors. A
+"Not built yet" list (computed from the mark catalogue less `generic` and the manifests present)
+and the trademark notice close the catalogue. `presets.ts` holds the pure helpers; the lookup used
+by the Sources list lives in `preset-lookup.ts` (10.6).
+
+### 10.3 The Add flow with a preset (SPEC 6.2, 6.3, SRC-D11, SRC R1)
+
+* Choosing a preset fills the draft (`applyPreset`: config, `preset_id`, `role` for a push
+  connector, the mapping fields, the ladder maximum, the pattern for a pull connector, the name; no
+  manifest default written). Connect or Configure opens with an intro Callout "Started from the
+  {name} preset" and "Use the plain connector instead" (`plainDraft` keeps the id, typed secrets and
+  a changed name), then the sender steps open: ordered steps with code spans, warnings as warning
+  Callouts, links that open in a new tab and say so, and "Verified on {day} against {source}.".
+* A syslog source shows the publish line with a link to the Help Center's publish section, and two
+  enabled syslog sources on one port, socket class and an overlapping address are stopped before
+  the save with "{name} already listens on {UDP or TCP} port {n}. Choose another port."
+* A push source gets "What this source sends" (`PushRoleSection`): nothing selected until a person
+  chooses, Alerts with its warning, Events, and Ignore only when stored.
+* The Severity section of a push source shows its severity values as a sentence with Remove.
+* Field mapping's "Check the mapping" shows the preset's synthetic sample with "Preview the sample"
+  and "Use my own payload"; results give address, user, host, rule, the severity in words and where
+  the time came from. `severity_scale_max` is sent only to a server whose manifests list presets.
+* The three new refusals land on their fields: `source_preset_unknown` returns to the catalogue with
+  an error Callout, `source_records_path_invalid` to Connect or Configure with the field focused,
+  `source_severity_map_invalid` to the mapping step under Severity.
+* Review lists Started from, Records are, the Severity ladder maximum and the evidence fields
+  sentence (three cases). Check delivery starts with the preset's sample.
+* SRC R1: a type change drops `records_path` for pull and syslog and `severity_value_map` for pull
+  before the save (`draftConfig`), so a carried key never draws a 422.
+
+### 10.4 Browse connectors (SPEC 6.4, SRC-D14, KGD C1)
+
+A lazy chunk (`soc/sources/browse/`). The Sources page offers Browse connectors in place of Add
+source in Demo mode and for a viewer without Manage sources, also on the empty page. A task sheet
+titled Connectors, focused on open, says why nothing can be connected ("Demo mode manages the
+sources, so nothing here can be connected now." or "Ask a SOC administrator to connect one.").
+Choosing a card shows its detail: how it ingests, the capability and what it means, "What it maps"
+(address, user, host, rule, rule name, severity, time, message), the sender steps, and the sample
+with the $0 preview for a viewer who manages sources; a connector shows its full description, "What
+it asks for" and `GuideSlot` inside `data-slot="connector-guides"` (returns `null` until KGD part
+2). Connect stays focusable, `aria-disabled`, described by the reason. "All connectors" returns to
+the catalogue, which stays mounted, with focus on the card chosen.
+
+### 10.5 The source page (SPEC 6.6, SRC-D15, SRC-D28, FIX hand-offs)
+
+* Header on `PageHeader`: "All sources" as the back link, the name, the status as a `StatusDot`
+  with its word in `controls`, one primary action (Test now for a manager, else Open in Logs) and a
+  "More actions" menu with the rest (Open in Logs when Test now is primary, Make primary, Turn on or
+  off, Remove source; nothing that changes a Demo source). A viewer with neither grant sees no
+  actions. The chip, the meta line and the title badges are gone.
+* Overview: "About this source" (status and reason, connector, Started from with "Set up the sender"
+  in an inspector sheet or "A preset this version does not include" with the id, how it ingests,
+  Primary, Role or a warning "Not declared" with "Choose in Configuration", Last test, Held until
+  their time and Read position with "See feeds"), then the findings, the key callout and the error.
+* Feeds tab: "Held until their time" with FIX's sentence and "Counted {relative}.", and "Read
+  position", only when the keys say something.
+* Configuration: "Started from the {name} preset on {day}." and the push role section.
+* Times: chart buckets read "{day}, {clock}" without the zone; each chart caption says "Times in
+  {zone}." once.
+* Test panel: the reserved C24 row right after C8 (FIX-D19); the C24 evidence view (a caption, Feed,
+  Events, Latest; nothing for a stored check, which keeps no evidence; FIX-X1); C16 says "read
+  position" and how far ahead (FIX-X2); Re-run this check stays focusable while it runs
+  (`aria-disabled`, FIX-X7); the summary bar pins under the Console's top bar on the page and every
+  row and control keeps a measured scroll margin below it (FIX-X8); Run and Stop share one width,
+  so the bar never rewraps when a run starts or ends (FIX-X9).
+
+### 10.6 Zero entry bytes
+
+The first build of part 2 added 61 bytes to the entry, all in its preload map: the Sources route's
+shared chunk was renamed after `presets.ts` (the chunk is named after its last module), and What's
+new's `InlineText` became a shared chunk because the sender steps imported it. The lookup the
+Sources list needs moved to `preset-lookup.ts`, the Sources page imports its mark before the status
+helpers so the shared chunk keeps the name `status`, and the steps render code spans through a
+local `StepText`. The first paint test now checks that no mark id reaches the entry, that
+`BrowseConnectors` is its own chunk not named in `index.html` or the entry's static imports, and
+that no first paint module imports the category marks or the preset helpers.
+
+### 10.7 Help Center
+
+`sources/presets.md` gains "Start from a preset" and "Browse connectors" and says no vendor logo
+ships; `sources/feeds-mapping.md` says what a push source sends and how severity values show;
+`sources/index.md` describes the header, the About panel and the held and read position rows. The
+console map is unchanged; the knowledge corpus is regenerated (1,536 chunks).
+
+## 11. Deviations
+
+1. Copy says "Demo mode" in lower case; the spelling guard refuses "Demo Mode" in Console copy.
+2. The mark sheet lives in this package's `SRC/` folder, not `src/` as SPEC 7.5 wrote.
+3. Three mark drawings differ from SPEC 7.3 to keep silhouettes apart: cloud audit is a small cloud
+   with a round check badge (a large cloud read as the GCS mark), standard log format drops the page
+   outline (it read as the File mark), log pipeline is lines into a funnel (the first draft read as
+   a mirrored letter E and as the Kinesis curves).
+4. `WizardSourceFlow` reads the source list itself when its host passes none, so `Wizard.tsx` is
+   not edited (S4 was already done by UIL).
+5. A preset whose vendor is "Any" titles its steps "Set up the sender".
+6. The connector detail's field list is titled "What it asks for"; secret fields end ", Secret".
+7. The About panel's "How it ingests" also says "Pulls every second", "Pulls, but Demo mode never
+   polls it" and "Pulls on a schedule" (no interval known).
+8. The info notes use Callout `intro`; the design system has no `info` intent.
+9. The C24 view shows each feed's id, not its pattern: C24's evidence holds `feed_id`, `future` and
+   `latest` only, and no "at least" flag.
+10. In Demo mode the source page's menu holds Open in Logs (SPEC 6.6); the Round 19 test that
+    expected no menu in Demo now checks that the menu holds nothing that changes the source.
+11. The back link's leave guard: `PageHeader` follows the router, whose guard asks only on a page
+    change, and `#/sources` is the same page, so the source page captures the click itself and asks
+    with its own dialog (the Round 19 behaviour), without editing `PageHeader`.
+12. Sender steps render through a local code span renderer, not What's new's `InlineText` (10.6);
+    preset text carries code spans only, never bold.
+13. The overflow menu sits after the primary in `actions` until UIG2's `menu` slot merges (SPEC
+    SRC-D28 foresees this).
+
+## 12. Measurements and gates
+
+* **Entry chunk**, stamped (`TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`, a 40 character
+  SHA, an ISO date): 310,091 bytes before (on `e5109aaf`) and 310,091 after; unstamped after
+  310,045. Equal stamped sizes mean equal unstamped ones. No bytes added.
+* **Bundle first paint** with `REQUIRE_DIST_BUILD=1` on the stamped build: 38 passed.
+* **Vitest**: the files touched or pinning what changed (design system, the connector picker, every
+  `soc/sources` suite, the Sources page, the four Wizard suites, first paint and the six guard
+  suites): 50 files, 615 tests passed, no stderr. New files: `ConnectorPicker.presets.test.tsx`
+  (9), `presets.test.ts` (10), `AddSourceFlow.presets.test.tsx` (12), `PushRoleSection.test.tsx`
+  (4), `BrowseConnectors.test.tsx` (4), `source-marks.policy.test.tsx` (9); `draft.test.ts` (+7),
+  `SourcePage.test.tsx` (header, About, held rows, Feeds rows, charts, the leave guard),
+  `Sources.test.tsx` (+4), `TestPanel.test.tsx` (+3), `evidence.test.tsx` (+4).
+* `tsc --noEmit` clean; eslint on every changed file 0 errors, 0 warnings; `npm run gates` passes
+  (37 tokens, contrast on 290 axes, no new arbitrary text size or raw hex, CVD ramps, 365 login
+  composites); the full `npm run build` clean (3,843 modules); `docs:check`, `check_docs.py` (102
+  pages) and `build_app_knowledge.py --check` (1,536 chunks) pass; the backend knowledge, preset and
+  documentation test files (11) pass with the proxy and AWS variables unset. `check:types` was not
+  needed: no backend model changed.
+* **axe** (WCAG 2.2 AA tags) in the seeded Demo, light and dark at 1440 px: the Sources list, the
+  Browse catalogue, the FortiGate detail with its preview, the Elasticsearch source page and its
+  Test tab: 0 violations.
+* **Layout shift** of Run again over a stored report on the Demo's Elasticsearch source, after the
+  input window: 1440 px 0.019, 390 px 0.032 (0.166 at 390 px before Run and Stop shared a width);
+  the remaining shift comes from rows that are shorter while checking than when done.
+
+### 12.1 Screenshots
+
+Taken in the seeded Demo at device scale 2, in the round's SRC screenshot folder (scratchpad, not
+committed): `mark-sheet-themes.png`, `mark-sheet-forced.png`; for each of 1440 and 390 px in light
+and dark: `sources-list-*`, `browse-catalogue-*`, `browse-search-fortinet-*`,
+`browse-detail-fortigate-*`, `browse-detail-fortigate-preview-*`, `source-page-elastic-*`,
+`source-page-syslog-*`; at 1440 px in both themes: `source-test-c24-*`. The Add flow with a preset
+cannot be shown in Demo mode, which offers no Add source; Vitest covers it.
+
+## 13. Hand-offs
+
+* **UIG2**: move the source page's "More actions" menu from `actions` into the `menu` slot (SPEC
+  SRC-D28). The page wraps `PageHeader` in a `contents` element whose click capture asks before
+  following "All sources" with an unsaved draft (11, item 11); a same-route option on the router's
+  guard or a back guard prop on `PageHeader` would let it go.
+* **TOUR part 2**: the reserved anchors are `data-tour="sources-browse"` on the Browse connectors
+  button (`pages/Sources.tsx`, `browseButton`) and `data-tour="catalogue-search"` on the
+  catalogue's search field (`components/ConnectorPicker.tsx`). Neither is added here.
+* **KGD part 2**: `soc/sources/browse/GuideSlot.tsx` returns `null`; its host
+  `ConnectorDetail.tsx` renders it for connectors only, inside `data-slot="connector-guides"`.
+  `BrowseConnectors.test.tsx` asserts the slot is empty and needs its last assertion updated when
+  the guides land.
+* **FIX**: X1, X2, X7, X8 and the reserved C24 row are done; X9 is measured in 12.
+* **REC**:
+  * CHANGELOG `[Unreleased]`, part 2 lines. Added: a product catalogue in Add a source, with vendor
+    search, capability words and the sender's steps; Browse connectors, also in Demo mode and for
+    viewers who cannot add a source; a sample preview before saving; what a push source sends
+    (Alerts or Events); ten category marks. Changed: ten source marks redrawn as category drawings
+    with no vendor logos; the source page header and its About panel; chart times name their zone
+    once. Fixed: the Test panel's bar no longer covers a focused row and no longer jumps when a run
+    starts; Re-run this check keeps focus; C24 and C16 evidence in plain words; a type change no
+    longer carries keys the new connector refuses.
+  * What's new highlight: "Find your product in Add a source. 16 products fill in the connector,
+    the format, the field mapping and the severity, show the steps on the vendor's side, and
+    preview a synthetic sample before you save. In Demo mode, Browse connectors shows them all."
+    Screenshot: `browse-detail-fortigate-preview-1440-light.png` (dark pair available), with
+    `browse-catalogue-1440-light.png` as the second image.
+  * Help Center pages: `sources/presets.md`, `sources/feeds-mapping.md`, `sources/index.md`,
+    `development/design-system.md`.
+  * Known limitations: the Add flow with a preset cannot be tried in Demo mode (Browse shows the
+    catalogue and the preview); severity values can be removed but not edited in the Console; a
+    test run over a stored report still moves rows slightly (12); a connector manifest without
+    `read_support` reads as supported; marks are reviewed by eye on the mark sheet, not by a raster
+    test.
+  * ROADMAP items: a severity values editor; equal row heights while checking, to take the stored
+    report run's layout shift to 0; a same-route leave guard in the router or `PageHeader`;
+    documentation screenshots of the Add flow from a non-Demo stack.
+
+## 14. Review and fixes (part 2)
+
+Two independent reviews read part 2 at `bd124d04`: one on the contract, correctness and the
+non-negotiables (C1 to C6, T1 to T3), one on the experience, copy, accessibility and loading (X1
+to X17, from a seeded Demo and a non-Demo pass). A first fixer started on the contract findings
+and stopped at a usage limit with its work uncommitted; the resumed fixer read that work, kept
+it (it matched the findings and passed its tests), finished what was missing (C5 in the wizard,
+a quiet refresh for X13, the Feeds tab half of C6, a stronger X6 test, a guard for an empty
+verified line, the Parquet format word) and committed it in six focused commits. Every finding
+was checked against `bd124d04` before its fix; each test below was checked to fail with the fix
+reverted: 46 mutations, 45 killed; the one survivor is equivalent (with the list loaded, the no
+match sentence cannot show without a query), and the X6 test was made to hold focus on the
+button after its first mutation survived.
+
+| Finding | Verdict | What changed |
+|---|---|---|
+| C1 (Turn on skips the port check) | Confirmed | `enableConflict` in `draft.ts`: the list's switch, its bulk Turn on (which counts the sources it has just turned on) and the source page's menu refuse with the reason and send no write. Tests in `draft.test.ts`, `Sources.test.tsx`, `SourcePage.test.tsx` |
+| C2 (catalogue with no manifests) | Confirmed | `notBuiltYet([])` is empty; the picker says the list is not available instead of no match; Browse shows the shared loading state while the list loads |
+| C3 (unknown preset category) | Confirmed | `hasCategoryMark`; a category this version cannot draw keeps the connector's mark (list row, card, detail) and its card is listed under Other products |
+| C4 (Choose in Configuration for every viewer) | Confirmed | Shown only to a viewer who manages sources outside Demo; others read "A SOC administrator can choose it." |
+| C5 (Events help ignores the routing mode in Add) | Confirmed | The Sources page passes `routingMode` to the flow; the wizard reads it on use (a dynamic import, so its chunk keeps its imports); tests for both |
+| C6 (At least 1 events) | Confirmed | One count chooses noun and verb on the About panel and the Feeds tab; tests for both |
+| T1 (older server test passes on broken code) | Confirmed | The test types a ladder maximum and runs for a server with and without `presets` |
+| T2 (no test on preset link hrefs or step markup) | Confirmed | `presetLinkHref` cases (javascript, http, user info, port, data, protocol relative, help) and a rendering test that steps and warnings stay text |
+| T3 (five behaviours untested) | Confirmed | Tests for the Configuration port error, Delivery starting from the sample with its content type only while unchanged, push role words, focus on the records path field after its 422, and no Severity values line on a pull source |
+| X1 (sender sheet body not inset) | Confirmed | Body inset `px-6 pb-6 pt-4`; the sheet opens on its title |
+| X2 (Demo Browse contradicts the list) | Confirmed | Not built yet marks a type the Demo's own sources use, "simulated in this Demo"; such a source's About reads "simulated in Demo mode" |
+| X3 (What it maps claims the default fields) | Confirmed | `mapsReading`: the preset's field; for a syslog CEF or LEEF preset what the parser reads from the message (from `receivers/formats.py`); the default fields only for a fully mapped preset; otherwise "Not set by this preset" with a footnote. The review's "Not in these records" is covered by the capability note above the list, so the rows do not repeat it |
+| X4 (port conflict not accessible) | Confirmed | `fieldErrors` on `ConnectionSection` and `FieldRow`: the sentence sits under Port with `role="alert"`, the input is `aria-invalid` and described by it; a blocked Continue focuses Port |
+| X5 (preview labels the rule name as rule) | Confirmed | The preview reads "rule name" and "Address", names the format in words and leaves out an empty message; one `ParsedEventItem` for both previews. Returning the rule id from the server is a part 1 follow-up |
+| X6 (focus lost after a control removes itself) | Confirmed | Focus moves to the step heading after Use the plain connector instead, and to the ladder field after Remove severity values, which is named and announced |
+| X7 (developer asides on cards) | Confirmed | `cardSentence`: the first sentence without asides or the clause after a semicolon, one plain sentence for Splunk HEC; the detail keeps the full description below; a file connector reads File tail |
+| X8 (links break when they wrap) | Confirmed | The link is inline with the icon after its last word |
+| X9 (vendor in the heading; capital in the stamp) | Confirmed | The steps are always headed "Set up the sender"; eleven `verified_against` texts start in lower case and the preset model refuses a capitalised sentence start |
+| X10 (one item menu) | Confirmed | When Open in Logs is the only other action it is a ghost button (UIG2 H3), as in Demo mode |
+| X11 (reason shown twice) | Confirmed | The header leaves the reason out while a detail is open; the footer keeps it, linked to Connect |
+| X12 (feed ids and a table of zeros in C24) | Confirmed | Feeds read by their names on the page; a pass shows its caption without the table |
+| X13 (list not reloaded after Add closes) | Confirmed (predates part 2) | Closing the flow refreshes the list in place, with no loading state or error banner, so an empty page never flickers |
+| X14 (Enter in an empty search; Not built yet unfiltered) | Confirmed | Enter chooses only for a search; Not built yet follows the search; the sentence points to "a product preset" |
+| X15 (copy consistency) | Confirmed | "Alerts and events"; the Cases caption says its days are in the SLA zone; the push Alerts help agrees with the warning; "Severity ladder maximum 8."; no "No message" line |
+| X16 (sample shown as one line; no way back) | Confirmed | A JSON sample is shown indented (the raw sample is still sent); "Use the sample" after "Use my own payload"; the empty result area says what will fill it |
+| X17 (two mark families look alike at 16 px) | Confirmed | Log pipeline is three nodes joined into a rounded pipe (id now `category.log_pipeline.merge-pipe`, SPEC 7.3 said `merge-arrow`); Splunk is three result bars on a baseline under its id. Checked by eye on the rebuilt mark sheet beside Kafka, Kinesis and Beats |
+
+Fixer gates, 23 December 2026: `tsc --noEmit` clean; eslint on every changed file 0 problems;
+`npm run gates` passes; `check:types` no drift; the package and guard Vitest files (50 files, 631
+tests) pass with no stderr; the stamped build (`TLSOC_VERSION=0.2.2`, testing, a 40 character SHA,
+an ISO date; 3,843 modules) gives an entry chunk of 310,091 bytes, unchanged from `e5109aaf`;
+bundle first paint with `REQUIRE_DIST_BUILD=1` 38 passed; `docs:check`, `check_docs.py` (102
+pages) and `build_app_knowledge.py --check` (1,536 chunks) pass; nine backend files (presets,
+parse preview, preset upsert, knowledge, key guides, shipped content, hidden characters, release
+records, Help Center) read 406 passed and 8 skipped with the proxy and AWS variables unset. In
+the seeded Demo, Browse marks Splunk, Microsoft Sentinel and QRadar as simulated, Enter in an
+empty search opens nothing, the CloudTrail detail reads "Not set by this preset" with its
+footnote, the FortiGate preview reads "rule name", the Splunk source's About reads "simulated in
+Demo mode" with Test now and Open in Logs as two buttons, and axe reports 0 violations on the
+detail and the page. The spine has an empty diff against `92ace0fe`, and no added line or commit
+message carries an en or em dash.
+
+Left for others: UIG2 keeps the one secondary action rule when it moves the menu into the
+`menu` slot; SRC part 1 may return the rule id beside the rule name in the parse preview (X5);
+REC adds the review fixes to the CHANGELOG part 2 lines (the port check on Turn on, Browse in
+Demo mode marking simulated types).

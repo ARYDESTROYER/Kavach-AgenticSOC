@@ -1,4 +1,9 @@
 /**
+ * Round 21 (SRC SPEC 6.6, SRC-D11): a source started from a preset says so above the sections
+ * ("Started from the {name} preset on {day}."); a push source has its role control; Severity
+ * shows a push source's severity values; a syslog port another enabled source listens on is
+ * refused before the save.
+ *
  * Round 19 SRC (sources SPEC 5.2 Configuration, 5.5, F5, F6): a saved source's settings as
  * page sections with a sticky bar: "Discard changes", "Test changes" (a draft test, never
  * stored) and "Save". One atomic save with the `updated_at` the page opened; a change
@@ -38,6 +43,8 @@ import { FeedsSection, type PatternCheckResult } from '../sections/FeedsSection'
 import { FieldMappingSection } from '../sections/FieldMappingSection';
 import type { FieldHints } from '../sections/hints';
 import { CorrelationSection, DisplaySection, SeveritySection } from '../sections/OtherSections';
+import { PushRoleSection } from '../sections/PushRoleSection';
+import { useTimeFormat } from '@/soc/appearance';
 import { TestPanel } from '../test/TestPanel';
 
 export interface ConfigurationTabProps {
@@ -58,6 +65,8 @@ export interface ConfigurationTabProps {
   routingMode?: string | null;
   onCheckPattern?: (pattern: string) => Promise<PatternCheckResult>;
   typeLabel: string;
+  /** Round 21: the saved sources (a syslog port another enabled source listens on is refused). */
+  sources?: SourceInstance[];
 }
 
 export function ConfigurationTab({
@@ -76,8 +85,13 @@ export function ConfigurationTab({
   routingMode,
   onCheckPattern,
   typeLabel,
+  sources,
 }: ConfigurationTabProps) {
+  const t = useTimeFormat();
   const readOnly = demo || !canManage || source.demo === true;
+  const presetId = typeof source.config?.preset_id === 'string' ? source.config.preset_id : null;
+  // SRC-D2: only a preset of this source's own type is named.
+  const preset = presetId ? manifest.presets?.find((p) => p.id === presetId && p.base_type === source.source_type) ?? null : null;
   const pull = manifestIsPull(manifest, source);
   const [showValidation, setShowValidation] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
@@ -85,7 +99,8 @@ export function ConfigurationTab({
   const [refusal, setRefusal] = React.useState<{ message: string; findings: string[]; remediation: string | null } | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
   const [testOpen, setTestOpen] = React.useState(false);
-  const problems = draftProblems(draft, manifest, source.configured_secrets ?? [], source.config);
+  const problems = draftProblems(draft, manifest, source.configured_secrets ?? [], source.config, sources);
+  const portError = showValidation ? problems.find((p) => p.field === 'port')?.sentence ?? null : null;
   const primaryAllowed = canBePrimary(source, manifest);
   const defaults = React.useMemo(() => {
     const d: Partial<Record<MappingKey, string>> = {};
@@ -189,6 +204,11 @@ export function ConfigurationTab({
         </Alert>
       ) : null}
 
+      {preset ? (
+        <p className="text-sm text-muted-foreground" data-testid="config-started-from">
+          Started from the {preset.name} preset{source.created_at ? ` on ${t.day(source.created_at, { year: 'always' })}` : ''}.
+        </p>
+      ) : null}
       <div className="space-y-8 rounded-lg border border-border bg-card p-4 sm:p-5">
         <DisplaySection draft={draft} onChange={setDraft} readOnly={readOnly} primaryAllowed={primaryAllowed} showId />
         <ConnectionSection
@@ -201,7 +221,10 @@ export function ConfigurationTab({
           savedId={source.id}
           deploymentAvailable={false}
           readOnly={readOnly}
+          // SRC-D6: a taken syslog port is said under the Port field too, once a save is tried.
+          fieldErrors={portError ? { port: portError } : undefined}
         />
+        {!pull ? <PushRoleSection draft={draft} onChange={setDraft} readOnly={readOnly} routingMode={routingMode} /> : null}
         {pull ? (
           <FeedsSection
             draft={draft}
@@ -214,7 +237,7 @@ export function ConfigurationTab({
         ) : null}
         <FieldMappingSection draft={draft} onChange={setDraft} hints={hints} defaults={defaults} readOnly={readOnly} push={!pull} />
         <CorrelationSection draft={draft} onChange={setDraft} readOnly={readOnly} />
-        <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} />
+        <SeveritySection draft={draft} onChange={setDraft} readOnly={readOnly} push={!pull} />
       </div>
 
       {!readOnly ? (

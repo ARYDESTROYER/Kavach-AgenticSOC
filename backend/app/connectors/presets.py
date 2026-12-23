@@ -162,6 +162,10 @@ class PresetLink(BaseModel):
         return self
 
 
+# First words that would be capitalised mid-sentence after "Verified on {day} against".
+_SENTENCE_STARTS = frozenset({"A", "An", "Both", "The", "These", "This"})
+
+
 class ConnectorPreset(BaseModel):
     """A named starting point over one connector (SRC SPEC 3.1)."""
 
@@ -206,6 +210,11 @@ class ConnectorPreset(BaseModel):
             check_text(text, f"{where} {label}")
         if not self.summary.endswith("."):
             raise ValueError(f"{where}: the summary ends with a full stop")
+        # The Console prints "Verified on {day} against {verified_against}.", so the text goes on
+        # the sentence: a common first word is lower case ("both pages", "the CEF parser").
+        words = self.verified_against.split()
+        if words and words[0] in _SENTENCE_STARTS:
+            raise ValueError(f"{where}: verified_against continues a sentence, so it starts in lower case")
         for i, step in enumerate(self.steps, 1):
             if not 1 <= len(step) <= 400:
                 raise ValueError(f"{where}: step {i} is 1 to 400 characters")
@@ -434,7 +443,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="Microsoft Learn"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against=("Both pages: the records envelope, category with the AdvancedHunting prefix, "
+        verified_against=("both pages: the records envelope, category with the AdvancedHunting prefix, "
                           "DeviceName, ActionType, RemoteIP, InitiatingProcessAccountName"),
     ),
     # ------------------------------------------------------------------ Identity
@@ -484,7 +493,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="Microsoft Learn"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against=("Both pages (role, menu path, categories, tenant) and a streamed SignInLogs record "
+        verified_against=("both pages (role, menu path, categories, tenant) and a streamed SignInLogs record "
                           "(callerIpAddress, resultDescription, properties.userPrincipalName)"),
     ),
     # ------------------------------------------------------------------ Cloud
@@ -552,7 +561,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="AWS documentation"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against=("The three AWS pages (random object names, SSE-KMS, export frequencies, severity "
+        verified_against=("the three AWS pages (random object names, SSE-KMS, export frequencies, severity "
                           "1.0 to 10.0, URL-encoded keys) and the GuardDuty Action reference"),
     ),
     ConnectorPreset(
@@ -663,7 +672,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="Google Cloud documentation"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against=("Both pages (one LogEntry per message, Create sink, the publisher role, Data Access "
+        verified_against=("both pages (one LogEntry per message, Create sink, the publisher role, Data Access "
                           "off by default) and the audit log filter on the Cloud Audit Logs page"),
     ),
     ConnectorPreset(
@@ -713,7 +722,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="Microsoft Learn"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against=("Both pages (the records envelope, the common schema with level one of "
+        verified_against=("both pages (the records envelope, the common schema with level one of "
                           "Informational, Warning, Error, Critical)"),
     ),
     # ------------------------------------------------------------------ Network monitoring
@@ -807,7 +816,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
             _fluent_bit_http(),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against="Both pages (policy/tuning/json-logs, ts as an epoch number, id.orig_h)",
+        verified_against="both pages (policy/tuning/json-logs, ts as an epoch number, id.orig_h)",
     ),
     # ------------------------------------------------------------------ Operating systems
     ConnectorPreset(
@@ -849,7 +858,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="Elastic documentation"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against=("Both pages, the System integration's security data stream and its winlog fields, "
+        verified_against=("both pages, the System integration's security data stream and its winlog fields, "
                           "and the event 4768 update of January 2025"),
     ),
     # ------------------------------------------------------------------ Standard formats
@@ -880,7 +889,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                 "msg=Login from a new country"),
         links=(_help_link(),),
         verified_on=_VERIFIED_ON,
-        verified_against="The CEF parser of this release",
+        verified_against="the CEF parser of this release",
     ),
     ConnectorPreset(
         id="generic-leef-syslog",
@@ -907,7 +916,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                 "src=198.51.100.7^dst=10.0.0.5^usrName=alice^sev=6^devTime=Dec 22 2026 10:00:00 UTC"),
         links=(_help_link(),),
         verified_on=_VERIFIED_ON,
-        verified_against="The LEEF parser of this release",
+        verified_against="the LEEF parser of this release",
     ),
     # ------------------------------------------------------------------ Log pipelines
     ConnectorPreset(
@@ -932,7 +941,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                 '"message":"powershell.exe -enc ..."}'),
         links=(_help_link(),),
         verified_on=_VERIFIED_ON,
-        verified_against="The ECS alias list of this release",
+        verified_against="the ECS alias list of this release",
     ),
     ConnectorPreset(
         id="log-shipper-http",
@@ -965,7 +974,7 @@ PRESETS: tuple[ConnectorPreset, ...] = (
                        publisher="Vector documentation"),
         ),
         verified_on=_VERIFIED_ON,
-        verified_against="Both pages (json_lines, json_date_key, json_date_format; codec, framing, bearer auth)",
+        verified_against="both pages (json_lines, json_date_key, json_date_format; codec, framing, bearer auth)",
     ),
 )
 

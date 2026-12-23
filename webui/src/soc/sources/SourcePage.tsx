@@ -1,11 +1,16 @@
 /**
- * Round 19 SRC (sources SPEC 5.2): one source's page, `#/sources?sourceId=<id>&tab=<tab>`.
- * A header ("All sources", the source mark, the name, Primary, a meta line with the
- * connector, how it ingests, its status and reason, the last event and the last test;
- * "Test now", "Open in Logs" and "More") over seven tabs for a pull source (Overview, Feeds,
- * Fields, Events, Test, Configuration, History) and five for a push source. A tab word the
- * page does not know opens Overview. Tabs keep their state while the page is open; the
- * Configuration draft survives tab switches and is guarded when leaving.
+ * Round 19 SRC (sources SPEC 5.2): one source's page, `#/sources?sourceId=<id>&tab=<tab>`,
+ * over seven tabs for a pull source (Overview, Feeds, Fields, Events, Test, Configuration,
+ * History) and five for a push source. A tab word the page does not know opens Overview. Tabs
+ * keep their state while the page is open; the Configuration draft survives tab switches and
+ * is guarded when leaving.
+ *
+ * Round 21 (SRC-D28, SPEC 6.6): the header is the page header (UIG2 H1 to H6): "All sources"
+ * as the back link, the name as the title, the status as a dot with its word beside it, one
+ * primary action (Test now for a manager, else Open in Logs) and one "More actions" menu with
+ * the rest. The icon chip, the meta line and the title badges are gone: those facts live in
+ * the Overview's About panel. Until UIG2's `menu` slot merges, the menu sits after the
+ * primary in `actions`.
  *
  * A lazy chunk: the Sources route imports it only when a source is opened.
  */
@@ -18,17 +23,15 @@ import { getEventsRouting } from '@/lib/api-events-routing';
 import { getSourceInsights, getSourceTestReport, runSourceTestGroup } from '@/lib/api-sources';
 import type { ConnectorManifest, EventsRoutingSummary, SourceHealthRow, SourceInstance } from '@/lib/types';
 import type { SourceInsights, SourceTestReport } from '@/lib/types-sources';
-import { SourceMark } from '@/design-system/source-mark';
 import { StatusDot } from '@/design-system/status-dot';
 import { properName } from '@/lib/proper-names';
-import { useTimeFormat } from '@/soc/appearance';
 import { useCan } from '@/soc/components/Can';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { PageContainer } from '@/soc/components/PageContainer';
+import { PageHeader } from '@/soc/components/PageHeader';
 import { useUnsavedChanges } from '@/soc/hooks/useDirtyDraft';
 import { canBePrimary, primaryConfirmed, PRIMARY_PULL_ONLY } from '@/soc/pages/sources-primary';
 import { useNavigateOptional, useNavigationBlocker } from '@/soc/router';
-import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import {
   DropdownMenu,
@@ -39,7 +42,7 @@ import {
 } from '@/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 
-import { applyFix, draftFrom, draftKey, splitIntoFeeds, type SourceDraft } from './draft';
+import { applyFix, draftFrom, draftKey, enableConflict, splitIntoFeeds, type SourceDraft } from './draft';
 import { ConfigurationTab } from './page/ConfigurationTab';
 import { DemoSourceSummary } from './page/DemoSourceSummary';
 import { OverviewTab } from './page/OverviewTab';
@@ -50,7 +53,6 @@ import {
   isPushSource,
   readLastTest,
   readSourceStatus,
-  lastEventMillis,
   SOURCE_TAB_LABELS,
   tabFromWord,
   tabsFor,
@@ -114,6 +116,7 @@ export default function SourcePage({ sourceId, tab, sources, connectors, health,
       health={health[source.id]}
       tabWord={tab}
       reload={reload}
+      sources={sources}
     />
   );
 }
@@ -124,14 +127,15 @@ function SourcePageBody({
   health,
   tabWord,
   reload,
+  sources,
 }: {
   source: SourceInstance;
   manifest: ConnectorManifest | null;
   health?: SourceHealthRow;
   tabWord?: string;
   reload: () => Promise<void> | void;
+  sources: SourceInstance[];
 }) {
-  const t = useTimeFormat();
   const navigate = useNavigateOptional();
   const canManage = useCan('sources', 'manage');
   const canReadCases = useCan('cases', 'read');
@@ -195,11 +199,23 @@ function SourcePageBody({
   }, [seedKey, seed, dirty]);
   useUnsavedChanges(dirty && canManage && !demo);
   useNavigationBlocker(dirty && canManage && !demo, LEAVE);
+  // The page header's back link stays on this route (`#/sources`), which the router's guard
+  // does not ask about (only a page change), so the page asks itself before following it.
+  // Capturing the click keeps PageHeader unchanged; a modified click (new tab) is left alone.
   const [pendingBack, setPendingBack] = React.useState(false);
-  // Where focus goes back when a confirmation is cancelled (both open from code, not a trigger).
-  const backRef = React.useRef<HTMLButtonElement>(null);
+  const backRef = React.useRef<HTMLElement | null>(null);
+  const guardBack = (event: React.MouseEvent<HTMLDivElement>) => {
+    if (!(dirty && canManage && !demo)) return;
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = (event.target as Element | null)?.closest?.('a');
+    if (!(link instanceof HTMLAnchorElement) || link.getAttribute('href') !== '#/sources') return;
+    event.preventDefault();
+    event.stopPropagation();
+    backRef.current = link;
+    setPendingBack(true);
+  };
+  // Where focus goes back when the remove confirmation is cancelled (it opens from a menu item).
   const moreRef = React.useRef<HTMLButtonElement>(null);
-  const back = () => (dirty && canManage && !demo ? setPendingBack(true) : navigate('sources'));
 
   // The page's test session (the Test and Fields tabs read the same run).
   const target = React.useMemo(() => ({ kind: 'saved' as const, sourceId: source.id, push }), [source.id, push]);
@@ -208,9 +224,6 @@ function SourcePageBody({
 
   const status = readSourceStatus(source, health);
   const lastTest = readLastTest(health);
-  const newest = lastEventMillis(health);
-  const undeclared = routing?.undeclared.some((u) => u.source_id === source.id) ?? false;
-  const pullInterval = insights?.feeds.find((f) => f.interval_s)?.interval_s ?? null;
 
   const onFix = (fix: Parameters<typeof applyFix>[1]) => {
     if (!draft) return;
@@ -282,98 +295,105 @@ function SourcePageBody({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const statusWord = (
-    <StatusDot tone={status.tone} data-testid="source-page-status">
-      {status.word}
-    </StatusDot>
-  );
+  const canBrowse = Boolean(source.can_browse);
+  const openLogs = () => navigate('logs', { sourceId: source.id });
+  // SRC-D28: one primary action; the rest in one menu, shown only when it holds something.
+  const menuItems: React.ReactNode[] = [];
+  if (canManage && canBrowse) {
+    menuItems.push(
+      <DropdownMenuItem key="logs" onSelect={openLogs}>
+        <ArrowUpRight className="size-4" aria-hidden /> Open in Logs
+      </DropdownMenuItem>,
+    );
+  }
+  if (canManage && !demo) {
+    if (!source.is_primary && manifest && canBePrimary(source, manifest)) {
+      menuItems.push(
+        <DropdownMenuItem key="primary" onSelect={() => void upsert({ is_primary: true }, `${name} is now the primary source`)}>
+          <Star className="size-4" aria-hidden /> Make primary
+        </DropdownMenuItem>,
+      );
+    }
+    menuItems.push(
+      <DropdownMenuItem
+        key="power"
+        onSelect={() => {
+          // SRC-D6: turning a syslog source on is a save; a taken port is refused before it.
+          const conflict = source.enabled === false ? enableConflict(source, manifest, sources) : null;
+          if (conflict) {
+            toast.error(`${name} was not turned on. ${conflict.sentence}`);
+            return;
+          }
+          void upsert({ enabled: source.enabled === false }, source.enabled === false ? `${name} turned on` : `${name} turned off`);
+        }}
+      >
+        <Power className="size-4" aria-hidden /> {source.enabled === false ? 'Turn on' : 'Turn off'}
+      </DropdownMenuItem>,
+      <DropdownMenuSeparator key="sep" />,
+      <DropdownMenuItem
+        key="remove"
+        onSelect={() => setConfirmRemove(true)}
+        className="focus:bg-critical/10 focus:text-critical-text [&:focus>svg]:text-critical-text"
+      >
+        <Trash2 className="size-4" aria-hidden /> Remove source
+      </DropdownMenuItem>,
+    );
+  }
+  const primary = canManage ? (
+    <Button type="button" onClick={testNow} disabled={session.controller.state.status === 'running'}>
+      <Play className="size-4" aria-hidden />
+      Test now
+    </Button>
+  ) : canBrowse ? (
+    <Button type="button" variant="outline" onClick={openLogs}>
+      <ArrowUpRight className="size-4" aria-hidden />
+      Open in Logs
+    </Button>
+  ) : null;
+  // UIG2 H3: one secondary action is a ghost button with its word; two or more are the menu.
+  // In Demo mode the menu would hold Open in Logs alone.
+  const onlyLogs = menuItems.length === 1 && canManage && canBrowse;
+  const actions =
+    primary || menuItems.length ? (
+      <div className="flex flex-wrap items-center gap-2" data-testid="source-page-actions">
+        {primary}
+        {onlyLogs ? (
+          <Button type="button" variant="ghost" onClick={openLogs}>
+            <ArrowUpRight className="size-4" aria-hidden />
+            Open in Logs
+          </Button>
+        ) : menuItems.length ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button ref={moreRef} type="button" variant="outline" size="icon" aria-label={`More actions for ${name}`} disabled={busy}>
+                <MoreHorizontal className="size-4" aria-hidden />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {menuItems}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+    ) : undefined;
 
   return (
     <PageContainer variant="wide">
       <div className="space-y-5 pb-10">
-        <header className="space-y-3 pt-2">
-          <Button ref={backRef} type="button" variant="ghost" size="sm" className="-ml-2 text-muted-foreground" onClick={back}>
-            <ArrowLeft className="size-4" aria-hidden />
-            All sources
-          </Button>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="mt-0.5 inline-flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
-                <SourceMark sourceType={source.source_type} decorative className="size-6" />
-              </span>
-              <div className="min-w-0 space-y-1">
-                <h1 className="flex flex-wrap items-center gap-2 text-xl font-semibold text-foreground">
-                  <span className="break-words">{name}</span>
-                  {source.is_primary ? <Badge size="sm">Primary</Badge> : null}
-                  {undeclared ? (
-                    <Badge size="sm" variant="warning" title="Its feeds do not say which records are alerts and which are events.">
-                      Role not declared
-                    </Badge>
-                  ) : null}
-                </h1>
-                <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-                  <span>{typeLabel}</span>
-                  <span>
-                    {push ? 'Receives events' : pullInterval ? `Pull every ${pullInterval} s` : 'Pull'}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    {statusWord}
-                    {status.reason ? <span>{status.reason}</span> : null}
-                  </span>
-                  <span>Last event {newest ? t.relative(newest) : 'none yet'}</span>
-                  <span>
-                    {lastTest.at ? `Last test ${t.relative(lastTest.at)}: ${lastTest.word}` : 'Not tested yet'}
-                    {lastTest.changed ? ', changed since' : ''}
-                  </span>
-                </p>
-              </div>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canManage ? (
-                <Button type="button" onClick={testNow} disabled={session.controller.state.status === 'running'}>
-                  <Play className="size-4" aria-hidden />
-                  Test now
-                </Button>
-              ) : null}
-              {source.can_browse ? (
-                <Button type="button" variant="outline" onClick={() => navigate('logs', { sourceId: source.id })}>
-                  <ArrowUpRight className="size-4" aria-hidden />
-                  Open in Logs
-                </Button>
-              ) : null}
-              {canManage && !demo ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button ref={moreRef} type="button" variant="outline" size="icon" aria-label={`More actions for ${name}`} disabled={busy}>
-                      <MoreHorizontal className="size-4" aria-hidden />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-48">
-                    {!source.is_primary && manifest && canBePrimary(source, manifest) ? (
-                      <DropdownMenuItem onSelect={() => void upsert({ is_primary: true }, `${name} is now the primary source`)}>
-                        <Star className="size-4" aria-hidden /> Make primary
-                      </DropdownMenuItem>
-                    ) : null}
-                    <DropdownMenuItem
-                      onSelect={() =>
-                        void upsert({ enabled: source.enabled === false }, source.enabled === false ? `${name} turned on` : `${name} turned off`)
-                      }
-                    >
-                      <Power className="size-4" aria-hidden /> {source.enabled === false ? 'Turn on' : 'Turn off'}
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem
-                      onSelect={() => setConfirmRemove(true)}
-                      className="focus:bg-critical/10 focus:text-critical-text [&:focus>svg]:text-critical-text"
-                    >
-                      <Trash2 className="size-4" aria-hidden /> Remove source
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : null}
-            </div>
-          </div>
-        </header>
+        {/* `contents`: the wrapper only listens; the header lays out as it would alone. */}
+        <div className="contents" onClickCapture={guardBack}>
+          <PageHeader
+            back={{ label: 'All sources', href: '#/sources' }}
+            title={name}
+            controls={
+              <StatusDot tone={status.tone} data-testid="source-page-status">
+                {status.word}
+              </StatusDot>
+            }
+            actions={actions}
+            data-testid="source-page-header"
+          />
+        </div>
 
         <Tabs value={tab} onValueChange={(v) => goTab(v as SourceTab)}>
           <TabsList variant="underline" aria-label="Source views">
@@ -402,6 +422,9 @@ function SourcePageBody({
                     canReadCases={canReadCases}
                     onRetry={() => void loadInsights()}
                     onOpenTab={goTab}
+                    manifest={manifest}
+                    typeLabel={typeLabel}
+                    canManage={canManage && !demo}
                   />
                 ) : id === 'feeds' ? (
                   <FeedsTab
@@ -424,6 +447,7 @@ function SourcePageBody({
                 ) : id === 'test' ? (
                   <TestPanel
                     session={session}
+                    stickyBelow="shell"
                     target={target}
                     name={name}
                     typeLabel={typeLabel}
@@ -469,6 +493,7 @@ function SourcePageBody({
                       routingMode={routing?.mode}
                       onCheckPattern={checkPattern}
                       typeLabel={typeLabel}
+                      sources={sources}
                     />
                   ) : (
                     <p className="text-sm text-muted-foreground">This connector is not known to this backend, so its settings cannot be shown.</p>

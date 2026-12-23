@@ -1,3 +1,4 @@
+import { CATEGORY_MARK_CATALOG } from './assets/category-marks';
 import { SOURCE_MARK_CATALOG } from './assets/source-marks';
 
 /**
@@ -105,9 +106,21 @@ export const DESIGN_SYSTEM_CATALOG = {
       id: 'asset.source-mark',
       module: '@/design-system/source-mark',
       exportName: 'SourceMark',
-      purpose: 'Theme-adaptive vector identity for connector/source types',
+      purpose: 'Theme-adaptive vector identity for connector/source types: a category or transport drawing, never a vendor logo',
       variants: ['sourceType', 'decorative', 'label'],
       accessibility: ['role=img by default', 'decorative mode for adjacent labels'],
+    },
+    {
+      id: 'asset.category-mark',
+      module: '@/design-system/category-mark',
+      exportName: 'CategoryMark',
+      purpose: "A vendor preset's category drawing (firewall, endpoint, identity, cloud audit and six more), one per category, never a vendor logo (Round 21)",
+      variants: ['category', 'decorative', 'label'],
+      accessibility: [
+        'role=img by default',
+        'decorative mode for adjacent labels',
+        'a separate entry: imported from @/design-system/category-mark, never the barrel, and only from lazy chunks',
+      ],
     },
     {
       id: 'surface.material-bar',
@@ -618,6 +631,8 @@ export const DESIGN_SYSTEM_CATALOG = {
     },
   ],
   assets: SOURCE_MARK_CATALOG,
+  /** Round 21 (SRC 7.4): the preset category marks, apart from the source marks. */
+  categoryAssets: CATEGORY_MARK_CATALOG,
   futureAgentInterface: {
     catalogExport: 'DESIGN_SYSTEM_CATALOG',
     transport: 'none',

@@ -15,6 +15,8 @@ import { startOfDay } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import type { SourceTestCheck } from '@/lib/types-sources';
 
+import { aheadText } from '../status';
+
 import {
   explainAge,
   explainAlertShare,
@@ -417,11 +419,49 @@ function C16View({ ev }: { ev: Ev }) {
                 {n(f.count)} events
               </span>
             </ExplainTrigger>
-            {num(f.cursor_millis) ? `, cursor ${t.eventTime(num(f.cursor_millis))}` : ', not polled yet'}
+            {num(f.cursor_millis) ? `, read position ${t.eventTime(num(f.cursor_millis))}` : ', not polled yet'}
+            {num(f.cursor_ahead_seconds) ? `, ${aheadText(num(f.cursor_ahead_seconds))} in the future` : ''}
           </p>
           {f.body ? <RequestBody body={f.body} caption="Query" /> : null}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of its events are
+ * dated more than a minute ahead of the test's time, and the latest. A feed reads by its name
+ * on the page when the host passes the feeds, else by its id (plain text). A stored check (no
+ * evidence) draws nothing; a pass (none ahead) draws its caption only.
+ */
+function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; label: string }[] }) {
+  const t = useTimeFormat();
+  // A stored report keeps no evidence: say nothing rather than "not known".
+  if (ev.future_total == null && !Array.isArray(ev.feeds)) return null;
+  // Feeds by the names the page shows them under, else their id (SRC2 X12).
+  const feedName = (id: string) => feeds.find((f) => f.id === id)?.label || id;
+  // Nothing ahead: the caption says so, without a table of zeros.
+  if (!Number(ev.future_total)) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="c24-evidence">
+        Events dated in the future: <span className="tabular-nums text-foreground">0</span>
+      </p>
+    );
+  }
+  const rows = arr(ev.feeds).map((f) => [
+    feedName(text(f.feed_id)) || 'All data',
+    <span key="n" className="tabular-nums">
+      {n(f.future)}
+    </span>,
+    f.latest ? t.dayTime(text(f.latest)) : 'none',
+  ]);
+  return (
+    <div className="space-y-1.5" data-testid="c24-evidence">
+      <p className="text-xs text-muted-foreground">
+        Events dated in the future: <span className="tabular-nums text-foreground">{n(ev.future_total)}</span>
+      </p>
+      <EvidenceTable caption="Events dated more than a minute ahead, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
     </div>
   );
 }
@@ -466,6 +506,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   events_24h: 'Events in 24 hours',
   auth_failures: 'Refused requests',
   path: 'Address',
+  future_total: 'Events dated in the future',
 };
 const EVIDENCE_FLAGS: Record<string, string> = {
   port_defaulted: 'No port was given, so the default port is used.',
@@ -474,7 +515,8 @@ const EVIDENCE_FLAGS: Record<string, string> = {
   d9: 'This key has more access than Agentic SOC allows.',
   partial_run: 'The earlier groups of this run were not seen by the server.',
 };
-const HIDDEN_KEYS = new Set(['last_event_millis', 'view']);
+// `slack_seconds` is the minute C24's sentence already names.
+const HIDDEN_KEYS = new Set(['last_event_millis', 'view', 'slack_seconds']);
 
 function evidenceLabel(key: string): string {
   const known = EVIDENCE_LABELS[key];
@@ -525,7 +567,7 @@ function GenericView({ ev }: { ev: Ev }) {
 }
 
 /** The evidence of one check (C18's samples open in the lazy sample viewer instead). */
-export function CheckEvidence({ check }: { check: SourceTestCheck }) {
+export function CheckEvidence({ check, feeds }: { check: SourceTestCheck; feeds?: readonly { id: string; label: string }[] }) {
   const ev = check.evidence ?? {};
   switch (check.id) {
     case 'C6':
@@ -550,6 +592,8 @@ export function CheckEvidence({ check }: { check: SourceTestCheck }) {
       return <C15View ev={ev} />;
     case 'C16':
       return <C16View ev={ev} />;
+    case 'C24':
+      return <C24View ev={ev} feeds={feeds} />;
     case 'C18':
       return null;
     case 'C21':

@@ -92,6 +92,79 @@ describe('evidence words (SRC-X17)', () => {
   });
 });
 
+describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
+  const data = (id: string, evidence: Record<string, unknown>): SourceTestCheck => ({
+    id, group: 'data', title: id, status: 'warn', summary: 'ok', remediation: null,
+    evidence, calls: [], fixes: [], duration_ms: 1,
+  });
+
+  it('lists the future-dated events per feed, never the raw keys', () => {
+    render(
+      <CheckEvidence
+        check={data('C24', {
+          future_total: 7,
+          slack_seconds: 60,
+          feeds: [
+            { feed_id: 'fw', future: 7, latest: '2026-12-24T03:00:00Z' },
+            { feed_id: '', future: 0, latest: null },
+          ],
+        })}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'Events dated more than a minute ahead, per feed' });
+    expect(table).toBeInTheDocument();
+    expect(screen.getByText('fw')).toBeInTheDocument();
+    expect(screen.getByText('All data')).toBeInTheDocument();
+    expect(screen.getByText('none')).toBeInTheDocument();
+    expect(screen.queryByText('2026-12-24T03:00:00Z')).toBeNull();
+    expect(screen.queryByText(/Slack seconds/i)).toBeNull();
+    expect(screen.queryByText(/Future total/i)).toBeNull();
+    expect(screen.getByText(/Events dated in the future/)).toBeInTheDocument();
+  });
+
+  it('draws nothing for a stored check, which keeps no evidence', () => {
+    const { container } = render(<CheckEvidence check={data('C24', {})} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it('names a feed as the page does, and draws no table when nothing is ahead (SRC2 X12)', () => {
+    const { unmount } = render(
+      <CheckEvidence
+        check={data('C24', { future_total: 2, slack_seconds: 60, feeds: [{ feed_id: 'ecs-alerts', future: 2, latest: null }, { feed_id: 'gone', future: 0, latest: null }] })}
+        feeds={[{ id: 'ecs-alerts', label: 'Detections' }]}
+      />,
+    );
+    expect(screen.getByText('Detections')).toBeInTheDocument();
+    expect(screen.queryByText('ecs-alerts')).toBeNull();
+    expect(screen.getByText('gone')).toBeInTheDocument();
+    unmount();
+    render(<CheckEvidence check={data('C24', { future_total: 0, slack_seconds: 60, feeds: [{ feed_id: 'ecs-alerts', future: 0, latest: null }] })} />);
+    expect(screen.getByTestId('c24-evidence')).toHaveTextContent('Events dated in the future: 0');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
+  it('renders a feed holding markup as text', () => {
+    const { container } = render(
+      <CheckEvidence check={data('C24', { future_total: 1, slack_seconds: 60, feeds: [{ feed_id: '<b>fw</b>', future: 1, latest: null }] })} />,
+    );
+    expect(screen.getByText('<b>fw</b>')).toBeInTheDocument();
+    expect(container.querySelector('b')).toBeNull();
+  });
+
+  it('says read position, and how far ahead it is, rounded down to whole units', () => {
+    render(
+      <CheckEvidence
+        check={data('C16', {
+          feeds: [{ feed_id: 'fw', count: 12, at_least: false, cursor_millis: Date.UTC(2026, 11, 24, 3), cursor_ahead_seconds: 7_250 }],
+        })}
+      />,
+    );
+    expect(screen.getByText(/, read position /)).toBeInTheDocument();
+    expect(screen.getByText(/, 2 hours in the future/)).toBeInTheDocument();
+    expect(screen.queryByText(/cursor/)).toBeNull();
+  });
+});
+
 describe('the sample viewer Normalised words (SRC-X15)', () => {
   it('reads the class and the severity the event carries', () => {
     expect(classText({ class_uid: 2004, class_name: 'Detection Finding', severity_id: 4, severity: 'High', filled: [], unmapped_keys: [] }))

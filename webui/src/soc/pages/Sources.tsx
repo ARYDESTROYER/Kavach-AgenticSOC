@@ -19,7 +19,7 @@
  * affordances need `sources:manage`.
  */
 import * as React from 'react';
-import { ArrowUpRight, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
+import { ArrowUpRight, Blocks, Check, Database, KeyRound, Link2, MoreHorizontal, Pencil, Play, Plug, Plus, Star, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import type { NavOpts } from '@/soc/nav-types';
@@ -30,7 +30,7 @@ import { fmtNumber, DASH } from '@/lib/format';
 import { properName } from '@/lib/proper-names';
 import { cn } from '@/lib/cn';
 import { ExplainTrigger } from '@/design-system/explain';
-import { ListRow, ListRows, Panel, SourceMark, StatusDot } from '@/design-system';
+import { ListRow, ListRows, Panel, StatusDot } from '@/design-system';
 import { useTimeFormat } from '@/soc/appearance';
 import { PageHeader } from '@/soc/components/PageHeader';
 import { PageContainer } from '@/soc/components/PageContainer';
@@ -61,6 +61,8 @@ import {
   DropdownMenuSeparator,
 } from '@/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
+// Before the status and explain helpers: their shared chunk keeps its name (SRC SPEC 12).
+import { SourceOrPresetMark } from '@/soc/sources/PresetMark';
 import { PageAccess } from './PageAccess';
 import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
 import {
@@ -86,6 +88,8 @@ import { getEventsRouting } from '@/lib/api-events-routing';
 
 const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));
 const AddSourceFlow = React.lazy(() => import('@/soc/sources/add/AddSourceFlow'));
+// Round 21 (SRC-D14): the catalogue read only, where Add source is not offered (its own chunk).
+const BrowseConnectors = React.lazy(() => import('@/soc/sources/browse/BrowseConnectors'));
 
 /* --------------------------------------------------------------- helpers --- */
 
@@ -145,9 +149,15 @@ function useSourcesData() {
   const [health, setHealth] = React.useState<Record<string, SourceHealthRow>>({});
   const [coverage, setCoverage] = React.useState<SourceCoverage | null>(null);
   const [undeclared, setUndeclared] = React.useState<Set<string>>(() => new Set());
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const [routingMode, setRoutingMode] = React.useState<string | null>(null);
+  // `quiet` refreshes in place (after Add a source closes): no loading state and no error
+  // banner, so an empty page never flickers; a failed refresh keeps what is shown.
+  const load = React.useCallback(async (opts?: { quiet?: boolean }) => {
+    const quiet = opts?.quiet === true;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [conns, src, healthRes, coverageRes, routing] = await Promise.all([
         api.listConnectors(),
@@ -168,16 +178,17 @@ function useSourcesData() {
       setHealth(map);
       setCoverage(coverageRes);
       setUndeclared(new Set((routing?.undeclared ?? []).map((u) => u.source_id)));
+      setRoutingMode(routing?.mode ?? null);
     } catch (e) {
-      setError(e);
+      if (!quiet) setError(e);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
   React.useEffect(() => {
     void load();
   }, [load]);
-  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, load };
+  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load };
 }
 
 function SourcesRoute(props: SourcesProps) {
@@ -219,9 +230,12 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const navigate = (onNavigate ?? routerNavigate) as (page: string, opts?: NavOpts) => void;
   const t = useTimeFormat();
   const mobile = useIsMobile();
-  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, load } = data;
+  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load } = data;
 
   const [adding, setAdding] = React.useState(false);
+  const [browsing, setBrowsing] = React.useState(false);
+  // Mounted from the first open on, so the sheet closes with its animation and hands focus back.
+  const [browseMounted, setBrowseMounted] = React.useState(false);
   const [busyId, setBusyId] = React.useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = React.useState<SourceInstance | null>(null);
   const [pendingPrimary, setPendingPrimary] = React.useState<SourceInstance | null>(null);
@@ -295,8 +309,21 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     }
   };
 
+  // SRC-D6: turning a syslog source on is a save, so a port another enabled source listens on
+  // is refused here too (the server does not check). Loaded on use, outside the list's chunk.
+  const portConflict = async (s: SourceInstance, others: readonly SourceInstance[]) => {
+    if (s.source_type !== 'syslog') return null;
+    const { enableConflict } = await import('@/soc/sources/draft');
+    return enableConflict(s, connectors.find((c) => c.source_type === s.source_type), others);
+  };
+
   const toggleEnabled = async (s: SourceInstance, next: boolean) => {
     if (s.demo) return;
+    const conflict = next ? await portConflict(s, sources) : null;
+    if (conflict) {
+      toast.error(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+      return;
+    }
     setBusyId(s.id);
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: next } : x)));
     try {
@@ -433,15 +460,25 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     setBulkBusy(true);
     let ok = 0;
     let failed = 0;
+    // The sources as they will be: each one turned on here counts for the next (SRC-D6).
+    let pool: SourceInstance[] = sources.slice();
+    const refused: string[] = [];
     for (const s of targets) {
+      const conflict = next ? await portConflict(s, pool) : null;
+      if (conflict) {
+        refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+        continue;
+      }
       try {
         await upsert(s, { enabled: next });
         ok += 1;
+        pool = pool.map((x) => (x.id === s.id ? { ...x, enabled: next } : x));
       } catch {
         failed += 1;
       }
     }
-    if (failed) toast.warning(`${ok} updated, ${failed} failed`);
+    if (refused.length) toast.warning(`${ok} turned on, ${refused.length + failed} not. ${refused[0]}`);
+    else if (failed) toast.warning(`${ok} updated, ${failed} failed`);
     else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${next ? 'turned on' : 'turned off'}`);
     setSelected([]);
     await load();
@@ -629,9 +666,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       text: (s) => typeLabel(s),
       cell: (s) => (
         <span className="inline-flex max-w-[10rem] items-center gap-2">
-          <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-surface text-primary">
-            <SourceMark sourceType={s.source_type} decorative className="size-3.5" />
-          </span>
+          <SourceOrPresetMark source={s} manifests={connectors} className="size-4 text-muted-foreground" />
           <span className="truncate text-sm text-foreground" title={typeLabel(s)}>
             {typeLabel(s)}
           </span>
@@ -680,6 +715,19 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
       <Plus className="mr-1.5 size-4" aria-hidden /> Add source
     </Button>
   );
+  // Round 21 (SRC-D14): wherever Add source is not offered, the catalogue can still be read.
+  const offerBrowse = demoManaged || !canManage;
+  const browseButton = (
+    <Button
+      variant="outline"
+      onClick={() => {
+        setBrowseMounted(true);
+        setBrowsing(true);
+      }}
+    >
+      <Blocks className="mr-1.5 size-4" aria-hidden /> Browse connectors
+    </Button>
+  );
   const firstLoad = loading && sources.length === 0;
 
   return (
@@ -697,9 +745,13 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
             </>
           ) : undefined
         }
-        actions={!firstRun && !demoManaged ? <Can resource="sources" action="manage">{addSourceButton}</Can> : null}
+        actions={firstRun ? null : offerBrowse ? browseButton : addSourceButton}
       />
-      {demoManaged ? <DemoNotice data-testid="sources-demo-fixed">These sources are managed for you.</DemoNotice> : null}
+      {demoManaged ? (
+        <DemoNotice data-testid="sources-demo-fixed">
+          These sources are managed for you. Browse connectors to see what Agentic SOC can connect.
+        </DemoNotice>
+      ) : null}
 
       {error ? <LoadError error={error} title="Could not load sources" onRetry={() => void load()} /> : null}
 
@@ -785,13 +837,16 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
                 resource="sources"
                 action="manage"
                 fallback={
-                  <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Link2 className="h-3.5 w-3.5" aria-hidden />
-                    Ask a SOC administrator to connect a source.
-                  </p>
+                  <div className="flex flex-col items-center gap-3">
+                    <p className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                      <Link2 className="h-3.5 w-3.5" aria-hidden />
+                      Ask a SOC administrator to connect a source.
+                    </p>
+                    {browseButton}
+                  </div>
                 }
               >
-                {demoManaged ? null : addSourceButton}
+                {demoManaged ? browseButton : addSourceButton}
               </Can>
             }
           />
@@ -926,7 +981,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
                   return (
                     <ListRow
                       key={s.id}
-                      leading={<SourceMark sourceType={s.source_type} decorative className="size-5 text-primary" />}
+                      leading={<SourceOrPresetMark source={s} manifests={connectors} className="size-5 text-muted-foreground" />}
                       title={sourceLabel(s, connectorFor(s))}
                       onOpen={() => open(s)}
                       openLabel={`Open ${sourceLabel(s, connectorFor(s))}`}
@@ -988,14 +1043,34 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         </Panel>
       )}
 
+      {browseMounted ? (
+        <React.Suspense fallback={null}>
+          <BrowseConnectors
+            open={browsing}
+            onOpenChange={setBrowsing}
+            connectors={connectors}
+            reason={demoManaged ? 'demo' : 'permission'}
+            canPreview={canManage}
+            loading={loading}
+            simulatedTypes={sources.filter((s) => s.demo === true).map((s) => s.source_type)}
+          />
+        </React.Suspense>
+      ) : null}
+
       {adding ? (
         <React.Suspense fallback={null}>
           <AddSourceFlow
             open={adding}
-            onOpenChange={setAdding}
+            onOpenChange={(next) => {
+              setAdding(next);
+              // A push source is saved before Check delivery; closing there keeps the list current.
+              if (!next) void load({ quiet: true });
+            }}
             connectors={connectors}
             existingIds={sources.map((s) => s.id)}
             defaultPrimary={sources.length === 0}
+            sources={sources}
+            routingMode={routingMode}
             onSaved={(id) => {
               setAdding(false);
               requestTestRun(id, false);
