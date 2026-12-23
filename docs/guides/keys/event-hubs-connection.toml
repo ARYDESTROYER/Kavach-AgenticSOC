@@ -38,6 +38,9 @@ frame = "copy"
 
 [[guide.steps]]
 text = "Paste it into **Connection string**, and the event hub's name into **Event Hub name**. Both name the same event hub."
+[guide.steps.figure]
+console = "guide-eventhub-connect"
+alt = "The Configure step of Add a source for Azure Event Hubs in this Console: the Connection string field with Where do I find this? under it, then the Event Hub name field."
 
 [[guide.frames]]
 id = "policy"

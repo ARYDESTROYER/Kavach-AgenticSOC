@@ -7,7 +7,7 @@ description: Where to create the keys for enrichment providers, AI models and Te
 
 # Where to find other keys
 
-Each guide shows where to create or find a key or address, and where it goes in Agentic SOC. The numbered steps are complete on their own. The drawings show where things are on the vendor's screen; they are not screenshots. Vendor screens change, so each guide says when it was last checked.
+Each guide shows where to create or find a key or address, and where it goes in Agentic SOC. The numbered steps are complete on their own. The drawings show where things are on the vendor's screen; they are not screenshots. Where a guide ends in this Console, its last picture shows it. Vendor screens change, so each guide says when it was last checked.
 
 ## Find your VirusTotal API key {#virustotal-key}
 
@@ -23,6 +23,9 @@ Each guide shows where to create or find a key or address, and where it goes in 
 
 2. Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**.
 
+    ![The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button.](../assets/guides/console/guide-enrichment-virustotal-light.webp#only-light)
+    ![The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button.](../assets/guides/console/guide-enrichment-virustotal-dark.webp#only-dark)
+
 3. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_VIRUSTOTAL_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.
 
 **Official documentation:** [Public vs Premium API](https://docs.virustotal.com/reference/public-vs-premium-api) (VirusTotal documentation), [API overview](https://docs.virustotal.com/reference/overview) (VirusTotal documentation)
@@ -37,6 +40,9 @@ Each guide shows where to create or find a key or address, and where it goes in 
     ![A drawing of the AbuseIPDB account page with API keys highlighted in its menu (1) and a button that creates a key (2).](../assets/guides/abuseipdb-key/keys-dark.svg#only-dark)
 
 2. Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC.
+
+    ![The AbuseIPDB enrichment panel in this Console: the Key section with the AbuseIPDB API key field and its Save button.](../assets/guides/console/guide-enrichment-abuseipdb-light.webp#only-light)
+    ![The AbuseIPDB enrichment panel in this Console: the Key section with the AbuseIPDB API key field and its Save button.](../assets/guides/console/guide-enrichment-abuseipdb-dark.webp#only-dark)
 
 3. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSEIPDB_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.
 
@@ -58,6 +64,9 @@ Each guide shows where to create or find a key or address, and where it goes in 
 
 3. Paste it into **abuse.ch Auth-Key** on the URLhaus, ThreatFox or MalwareBazaar enrichment panel and select **Save**. One key serves all three.
 
+    ![The URLhaus enrichment panel in this Console: the Key section with the abuse.ch Auth-Key field and its Save button.](../assets/guides/console/guide-enrichment-urlhaus-light.webp#only-light)
+    ![The URLhaus enrichment panel in this Console: the Key section with the abuse.ch Auth-Key field and its Save button.](../assets/guides/console/guide-enrichment-urlhaus-dark.webp#only-dark)
+
 4. To check the key, look up a domain you have not looked up recently in **Try a lookup** on the Enrichment page (results are cached). If the details under the URLhaus result show `no_answer` as its `query_status`, abuse.ch did not answer, most often because the key is wrong.
 
 5. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSECH_AUTH_KEY` in the deployment's `.env` file; until then, the Console installs no update.
@@ -74,6 +83,9 @@ Each guide shows where to create or find a key or address, and where it goes in 
     ![A drawing of the GreyNoise account page: the View API Key button (1) and the key with a Copy button (2).](../assets/guides/greynoise-key/apikey-dark.svg#only-dark)
 
 2. Paste it into **GreyNoise API key** on the GreyNoise enrichment panel, select **Save** and turn the provider on. It stays off until you turn it on.
+
+    ![The GreyNoise Community enrichment panel in this Console: the Key section with the GreyNoise API key field and its Save button.](../assets/guides/console/guide-enrichment-greynoise-light.webp#only-light)
+    ![The GreyNoise Community enrichment panel in this Console: the Key section with the GreyNoise API key field and its Save button.](../assets/guides/console/guide-enrichment-greynoise-dark.webp#only-dark)
 
 3. Free accounts get a small weekly allowance of lookups; the GreyNoise page shows the current figure. Results are cached, which makes the allowance go further.
 
@@ -100,6 +112,9 @@ Each guide shows where to create or find a key or address, and where it goes in 
 
 3. Copy the key and paste it into **OpenAI API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**.
 
+    ![The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it.](../assets/guides/console/guide-ai-keys-light.webp#only-light)
+    ![The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it.](../assets/guides/console/guide-ai-keys-dark.webp#only-dark)
+
 4. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_OPENAI_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.
 
 **Official documentation:** [Assign API key permissions](https://help.openai.com/en/articles/8867743-assign-api-key-permissions) (OpenAI help)
@@ -121,6 +136,9 @@ Each guide shows where to create or find a key or address, and where it goes in 
 2. Name the key and choose when it expires; you cannot change that later. Keep yourself as the linked account, or choose a service account if you are an organisation admin.
 
 3. Copy the key and paste it into **Anthropic API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**.
+
+    ![The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it.](../assets/guides/console/guide-ai-keys-light.webp#only-light)
+    ![The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it.](../assets/guides/console/guide-ai-keys-dark.webp#only-dark)
 
 4. A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ANTHROPIC_API_KEY` in the deployment's `.env` file; until then, the Console installs no update.
 

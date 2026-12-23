@@ -33,6 +33,9 @@ text = "Name the key and choose when it expires; you cannot change that later. K
 
 [[guide.steps]]
 text = "Copy the key and paste it into **Anthropic API key** in the setup wizard's AI step, or in **Settings**, **Secret keys**."
+[guide.steps.figure]
+console = "guide-ai-keys"
+alt = "The AI step of the setup wizard in this Console: the OpenAI API key and Anthropic API key fields, each with Where do I find this? under it."
 
 [[guide.steps]]
 text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ANTHROPIC_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."

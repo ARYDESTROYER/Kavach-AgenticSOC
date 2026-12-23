@@ -38,6 +38,9 @@ frame = "apikey"
 
 [[guide.steps]]
 text = "Paste it into **VirusTotal API key** on the VirusTotal enrichment panel and select **Save**."
+[guide.steps.figure]
+console = "guide-enrichment-virustotal"
+alt = "The VirusTotal enrichment panel in this Console: the Key section with the VirusTotal API key field and its Save button."
 
 [[guide.steps]]
 text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_VIRUSTOTAL_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."

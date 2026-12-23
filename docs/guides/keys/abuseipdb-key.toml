@@ -30,6 +30,9 @@ frame = "keys"
 
 [[guide.steps]]
 text = "Paste it into **AbuseIPDB API key** on the AbuseIPDB enrichment panel and select **Save**. The free plan allows 1,000 checks a day, reset at midnight UTC."
+[guide.steps.figure]
+console = "guide-enrichment-abuseipdb"
+alt = "The AbuseIPDB enrichment panel in this Console: the Key section with the AbuseIPDB API key field and its Save button."
 
 [[guide.steps]]
 text = "A key saved in the Console lasts until the backend restarts. To keep it, set `TLSOC_ABUSEIPDB_API_KEY` in the deployment's `.env` file; until then, the Console installs no update."

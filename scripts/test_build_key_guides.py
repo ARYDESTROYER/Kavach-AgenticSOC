@@ -104,7 +104,8 @@ def copy_tree(target: Path) -> None:
     for rel in (gen.GUIDE_DIR, gen.ASSET_DIR):
         if (ROOT / rel).is_dir():
             shutil.copytree(ROOT / rel, target / rel)
-    for rel in (*gen.PAGE_OUTPUTS.values(), gen.GUIDES_JSON, gen.INDEX_JSON):
+    # The screenshot manifest names the console pictures' pairs (KGD part 2).
+    for rel in (*gen.PAGE_OUTPUTS.values(), gen.GUIDES_JSON, gen.INDEX_JSON, gen.SCREENSHOT_MANIFEST):
         (target / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT / rel, target / rel)
 
@@ -508,6 +509,10 @@ class FieldRuleTests(unittest.TestCase):
             root = Path(raw)
             folder = root / gen.GUIDE_DIR
             folder.mkdir(parents=True)
+            # Both guides end in a console picture: its manifest pair and files come along.
+            (root / gen.SCREENSHOT_MANIFEST).parent.mkdir(parents=True)
+            shutil.copy2(ROOT / gen.SCREENSHOT_MANIFEST, root / gen.SCREENSHOT_MANIFEST)
+            shutil.copytree(ROOT / gen.CONSOLE_DIR, root / gen.CONSOLE_DIR)
             source = (ROOT / gen.GUIDE_DIR / "elastic-cloud-endpoint.toml").read_text(encoding="utf-8")
             (folder / "elastic-cloud-endpoint.toml").write_text(source, encoding="utf-8")
             with self.assertRaisesRegex(gen.GuideError, "is not another ready guide"):
