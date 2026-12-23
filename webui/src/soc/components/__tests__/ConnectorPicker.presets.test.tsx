@@ -6,7 +6,7 @@
  * first sentence; `read_support` drives the backend note; an older server lists connectors only;
  * Not built yet is computed; the trademark notice.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ConnectorManifest } from '@/lib/types';
@@ -75,7 +75,7 @@ describe('ConnectorPicker with presets', () => {
       'connector:syslog',
     ]);
     expect(cards.filter((c) => c.tabIndex === 0)).toHaveLength(1);
-    cards[2].focus();
+    act(() => cards[2].focus());
     fireEvent.keyDown(cards[2], { key: 'ArrowRight' });
     expect(document.activeElement).toBe(cards[3]);
     expect(cards[3].tabIndex).toBe(0);
