@@ -7060,6 +7060,17 @@ export interface WhatsNewPrefsMisc {
   whats_new_auto?: boolean;
 }
 
+/**
+ * Round 21 (TOUR): the guided tour keys of `UserPrefs.misc` (normalised on load by the backend):
+ * `tours_seen` the tours finished (`<tour>.<version>`), `tours_offer` the one-time offer
+ * (`<tour>:<times left>`), `tours_auto` the "Offer guided tours" switch (absent means on).
+ */
+export interface TourPrefsMisc {
+  tours_seen?: string[];
+  tours_offer?: string | null;
+  tours_auto?: boolean;
+}
+
 // --------------------------------------------------------------------------- //
 // Round 14 contracts, re-exported (type-only: zero runtime bytes). New code may
 // import them from here or from their own module; both name the same declarations.

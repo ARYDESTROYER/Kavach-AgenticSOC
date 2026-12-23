@@ -33,6 +33,46 @@ const Host = React.lazy<React.ComponentType>(() =>
   ),
 );
 
+/*
+ * Round 21 (TOUR-D6): the guided tour request store. It lives in this entry module so that
+ * part 2's folded gate (`OnboardingGate`) can subscribe to it for a few bytes; until then
+ * nothing in the entry graph reads it. A request names a catalogue tour (validated by the
+ * lazy host), a sequence number that grows with every request, the control that asked
+ * (focus returns there) and whether to resume from the step kept in `sessionStorage`.
+ */
+export interface TourRequest {
+  /** A catalogue id (validated by the host). */
+  id: string;
+  /** Increases with every request, so the same tour asked again is a new request. */
+  seq: number;
+  /** The control that asked, for focus return; null when none. */
+  invoker: HTMLElement | null;
+  /** Start at the step kept in sessionStorage for this tour. */
+  resume: boolean;
+}
+
+// Written as arrow constants: the gate module is in the entry chunk, so every byte counts
+// once part 2 renders it (measured in TOUR/AS-BUILT.md).
+let tourRequest: TourRequest | null = null;
+const tourListeners = new Set<() => void>();
+
+/** The tour request in force, or `null`. */
+export const getTourRequest = (): TourRequest | null => tourRequest;
+
+/** Subscribe to request changes (the gate, the host and `useTourState`); returns the unsubscribe. */
+export const subscribeTour = (listener: () => void): (() => void) => (
+  tourListeners.add(listener), () => tourListeners.delete(listener)
+);
+
+/** Replace the request and notify every subscriber. */
+export const setTourRequest = (next: TourRequest | null): void => {
+  tourRequest = next;
+  tourListeners.forEach((listener) => listener());
+};
+
+/** The tour host chunk (the engine and the tours); never the release notes. */
+export const loadTourHost = () => import('../tours/TourHost');
+
 export function WhatsNewGate(): React.ReactElement | null {
   const { prefs, loaded } = usePrefs();
   const misc = prefs.misc || {};

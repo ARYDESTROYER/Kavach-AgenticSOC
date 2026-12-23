@@ -1,0 +1,78 @@
+/**
+ * Starting a tour, and what an entry point shows for it (Round 21 TOUR SPEC 5.7).
+ *
+ * Lazy: imported by the entry points (the Help Center panel, search, page help, Case
+ * Manager, the Chat prompt library, What's new) and by the host, never by the entry chunk.
+ * It reads the catalogue, the request store and the host loader of the entry gate module,
+ * the onboarding helpers and the tour's browser storage; never the host or the definitions,
+ * so an entry point stays small.
+ */
+import * as React from 'react';
+import { toast } from 'sonner';
+
+import { usePrefs } from '../prefs';
+import { getTourRequest, loadTourHost, setTourRequest, subscribeTour } from '../whats-new/WhatsNewGate';
+import { tourAvailable as catalogAvailable, tourEntry, type TourId } from './catalog';
+import { TOUR_COPY } from './copy';
+import type { HasPermission } from '../onboarding';
+import { asSeenList, readProgress, readSeenMirror } from './storage';
+import { useAuth } from '../auth';
+
+export { tourMinutesText } from './copy';
+
+/** True when this viewer may take tour `id`. */
+export function tourAvailable(id: TourId, has: HasPermission): boolean {
+  return catalogAvailable(id, has);
+}
+
+let lastSeq = 0;
+
+/** A sequence number above every request made on this page load. */
+export function nextTourSeq(): number {
+  lastSeq = Math.max(lastSeq, getTourRequest()?.seq ?? 0) + 1;
+  return lastSeq;
+}
+
+/** Ask for tour `id` (a new request replaces a running tour, TOUR-D9). */
+export function requestTour(id: TourId, opts: { invoker?: HTMLElement | null; resume?: boolean } = {}): void {
+  setTourRequest({ id, seq: nextTourSeq(), invoker: opts.invoker ?? null, resume: Boolean(opts.resume) });
+}
+
+/**
+ * Load the host chunk, then ask for the tour. Resolves `false` (after an error toast) when
+ * the chunk could not load.
+ */
+export async function startTour(id: TourId, opts: { invoker?: HTMLElement | null; resume?: boolean } = {}): Promise<boolean> {
+  try {
+    await loadTourHost();
+  } catch {
+    toast.error(TOUR_COPY.loadFailed, { description: TOUR_COPY.loadFailedHint });
+    return false;
+  }
+  requestTour(id, opts);
+  return true;
+}
+
+export type TourState = 'not-taken' | 'taken' | 'updated' | 'in-progress';
+
+/** A tour's state from this tab's progress, then the account's list and this browser's. */
+export function tourStateOf(id: TourId, user: string | null | undefined, accountSeen: unknown): TourState {
+  const entry = tourEntry(id);
+  if (!entry) return 'not-taken';
+  const progress = readProgress(user);
+  if (progress && progress.id === id && progress.version === entry.version) return 'in-progress';
+  const seen = [...asSeenList(accountSeen), ...readSeenMirror(user)];
+  if (seen.includes(`${id}.${entry.version}`)) return 'taken';
+  if (seen.some((item) => item.slice(0, item.lastIndexOf('.')) === id)) return 'updated';
+  return 'not-taken';
+}
+
+/** The state of tour `id` for the signed-in person; re-read when a tour starts or ends. */
+export function useTourState(id: TourId): TourState {
+  const { username } = useAuth();
+  const { prefs } = usePrefs();
+  // The request store changes when a tour starts, pauses or ends: the moments progress
+  // and the finished list change.
+  React.useSyncExternalStore(subscribeTour, getTourRequest, getTourRequest);
+  return tourStateOf(id, username, prefs.misc?.tours_seen);
+}

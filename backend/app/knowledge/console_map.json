@@ -900,7 +900,11 @@
         "time zone",
         "timezone",
         "utc",
-        "local time"
+        "local time",
+        "tour",
+        "tours",
+        "guided tour",
+        "onboarding"
       ],
       "owned_keys": []
     },
@@ -2405,6 +2409,31 @@
         "per-person",
         "monitoring",
         "daily work"
+      ],
+      "owned_keys": []
+    },
+    {
+      "id": "settings:customization.tours-auto",
+      "kind": "settings_card",
+      "label": "Offer guided tours",
+      "crumb": [
+        "Settings",
+        "Account",
+        "Appearance",
+        "Offer guided tours"
+      ],
+      "page": "settings",
+      "opts": {
+        "section": "customization",
+        "anchor": "tours-auto"
+      },
+      "requires": null,
+      "blurb": "",
+      "keywords": [
+        "tour",
+        "tours",
+        "guided tour",
+        "onboarding"
       ],
       "owned_keys": []
     },

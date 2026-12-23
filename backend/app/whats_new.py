@@ -20,7 +20,16 @@ already records the create, so the stamp writes no row of its own). The marker l
 the real personal preferences, never a Demo store. With sign-in off every caller shares
 the ``default`` bucket, so the welcome is once per installation.
 
-No model call, no new store: one key in the existing ``user_prefs`` KV document (#6, #12).
+Round 21 (TOUR-D3, D5): the same stamp also writes the one-time guided tour offer,
+``UserPrefs.misc.tours_offer`` (``models.TOURS_OFFER_PREF_KEY``), as
+``models.TOUR_OFFER_NEW_ACCOUNT`` (the Console tour, at most three showings), in the same
+patch, whether or not the update id is known. The first completion of first-run setup
+(``POST /api/setup/complete``) stamps the caller's bucket through :func:`stamp_tour_offer`
+(the shared bucket with sign-in off). Neither stamp writes an audit row: a stamp is not a
+choice, and the account create or the setup row already records the event. An existing
+account is never stamped, so it is never offered a tour.
+
+No model call, no new store: keys in the existing ``user_prefs`` KV document (#6, #12).
 """
 
 from __future__ import annotations
@@ -32,7 +41,12 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .models import DISMISSED_INTRO_ID_PATTERN, WHATS_NEW_SEEN_PREF_KEY
+from .models import (
+    DISMISSED_INTRO_ID_PATTERN,
+    TOUR_OFFER_NEW_ACCOUNT,
+    TOURS_OFFER_PREF_KEY,
+    WHATS_NEW_SEEN_PREF_KEY,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -58,14 +72,29 @@ def latest_update_id() -> str | None:
 
 
 async def stamp_new_account(state: Any, username: str | None) -> None:
-    """Mark the newest update as seen for a just-created account (best effort).
+    """Stamp a just-created account (best effort): What's new seen up to the newest update
+    this build ships (when the id is known) and the one-time tour offer, in one patch.
 
     Never raises: the account already exists and its creation is already audited, so a
-    preferences failure only means the person sees one welcome they did not need."""
-    latest = latest_update_id()
-    if not latest or not username:
+    preferences failure only means the person sees one welcome they did not need, or is
+    not offered the tour."""
+    if not username:
         return
+    misc: dict[str, Any] = {TOURS_OFFER_PREF_KEY: TOUR_OFFER_NEW_ACCOUNT}
+    latest = latest_update_id()
+    if latest:
+        misc[WHATS_NEW_SEEN_PREF_KEY] = latest
     try:
-        await state.user_prefs.patch(username, misc={WHATS_NEW_SEEN_PREF_KEY: latest})
+        await state.user_prefs.patch(username, misc=misc)
     except Exception as exc:  # noqa: BLE001 (best effort; the create stands)
         logger.warning("whats_new: could not stamp a new account (%s)", type(exc).__name__)
+
+
+async def stamp_tour_offer(state: Any, bucket: str | None) -> None:
+    """Stamp the one-time tour offer on ``bucket`` (``None`` is the shared bucket with
+    sign-in off), best effort. Called when first-run setup completes for the first time.
+    Never raises: the setup completion stands either way."""
+    try:
+        await state.user_prefs.patch(bucket, misc={TOURS_OFFER_PREF_KEY: TOUR_OFFER_NEW_ACCOUNT})
+    except Exception as exc:  # noqa: BLE001 (best effort; the completion stands)
+        logger.warning("whats_new: could not stamp the tour offer (%s)", type(exc).__name__)

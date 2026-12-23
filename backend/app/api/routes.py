@@ -152,7 +152,7 @@ from ..utils import (
     relative_to_millis,
     to_millis,
 )
-from ..whats_new import stamp_new_account
+from ..whats_new import stamp_new_account, stamp_tour_offer
 from .deps import (
     _bearer,
     _sid_tag,
@@ -166,6 +166,7 @@ from .deps import (
     require_permission,
     session_metadata,
 )
+from .routes_prefs import prefs_bucket_id
 
 logger = logging.getLogger("tlsoc.api")
 router = APIRouter(prefix="/api")
@@ -849,6 +850,11 @@ async def setup_complete(
         summary="first-run setup completed",
         surface="setup",
     )
+    # Round 21 (TOUR-D5): the first completion stamps the one-time tour offer on the
+    # caller's bucket (the shared bucket with sign-in off). A second completion stamps
+    # nothing; the stamp writes no audit row and never fails the request.
+    if not _before.setup_complete:
+        await stamp_tour_offer(state, prefs_bucket_id(request, state))
     if prefs.polling_enabled:
         state.poller.start()
     return {"ok": True, "setup_complete": True}
