@@ -261,7 +261,8 @@ export function GuidanceOverCount({ value, disabled = false }: { value: number; 
 /**
  * The static frame How a runbook is chosen holds while its chunk loads (L2, L8): the height of
  * the cards, the fields the stored method shows and the Compare row, as measured at 390, 700,
- * 1024 and 1440 px (the Demo notice adds 36 to 72 px). No mark moves and nothing is announced.
+ * 1024 and 1440 px (the Demo notice adds 36 to 72 px), with the 2rem the cards' "Checking running
+ * runbook trials" line holds (review RBS-X11). No mark moves and nothing is announced.
  */
 function SelectionRowsFrame({ mode }: { mode: RunbookSelectionSettings['mode'] }) {
   return (
@@ -270,8 +271,8 @@ function SelectionRowsFrame({ mode }: { mode: RunbookSelectionSettings['mode'] }
       data-selection-frame=""
       className={
         mode === 'rules'
-          ? 'min-h-[85rem] sm:min-h-[52rem] lg:min-h-[72rem] xl:min-h-[48rem]'
-          : 'min-h-[102rem] sm:min-h-[64rem] lg:min-h-[90rem] xl:min-h-[59rem]'
+          ? 'min-h-[87rem] sm:min-h-[54rem] lg:min-h-[74rem] xl:min-h-[50rem]'
+          : 'min-h-[104rem] sm:min-h-[66rem] lg:min-h-[92rem] xl:min-h-[61rem]'
       }
     />
   );
