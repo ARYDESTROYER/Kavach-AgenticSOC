@@ -27,6 +27,22 @@ import { IconButton } from './IconButton';
 import { cn } from '@/lib/cn';
 import { focusRing } from '@/lib/ui-recipes';
 
+/*
+ * Round 21 (KGD): the key guide a credential field shows under it ("Where do I find
+ * this?"). Re-exported here, and only here, so the guide trigger and its index share this
+ * module's chunk, which every host of a key guide already loads; hosts import them through
+ * `@/soc/key-guides`. See `soc/key-guides/core.ts`.
+ */
+export {
+  GUIDE_TRIGGER_LABEL,
+  KeyGuideTrigger,
+  connectorHasGuide,
+  findGuide,
+  guidesForConnector,
+  splitPatterns,
+  type KeyGuideTriggerProps,
+} from '@/soc/key-guides/core';
+
 export interface SecretFieldProps {
   /** Visible label. */
   label: React.ReactNode;
