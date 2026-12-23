@@ -52,6 +52,12 @@ G10_KINDS: frozenset[str] = frozenset({"vendor_rename", "builtin_positive"})
 #: G11: the ``min_score`` values the superset property is checked at.
 G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in range(15))
 
+#: The gates each method missed on the holdout when its part landed (SIGNOFF S5: such a method
+#: is built but stays out of the Settings choices, ``config.RUNBOOK_SELECTION_AVAILABLE_MODES``,
+#: until the orchestrator decides). The gate test holds these exactly, so a change to a method
+#: that makes it pass, or fail another gate, is seen.
+GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": ("G3",)}
+
 #: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
 #: A change to the holdout changes this pin and needs the orchestrator's sign-off.
 HOLDOUT_SHA256: str | None = "21bd5880d604aec464518604cd162f21d9b537a88eba359f567ea0c49eec4313"
@@ -141,6 +147,10 @@ def picker(method: str, config: Any = None) -> Callable[[SelectionScenario, Sequ
     has not landed raises ``NotImplementedError`` on its first pick."""
     if method not in METHODS:
         raise ValueError(f"unknown selection method {method!r}")
+    if method == "ai_shortlist":
+        # AI picks is graded with the scripted planner of SPEC 13.3 on its close calls, which
+        # lands with the model call (part 3); its code path alone is not what G10 measures.
+        raise NotImplementedError("AI picks from a shortlist is graded once its planner lands")
     if config is None:
         from ...config import RunbookSelectionConfig
 
@@ -335,7 +345,7 @@ def print_table(reports: Iterable[SplitReport]) -> str:
 
 
 __all__ = [
-    "G10_KINDS", "G11_MIN_SCORES", "GRADED_METHODS", "HOLDOUT_SHA256", "METHODS", "Pick",
+    "G10_KINDS", "G11_MIN_SCORES", "GATES_MISSED", "GRADED_METHODS", "HOLDOUT_SHA256", "METHODS", "Pick",
     "SplitReport", "builtin_catalogue", "determinism_failures", "gate_failures",
     "holdout_sha256", "improvement_failures", "picker", "print_table", "report", "run_method",
     "subset", "superset_failures",

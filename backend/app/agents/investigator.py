@@ -318,9 +318,10 @@ def select_investigator_runbook(
 
     Round 21 (R21-RBS): the choice goes through ``engine.runbook_select.select``
     (``selection_facts`` are the cluster's, extracted from its member events when not given)
-    and :func:`guidance_from_selection`. ``method`` is the selection method to run: Rules
-    (the default, and the only method part 1 runs); ``None`` reads the stored
-    ``runbooks.selection.mode``."""
+    and :func:`guidance_from_selection`. ``method`` is the selection method to run (Rules by
+    default); ``None`` reads the stored ``runbooks.selection.mode``. Only a ``guides_agent``
+    pick reaches the prompt; this path never calls a model (AI picks' close call is the
+    pipeline's, ``engine.runbook_select.ask_model``)."""
     cfg = getattr(prefs, "runbooks", None)
     if cfg is not None and not getattr(cfg, "enabled", True):
         return RunbookGuidance.none(GUIDANCE_RUNBOOKS_OFF)
@@ -328,8 +329,7 @@ def select_investigator_runbook(
         return RunbookGuidance.none(GUIDANCE_OFF)
     if catalog is None:
         return RunbookGuidance.none(GUIDANCE_LIBRARY_UNAVAILABLE)
-    # Round 21 (R21-RBS): the one selector. Part 1 selects with Rules whatever method is
-    # stored (the other methods land in later parts), so the guidance is exactly as before.
+    # Round 21 (R21-RBS): the one selector, on its code path.
     inputs = selection_input_from_cluster(
         cluster, prefs, severity=severity, source_types=source_types, tags=tags,
         selection_facts=selection_facts,

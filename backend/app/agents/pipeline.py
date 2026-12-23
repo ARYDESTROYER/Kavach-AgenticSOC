@@ -972,9 +972,9 @@ class InvestigationPipeline:
         operator copy replaces could stand in for that copy; a failure while choosing
         from a catalog that was read gives no runbook either (``selection_failed``),
         so the audit trail says which of the two happened (#2). Advisory only (#3).
-        Round 21 (R21-RBS): through the one selector, with Rules in part 1 whatever method
-        is stored (the methods other than Rules land in later parts; part 2 passes the stored
-        method here). ``selection_facts`` are this run's facts, extracted once
+        Round 21 (R21-RBS): through the one selector, with the method in force
+        (``runbooks.selection.mode``; Rules by default, and Rules for a method a person may not
+        choose). ``selection_facts`` are this run's facts, extracted once
         (:func:`_extract_selection_facts`), so the selection reads exactly what the case
         records."""
         try:
@@ -997,7 +997,7 @@ class InvestigationPipeline:
                 selection_facts=(
                     selection_facts if selection_facts is not None else CaseSelectionFacts()
                 ),
-                method="rules",
+                method=None,
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning(

@@ -18,6 +18,7 @@ from app.api.runbook_selection_settings import (
     reject_out_of_range_runbook_selection,
 )
 from app.config import (
+    RUNBOOK_SELECTION_AVAILABLE_MODES,
     RUNBOOK_SELECTION_BOUNDS,
     RUNBOOK_SELECTION_MODES,
     Preferences,
@@ -55,9 +56,17 @@ def test_defaults_and_repair(caplog: pytest.LogCaptureFixture) -> None:
     # Switches repair through the shared spelling rule.
     out = RunbookSelectionConfig.model_validate({"ai_close_calls_only": "off", "use_source_techniques": "maybe"})
     assert out.ai_close_calls_only is False and out.use_source_techniques is True
-    # Every mode is accepted as written.
+    # Every available mode is accepted as written; a built method that missed its corpus gate
+    # (SIGNOFF S5) reads Rules, with the warning.
     for mode in RUNBOOK_SELECTION_MODES:
-        assert RunbookSelectionConfig.model_validate({"mode": mode}).mode == mode
+        if mode in RUNBOOK_SELECTION_AVAILABLE_MODES:
+            assert RunbookSelectionConfig.model_validate({"mode": mode}).mode == mode
+            continue
+        caplog.clear()
+        with caplog.at_level(logging.WARNING):
+            assert RunbookSelectionConfig.model_validate({"mode": mode}).mode == "rules"
+        assert (f"Preferences.runbooks.selection.mode={mode!r} is not available in this release; "
+                "repaired to 'rules'") in caplog.text
     assert set(RUNBOOK_SELECTION_BOUNDS) == {"min_score", "similar_min_score", "similar_margin", "ai_shortlist_size"}
 
 
@@ -69,10 +78,19 @@ def test_selection_block_marks_a_current_runbooks_block() -> None:
     assert prefs.runbooks.selection.mode == "scored"
 
 
+#: The available methods as the 422 lists them ("rules or scored").
+_CHOICES = (RUNBOOK_SELECTION_AVAILABLE_MODES[0] if len(RUNBOOK_SELECTION_AVAILABLE_MODES) == 1 else
+            ", ".join(RUNBOOK_SELECTION_AVAILABLE_MODES[:-1]) + " or " + RUNBOOK_SELECTION_AVAILABLE_MODES[-1])
+
+
 @pytest.mark.parametrize(("block", "detail"), [
     ("scored", "Invalid settings: runbooks.selection must be an object"),
     ({"mode": "fancy"},
-     "Invalid settings: runbooks.selection.mode must be rules, scored, similar or ai_shortlist (received 'fancy')"),
+     f"Invalid settings: runbooks.selection.mode must be {_CHOICES} (received 'fancy')"),
+    *[({"mode": mode},
+       f"Invalid settings: runbooks.selection.mode {mode} is not available in this release: it missed its "
+       f"selection quality gate (choose {_CHOICES})")
+      for mode in RUNBOOK_SELECTION_MODES if mode not in RUNBOOK_SELECTION_AVAILABLE_MODES],
     ({"min_score": 0.95},
      "Invalid settings: runbooks.selection.min_score must be a number from 0.2 to 0.9 (received 0.95)"),
     ({"min_score": "0.5"},
@@ -103,13 +121,13 @@ def test_settings_422_messages(client, block, detail) -> None:
 
 
 def test_settings_accepts_every_valid_value(client) -> None:
-    body = {"mode": "similar", "min_score": 0.2, "similar_min_score": 10, "similar_margin": 0.7,
+    body = {"mode": "scored", "min_score": 0.2, "similar_min_score": 10, "similar_margin": 0.7,
             "ai_close_calls_only": False, "ai_shortlist_size": 5.0, "use_source_techniques": False}
     reject_out_of_range_runbook_selection(body)
     r = client.put("/api/settings", json={"runbooks": {"selection": body}})
     assert r.status_code == 200, r.text
     sel = r.json()["prefs"]["runbooks"]["selection"]
-    assert sel["mode"] == "similar" and sel["ai_shortlist_size"] == 5 and sel["use_source_techniques"] is False
+    assert sel["mode"] == "scored" and sel["ai_shortlist_size"] == 5 and sel["use_source_techniques"] is False
 
 
 def test_settings_body_only(client) -> None:
@@ -142,13 +160,13 @@ def test_mode_change_in_demo_is_held_not_stored_unit() -> None:
     from types import SimpleNamespace
 
     current = Preferences()
-    changed = Preferences.model_validate({"runbooks": {"selection": {"mode": "similar", "min_score": 0.6}}})
-    body = {"runbooks": {"selection": {"mode": "similar", "min_score": 0.6}}}
+    changed = Preferences.model_validate({"runbooks": {"selection": {"mode": "scored", "min_score": 0.6}}})
+    body = {"runbooks": {"selection": {"mode": "scored", "min_score": 0.6}}}
     real = SimpleNamespace(demo_active=False)
     assert hold_selection_mode_in_demo(real, body, current, changed) == (changed, None)
     demo = SimpleNamespace(demo_active=True)
     kept, asked = hold_selection_mode_in_demo(demo, body, current, changed)
-    assert asked == "similar"
+    assert asked == "scored"
     assert kept.runbooks.selection.mode == "rules" and kept.runbooks.selection.min_score == 0.6
     # A body that does not name the method asks for nothing.
     other = Preferences.model_validate({"runbooks": {"selection": {"min_score": 0.6}}})
@@ -350,15 +368,17 @@ def test_rules_selection_record_and_postures() -> None:
     assert describe_selection(none) == "No runbook matched this case."
 
 
-def test_other_methods_are_not_built_in_part_1() -> None:
-    from app.config import RunbookSelectionConfig
+def test_every_method_is_built() -> None:
+    """Part 2 builds Weighted score, Similar description and AI picks' code path; a method name
+    outside the four is refused."""
     from app.engine.runbook_match import CaseFacts
     from app.engine.runbook_select import SelectionContext, SelectionInput, select
 
     for method in ("scored", "similar", "ai_shortlist"):
-        with pytest.raises(NotImplementedError):
-            select(SelectionInput(facts=CaseFacts()), _catalog(),
-                   SelectionContext(config=RunbookSelectionConfig(mode=method)))
+        picked = select(SelectionInput(facts=CaseFacts(rule_values=("sshd",), entity_types=frozenset({"ip"}))),
+                        _catalog(), SelectionContext(method=method))
+        assert picked.method == method and picked.winner is not None
+        assert picked.winner.id == "brute-force-password-spray" and picked.posture == "guides_agent"
     with pytest.raises(ValueError):
         select(SelectionInput(facts=CaseFacts()), _catalog(), SelectionContext(method="precedent"))
 
@@ -917,7 +937,7 @@ async def test_selection_reads_the_facts_the_case_records(app_state, mock_provid
     case = await app_state.pipeline.investigate_cluster(
         _named_cluster("sshd", name="SSH brute force", technique="T1110", ip="10.10.109.84"),
         SourceSurface.AUTOMATED_SCAN, _quiet(app_state.prefs), force=True)
-    assert len(seen) == 1 and seen[0]["method"] == "rules"
+    assert len(seen) == 1 and seen[0]["method"] is None  # the method in force
     read = seen[0]["selection_facts"]
     assert read.rule_names == case.selection_facts.rule_names == ["SSH brute force"]
     assert read.source_techniques == case.selection_facts.source_techniques == ["T1110"]
@@ -925,8 +945,10 @@ async def test_selection_reads_the_facts_the_case_records(app_state, mock_provid
 
 
 @pytest.mark.parametrize("mode", ["scored", "similar", "ai_shortlist"])
-async def test_stored_method_changes_nothing_in_part_1(app_state, mock_provider, mode) -> None:
-    """Part 1 runs Rules whatever method is stored (AS-BUILT D-3, review RBS1-T3)."""
+async def test_pipeline_follows_the_stored_method(app_state, mock_provider, mode) -> None:
+    """Part 2 runs the stored method before the verdict; a method that is not available (SIGNOFF
+    S5) runs Rules even when an in-memory settings copy names it. On a case one runbook matches
+    exactly, every method guides with that runbook (RBS-D3)."""
     from app.constants import SourceSurface
 
     prefs = _quiet(app_state.prefs)
@@ -939,11 +961,12 @@ async def test_stored_method_changes_nothing_in_part_1(app_state, mock_provider,
     rows = [r for r in await app_state.audit.records_for_case(case.case_id)
             if r.get("action") == "runbook.selected"]
     tool_input = rows[-1]["tool_input"]
+    ran = mode if mode in RUNBOOK_SELECTION_AVAILABLE_MODES else "rules"
     assert tool_input["runbook_status"] == "matched"
     assert tool_input["runbook_selection"]["id"] == "brute-force-password-spray"
-    assert tool_input["selection_method"] == "rules"
-    assert tool_input["runbook_selection"]["selection"]["method"] == "rules"
-    assert case.selection_facts.guidance is not None and case.selection_facts.guidance.method == "rules"
+    assert tool_input["selection_method"] == ran
+    assert tool_input["runbook_selection"]["selection"]["method"] == ran
+    assert case.selection_facts.guidance is not None and case.selection_facts.guidance.method == ran
 
 
 async def test_selected_row_without_a_runbook_carries_the_record(app_state, mock_provider) -> None:
