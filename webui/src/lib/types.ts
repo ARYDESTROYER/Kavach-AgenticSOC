@@ -2880,7 +2880,7 @@ export interface Case {
   /**
    * Round 21 (R21-RBS): the selection facts recorded before the verdict (rule names, the
    * techniques the source reported, the AI's recorded choice, the latest investigation's
-   * guidance). Untrusted and shown as text; absent on a case created before 0.2.2 ("not
+   * guidance). Untrusted and shown as text; absent on a case created before Round 21 ("not
    * recorded"). Nothing reads it to decide the case (#3).
    */
   selection_facts?: CaseSelectionFacts | null;
@@ -5993,7 +5993,7 @@ export interface RationaleRunbook {
   explanation: MatchExplanation | null;
   /**
    * Round 21 (R21-RBS 8.5): the method that chose the runbook and how sure it was. Absent
-   * on a run recorded before 0.2.2.
+   * on a run recorded before Round 21.
    */
   selection_method?: RunbookSelectionMethod;
   posture?: RunbookSelectionPosture;

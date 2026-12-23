@@ -258,7 +258,7 @@ describe('run model', () => {
       title: 'Brute force',
       reason: 'Rule ssh_auth_failed',
       consulted: true,
-      // Round 21 (R21-RBS 8.5): no posture recorded before 0.2.2.
+      // Round 21 (R21-RBS 8.5): no posture recorded before Round 21.
       posture: null,
     });
     expect(guidance && guidanceName(guidance)).toBe('Brute force · v4');

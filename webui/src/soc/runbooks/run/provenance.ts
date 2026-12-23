@@ -21,7 +21,7 @@ export interface RunbookGuidance {
   title: string;
   reason: string;
   consulted: boolean;
-  /** Round 21 (R21-RBS 8.5): how sure the latest run's choice was; null before 0.2.2. */
+  /** Round 21 (R21-RBS 8.5): how sure the latest run's choice was; null before Round 21. */
   posture: string | null;
 }
 
