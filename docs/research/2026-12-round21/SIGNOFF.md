@@ -51,3 +51,15 @@ experience, copy and accessibility where there is Console work), fixed and verif
 the order FIX, RBT, RBS part 1, KGD part 1, SRC part 1, UIL. The full backend suite and the full
 Console suite run once on the merged wave rather than in every package, which keeps the machine's
 load reasonable; each package runs its own targeted tests and gates.
+
+## Wave 1 rulings (2026-12-23)
+
+Wave 1 (FIX, RBT, RBS part 1, KGD part 1, SRC part 1, UIL) merged into `claude/round21` with every
+gate green (`WAVE1.md`). Rulings on what the packages left open:
+
+| Id | Ruling |
+|---|---|
+| W1 | UIL-R7: UIL's own 634 B of entry code is accepted against its 300 B allowance. The merged entry chunk is 310,091 B stamped, 7,968 B below the Round 21 base, because S4 took the design-system barrel out of the entry. The ledger's allowances are re-based on the new headroom: UIG2 at most 80 B, TOUR at most 350 B, every other package 0 B, reserve at least 150 B; no package may spend the S4 saving. |
+| W2 | RBS D-14 (S6) stands: the Demo holds a selection method in the Demo state, never in the stored preferences. RBS part 2 reads it from the Demo state on Demo paths, `GET /api/settings` overlays it while Demo is on, and RBS part 4 replaces the SPEC 9.1 refusal sentence with Demo copy that says the choice lasts for this Demo session and changes nothing stored. |
+| W3 | RBT-X5 (the rule editor names both ways out of a trial skip) is accepted. |
+| W4 | Journal headings carry the real UTC time of the work. |
