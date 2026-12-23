@@ -7,6 +7,10 @@
  * links; the KPI strip ("Cases opened", "Need attention"); everything in one frame (no
  * row before health answers); stacked rows at phone width; the Add flow (no editor
  * dialog); the Demo notice; the "Role not declared" badge; names that open the page.
+ *
+ * Round 21 SRC part 2 (SPEC 6.4, 6.5): Browse connectors in Demo mode, for a viewer without
+ * Manage sources and on the empty page; the type cell's mark without a chip; a preset's category
+ * mark; a `preset_id` of another base type ignored.
  */
 import * as React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -21,7 +25,9 @@ const {
   demoStatusMock,
   deleteSourceMock,
   routingMock,
+  perms,
 } = vi.hoisted(() => ({
+  perms: { deny: new Set<string>() },
   listConnectorsMock: vi.fn(),
   listSourcesMock: vi.fn(),
   sourcesHealthMock: vi.fn(),
@@ -64,6 +70,18 @@ vi.mock('@/lib/api', () => {
   };
 });
 vi.mock('@/lib/api-events-routing', () => ({ getEventsRouting: routingMock }));
+// Every grant allowed (auth off) unless a case denies one.
+vi.mock('@/soc/components/Can', async () => {
+  const actual = await vi.importActual<typeof import('@/soc/components/Can')>('@/soc/components/Can');
+  const allowed = (r: string, a: string) => !perms.deny.has(`${r}:${a}`);
+  return {
+    ...actual,
+    useCan: allowed,
+    Can: ({ resource, action, fallback = null, children }: { resource: string; action: string; fallback?: React.ReactNode; children: React.ReactNode }) => (
+      <>{allowed(resource, action) ? children : fallback}</>
+    ),
+  };
+});
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }, Toaster: () => null }));
 vi.mock('@/soc/sources/add/AddSourceFlow', () => ({
   default: ({ open }: { open: boolean }) => (open ? <div data-testid="add-flow-stub">Add a source</div> : null),
@@ -162,6 +180,7 @@ beforeEach(() => {
   demoStatusMock.mockReset().mockResolvedValue({ mode: 'off', active: false, run_id: null });
   deleteSourceMock.mockReset().mockResolvedValue({ ok: true, sources: [] });
   routingMock.mockReset().mockResolvedValue({ mode: 'signal', undeclared: [{ source_id: 'es-3' }] });
+  perms.deny = new Set();
   window.localStorage.clear();
 });
 
@@ -296,5 +315,69 @@ describe('Sources list (Round 19)', () => {
     renderSources();
     expect(await screen.findByTestId('sources-demo-fixed')).toHaveTextContent('Demo mode: These sources are managed for you.');
     expect(screen.queryByRole('button', { name: 'Add source' })).toBeNull();
+  });
+
+  it('in Demo mode offers Browse connectors, which says why nothing can be connected', async () => {
+    listSourcesMock.mockResolvedValue({ sources: SOURCES.map((s) => ({ ...s, demo: true })) });
+    renderSources();
+    expect(await screen.findByTestId('sources-demo-fixed')).toHaveTextContent(
+      'These sources are managed for you. Browse connectors to see what Agentic SOC can connect.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Browse connectors' }));
+    expect(await screen.findByTestId('browse-reason')).toHaveTextContent('Demo mode manages the sources, so nothing here can be connected now.');
+  });
+});
+
+describe('Sources list, Round 21 (SRC part 2)', () => {
+  it('offers Browse connectors instead of Add source to a viewer without Manage sources', async () => {
+    perms.deny = new Set(['sources:manage']);
+    renderSources();
+    await screen.findByText('Prod ES');
+    expect(screen.queryByRole('button', { name: 'Add source' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse connectors' }));
+    expect(await screen.findByTestId('browse-reason')).toHaveTextContent('Ask a SOC administrator to connect one.');
+  });
+
+  it('offers Browse connectors on the empty page to a viewer without Manage sources', async () => {
+    perms.deny = new Set(['sources:manage']);
+    listSourcesMock.mockResolvedValue({ sources: [] });
+    sourcesHealthMock.mockResolvedValue({ sources: [] });
+    renderSources();
+    expect(await screen.findByText('Connect your first source')).toBeInTheDocument();
+    expect(screen.getByText('Ask a SOC administrator to connect a source.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Browse connectors' })).toBeInTheDocument();
+  });
+
+  it("draws the type cell's mark without a chip, and a preset's category mark", async () => {
+    const PRESETS = [
+      { ...CONNECTORS[0] },
+      {
+        ...CONNECTORS[1],
+        presets: [{ id: 'suricata-eve-http', name: 'Suricata EVE JSON (HTTP)', category: 'ids', base_type: 'webhook' }],
+      },
+    ] as unknown as ConnectorManifest[];
+    listConnectorsMock.mockResolvedValue({ connectors: PRESETS });
+    listSourcesMock.mockResolvedValue({
+      sources: [
+        { ...SOURCES[0], config: { preset_id: 'suricata-eve-http' } },
+        SOURCES[1],
+        SOURCES[2],
+        { ...SOURCES[3], config: { preset_id: 'suricata-eve-http' } },
+      ],
+    });
+    renderSources();
+    const table = await screen.findByRole('table', { name: 'Sources' });
+    await within(table).findByText('Prod ES');
+    const marks = Array.from(table.querySelectorAll<SVGElement>('svg[data-source-mark], svg[data-category-mark]'));
+    expect(marks.length).toBeGreaterThan(0);
+    // No bordered chip around any mark.
+    marks.forEach((mark) => expect(mark.parentElement?.className ?? '').not.toMatch(/\bborder\b/));
+    // The webhook source started from the Suricata preset shows the IDS category mark; the
+    // Elasticsearch source naming a webhook preset keeps its own connector mark (SRC-D2).
+    const hookRow = within(table).getByText('Webhook Ingest').closest('tr') as HTMLElement;
+    expect(hookRow.querySelector('svg[data-category="ids"]')).not.toBeNull();
+    const esRow = within(table).getByText('Prod ES').closest('tr') as HTMLElement;
+    expect(esRow.querySelector('svg[data-category-mark]')).toBeNull();
+    expect(esRow.querySelector('svg[data-source-mark]')).not.toBeNull();
   });
 });
