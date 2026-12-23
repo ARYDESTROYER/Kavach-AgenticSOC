@@ -133,7 +133,7 @@ describe('Spotlight', () => {
     expect(ring?.className).toContain('pointer-events-none');
     expect(ring?.className).toContain('forced-colors:outline-[Highlight]');
     expect(ring?.className).toContain('shadow-[0_0_0_9999px');
-    expect(ring).toHaveStyle({ top: '10px', left: '20px', width: '100px', height: '40px' });
+    expect(ring).toHaveStyle({ top: '0px', left: '0px', width: '100px', height: '40px', transform: 'translate(20px, 10px)' });
     rerender(<Spotlight box={box} dim={false} />);
     expect(document.querySelector('[data-tour-spotlight]')?.className).not.toContain('shadow-[');
   });

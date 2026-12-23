@@ -29,7 +29,9 @@ export function Spotlight({ box, dim }: SpotlightProps): React.ReactPortal | nul
         dim &&
           'shadow-[0_0_0_9999px_hsl(var(--shadow-color)/0.20)] dark:shadow-[0_0_0_9999px_hsl(var(--shadow-color)/0.50)]',
       )}
-      style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+      // Placed with a transform, not top and left: when the page moves the target (content
+      // loading above it), the ring follows without a layout shift of its own.
+      style={{ top: 0, left: 0, width: box.width, height: box.height, transform: `translate(${box.left}px, ${box.top}px)` }}
     />,
     document.body,
   );

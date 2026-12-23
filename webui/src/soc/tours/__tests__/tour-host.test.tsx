@@ -593,10 +593,10 @@ describe('review fixes', () => {
     ask('console');
     await advance(50);
     const ring = () => document.querySelector<HTMLElement>('[data-tour-spotlight]');
-    expect(ring()?.style.left).toBe('296px');
+    expect(ring()?.style.transform).toMatch(/^translate\(296px, /);
     placeAt(el, { top: 200, left: 60, width: 120, height: 40 });
     await advance(50);
-    expect(ring()?.style.left).toBe('56px');
+    expect(ring()?.style.transform).toMatch(/^translate\(56px, /);
   });
 
   it('ends a running tour cleanly when a request with no steps arrives (R2)', async () => {

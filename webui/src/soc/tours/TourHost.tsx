@@ -610,7 +610,13 @@ export default function TourHost(): React.ReactElement | null {
   return (
     <>
       {geometry.spot && !shown.centred ? <Spotlight box={geometry.spot} dim={!sheet} /> : null}
-      {sheet ? <TourSheet {...common} sheetRef={cardRef} /> : <TourCard {...common} cardRef={cardRef} position={geometry.card} />}
+      {/* One element per step (keyed by its id): a step whose anchor took a while swaps in as a
+          new element, never as the old one resized or moved, so it causes no layout shift. */}
+      {sheet ? (
+        <TourSheet key={shown.step.id} {...common} sheetRef={cardRef} />
+      ) : (
+        <TourCard key={shown.step.id} {...common} cardRef={cardRef} position={geometry.card} />
+      )}
     </>
   );
 }
