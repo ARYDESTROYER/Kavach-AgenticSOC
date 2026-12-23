@@ -159,6 +159,25 @@ describe('Cases rows (Round 19)', () => {
   });
 });
 
+describe('Cases search (Round 21, W16)', () => {
+  it('matches the case number the ID column shows, as "Search by ID" promises', async () => {
+    const user = userEvent.setup();
+    renderCases();
+    await screen.findByText('Brute force on vpn');
+    const search = screen.getByRole('searchbox', { name: 'Search cases' });
+    // The case number, not the internal case id: "c-2" is never typed by a person.
+    await user.type(search, 'case-000002');
+    await waitFor(() => expect(screen.queryByText('Brute force on vpn')).toBeNull());
+    expect(screen.getByText('Phishing link clicked')).toBeInTheDocument();
+    expect(screen.queryByText('Noisy scanner')).toBeNull();
+    // A part of the number matches too, as every other searched field does.
+    await user.clear(search);
+    await user.type(search, '000003');
+    await waitFor(() => expect(screen.queryByText('Phishing link clicked')).toBeNull());
+    expect(screen.getByText('Noisy scanner')).toBeInTheDocument();
+  });
+});
+
 describe('Cases phone first load (Round 21, UIL L1, L2, L6)', () => {
   it('draws static list rows under one ring, never the slim bar', async () => {
     mockViewport(true);
