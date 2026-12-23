@@ -52,6 +52,8 @@ describe('SelectionDetailsSheet', () => {
     // The bar is drawn for the eye only; the row's words carry the value.
     expect(rows[0].querySelector('[aria-hidden]')).not.toBeNull();
     expect(sheet).toHaveTextContent('How Weighted score works');
+    // The score sentence is said once, beside its explanation, not again in the lines above.
+    expect(sheet.textContent?.match(/against a bar of/g)).toHaveLength(1);
     await user.hover(within(sheet).getByText('0.505'));
     expect(h.getCaseRunbookSelection).toHaveBeenCalledWith('case-1', expect.anything());
     await otherMethodsLanded();
@@ -65,6 +67,7 @@ describe('SelectionDetailsSheet', () => {
     expect(sheet).toHaveTextContent('From the detection name LP QRadar: SSH brute force and the techniques T1110.');
     const bars = within(sheet).getByRole('list', { name: 'Similar description closeness' });
     expect(within(bars).getAllByRole('listitem')).toHaveLength(2);
+    expect(sheet.textContent?.match(/for the next runbook/g)).toHaveLength(1);
     await otherMethodsLanded();
   });
 

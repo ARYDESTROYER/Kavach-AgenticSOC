@@ -140,7 +140,7 @@ function SummaryView({ data }: { data: RunbookSelectionComparison }) {
                 {methodName(s, inForce)}
                 {s.available ? null : <span className="block text-xs font-normal text-muted-foreground">{UNAVAILABLE_LABEL}</span>}
               </p>
-              <dl className="mt-1 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-0.5 text-sm">
+              <dl className="mt-1 grid grid-cols-[minmax(10rem,1fr)_auto] gap-x-3 gap-y-0.5 text-sm">
                 {cells(s).map((value, i) => (
                   <React.Fragment key={i}>
                     <dt className="text-muted-foreground">{columns[i + 1]}</dt>
@@ -184,13 +184,13 @@ function DifferencesView({ data }: { data: RunbookSelectionComparison }) {
                 <TableRow key={d.case_id} data-compare-case={d.case_id}>
                   <TableCell className="align-top">
                     <CaseLink id={d.case_id} number={d.case_number} />
-                    <span className="block max-w-[14rem] text-xs text-muted-foreground [overflow-wrap:anywhere]">{d.title}</span>
+                    <span className="block max-w-[11rem] text-xs text-muted-foreground [overflow-wrap:break-word]">{d.title}</span>
                   </TableCell>
                   <TableCell className="align-top">{d.rule ? <Mono>{d.rule}</Mono> : null}</TableCell>
                   {SELECTION_METHODS.map((m) => {
                     const pick = d.picks?.[m];
                     return (
-                      <TableCell key={m} className="align-top text-sm [overflow-wrap:anywhere]">
+                      <TableCell key={m} className="align-top text-sm [overflow-wrap:break-word]">
                         {pick ? compareCell(pick) : ''}
                       </TableCell>
                     );

@@ -260,14 +260,19 @@ export function GuidanceOverCount({ value, disabled = false }: { value: number; 
 
 /**
  * The static frame How a runbook is chosen holds while its chunk loads (L2, L8): the height of
- * the cards, and of the fields the stored method shows. No mark moves and nothing is announced.
+ * the cards, the fields the stored method shows and the Compare row, as measured at 390, 700,
+ * 1024 and 1440 px (the Demo notice adds 36 to 72 px). No mark moves and nothing is announced.
  */
 function SelectionRowsFrame({ mode }: { mode: RunbookSelectionSettings['mode'] }) {
   return (
     <div
       aria-hidden
       data-selection-frame=""
-      className={mode === 'rules' ? 'min-h-[52rem] sm:min-h-[30rem]' : 'min-h-[60rem] sm:min-h-[38rem]'}
+      className={
+        mode === 'rules'
+          ? 'min-h-[85rem] sm:min-h-[52rem] lg:min-h-[72rem] xl:min-h-[48rem]'
+          : 'min-h-[102rem] sm:min-h-[64rem] lg:min-h-[90rem] xl:min-h-[59rem]'
+      }
     />
   );
 }

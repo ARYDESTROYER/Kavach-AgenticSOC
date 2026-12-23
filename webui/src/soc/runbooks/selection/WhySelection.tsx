@@ -59,12 +59,15 @@ export interface WhySelectionProps {
   title: string;
   /** The current title of another runbook on the case, when the viewer has it. */
   titleOf?: (id: string) => string | null;
+  /** Whether to show the summary sentence. The details sheet leaves it out, since its method
+   *  section opens with the same sentence (the score there carries the explanation). */
+  withSentence?: boolean;
 }
 
 /** The lines the popover adds for a run attached with a selection record. */
-export function WhySelection({ record, title, titleOf }: WhySelectionProps) {
+export function WhySelection({ record, title, titleOf, withSentence = true }: WhySelectionProps) {
   const method = asMethod(record.method);
-  const sentence = method === 'rules' ? null : selectionSentence(record, title);
+  const sentence = method === 'rules' || !withSentence ? null : selectionSentence(record, title);
   const posture = postureLine(record.posture);
   const guided = record.guided_by ? (titleOf?.(record.guided_by) ?? null) : null;
   return (

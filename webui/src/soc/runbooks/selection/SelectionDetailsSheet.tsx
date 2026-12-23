@@ -156,7 +156,7 @@ export function SelectionDetailsSheet({ open, onOpenChange, run, record, explana
           </div>
 
           <section className="space-y-3" aria-label="This runbook">
-            {record ? <WhySelection record={record} title={run.title} titleOf={titleOf} /> : null}
+            {record ? <WhySelection record={record} title={run.title} titleOf={titleOf} withSentence={false} /> : null}
             {method === 'scored' || (method === 'ai_shortlist' && decided === 'scored' && record?.factors?.length) ? (
               record ? <ScoredDetail record={record} /> : null
             ) : method === 'similar' && record ? (
