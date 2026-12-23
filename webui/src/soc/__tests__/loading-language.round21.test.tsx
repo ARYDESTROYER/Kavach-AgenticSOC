@@ -96,6 +96,10 @@ import Overview from '../pages/Overview';
 import Cases from '../pages/Cases';
 import HuntsPage from '../hunts/HuntsPage';
 import Settings from '../pages/Settings';
+import UnifiedLogs from '../pages/UnifiedLogs';
+import Chat from '../pages/Chat';
+import { AnnouncerProvider } from '../components/announcer';
+import { ConfirmProvider } from '../components/ConfirmDialog';
 
 const LIVE = '[data-live-marker], .chat-activity';
 
@@ -171,6 +175,18 @@ const PAGES: Array<[string, PageId, () => React.ReactElement]> = [
   ],
   ['Hunts', 'hunts', () => <HuntsPage />],
   ['Settings', 'settings', () => <Settings onNavigate={vi.fn()} />],
+  ['Logs', 'logs', () => <UnifiedLogs />],
+  [
+    'Chat',
+    'chat',
+    () => (
+      <AnnouncerProvider>
+        <ConfirmProvider>
+          <Chat />
+        </ConfirmProvider>
+      </AnnouncerProvider>
+    ),
+  ],
 ];
 
 describe('one loading language on a first load (UIL F11)', () => {
