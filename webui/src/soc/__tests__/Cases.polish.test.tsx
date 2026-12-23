@@ -229,9 +229,11 @@ describe('Cases: one status badge, the closer in Outcome (Round 14)', () => {
     expect(policy).toHaveTextContent(/^Declared benign/);
     expect(policy).toHaveAttribute('title', 'Closed by analyst policy (declared benign)');
 
-    // Every settled badge in the column is the table badge size of the Status column.
+    // Round 21 (UIG1): every settled outcome in the column is words at the Status column's
+    // size (text-xs), with no chip padding, and never the separate Analyst tag.
     for (const badge of screen.getAllByTestId('case-outcome')) {
-      expect(badge).toHaveClass('px-1.5', 'text-2xs');
+      expect(badge).toHaveClass('text-xs');
+      expect(badge).not.toHaveClass('px-1.5');
       expect(badge.querySelector('[data-provenance]')).toBeNull();
     }
   });
