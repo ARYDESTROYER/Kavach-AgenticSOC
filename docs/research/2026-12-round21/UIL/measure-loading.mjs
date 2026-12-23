@@ -11,8 +11,10 @@
  *
  * The password is read from `MEASURE_PASSWORD`; the script exits with a message when it, the
  * address or the account is missing (UIL-D22). Nothing is written to the backend: the theme
- * is set by rewriting the preferences response in the browser, and the `no-trials` scenario
- * answers the trials read with an empty list in the browser.
+ * is set by rewriting the preferences responses in the browser (`prefs/effective`, which the
+ * Console's colour mode follows, and `prefs/user`), with the device's stored choice and the
+ * colour scheme set to match, and the run stops unless the page draws that theme; the
+ * `no-trials` scenario answers the trials read with an empty list in the browser.
  *
  * For every page it navigates from a settled page by a hash change, with every API response
  * held for `--api-delay` ms and every lazy script chunk for `--chunk-delay` ms, and samples
@@ -250,7 +252,9 @@ async function installRoutes(context, args, theme) {
       });
       return;
     }
-    if (/\/api\/prefs\/user$/.test(url) && route.request().method() === 'GET') {
+    // The Console reads the resolved cascade (`prefs/effective`) for its colour mode; the
+    // account preferences (`prefs/user`) feed the Appearance picker. Both carry the theme.
+    if (/\/api\/prefs\/(user|effective)$/.test(url) && route.request().method() === 'GET') {
       const res = await route.fetch();
       let body = await res.text();
       try {
@@ -349,11 +353,30 @@ async function main() {
   };
   try {
     for (const theme of args.themes) {
-      const context = await browser.newContext({ viewport: args.viewport });
+      const context = await browser.newContext({ viewport: args.viewport, colorScheme: theme });
       await context.addInitScript(INIT);
+      // The device's stored choice, before the first paint, as the theme picker writes it.
+      await context.addInitScript((mode) => {
+        try {
+          window.localStorage.setItem('soc.theme', mode);
+        } catch {
+          /* storage may be blocked */
+        }
+      }, theme);
       const state = await installRoutes(context, args, theme);
       const page = await context.newPage();
       await signIn(page, args, password);
+      // Measure the theme asked for, or stop: a light run drawn dark would read as light.
+      const themed = await page
+        .waitForFunction((mode) => document.documentElement.classList.contains('dark') === (mode === 'dark'), theme, {
+          timeout: 15_000,
+        })
+        .then(() => true)
+        .catch(() => false);
+      if (!themed) {
+        await context.close();
+        throw new Error(`the Console did not render the ${theme} theme; no ${theme} reading was taken`);
+      }
       report.results[theme] = {};
       for (const [id, hash] of pages) {
         const res = await measurePage(page, state, args, id, hash);
