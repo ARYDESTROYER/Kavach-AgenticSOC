@@ -4,21 +4,21 @@
  *
  * One 24px line under the title that never wraps. Its items, in priority order: the case
  * number with its copy control, severity, the STATUS while the case is open or the
- * OUTCOME of record once it ended (never both, the same rule as a queue row), the Risk
- * chip (its explanation one hover or click away), the AI verdict chip (the decision's
- * explanation) with the AI run chip right after it, the owner (its one editable home:
+ * OUTCOME of record once it ended (never both, the same rule as a queue row), the risk
+ * (its explanation one hover or click away), the AI verdict (the decision's explanation)
+ * with the AI run chip right after it, the owner (its one editable home:
  * quick reassign and "Assign to me"), the SLA while the case is open, and the review chip
  * on a pending auto-close sample.
  *
  * Items hide by container query in reverse priority, so the line stays one line in a
  * narrow pane: the review chip below 44rem, the SLA below 52rem, the AI verdict below
- * 40rem (below 48rem while the AI run chip shows) and the Risk chip below 30rem. The owner control never hides (only its name,
+ * 40rem (below 48rem while the AI run chip shows) and the risk below 30rem. The owner control never hides (only its name,
  * below 44rem): it is the owner's editable home and the anchor of the M shortcut. A hidden
  * SLA stays in the inspector's Signal section; the review sentence is the Summary's first
  * block. Tags, the campaign, Ask AI and the Sample mark live in the inspector.
  *
  * On a short line the status words (or the outcome) give way last (WP16): the owner's name
- * truncates first, down to its disk, then the verdict chip's words, down to the chip's
+ * truncates first, down to its disk, then the verdict's words, down to the verdict's
  * floor, then the start of a long case number (its end stays whole), and the status words
  * only once all three are at their minimum (`META_SHRINK`). The outcome's `Analyst` tag
  * goes before its words, and its words truncate with an ellipsis, never cut
@@ -26,7 +26,7 @@
  * longer fits hides by container query, so it leaves the tab order and the accessibility
  * tree with its box (XFUI3).
  *
- * While an AI run is under way the verdict chip is dimmed ("Previous verdict. The running
+ * While an AI run is under way the AI verdict is dimmed ("Previous verdict. The running
  * investigation replaces it." leads its hover line). The run chip keeps its words, "AI
  * working · 0:42", "AI queued" and then "AI finished" (or "AI stopped"), on every strip of
  * 30rem or wider; below that it shows its mark with the word "AI" (FXB), the items sit
@@ -35,6 +35,12 @@
  * (`META_RUN_ROOM`): the verdict's label word, the whole verdict below a 48rem pane, the
  * owner's name below a 56rem pane, and the SLA and the review chip below 64rem. The status
  * words never vanish (`META_SHRINK`).
+ *
+ * Round 21 (UIG1, SPEC 4.4.4): every fact on the strip is a glyph and words, never a chip:
+ * the severity word ("Critical severity"), the outcome's actor glyph and words, the risk
+ * figure with its band word ("Risk 21 Low") and the AI verdict's words. Only the review chip
+ * stays a chip (it is a button). Every container-query threshold, shrink weight, data
+ * attribute and give-way order below is unchanged.
  *
  * The case number is the line's anchor and never hides. A long one (an operator's
  * template, or the internal id of a case without a number) ends in a middle ellipsis on a
@@ -46,7 +52,7 @@
  * verdict or disposition.
  */
 import * as React from 'react';
-import { Bot, Check, Circle, ClipboardCheck, Copy, UserCheck, UserRound } from 'lucide-react';
+import { Check, Circle, ClipboardCheck, Copy, UserRound } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { api } from '@/lib/api';
@@ -65,11 +71,13 @@ import { Button } from '@/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/ui/tooltip';
 
-import { AiVerdictChip, OutcomeBadge, SeverityBadge, severityBand } from '@/soc/components/badges';
+import { severityBand } from '@/soc/components/badges';
+import { AiVerdictWord, OutcomeGlyph, OutcomeWord, RiskFigure, outcomeTone } from '@/soc/components/fact-words';
+import { SeverityWord } from '@/soc/components/SeverityWord';
 import { OwnerMonogram, assignedToLabel } from '@/soc/components/OwnerMonogram';
 import { outcomeCellText, type CaseOutcome } from '@/soc/components/outcome';
 import { ProvenanceTag } from '@/soc/components/ProvenanceTag';
-import { scoreBand, semanticIcon } from '@/soc/components/palette';
+import { semanticIcon } from '@/soc/components/palette';
 import { AiRunChip } from '@/soc/investigations/AiRunChip';
 import { useAiRun, useAiRunFinished } from '@/soc/investigations/useAiRun';
 import type { PickableUser, TriageChips } from '@/soc/pages/CaseDetail.api';
@@ -91,14 +99,6 @@ const SLA_TONE: Record<string, string> = {
   breached: 'text-critical-text',
 };
 
-/** The Risk chip's tone, from the one score ladder (`scoreBand`). */
-const RISK_TONE: Record<string, string> = {
-  critical: 'border-critical/40 text-critical-text',
-  high: 'border-high/40 text-high-text',
-  medium: 'border-medium/40 text-medium-text',
-  low: 'border-border text-low-text',
-};
-
 /**
  * The container-query classes that hide a meta item in a narrow pane (reverse priority).
  * The owner control has none: it never hides.
@@ -115,15 +115,15 @@ export const META_HIDE = {
 
 /**
  * Who gives way on a short line (WP16), in order: the owner's name (down to its disk), then
- * the verdict chip's words (the label and the confidence keep their width) down to the
- * chip's floor, then the start of a long case number (XFUI3, `META_CASE_NUMBER`), and the
+ * the verdict's words (the label and the confidence keep their width) down to the
+ * verdict's floor, then the start of a long case number (XFUI3, `META_CASE_NUMBER`), and the
  * status words or the outcome last, so they never truncate while any of the others could
  * still give. On a phone-width strip the owner's name and the verdict are already hidden,
  * so there the case number and then the status words are what gives.
  *
  * Every item that holds a control has a floor above zero (XFUI3): the owner's disk, the
- * verdict chip at 5rem (its glyph, the first letter of its words and its confidence; the
- * shortest chip is wider) and the case number's floor. Below the width where the verdict no
+ * verdict at 5rem (its glyph, the first letter of its words and its confidence; the
+ * shortest verdict is wider) and the case number's floor. Below the width where the verdict no
  * longer fits it hides by container query (`META_HIDE.verdict`, `META_RUN_ROOM.verdict`),
  * so its explain trigger is never a focusable box of no size.
  *
@@ -185,42 +185,37 @@ export function splitCaseNumber(value: string): { head: string; tail: string } |
 }
 
 /**
- * How the outcome of an ended case gives way (XFUI2), so its badge is never cut: the
+ * How the outcome of an ended case gives way (XFUI2), so its words are never cut: the
  * `Analyst` tag goes first (below a 36rem pane, with the long severity
  * label, and below 64rem while the AI run chip shows), and its word stays for assistive
- * technology; then the badge's words truncate with an ellipsis, last, as the status words
+ * technology; then the outcome's words truncate with an ellipsis, last, as the status words
  * do (`META_SHRINK.status` on the item). The item's hover title holds the whole outcome.
  *
  * The pane width is not the only limit: a long case number (an operator's template) leaves
  * the item short on a wide pane too. So the item is one 20px line that wraps: when the tag
- * does not fit beside the badge it moves to a second line, which the item clips, and the
- * badge keeps the line. The tag drops whole, never cut, and its word is still read.
+ * does not fit beside the words it moves to a second line, which the item clips, and the
+ * words keep the line. The tag drops whole, never cut, and its word is still read.
  *
- * `badge` styles a badge that is the outcome's root (an automatic close, its review, an
- * outcome not recorded); `wrapped` the root that holds a classified outcome's badge (its
- * one child). The badge is a block, so its words can end in an ellipsis, at the strip's
- * 20px chip height; its glyph keeps its place before the words.
+ * Round 21 (UIG1, SPEC 4.4.4): the outcome is `OutcomeWord`, its actor glyph and words with
+ * no chip. Its own words span is the truncating block, so `word` only sizes its root to the
+ * strip's 20px line (it replaces the chip's `badge` and `wrapped`).
  */
 export const META_OUTCOME = {
   item: 'h-5 flex-wrap content-start gap-x-1',
-  badge:
-    'block h-5 min-w-0 max-w-full truncate py-px leading-4 [&>svg]:mr-1 [&>svg]:inline-block [&>svg]:align-[-2px]',
-  wrapped:
-    'flex min-w-0 max-w-full [&>*]:block [&>*]:h-5 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:truncate [&>*]:py-px [&>*]:leading-4 [&>*>svg]:mr-1 [&>*>svg]:inline-block [&>*>svg]:align-[-2px]',
+  word: 'h-5 min-w-0 max-w-full',
   tag: 'hidden shrink-0 @[36rem]/case:inline-flex group-has-[[data-meta-item=ai-run]]/meta:hidden @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline-flex',
   tagWord:
     'sr-only @[36rem]/case:hidden @[36rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:hidden',
-  /** Below a 30rem pane the badge is read, not seen (its short word shows instead). */
+  /** Below a 30rem pane the outcome is read, not seen (its short word shows instead). */
   phoneRead: 'sr-only min-w-0 max-w-full @[30rem]/case:not-sr-only @[30rem]/case:flex @[30rem]/case:overflow-hidden',
-  /** The short word a phone-width strip shows in the badge's place. */
-  phoneWord:
-    'inline-flex h-5 shrink-0 items-center gap-1 rounded-sm border border-border px-1.5 font-medium text-foreground @[30rem]/case:hidden',
+  /** The short word a phone-width strip shows in the outcome's place, in its colour (UIG1). */
+  phoneWord: 'inline-flex h-5 shrink-0 items-center gap-1 font-medium @[30rem]/case:hidden',
 } as const;
 
 /**
  * The outcome's short word on a phone-width strip (Round 18): a classification's initials
  * ("TP", "FP") or its one word, "Auto-closed", "Reviewed". Never cut; the whole outcome is
- * the badge's, which assistive technology reads.
+ * the outcome's, which assistive technology reads.
  */
 export function outcomePhoneWord(outcome: CaseOutcome): string {
   if (outcome.source === 'agent_auto') return 'Auto-closed';
@@ -236,7 +231,7 @@ export function outcomePhoneWord(outcome: CaseOutcome): string {
 /**
  * Who makes room for the run chip while it is on the strip (a run under way, or the few
  * seconds of "AI finished" after one), so the chip keeps its words and the status words
- * stay whole. Lower priority gives way first: the verdict chip's label word at every
+ * stay whole. Lower priority gives way first: the verdict's label word at every
  * width, the whole verdict below a 48rem pane (XFUI3: below it, beside the chip and the
  * longest status words, the verdict would be squeezed to its floor; the verdict the run
  * replaces stays in the decision card), the owner's name below a 56rem pane (the monogram, the button's name
@@ -259,7 +254,7 @@ export const META_RUN_ROOM = {
     'group-has-[[data-meta-item=ai-run]]/meta:hidden @[64rem]/case:group-has-[[data-meta-item=ai-run]]/meta:inline-flex',
 } as const;
 
-/** The verdict chip's note while an AI run is under way on the case. */
+/** The AI verdict's note while an AI run is under way on the case. */
 export const PREVIOUS_VERDICT_NOTE = 'Previous verdict. The running investigation replaces it.';
 
 /**
@@ -464,9 +459,8 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
   const risk = riskValue(c.risk_score);
   // Once the case ended, its outcome of record replaces the status (never both).
   const showOutcome = outcome.terminal && outcome.source !== 'pending';
-  // A person's classification carries the `Analyst` tag beside its badge.
+  // A person's classification carries the `Analyst` tag beside its words.
   const classified = outcome.source === 'analyst' || outcome.source === 'analyst_policy';
-  const outcomeFit = classified ? META_OUTCOME.wrapped : META_OUTCOME.badge;
   const sla = outcome.terminal ? null : caseSlaReading(c, slaPolicy, serverSla);
   // Round 19 (EVR, C11): Event activity has no SLA until someone picks it up.
   const noSla = !outcome.terminal && sla === null && isEventActivity(c);
@@ -544,20 +538,21 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
       )}
 
       {severity ? (
-        // A wrapper that never shrinks: the explain trigger inside may, and its badge
+        // A wrapper that never shrinks: the explain trigger inside may, and its words
         // would then run under the status words on a short line.
         <span className="inline-flex shrink-0">
           <FactExplain explanation={explainSeverity(triage)}>
             {/* "High severity"; in a phone-width pane the word alone ("High"), so the
-                owner control keeps its place on the line. */}
+                owner control keeps its place on the line. Round 21 (UIG1): the severity
+                word with the status item's 14px glyph, no chip. */}
             <span className="inline-flex shrink-0 items-center" data-meta-item="severity">
-              <SeverityBadge
+              <SeverityWord
                 severity={severity}
-                labelSuffix="severity"
-                className="hidden h-5 shrink-0 px-1.5 @[36rem]/case:inline-flex"
+                suffix="severity"
+                className="hidden h-5 shrink-0 @[36rem]/case:inline-flex [&_svg]:size-3.5"
               />
               <span className="inline-flex items-center @[36rem]/case:hidden">
-                <SeverityBadge severity={severity} className="h-5 shrink-0 px-1.5" />
+                <SeverityWord severity={severity} className="h-5 shrink-0 [&_svg]:size-3.5" />
                 <span className="sr-only"> severity</span>
               </span>
             </span>
@@ -566,22 +561,26 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
       ) : null}
 
       {/* The status or outcome gives way last: on a short line the owner's name and then
-          the verdict chip's words go first (META_SHRINK). */}
+          the verdict's words go first (META_SHRINK). */}
       {showOutcome ? (
         <span
           className={cn('inline-flex items-center overflow-hidden', META_OUTCOME.item, META_SHRINK.status)}
           data-meta-item="outcome"
           title={outcomeCellText(outcome)?.full}
         >
-          {/* Round 18 (phone header): below a 30rem pane the badge's words would be cut
-              ("True posit..."), so a glyph and a short word show instead ("TP",
-              "Auto-closed"), and the whole badge stays for assistive technology. */}
-          <span aria-hidden className={META_OUTCOME.phoneWord} data-testid="case-outcome-short">
-            {outcome.source === 'agent_auto' ? <Bot className="size-3 shrink-0" /> : <UserCheck className="size-3 shrink-0" />}
+          {/* Round 18 (phone header): below a 30rem pane the outcome's words would be cut
+              ("True posit..."), so its actor glyph and a short word show instead ("TP",
+              "Auto-closed"), and the whole outcome stays for assistive technology. */}
+          <span
+            aria-hidden
+            className={cn(META_OUTCOME.phoneWord, outcomeTone(outcome))}
+            data-testid="case-outcome-short"
+          >
+            <OutcomeGlyph outcome={outcome} className="size-3" />
             {outcomePhoneWord(outcome)}
           </span>
           <span className={META_OUTCOME.phoneRead}>
-            <OutcomeBadge outcome={outcome} showProvenance={false} className={outcomeFit} />
+            <OutcomeWord outcome={outcome} showProvenance={false} className={META_OUTCOME.word} />
           </span>
           {classified ? (
             <>
@@ -610,15 +609,9 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
       {risk !== null ? (
         <span className={cn('shrink-0 items-center', META_HIDE.risk)} data-meta-item="risk">
           <RiskExplain caseId={c.case_id} score={c.risk_score} breakdown={c.risk_breakdown} assetRange={assetRange}>
-            <span
-              data-testid="case-detail-risk"
-              className={cn(
-                'inline-flex h-5 items-center rounded-sm border px-1.5 font-medium tabular-nums',
-                RISK_TONE[scoreBand(risk)],
-              )}
-            >
-              Risk {risk}
-            </span>
+            {/* Round 21 (UIG1-D5): "Risk 21 Low", the figure and its band word, by the one
+                rounding rule the explanation uses. */}
+            <RiskFigure data-testid="case-detail-risk" score={risk} />
           </RiskExplain>
         </span>
       ) : null}
@@ -633,10 +626,11 @@ export const CaseHeaderMeta: React.FC<CaseHeaderMetaProps> = ({
               label word dropped, and the hover line says so first. */}
           <DecisionExplain caseRecord={c} note={aiRunning ? PREVIOUS_VERDICT_NOTE : null}>
             {aiRunning ? <span className="sr-only">Previous verdict: </span> : null}
-            <AiVerdictChip
+            <AiVerdictWord
               verdict={c.verdict}
               confidence={c.confidence}
-              className={cn('h-5', META_SHRINK.verdictChip, aiRunning && 'border-dashed text-muted-foreground [&>svg]:text-muted-foreground')}
+              previous={aiRunning}
+              className={cn('h-5', META_SHRINK.verdictChip)}
               labelClassName={aiRunning ? 'hidden' : cn('hidden @[48rem]/case:inline', META_RUN_ROOM.verdictLabel)}
               wordsClassName={META_SHRINK.verdictWords}
             />
