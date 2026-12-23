@@ -66,13 +66,25 @@ A warning finding (for example a poll window cut short) shows beside the word. *
 test** reads **Ready**, **N warnings**, **N problems**, **Incomplete** or **Not
 tested**, and **changed since** when the source's settings changed after that test.
 
-Select a source to open its page. The tabs are **Overview** (status, findings, the
-figures for the last 24 hours against the usual band, volume, polls, cases, the last
-test), **Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the
-newest 25 events in the last 24 hours), **Test**, **Configuration** and **History** (the
-source's audit rows and polls). A push receiver has no Feeds or Fields tab. The header
-offers **Test now**, **Open in Logs** and, under **More**, **Make primary**, **Turn
-off** and **Remove source**. **Configuration** edits the source in sections
+Select a source to open its page. Its header has **All sources** to go back, the
+source's name, its status and one action: **Test now** for a viewer who manages sources,
+otherwise **Open in Logs**. **More actions** holds the rest: **Open in Logs**, **Make
+primary**, **Turn on** or **Turn off** and **Remove source**. The tabs are **Overview**,
+**Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the newest 25
+events in the last 24 hours), **Test**, **Configuration** and **History** (the source's
+audit rows and polls). A push receiver has no Feeds or Fields tab.
+
+The Overview starts with **About this source**: the status and its reason, the connector,
+the preset it started from, how it ingests, whether it is the primary source, its role,
+and its last test. When a feed holds events dated in the future, **Held until their time**
+says how many, and **Read position** says how far ahead a read position stands; both link
+to the Feeds tab, where each feed gives its own count, the latest such event and when it
+was counted. Then come the figures for the last 24 hours against the usual band, volume,
+polls and cases. Chart labels are in your time zone, which each chart names once.
+
+Without the Manage sources permission, or in Demo mode, the page offers **Browse
+connectors** in place of **Add source**; see
+[Browse connectors](presets.md#browse-connectors). **Configuration** edits the source in sections
 (Connection, Feeds, Field mapping, Display, Correlation, Severity) and saves the
 source and its key in one request; **Test changes** tests the unsaved settings first. If
 the source was changed elsewhere since you opened it, the save is refused (`409

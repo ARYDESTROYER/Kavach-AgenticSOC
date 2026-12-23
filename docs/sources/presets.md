@@ -17,6 +17,50 @@ when the source is created, and no later save can add or change it. A save that 
 source's connector type drops it. No investigation, routing or decision reads it: a preset
 changes what a source is configured with, never how a case is decided.
 
+## Start from a preset
+
+1. On **Sources**, choose **Add source**. The catalogue lists products first, grouped
+   (Firewalls, Endpoint, Identity and sign-in, Cloud, Network monitoring, Operating systems,
+   Standard formats and Log pipelines), then **Or choose a connector**. Search finds a
+   product by its vendor, its name or the connector it uses: "fortinet", "cef" and "syslog"
+   all find the FortiGate preset.
+2. Choose a product card. **Connect** (a pull source) or **Configure** (a push source) opens
+   filled in, with a note, "Started from the {name} preset". Change anything that differs for
+   your setup, or choose **Use the plain connector instead** to start over from the bare
+   connector; a name you typed is kept.
+3. Follow **Set up {vendor} to send**: the steps on the vendor's side, any warnings, the
+   vendor's pages (each opens in a new tab) and the date the steps were checked. A syslog
+   preset also says which port the backend must publish.
+4. A push source asks **What this source sends**: Alerts or Events. The preset chooses one;
+   you can change it.
+5. On **Field mapping**, **Check the mapping** shows the preset's synthetic sample. Choose
+   **Preview the sample** to see how each record would be read (its address, user, host,
+   rule, severity in words and where its time came from) before anything is saved, or
+   **Use my own payload** to paste one of yours. Nothing is ingested.
+6. **Review and save** lists what the preset set: **Started from**, **Records are**, the
+   **Severity ladder maximum** and, when the preset adds evidence fields, what happens to your
+   global list.
+
+A saved source's page says **Started from** in its **About this source** panel, with **Set
+up the sender** to read the vendor steps again, and its **Configuration** tab says "Started
+from the {name} preset on {day}." A source whose preset this version does not include reads
+"A preset this version does not include", with the stored id.
+
+Two syslog sources cannot listen on the same port and protocol: the Console says which
+source already listens there before you save.
+
+## Browse connectors
+
+Where **Add source** is not offered, **Browse connectors** opens the same catalogue read
+only: in Demo mode, which manages the sources, and for a viewer without the Manage sources
+permission (also on an empty Sources page). Each product or connector opens its detail: how
+it ingests, what it maps, the sender steps and the sample. **Connect** is disabled there, with
+the reason beside it. A viewer who manages sources can still preview the sample, at no cost;
+nothing is saved, ingested or audited.
+
+Connectors this backend does not read directly yet, such as Splunk or Microsoft Sentinel,
+are listed under **Not built yet**; several of them can send through a preset above.
+
 ## How much a preset maps
 
 | Word | Meaning |
@@ -113,6 +157,10 @@ priority 1 reads as High, Google Cloud's `ERROR` as 75. See
 
 Product names are trademarks of their owners. Agentic SOC uses them only to say which
 products it works with, and this implies no endorsement.
+
+The catalogue draws no vendor logo. Each product shows the mark of its category (a
+firewall, an endpoint, an identity provider and so on), and each connector the mark of its
+transport; vendor names appear in text only.
 
 ## Related pages
 

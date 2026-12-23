@@ -33,7 +33,16 @@ below-floor events. Disabling correlation or auto-investigation can leave a visi
 candidate for manual review.
 
 A feed saved before roles were required, without one, reads as undeclared: the Sources
-list and the source page show **Role not declared** until a role is chosen and saved.
+list marks it **Role not declared**, and the source page's **About this source** panel reads
+**Not declared** with **Choose in Configuration**, until a role is chosen and saved.
+
+**What a push source sends.** A push source (a webhook, syslog, a queue or an object store)
+has no feeds; it declares one role for everything it receives, in the **What this source
+sends** section of Add a source and of its **Configuration** tab: **Alerts** or **Events**,
+stored as `config.role`. Until you choose, nothing is selected and a cluster from the source
+goes to an investigation when its routing score reaches the floor. Choosing Alerts makes each
+record its own case, so choose Events for traffic, audit and other high-volume logs. A role
+of Ignore set through the API shows as a third choice.
 
 **Why the role matters for chat and investigations.** Every record chat and the investigator
 read carries its kind from its feed's role: **Alert** for a feed declared as Alerts, **Event**
@@ -123,6 +132,12 @@ maps any value not listed. Suricata's priority is an example: `{"1": 75, "2": 50
 Informational. A preset sets either a ladder maximum or severity values, never both. The
 map never changes the stored record, so event ids do not move. A pull source refuses the
 key (`422 source_severity_map_invalid`).
+
+In the Console, a push source's **Severity** section shows its severity values as a
+sentence ("Severity values: 1 reads as 75, 2 as 50, anything else as 10.") with **Remove**,
+which clears the map at the next save. A preset sets them; there is no editor for the map in
+this release. A value the server refuses is shown on the Field mapping step, under the
+Severity section.
 
 A pushed record whose own time cannot be read takes a time from the message, the queue's
 own time or the time it arrived; see
