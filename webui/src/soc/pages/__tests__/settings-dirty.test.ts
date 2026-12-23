@@ -222,6 +222,16 @@ describe('per-section dirty map', () => {
     expect(changedKeys(null, saved).size).toBe(0);
     expect(changedKeys(saved, null).size).toBe(0);
     expect(changedPatch(null, saved)).toEqual({});
+  });
+
+  it('leaves an unchanged runbooks.selection out of a runbooks patch (review RBS-A1)', () => {
+    // While Demo Mode is on the read overlays the Demo-held method: a save of another runbook
+    // setting must never write it back as the stored method (the backend deep-merges).
+    const saved = { runbooks: { auto_attach: true, selection: { mode: 'scored', min_score: 0.4 } } };
+    const toggled = { runbooks: { auto_attach: false, selection: { mode: 'scored', min_score: 0.4 } } };
+    expect(changedPatch(toggled, saved)).toEqual({ runbooks: { auto_attach: false } });
+    const chosen = { runbooks: { auto_attach: true, selection: { mode: 'rules', min_score: 0.4 } } };
+    expect(changedPatch(chosen, saved)).toEqual({ runbooks: chosen.runbooks });
     expect(isDirty(null, null)).toBe(false);
   });
 

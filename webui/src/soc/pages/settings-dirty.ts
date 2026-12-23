@@ -194,6 +194,15 @@ export function changedValueCount(
 }
 
 /**
+ * Nested blocks the Save patch leaves out of a changed top-level key when they are
+ * unchanged: the backend deep-merges, so an absent block keeps the stored one. Round 21
+ * (R21-RBS review RBS-A1): `runbooks.selection` is overlaid with the method the Demo holds
+ * while Demo Mode is on, so a save of another runbook setting must never write that value
+ * back as the stored method.
+ */
+export const UNCHANGED_NESTED_LEFT_OUT: ReadonlyArray<readonly [string, string]> = [['runbooks', 'selection']];
+
+/**
  * Build the minimal Save patch: only the changed editable keys, taken from the draft.
  * A key changed to `undefined` is dropped (there is nothing to send), matching the
  * "additive fields are safe; omitted means unchanged" backend contract.
@@ -208,6 +217,14 @@ export function changedPatch(
     const v = draft[k];
     if (v === undefined) continue;
     patch[k] = v;
+  }
+  for (const [top, nested] of UNCHANGED_NESTED_LEFT_OUT) {
+    const sent = patch[top];
+    const before = saved?.[top];
+    if (!isPlainObject(sent) || !isPlainObject(before) || !(nested in sent)) continue;
+    if (!deepEqual(sent[nested], before[nested])) continue;
+    const { [nested]: _unchanged, ...rest } = sent;
+    patch[top] = rest;
   }
   return patch;
 }
