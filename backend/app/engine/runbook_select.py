@@ -31,13 +31,15 @@ status, disposition or decision, and ``engine/case_manager.py`` is never importe
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
+import unicodedata
 import weakref
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, AsyncIterator, Callable, Iterable, Mapping, NamedTuple, Sequence
+from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 from ..models import (
     CaseSelectionFacts,
@@ -1454,6 +1456,195 @@ def ai_failure_selection(selection: Selection, reason: str, *, model: str | None
     return _with_handle(out, prep)
 
 
+# --------------------------------------------------------------------------- #
+# The AI call (part 3, SPEC 4.6.1): pure helpers and the one awaited step
+# --------------------------------------------------------------------------- #
+#: The AI's answer may take this long (RBS-D8); its time sits outside the case clock.
+AI_CALL_TIMEOUT_SECONDS = 20.0
+#: The output budget of the call: the rule's model setting held between these (the floor and
+#: the ceiling the runbook AI help uses for the same JSON shape).
+AI_MAX_TOKENS_FLOOR = 300
+AI_MAX_TOKENS_CEILING = 900
+#: The failure codes of a call (SPEC 4.6 step 7).
+AI_FAILURE_CODES = ("budget", "timeout", "provider", "invalid", "parse")
+FACT_SHEET_RULES_MAX = 5
+FACT_SHEET_RULE_MAX_CHARS = 200
+FACT_SHEET_TECHNIQUES_MAX = 20
+#: The AI's reason as the record keeps it: plain text, at most 280 characters.
+SELECTION_REASON_LIMIT = 280
+
+
+class AiCallFailed(Exception):
+    """The call failed before an answer (``reason`` one of :data:`AI_FAILURE_CODES`)."""
+
+    def __init__(self, reason: str, *, model: str | None = None, tokens: int | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason if reason in AI_FAILURE_CODES else "provider"
+        self.model = model
+        self.tokens = tokens
+
+
+@dataclass(frozen=True)
+class AiAnswer:
+    """What the model returned for one call: its text, the model that answered and the tokens
+    the call used (never its cost)."""
+
+    text: str
+    model: str | None = None
+    tokens: int | None = None
+
+
+def ai_max_tokens(configured: Any) -> int:
+    """The call's ``max_tokens``: the rule's model setting held to 300 to 900."""
+    try:
+        value = int(configured)
+    except (TypeError, ValueError):
+        value = AI_MAX_TOKENS_FLOOR
+    return min(max(value, AI_MAX_TOKENS_FLOOR), AI_MAX_TOKENS_CEILING)
+
+
+def fact_sheet(inputs: SelectionInput) -> dict[str, Any]:
+    """The case as the AI reads it (SPEC 4.6.1): names and counts only, never a raw event or
+    message text (#7). Every value is untrusted case data; the caller fences it (#9)."""
+    facts = inputs.facts
+    techniques: list[dict[str, Any]] = []
+    for technique, origin in _case_techniques(inputs, RunbookSelectionConfigView()):
+        if len(techniques) >= FACT_SHEET_TECHNIQUES_MAX:
+            break
+        techniques.append({"id": technique, "name": _technique_words(technique), "origin": origin})
+    return {
+        "rule_values": [str(v)[:FACT_SHEET_RULE_MAX_CHARS] for v in list(facts.rule_values)[:FACT_SHEET_RULES_MAX]],
+        "rule_names": [str(v)[:FACT_SHEET_RULE_MAX_CHARS] for v in list(inputs.rule_names)[:FACT_SHEET_RULES_MAX]],
+        "techniques": techniques,
+        "entity_kind": sorted(facts.entity_types),
+        "source_types": sorted(set(facts.source_types or ())),
+        "severity": facts.severity,
+        "event_count": facts.event_count,
+    }
+
+
+class RunbookSelectionConfigView:
+    """Every technique origin counts on the fact sheet (the AI reads what the case names; the
+    multipliers are the scorer's)."""
+
+    use_source_techniques = True
+
+
+def shortlist_rows(selection: Selection) -> list[dict[str, Any]]:
+    """The shortlisted runbooks as the prompt lists them: id, title, summary, when to use and
+    the technique lines (``T1110 Brute Force``)."""
+    rows: list[dict[str, Any]] = []
+    for item in selection.shortlist:
+        definition = item.definition
+        lines = []
+        for technique in _runbook_techniques(definition)[:10]:
+            name = _technique_words(technique)
+            lines.append(f"{technique} {name}".strip())
+        rows.append({"id": item.id, "title": definition.title, "summary": definition.summary,
+                     "use_when": getattr(definition, "use_when", "") or "", "techniques": lines})
+    return rows
+
+
+def parse_ai_answer(text: str, shortlist_ids: Sequence[str]) -> tuple[str | None, str, str]:
+    """``(choice, confidence, reason)`` of an answer: ``choice`` a shortlist id or ``None`` for
+    none. Raises :class:`AiCallFailed` with ``parse`` for an unreadable answer and ``invalid``
+    for an id that is not on the shortlist (the answer is an enum, #9)."""
+    from ..utils import extract_json
+
+    try:
+        data = extract_json(text or "")
+    except Exception as exc:  # noqa: BLE001 - any unreadable answer is a parse failure
+        raise AiCallFailed("parse") from exc
+    if not isinstance(data, dict) or "choice" not in data:
+        raise AiCallFailed("parse")
+    raw = data.get("choice")
+    if raw is None or (isinstance(raw, str) and raw.strip().casefold() in ("none", "")):
+        choice: str | None = None
+    elif isinstance(raw, str) and raw.strip() in shortlist_ids:
+        choice = raw.strip()
+    else:
+        raise AiCallFailed("invalid")
+    confidence = data.get("confidence")
+    level = confidence if confidence in ("high", "medium", "low") else "low"
+    reason = " ".join(str(data.get("reason") or "").split())
+    reason = "".join(ch for ch in reason if unicodedata.category(ch)[0] != "C")[:SELECTION_REASON_LIMIT]
+    return choice, level, reason
+
+
+
+async def ask_model(selection: Selection, inputs: SelectionInput,
+                    call: Callable[[list[dict[str, str]]], Awaitable[AiAnswer]]) -> Selection:
+    """AI picks' close call (``selection.needs_model``): build the one prompt (the shortlist as
+    trusted library text, the fact sheet fenced), await ``call`` (the caller's one gateway call,
+    #6) and apply the answer. A failure (:class:`AiCallFailed`, a timeout, any error) falls back
+    by SPEC 4.6 step 7. Never raises for the model's behaviour; the answer is validated against
+    the shortlist, so an injected id can never be chosen (#9)."""
+    from ..agents.prompts import build_runbook_select_messages
+
+    if not selection.needs_model:
+        return selection
+    messages = build_runbook_select_messages(shortlist=shortlist_rows(selection), fact_sheet=fact_sheet(inputs))
+    model: str | None = None
+    tokens: int | None = None
+    try:
+        answer = await call(messages)
+        model, tokens = answer.model, answer.tokens
+        ids = [item.id for item in selection.shortlist]
+        choice, confidence, reason = parse_ai_answer(answer.text, ids)
+    except AiCallFailed as exc:
+        return ai_failure_selection(selection, exc.reason, model=exc.model or model, tokens_used=exc.tokens or tokens)
+    except asyncio.TimeoutError:
+        return ai_failure_selection(selection, "timeout", model=model, tokens_used=tokens)
+    except Exception as exc:  # noqa: BLE001 - a failed call never fails the investigation
+        logger.warning("runbook selection model call failed: %s", type(exc).__name__)
+        return ai_failure_selection(selection, "provider", model=model, tokens_used=tokens)
+    return apply_ai_answer(selection, choice=choice, confidence=confidence, reason=reason,
+                           model=model, tokens_used=tokens)
+
+
+#: Round 21 (RBS-D15): how many runbooks "Suggest a runbook" offers the AI.
+SUGGESTION_POOL_SIZE = 8
+
+
+def suggestion_pool(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx: SelectionContext, *,
+                    limit: int = SUGGESTION_POOL_SIZE) -> tuple[MatchableRunbook, ...]:
+    """The runbooks "Suggest a runbook" offers the AI (RBS-D15): the top ``limit`` by the code
+    ranking (Weighted score's and Similar description's rankings of the gated pool, fused by
+    Reciprocal Rank Fusion, ties by id), filled up to ``limit`` by title when fewer rank. The
+    fallback (an ``always`` runbook) is never offered. Pure; no model call."""
+    entries = tuple(item for item in catalog if not item.definition.applies_when.always)
+    if not entries:
+        return ()
+    prep = _prepare(inputs, entries, ctx)
+    sim = _similar_score(prep)
+    gated = [m for m in prep.members if m.gated]
+    by_score = _band_rank([m for m in gated if m.evidence or m.exact], lambda m: m.score)
+    by_words = _similar_rank([m for m in gated if sim(m) > 0], sim)
+    ranked = [m.runbook for m in _rrf([by_score, by_words], limit=limit)]
+    seen = {item.id for item in ranked}
+    for item in sorted(entries, key=lambda e: (e.definition.title.casefold(), e.id)):
+        if len(ranked) >= limit:
+            break
+        if item.id not in seen:
+            seen.add(item.id)
+            ranked.append(item)
+    return tuple(ranked[:limit])
+
+
+def recorded_ai_choice(selection: Selection, *, at: str) -> RecordedAiChoice | None:
+    """The AI's answer as the case records it (``Case.selection_facts.ai_choice``), so an answer
+    already paid for is reused after the verdict; ``None`` when the AI did not answer."""
+    record = selection.record
+    ai = record.ai
+    if ai is None or not ai.asked or ai.outcome not in ("answered", "none"):
+        return None
+    winner = selection.winner if ai.outcome == "answered" else None
+    return RecordedAiChoice(runbook_id=ai.choice if ai.outcome == "answered" else None,
+                            version=winner.version if winner is not None else None,
+                            confidence=ai.confidence, shortlist=list(ai.shortlist), asked_at=at,
+                            weights_version=SELECTION_WEIGHTS_VERSION)
+
+
 def _factor_words(factor: SelectionFactor) -> str:
     value = factor.value or ""
     words = {
@@ -1618,6 +1809,17 @@ __all__ = [
     "apply_ai_answer",
     "context_from_prefs",
     "describe_selection",
+    "suggestion_pool",
+    "SUGGESTION_POOL_SIZE",
+    "ask_model",
+    "fact_sheet",
+    "parse_ai_answer",
+    "recorded_ai_choice",
+    "shortlist_rows",
+    "AiAnswer",
+    "AiCallFailed",
+    "ai_max_tokens",
+    "AI_CALL_TIMEOUT_SECONDS",
     "extract_selection_facts",
     "glob_match",
     "is_pattern_entry",

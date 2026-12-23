@@ -691,6 +691,28 @@ class ShadowJob:
     guidance: Any = None
 
 
+@dataclass(frozen=True)
+class SelectionPin:
+    """Round 21 (R21-RBS 5.8): the live run's pick the mode comparison's separate
+    investigation is given: the incumbent version as a matchable entry, and the method and
+    posture the live run chose it with (``TrialSnapshot.incumbent``)."""
+
+    entry: Any
+    method: str
+    posture: str
+
+
+def selection_pin(job: "ShadowJob") -> SelectionPin | None:
+    """The :class:`SelectionPin` of a mode comparison job, or ``None`` when the live run had
+    no guidance to pin."""
+    if job.guidance is None:
+        return None
+    incumbent = job.snapshot.incumbent or {}
+    return SelectionPin(entry=job.guidance,
+                        method=str(incumbent.get("selection_method") or "rules"),
+                        posture=str(incumbent.get("posture") or "guides_agent"))
+
+
 class TrialStack:
     """One fully isolated investigation environment for one separate investigation,
     built on the replay stack's primitives (critique 13: the isolated run mints its own
@@ -740,6 +762,11 @@ class TrialStack:
             # Round 20 (LOGS SPEC 5.9): v2 reads through the env's factory, anchored.
             log_tool_context=(anchored_log_tool_context(env.log_tool_context, snap.started_at)
                               if getattr(env, "log_tool_context", None) is not None else None),
+            # Round 21 (R21-RBS, RBS-D7): a separate investigation never asks the model to choose
+            # a runbook (AI picks runs its code path), and the mode comparison's is pinned to the
+            # live run's guidance, so its two arms differ in their log access only.
+            runbook_selection_model=False,
+            runbook_selection_pin=(selection_pin(job) if MT.is_mode_trial(job.trial) else None),
         )
         # Trial reads take the limiter's lowest class (LOGS-D6), v1 and v2 alike.
         from ..constants import READ_CLASS_REVIEW

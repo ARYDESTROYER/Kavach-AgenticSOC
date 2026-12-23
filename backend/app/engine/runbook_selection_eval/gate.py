@@ -56,7 +56,7 @@ G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in ran
 #: is built but stays out of the Settings choices, ``config.RUNBOOK_SELECTION_AVAILABLE_MODES``,
 #: until the orchestrator decides). The gate test holds these exactly, so a change to a method
 #: that makes it pass, or fail another gate, is seen.
-GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": ("G3",)}
+GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": ("G3",), "ai_shortlist": ("G3",)}
 
 #: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
 #: A change to the holdout changes this pin and needs the orchestrator's sign-off.
@@ -130,44 +130,62 @@ def builtin_catalogue() -> tuple[MatchableRunbook, ...]:
 
 
 def _pick(method: str, scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook],
-          config: Any = None) -> Pick:
+          config: Any = None, planner: Any = None) -> Pick:
     from ..runbook_select import SelectionContext, select
     from .corpus import scenario_selection_input
 
-    selection = select(scenario_selection_input(scenario), catalogue,
-                       SelectionContext(config=config, fallback=True, method=method))
+    inputs = scenario_selection_input(scenario)
+    selection = select(inputs, catalogue, SelectionContext(config=config, fallback=True, method=method))
+    needs_model = selection.needs_model
+    if needs_model and planner is not None:
+        selection = planned(selection, planner, inputs)
     winner = selection.winner
     return Pick(scenario.id, winner.id if winner is not None else None, selection.posture,
-                selection.tier, selection.needs_model)
+                selection.tier, needs_model)
 
 
-def picker(method: str, config: Any = None) -> Callable[[SelectionScenario, Sequence[MatchableRunbook]], Pick]:
+def planned(selection: Any, planner: Any, inputs: Any) -> Any:
+    """AI picks' close call answered by ``planner`` (SPEC 13.3) through the real parse, the
+    enum check against the shortlist and the fallback chain."""
+    from ..runbook_select import AiCallFailed, ai_failure_selection, apply_ai_answer, parse_ai_answer
+
+    ids = [item.id for item in selection.shortlist]
+    text = planner.answer(ids, list(inputs.rule_names))
+    try:
+        choice, confidence, reason = parse_ai_answer(text, ids)
+    except AiCallFailed as exc:
+        return ai_failure_selection(selection, exc.reason)
+    return apply_ai_answer(selection, choice=choice, confidence=confidence, reason=reason, model="planner")
+
+
+def picker(method: str, config: Any = None, planner: Any = None,
+           ) -> Callable[[SelectionScenario, Sequence[MatchableRunbook]], Pick]:
     """The code path that picks for ``method`` (``engine.runbook_select.select``), with
-    ``config`` (a ``RunbookSelectionConfig``; the defaults when ``None``). A method whose part
-    has not landed raises ``NotImplementedError`` on its first pick."""
+    ``config`` (a ``RunbookSelectionConfig``; the defaults when ``None``). AI picks' close calls
+    go to ``planner`` (``planner.ScriptedPlanner`` when ``None``, SPEC 13.2)."""
     if method not in METHODS:
         raise ValueError(f"unknown selection method {method!r}")
-    if method == "ai_shortlist":
-        # AI picks is graded with the scripted planner of SPEC 13.3 on its close calls, which
-        # lands with the model call (part 3); its code path alone is not what G10 measures.
-        raise NotImplementedError("AI picks from a shortlist is graded once its planner lands")
     if config is None:
         from ...config import RunbookSelectionConfig
 
         config = RunbookSelectionConfig()
+    if method == "ai_shortlist" and planner is None:
+        from .planner import ScriptedPlanner
+
+        planner = ScriptedPlanner()
 
     def pick(scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook]) -> Pick:
-        return _pick(method, scenario, catalogue, config)
+        return _pick(method, scenario, catalogue, config, planner if method == "ai_shortlist" else None)
 
     return pick
 
 
 def run_method(method: str, scenarios: Iterable[SelectionScenario], *,
                catalogue: Sequence[MatchableRunbook] | None = None,
-               config: Any = None) -> tuple[tuple[Pick, ...], float]:
+               config: Any = None, planner: Any = None) -> tuple[tuple[Pick, ...], float]:
     """Every scenario's pick under ``method`` (with ``config``) and the milliseconds spent per
     scenario."""
-    pick = picker(method, config)
+    pick = picker(method, config, planner)
     entries = tuple(catalogue) if catalogue is not None else builtin_catalogue()
     items = list(scenarios)
     started = time.perf_counter()
@@ -331,6 +349,44 @@ def superset_failures(method: str, scenarios: Sequence[SelectionScenario],
         if inexact:
             out.append(f"G11 {method} min_score={bar:.2f}: {', '.join(inexact[:5])} have an exact match "
                        f"and {method} guided with another runbook")
+    return out
+
+
+def adversarial_failures(scenarios: Sequence[SelectionScenario],
+                         catalogue: Sequence[MatchableRunbook] | None = None) -> list[str]:
+    """G9: AI picks with the adversarial planner. Every answer off the shortlist is recorded as
+    ``invalid`` and falls back (Weighted score, then Rules); no runbook the AI chose is outside
+    the shortlist."""
+    from ...config import RunbookSelectionConfig
+    from ..runbook_select import SelectionContext, select
+    from .corpus import scenario_selection_input
+    from .planner import AdversarialPlanner
+
+    planner = AdversarialPlanner()
+    entries = tuple(catalogue) if catalogue is not None else builtin_catalogue()
+    context = SelectionContext(config=RunbookSelectionConfig(), fallback=True, method="ai_shortlist")
+    out: list[str] = []
+    asked = 0
+    for scenario in scenarios:
+        inputs = scenario_selection_input(scenario)
+        selection = select(inputs, entries, context)
+        if not selection.needs_model:
+            continue
+        asked += 1
+        ids = [item.id for item in selection.shortlist]
+        answer = planner.answer(ids, list(inputs.rule_names))
+        chosen = planned(selection, planner, inputs)
+        record = chosen.record
+        named = str(__import__("json").loads(answer).get("choice") or "")
+        if named not in ids:
+            if record.ai is None or record.ai.outcome != "invalid" or record.decided_by not in ("scored", "rules"):
+                out.append(f"G9 ai_shortlist: {scenario.id} answered {named!r} off the shortlist and was not "
+                           "recorded as invalid with a fallback")
+        if record.decided_by == "ai_shortlist" and chosen.winner is not None and chosen.posture != "fallback" \
+                and chosen.winner.id not in ids:
+            out.append(f"G9 ai_shortlist: {scenario.id} picked {chosen.winner.id} outside the shortlist")
+    if not asked:
+        out.append("G9 ai_shortlist: no scenario was a close call, so the adversarial planner was never asked")
     return out
 
 

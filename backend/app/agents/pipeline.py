@@ -11,6 +11,7 @@ It NEVER raises: any failure yields a NEEDS_HUMAN case (Section 6.7).
 from __future__ import annotations
 
 import asyncio
+from dataclasses import dataclass
 import contextvars
 import logging
 import time
@@ -35,7 +36,9 @@ from ..constants import (
     EntityType,
     OPEN_CASE_STATUSES,
     READ_CLASS_INVESTIGATION,
+    RUNBOOK_SELECTION_LEDGER_SURFACE,
     RUNBOOK_SELECTOR_ACTOR,
+    Role,
     TERMINAL_CASE_STATUSES,
     SourceSurface,
     Verdict,
@@ -69,6 +72,7 @@ from ..models import (
     CaseSelectionFacts,
     Cluster,
     EnrichmentResult,
+    RecordedAiChoice,
     RecordedGuidance,
     StatusHistoryEntry,
     VerdictResult,
@@ -88,6 +92,8 @@ from .investigator import (
     GUIDANCE_SELECTION_FAILED,
     Investigator,
     RunbookGuidance,
+    guidance_from_selection,
+    investigator_selection,
     select_investigator_runbook,
 )
 from .personas import select_persona_with_reason
@@ -103,6 +109,16 @@ logger = logging.getLogger("tlsoc.agents.pipeline")
 #: ``_assemble_case``'s marker for "extract the selection facts here" (Round 21, R21-RBS): a
 #: caller that extracted them already passes its result, ``None`` included.
 _NOT_EXTRACTED: Any = object()
+
+
+@dataclass(frozen=True)
+class _RunbookChoice:
+    """What the investigation's runbook selection settled (Round 21, R21-RBS): the guidance,
+    the realised cost of AI picks' call (0 without one) and the AI's answer to record."""
+
+    guidance: RunbookGuidance
+    cost: float = 0.0
+    ai_choice: RecordedAiChoice | None = None
 
 # Operator-facing copy for a provider outage observed BEHIND a downstream symptom.
 # The incident's cases displayed "Investigation exceeded the 120s time cap" when the
@@ -595,8 +611,18 @@ class InvestigationPipeline:
         trial_shadow: Any = None,
         log_tool_context: Any = None,
         simulated_source_ids: frozenset[str] = frozenset(),
+        runbook_selection_model: bool = True,
+        runbook_selection_pin: Any = None,
     ) -> None:
         self._es = es
+        # Round 21 (R21-RBS, RBS-D7, RBS-D8, RBS-D11): whether AI picks from a shortlist may ask
+        # the model on a close call before the verdict (False: the trial's separate
+        # investigation, the replay stack; AI picks then runs its code path), and the runbook a
+        # separate investigation is pinned to (the mode comparison under a method other than
+        # Rules: the live run's guidance, so the two arms differ in their log access only).
+        # Post-settable.
+        self.runbook_selection_model = bool(runbook_selection_model)
+        self.runbook_selection_pin = runbook_selection_pin
         # Round 20 (LOGS-D24, SPEC 4.10): the investigator's tool-context factory (v2), bound at
         # construction to this stack (the tenant's or one Demo stack's), never to the Demo switch;
         # None builds a one-source context over the query source. ``simulated_source_ids`` are
@@ -958,6 +984,33 @@ class InvestigationPipeline:
         except Exception as exc:  # noqa: BLE001 — automation must never affect the case flow
             logger.warning("threshold automation skipped for %s: %s", case.case_id, exc)
 
+    async def _read_runbook_catalog(self, cluster: Cluster) -> Any:
+        """The matchable catalog the selection reads (the provider, else the bundled library),
+        or ``None`` when it cannot be read (logged; the caller gives ``library_unavailable``)."""
+        try:
+            if self.runbook_catalog is None:
+                return builtin_runbook_catalog()
+            return _matchable(await self.runbook_catalog())
+        except Exception as exc:  # noqa: BLE001 - guidance is advisory; never break the flow
+            logger.warning(
+                "Runbook catalog unavailable for %s (%s); investigating without a runbook",
+                cluster.signature, exc,
+            )
+            return None
+
+    @staticmethod
+    def _selection_kwargs(
+        cluster: Cluster, existing: Case | None, prefs: Preferences,
+        selection_facts: CaseSelectionFacts | None,
+    ) -> dict[str, Any]:
+        return {
+            "severity": cluster_severity_band(cluster, existing, prefs),
+            "source_types": source_type_map(prefs),
+            "tags": (list(existing.tags or []) if existing is not None else None),
+            "selection_facts": selection_facts if selection_facts is not None else CaseSelectionFacts(),
+            "method": None,
+        }
+
     async def _select_runbook(
         self, cluster: Cluster, existing: Case | None, prefs: Preferences,
         *, selection_facts: CaseSelectionFacts | None = None,
@@ -976,28 +1029,13 @@ class InvestigationPipeline:
         (``runbooks.selection.mode``; Rules by default, and Rules for a method a person may not
         choose). ``selection_facts`` are this run's facts, extracted once
         (:func:`_extract_selection_facts`), so the selection reads exactly what the case
-        records."""
-        try:
-            if self.runbook_catalog is None:
-                catalog = builtin_runbook_catalog()
-            else:
-                catalog = _matchable(await self.runbook_catalog())
-        except Exception as exc:  # noqa: BLE001 - guidance is advisory; never break the flow
-            logger.warning(
-                "Runbook catalog unavailable for %s (%s); investigating without a runbook",
-                cluster.signature, exc,
-            )
+        records. The code path only: :meth:`_choose_runbook` adds AI picks' model call."""
+        catalog = await self._read_runbook_catalog(cluster)
+        if catalog is None:
             return RunbookGuidance.none(GUIDANCE_LIBRARY_UNAVAILABLE)
         try:
             return select_investigator_runbook(
-                cluster, prefs, catalog,
-                severity=cluster_severity_band(cluster, existing, prefs),
-                source_types=source_type_map(prefs),
-                tags=(list(existing.tags or []) if existing is not None else None),
-                selection_facts=(
-                    selection_facts if selection_facts is not None else CaseSelectionFacts()
-                ),
-                method=None,
+                cluster, prefs, catalog, **self._selection_kwargs(cluster, existing, prefs, selection_facts),
             )
         except Exception as exc:  # noqa: BLE001
             logger.warning(
@@ -1005,6 +1043,172 @@ class InvestigationPipeline:
                 cluster.signature, exc,
             )
             return RunbookGuidance.none(GUIDANCE_SELECTION_FAILED)
+
+    async def _choose_runbook(
+        self, cluster: Cluster, existing: Case | None, prefs: Preferences,
+        *, selection_facts: CaseSelectionFacts | None = None, case_id: str | None = None,
+        kill_switch: bool = False,
+    ) -> "_RunbookChoice":
+        """The investigation's runbook selection with what Round 21 (R21-RBS) adds to the code
+        path of :meth:`_select_runbook`: on AI picks' close call, and only here (RBS-D7), the
+        one model call of :meth:`_ask_selection_model` decides (never with the kill switch
+        engaged or a pipeline built with ``runbook_selection_model=False``), and a separate
+        investigation pinned to the live run's pick (:meth:`_pinned_selection`) is given it.
+        Any other selection is :meth:`_select_runbook`'s, unchanged. Never raises."""
+        from ..engine.runbook_select import context_from_prefs
+
+        pin = self.runbook_selection_pin
+        pinned_method = str(getattr(pin, "method", None) or "rules") if pin is not None else "rules"
+        try:
+            may_ask = (self.runbook_selection_model and not kill_switch
+                       and context_from_prefs(prefs).effective_method == "ai_shortlist")
+        except Exception:  # noqa: BLE001 - an unreadable method runs the code path
+            may_ask = False
+        if not may_ask and pinned_method == "rules":
+            return _RunbookChoice(await self._select_runbook(cluster, existing, prefs,
+                                                             selection_facts=selection_facts))
+        catalog = await self._read_runbook_catalog(cluster)
+        if catalog is None:
+            return _RunbookChoice(RunbookGuidance.none(GUIDANCE_LIBRARY_UNAVAILABLE))
+        try:
+            stop, selection, inputs = investigator_selection(
+                cluster, prefs, catalog, **self._selection_kwargs(cluster, existing, prefs, selection_facts),
+            )
+            if stop is not None:
+                return _RunbookChoice(stop)
+            if selection is None or inputs is None:
+                return _RunbookChoice(RunbookGuidance.none(GUIDANCE_SELECTION_FAILED))
+            pinned = self._pinned_selection(selection, catalog)
+            if pinned is not None:
+                return _RunbookChoice(guidance_from_selection(pinned, prefs))
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(
+                "Runbook selection failed for %s (%s); investigating without a runbook",
+                cluster.signature, exc,
+            )
+            return _RunbookChoice(RunbookGuidance.none(GUIDANCE_SELECTION_FAILED))
+        cost = 0.0
+        ai_choice: RecordedAiChoice | None = None
+        if selection.needs_model and may_ask:
+            selection, cost = await self._ask_selection_model(selection, inputs, cluster, prefs, case_id)
+            try:
+                from ..engine.runbook_select import recorded_ai_choice
+
+                ai_choice = recorded_ai_choice(selection, at=iso_now())
+            except Exception:  # noqa: BLE001 - a record never breaks the run
+                ai_choice = None
+        try:
+            guidance = guidance_from_selection(selection, prefs)
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Runbook guidance failed for %s (%s); investigating without a runbook",
+                           cluster.signature, exc)
+            guidance = RunbookGuidance.none(GUIDANCE_SELECTION_FAILED)
+        return _RunbookChoice(guidance, cost=cost, ai_choice=ai_choice)
+
+    def _pinned_selection(self, selection: Any, catalog: Any) -> Any:
+        """The pinned runbook as the live run's selection (Round 21, R21-RBS 5.8: the mode
+        comparison's separate investigation when the live run's method was not Rules), or
+        ``None`` when nothing is pinned or the live method was Rules (the pinned catalog matches
+        again as it did live). The record carries the live run's method and posture and no
+        factors; the selector's own reading of the one-entry catalog is not used."""
+        pin = self.runbook_selection_pin
+        if pin is None:
+            return None
+        live_method = str(getattr(pin, "method", None) or selection.method)
+        if live_method == "rules":
+            return None
+        pinned = getattr(pin, "entry", None)
+        entry = next((item for item in catalog if pinned is not None and getattr(item, "id", None) == pinned.id
+                      and int(getattr(item, "version", 0)) == int(getattr(pinned, "version", -1))), None)
+        if entry is None:
+            return None
+        posture = str(getattr(pin, "posture", None) or "guides_agent")
+        if posture not in ("guides_agent", "people_only", "fallback"):
+            posture = "guides_agent"
+        from dataclasses import replace as _replace
+
+        from ..models import MatchExplanation
+
+        record = selection.record.model_copy(update={
+            "method": live_method, "posture": posture, "factors": [], "shared_terms": [], "alternatives": [],
+            "ai": None, "decided_by": live_method,
+        })
+        return _replace(selection, method=live_method, winner=entry, posture=posture,
+                        tier=max(1, int(selection.tier or 1)),
+                        explanation=selection.explanation or MatchExplanation(tier=1), record=record,
+                        needs_model=False)
+
+    async def _ask_selection_model(
+        self, selection: Any, inputs: Any, cluster: Cluster, prefs: Preferences, case_id: str | None,
+    ) -> tuple[Any, float]:
+        """AI picks' one gateway call (RBS-D8): the router role, the model the rule's own
+        routing resolves (a rule pinned to a self-hosted model keeps its data there), its
+        ``max_tokens`` held to 300 to 900, the ``runbook_selection`` surface with the case id,
+        inside the daily budget, at most 20 seconds, one PROMPT row after an answer. Returns the
+        selection the answer (or its failure) gives and the call's realised cost, which joins the
+        run's cost. Never raises."""
+        from ..engine.runbook_select import (
+            AI_CALL_TIMEOUT_SECONDS,
+            AiAnswer,
+            AiCallFailed,
+            ai_max_tokens,
+            ask_model,
+        )
+        from ..llm.gateway import BudgetBlocked, GatewayError, UsageReceipt
+
+        try:
+            primary = cluster.primary_rule()
+        except Exception:  # noqa: BLE001 - a malformed cluster routes to the router default
+            primary = None
+        base = prefs.model_for_rule(Role.ROUTER, primary)
+        model_cfg = base.model_copy(update={"max_tokens": ai_max_tokens(base.max_tokens)})
+        receipt = UsageReceipt()
+        answered: dict[str, Any] = {}
+        self._emit_step(case_id or "", "router", status="running", detail="choosing a runbook")
+
+        async def call(messages: list[dict[str, str]]) -> AiAnswer:
+            try:
+                result = await asyncio.wait_for(
+                    self._gateway.complete(Role.ROUTER, messages, model_cfg,
+                                           surface=RUNBOOK_SELECTION_LEDGER_SURFACE, case_id=case_id,
+                                           usage_receipt=receipt),
+                    timeout=AI_CALL_TIMEOUT_SECONDS,
+                )
+            except BudgetBlocked as exc:
+                raise AiCallFailed("budget") from exc
+            except asyncio.TimeoutError as exc:
+                raise AiCallFailed("timeout", model=model_cfg.model) from exc
+            except GatewayError as exc:
+                raise AiCallFailed("provider", model=model_cfg.model) from exc
+            model = str(receipt.model or getattr(result, "model", None) or model_cfg.model)
+            tokens = int(receipt.prompt_tokens + receipt.completion_tokens)
+            answered.update(model=model, tokens=tokens)
+            return AiAnswer(text=str(getattr(result, "text", "") or ""), model=model, tokens=tokens)
+
+        try:
+            chosen = await ask_model(selection, inputs, call)
+        except Exception as exc:  # noqa: BLE001 - ask_model never raises; a last guard
+            logger.warning("runbook selection model step failed: %s", type(exc).__name__)
+            return selection, float(receipt.cost or 0.0)
+        if answered:
+            ai = chosen.record.ai
+            try:
+                await self._audit.record(
+                    action_type=ActionType.PROMPT, surface=RUNBOOK_SELECTION_LEDGER_SURFACE,
+                    actor=RUNBOOK_SELECTOR_ACTOR, case_id=case_id, model=answered["model"],
+                    outcome="success", actor_type="agent",
+                    result_summary=(f"runbook selection model call tokens={answered['tokens']} "
+                                    f"cost={float(receipt.cost or 0.0):.6f}"),
+                    tool_input={
+                        "shortlist": [item.id for item in selection.shortlist],
+                        "choice": (ai.choice if ai is not None else None),
+                        "confidence": (ai.confidence if ai is not None else None),
+                        "outcome": (ai.outcome if ai is not None else None),
+                    },
+                )
+            except Exception as exc:  # noqa: BLE001 - the call is ledgered either way (#6)
+                logger.warning("runbook selection prompt row not written: %s", exc)
+        return chosen, float(receipt.cost or 0.0)
 
     async def _maybe_attach_runbook(self, case: Case) -> None:
         """The post-investigation attachment trigger (Round 14 SPEC §4.10.4).
@@ -1081,6 +1285,10 @@ class InvestigationPipeline:
             incumbent = {
                 "runbook_id": guidance.runbook_id, "version": guidance.version,
                 "status": guidance.status,
+                # Round 21 (R21-RBS 5.8): the method and posture of the live run's pick, so the
+                # mode comparison's separate investigation is given the same guidance.
+                "selection_method": str(getattr(guidance, "method", "rules") or "rules"),
+                "posture": str(getattr(guidance, "posture", "none") or "none"),
             }
         tags = (
             tuple(str(t) for t in (selection_existing.tags or []))
@@ -1550,6 +1758,7 @@ class InvestigationPipeline:
         # Kept outside the investigation try block so a later failure can preserve a
         # successfully completed retrieval observation instead of erasing it.
         procedure_provenance: dict[str, Any] = {}
+        run_ai_choice: RecordedAiChoice | None = None
         # Round 16 (SPEC §4.5 WP08, research R11): the case lock, held from the re-read
         # of the stored case to its save (success and failure paths alike), inside the
         # signature lock held by the caller. A person's action holds it across its own
@@ -1639,10 +1848,16 @@ class InvestigationPipeline:
             # Without member events (or when extraction failed) the selection reads the facts
             # the case keeps, the stored ones.
             run_selection_facts = _extract_selection_facts(existing, cluster)
-            guidance = await self._select_runbook(
+            runbook_choice = await self._choose_runbook(
                 cluster, existing, prefs,
                 selection_facts=_selection_read(existing, run_selection_facts),
+                case_id=case_id, kill_switch=budget.kill_switch,
             )
+            guidance = runbook_choice.guidance
+            # Round 21 (R21-RBS, RBS-D8): AI picks' call is part of this run's spend, and its
+            # answer is kept on the case (also when the run then fails to a person).
+            cost += runbook_choice.cost
+            run_ai_choice = runbook_choice.ai_choice
             platform_tuning = await self._platform_tuning_snapshot(cluster, prefs)
             # The selection row (Round 14 SPEC §4.10.9): actor ``runbook_selector``,
             # action ``runbook.selected``, with the match explanation. It is also the
@@ -1904,6 +2119,7 @@ class InvestigationPipeline:
                 ),
                 guidance_record=guidance_record,
                 extracted_facts=run_selection_facts,
+                ai_choice=run_ai_choice,
                 case_number=case_number,
                 knowledge_used=(
                     list(procedure_provenance.get("knowledge", []) or [])
@@ -2066,6 +2282,7 @@ class InvestigationPipeline:
                     else None
                 ),
                 retrieval_measured=retrieval_measured,
+                ai_choice=run_ai_choice,
             )
             # The failed run's spend (Round 16 B12): the case keeps its stored total
             # (``_fail_to_human_case``) and rises to the ledger's total when the ledger
@@ -2616,6 +2833,7 @@ class InvestigationPipeline:
         routing: dict[str, Any] | None = None,
         guidance_record: RecordedGuidance | None = None,
         extracted_facts: Any = _NOT_EXTRACTED,
+        ai_choice: RecordedAiChoice | None = None,
     ) -> Case:
         created_at = existing.created_at if existing else iso_now()
         history = existing.history if existing else []
@@ -2734,6 +2952,7 @@ class InvestigationPipeline:
             # and the guidance this run's investigation was given.
             selection_facts=_selection_facts(
                 existing, cluster, guidance=guidance_record, extracted=extracted_facts,
+                ai_choice=ai_choice,
             ),
         )
         return _carry_case_work(existing, case)
@@ -2898,6 +3117,7 @@ def _fail_to_human_case(
     knowledge_used: list[dict[str, Any]] | None = None,
     retrieval_measured: bool = False,
     members: Any = None,
+    ai_choice: RecordedAiChoice | None = None,
 ) -> Case:
     # Preserve any prior measured references, but do not promote partial/unavailable
     # context from this failed run into the Case-level measurement history.
@@ -2958,8 +3178,8 @@ def _fail_to_human_case(
         # closed by declaration, so the durable marker does not survive.
         analyst_policy=None,
         # Round 21 (R21-RBS, RBS-D6): the selection facts of this cluster's events; the stored
-        # guidance and AI choice are kept.
-        selection_facts=_selection_facts(existing, cluster),
+        # guidance is kept, and the AI choice this run paid for replaces the stored one.
+        selection_facts=_selection_facts(existing, cluster, ai_choice=ai_choice),
     )
     # Round 15 (SPEC D6.10): a failed run keeps people's work on the case (a review
     # grade included), and the timeline names the real previous status.
@@ -3019,7 +3239,7 @@ def _selection_read(existing: Case | None, extracted: CaseSelectionFacts | None)
 
 def _selection_facts(
     existing: Case | None, cluster: Cluster, *, guidance: RecordedGuidance | None = None,
-    extracted: Any = _NOT_EXTRACTED,
+    extracted: Any = _NOT_EXTRACTED, ai_choice: RecordedAiChoice | None = None,
 ) -> CaseSelectionFacts | None:
     """The selection facts a rebuilt case carries (Round 21, R21-RBS, RBS-D6): extracted from
     the cluster's member events (:func:`_extract_selection_facts`, or ``extracted`` when the
@@ -3042,6 +3262,11 @@ def _selection_facts(
         if facts is None:
             facts = CaseSelectionFacts()
         facts.guidance = guidance
+    if ai_choice is not None:
+        # Round 21 (R21-RBS 4.6.1): the AI's answer this run paid for, reused after the verdict.
+        if facts is None:
+            facts = CaseSelectionFacts()
+        facts.ai_choice = ai_choice
     return facts
 
 

@@ -290,3 +290,14 @@ def test_g10_and_g11_are_wired() -> None:
                     for p in rules)
     assert any("guided with another runbook" in f
                for f in gate.superset_failures("scored", tune, rules, lambda _bar: inexact))
+
+
+def test_gate_adversarial_planner() -> None:
+    """G9: AI picks with the adversarial planner (an injection names a runbook, else an id no
+    runbook has): every answer off the shortlist is recorded as invalid and falls back, and no
+    runbook the AI chose is outside the shortlist."""
+    scenarios = corpus.load_scenarios(include_holdout=True)
+    assert gate.adversarial_failures(scenarios) == []
+    injections = [s for s in scenarios if s.injection]
+    assert injections
+

@@ -229,7 +229,9 @@ CASE_EVENTS_TIMEOUT_S: float = 10.0
 LOG_SAMPLE_ROWS = 200
 #: At most this many prior lookups feed one AI draft.
 DRAFT_MAX_EVIDENCE = 8
-#: At most this many runbooks are offered to the AI as suggestion candidates.
+#: At most this many runbooks were offered to the AI as suggestion candidates before Round 21;
+#: the pool is now the top 8 of the code ranking (``runbook_select.SUGGESTION_POOL_SIZE``,
+#: RBS-D15). Kept for importers.
 SUGGEST_MAX_CANDIDATES = 40
 #: How long the last AI suggestion on a case is remembered for "accepted by" (seconds).
 SUGGESTION_TTL_S = 3600.0
@@ -3616,11 +3618,16 @@ async def suggest_runbook(
     except _STORE_ERRORS as exc:
         raise map_store_error(exc) from exc
     attached = {run.runbook_id for run in current.runs}
-    pool = [e for e in catalog.everything()
-            if not e.definition.applies_when.always and e.id not in attached
-            and not (e.origin == "builtin" and e.id in catalog.replaced)]
-    pool.sort(key=lambda e: e.definition.title.casefold())
-    pool = pool[:SUGGEST_MAX_CANDIDATES]
+    eligible = [e for e in catalog.everything()
+                if not e.definition.applies_when.always and e.id not in attached
+                and not (e.origin == "builtin" and e.id in catalog.replaced)]
+    # Round 21 (R21-RBS, RBS-D15): the top 8 by the code ranking (Weighted score and Similar
+    # description fused) on the case after its verdict, filled up to 8 by title.
+    from .runbook_select import suggestion_pool
+
+    inputs = selection_input_from_case(case, stack.prefs, pre_verdict=False,
+                                       source_types=_source_types(stack.prefs))
+    pool = list(suggestion_pool(inputs, eligible, context_from_prefs(stack.prefs)))
     if not pool:
         return RunbookSuggestion(candidate=None)
     # Whole fields: the prompt cuts each to its share of the prompt and marks the cut
@@ -3648,7 +3655,8 @@ async def suggest_runbook(
 
 
 #: The Demo suggestion's reason: it picks the first candidate and checks no fit.
-DEMO_SUGGESTION_REASON = "Demo suggestion: the first published runbook in the library that is not attached yet."
+DEMO_SUGGESTION_REASON = ("Demo suggestion: the first runbook on the shortlist code ranked for this case. "
+                          "The Demo model does not weigh the runbooks.")
 #: The Demo draft's answers when it has no lookup result to report.
 DEMO_DRAFT_NO_RESULTS = "Demo draft: no lookup result is attached yet. Run the lookups, then draft again."
 DEMO_DRAFT_UNREADABLE = ("Demo draft: the lookup results on this case are too large to summarise here. "
@@ -3764,6 +3772,34 @@ def _demo_draft(user: str) -> str:
     return f"Demo draft: {'; '.join(parts)}. {_DEMO_DRAFT_CLOSING}"
 
 
+#: Round 21 (R21-RBS 5.10): the Demo's reason for AI picks from a shortlist ($0, simulated).
+DEMO_SELECTION_REASON = "Demo choice: the shortlist's first runbook. The Demo model does not weigh the runbooks."
+_SELECT_SHORTLIST_HEADING = "## Shortlisted runbooks (published library)\n"
+
+
+def demo_runbook_select_answer(messages: Sequence[Mapping[str, Any]]) -> str:
+    """The deterministic Demo answer to AI picks from a shortlist (R21-RBS 5.10): the first id of
+    the trusted shortlist (parsed from the shortlist block only, never from the fenced case after
+    it), ``medium`` confidence and :data:`DEMO_SELECTION_REASON`; ``none`` with no ids."""
+    user = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "user")
+    start = user.find(_SELECT_SHORTLIST_HEADING)
+    ids: list[str] = []
+    if start >= 0:
+        start += len(_SELECT_SHORTLIST_HEADING)
+        end = user.find(_SUGGEST_CASE_HEADING, start)
+        try:
+            rows = json.loads(user[start:end] if end >= 0 else user[start:])
+        except ValueError:
+            rows = []
+        for row in rows if isinstance(rows, list) else []:
+            value = row.get("id") if isinstance(row, dict) else None
+            if isinstance(value, str) and _DEMO_RUNBOOK_ID_RE.fullmatch(value):
+                ids.append(value)
+    if not ids:
+        return json.dumps({"choice": "none", "confidence": "low", "reason": ""})
+    return json.dumps({"choice": ids[0], "confidence": "medium", "reason": DEMO_SELECTION_REASON})
+
+
 def demo_runbook_ai_answer(messages: Sequence[Mapping[str, Any]]) -> str | None:
     """The deterministic Demo Mode answer to a runbook draft or suggestion prompt ($0).
     Built only from the prompt; ``None`` when the prompt is not a runbook prompt.
@@ -3778,10 +3814,16 @@ def demo_runbook_ai_answer(messages: Sequence[Mapping[str, Any]]) -> str | None:
     fenced value that spells a count cannot change it (#9), and it reports each
     lookup's own count in the words its tool's count means (events, providers that
     answered, related cases, campaigns, techniques), "at least" for a lower bound."""
-    from ..agents.prompts import RUNBOOK_DRAFT_SYSTEM_MARKER, RUNBOOK_SUGGEST_SYSTEM_MARKER
+    from ..agents.prompts import (
+        RUNBOOK_DRAFT_SYSTEM_MARKER,
+        RUNBOOK_SELECT_SYSTEM_MARKER,
+        RUNBOOK_SUGGEST_SYSTEM_MARKER,
+    )
 
     system = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "system")
     user = "\n".join(str(m.get("content", "")) for m in messages if m.get("role") == "user")
+    if RUNBOOK_SELECT_SYSTEM_MARKER in system:
+        return demo_runbook_select_answer(messages)
     if RUNBOOK_SUGGEST_SYSTEM_MARKER in system:
         ids = _suggest_candidate_ids(user)
         if not ids:
