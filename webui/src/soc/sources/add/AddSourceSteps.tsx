@@ -73,7 +73,7 @@ import { SectionLevelContext } from '../sections/SectionShell';
 import { TestPanel, useTestSession } from '../test/TestPanel';
 import { runOverall, type TestRunState } from '../test/useSourceTestRun';
 import { ConnectorPicker } from '@/soc/components/ConnectorPicker';
-import { ParsePreviewPanel, severityWord, timeLine } from './ParsePreviewPanel';
+import { ParsedEventItem, parsedSummary, ParsePreviewPanel } from './ParsePreviewPanel';
 import { PresetSetup } from './PresetSetup';
 
 type PullStep = 'choose' | 'connect' | 'test' | 'data' | 'map' | 'review';
@@ -112,6 +112,8 @@ export interface AddSourceStepsProps {
   headingLevel?: 2 | 3;
   /** Round 21: the saved sources, so two syslog sources never take one port (SRC-D6). */
   sources?: SourceInstance[];
+  /** `events_routing.mode`, so the Events help says how this deployment routes (absent: signal). */
+  routingMode?: string | null;
 }
 
 function alertShareWhy(state: TestRunState, feedId: string, role: FeedRole): string | null {
@@ -158,6 +160,7 @@ export function AddSourceSteps({
   onDirtyChange,
   headingLevel = 2,
   sources,
+  routingMode,
 }: AddSourceStepsProps) {
   const initialManifest = existing ? connectors.find((c) => c.source_type === existing.source_type) ?? null : null;
   const [manifest, setManifest] = React.useState<ConnectorManifest | null>(initialManifest);
@@ -248,6 +251,8 @@ export function AddSourceSteps({
     if (!manifest || !draft || !preset) return;
     setDraftState(plainDraft(draft, preset, manifest));
     setPreset(null);
+    // The button leaves with its callout: focus goes to the step heading, not the sheet (SRC2 X6).
+    window.requestAnimationFrame(() => headingRef.current?.focus());
   };
 
   // A refused records list field takes focus where the person fixes it (SRC SPEC 6.2).
@@ -389,14 +394,19 @@ export function AddSourceSteps({
   const d9 = Boolean(runState?.stopReason?.includes(TOO_POWERFUL));
   if (step === 'connect' || step === 'configure') {
     const blocked = !draft || idTaken || idInvalid || !draft.displayName.trim() || Boolean(portProblem);
+    // A blocked step says where: a taken port moves focus to the Port field, whose error is read out.
+    const stop = () => {
+      setShowValidation(true);
+      if (portProblem) rootRef.current?.querySelector<HTMLElement>('[data-field-key="port"] input')?.focus();
+    };
     primary =
       step === 'connect' ? (
-        <Button type="button" onClick={() => (blocked ? setShowValidation(true) : setStep('test'))}>
+        <Button type="button" onClick={() => (blocked ? stop() : setStep('test'))}>
           Test connection
           <ArrowRight className="size-4" aria-hidden />
         </Button>
       ) : (
-        <Button type="button" onClick={() => (blocked ? setShowValidation(true) : setStep('mapping'))}>
+        <Button type="button" onClick={() => (blocked ? stop() : setStep('mapping'))}>
           Continue
           <ArrowRight className="size-4" aria-hidden />
         </Button>
@@ -603,19 +613,16 @@ export function AddSourceSteps({
                 showValidation={showValidation}
                 deploymentAvailable={deploymentAvailable && manifestIsElasticFamily(manifest)}
                 savedId={existing?.id ?? null}
+                // SRC-D6: the taken port is said under the Port field, which it marks invalid.
+                fieldErrors={portProblem ? { port: portProblem.sentence } : undefined}
               />
               {recordsError ? (
                 <Callout intent="error" title="Records list field">
                   {recordsError}
                 </Callout>
               ) : null}
-              {portProblem ? (
-                <p className="text-sm text-critical-text" data-testid="port-conflict">
-                  {portProblem.sentence}
-                </p>
-              ) : null}
               <PublishPortLine draft={draft} manifest={manifest} />
-              {!pull ? <PushRoleSection draft={draft} onChange={setDraft} /> : null}
+              {!pull ? <PushRoleSection draft={draft} onChange={setDraft} routingMode={routingMode} /> : null}
               {pull ? (
                 <div className="space-y-1.5">
                   <Label htmlFor="add-pattern">Index pattern to test</Label>
@@ -664,7 +671,14 @@ export function AddSourceSteps({
           {step === 'data' && draft ? (
             <div className="space-y-3">
               <p className="text-sm text-muted-foreground">{FEEDS_INTRO}. Each feed needs a role.</p>
-              <FeedsSection draft={draft} onChange={setDraft} showValidation={showValidation} onCheckPattern={checkPattern} bare />
+              <FeedsSection
+                draft={draft}
+                onChange={setDraft}
+                showValidation={showValidation}
+                routingMode={routingMode}
+                onCheckPattern={checkPattern}
+                bare
+              />
             </div>
           ) : null}
 
@@ -990,20 +1004,10 @@ function DeliveryStep({
             <p className="text-sm text-critical-text">{parsed.error}</p>
           ) : (
             <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">
-                {parsed.records} {parsed.records === 1 ? 'record' : 'records'} parsed as {parsed.format}
-                {parsed.truncated ? ', the first 20 shown' : ''}. Nothing was ingested.
-              </p>
+              <p className="text-muted-foreground">{parsedSummary(parsed)}</p>
               <ul className="space-y-1">
                 {parsed.events.map((e, i) => (
-                  <li key={i} className="rounded-md bg-muted/40 p-2 text-xs">
-                    <span className="text-foreground">{e.ocsf.message || 'No message'}</span>
-                    <span className="block text-muted-foreground">
-                      Source IP {e.ocsf.src_ip ?? 'not set'}, user {e.ocsf.user ?? 'not set'}, host {e.ocsf.host ?? 'not set'}, rule {e.ocsf.rule ?? 'not set'}
-                    </span>
-                    <span className="block text-muted-foreground">Severity {severityWord(e.ocsf.severity_id)}</span>
-                    <span className="block text-muted-foreground">{timeLine(e.time_source, t.eventTime(e.ocsf.time))}</span>
-                  </li>
+                  <ParsedEventItem key={i} event={e} formatTime={t.eventTime} />
                 ))}
               </ul>
             </div>

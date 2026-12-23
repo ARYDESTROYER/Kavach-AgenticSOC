@@ -46,7 +46,7 @@ import {
   explainUsualBand,
 } from '../explain';
 import { deriveFeeds } from '../draft';
-import { senderHeading, SenderStepsBody } from '../add/PresetSetup';
+import { SENDER_HEADING, SenderStepsBody } from '../add/PresetSetup';
 import { pushRole } from '../sections/PushRoleSection';
 import { storedPresetId } from '../presets';
 import {
@@ -75,6 +75,8 @@ export interface OverviewTabProps {
   manifest?: ConnectorManifest | null;
   /** The connector's name when its manifest is not loaded. */
   typeLabel?: string;
+  /** The viewer may change the source (`sources:manage`): only then does a fact link to Configuration's controls. */
+  canManage?: boolean;
 }
 
 /** A chart bucket's label: the day and the time, no zone (the chart's note names it once). */
@@ -91,8 +93,10 @@ export function roleWords(source: SourceInstance, push: boolean): string | null 
   }
   const feeds = deriveFeeds(cfg).filter((f) => f.enabled && f.pattern.trim());
   if (!feeds.length || feeds.some((f) => f.role == null)) return null;
-  const words = Array.from(new Set(feeds.map((f) => (f.role === 'alerts' ? 'Alerts' : f.role === 'events' ? 'Events' : 'Ignored'))));
-  return words.join(' and ');
+  const words = Array.from(new Set(feeds.map((f) => (f.role === 'alerts' ? 'alerts' : f.role === 'events' ? 'events' : 'ignored'))));
+  // Sentence case: "Alerts and events".
+  const text = words.join(' and ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 function Fact({ term, children, testId }: { term: string; children: React.ReactNode; testId?: string }) {
@@ -325,7 +329,8 @@ function CasesPanel({ insights, onRetry }: { insights: SourceInsights; onRetry: 
               height={72}
               axisStart={perDay[0]?.day}
               axisEnd={perDay[perDay.length - 1]?.day}
-              note={`Days in ${c.zone ?? 'the SLA zone'}.`}
+              // Cases are counted per day in the SLA zone, not the viewer's zone, so the caption says which.
+              note={c.zone ? `Days in ${c.zone}, the SLA zone.` : 'Days in the SLA zone.'}
             />
           </div>
           <div className="space-y-1">
@@ -406,9 +411,11 @@ export function OverviewTab({
   onOpenTab,
   manifest,
   typeLabel,
+  canManage = true,
 }: OverviewTabProps) {
   const t = useTimeFormat();
   const [senderOpen, setSenderOpen] = React.useState(false);
+  const senderTitleRef = React.useRef<HTMLHeadingElement>(null);
   const presetId = storedPresetId(source);
   // SRC-D2: a preset of another base type is ignored.
   const preset = presetId ? manifest?.presets?.find((p) => p.id === presetId && p.base_type === source.source_type) ?? null : null;
@@ -468,7 +475,11 @@ export function OverviewTab({
                 {status.reason ? <span className="text-muted-foreground">{status.reason}</span> : null}
               </span>
             </Fact>
-            <Fact term="Connector">{manifest?.display_name || typeLabel || source.source_type}</Fact>
+            <Fact term="Connector">
+              {manifest?.display_name || typeLabel || source.source_type}
+              {/* A Demo source of a type this backend has no connector for is simulated (SRC2 X2). */}
+              {source.demo && !manifest ? ', simulated in Demo mode' : ''}
+            </Fact>
             {presetId ? (
               <Fact term="Started from" testId="source-started-from">
                 {preset ? (
@@ -492,7 +503,11 @@ export function OverviewTab({
               ) : (
                 <span className="flex flex-wrap items-baseline gap-x-2">
                   <StatusDot tone="warning">Not declared</StatusDot>
-                  {!source.demo ? <LinkButton onClick={() => onOpenTab('configuration')}>Choose in Configuration</LinkButton> : null}
+                  {source.demo ? null : canManage ? (
+                    <LinkButton onClick={() => onOpenTab('configuration')}>Choose in Configuration</LinkButton>
+                  ) : (
+                    <span className="text-muted-foreground">A SOC administrator can choose it.</span>
+                  )}
                 </span>
               )}
             </Fact>
@@ -555,12 +570,23 @@ export function OverviewTab({
       </Panel>
       {preset ? (
         <SideSheet kind="inspector" open={senderOpen} onOpenChange={setSenderOpen}>
-          <SideSheetContent className="overflow-y-auto">
+          <SideSheetContent
+            className="overflow-y-auto"
+            data-testid="sender-sheet"
+            // Land on the title, as Browse connectors does, not on Close.
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              senderTitleRef.current?.focus();
+            }}
+          >
             <SheetHeader>
-              <SheetTitle>{senderHeading(preset)}</SheetTitle>
+              <SheetTitle ref={senderTitleRef} tabIndex={-1} className="focus-visible:outline-none">
+                {SENDER_HEADING}
+              </SheetTitle>
               <SheetDescription>The steps of the {preset.name} preset this source started from.</SheetDescription>
             </SheetHeader>
-            <div className="mt-4">
+            {/* The body is inset like the header (p-6). */}
+            <div className="px-6 pb-6 pt-4" data-testid="sender-sheet-body">
               <SenderStepsBody preset={preset} />
             </div>
           </SideSheetContent>

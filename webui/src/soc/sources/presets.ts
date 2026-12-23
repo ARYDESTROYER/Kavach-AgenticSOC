@@ -26,9 +26,16 @@ export const PRESET_GROUPS: readonly { id: string; label: string; categories: re
   { id: 'pipelines', label: 'Log pipelines', categories: ['log_pipeline'] },
 ];
 
+/** The last group: presets of a category this version does not know (a newer server's). */
+export const OTHER_PRODUCTS: { id: string; label: string; categories: readonly PresetCategory[] } = {
+  id: 'other-products',
+  label: 'Other products',
+  categories: [],
+};
+
 /** The heading a preset's category is listed under. */
 export function presetGroupLabel(category: PresetCategory): string {
-  return PRESET_GROUPS.find((g) => g.categories.includes(category))?.label ?? 'Other products';
+  return PRESET_GROUPS.find((g) => g.categories.includes(category))?.label ?? OTHER_PRODUCTS.label;
 }
 
 export const CAPABILITY_WORD: Record<PresetCapability, string> = {
@@ -50,7 +57,7 @@ export const TRADEMARK_NOTICE =
   'Product names are trademarks of their owners. Agentic SOC uses them only to say which products it works with, and this implies no endorsement.';
 
 export const NOT_BUILT_SENTENCE =
-  'Agentic SOC does not read these directly yet. Several of them can send through a preset above.';
+  'Agentic SOC does not read these directly yet. Several of them can send through a product preset.';
 
 /* ------------------------------------------------------------------ lookup --- */
 
@@ -91,8 +98,11 @@ export function storedPresetId(source: Pick<SourceInstance, 'config'>): string |
 /**
  * The reserved connector types this backend does not read (SRC-D19): the source types the
  * Console knows a mark for, less `generic`, that have no manifest, in the catalogue's order.
+ * Empty while no manifest is loaded.
  */
 export function notBuiltYet(connectors: readonly ConnectorManifest[]): SourceMarkDefinition[] {
+  // No manifests (still loading, or the read failed) says nothing about what is built.
+  if (!connectors.length) return [];
   const known = new Set(connectors.map((c) => c.source_type));
   return SOURCE_MARK_CATALOG.filter((m) => m.sourceType !== 'generic' && !known.has(m.sourceType));
 }

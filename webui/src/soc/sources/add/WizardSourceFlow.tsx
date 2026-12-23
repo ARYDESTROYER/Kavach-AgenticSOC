@@ -93,6 +93,21 @@ export function WizardSourceFlow({
 }: SourceEditorProps) {
   const demo = useDemoGuard().active;
   const [listed, setListed] = React.useState<SourceInstance[] | undefined>(sources);
+  const [routingMode, setRoutingMode] = React.useState<string | null>(null);
+  // SRC2 C5: the Events help says how this deployment routes. Loaded on use, so the wizard's
+  // chunk keeps its imports; a failed read (no `cases:read`) reads as signal routing.
+  React.useEffect(() => {
+    let live = true;
+    import("@/lib/api-events-routing")
+      .then((m) => m.getEventsRouting())
+      .then((res) => {
+        if (live) setRoutingMode(res?.mode ?? null);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, []);
   React.useEffect(() => {
     if (sources) {
       setListed(sources);
@@ -124,6 +139,7 @@ export function WizardSourceFlow({
           defaultPrimary={defaultPrimary}
           headingLevel={3}
           sources={listed}
+          routingMode={routingMode}
           onDirtyChange={onDirtyChange}
           onSaved={(id, response, savedOff) =>
             onSaved(

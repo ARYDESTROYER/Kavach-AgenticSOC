@@ -13,14 +13,14 @@ import * as React from 'react';
 import { ArrowLeft } from 'lucide-react';
 
 import type { ConnectorManifest, ConnectorPreset } from '@/lib/types';
-import { CategoryMark } from '@/design-system/category-mark';
+import { CategoryMark, hasCategoryMark } from '@/design-system/category-mark';
 import { SourceMark } from '@/design-system/source-mark';
-import { CAPABILITY_GLYPH, firstSentence, ingestWord } from '@/soc/components/ConnectorPicker';
+import { CAPABILITY_GLYPH, cardSentence, ingestWord } from '@/soc/components/ConnectorPicker';
 import { CodeBlock } from '@/soc/components/CodeBlock';
 import { Button } from '@/ui/button';
 
 import { connectionFields, draftFrom, manifestIsPull, type MappingKey } from '../draft';
-import { ParsePreviewPanel } from '../add/ParsePreviewPanel';
+import { ParsePreviewPanel, readableSample } from '../add/ParsePreviewPanel';
 import { SenderSteps } from '../add/PresetSetup';
 import { severityValueMap, severityValuesSentence } from '../sections/OtherSections';
 import { applyPreset, CAPABILITY_WORD, capabilityExplanation } from '../presets';
@@ -45,36 +45,63 @@ function Field({ path }: { path: string }) {
   return <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground [overflow-wrap:anywhere]">{path}</code>;
 }
 
-/** What a preset maps for one key: its seeded field, the defaults, or nothing (SPEC 6.4). */
-function mapsValue(preset: ConnectorPreset, manifest: ConnectorManifest, key: MappingKey): React.ReactNode {
+/**
+ * The keys the syslog CEF and LEEF parsers read from the message itself (`receivers/formats.py`
+ * `_CEF_ALIASES`, `_LEEF_ALIASES` and the CEF header): a preset over them maps these without a
+ * field mapping of its own.
+ */
+const MESSAGE_KEYS: Record<'cef' | 'leef', readonly MappingKey[]> = {
+  cef: ['source_ip_field', 'user_field', 'host_field', 'rule_field', 'rule_name_field', 'severity_field', 'time_field', 'message_field'],
+  leef: ['source_ip_field', 'user_field', 'severity_field', 'time_field'],
+};
+
+/** A footnote under "What it maps" whenever a row says "Not set by this preset". */
+export const MAPS_DEFAULTS_NOTE = 'A field the preset does not set is read from the default fields when your records have them.';
+
+export const NOT_SET = 'Not set by this preset';
+
+/**
+ * What a preset maps for one key (SPEC 6.4, SRC2 X3), never more than the preset can show: its
+ * own field (`path`); for a syslog CEF or LEEF preset, what the parser reads from the message;
+ * for a fully mapped preset, the default fields; otherwise "Not set by this preset", which the
+ * footnote explains. Pure.
+ */
+export function mapsReading(preset: ConnectorPreset, manifest: ConnectorManifest, key: MappingKey): { path?: string; text?: string } {
   const seeded = preset.field_mapping?.[key];
-  if (key === 'time_field') {
-    if (seeded) return <Field path={seeded} />;
-    const format = String(preset.config?.format_hint ?? '');
-    if (manifest.source_type === 'syslog') {
-      // CEF `rt`, FortiGate `FTNTFGTeventtime`, LEEF `devTime` or the RFC 5424 header (part 1 hand-off).
-      return format === 'cef' || format === 'leef' ? 'From the time in the message' : 'When it arrived';
-    }
-    return 'The default fields';
+  if (seeded) return { path: seeded };
+  const format = String(preset.config?.format_hint ?? '').toLowerCase();
+  const syslog = manifest.source_type === 'syslog';
+  const parser = syslog && (format === 'cef' || format === 'leef') ? (format as 'cef' | 'leef') : null;
+  if (parser && MESSAGE_KEYS[parser].includes(key)) {
+    return { text: key === 'time_field' ? 'From the time in the message' : `Read from the ${parser.toUpperCase()} message` };
   }
-  if (key === 'message_field') return seeded ? <Field path={seeded} /> : 'The default fields';
-  if (preset.capability === 'message_only') return 'Not mapped';
-  if (key === 'severity_field') {
-    const values = severityValueMap(preset.config ?? {});
-    const ladder =
-      preset.severity_scale_max != null
-        ? `Ladder maximum ${preset.severity_scale_max.toLocaleString('en-GB')}.`
-        : values.length
-          ? severityValuesSentence(values)
-          : null;
-    return (
-      <span className="space-y-0.5">
-        <span className="block">{seeded ? <Field path={seeded} /> : 'The default fields'}</span>
-        {ladder ? <span className="block text-xs text-muted-foreground">{ladder}</span> : null}
-      </span>
-    );
-  }
-  return seeded ? <Field path={seeded} /> : 'The default fields';
+  if (syslog && key === 'time_field') return { text: 'When it arrived' };
+  if (preset.capability === 'message_only' && key !== 'message_field' && key !== 'time_field') return { text: 'Not mapped' };
+  return { text: preset.capability === 'fields_mapped' ? 'The default fields' : NOT_SET };
+}
+
+function mapsValue(preset: ConnectorPreset, manifest: ConnectorManifest, key: MappingKey): React.ReactNode {
+  const reading = mapsReading(preset, manifest, key);
+  const value = reading.path ? <Field path={reading.path} /> : reading.text;
+  if (key !== 'severity_field' || preset.capability === 'message_only') return value;
+  const values = severityValueMap(preset.config ?? {});
+  const ladder =
+    preset.severity_scale_max != null
+      ? `Severity ladder maximum ${preset.severity_scale_max.toLocaleString('en-GB')}.`
+      : values.length
+        ? severityValuesSentence(values)
+        : null;
+  return (
+    <span className="space-y-0.5">
+      <span className="block">{value}</span>
+      {ladder ? <span className="block text-xs text-muted-foreground">{ladder}</span> : null}
+    </span>
+  );
+}
+
+/** Whether any row of "What it maps" says "Not set by this preset" (the footnote is then shown). */
+export function mapsNeedsNote(preset: ConnectorPreset, manifest: ConnectorManifest): boolean {
+  return MAPS.some(({ key }) => mapsReading(preset, manifest, key).text === NOT_SET);
 }
 
 export function ConnectorDetail({
@@ -111,7 +138,7 @@ export function ConnectorDetail({
           All connectors
         </Button>
         <div className="flex items-start gap-3">
-          {preset ? (
+          {preset && hasCategoryMark(preset.category) ? (
             <CategoryMark category={preset.category} decorative className="mt-0.5 size-7 text-foreground" />
           ) : (
             <SourceMark sourceType={m.source_type} decorative className="mt-0.5 size-7 text-foreground" />
@@ -151,6 +178,7 @@ export function ConnectorDetail({
                   </React.Fragment>
                 ))}
               </dl>
+              {mapsNeedsNote(preset, m) ? <p className="text-xs text-muted-foreground">{MAPS_DEFAULTS_NOTE}</p> : null}
             </section>
             <SenderSteps preset={preset} defaultOpen headingLevel={4} />
             {push && canPreview && draft ? (
@@ -168,13 +196,17 @@ export function ConnectorDetail({
                 <h4 id={`${ids}-sample`} className="text-sm font-semibold text-foreground">
                   Sample
                 </h4>
-                <CodeBlock value={preset.sample} caption="Synthetic sample" wrap maxHeightClassName="max-h-48" />
+                <CodeBlock value={readableSample(preset.sample)} caption="Synthetic sample" wrap maxHeightClassName="max-h-48" />
               </section>
             )}
           </>
         ) : (
           <>
-            <p className="text-sm text-foreground">{(m.description ?? '').trim() || firstSentence(m.description, m.source_type)}</p>
+            {/* The plain sentence leads; the manifest's full description follows (SRC2 X7). */}
+            <p className="text-sm text-foreground">{cardSentence(m)}</p>
+            {(m.description ?? '').trim() && (m.description ?? '').trim() !== cardSentence(m) ? (
+              <p className="text-sm text-muted-foreground">{(m.description ?? '').trim()}</p>
+            ) : null}
             {connectionFields(m).length ? (
               <section aria-labelledby={`${ids}-fields`} className="space-y-2">
                 <h4 id={`${ids}-fields`} className="text-sm font-semibold text-foreground">

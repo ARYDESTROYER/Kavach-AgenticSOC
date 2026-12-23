@@ -22,6 +22,8 @@ export const PUSH_ROLE_NOT_CHOSEN =
   'Not chosen yet. Until you choose, a cluster from this source goes to an investigation when its routing score reaches the floor.';
 export const PUSH_ROLE_ALERTS_WARNING = 'Each record becomes its own case. Choose Events for traffic, audit and other high-volume logs.';
 export const PUSH_ROLE_IGNORE = 'Ignore: its events are dropped at ingest.';
+/** Alerts' help on a push source, worded to agree with the warning below it (SRC2 X15). */
+export const PUSH_ROLE_ALERTS_HELP = 'Detections the source already raised. Each record is investigated.';
 
 /** A push draft's declared role, or `null` when none is stored. */
 export function pushRole(draft: Pick<SourceDraft, 'config'>): FeedRole | null {
@@ -45,7 +47,7 @@ export function PushRoleSection({
   const ids = React.useId();
   const role = pushRole(draft);
   const options: { value: FeedRole; word: string; help: string }[] = [
-    { value: 'alerts', word: 'Alerts', help: ROLE_HELP_FIXED.alerts },
+    { value: 'alerts', word: 'Alerts', help: PUSH_ROLE_ALERTS_HELP },
     { value: 'events', word: 'Events', help: eventsRoleHelp(routingMode, routingFloor) },
   ];
   if (role === 'ignore') options.push({ value: 'ignore', word: 'Ignore', help: ROLE_HELP_FIXED.ignore });

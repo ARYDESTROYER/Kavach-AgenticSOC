@@ -90,7 +90,7 @@ describe('AddSourceSteps, starting from a preset', () => {
     expect(screen.getByLabelText('Display name')).toHaveValue('Fortinet FortiGate (CEF)');
     expect(screen.getByText('Its settings are filled in. Change anything that differs for your setup.')).toBeInTheDocument();
     const steps = screen.getByTestId('preset-sender-steps');
-    const toggle = within(steps).getByRole('button', { name: 'Set up Fortinet to send' });
+    const toggle = within(steps).getByRole('button', { name: 'Set up the sender' });
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(within(steps).getByText(/Open the FortiGate CLI and run/)).toBeInTheDocument();
     expect(within(steps).getByText('config log syslogd setting', { selector: 'code' })).toBeInTheDocument();
@@ -117,10 +117,52 @@ describe('AddSourceSteps, starting from a preset', () => {
     expect(screen.getByLabelText('Display name')).toHaveValue('Edge firewalls');
   });
 
-  it('stops a port another syslog source listens on', async () => {
+  it('stops a port another syslog source listens on, under the Port field, and moves focus there (SRC2 X4)', async () => {
     const other = { id: 'fw-a', source_type: 'syslog', display_name: 'Edge firewalls', enabled: true, config: { protocol: 'tcp', port: 5515 } } as SourceInstance;
     await chooseFortiGate(undefined, [other]);
-    expect(screen.getByTestId('port-conflict')).toHaveTextContent('Edge firewalls already listens on TCP port 5515. Choose another port.');
+    const port = screen.getByLabelText('Port');
+    const sentence = 'Edge firewalls already listens on TCP port 5515. Choose another port.';
+    const alert = screen.getByRole('alert');
+    expect(alert).toHaveTextContent(sentence);
+    expect(port).toHaveAttribute('aria-invalid', 'true');
+    expect(port.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
+    cont();
+    expect(port).toHaveFocus();
+    expect(screen.getByText('Configure', { selector: 'h2' })).toBeInTheDocument();
+  });
+
+  it('keeps focus in the step after Use the plain connector instead (SRC2 X6)', async () => {
+    await chooseFortiGate();
+    const heading = screen.getByText('Configure', { selector: 'h2' });
+    // The button holds focus when pressed, as it does from the keyboard; it then leaves the page.
+    const plain = screen.getByRole('button', { name: 'Use the plain connector instead' });
+    plain.focus();
+    fireEvent.click(plain);
+    expect(plain).not.toBeInTheDocument();
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('words the Events help for the routing mode the page passes (SRC2 C5)', async () => {
+    const { unmount } = render(
+      <AddSourceSteps connectors={[SYSLOG, WEBHOOK]} existingIds={[]} sources={[]} routingMode="volume" onSaved={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Generic Webhook/ }));
+    expect(await screen.findByText(/a cluster goes to an investigation when its routing score reaches the floor/)).toBeInTheDocument();
+    unmount();
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Generic Webhook/ }));
+    expect(await screen.findByText(/a cluster goes to an investigation when a signal fires/)).toBeInTheDocument();
+  });
+
+  it('removes severity values with a named button, then focuses the ladder field and says so (SRC2 X6)', async () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Suricata EVE JSON/ }));
+    cont();
+    await screen.findByText('Synthetic sample');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove severity values' }));
+    await waitFor(() => expect(screen.getByLabelText('Severity ladder maximum')).toHaveFocus());
+    expect(screen.queryByTestId('severity-values')).toBeNull();
+    expect(screen.getByText('Severity values removed. Save to keep the change.')).toBeInTheDocument();
   });
 
   it('previews the sample with the ladder maximum and reads time and severity in words', async () => {
@@ -137,15 +179,72 @@ describe('AddSourceSteps, starting from a preset', () => {
     expect(within(result).getByText(/Nothing was ingested\./)).toBeInTheDocument();
   });
 
-  it('sends no ladder maximum to a server that lists no presets', async () => {
-    const oldWebhook = { ...WEBHOOK, presets: undefined } as ConnectorManifest;
-    renderFlow([oldWebhook]);
+  // SRC2 T1: a ladder maximum is typed, so only the server check keeps it out (an older server's
+  // preview forbids the field).
+  it.each([
+    ['lists no presets', undefined, false],
+    ['lists presets, even none', [], true],
+  ])('a server that %s gets the ladder maximum only when it takes it', async (_label, presets, sent) => {
+    const hook = { ...WEBHOOK, presets } as ConnectorManifest;
+    renderFlow([hook]);
     fireEvent.click(screen.getByRole('button', { name: /Generic Webhook/ }));
     cont();
-    fireEvent.change(await screen.findByLabelText('Paste a sample payload'), { target: { value: '{"a":1}' } });
+    fireEvent.change(await screen.findByLabelText('Severity ladder maximum'), { target: { value: '10' } });
+    fireEvent.change(screen.getByLabelText('Paste a sample payload'), { target: { value: '{"a":1}' } });
     fireEvent.click(screen.getByRole('button', { name: 'Preview parse' }));
     await waitFor(() => expect(parseMock).toHaveBeenCalledTimes(1));
-    expect(parseMock.mock.calls[0][0]).not.toHaveProperty('severity_scale_max');
+    if (sent) expect(parseMock.mock.calls[0][0]).toMatchObject({ severity_scale_max: 10 });
+    else expect(parseMock.mock.calls[0][0]).not.toHaveProperty('severity_scale_max');
+  });
+
+  it('names the rule name, the address and the format in words, and leaves out an empty message (SRC2 X5)', async () => {
+    parseMock.mockResolvedValue({ ...RESULT, events: [{ ...RESULT.events[0], ocsf: { ...RESULT.events[0].ocsf, message: '' } }] });
+    await chooseFortiGate();
+    cont();
+    await screen.findByText('Synthetic sample');
+    fireEvent.click(screen.getByRole('button', { name: 'Preview the sample' }));
+    const result = screen.getByTestId('parse-preview-result');
+    expect(await within(result).findByText(/^Address 198\.51\.100\.7, user not set, host fgt1, rule name 16384$/)).toBeInTheDocument();
+    expect(within(result).getByText('1 record parsed as CEF. Nothing was ingested.')).toBeInTheDocument();
+    expect(within(result).queryByText('No message')).toBeNull();
+  });
+
+  it('goes back to the sample after Use my own payload, and shows a JSON sample indented (SRC2 X16)', async () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Suricata EVE JSON/ }));
+    cont();
+    await screen.findByText('Synthetic sample');
+    expect(screen.getByText(/"event_type": "alert"/)).toBeInTheDocument();
+    expect(screen.getByText('The preview shows what Agentic SOC reads. Nothing is ingested.')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use my own payload' }));
+    expect(screen.getByLabelText('Paste a sample payload')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Use the sample' }));
+    expect(screen.getByRole('button', { name: 'Preview the sample' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview the sample' }));
+    await waitFor(() => expect(parseMock).toHaveBeenCalledTimes(1));
+    // The raw sample is sent, not the indented one.
+    expect(parseMock.mock.calls[0][0]).toMatchObject({ payload: SURICATA.sample, content_type: 'application/x-ndjson' });
+  });
+
+  it('starts Check delivery from the sample, with its content type only while it is the sample (SRC2 T3)', async () => {
+    renderFlow();
+    fireEvent.click(screen.getByRole('button', { name: /Suricata EVE JSON/ }));
+    cont();
+    await screen.findByText('Synthetic sample');
+    cont();
+    await screen.findByText('Started from');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    });
+    const box = await screen.findByLabelText('Paste a sample payload');
+    expect(box).toHaveValue(SURICATA.sample);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview parse' }));
+    await waitFor(() => expect(parseMock).toHaveBeenCalledTimes(1));
+    expect(parseMock.mock.calls[0][0]).toMatchObject({ payload: SURICATA.sample, content_type: 'application/x-ndjson' });
+    fireEvent.change(box, { target: { value: '{"a":1}' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview parse' }));
+    await waitFor(() => expect(parseMock).toHaveBeenCalledTimes(2));
+    expect(parseMock.mock.calls[1][0]).not.toHaveProperty('content_type');
   });
 
   it('words the four time sources and the seven severities', () => {
@@ -213,11 +312,24 @@ describe('AddSourceSteps, starting from a preset', () => {
       expect(screen.getByLabelText('Search products and connectors')).toBeInTheDocument();
     });
 
-    it('a records path returns to Configure', async () => {
+    it('a records path returns to Configure, with the field focused (SRC2 T3)', async () => {
       refuse('source_records_path_invalid', 'The records list field must be a dotted path.');
-      await toSave();
+      const hook = {
+        ...WEBHOOK,
+        config_fields: [...(WEBHOOK.config_fields ?? []), { key: 'records_path', label: 'Records path', type: 'string' }],
+      } as ConnectorManifest;
+      renderFlow([hook]);
+      fireEvent.click(screen.getByRole('button', { name: /Suricata EVE JSON/ }));
+      cont();
+      await screen.findByText('Synthetic sample');
+      cont();
+      await screen.findByText('Started from');
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: /^Save/ }));
+      });
       expect(await screen.findByText('Records list field')).toBeInTheDocument();
       expect(screen.getByText('The records list field must be a dotted path.')).toBeInTheDocument();
+      await waitFor(() => expect(screen.getByLabelText('Records path')).toHaveFocus());
     });
 
     it('a severity values map returns to the mapping step', async () => {

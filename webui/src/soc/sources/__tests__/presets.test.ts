@@ -22,6 +22,7 @@ import {
   serverHasPresets,
   storedPresetId,
 } from '../presets';
+import { presetLinkHref } from '../add/PresetSetup';
 import { ELASTIC, FORTIGATE, SURICATA, SYSLOG, WEBHOOK, WINDOWS } from './preset-fixtures';
 
 describe('applyPreset', () => {
@@ -108,6 +109,30 @@ describe('notBuiltYet', () => {
     expect(without).not.toContain('generic');
     const splunk = { ...SYSLOG, source_type: 'splunk' } as ConnectorManifest;
     expect(notBuiltYet([SYSLOG, splunk]).map((m) => m.sourceType)).not.toContain('splunk');
+  });
+
+  it('says nothing while no manifest is loaded, rather than listing every type (SRC2 C2)', () => {
+    expect(notBuiltYet([])).toEqual([]);
+  });
+});
+
+describe('preset links (SRC2 T2, #9 defence in depth)', () => {
+  it('keeps an https page on a plain host, and turns help: into the Help Center article', () => {
+    expect(presetLinkHref({ href: 'https://docs.fortinet.com/document/fortigate/7.4.1/x' })).toBe('https://docs.fortinet.com/document/fortigate/7.4.1/x');
+    expect(presetLinkHref({ href: 'help:sources/presets#start-from-a-preset' })).toMatch(
+      /^\/docs\/\d+\.\d+\/sources\/presets\/#start-from-a-preset$/,
+    );
+  });
+
+  it.each([
+    'javascript:alert(1)',
+    'http://docs.fortinet.com/x',
+    'https://user@docs.fortinet.com/x',
+    'https://docs.fortinet.com:8443/x',
+    'data:text/html,hi',
+    '//docs.fortinet.com/x',
+  ])('is never a link for %s', (href) => {
+    expect(presetLinkHref({ href })).toBeNull();
   });
 });
 

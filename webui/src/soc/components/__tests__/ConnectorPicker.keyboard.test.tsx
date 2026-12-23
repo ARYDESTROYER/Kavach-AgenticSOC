@@ -49,7 +49,8 @@ describe('ConnectorPicker keyboard and copy', () => {
 
   it('gives each card one line and marks the connectors this backend does not read yet', () => {
     render(<ConnectorPicker connectors={connectors} onSelect={vi.fn()} />);
-    expect(screen.getByText('Poll a read-only OpenSearch index pattern (the security plugin).')).toBeInTheDocument();
+    // The card drops a parenthetical aside (SRC2 X7); the detail keeps the full description.
+    expect(screen.getByText('Poll a read-only OpenSearch index pattern.')).toBeInTheDocument();
     expect(screen.getAllByText('Not read by this backend yet')).toHaveLength(2);
     expect(oneLine('', 'webhook')).toBe('webhook');
     expect(oneLine('x '.repeat(80), 'f').length).toBeLessThanOrEqual(93);

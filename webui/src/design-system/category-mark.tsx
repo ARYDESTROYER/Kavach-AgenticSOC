@@ -19,6 +19,14 @@ export interface CategoryMarkProps extends Omit<React.SVGAttributes<SVGSVGElemen
   label?: string;
 }
 
+/**
+ * Whether this Console draws a mark for a preset category. A newer server may send a category
+ * this version does not know; its callers then draw the connector's own mark instead.
+ */
+export function hasCategoryMark(category: string | null | undefined): boolean {
+  return typeof category === 'string' && CATEGORY_MARK_BY_KEY.has(category as PresetMarkKey);
+}
+
 export const CategoryMark = React.forwardRef<SVGSVGElement, CategoryMarkProps>(
   ({ category, decorative = false, label, className, ...props }, ref) => {
     const definition = CATEGORY_MARK_BY_KEY.get(category);

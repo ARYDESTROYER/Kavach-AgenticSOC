@@ -166,11 +166,14 @@ export function SeveritySection({
 }) {
   const ids = React.useId();
   const values = push ? severityValueMap(draft.config) : [];
+  const scaleRef = React.useRef<HTMLInputElement>(null);
+  const [removed, setRemoved] = React.useState(false);
   return (
     <SectionShell id="severity" title="Severity">
       <div className="space-y-1.5">
         <Label htmlFor={`${ids}-scale`}>Severity ladder maximum</Label>
         <Input
+          ref={scaleRef}
           id={`${ids}-scale`}
           type="text"
           inputMode="decimal"
@@ -198,7 +201,14 @@ export function SeveritySection({
                   type="button"
                   size="sm"
                   variant="ghost"
-                  onClick={() => onChange({ ...draft, config: { ...draft.config, severity_value_map: null } })}
+                  aria-label="Remove severity values"
+                  onClick={() => {
+                    onChange({ ...draft, config: { ...draft.config, severity_value_map: null } });
+                    // The row leaves with its button: focus moves to the ladder field and the
+                    // change is said once (SRC2 X6).
+                    setRemoved(true);
+                    window.requestAnimationFrame(() => scaleRef.current?.focus());
+                  }}
                 >
                   Remove
                 </Button>
@@ -212,6 +222,9 @@ export function SeveritySection({
           ) : null}
         </div>
       ) : null}
+      <p className="sr-only" role="status" aria-live="polite">
+        {removed && !values.length ? 'Severity values removed. Save to keep the change.' : ''}
+      </p>
     </SectionShell>
   );
 }

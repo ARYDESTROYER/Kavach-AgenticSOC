@@ -15,8 +15,11 @@ vi.mock('@/lib/api-sources', async () => {
   return { ...actual, parsePreview: parseMock };
 });
 
+import type { ConnectorPreset } from '@/lib/types';
 import BrowseConnectors, { BROWSE_REASON_DEMO, BROWSE_REASON_PERMISSION } from '../BrowseConnectors';
-import { FORTIGATE, SURICATA, SYSLOG, WEBHOOK, ELASTIC } from '../../__tests__/preset-fixtures';
+import { MAPS_DEFAULTS_NOTE, mapsReading } from '../ConnectorDetail';
+import { SenderStepsBody } from '../../add/PresetSetup';
+import { FORTIGATE, SURICATA, SYSLOG, WEBHOOK, WINDOWS, ELASTIC } from '../../__tests__/preset-fixtures';
 
 const CONNECTORS = [ELASTIC, SYSLOG, WEBHOOK];
 
@@ -48,7 +51,9 @@ describe('BrowseConnectors', () => {
     await waitFor(() => expect(within(detail).getByRole('heading', { level: 3, name: FORTIGATE.name })).toHaveFocus());
     expect(within(detail).getByText('Syslog listener, through Syslog')).toBeInTheDocument();
     expect(within(detail).getByText('What it maps')).toBeInTheDocument();
-    expect(within(detail).getByRole('button', { name: 'Set up Fortinet to send' })).toHaveAttribute('aria-expanded', 'true');
+    expect(within(detail).getByRole('button', { name: 'Set up the sender' })).toHaveAttribute('aria-expanded', 'true');
+    // The footer says the reason beside Connect, so the header leaves it out (SRC2 X11).
+    expect(screen.queryByTestId('browse-reason')).toBeNull();
     const connect = within(detail).getByRole('button', { name: 'Connect' });
     expect(connect).toHaveAttribute('aria-disabled', 'true');
     expect(connect).not.toBeDisabled();
@@ -84,5 +89,61 @@ describe('BrowseConnectors', () => {
     const slot = detail.querySelector('[data-slot="connector-guides"]');
     expect(slot).not.toBeNull();
     expect(slot).toBeEmptyDOMElement();
+  });
+});
+
+describe('What it maps (SRC2 X3)', () => {
+  const text = (preset: ConnectorPreset, manifest: typeof SYSLOG, key: Parameters<typeof mapsReading>[2]) => mapsReading(preset, manifest, key).text;
+
+  it('says a CEF preset reads its values from the message, never "The default fields"', () => {
+    for (const key of ['source_ip_field', 'user_field', 'host_field', 'rule_field', 'rule_name_field', 'severity_field', 'message_field'] as const) {
+      expect(text(FORTIGATE, SYSLOG, key)).toBe('Read from the CEF message');
+    }
+    expect(text(FORTIGATE, SYSLOG, 'time_field')).toBe('From the time in the message');
+  });
+
+  it('says Not set by this preset for a partly mapped preset, and the default fields only for a fully mapped one', () => {
+    expect(text(WINDOWS, ELASTIC, 'severity_field')).toBe('Not set by this preset');
+    expect(text(WINDOWS, ELASTIC, 'host_field')).toBe('Not set by this preset');
+    expect(mapsReading({ ...WINDOWS, field_mapping: { rule_field: 'event.code' } }, ELASTIC, 'rule_field').path).toBe('event.code');
+    expect(text(SURICATA, WEBHOOK, 'host_field')).toBe('The default fields');
+  });
+
+  it('explains Not set by this preset under the list', async () => {
+    render(<BrowseConnectors open onOpenChange={vi.fn()} connectors={[ELASTIC, SYSLOG, WEBHOOK]} reason="demo" canPreview={false} />);
+    fireEvent.click(await screen.findByRole('button', { name: /Windows Security events/ }));
+    const detail = await screen.findByTestId('connector-detail');
+    expect(within(detail).getByText(MAPS_DEFAULTS_NOTE)).toBeInTheDocument();
+    expect(within(detail).queryByText('The default fields')).toBeNull();
+  });
+});
+
+describe('the sender steps render text only (SRC2 T2, #9)', () => {
+  it('renders markup in a step as text and an unsafe link as plain text', () => {
+    const preset: ConnectorPreset = {
+      ...FORTIGATE,
+      steps: ['Run <b>x</b> then `end`.'],
+      warnings: ['<img src=x onerror=alert(1)>'],
+      links: [
+        { label: 'Bad page', href: 'javascript:alert(1)', publisher: 'Nobody' },
+        { label: 'Plain http', href: 'http://docs.fortinet.com/x', publisher: 'Nobody' },
+      ],
+    };
+    const { container } = render(<SenderStepsBody preset={preset} />);
+    expect(container.querySelector('b')).toBeNull();
+    expect(container.querySelector('img')).toBeNull();
+    expect(screen.getByText(/Run <b>x<\/b> then/)).toBeInTheDocument();
+    expect(screen.getByText('end', { selector: 'code' })).toBeInTheDocument();
+    expect(container.querySelector('a')).toBeNull();
+    expect(screen.getByText('Bad page')).toBeInTheDocument();
+  });
+
+  it('draws an allowed link inline with its new tab words, and the stamp continues its sentence', () => {
+    const { container } = render(<SenderStepsBody preset={{ ...FORTIGATE, verified_against: 'both pages' }} />);
+    const link = container.querySelector('a') as HTMLAnchorElement;
+    expect(link.className).not.toMatch(/inline-flex/);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveTextContent('(opens in a new tab)');
+    expect(screen.getByText(/Verified on .+ against both pages\./)).toBeInTheDocument();
   });
 });

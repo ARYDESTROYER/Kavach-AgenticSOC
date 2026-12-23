@@ -4,8 +4,8 @@
  *
  * `PresetSetup` opens the Connect or Configure step of a source started from a preset: "Started
  * from the {name} preset" with "Use the plain connector instead", then the sender's steps. A
- * saved source shows the steps alone, closed. `SenderSteps` is the disclosure "Set up {vendor}
- * to send": the ordered steps (code spans through `StepText`, text nodes only), the
+ * saved source shows the steps alone, closed. `SenderSteps` is the disclosure "Set up the
+ * sender": the ordered steps (code spans through `StepText`, text nodes only), the
  * warnings, the links (each opens in a new tab and says so) and the date the steps were
  * verified. Preset text is trusted copy authored in code; nothing is parsed as markup (#9).
  */
@@ -26,11 +26,12 @@ export function verifiedDay(iso: string): string {
   return Number.isNaN(ms) ? iso : formatDay(ms, { zone: 'utc', year: 'always' });
 }
 
-/** The disclosure's heading: the vendor's name, or "the sender" for a preset of any vendor. */
-export function senderHeading(preset: Pick<ConnectorPreset, 'vendor'>): string {
-  const vendor = preset.vendor.trim();
-  return !vendor || vendor.toLowerCase() === 'any' ? 'Set up the sender' : `Set up ${vendor} to send`;
-}
+/**
+ * The disclosure's heading. Always "Set up the sender" (SRC2 X9): the vendor is often not what
+ * sends (Windows events ship through Elastic Agent or Winlogbeat, Suricata's vendor is OISF),
+ * and the source page's link already says it.
+ */
+export const SENDER_HEADING = 'Set up the sender';
 
 /** A preset link's address: an allowlisted https page, or a Help Center article (`help:`). */
 export function presetLinkHref(link: Pick<PresetLink, 'href'>): string | null {
@@ -86,14 +87,15 @@ export function SenderStepsBody({ preset }: { preset: ConnectorPreset }) {
             return (
               <li key={link.href}>
                 {href ? (
+                  // Inline, so a long label wraps as text with the icon after its last word (SRC2 X8).
                   <a
                     href={href}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    className="font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {link.label}
-                    <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+                    <ExternalLink className="-mt-0.5 ml-1 inline-block size-3.5 align-middle" aria-hidden />
                     <span className="sr-only">(opens in a new tab)</span>
                   </a>
                 ) : (
@@ -135,7 +137,7 @@ export function SenderSteps({
           className="flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <ChevronRight className={cn('size-4 shrink-0 text-muted-foreground motion-safe:transition-transform', open && 'rotate-90')} aria-hidden />
-          {senderHeading(preset)}
+          {SENDER_HEADING}
         </button>
       </Heading>
       <div id={`${ids}-body`} hidden={!open} className="border-t border-border px-3 pb-3 pt-3">

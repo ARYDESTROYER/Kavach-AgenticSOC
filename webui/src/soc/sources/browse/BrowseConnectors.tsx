@@ -14,6 +14,7 @@ import * as React from 'react';
 
 import type { ConnectorManifest } from '@/lib/types';
 import { ConnectorPicker, connectorCardKey, presetCardKey } from '@/soc/components/ConnectorPicker';
+import { LoadingState } from '@/design-system/loading';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
 
@@ -31,13 +32,25 @@ export interface BrowseConnectorsProps {
   reason: 'demo' | 'permission';
   /** The viewer may run the $0 sample preview (`sources:manage`). */
   canPreview: boolean;
+  /** The connector list is still loading (the catalogue waits instead of saying it is empty). */
+  loading?: boolean;
+  /** Source types the Demo's own sources use: their "Not built yet" entries say they are simulated. */
+  simulatedTypes?: readonly string[];
 }
 
 function entryKey(entry: BrowseEntry): string {
   return entry.kind === 'preset' ? presetCardKey(entry.preset) : connectorCardKey(entry.manifest);
 }
 
-export default function BrowseConnectors({ open, onOpenChange, connectors, reason, canPreview }: BrowseConnectorsProps) {
+export default function BrowseConnectors({
+  open,
+  onOpenChange,
+  connectors,
+  reason,
+  canPreview,
+  loading = false,
+  simulatedTypes,
+}: BrowseConnectorsProps) {
   const [entry, setEntry] = React.useState<BrowseEntry | null>(null);
   const [returnTo, setReturnTo] = React.useState<string | null>(null);
   const titleRef = React.useRef<HTMLHeadingElement>(null);
@@ -75,17 +88,25 @@ export default function BrowseConnectors({ open, onOpenChange, connectors, reaso
             Connectors
           </SheetTitle>
           <SheetDescription>What Agentic SOC can read or receive.</SheetDescription>
-          <p className="text-sm text-muted-foreground" data-testid="browse-reason">
-            {reasonText}
-          </p>
+          {/* A detail's footer says the reason beside Connect, so the header leaves it out then. */}
+          {entry ? null : (
+            <p className="text-sm text-muted-foreground" data-testid="browse-reason">
+              {reasonText}
+            </p>
+          )}
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div ref={catalogueRef} hidden={Boolean(entry)} className="p-4 sm:p-5">
-            <ConnectorPicker
-              connectors={connectors}
-              onSelect={(manifest) => setEntry({ kind: 'connector', manifest })}
-              onSelectPreset={(preset, manifest) => setEntry({ kind: 'preset', preset, manifest })}
-            />
+            {loading && !connectors.length ? (
+              <LoadingState layout="panel" shape="rows" shapeRows={6} label="Loading the connector catalogue" />
+            ) : (
+              <ConnectorPicker
+                connectors={connectors}
+                simulatedTypes={reason === 'demo' ? simulatedTypes : undefined}
+                onSelect={(manifest) => setEntry({ kind: 'connector', manifest })}
+                onSelectPreset={(preset, manifest) => setEntry({ kind: 'preset', preset, manifest })}
+              />
+            )}
           </div>
           {entry ? (
             <ConnectorDetail

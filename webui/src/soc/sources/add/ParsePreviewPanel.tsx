@@ -6,7 +6,7 @@
  * preview sends the draft's config (and its ladder maximum, only to a server whose manifests
  * carry presets: an older server forbids the field) to `POST /api/sources/parse-preview`. It
  * is never ingested, never audited and costs nothing ($0). Each parsed event shows its
- * message, its address, user, host and rule, its severity word and where its time came from.
+ * message, its address, user, host and rule name, its severity word and where its time came from.
  * Every value is untrusted text, rendered as text (#9). The button waits with the shared
  * glyph and the result region keeps its height (L7, L8).
  */
@@ -46,6 +46,64 @@ export function timeLine(timeSource: ParseTimeSource | undefined, formatted: str
   if (timeSource === 'transport') return 'Time: when the queue received it';
   if (timeSource === 'received') return 'Time: when it arrived (the record has no time Agentic SOC can read)';
   return `Time ${formatted}`;
+}
+
+const FORMAT_WORD: Record<string, string> = {
+  json: 'JSON',
+  ndjson: 'newline-delimited JSON',
+  cef: 'CEF',
+  leef: 'LEEF',
+  gelf: 'GELF',
+  syslog: 'RFC 3164 syslog',
+  syslog3164: 'RFC 3164 syslog',
+  rfc3164: 'RFC 3164 syslog',
+  syslog5424: 'RFC 5424 syslog',
+  rfc5424: 'RFC 5424 syslog',
+  kv: 'key=value pairs',
+  parquet: 'Parquet',
+  logfmt: 'key=value pairs',
+  raw: 'plain text',
+};
+
+/** The preview's opening line: how many records, read as which format, and that nothing was ingested. */
+export function parsedSummary(result: Pick<ReceiverParseResult, 'records' | 'format' | 'truncated'>): string {
+  const n = `${result.records.toLocaleString('en-GB')} ${result.records === 1 ? 'record' : 'records'}`;
+  const key = String(result.format ?? '').trim().toLowerCase();
+  const word = FORMAT_WORD[key];
+  const read = word ? `${n} parsed as ${word}` : `${n} parsed, the format found from the payload`;
+  return `${read}${result.truncated ? ', the first 20 shown' : ''}. Nothing was ingested.`;
+}
+
+/**
+ * One parsed event's lines (SRC2 X5): its message when it has one, then the address, user, host
+ * and rule name (the preview's `rule` is the finding title, the rule's name, never its id), the
+ * severity in words and where the time came from. Shared by Check the mapping and Check
+ * delivery. Every value is untrusted text, rendered as text (#9).
+ */
+export function ParsedEventItem({ event, formatTime }: { event: ReceiverParseResult['events'][number]; formatTime: (at: number | string | null | undefined) => string }) {
+  const e = event;
+  return (
+    <li className="space-y-0.5 rounded-md bg-muted/40 p-2 text-xs">
+      {e.ocsf.message ? <span className="block break-words text-foreground">{e.ocsf.message}</span> : null}
+      <span className="block break-words text-muted-foreground">
+        Address {e.ocsf.src_ip ?? 'not set'}, user {e.ocsf.user ?? 'not set'}, host {e.ocsf.host ?? 'not set'}, rule name{' '}
+        {e.ocsf.rule ?? 'not set'}
+      </span>
+      <span className="block text-muted-foreground">Severity {severityWord(e.ocsf.severity_id)}</span>
+      <span className="block text-muted-foreground">{timeLine(e.time_source, formatTime(e.ocsf.time))}</span>
+    </li>
+  );
+}
+
+/** A sample shown to read: JSON indented so it never breaks inside a word; anything else as it is. */
+export function readableSample(sample: string): string {
+  const text = sample.trim();
+  if (!text.startsWith('{') && !text.startsWith('[')) return sample;
+  try {
+    return JSON.stringify(JSON.parse(text), null, 2);
+  } catch {
+    return sample;
+  }
 }
 
 export interface ParsePreviewPanelProps {
@@ -110,7 +168,7 @@ export function ParsePreviewPanel({
       </Heading>
       {showSample && preset ? (
         <>
-          <CodeBlock value={preset.sample} caption="Synthetic sample" wrap maxHeightClassName="max-h-48" />
+          <CodeBlock value={readableSample(preset.sample)} caption="Synthetic sample" wrap maxHeightClassName="max-h-48" />
           <div className="flex flex-wrap gap-2">
             <Button type="button" variant="outline" onClick={() => void run(preset.sample, preset.sample_content_type)} disabled={parsing}>
               {parsing ? <LoadingGlyph size="xs" /> : <Eye className="size-4" aria-hidden />}
@@ -139,30 +197,36 @@ export function ParsePreviewPanel({
               {parsing ? <LoadingGlyph size="xs" /> : <Eye className="size-4" aria-hidden />}
               Preview parse
             </Button>
+            {preset ? (
+              // The way back to the preset's sample after "Use my own payload" (SRC2 X16).
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setOwn(false);
+                  setParsed(null);
+                }}
+              >
+                Use the sample
+              </Button>
+            ) : null}
           </div>
         </>
       )}
       <div className="min-h-[4.5rem]" aria-live="polite" data-testid="parse-preview-result">
+        {!parsed && !parsing ? (
+          // The reserved place says what will fill it, so it never reads as an empty band.
+          <p className="text-sm text-muted-foreground">The preview shows what Agentic SOC reads. Nothing is ingested.</p>
+        ) : null}
         {parsed ? (
           parsed.error ? (
             <p className="text-sm text-critical-text">{parsed.error}</p>
           ) : (
             <div className="space-y-2 text-sm">
-              <p className="text-muted-foreground">
-                {parsed.records} {parsed.records === 1 ? 'record' : 'records'} parsed as {parsed.format || 'text'}
-                {parsed.truncated ? ', the first 20 shown' : ''}. Nothing was ingested.
-              </p>
+              <p className="text-muted-foreground">{parsedSummary(parsed)}</p>
               <ul className="space-y-1">
                 {parsed.events.map((e, i) => (
-                  <li key={i} className="space-y-0.5 rounded-md bg-muted/40 p-2 text-xs">
-                    <span className="block break-words text-foreground">{e.ocsf.message || 'No message'}</span>
-                    <span className="block text-muted-foreground">
-                      Source IP {e.ocsf.src_ip ?? 'not set'}, user {e.ocsf.user ?? 'not set'}, host {e.ocsf.host ?? 'not set'}, rule{' '}
-                      {e.ocsf.rule ?? 'not set'}
-                    </span>
-                    <span className="block text-muted-foreground">Severity {severityWord(e.ocsf.severity_id)}</span>
-                    <span className="block text-muted-foreground">{timeLine(e.time_source, t.eventTime(e.ocsf.time))}</span>
-                  </li>
+                  <ParsedEventItem key={i} event={e} formatTime={t.eventTime} />
                 ))}
               </ul>
               {onUseSuggestions && Object.keys(parsed.suggestions).length ? (

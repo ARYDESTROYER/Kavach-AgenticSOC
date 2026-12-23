@@ -22,9 +22,20 @@ export interface AddSourceFlowProps {
   sources?: SourceInstance[];
   /** After the save: the new source's id (the page opens on it). */
   onSaved: (sourceId: string) => void;
+  /** `events_routing.mode`, for the Events help (absent: signal). */
+  routingMode?: string | null;
 }
 
-export default function AddSourceFlow({ open, onOpenChange, connectors, existingIds, defaultPrimary, sources, onSaved }: AddSourceFlowProps) {
+export default function AddSourceFlow({
+  open,
+  onOpenChange,
+  connectors,
+  existingIds,
+  defaultPrimary,
+  sources,
+  onSaved,
+  routingMode,
+}: AddSourceFlowProps) {
   const [dirty, setDirty] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
   const close = (next: boolean) => {
@@ -48,6 +59,7 @@ export default function AddSourceFlow({ open, onOpenChange, connectors, existing
               existingIds={existingIds}
               defaultPrimary={defaultPrimary}
               sources={sources}
+              routingMode={routingMode}
               onDirtyChange={setDirty}
               onSaved={(id) => {
                 setDirty(false);

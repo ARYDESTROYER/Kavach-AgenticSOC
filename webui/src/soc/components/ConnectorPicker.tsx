@@ -11,7 +11,7 @@
  *
  * A card is one bordered button with no inner chip: the mark, the title (two lines at most),
  * how it ingests, a preset's capability glyph and word, and the summary or the description's
- * first sentence in full (three lines at most). A connector this backend saves but cannot read
+ * first sentence in plain words (`cardSentence`, three lines at most). A connector this backend saves but cannot read
  * says so from its manifest's `read_support` (KGD C2). The cards are one tab stop (a roving tab
  * index across products then connectors): arrow keys, Home and End move, Enter chooses;
  * ArrowDown in Search moves to the first match and Enter there chooses it. Catalogue text is
@@ -22,12 +22,13 @@ import { AlignLeft, CircleCheck, CircleDashed, Search, type LucideIcon } from 'l
 
 import type { ConnectorManifest, ConnectorPreset, PresetCapability } from '@/lib/types';
 import { cn } from '@/lib/cn';
-import { CategoryMark } from '@/design-system/category-mark';
+import { CategoryMark, hasCategoryMark } from '@/design-system/category-mark';
 import { SourceMark } from '@/design-system/source-mark';
 import {
   CAPABILITY_WORD,
   NOT_BUILT_SENTENCE,
   notBuiltYet,
+  OTHER_PRODUCTS,
   PRESET_GROUPS,
   presetEntries,
   presetGroupLabel,
@@ -56,6 +57,8 @@ const INGEST_WORD: Record<string, string> = {
 };
 
 export function ingestWord(manifest: ConnectorManifest): string {
+  // A file connector tails local files; its first mode reuses the object store cursor (SRC2 X7).
+  if (String(manifest.category) === 'file') return 'File tail';
   const first = (manifest.ingest_modes ?? [])[0];
   return INGEST_WORD[String(first)] ?? 'Receiver';
 }
@@ -86,6 +89,32 @@ export function firstSentence(description: string | null | undefined, fallback: 
   return text.split(/(?<=[.!?])\s+(?=[A-Z])/)[0];
 }
 
+/**
+ * Plain card sentences where a manifest's first sentence is about the transport's internals
+ * (SRC2 X7). The detail view keeps the full manifest description.
+ */
+const PLAIN_SENTENCE: Record<string, string> = {
+  hec: "Receives the Splunk HTTP Event Collector format at this source's own address.",
+};
+
+/**
+ * A card's one plain sentence (SRC2 X7): the description's first sentence without its
+ * parenthetical asides and without what follows a semicolon (cursor notes, acknowledgement
+ * details, format lists), ending with a full stop. Never cut mid-word; the card clamps lines.
+ */
+export function cardSentence(manifest: Pick<ConnectorManifest, 'source_type' | 'description'>): string {
+  const plain = PLAIN_SENTENCE[String(manifest.source_type)];
+  if (plain) return plain;
+  const first = firstSentence(manifest.description, String(manifest.source_type));
+  const bare = first
+    .replace(/\s*\([^)]*\)/g, '')
+    .split(';')[0]
+    .replace(/\s+([,.])/g, '$1')
+    .trim()
+    .replace(/[.!?,:]+$/, '');
+  return bare ? `${bare}.` : String(manifest.source_type);
+}
+
 /** Whether every word of the query is in the text (lower case, substrings). */
 function matches(tokens: string[], haystack: string): boolean {
   const text = haystack.toLowerCase();
@@ -113,22 +142,36 @@ export interface ConnectorPickerProps {
   showPlanned?: boolean;
   /** The group heading level, one below the step or sheet heading (default 3). */
   headingLevel?: 3 | 4;
+  /**
+   * Source types this Demo simulates (its own sources of a type with no connector): their
+   * "Not built yet" entries say so, so Browse never contradicts the Sources list behind it.
+   */
+  simulatedTypes?: readonly string[];
 }
 
-export function ConnectorPicker({ connectors, onSelect, onSelectPreset, showPlanned = true, headingLevel = 3 }: ConnectorPickerProps) {
+export function ConnectorPicker({
+  connectors,
+  onSelect,
+  onSelectPreset,
+  showPlanned = true,
+  headingLevel = 3,
+  simulatedTypes = [],
+}: ConnectorPickerProps) {
   const [query, setQuery] = React.useState('');
   const refs = React.useRef<HTMLButtonElement[]>([]);
   const ids = React.useId();
   const tokens = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const Heading = `h${headingLevel}` as 'h3' | 'h4';
 
-  // Products (presets) in their groups.
+  // Products (presets) in their groups; a category this version does not know (a newer
+  // server) is listed last under "Other products" rather than left out.
   const presets = onSelectPreset ? presetEntries(connectors) : [];
-  const productGroups = PRESET_GROUPS.map((g) => ({
+  const known = new Set<string>(PRESET_GROUPS.flatMap((g) => g.categories));
+  const productGroups = [...PRESET_GROUPS, OTHER_PRODUCTS].map((g) => ({
     id: g.id,
     label: g.label,
     cards: presets
-      .filter(({ preset }) => g.categories.includes(preset.category))
+      .filter(({ preset }) => (g.id === OTHER_PRODUCTS.id ? !known.has(preset.category) : g.categories.includes(preset.category)))
       .filter(({ preset, manifest }) =>
         matches(
           tokens,
@@ -172,7 +215,10 @@ export function ConnectorPicker({ connectors, onSelect, onSelectPreset, showPlan
   refs.current = [];
   const [active, setActive] = React.useState(0);
   const current = Math.min(active, Math.max(0, flat.length - 1));
-  const planned = showPlanned ? notBuiltYet(connectors) : [];
+  const simulated = new Set(simulatedTypes);
+  const planned = showPlanned
+    ? notBuiltYet(connectors).filter((m) => matches(tokens, `${reservedName(m)} ${m.sourceType}`))
+    : [];
 
   const choose = (card: Card) => {
     if (card.kind === 'preset') onSelectPreset?.(card.preset, card.manifest);
@@ -254,7 +300,8 @@ export function ConnectorPicker({ connectors, onSelect, onSelectPreset, showPlan
             if (e.key === 'ArrowDown' && flat.length) {
               e.preventDefault();
               focusAt(0);
-            } else if (e.key === 'Enter' && flat.length) {
+            } else if (e.key === 'Enter' && tokens.length && flat.length) {
+              // Enter chooses the first match of a search, never a card in an empty field.
               e.preventDefault();
               choose(flat[0]);
             }
@@ -264,7 +311,11 @@ export function ConnectorPicker({ connectors, onSelect, onSelectPreset, showPlan
       <p className="sr-only" role="status" aria-live="polite">
         {status}
       </p>
-      {count === 0 ? (
+      {!connectors.length ? (
+        <p className="text-sm text-muted-foreground" data-testid="catalogue-unavailable">
+          The connector list is not available. Try again in a moment.
+        </p>
+      ) : count === 0 && tokens.length ? (
         <p className="text-sm text-muted-foreground">
           No product or connector matches. Try another word, or send any format through Generic Webhook or Syslog.
         </p>
@@ -286,6 +337,7 @@ export function ConnectorPicker({ connectors, onSelect, onSelectPreset, showPlan
               <li key={m.sourceType} className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
                 <SourceMark sourceType={m.sourceType} decorative className="size-4" />
                 {reservedName(m)}
+                {simulated.has(m.sourceType) ? ', simulated in this Demo' : ''}
               </li>
             ))}
           </ul>
@@ -317,7 +369,7 @@ function CardButton({
 }) {
   const m = card.manifest;
   const title = card.kind === 'preset' ? card.preset.name : m.display_name;
-  const body = card.kind === 'preset' ? card.preset.summary : firstSentence(m.description, m.source_type);
+  const body = card.kind === 'preset' ? card.preset.summary : cardSentence(m);
   const Glyph = card.kind === 'preset' ? CAPABILITY_GLYPH[card.preset.capability] : null;
   return (
     <button
@@ -333,7 +385,7 @@ function CardButton({
         'hover:border-primary/60 hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
       )}
     >
-      {card.kind === 'preset' ? (
+      {card.kind === 'preset' && hasCategoryMark(card.preset.category) ? (
         <CategoryMark category={card.preset.category} decorative className="mt-0.5 size-6 text-foreground" />
       ) : (
         <SourceMark sourceType={m.source_type} decorative className="mt-0.5 size-6 text-foreground" />
