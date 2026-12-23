@@ -6,6 +6,7 @@
  * or "Enter again (lost at restart)"); the wizard's "Skip for now" stays the wizard's.
  */
 
+import { api } from "@/lib/api";
 import type { ConnectorManifest, SourceInstance } from "@/lib/types";
 import { useDemoGuard } from "@/soc/demo";
 import {
@@ -73,6 +74,11 @@ export interface SourceEditorProps {
   onDirtyChange?: (dirty: boolean) => void;
   /** When the wizard opened the flow (epoch ms): its loaders continue that wait (Round 21, UIL). */
   startedAt?: number;
+  /**
+   * Round 21 (SRC-D6): the saved sources, so a syslog port already taken is refused before the
+   * save. When absent the flow reads the list itself, so the wizard needs no change.
+   */
+  sources?: SourceInstance[];
 }
 
 export function WizardSourceFlow({
@@ -83,8 +89,26 @@ export function WizardSourceFlow({
   onCancel,
   onDirtyChange,
   startedAt,
+  sources,
 }: SourceEditorProps) {
   const demo = useDemoGuard().active;
+  const [listed, setListed] = React.useState<SourceInstance[] | undefined>(sources);
+  React.useEffect(() => {
+    if (sources) {
+      setListed(sources);
+      return undefined;
+    }
+    let live = true;
+    api
+      .listSources()
+      .then((res) => {
+        if (live) setListed(res.sources);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [sources]);
   return (
     <div
       className="overflow-hidden rounded-lg border border-border bg-card"
@@ -99,6 +123,7 @@ export function WizardSourceFlow({
           existing={existing ?? null}
           defaultPrimary={defaultPrimary}
           headingLevel={3}
+          sources={listed}
           onDirtyChange={onDirtyChange}
           onSaved={(id, response, savedOff) =>
             onSaved(

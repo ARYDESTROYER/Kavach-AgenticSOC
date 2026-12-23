@@ -399,6 +399,11 @@ export function draftConfig(draft: SourceDraft, manifest: ConnectorManifest): Re
   else delete cfg.entity_strategy;
   if (draft.autoCorrelate) delete cfg.auto_correlate;
   else cfg.auto_correlate = false;
+  // Round 21 (SRC R1): the server answers 422 to a key this kind of connector refuses, also
+  // after a type change, so a key carried forward from another connector is dropped here:
+  // a records list field outside the JSON payload receivers, severity values on a pull source.
+  if (pull || manifest.source_type === 'syslog') delete cfg.records_path;
+  if (pull) delete cfg.severity_value_map;
   return cfg;
 }
 
@@ -448,16 +453,72 @@ export function keyAddressProblem(
   return { field: 'es_api_key', sentence: `Enter the ${label} for this address. A saved key is never sent to a new address.` };
 }
 
-/** Problems that keep a draft from saving: a required field, a feed without a role, a ceiling. */
+/* -------------------------------------------------------- syslog ports --- */
+
+/** A manifest field's raw default (a number stays a number), else `undefined`. */
+function fieldDefault(manifest: ConnectorManifest | null, key: string): unknown {
+  return [...(manifest?.auth_fields ?? []), ...(manifest?.config_fields ?? [])].find((f) => f.key === key)?.default;
+}
+
+interface Listener {
+  port: number;
+  socket: 'udp' | 'tcp';
+  bind: string;
+}
+
+/** Where a syslog source listens, its unsaved values read as the manifest's defaults (514, UDP, all addresses). */
+export function syslogListener(config: Record<string, unknown> | null | undefined, manifest: ConnectorManifest | null): Listener {
+  const cfg = config ?? {};
+  const rawPort = cfg.port ?? fieldDefault(manifest, 'port') ?? 514;
+  const port = Number(rawPort);
+  const protocol = String(cfg.protocol ?? fieldDefault(manifest, 'protocol') ?? 'udp').toLowerCase();
+  const bind = String(cfg.bind_host ?? fieldDefault(manifest, 'bind_host') ?? '0.0.0.0').trim() || '0.0.0.0';
+  return { port: Number.isFinite(port) ? port : 514, socket: protocol === 'udp' ? 'udp' : 'tcp', bind };
+}
+
+const ANY_ADDRESS = new Set(['0.0.0.0', '::', '[::]']);
+
+/**
+ * SRC-D6: two enabled syslog sources on one port, socket class (UDP, or TCP and TLS together)
+ * and an overlapping bind address cannot both listen. The source being edited is left out by
+ * its id; a disabled source never binds. The server does not check this (the receiver's R4
+ * check reports a listener that could not bind), so the Console says it before the save.
+ */
+export function syslogPortProblem(
+  draft: SourceDraft,
+  manifest: ConnectorManifest,
+  sources: readonly SourceInstance[] | null | undefined,
+): DraftProblem | null {
+  if (manifest.source_type !== 'syslog' || !draft.enabled || !sources?.length) return null;
+  const mine = syslogListener(draft.config, manifest);
+  for (const other of sources) {
+    if (other.source_type !== 'syslog' || other.id === draft.id || other.enabled === false || other.demo === true) continue;
+    const theirs = syslogListener(other.config as Record<string, unknown> | undefined, manifest);
+    if (theirs.port !== mine.port || theirs.socket !== mine.socket) continue;
+    const overlap = theirs.bind === mine.bind || ANY_ADDRESS.has(theirs.bind) || ANY_ADDRESS.has(mine.bind);
+    if (!overlap) continue;
+    const name = other.display_name || other.id;
+    return {
+      field: 'port',
+      sentence: `${name} already listens on ${mine.socket === 'udp' ? 'UDP' : 'TCP'} port ${mine.port}. Choose another port.`,
+    };
+  }
+  return null;
+}
+
+/** Problems that keep a draft from saving: a required field, a feed without a role, a ceiling, a taken port. */
 export function draftProblems(
   draft: SourceDraft,
   manifest: ConnectorManifest,
   configuredSecrets: string[] = [],
   savedConfig?: Record<string, unknown> | null,
+  sources?: readonly SourceInstance[] | null,
 ): DraftProblem[] {
   const problems: DraftProblem[] = [];
   const moved = keyAddressProblem(draft, manifest, configuredSecrets, savedConfig);
   if (moved) problems.push(moved);
+  const port = syslogPortProblem(draft, manifest, sources);
+  if (port) problems.push(port);
   for (const f of connectionFields(manifest)) {
     if (!f.required) continue;
     if (draft.useDeployment && (f.key === 'es_url' || f.key === 'es_api_key')) continue;

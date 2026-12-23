@@ -19,6 +19,7 @@ import {
   feedToWire,
   MAPPING_KEYS,
   splitIntoFeeds,
+  syslogPortProblem,
 } from '../draft';
 import { applyMappingSuggestions } from '../sections/FieldMappingSection';
 
@@ -205,5 +206,76 @@ describe('use the deployment connection', () => {
     expect(draftProblems({ ...moved, useDeployment: true }, ES, ['es_api_key'], saved).map((p) => p.field)).not.toContain('es_api_key');
     // A new source has no saved key to keep.
     expect(draftProblems(moved, ES, [], null).map((p) => p.field)).not.toContain('es_api_key');
+  });
+});
+
+describe('syslog port conflicts (SRC-D6)', () => {
+  const SYSLOG_M = {
+    source_type: 'syslog',
+    display_name: 'Syslog',
+    category: 'transport',
+    ingest_modes: ['push_syslog'],
+    auth_fields: [],
+    config_fields: [
+      { key: 'bind_host', label: 'Listen address', type: 'string', default: '0.0.0.0' },
+      { key: 'port', label: 'Port', type: 'int', default: 514 },
+      { key: 'protocol', label: 'Protocol', type: 'select', default: 'udp', options: ['udp', 'tcp', 'tls'] },
+    ],
+  } as unknown as ConnectorManifest;
+  const other = (config: Record<string, unknown>, extra: Partial<SourceInstance> = {}): SourceInstance =>
+    ({ id: 'fw-a', source_type: 'syslog', display_name: 'Edge firewalls', enabled: true, config, ...extra }) as SourceInstance;
+  const draftWith = (config: Record<string, unknown>) => ({ ...draftFrom(SYSLOG_M, null), id: 'fw-b', config });
+
+  it('reads unsaved values as the defaults, 514 and UDP on every address', () => {
+    expect(syslogPortProblem(draftWith({}), SYSLOG_M, [other({})])?.sentence).toBe(
+      'Edge firewalls already listens on UDP port 514. Choose another port.',
+    );
+  });
+
+  it('tells UDP from TCP, and counts TLS as TCP', () => {
+    expect(syslogPortProblem(draftWith({ protocol: 'tcp' }), SYSLOG_M, [other({ protocol: 'udp' })])).toBeNull();
+    expect(syslogPortProblem(draftWith({ protocol: 'tls', port: 6514 }), SYSLOG_M, [other({ protocol: 'tcp', port: 6514 })])?.sentence).toBe(
+      'Edge firewalls already listens on TCP port 6514. Choose another port.',
+    );
+  });
+
+  it('ignores a turned off source and the source being edited', () => {
+    expect(syslogPortProblem(draftWith({}), SYSLOG_M, [other({}, { enabled: false })])).toBeNull();
+    expect(syslogPortProblem(draftWith({}), SYSLOG_M, [other({}, { id: 'fw-b' })])).toBeNull();
+  });
+
+  it('overlaps every address with a specific one, and two specific addresses do not conflict', () => {
+    expect(syslogPortProblem(draftWith({ bind_host: '192.0.2.10' }), SYSLOG_M, [other({ bind_host: '0.0.0.0' })])).not.toBeNull();
+    expect(syslogPortProblem(draftWith({ bind_host: '192.0.2.10' }), SYSLOG_M, [other({ bind_host: '192.0.2.11' })])).toBeNull();
+  });
+
+  it('is one of the problems that keep the draft from saving', () => {
+    const problems = draftProblems(draftWith({}), SYSLOG_M, [], null, [other({})]);
+    expect(problems.find((p) => p.field === 'port')).toBeDefined();
+  });
+});
+
+describe('keys a connector refuses after a type change (SRC R1)', () => {
+  it('drops records_path for pull and syslog and severity_value_map for pull, keeping them for JSON receivers', () => {
+    const carried = { records_path: 'Records', severity_value_map: { '1': 75 } };
+    const pull = { ...draftFrom(ES, null), pattern: 'logs-*', config: { ...carried } };
+    expect(draftConfig(pull, ES)).not.toHaveProperty('records_path');
+    expect(draftConfig(pull, ES)).not.toHaveProperty('severity_value_map');
+    const SYSLOG_M = { source_type: 'syslog', display_name: 'Syslog', category: 'transport', ingest_modes: ['push_syslog'], auth_fields: [], config_fields: [] } as unknown as ConnectorManifest;
+    const syslog = { ...draftFrom(SYSLOG_M, null), config: { ...carried } };
+    expect(draftConfig(syslog, SYSLOG_M)).not.toHaveProperty('records_path');
+    expect(draftConfig(syslog, SYSLOG_M)).toHaveProperty('severity_value_map');
+    const HOOK_M = { source_type: 'webhook', display_name: 'Webhook', category: 'transport', ingest_modes: ['push_http'], auth_fields: [], config_fields: [] } as unknown as ConnectorManifest;
+    const hook = { ...draftFrom(HOOK_M, null), config: { ...carried } };
+    expect(draftConfig(hook, HOOK_M)).toMatchObject(carried);
+  });
+
+  it('keeps a stored format_hint the manifest does not list (an older Console reading newer data)', () => {
+    const OLD = {
+      source_type: 'syslog', display_name: 'Syslog', category: 'transport', ingest_modes: ['push_syslog'], auth_fields: [],
+      config_fields: [{ key: 'format_hint', label: 'Format', type: 'select', default: 'auto', options: ['auto', 'syslog5424'] }],
+    } as unknown as ConnectorManifest;
+    const source = { id: 'fw', source_type: 'syslog', display_name: 'FW', enabled: true, config: { format_hint: 'cef', preset_id: 'fortinet-fortigate-cef' } } as SourceInstance;
+    expect(draftConfig(draftFrom(OLD, source), OLD)).toMatchObject({ format_hint: 'cef', preset_id: 'fortinet-fortigate-cef' });
   });
 });

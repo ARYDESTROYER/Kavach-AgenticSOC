@@ -50,7 +50,8 @@ export function eventsRoleHelp(mode: string | null | undefined, floor?: number |
 
 const ROLE_WORD: Record<FeedRole, string> = { alerts: 'Alerts', events: 'Events', ignore: 'Ignore' };
 
-const ROLE_HELP_FIXED: Record<Exclude<FeedRole, 'events'>, string> = {
+/** The fixed help of the Alerts and Ignore roles (Round 21: shared with the push role control). */
+export const ROLE_HELP_FIXED: Record<Exclude<FeedRole, 'events'>, string> = {
   alerts: 'Detections the source already raised. Every cluster is investigated.',
   ignore: 'The feed is dropped at ingest: its events never form cases.',
 };

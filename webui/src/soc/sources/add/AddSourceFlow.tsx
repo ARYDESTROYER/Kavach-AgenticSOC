@@ -5,7 +5,7 @@
  */
 import * as React from 'react';
 
-import type { ConnectorManifest } from '@/lib/types';
+import type { ConnectorManifest, SourceInstance } from '@/lib/types';
 import { ConfirmDialog } from '@/soc/components/ConfirmDialog';
 import { SheetDescription, SheetHeader, SheetTitle } from '@/ui/sheet';
 import { SideSheet, SideSheetContent } from '@/ui/side-sheet';
@@ -18,11 +18,13 @@ export interface AddSourceFlowProps {
   connectors: ConnectorManifest[];
   existingIds: string[];
   defaultPrimary?: boolean;
+  /** Round 21: the saved sources (two syslog sources never take one port, SRC-D6). */
+  sources?: SourceInstance[];
   /** After the save: the new source's id (the page opens on it). */
   onSaved: (sourceId: string) => void;
 }
 
-export default function AddSourceFlow({ open, onOpenChange, connectors, existingIds, defaultPrimary, onSaved }: AddSourceFlowProps) {
+export default function AddSourceFlow({ open, onOpenChange, connectors, existingIds, defaultPrimary, sources, onSaved }: AddSourceFlowProps) {
   const [dirty, setDirty] = React.useState(false);
   const [confirm, setConfirm] = React.useState(false);
   const close = (next: boolean) => {
@@ -45,6 +47,7 @@ export default function AddSourceFlow({ open, onOpenChange, connectors, existing
               connectors={connectors}
               existingIds={existingIds}
               defaultPrimary={defaultPrimary}
+              sources={sources}
               onDirtyChange={setDirty}
               onSaved={(id) => {
                 setDirty(false);

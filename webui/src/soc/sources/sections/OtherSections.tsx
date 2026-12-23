@@ -3,11 +3,13 @@
  * source's Configuration (shared with the Add flow). Display: the name, Enabled and, for a
  * pull source, Primary. Correlation: how a cluster's primary entity is chosen and whether
  * clusters go to an investigation on their own. Severity: the declared top of the source's
- * native severity ladder (blank is "not declared", the 0 to 100 identity).
+ * native severity ladder (blank is "not declared", the 0 to 100 identity) and, for a push
+ * source, the severity values a preset seeded (Round 21, SRC-D8), with Remove.
  */
 import * as React from 'react';
 
 import { HelpTip } from '@/soc/components/HelpTip';
+import { Button } from '@/ui/button';
 import { Input } from '@/ui/input';
 import { Label } from '@/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
@@ -126,8 +128,44 @@ export function CorrelationSection({ draft, onChange, readOnly }: Props) {
   );
 }
 
-export function SeveritySection({ draft, onChange, readOnly, suggested }: Props & { suggested?: number | null }) {
+/** A stored severity value map, read defensively (the server repairs it on read too). */
+export function severityValueMap(config: Record<string, unknown>): [string, number][] {
+  const raw = config.severity_value_map;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
+  return Object.entries(raw as Record<string, unknown>)
+    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
+    .map(([k, v]) => [k, v as number]);
+}
+
+/**
+ * "Severity values: 1 reads as 75, 2 as 50, anything else as 10." (SRC SPEC 6.2): the listed
+ * values in their stored order, then the wildcard, which reads as "anything else".
+ */
+export function severityValuesSentence(entries: [string, number][]): string {
+  const fmt = (n: number) => n.toLocaleString('en-GB', { maximumFractionDigits: 2 });
+  const listed = entries.filter(([k]) => k !== '*');
+  const star = entries.find(([k]) => k === '*');
+  const parts = listed.map(([k, v], i) => `${k} ${i === 0 ? 'reads as' : 'as'} ${fmt(v)}`);
+  if (star) parts.push(`anything else ${listed.length ? 'as' : 'reads as'} ${fmt(star[1])}`);
+  return `Severity values: ${parts.join(', ')}.`;
+}
+
+export function SeveritySection({
+  draft,
+  onChange,
+  readOnly,
+  suggested,
+  push,
+  mapError,
+}: Props & {
+  suggested?: number | null;
+  /** A push source: its severity values are shown (never for a pull source, which refuses them). */
+  push?: boolean;
+  /** The server's refusal of the severity values (`422 source_severity_map_invalid`). */
+  mapError?: string | null;
+}) {
   const ids = React.useId();
+  const values = push ? severityValueMap(draft.config) : [];
   return (
     <SectionShell id="severity" title="Severity">
       <div className="space-y-1.5">
@@ -150,6 +188,30 @@ export function SeveritySection({ draft, onChange, readOnly, suggested }: Props 
           {suggested ? ` The last test suggests ${suggested}.` : ''}
         </p>
       </div>
+      {push && (values.length || mapError) ? (
+        <div className="space-y-1" data-testid="severity-values">
+          {values.length ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="text-sm text-foreground">{severityValuesSentence(values)}</p>
+              {!readOnly ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={() => onChange({ ...draft, config: { ...draft.config, severity_value_map: null } })}
+                >
+                  Remove
+                </Button>
+              ) : null}
+            </div>
+          ) : null}
+          {mapError ? (
+            <p className="text-sm text-critical-text" role="alert">
+              {mapError}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
     </SectionShell>
   );
 }
