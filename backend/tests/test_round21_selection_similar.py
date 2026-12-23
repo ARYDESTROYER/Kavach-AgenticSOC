@@ -2,8 +2,9 @@
 
 Similar description missed gate G3 on the first holdout (SIGNOFF S5). The Round 21 retune's
 evidence rules (``runbook_select.evidence_rules_table``) bring it within every gate on both
-development splits; it stays out of Settings (``config.RUNBOOK_SELECTION_AVAILABLE_MODES``)
-until the second holdout decides (SIGNOFF W6). These tests hold what it does.
+development splits; on the second holdout, which decides (SIGNOFF W6), it misses G1 and G10, so
+it stays out of Settings (``config.RUNBOOK_SELECTION_AVAILABLE_MODES``). These tests hold what
+it does.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ def _similar(inputs: SelectionInput, catalog, **config) -> rs.Selection:
 def test_similar_is_built_but_not_offered() -> None:
     assert "similar" not in RUNBOOK_SELECTION_AVAILABLE_MODES
     assert gate.GATES_MISSED["similar"] == ()
-    assert "similar" in gate.AWAITING_SECOND_HOLDOUT
+    assert gate.GATES_MISSED_HOLDOUT2["similar"] == ("G1", "G10")
 
 
 def test_tokeniser() -> None:

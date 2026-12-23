@@ -4,8 +4,8 @@ The selector's pure step (the fact sheet, the prompt, the parse and the enum che
 chain) with a fake call, and the pipeline's one gateway call on the ``runbook_selection`` surface
 on the in-memory app state with the mock provider. AI picks missed G3 with the scripted planner
 (SIGNOFF S5); the Round 21 retune's evidence rules bring it within every gate on both development
-splits, and it stays out of the methods a person may choose until the second holdout decides
-(SIGNOFF W6). The pipeline tests make it available for the test's run only.
+splits, and on the second holdout, which decides (SIGNOFF W6), it misses G1, so it stays out of
+the methods a person may choose. The pipeline tests make it available for the test's run only.
 """
 
 from __future__ import annotations

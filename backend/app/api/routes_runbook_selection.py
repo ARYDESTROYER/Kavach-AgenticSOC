@@ -29,7 +29,7 @@ from typing import Any
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 
-from ..config import RUNBOOK_SELECTION_AVAILABLE_MODES, Preferences
+from ..config import Preferences
 from ..constants import Role
 from ..engine import runbook_catalog as catalog
 from ..engine import runbook_runs as runs_engine
@@ -57,6 +57,7 @@ from ..models import (
 )
 from ..state import AppState
 from .deps import current_username, get_state, require_permission, resolve_grants
+from .runbook_selection_settings import available_modes
 
 logger = logging.getLogger("tlsoc.api.runbook_selection")
 
@@ -116,7 +117,7 @@ def _pick(method: str, selection: Any) -> MethodPick:
         version=winner.version if winner is not None else None,
         posture=selection.posture,
         needs_ai=bool(selection.needs_model),
-        available=method in RUNBOOK_SELECTION_AVAILABLE_MODES,
+        available=method in available_modes(),
         record=selection.record,
     )
 
@@ -150,7 +151,7 @@ async def get_case_selection(
         facts_recorded=inputs.facts_recorded,
         picks=[_pick(m, picks[m]) for m in SELECTION_METHODS],
         note=None if inputs.facts_recorded else CASE_HONESTY_LINE,
-        available_methods=list(RUNBOOK_SELECTION_AVAILABLE_MODES),  # type: ignore[arg-type]
+        available_methods=list(available_modes()),  # type: ignore[arg-type]
     )
 
 
@@ -193,7 +194,9 @@ def compare_cases(cases: list[Any], entries: tuple[MatchableRunbook, ...], prefs
     context = _context(prefs)
     in_force = context.effective_method
     mapping = catalog.source_types_of(prefs)
-    summaries = {m: SelectionMethodSummary(method=m, available=m in RUNBOOK_SELECTION_AVAILABLE_MODES)  # type: ignore[arg-type]
+    offered = available_modes()
+    summaries = {m: SelectionMethodSummary(method=m,  # type: ignore[arg-type]
+                                           available=m in offered)
                  for m in SELECTION_METHODS}
     summaries["ai_shortlist"].close_calls = 0
     differences: list[SelectionDifference] = []
@@ -245,7 +248,7 @@ def compare_cases(cases: list[Any], entries: tuple[MatchableRunbook, ...], prefs
         methods=[summaries[m] for m in SELECTION_METHODS], differences=differences, truncated=truncated,
         facts_missing=missing,
         note=_honesty_line(missing, considered) if missing else None,
-        available_methods=list(RUNBOOK_SELECTION_AVAILABLE_MODES),  # type: ignore[arg-type]
+        available_methods=list(available_modes()),  # type: ignore[arg-type]
     )
     return out, close_rules
 
@@ -329,10 +332,10 @@ async def trials_affected(
     them). ``to`` is the method chosen: a trial recorded under it keeps running, as the save
     ends only the trials recorded under another method (review RBS-A7). Read only, not
     audited."""
-    available = list(RUNBOOK_SELECTION_AVAILABLE_MODES)
+    available = list(available_modes())
     if to is not None and to not in available:
         raise _http(422, "runbook_selection_method_unavailable",
-                    "Choose one of the methods available in this release: "
+                    "Choose a method available in this release: "
                     + " or ".join(METHOD_LABELS.get(m, m) for m in available) + ".")
     if bool(getattr(state, "demo_active", False)):
         return SelectionTrialsAffected(demo=True, available_methods=available)  # type: ignore[arg-type]

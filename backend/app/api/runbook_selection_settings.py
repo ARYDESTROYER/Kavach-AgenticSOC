@@ -28,7 +28,8 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..config import RUNBOOK_SELECTION_AVAILABLE_MODES, RUNBOOK_SELECTION_BOUNDS, RUNBOOK_SELECTION_MODES
+from .. import config as _config
+from ..config import RUNBOOK_SELECTION_BOUNDS, RUNBOOK_SELECTION_MODES
 from ..constants import ActionType
 
 _PREFIX = "Invalid settings: runbooks.selection"
@@ -40,9 +41,15 @@ def _fail(detail: str) -> None:
     raise HTTPException(status_code=422, detail=detail)
 
 
+def available_modes() -> tuple[str, ...]:
+    """The methods a person may choose in this release: ``config.RUNBOOK_SELECTION_AVAILABLE_MODES``
+    read when asked, so the settings check and the selection routes share one source."""
+    return tuple(_config.RUNBOOK_SELECTION_AVAILABLE_MODES)
+
+
 def _choices() -> str:
     """The methods a person may choose, as words ("rules, scored or ai_shortlist")."""
-    modes = list(RUNBOOK_SELECTION_AVAILABLE_MODES)
+    modes = list(available_modes())
     return modes[0] if len(modes) == 1 else ", ".join(modes[:-1]) + " or " + modes[-1]
 
 
@@ -53,7 +60,7 @@ def reject_out_of_range_runbook_selection(block: Any) -> None:
         return
     if not isinstance(block, dict):
         _fail(f"{_PREFIX} must be an object")
-    if "mode" in block and block["mode"] not in RUNBOOK_SELECTION_AVAILABLE_MODES:
+    if "mode" in block and block["mode"] not in available_modes():
         if block["mode"] in RUNBOOK_SELECTION_MODES:
             _fail(f"{_PREFIX}.mode {block['mode']} is not available in this release: it missed its "
                   f"selection quality gate (choose {_choices()})")
@@ -95,7 +102,7 @@ def _requested_mode(body: Any) -> str | None:
     runbooks = body.get("runbooks")
     block = runbooks.get("selection") if isinstance(runbooks, dict) else None
     mode = block.get("mode") if isinstance(block, dict) else None
-    return mode if mode in RUNBOOK_SELECTION_AVAILABLE_MODES else None
+    return mode if mode in available_modes() else None
 
 
 def hold_selection_mode_in_demo(state: Any, body: Any, current: Any, validated: Any) -> tuple[Any, str | None]:

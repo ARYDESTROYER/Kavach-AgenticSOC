@@ -392,7 +392,9 @@ def _picks_at(method: str, scenarios):
 
 
 def test_gate_holdout() -> None:
-    """G1 to G11 on the holdout, method by method as they land."""
+    """G1 to G11 on the first holdout, now a development split (SIGNOFF W6): each graded
+    method's missed gates are exactly the recorded ones. Availability is the second holdout's
+    (:func:`test_gate_holdout2`)."""
     holdout = corpus.load_holdout()
     if not holdout:
         pytest.skip(_HOLDOUT_MISSING)
@@ -414,17 +416,52 @@ def test_gate_holdout() -> None:
         failures += gate.improvement_failures(holdout, picks_by_method)
     print("\n" + gate.print_table(reports))
     print("\n".join(failures))
-    # SIGNOFF S5: a method that missed a gate is built but unavailable in Settings. Each graded
-    # method's missed gates are exactly the recorded ones, and a method is available only when it
-    # passes and is not waiting for the second holdout (SIGNOFF W6: the methods retuned on the
-    # development splits wait for it; the gate step that runs it decides, not the tuner).
     for method in picks_by_method:
         if method == "rules":
             continue
-        missed = sorted({f.split(" ", 1)[0] for f in failures if f.split(" ")[1] in (method, f"{method}:")})
-        assert tuple(missed) == gate.GATES_MISSED[method], (method, missed)
-        offered = not missed and method not in gate.AWAITING_SECOND_HOLDOUT
-        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == offered, method
+        assert gate.missed_gates(failures, method) == gate.GATES_MISSED[method], method
+
+
+def test_gate_holdout2() -> None:
+    """SIGNOFF W6: G1 to G11 on the second holdout for every graded method, AI picks with the
+    scripted planner and again with the none planner, G9 with the adversarial planner. The gates
+    each method misses are exactly the recorded ones, and a method other than Rules is offered in
+    Settings if and only if it misses no gate there, with every planner, and none on the tune
+    split (held to the holdout's bars there too)."""
+    holdout2 = corpus.load_holdout2()
+    if not holdout2:
+        pytest.skip("holdout2.json is the second holdout of SIGNOFF W6")
+    rules, ms = gate.run_method("rules", holdout2)
+    reports = [gate.report("rules", "holdout2", holdout2, rules, ms)]
+    for method in gate.GRADED_METHODS:
+        picks, ms = gate.run_method(method, holdout2)
+        reports.append(gate.report(method, "holdout2", holdout2, picks, ms))
+    print("\n" + gate.print_table(reports))
+    scripted, failures = gate.gates_missed_on("holdout2", holdout2, planner="scripted")
+    none, none_failures = gate.gates_missed_on("holdout2", holdout2, planner="none")
+    print("\n".join([*failures, *none_failures]))
+    assert scripted == gate.GATES_MISSED_HOLDOUT2
+    assert none["ai_shortlist"] == gate.GATES_MISSED_HOLDOUT2_NONE_PLANNER
+    # Weighted score and Similar description never ask a planner: the same misses either way.
+    assert {m: none[m] for m in ("scored", "similar")} == {
+        m: scripted[m] for m in ("scored", "similar")}
+    tune = corpus.tune_scenarios()
+    tune_missed = {}
+    for planner in gate.AI_PLANNERS:
+        # G9 needs a close call to ask the adversarial planner; the tune split holds none on its
+        # own, so G9 runs on the second holdout (above) and over every split together (below).
+        missed, _f = gate.gates_missed_on("tune", tune, planner=planner, holdout_gates=True,
+                                          adversarial=False)
+        tune_missed[planner] = missed
+    every = corpus.load_scenarios(include_holdout=True, include_holdout2=True)
+    assert gate.adversarial_failures(every) == []
+    for method in gate.GRADED_METHODS:
+        decided = set(scripted[method]) | (set(none[method]) if method == "ai_shortlist" else set())
+        decided |= set(tune_missed["scripted"][method])
+        if method == "ai_shortlist":
+            decided |= set(tune_missed["none"][method])
+        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == (not decided), (method, decided)
+    assert RUNBOOK_SELECTION_AVAILABLE_MODES[0] == "rules"
 
 
 #: The SHA-256 of the weights and constants table of SELECTION_WEIGHTS_VERSION 1 (RBS-D19),
