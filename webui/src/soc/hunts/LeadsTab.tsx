@@ -508,7 +508,10 @@ export function LeadsTab({
           Load more
         </Button>
       ) : null}
-      <Suppressions demo={demo} canManage={grants.suppress} />
+      {/* Below the leads once they have settled (Round 21, UIG2 11.3): drawn under the
+          loading frame, the panel was pushed down when the taller table arrived, a 0.08
+          first-load shift. */}
+      {rows || error ? <Suppressions demo={demo} canManage={grants.suppress} /> : null}
       <LeadSheet
         row={openRow}
         cache={reportCache.current}

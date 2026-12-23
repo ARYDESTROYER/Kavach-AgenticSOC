@@ -139,3 +139,21 @@ describe('the Leads panel', () => {
     expect(document.querySelectorAll(`[title="${DEMO_DISABLED_REASON}"]`)).toHaveLength(0);
   });
 });
+
+describe('the Suppressions panel', () => {
+  it('waits for the leads, so the table arriving pushes nothing down (UIG2 11.3)', async () => {
+    let resolve: (v: unknown) => void = () => {};
+    api.listHuntLeads.mockReturnValue(new Promise((r) => (resolve = r)));
+    renderTab();
+    expect(screen.queryByTestId('hunt-suppressions')).toBeNull();
+    resolve({ items: rows(), next: null, more_in_reports: 0 });
+    await table();
+    expect(await screen.findByTestId('hunt-suppressions')).toBeInTheDocument();
+  });
+
+  it('shows under a leads load failure too', async () => {
+    api.listHuntLeads.mockRejectedValue(new Error('down'));
+    renderTab();
+    expect(await screen.findByTestId('hunt-suppressions')).toBeInTheDocument();
+  });
+});
