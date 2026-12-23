@@ -323,7 +323,7 @@ describe('Wizard lazy stages keep the step flow', () => {
     const heading = await screen.findByRole('heading', { level: 1, name: 'Connect the models that investigate cases' });
     await waitFor(() => expect(heading).toHaveFocus());
     expect(screen.queryByRole('status', { name: 'Loading this step' })).toBeNull();
-    expect(screen.getByLabelText(/OpenAI API key/i)).toBeVisible();
+    expect(screen.getByLabelText(/^OpenAI API key/i)).toBeVisible();
   });
 
   it('shows one loader for the review stage, then focuses its heading', async () => {
@@ -393,7 +393,7 @@ describe('Wizard lazy stages keep the step flow', () => {
     await renderFreshWizard();
 
     await user.click(screen.getByRole('button', { name: 'Step 3: AI runtime' }));
-    await user.type(await screen.findByLabelText(/Anthropic API key/i), '  sk-ant-typed  ');
+    await user.type(await screen.findByLabelText(/^Anthropic API key/i), '  sk-ant-typed  ');
     await pressContinue(user, /^Continue/);
     await waitFor(() => expect(updateSecretsMock).toHaveBeenCalledWith({ anthropic_api_key: 'sk-ant-typed' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Ready with limited capabilities' })).toBeVisible();

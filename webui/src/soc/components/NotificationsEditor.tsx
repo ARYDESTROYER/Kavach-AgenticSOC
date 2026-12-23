@@ -92,6 +92,7 @@ import { useReturnFocus } from '@/soc/hooks/useReturnFocus';
 import { IconButton } from './IconButton';
 import { NumberField } from './NumberField';
 import { SecretField } from './SecretField';
+import { KeyGuideTrigger } from '@/soc/key-guides';
 import {
   SettingRow,
   SettingsGroup,
@@ -151,8 +152,11 @@ const CHANNEL_META: Record<
   teams: {
     label: 'Microsoft Teams',
     icon: MessageSquare,
-    secretLabel: 'Incoming Webhook URL',
-    secretHelp: 'A Teams channel Incoming Webhook URL. Stored write-only as a secret.',
+    // Round 21 (KGD-D9, F8): Microsoft retired the Office 365 connector webhooks; a
+    // Workflows webhook takes the Adaptive Card a new Teams channel sends.
+    secretLabel: 'Workflows webhook URL',
+    secretHelp: 'The address a Teams Workflows webhook gives you. Stored write-only as a secret.',
+    note: 'Microsoft retired the Office 365 connector webhooks in May 2026. Create a Workflows webhook in Teams and paste its address here.',
   },
   webhook: {
     label: 'Generic webhook',
@@ -614,6 +618,28 @@ function ChannelEditor({
         </FieldRow>
       ) : null}
 
+      {/* Round 21 (KGD-D9): the Teams message format. A channel saved without one sends
+          the older message card, so that is what it shows. */}
+      {channel.type === 'teams' ? (
+        <FieldRow
+          label="Message format"
+          help="Workflows webhooks accept both. Adaptive Card is the current format; choose the older one only for a receiver that needs it."
+        >
+          <Select
+            value={cfg.payload_format === 'adaptive_card' ? 'adaptive_card' : 'message_card'}
+            onValueChange={(v) => setCfg({ payload_format: v === 'adaptive_card' ? 'adaptive_card' : 'message_card' })}
+          >
+            <SelectTrigger aria-label="Message format" className="sm:w-72">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="adaptive_card">Adaptive Card (Workflows)</SelectItem>
+              <SelectItem value="message_card">Message card (older format)</SelectItem>
+            </SelectContent>
+          </Select>
+        </FieldRow>
+      ) : null}
+
       {/* Write-only secret — the shared SecretField primitive (uniform reveal toggle +
           boolean status pill + explicit clear). An empty Save is blocked by saveSecret()
           so a stored secret can never be clobbered with a blank value. */}
@@ -633,6 +659,8 @@ function ChannelEditor({
           onClear={configured ? () => void clearSecret() : undefined}
           configuredLabel="Configured"
         />
+        {/* Round 21 (KGD): the Teams Workflows guide, across the card's content width. */}
+        <KeyGuideTrigger surface="notification" id={channel.type} />
         <Button size="sm" variant="outline" disabled={savingSecret} onClick={() => void saveSecret()}>
           {savingSecret ? 'Saving…' : 'Save'}
         </Button>
@@ -1062,6 +1090,8 @@ export function NotificationsEditor({ prefs, update }: NotificationsEditorProps)
     if (type === 'email') config = { provider: 'custom', security: 'starttls', recipients: [] };
     else if (type === 'resend') config = { recipients: [] };
     else if (type === 'ses') config = { region: '', recipients: [] };
+    // Round 21 (KGD-D9): a new Teams channel sends the Adaptive Card a Workflows webhook takes.
+    else if (type === 'teams') config = { payload_format: 'adaptive_card' };
     const ch: NotificationChannel = {
       id,
       type,

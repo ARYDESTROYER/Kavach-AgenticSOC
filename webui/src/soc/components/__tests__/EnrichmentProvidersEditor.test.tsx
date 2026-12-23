@@ -137,6 +137,33 @@ const PROVIDERS = [
   },
 ];
 
+/** A keyed provider with no key guide (its How to set up list stays). */
+const SHODAN = {
+  ...PROVIDERS[0],
+  name: 'shodan',
+  display_name: 'Shodan',
+  description: 'Internet scan data.',
+  config_key: 'use_shodan',
+  enabled_by_config: false,
+  secret_fields: [{ ...PROVIDERS[0].secret_fields[0], key: 'shodan_api_key', label: 'Shodan API key', configured: false }],
+  setup_steps: ['Create a Shodan account.', 'Set TLSOC_SHODAN_API_KEY in .env.'],
+};
+
+/** The abuse.ch trio as a Round 21 server lists them: key-gated, one shared Auth-Key. */
+const ABUSECH = ['urlhaus', 'threatfox', 'malwarebazaar'].map((name, i) => ({
+  ...PROVIDERS[1],
+  name,
+  display_name: ['URLhaus', 'ThreatFox', 'MalwareBazaar'][i],
+  config_key: `use_${name}`,
+  enabled_by_config: true,
+  keyless: false,
+  key_present: false,
+  secret_fields: [
+    { key: 'abusech_auth_key', label: 'abuse.ch Auth-Key', required: true, help: 'One free key for all three.', help_link: null, configured: false },
+  ],
+  setup_steps: ['Sign in at auth.abuse.ch.'],
+}));
+
 function editorTree(props: React.ComponentProps<typeof EnrichmentProvidersEditor> = {}) {
   return (
     <TooltipProvider>
@@ -284,19 +311,22 @@ describe('EnrichmentProvidersEditor (Feature 7)', () => {
   });
 
   it('shows setup steps in the provider sheet as an ordered list of plain text', async () => {
+    // Round 21 (KGD): a provider with a key guide shows the guide instead, so the steps
+    // are read on a keyed provider that has none.
+    providersMock.mockResolvedValue({ enrichment_enabled: true, fusion_enabled: false, providers: [...PROVIDERS, SHODAN] });
     renderEditor();
-    await screen.findByText('AbuseIPDB');
+    await screen.findByText('Shodan');
 
     // The steps are not on the list; they open with the provider.
-    expect(screen.queryByText('Create a free account at abuseipdb.com.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'AbuseIPDB' }));
+    expect(screen.queryByText('Create a Shodan account.')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Shodan' }));
 
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByRole('heading', { name: 'How to set up' })).toBeInTheDocument();
-    const step1 = within(sheet).getByText('Create a free account at abuseipdb.com.');
+    const step1 = within(sheet).getByText('Create a Shodan account.');
     expect(step1.tagName).toBe('LI');
     expect(step1.closest('ol')).not.toBeNull();
-    expect(within(sheet).getByText('Set TLSOC_ABUSEIPDB_API_KEY in .env.')).toBeInTheDocument();
+    expect(within(sheet).getByText('Set TLSOC_SHODAN_API_KEY in .env.')).toBeInTheDocument();
   });
 });
 
@@ -793,5 +823,81 @@ describe('EnrichmentProvidersEditor review fixes (FX7d)', () => {
     });
     await screen.findByTestId('enrichment-demo-callout');
     expect(providersMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('EnrichmentProvidersEditor key guides (Round 21, KGD SPEC 5.10)', () => {
+  beforeEach(() => {
+    providersMock.mockReset();
+    setSecretsMock.mockReset();
+    lookupMock.mockReset();
+    demoState.value = { active: false, confirmed: true };
+  });
+
+  it('opens a provider with a guide at the wide size and one without at the default', async () => {
+    providersMock.mockResolvedValue({ enrichment_enabled: true, fusion_enabled: false, providers: [...PROVIDERS, SHODAN] });
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'AbuseIPDB' }));
+    let sheet = await screen.findByRole('dialog');
+    expect(sheet.className).toContain('max-w-[46rem]');
+    const keys = within(sheet).getByTestId('enrichment-provider-keys');
+    expect(within(keys).getByRole('button', { name: 'Where do I find this?' })).toBeInTheDocument();
+    // The guide takes the place of the How to set up list.
+    expect(within(sheet).queryByRole('heading', { name: 'How to set up' })).toBeNull();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shodan' }));
+    sheet = await screen.findByRole('dialog');
+    expect(sheet.className).toContain('max-w-md');
+    expect(within(sheet).queryByRole('button', { name: 'Where do I find this?' })).toBeNull();
+    expect(within(sheet).getByRole('heading', { name: 'How to set up' })).toBeInTheDocument();
+  });
+
+  it('an older server keyless trio keeps its How to set up steps (no key field, no trigger)', async () => {
+    providersMock.mockResolvedValue({ enrichment_enabled: true, fusion_enabled: false, providers: PROVIDERS });
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'URLhaus' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).queryByRole('button', { name: 'Where do I find this?' })).toBeNull();
+    expect(within(sheet).getByRole('heading', { name: 'How to set up' })).toBeInTheDocument();
+  });
+
+  it('saving the abuse.ch key on URLhaus turns ThreatFox and MalwareBazaar to Key set', async () => {
+    providersMock.mockResolvedValue({ enrichment_enabled: true, fusion_enabled: false, providers: ABUSECH });
+    setSecretsMock.mockResolvedValue({ ok: true, provider: 'urlhaus', configured: { abusech_auth_key: true }, key_present: true });
+    renderEditor();
+    expect(within(await screen.findByTestId('enrichment-provider-threatfox')).getAllByText('Needs key').length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: 'URLhaus' }));
+    const sheet = await screen.findByRole('dialog');
+    fireEvent.change(within(sheet).getByPlaceholderText('Enter a value'), { target: { value: 'k' } });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(setSecretsMock).toHaveBeenCalledWith('urlhaus', { abusech_auth_key: 'k' }));
+    for (const name of ['urlhaus', 'threatfox', 'malwarebazaar']) {
+      await waitFor(() => expect(within(screen.getByTestId(`enrichment-provider-${name}`)).getAllByText('Key set').length).toBeGreaterThan(0));
+      expect(within(screen.getByTestId(`enrichment-provider-${name}`)).queryAllByText('Needs key')).toHaveLength(0);
+    }
+  });
+
+  it('says when abuse.ch did not answer a lookup', async () => {
+    providersMock.mockResolvedValue({ enrichment_enabled: true, fusion_enabled: false, providers: ABUSECH });
+    const fenced = (value: string) => `<<<UNTRUSTED_LOG_DATA>>> source=enrichment tool=urlhaus\n${value}\n<<<END_UNTRUSTED_LOG_DATA>>>`;
+    lookupMock.mockResolvedValue({
+      indicator: 'example.com',
+      kind: 'domain',
+      reputation_score: 0,
+      is_malicious: false,
+      queried: 2,
+      providers: [
+        { provider: 'urlhaus', score: 0, malicious: false, ok: true, raw: { query_status: fenced('no_answer') } },
+        { provider: 'threatfox', score: 0, malicious: false, ok: true, raw: { query_status: fenced('no_result') } },
+      ],
+    });
+    renderEditor();
+    await screen.findByText('URLhaus');
+    fireEvent.change(screen.getByLabelText('Indicator to enrich'), { target: { value: 'example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Look up' }));
+    expect(await screen.findAllByTestId('lookup-no-answer')).toHaveLength(1);
+    expect(screen.getByText('abuse.ch did not answer this lookup.')).toBeInTheDocument();
   });
 });

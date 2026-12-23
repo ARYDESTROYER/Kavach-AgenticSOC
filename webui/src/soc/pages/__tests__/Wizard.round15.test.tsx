@@ -232,7 +232,7 @@ describe('Wizard AI runtime wording (Round 15)', () => {
     });
     renderWizard();
     const user = await openStep(/AI runtime/i);
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-abc');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-abc');
     await user.click(screen.getByRole('button', { name: /^Continue/i }));
     await waitFor(() => expect(updateSecretsMock).toHaveBeenCalledTimes(1));
     // The status re-read still says not ready; the write answer wins.
@@ -251,7 +251,7 @@ describe('Wizard AI runtime wording (Round 15)', () => {
     getSettingsMock.mockRejectedValue(new Error('offline'));
     renderWizard();
     const user = await openStep(/AI runtime/i);
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-abc');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-abc');
     await user.click(screen.getByRole('button', { name: /Data sources/i }));
     await waitFor(() => expect(updateSecretsMock).toHaveBeenCalledTimes(1));
     await user.click(screen.getByRole('button', { name: /AI runtime/i }));

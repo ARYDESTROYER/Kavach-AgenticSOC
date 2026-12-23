@@ -196,6 +196,56 @@ describe('NotificationsEditor', () => {
   });
 });
 
+describe('Teams channel (Round 21, KGD-D9)', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  const teams = (config: Record<string, unknown>) => ({
+    notifications: {
+      enabled: true,
+      channels: [{ id: 'teams-1', type: 'teams' as const, enabled: true, name: 'SOC alerts', config, configured_secrets: [] }],
+    },
+  });
+
+  it('asks for a Workflows webhook, says the connector webhooks are retired and shows the guide', async () => {
+    await setup(teams({ payload_format: 'adaptive_card' }));
+    expect(screen.getByText('Workflows webhook URL')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Microsoft retired the Office 365 connector webhooks in May 2026. Create a Workflows webhook in Teams and paste its address here.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Incoming Webhook URL')).toBeNull();
+    const trigger = screen.getByRole('button', { name: 'Where do I find this?' });
+    expect(document.getElementById(trigger.getAttribute('aria-controls') as string)).toHaveAttribute(
+      'aria-label',
+      'Create a Teams Workflows webhook',
+    );
+    expect(screen.getByRole('combobox', { name: 'Message format' })).toHaveTextContent('Adaptive Card (Workflows)');
+  });
+
+  it('shows the older format for a channel saved without one, and writes the choice', async () => {
+    const user = userEvent.setup();
+    const { update } = await setup(teams({}));
+    const select = screen.getByRole('combobox', { name: 'Message format' });
+    expect(select).toHaveTextContent('Message card (older format)');
+    await user.click(select);
+    await user.click(await screen.findByRole('option', { name: 'Adaptive Card (Workflows)' }));
+    const channel = update.mock.calls.at(-1)?.[0].notifications.channels[0];
+    expect(channel.config.payload_format).toBe('adaptive_card');
+  });
+
+  it('a new Teams channel writes payload_format adaptive_card', async () => {
+    const user = userEvent.setup();
+    const { update } = await setup({ notifications: { enabled: true, channels: [] } });
+    await user.click(screen.getByRole('button', { name: 'Add channel' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: /Microsoft Teams/ }));
+    const channel = update.mock.calls.at(-1)?.[0].notifications.channels[0];
+    expect(channel.type).toBe('teams');
+    expect(channel.config).toEqual({ payload_format: 'adaptive_card' });
+  });
+});
+
 describe('HelpTip', () => {
   it('renders an accessible trigger button', () => {
     render(<HelpTip text="A short hint" label="Hint help" />);

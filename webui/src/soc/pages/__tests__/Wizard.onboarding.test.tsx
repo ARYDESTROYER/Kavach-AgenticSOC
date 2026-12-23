@@ -137,7 +137,7 @@ describe('Wizard onboarding fixes', () => {
 
     // Jump to the Keys step via the stepper.
     await user.click(await screen.findByRole('button', { name: /AI runtime/i }));
-    const input = await screen.findByLabelText(/Anthropic API key/i);
+    const input = await screen.findByLabelText(/^Anthropic API key/i);
     await user.type(input, 'sk-ant-abc123');
 
     // Click the forward CTA (NOT the Save button) — it must persist the key.
@@ -155,7 +155,7 @@ describe('Wizard onboarding fixes', () => {
     renderWizard();
 
     await user.click(await screen.findByRole('button', { name: /AI runtime/i }));
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-abc123');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-abc123');
     await user.click(screen.getByRole('button', { name: /Data sources/i }));
 
     await waitFor(() =>
@@ -173,7 +173,7 @@ describe('Wizard onboarding fixes', () => {
     renderWizard();
 
     await user.click(await screen.findByRole('button', { name: /AI runtime/i }));
-    await user.type(await screen.findByLabelText(/OpenAI API key/i), 'sk-openai-once');
+    await user.type(await screen.findByLabelText(/^OpenAI API key/i), 'sk-openai-once');
 
     const continueButton = screen.getByRole('button', { name: /^Continue/i });
     const sourcesButton = screen.getByRole('button', { name: /Data sources/i });
