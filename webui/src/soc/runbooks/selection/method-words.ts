@@ -103,6 +103,14 @@ export const UNAVAILABLE_LABEL = 'Not available in this release';
 export const UNAVAILABLE_REASON =
   'In testing before release it attached the wrong runbook too often, so it is held back. Compare methods still shows what it would choose.';
 
+/**
+ * The methods a person may choose in this release, for the editor's preview note. The same list
+ * as `config.ts`'s `SELECTION_METHODS_AVAILABLE_FALLBACK` (pinned together in the test): the
+ * editor chunk reads it here so `config.ts` stays in the Settings chunk alone and the entry's
+ * preload map is unchanged.
+ */
+export const METHODS_OFFERED: readonly RunbookSelectionMethod[] = ['rules', 'scored'];
+
 /** Under the editor's Preview with when the method cannot be chosen in this release (D-31). */
 export const PREVIEW_UNAVAILABLE_NOTE = `${UNAVAILABLE_LABEL}. This shows what it would choose.`;
 

@@ -40,6 +40,8 @@ describe('method words', () => {
       'AI picks from a shortlist',
     ]);
     expect(config.SELECTION_METHODS_AVAILABLE_FALLBACK).toEqual(['rules', 'scored']);
+    // The editor's copy of the list (review RBS-X6) stays the same as the Settings one.
+    expect(words.METHODS_OFFERED).toEqual(config.SELECTION_METHODS_AVAILABLE_FALLBACK);
     expect(words.asMethod('nonsense')).toBe('rules');
     expect(words.methodLabel('scored')).toBe('Weighted score');
   });
