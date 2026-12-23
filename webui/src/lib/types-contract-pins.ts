@@ -74,6 +74,7 @@ import type {
   AiCallEstimate,
   AppliesWhen,
   CaseRunbooks,
+  CaseSelectionFacts,
   DecisionOption,
   LookupResult,
   LookupResultStatus,
@@ -384,6 +385,8 @@ export type MirrorFieldPins = [
   Expect<SameFields<RunbookSuggestion, 'RunbookSuggestion'>>,
   Expect<SameFields<RunbookStepDraftResult, 'RunbookStepDraftResult'>>,
   Expect<Equal<keyof AiCallEstimate, keyof Field<'RunbookSuggestion', 'estimate'>>>,
+  // Round 21 (R21-RBS): the case's recorded selection facts.
+  Expect<SameFields<CaseSelectionFacts, 'CaseSelectionFacts'>>,
   // types-runbooks.ts: request bodies
   Expect<SameFields<RunbookSourceBody, 'RunbookSourceBody'>>,
   Expect<SameFields<RunbookDraftBody, 'RunbookDraftBody'>>,
