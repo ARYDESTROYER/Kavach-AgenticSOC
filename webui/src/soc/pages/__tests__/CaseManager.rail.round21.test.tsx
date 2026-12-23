@@ -207,8 +207,12 @@ describe('the Case Manager queue rail (UIG1-D9)', () => {
     const count = await screen.findByTestId('case-queue-rail-count');
     // It counts exactly the rows that draw the bar, so it works as the bar's legend.
     expect(document.querySelectorAll('[data-testid="case-queue-severity-rail"]')).toHaveLength(2);
-    expect(count).toHaveTextContent('2 awaiting a first response');
-    expect(screen.getByTestId('case-queue-scope')).toHaveTextContent('3 active · 3 loaded · 2 awaiting a first response');
+    expect(count).toHaveTextContent('2 awaiting response');
+    expect(count).toHaveAttribute(
+      'title',
+      "2 open Critical or High cases nobody has responded to yet, marked by the bar at the row's left edge",
+    );
+    expect(screen.getByTestId('case-queue-scope')).toHaveTextContent('3 active · 3 loaded · 2 awaiting response');
     const swatch = within(count).getByTestId('case-queue-rail-swatch');
     expect(swatch).toHaveAttribute('aria-hidden');
     expect(swatch).toHaveClass('w-[3px]', 'bg-critical', 'forced-colors:bg-[CanvasText]');

@@ -3576,15 +3576,20 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                         )}
                         {rails.size > 0 ? (
                           // Round 21 (review X3): the bar's legend, the count of the rows that
-                          // draw it beside a swatch of it, so its meaning is on the page.
-                          <span data-testid="case-queue-rail-count">
+                          // draw it beside a swatch of it, so its meaning is on the page. Short
+                          // words, so the footer keeps them at the queue's usual width; the
+                          // whole sentence is the title.
+                          <span
+                            data-testid="case-queue-rail-count"
+                            title={`${rails.size.toLocaleString()} open Critical or High ${rails.size === 1 ? 'case' : 'cases'} nobody has responded to yet, marked by the bar at the row's left edge`}
+                          >
                             {' · '}
                             <span
                               aria-hidden
                               data-testid="case-queue-rail-swatch"
                               className={cn('mr-1 inline-block h-3 w-[3px] rounded-full align-[-2px]', QUEUE_RAIL_CLASS[railSwatch])}
                             />
-                            {`${rails.size.toLocaleString()} awaiting a first response`}
+                            {`${rails.size.toLocaleString()} awaiting response`}
                           </span>
                         ) : null}
                       </p>
