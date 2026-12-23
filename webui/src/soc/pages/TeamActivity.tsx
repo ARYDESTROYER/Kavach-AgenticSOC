@@ -398,6 +398,8 @@ function TeamView({ routeRange }: { routeRange?: string }) {
         <>
           <TimeRangePicker
             chrome="command"
+            // 32px, so the title sits where every page's does (Round 21 UIG2-D21).
+            size="sm"
             presets={TEAM_QUICK_RANGES}
             calendar={TEAM_CALENDAR_RANGES}
             custom="days"

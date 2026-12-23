@@ -104,14 +104,14 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
               {diagnose ? (
                 <a
                   href={pageHash('sources', { sourceId: status.source_id, tab: 'test' })}
-                  className="min-w-0 max-w-[12rem] truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="min-w-0 truncate rounded-sm text-foreground underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   title={`Open ${name} in Sources`}
                   data-testid="logs-source-link"
                 >
                   {name}
                 </a>
               ) : (
-                <span className="min-w-0 max-w-[12rem] truncate text-foreground" title={name}>
+                <span className="min-w-0 truncate text-foreground" title={name}>
                   {name}
                 </span>
               )}
@@ -167,7 +167,8 @@ export function SourceStrip({ sources, running, sourceTypes, onRetry }: SourceSt
         {announce}
       </p>
       {open && native.length ? (
-        <ul className="space-y-2 rounded-md border border-border bg-card p-3 text-xs" data-testid="logs-queries-sent">
+        // The muted code surface, not a card (Round 21 UIG2-D15).
+        <ul className="space-y-2 rounded-md bg-muted/40 p-3 text-xs" data-testid="logs-queries-sent">
           {native.map((status) => {
             const name = status.source_name || status.source_id;
             return (

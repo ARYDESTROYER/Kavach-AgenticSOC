@@ -48,6 +48,20 @@ import { reasonProblem } from '../LeadActions';
 import { leadStateText, seenText } from '../text';
 import { lead, refused, reportSample, rowsSample } from './fixtures';
 
+/**
+ * Open the lead's More actions menu (Round 21 UIG2-D14: Investigate and Mark benign sit in it)
+ * and return the item named `name`, or null.
+ */
+async function moreItem(card: HTMLElement, name: string): Promise<HTMLElement | null> {
+  const trigger = within(card).queryByRole('button', { name: /^More actions for the lead on / });
+  if (!trigger) return null;
+  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
+  fireEvent.keyDown(trigger, { key: 'Enter' });
+  const menu = await screen.findByRole('menu');
+  return within(menu).queryByRole('menuitem', { name });
+}
+
+
 function ctx(change: Partial<LeadContext> = {}): LeadContext {
   const r = reportSample();
   return {
@@ -213,11 +227,11 @@ describe('the actions', () => {
     expect(within(card).queryByRole('button', { name: 'Mark benign' })).toBeNull();
   });
 
-  it('with role-based access off, a tier 2 analyst may investigate but not mark benign', () => {
+  it('with role-based access off, a tier 2 analyst may investigate but not mark benign', async () => {
     authState.current = { authEnabled: true, rbacEnabled: false, role: 'analyst_tier2' };
     const { card } = renderCard(lead({ state: 'open', grade: null }));
-    expect(within(card).getByRole('button', { name: 'Investigate' })).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Mark benign' })).toBeNull();
+    expect(await moreItem(card, 'Investigate')).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Mark benign' })).toBeNull();
   });
 
   it('with role-based access off, an auditor gets no action', () => {
@@ -226,16 +240,23 @@ describe('the actions', () => {
     expect(within(card).queryByTestId('lead-actions')).toBeNull();
   });
 
-  it('each dialog gives focus back to the button that opened it (X3X-5)', async () => {
+  it('each dialog gives focus back to the control that opened it (X3X-5, UIG2-D14)', async () => {
     const { card } = renderCard(lead({ state: 'open', grade: null }));
+    const promote = within(card).getByRole('button', { name: 'Promote' });
+    promote.focus();
+    fireEvent.click(promote);
+    fireEvent.keyDown(await screen.findByRole('alertdialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(promote));
+    // Investigate and Mark benign open from the menu, so focus returns to its trigger.
+    const trigger = within(card).getByRole('button', { name: /^More actions for the lead on / });
     for (const name of ['Investigate', 'Mark benign']) {
-      const opener = within(card).getByRole('button', { name });
-      opener.focus();
-      fireEvent.click(opener);
+      trigger.focus();
+      fireEvent.click((await moreItem(card, name)) as HTMLElement);
       const dialog = await screen.findByRole('alertdialog');
       fireEvent.keyDown(dialog, { key: 'Escape' });
       await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-      await waitFor(() => expect(document.activeElement).toBe(opener));
+      await waitFor(() => expect(document.activeElement).toBe(trigger));
     }
   });
 
@@ -303,7 +324,7 @@ describe('the actions', () => {
   it('Investigate says the auto-close policy applies', async () => {
     api.investigateHuntLead.mockResolvedValue({ case_id: 'case-2', run_id: 'r1' });
     const { card } = renderCard(lead({ state: 'open', grade: null }));
-    fireEvent.click(within(card).getByRole('button', { name: 'Investigate' }));
+    fireEvent.click((await moreItem(card, 'Investigate')) as HTMLElement);
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Open a case for njoshi and investigate it now?');
     expect(dialog).toHaveTextContent('The auto-close policy applies, as for any investigation a person starts.');
@@ -315,7 +336,7 @@ describe('the actions', () => {
     api.addHuntSuppression.mockResolvedValue({ id: 'sup-1', expires_at: '2027-01-14T00:00:00Z' });
     const l = lead({ state: 'open', grade: null, methods: ['first_seen', 'hunt-auth-spray', 'hunt-web-tier-scan'] });
     const { card, onChanged } = renderCard(l, { suppressionDays: 30 });
-    fireEvent.click(within(card).getByRole('button', { name: 'Mark benign' }));
+    fireEvent.click((await moreItem(card, 'Mark benign')) as HTMLElement);
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent('Hide this lead from later reports for 30 days?');
     fireEvent.change(within(dialog).getByLabelText('Reason (optional)'), { target: { value: 'Known admin' } });

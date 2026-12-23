@@ -71,6 +71,11 @@ export interface FieldSidebarProps {
   onExists: (field: string) => void;
   /** Injectable for tests. */
   readFields?: typeof logsFields;
+  /**
+   * Draw the sidebar's own "Fields" heading (default). False on the wide screen's Fields panel,
+   * whose title names it (Round 21 UIG2-D15).
+   */
+  heading?: boolean;
 }
 
 interface CatalogRow {
@@ -102,6 +107,7 @@ export function FieldSidebar({
   onFilter,
   onExists,
   readFields = logsFields,
+  heading = true,
 }: FieldSidebarProps) {
   const [find, setFind] = React.useState('');
   const [hideEmpty, setHideEmpty] = React.useState(true);
@@ -317,7 +323,7 @@ export function FieldSidebar({
 
   return (
     <nav aria-label="Fields" className="flex min-h-0 min-w-0 flex-col gap-2" data-testid="logs-field-sidebar">
-      <h2 className="text-sm font-medium text-foreground">Fields</h2>
+      {heading ? <h2 className="text-sm font-medium text-foreground">Fields</h2> : null}
       <Input
         type="search"
         value={find}

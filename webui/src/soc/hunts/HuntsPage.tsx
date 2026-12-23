@@ -3,15 +3,18 @@
  * schedule and metrics. `#/hunts?tab=reports|leads|schedule|metrics&run=<run_id>&lead=<lead key>`
  * under Workspace, `hunts:read`. A lazy chunk: the registry holds only its import thunk.
  *
- * The title row (Round 16: no header band) carries the state chip and one primary action:
+ * The title row (Round 16: no header band) carries the state, a dot and words (Round 21
+ * UIG2-D28: a state is not a chip), and one primary action:
  *
- *   off, never on   "Off"                                   Set up the review (Schedule); on the
- *                                                           Schedule tab, Turn on (the enable dialog)
+ *   off, never on   "Off"                                   Set up the review (Schedule)
  *   off             "Off"                                   Turn on (the enable dialog)
  *   on              "On · next run {weekday} {time} ({zone})" Run now
  *   running         "Running · {slot}, {k} of {n}"           Run now, disabled ("A daily event review is running.")
  *   paused          "Paused"                                Turn on again (the enable dialog)
- *   Demo            "Demo"                                  none
+ *   Demo            no state                                none (the page's Demo notice says it)
+ *
+ * On the Schedule tab the header leaves out its action (UIG2-D27): the tab's save bar holds
+ * Run now and Turn on, because turning the review on waits for a saved plan.
  *
  * Every action follows the server's grants and, while role-based access is off, its role floors
  * (`grants.ts`); Turn on also needs `sources:read`, and says so when it is missing. Focus returns
@@ -26,7 +29,7 @@ import { toast } from 'sonner';
 
 import { disableHuntSchedule, getHuntLibrary, huntErrorCode, runHuntNow } from '@/lib/api-hunts';
 import type { HuntScheduleState } from '@/lib/types-hunts';
-import { Callout } from '@/design-system';
+import { Callout, Panel } from '@/design-system';
 import { LoadingState } from '@/design-system/loading';
 import { useLoadingTurn } from '@/soc/components/RegionLoadingState';
 import { rememberHuntsPageWait } from './page-wait';
@@ -38,17 +41,15 @@ import { useDemo } from '@/soc/demo';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { PageAccess } from '@/soc/pages/PageAccess';
 import { useNavigateOptional, useRoute } from '@/soc/router';
-import { Badge } from '@/ui/badge';
 import { Button } from '@/ui/button';
 import { Progress } from '@/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/tooltip';
 
 import { EnableDialog } from './EnableDialog';
 import { TURN_ON_NEEDS_SOURCES, useHuntGrants } from './grants';
 import { LeadsTab } from './LeadsTab';
 import { MetricsTab } from './MetricsTab';
-import { Mark, writeErrorText } from './parts';
+import { Mark, ReasonButton, writeErrorText } from './parts';
 import { ReportsTab } from './ReportsTab';
 import { ScheduleTab } from './ScheduleTab';
 import {
@@ -76,24 +77,35 @@ export const PHONE_QUERY = '(max-width: 767.98px)';
 
 type ChipTone = 'success' | 'info' | 'warning' | 'neutral';
 
-/** The state chip and the primary action of the title row (6.2). */
+/**
+ * The tone of a running review: the tone the Jobs page gives a running job (UIG1's
+ * `jobState('running')`, neutral: a state in progress is not an exception). MERGE FOLLOW-UP
+ * (UIG2-D28): once UIG1's `soc/components/system-states.ts` is on the tree, read it from
+ * `jobState('running').tone` instead of this constant.
+ */
+export const RUNNING_TONE: ChipTone = 'neutral';
+
+/** The state and the primary action of the title row (6.2). */
 export function headerState(schedule: HuntScheduleState | null, demo: boolean): {
-  chip: string;
+  /** The state's words, or null when the header shows no state (Demo: the notice says it). */
+  chip: string | null;
   tone: ChipTone;
   action: 'setup' | 'turn_on' | 'run_now' | 'turn_on_again' | null;
   running: boolean;
 } {
-  if (demo) return { chip: 'Demo', tone: 'neutral', action: null, running: false };
+  // One Demo indicator per page (UIG2-D10): the top bar chip and the page's Demo notice.
+  if (demo) return { chip: null, tone: 'neutral', action: null, running: false };
   if (!schedule) return { chip: 'Off', tone: 'neutral', action: null, running: false };
   const active = schedule.active_run;
   if (active) {
     const slot = active.slot && active.slot > 0 ? SLOT_NAMES[String(active.slot)] ?? `Method ${active.slot}` : 'Starting';
     const of = active.of ? `, ${active.slot ?? 0} of ${active.of}` : '';
-    return { chip: `Running · ${slot}${of}`, tone: 'info', action: 'run_now', running: true };
+    return { chip: `Running · ${slot}${of}`, tone: RUNNING_TONE, action: 'run_now', running: true };
   }
+  // The healthy default is neutral; colour marks only an exception (UIG1-D2, UIG2-D28).
   if (schedule.state === 'on') {
     const next = schedule.next_fire ? nextRunShort(schedule.next_fire.local, schedule.next_fire.zone) : '';
-    return { chip: next ? `On · next run ${next}` : 'On', tone: 'success', action: 'run_now', running: false };
+    return { chip: next ? `On · next run ${next}` : 'On', tone: 'neutral', action: 'run_now', running: false };
   }
   if (schedule.state === 'paused') return { chip: 'Paused', tone: 'warning', action: 'turn_on_again', running: false };
   return { chip: 'Off', tone: 'neutral', action: schedule.enabled_at ? 'turn_on' : 'setup', running: false };
@@ -167,13 +179,29 @@ function HuntsView() {
     }
   };
 
+  // "Set up the review" moves focus to the Schedule tab's trigger once the tab is shown, so a
+  // keyboard lands where the next step is (the header's own button leaves the page there).
+  const focusScheduleTab = React.useRef(false);
+  React.useEffect(() => {
+    if (!focusScheduleTab.current || tab !== 'schedule') return;
+    focusScheduleTab.current = false;
+    document.querySelector<HTMLElement>('[data-hunt-tab="schedule"]')?.focus();
+  }, [tab]);
+
   let primary: React.ReactNode = null;
   // Never on, on any tab but Schedule: "Set up the review" opens the Schedule tab. On the
-  // Schedule tab itself the action is the one it leads to, Turn on (the enable dialog).
-  const action = state.action === 'setup' && tab === 'schedule' ? 'turn_on' : state.action;
+  // Schedule tab the header holds no action (UIG2-D27): its save bar has Run now and Turn on.
+  const action = tab === 'schedule' ? null : state.action;
   if (action === 'setup' && canManage) {
     primary = (
-      <Button ref={actionRef} type="button" onClick={() => goTab('schedule')}>
+      <Button
+        ref={actionRef}
+        type="button"
+        onClick={() => {
+          focusScheduleTab.current = true;
+          goTab('schedule');
+        }}
+      >
         Set up the review
       </Button>
     );
@@ -210,12 +238,10 @@ function HuntsView() {
       title={PAGE_TITLE}
       help={PAGE_HELP}
       controls={
-        schedule || demo ? (
-          <Badge variant="outline" className="gap-1.5 font-normal" data-testid="hunt-state-chip">
-            <Mark tone={state.tone} className="text-xs">
-              {state.chip}
-            </Mark>
-          </Badge>
+        schedule && state.chip ? (
+          <Mark tone={state.tone} className="text-sm" data-testid="hunt-state-chip">
+            {state.chip}
+          </Mark>
         ) : null
       }
       actions={primary}
@@ -244,17 +270,17 @@ function HuntsView() {
       <>
         <Banners schedule={schedule} hasReports={reports.length > 0} demo={demo} />
         {active ? (
-          <div className="space-y-1.5 rounded-md border border-border bg-card px-4 py-3" data-testid="hunt-running">
+          <Panel as="div" className="space-y-1.5" data-testid="hunt-running">
             <p className="text-sm text-foreground">
               {`Reviewing ${reviewDay(active.reviewed_date)} (${scheduleZone(schedule)}): ${active.slot && active.slot > 0 ? SLOT_NAMES[String(active.slot)] ?? `method ${active.slot}` : 'starting'}, step ${active.slot ?? 0} of ${active.of ?? 7}.`}
             </p>
             <Progress value={active.of ? Math.round(((active.slot ?? 0) / active.of) * 100) : 0} aria-label="Progress of the daily event review" />
-          </div>
+          </Panel>
         ) : null}
         <Tabs value={tab} onValueChange={(v) => goTab(v as HuntTab)}>
           <TabsList variant="underline" aria-label="Hunts views">
             {HUNT_TABS.map((id) => (
-              <TabsTrigger key={id} value={id}>
+              <TabsTrigger key={id} value={id} data-hunt-tab={id}>
                 {TAB_LABELS[id]}
               </TabsTrigger>
             ))}
@@ -326,52 +352,6 @@ function HuntsView() {
         {body}
       </div>
     </PageContainer>
-  );
-}
-
-/**
- * A title-row action that may be unavailable for a reason: it stays focusable (aria-disabled)
- * and the reason is its tooltip, so a keyboard reaches it too.
- */
-function ReasonButton({
-  buttonRef,
-  reason,
-  tipId,
-  onClick,
-  disabled,
-  children,
-  ...rest
-}: {
-  buttonRef: React.Ref<HTMLButtonElement>;
-  reason: string | null;
-  tipId: string;
-  onClick: () => void;
-  disabled?: boolean;
-  children: React.ReactNode;
-  'data-testid'?: string;
-}) {
-  const button = (
-    <Button
-      ref={buttonRef}
-      type="button"
-      onClick={() => (reason ? undefined : onClick())}
-      disabled={disabled}
-      aria-disabled={reason ? true : undefined}
-      aria-describedby={reason ? tipId : undefined}
-      className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-      {...rest}
-    >
-      {children}
-    </Button>
-  );
-  if (!reason) return button;
-  return (
-    <TooltipProvider delayDuration={150}>
-      <Tooltip>
-        <TooltipTrigger asChild>{button}</TooltipTrigger>
-        <TooltipContent id={tipId}>{reason}</TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
   );
 }
 

@@ -11,6 +11,7 @@
 import * as React from 'react';
 
 import { cn } from '@/lib/cn';
+import { PANEL_PADDING_X, Panel } from '@/design-system';
 import type { HuntDayRecord, HuntReportSummary, HuntScheduleState } from '@/lib/types-hunts';
 import { useTimeFormat } from '@/soc/appearance';
 import { EmptyState } from '@/soc/components/EmptyState';
@@ -142,45 +143,60 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
       </Select>
     </div>
   ) : (
-    <nav aria-label="Reports by day" className="self-start rounded-lg border border-border bg-card lg:sticky lg:top-4" data-testid="hunt-day-list">
-      <p className="border-b border-border px-3 py-2 text-xs text-muted-foreground">{`Dates in ${zone}`}</p>
-      <ul className="max-h-[70vh] overflow-y-auto py-1">
-        {rows.map((row) => {
-          const active = row.key === activeKey;
-          return (
-            <li key={row.key}>
-              <button
-                type="button"
-                aria-current={active ? 'true' : undefined}
-                onClick={() => choose(row)}
-                className={cn(
-                  'flex w-full flex-col gap-0.5 px-3 py-2 text-left text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
-                  active && 'bg-muted',
-                )}
-                data-testid="hunt-day-row"
-              >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-foreground">
-                    {shortWeekday(row.date)} {reviewDay(row.date)}
+    // A panel (Round 21 UIG2-D14), titled by what the list is; the zone is its caption, named
+    // once. Its title is an h2, a sibling of the report's own h2 beside it (an h3 straight
+    // under the page's h1 would skip a level). Rows are divided by hairlines and each carries
+    // a 2px start rule, transparent but for the selected one, so selecting shifts nothing and
+    // forced colours keep the mark.
+    <Panel
+      as="div"
+      padding="none"
+      title="By day"
+      level={2}
+      caption={`dates in ${zone}`}
+      className="self-start lg:sticky lg:top-4"
+      data-testid="hunt-day-panel"
+    >
+      <nav aria-label="Reports by day" data-testid="hunt-day-list">
+        <ul className="max-h-[70vh] divide-y divide-border/70 overflow-y-auto">
+          {rows.map((row) => {
+            const active = row.key === activeKey;
+            return (
+              <li key={row.key}>
+                <button
+                  type="button"
+                  aria-current={active ? 'true' : undefined}
+                  onClick={() => choose(row)}
+                  className={cn(
+                    'flex w-full flex-col gap-0.5 border-l-2 border-transparent py-2 text-left text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                    PANEL_PADDING_X,
+                    active && 'border-l-primary bg-muted',
+                  )}
+                  data-testid="hunt-day-row"
+                >
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-foreground">
+                      {shortWeekday(row.date)} {reviewDay(row.date)}
+                    </span>
+                    {row.kind === 'report' && row.report.kind === 'manual' ? (
+                      <Badge variant="outline" size="sm">
+                        Manual
+                      </Badge>
+                    ) : null}
                   </span>
-                  {row.kind === 'report' && row.report.kind === 'manual' ? (
-                    <Badge variant="outline" size="sm">
-                      Manual
-                    </Badge>
-                  ) : null}
-                </span>
-                <span className="flex items-center justify-between gap-2">
-                  <Mark tone={REPORT_MARK_TONE[row.mark]} className="text-xs">
-                    {REPORT_MARK_WORDS[row.mark]}
-                  </Mark>
-                  <span className="text-xs tabular-nums text-muted-foreground">{rowCounts(row)}</span>
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </nav>
+                  <span className="flex items-center justify-between gap-2">
+                    <Mark tone={REPORT_MARK_TONE[row.mark]} className="text-xs">
+                      {REPORT_MARK_WORDS[row.mark]}
+                    </Mark>
+                    <span className="text-xs tabular-nums text-muted-foreground">{rowCounts(row)}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+    </Panel>
   );
 
   return (

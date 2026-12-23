@@ -30,7 +30,7 @@ import { getAuditRecord, listAuditPage } from '@/lib/api-audit';
 import type { AuditPage, AuditRecord, AuditRetention } from '@/lib/types-audit';
 import { Callout, LoadingGlyph, Panel } from '@/design-system';
 import { Button } from '@/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/ui/dialog';
 
 import { EmptyState } from '@/soc/components/EmptyState';
 import { LoadError } from '@/soc/components/LoadError';
@@ -172,6 +172,16 @@ function retentionText(retention: AuditRetention | null): string | null {
 }
 
 /** Is the key press a shortcut the page may act on (not typing, not in a menu or another dialog)? */
+/**
+ * The scope line's zone (Round 21 UIG2): "UTC" for the UTC preference and for a local zone at
+ * offset zero now (one spelling for one offset), else "local time (UTC+5:30)".
+ */
+export function scopeZoneWords(zone: 'local' | 'utc', nowMs: number): string {
+  if (zone === 'utc') return 'UTC';
+  const label = zoneLabel('local', nowMs);
+  return label === 'UTC' ? 'UTC' : `local time (${label})`;
+}
+
 function shortcutTarget(event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
   const target = event.target as HTMLElement | null;
@@ -698,7 +708,7 @@ function AuditLog({ onNavigate }: AuditProps) {
           {list.relation === 'gte' ? `at least ${list.total.toLocaleString()}` : list.total.toLocaleString()}
         </span>{' '}
         {list.total === 1 && list.relation === 'eq' ? 'event' : 'events'} · {rangePhrase(view, nowMs, zone)} · times in{' '}
-        {zone === 'utc' ? 'UTC' : `local time (${zoneLabel('local', nowMs)})`} · {order === 'desc' ? 'newest first' : 'oldest first'}
+        {scopeZoneWords(zone, nowMs)} · {order === 'desc' ? 'newest first' : 'oldest first'}
       </p>
       {retention ? <p className="text-xs">{retention}</p> : null}
     </div>
@@ -727,36 +737,47 @@ function AuditLog({ onNavigate }: AuditProps) {
     </div>
   );
 
-  const headerActions = (
-    <div className="flex items-center gap-2">
-      {canExport ? (
-        <AuditExportMenu
-          ref={exportTriggerRef}
-          disabledReason={exportReason}
-          showFullExport={canFullExport}
-          onPick={(format) => {
-            setExportFormat(format);
-            setExportOpen(true);
-          }}
-          onOpenFullExport={() => navigate('settings', { section: 'data_export' })}
-        />
-      ) : null}
-      {/* A Radix trigger, so Esc hands focus back to it; `?` opens the same dialog. */}
+  // Rules H2 and H3 (Round 21 UIG2-D7, D8): Export is the one action; Shortcuts, with a
+  // visible word, is the menu, from 640px only (a phone has no keyboard, and no empty slot is
+  // drawn there). The `?` key opens the same dialog at every width.
+  const headerActions = canExport ? (
+    <AuditExportMenu
+      ref={exportTriggerRef}
+      disabledReason={exportReason}
+      showFullExport={canFullExport}
+      onPick={(format) => {
+        setExportFormat(format);
+        setExportOpen(true);
+      }}
+      onOpenFullExport={() => navigate('settings', { section: 'data_export' })}
+    />
+  ) : undefined;
+
+  const headerMenu = phone ? undefined : (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="gap-1.5"
+      aria-keyshortcuts="?"
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        // The dialog has no Radix trigger (it lives outside the header), so it hands focus
+        // back to this button itself when it closes.
+        shortcutsReturnRef.current = event.currentTarget;
+        setShortcutsOpen(true);
+      }}
+      data-testid="audit-shortcuts"
+    >
+      <Keyboard aria-hidden />
+      Shortcuts
+    </Button>
+  );
+
+  // Its own dialog, outside the header, so the `?` key reaches it on a phone too. With no
+  // trigger, Radix hands focus back to the control that was focused when it opened.
+  const shortcutsDialog = (
       <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
-        <DialogTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label="Keyboard shortcuts"
-            aria-keyshortcuts="?"
-            onClick={() => {
-              shortcutsReturnRef.current = null;
-            }}
-          >
-            <Keyboard className="size-4" aria-hidden />
-          </Button>
-        </DialogTrigger>
         <DialogContent
           className="max-w-lg"
           onCloseAutoFocus={(event) => {
@@ -782,7 +803,6 @@ function AuditLog({ onNavigate }: AuditProps) {
           </dl>
         </DialogContent>
       </Dialog>
-    </div>
   );
 
   const loadError = error ? (
@@ -897,7 +917,8 @@ function AuditLog({ onNavigate }: AuditProps) {
   // are direct children of PageContainer, which owns the page rhythm (SPEC §4.9.2).
   return (
     <>
-      <PageHeader title="Audit log" help={PAGE_HELP} controls={headerControls} actions={headerActions} />
+      <PageHeader title="Audit log" help={PAGE_HELP} controls={headerControls} actions={headerActions} menu={headerMenu} />
+      {shortcutsDialog}
 
       <AuditControlBand
         view={view}

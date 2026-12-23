@@ -312,15 +312,21 @@ describe('Save', () => {
     const h = renderTab(realSchedule({ state: 'off', next_fire: null }));
     await within(screen.getByTestId('hunt-schedule-reads')).findByText('Syslog');
     setNumber('History', '21');
-    expect(screen.getByRole('button', { name: 'Turn on' })).toBeDisabled();
+    // Round 21 UIG2-D27: Turn on stays focusable and gives its reason through the tooltip.
+    const turnOn = screen.getByRole('button', { name: 'Turn on' });
+    expect(turnOn).toHaveAttribute('aria-disabled', 'true');
+    expect(turnOn).not.toHaveAttribute('title');
+    fireEvent.click(turnOn);
+    expect(h.onTurnOn).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Run now' }));
     expect(h.onRunNow).toHaveBeenCalled();
   });
 
   it('in Demo the plan reads but nothing can be changed', async () => {
     renderTab(realSchedule(), { demo: true });
-    expect(await screen.findByText('Demo mode: these reports cannot be changed.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    // Round 21 UIG2-D10: the bar holds no Demo sentence; the page's one Demo notice says it.
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(within(screen.getByTestId('hunt-schedule-actions')).queryByText('Demo mode: these reports cannot be changed.')).toBeNull();
     expect(screen.getByLabelText('Time (24 hour, HH:MM)')).toBeDisabled();
   });
 });
@@ -405,7 +411,11 @@ describe('the role floors while role-based access is off (HUNT-D23)', () => {
   it('Turn on says why it is off for a manager without sources:read', async () => {
     renderTab(realSchedule({ state: 'off', next_fire: null }), { turnOnBlocked: 'Turning the review on also needs permission to read sources.' });
     const turnOn = await screen.findByRole('button', { name: 'Turn on' });
-    expect(turnOn).toBeDisabled();
-    expect(turnOn).toHaveAttribute('title', 'Turning the review on also needs permission to read sources.');
+    // Its reason is the shared tooltip, never a native title (UIG2-D27).
+    expect(turnOn).toHaveAttribute('aria-disabled', 'true');
+    expect(turnOn).not.toHaveAttribute('title');
+    expect(turnOn).toHaveAttribute('aria-describedby', 'hunt-schedule-turn-on-tip');
+    act(() => turnOn.focus());
+    expect((await screen.findAllByText('Turning the review on also needs permission to read sources.')).length).toBeGreaterThan(0);
   });
 });

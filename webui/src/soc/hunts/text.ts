@@ -494,6 +494,34 @@ export function telemetryText(t: HuntTelemetryFinding): string {
 /* ---------------------------------------------------------------- helpers -- */
 
 /** "1 lead", "3 leads". */
+/** The two formatters `ranLine` reads (a subset of `BoundTimeFormat`). */
+export interface RunLineFormat {
+  dayTime: (value: string) => string;
+  range: (from: string, to: string) => string;
+}
+
+/**
+ * When a report ran, once, with its zone once (Round 21 UIG2-D6), keyed on the run's state:
+ * "Started 22 Dec 2026, 06:00 UTC" while it runs; "Ran 22 Dec 2026, 06:00 UTC" when it
+ * finished under a minute after starting, else "Ran 22 Dec 2026, 06:00 to 06:14 UTC";
+ * "Stopped" in place of "Ran" for a failed run; "..., end not recorded" for a run that is not
+ * running and has no end. An older report without a state reads from `finished_at` alone.
+ */
+export function ranLine(
+  report: { state?: string | null; started_at: string; finished_at?: string | null },
+  t: RunLineFormat,
+): string {
+  const start = t.dayTime(report.started_at);
+  const running = report.state ? report.state === 'running' : !report.finished_at;
+  if (running) return `Started ${start}`;
+  if (!report.finished_at) return `Started ${start}, end not recorded`;
+  const verb = report.state === 'failed' ? 'Stopped' : 'Ran';
+  const from = Date.parse(report.started_at);
+  const to = Date.parse(report.finished_at);
+  if (Number.isFinite(from) && Number.isFinite(to) && to - from < 60_000) return `${verb} ${start}`;
+  return `${verb} ${t.range(report.started_at, report.finished_at)}`;
+}
+
 export function plural(n: number, word: string, many?: string): string {
   return `${fmtNumber(n)} ${n === 1 ? word : (many ?? `${word}s`)}`;
 }
