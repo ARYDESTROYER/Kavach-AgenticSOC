@@ -38,12 +38,24 @@ describe('ConnectorPicker source identities', () => {
   it('uses one distinct custom mark for every built-in connector card', () => {
     const { container } = render(<ConnectorPicker connectors={connectors} onSelect={vi.fn()} />);
 
-    const marks = Array.from(container.querySelectorAll<SVGElement>('[data-source-mark]'));
+    // The connector cards only: the "Not built yet" list draws its own marks (Round 21).
+    const marks = Array.from(container.querySelectorAll<SVGElement>('button [data-source-mark]'));
     expect(marks).toHaveLength(BUILTIN_CONNECTOR_SOURCE_TYPES.length);
     expect(new Set(marks.map((mark) => mark.dataset.sourceMark)).size).toBe(
       BUILTIN_CONNECTOR_SOURCE_TYPES.length,
     );
     expect(marks.every((mark) => mark.getAttribute('aria-hidden') === 'true')).toBe(true);
+  });
+
+  it('lists the planned connectors with their own marks, outside the cards (Round 21)', () => {
+    const { container } = render(<ConnectorPicker connectors={connectors} onSelect={vi.fn()} />);
+    const planned = Array.from(container.querySelectorAll<SVGElement>('[data-source-mark]')).filter(
+      (mark) => !mark.closest('button'),
+    );
+    expect(planned.length).toBeGreaterThan(0);
+    expect(new Set(planned.map((mark) => mark.dataset.sourceMark)).size).toBe(planned.length);
+    const { container: none } = render(<ConnectorPicker connectors={connectors} onSelect={vi.fn()} showPlanned={false} />);
+    expect(Array.from(none.querySelectorAll('[data-source-mark]')).every((mark) => mark.closest('button'))).toBe(true);
   });
 });
 
