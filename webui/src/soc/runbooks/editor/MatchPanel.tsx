@@ -9,14 +9,29 @@
  * A summary line ("Gets it 6 · Another wins 3 · Near misses 5") opens the results in a sheet
  * below 1680px; from 1680px the results are a side column. Case titles are untrusted text,
  * rendered as plain text (#9).
+ *
+ * Round 21 (R21-RBS SPEC 8.7 and 9.5): "Preview with" chooses the selection method the preview
+ * uses, the method in force by default. AI picks from a shortlist is previewed without the AI:
+ * its close calls are counted, never decided. A busy server (`429 runbook_preview_busy`) shows
+ * its own sentence with Try again.
  */
 import * as React from 'react';
 import { Circle, CircleCheck, CircleMinus, RefreshCw } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import type { MatchPreview } from '@/lib/types-runbooks';
+import type { MatchPreview, RunbookSelectionMethod } from '@/lib/types-runbooks';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 import { pageHash } from '@/soc/router';
+import { SegmentedControl } from '@/soc/components/SegmentedControl';
+import {
+  AI_PREVIEW_NOTE,
+  METHODS_OFFERED,
+  METHOD_CHIP,
+  PREVIEW_UNAVAILABLE_NOTE,
+  PREVIEW_WITH,
+  SELECTION_METHODS,
+  closeCallsLine,
+} from '@/soc/runbooks/selection/method-words';
 import { Button } from '@/ui/button';
 
 import { describeExplanation, missedSentence } from '../shared/explain';
@@ -27,8 +42,50 @@ export interface MatchPanelProps {
   state: MatchPanelState;
   preview: MatchPreview | null;
   error?: string | null;
+  /** The refusal's code, so a busy server reads "Try again". */
+  errorCode?: string | null;
   onRetry?: () => void;
+  /** Round 21: the selection method the preview uses (the method in force by default). */
+  method?: RunbookSelectionMethod;
+  /** Choose another method to preview with; absent, no choice is shown (an older caller). */
+  onMethodChange?: (method: RunbookSelectionMethod) => void;
   className?: string;
+}
+
+/** The method choice above the results (SPEC 8.7): four short labels in two rows. */
+export function PreviewMethodChoice({
+  method,
+  onMethodChange,
+  disabled = false,
+}: {
+  method: RunbookSelectionMethod;
+  onMethodChange: (method: RunbookSelectionMethod) => void;
+  disabled?: boolean;
+}) {
+  const labelId = React.useId();
+  return (
+    <div className="space-y-1" data-preview-method="">
+      <p id={labelId} className="text-xs font-medium text-muted-foreground">
+        {PREVIEW_WITH}
+      </p>
+      <SegmentedControl<RunbookSelectionMethod>
+        aria-label={PREVIEW_WITH}
+        size="sm"
+        orientation="both"
+        className="grid h-auto w-full grid-cols-2"
+        value={method}
+        onValueChange={onMethodChange}
+        disabled={disabled}
+        options={SELECTION_METHODS.map((m) => ({ value: m, label: METHOD_CHIP[m] }))}
+      />
+      {/* A method this release holds back is previewed, marked as on the cards (D-31). */}
+      {METHODS_OFFERED.includes(method) ? null : (
+        <p className="text-xs text-muted-foreground" data-preview-unavailable="">
+          {PREVIEW_UNAVAILABLE_NOTE}
+        </p>
+      )}
+    </div>
+  );
 }
 
 const SHOWN = 5;
@@ -101,7 +158,19 @@ function Group({
   );
 }
 
-export function MatchResults({ state, preview, error, onRetry, className }: MatchPanelProps) {
+export function MatchResults(props: MatchPanelProps) {
+  const { method, onMethodChange, state, className } = props;
+  const usable = state !== 'forbidden' && state !== 'scope';
+  if (!onMethodChange || !method || !usable) return <MatchBody {...props} />;
+  return (
+    <div className={cn('space-y-4', className)}>
+      <PreviewMethodChoice method={method} onMethodChange={onMethodChange} />
+      <MatchBody {...props} className={undefined} />
+    </div>
+  );
+}
+
+function MatchBody({ state, preview, error, errorCode, onRetry, className }: MatchPanelProps) {
   if (state === 'forbidden') {
     return <p className={cn('text-sm text-muted-foreground', className)}>You do not have access to cases.</p>;
   }
@@ -124,7 +193,7 @@ export function MatchResults({ state, preview, error, onRetry, className }: Matc
         {onRetry ? (
           <Button type="button" variant="outline" size="sm" onClick={onRetry}>
             <RefreshCw aria-hidden />
-            Retry
+            {errorCode === 'runbook_preview_busy' ? 'Try again' : 'Retry'}
           </Button>
         ) : null}
       </div>
@@ -144,6 +213,12 @@ export function MatchResults({ state, preview, error, onRetry, className }: Matc
         {`${preview.window_label}, ${preview.considered.toLocaleString()} ${preview.considered === 1 ? 'case' : 'cases'} checked against this version.`}
         {preview.truncated ? ' Only the most recent cases were checked.' : ''}
       </p>
+      {preview.method === 'ai_shortlist' ? (
+        <div className="space-y-0.5 text-sm" data-preview-close-calls="">
+          <p className="tabular-nums text-foreground">{closeCallsLine(preview.close_calls ?? 0)}</p>
+          <p className="text-muted-foreground">{AI_PREVIEW_NOTE}</p>
+        </div>
+      ) : null}
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
         <li className="inline-flex items-center gap-1">
           <CircleCheck className="size-3.5 text-success-text" aria-hidden />

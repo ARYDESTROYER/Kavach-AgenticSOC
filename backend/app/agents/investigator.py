@@ -31,6 +31,7 @@ from ..engine.runbook_match import MatchableRunbook, describe_explanation
 from ..engine.runbook_model import MAX_RUNBOOK_PROMPT_CHARS, render_runbook_prompt
 from ..engine.runbook_select import (
     Selection,
+    SelectionInput,
     context_from_prefs,
     describe_selection,
     known_tags,
@@ -318,24 +319,48 @@ def select_investigator_runbook(
 
     Round 21 (R21-RBS): the choice goes through ``engine.runbook_select.select``
     (``selection_facts`` are the cluster's, extracted from its member events when not given)
-    and :func:`guidance_from_selection`. ``method`` is the selection method to run: Rules
-    (the default, and the only method part 1 runs); ``None`` reads the stored
-    ``runbooks.selection.mode``."""
+    and :func:`guidance_from_selection`. ``method`` is the selection method to run (Rules by
+    default); ``None`` reads the stored ``runbooks.selection.mode``. Only a ``guides_agent``
+    pick reaches the prompt; this path never calls a model (AI picks' close call is the
+    pipeline's: :func:`investigator_selection`, then ``engine.runbook_select.ask_model``)."""
+    stop, selection, _inputs = investigator_selection(
+        cluster, prefs, catalog, severity=severity, source_types=source_types, tags=tags,
+        selection_facts=selection_facts, method=method,
+    )
+    if stop is not None:
+        return stop
+    assert selection is not None
+    return guidance_from_selection(selection, prefs)
+
+
+def investigator_selection(
+    cluster: Cluster,
+    prefs: Preferences,
+    catalog: Iterable[MatchableRunbook] | None,
+    *,
+    severity: str | None = None,
+    source_types: Mapping[str, str] | None = None,
+    tags: Iterable[Any] | None = None,
+    selection_facts: CaseSelectionFacts | None = None,
+    method: str | None = "rules",
+) -> tuple[RunbookGuidance | None, Selection | None, SelectionInput | None]:
+    """The code path of :func:`select_investigator_runbook` (pure, $0): ``(guidance, None,
+    None)`` when no selection runs (runbooks or guidance off, the library unreadable), else
+    ``(None, selection, inputs)``. The pipeline uses it to ask the model on AI picks' close call
+    (``selection.needs_model``) before it turns the selection into guidance."""
     cfg = getattr(prefs, "runbooks", None)
     if cfg is not None and not getattr(cfg, "enabled", True):
-        return RunbookGuidance.none(GUIDANCE_RUNBOOKS_OFF)
+        return RunbookGuidance.none(GUIDANCE_RUNBOOKS_OFF), None, None
     if cfg is not None and not getattr(cfg, "investigator_guidance", True):
-        return RunbookGuidance.none(GUIDANCE_OFF)
+        return RunbookGuidance.none(GUIDANCE_OFF), None, None
     if catalog is None:
-        return RunbookGuidance.none(GUIDANCE_LIBRARY_UNAVAILABLE)
-    # Round 21 (R21-RBS): the one selector. Part 1 selects with Rules whatever method is
-    # stored (the other methods land in later parts), so the guidance is exactly as before.
+        return RunbookGuidance.none(GUIDANCE_LIBRARY_UNAVAILABLE), None, None
+    # Round 21 (R21-RBS): the one selector, on its code path.
     inputs = selection_input_from_cluster(
         cluster, prefs, severity=severity, source_types=source_types, tags=tags,
         selection_facts=selection_facts,
     )
-    selection = select(inputs, tuple(catalog), context_from_prefs(prefs, method=method))
-    return guidance_from_selection(selection, prefs)
+    return None, select(inputs, tuple(catalog), context_from_prefs(prefs, method=method)), inputs
 
 
 def _known_tags(tags: Iterable[Any]) -> tuple[str, ...]:

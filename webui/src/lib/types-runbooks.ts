@@ -13,7 +13,42 @@
  * runbook never closes a case and never changes a verdict (#3).
  */
 import type { CaseTask } from '@/soc/pages/CaseDetail.api';
+import type { components } from './api-types.gen';
 import type { SeverityLevel } from './types-rules';
+
+/** Round 21 (R21-RBS): how a runbook is chosen. */
+export type RunbookSelectionMethod = 'rules' | 'scored' | 'similar' | 'ai_shortlist';
+/** Round 21 (R21-RBS): what a selection did and why, as the server records it (untrusted text). */
+export type RunbookSelectionRecord = components['schemas']['SelectionRecord'];
+/** Round 21 (R21-RBS): how sure a selection was (`guides_agent`, `people_only`, `fallback`, `none`). */
+export type RunbookSelectionPosture = RunbookSelectionRecord['posture'];
+/** One weighted factor of a Weighted score pick (the contribution added, four decimals). */
+export type RunbookSelectionFactor = components['schemas']['SelectionFactor'];
+/** What AI picks from a shortlist asked and answered (the reason is AI text, shown as text). */
+export type RunbookSelectionAi = components['schemas']['SelectionAi'];
+/** Round 21 (R21-RBS part 4): one method's pick on a case now, at no cost. */
+export type RunbookMethodPick = components['schemas']['MethodPick'];
+/** `GET /api/cases/{case_id}/runbooks/selection`: every method's pick on the case now. */
+export type RunbookCaseSelection = components['schemas']['CaseSelectionComparison'];
+/** One method's counts over the recent cases (Settings Compare). */
+export type RunbookSelectionMethodSummary = components['schemas']['SelectionMethodSummary'];
+/** One case where the methods differ (Settings Compare, at most 50). */
+export type RunbookSelectionDifference = components['schemas']['SelectionDifference'];
+/** One method's pick in a difference row. */
+export type RunbookMethodPickBrief = components['schemas']['MethodPickBrief'];
+/** `POST /api/runbook-selection/compare`: what each method would choose on the recent cases. */
+export type RunbookSelectionComparison = components['schemas']['SelectionComparison'];
+/** `GET /api/runbook-selection/trials-affected`: the running trials a change of method ends. */
+export type RunbookSelectionTrialsAffected = components['schemas']['SelectionTrialsAffected'];
+/** One running trial a change of method would end. */
+export type RunbookSelectionTrialRef = components['schemas']['SelectionTrialRef'];
+/** Round 21 (R21-RBS): the case's recorded selection facts (untrusted, stored, never indexed). */
+export type CaseSelectionFacts = components['schemas']['CaseSelectionFacts'];
+
+/** The body of `POST /api/runbook-selection/compare`: an unsaved `runbooks.selection` draft. */
+export interface RunbookSelectionCompareBody {
+  settings?: { runbooks: { selection: Record<string, unknown> } } | null;
+}
 
 export type { SeverityLevel };
 
@@ -650,6 +685,10 @@ export interface MatchPreview {
   near_misses: MatchPreviewNearMiss[];
   counts: MatchPreviewCounts;
   truncated: boolean;
+  /** Round 21 (R21-RBS): the method the preview chose with. Absent from an older server: Rules. */
+  method?: RunbookSelectionMethod;
+  /** AI picks from a shortlist's close calls (the AI is never asked by a preview). */
+  close_calls?: number;
 }
 
 export interface RunbookMetricsRunbookRow {
@@ -776,6 +815,8 @@ export interface RunbookPerformance {
   runs: RunbookPerformanceVersionRow;
   by_version: RunbookPerformanceVersionRow[];
   attached_by: Record<'rule' | 'fallback' | 'person' | 'suggestion', number>;
+  /** Round 21 (R21-RBS): the `rule` runs a selection method attached for people only. */
+  attached_people_only?: number;
   phases: RunbookPerformancePhaseRow[];
   steps: RunbookPerformanceStepRow[];
   guided: RunbookPerformanceGuided;
@@ -834,6 +875,8 @@ export interface RunbookCandidate {
   unavailable_reason?: string | null;
   /** A later version of this runbook is in trial (on an `in_trial` entry, its own version). */
   trial?: RunbookCandidateTrial | null;
+  /** Round 21 (R21-RBS): the selection record, on the Best match entry only. */
+  selection?: RunbookSelectionRecord | null;
 }
 
 export interface RunbookCandidates {
@@ -948,6 +991,15 @@ export interface RunbookSourceBody {
   id?: string;
   /** The old write shape's key: any value answers `410 runbooks_moved`. Never sent. */
   content?: never;
+}
+
+/**
+ * Round 21 (R21-RBS): `POST /api/runbooks/match-preview` only. `method` previews with a
+ * selection method (omitted: the method in force); AI picks from a shortlist is previewed
+ * without the AI.
+ */
+export interface RunbookMatchPreviewBody extends RunbookSourceBody {
+  method?: RunbookSelectionMethod | null;
 }
 
 export interface RunbookDraftBody {
@@ -1403,6 +1455,10 @@ export interface RunbookTrialMetaView {
   published_from_trial?: string | null;
   /** Round 20 (LOGS-D15). Absent reads `runbook`. */
   subject?: RunbookTrialSubject;
+  /** Round 21 (R21-RBS): the selection method in force when the trial started (null: unknown). */
+  selection_method?: RunbookSelectionMethod | null;
+  /** `selection_changed`: a change of selection method ended the trial. */
+  ended_because?: 'selection_changed' | null;
 }
 
 /** `GET /api/runbooks/{id}/trial`. Every cost is null (and `cost_withheld` true) without `cost:view`. */
@@ -1564,6 +1620,11 @@ export interface RunbookTrialPreview {
   live_version?: number | null;
   open_runs_on_live?: number | null;
   meanwhile_options?: RunbookReturnMeanwhileOption[];
+  /**
+   * Round 21 (R21-RBS part 4): the selection method in force, the one `matched` was counted
+   * with and a started trial records. Absent from an older server: Rules.
+   */
+  selection_method?: RunbookSelectionMethod;
 }
 
 /** Round 19: one choice of what new cases get while a version moved back to trial is measured. */

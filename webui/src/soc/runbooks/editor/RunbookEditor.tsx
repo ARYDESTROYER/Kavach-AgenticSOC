@@ -65,6 +65,7 @@ import type {
   RunbookDefinition,
   RunbookDetail,
   RunbookIssue,
+  RunbookSelectionMethod,
   RunbookSummary,
   RunbookTemplateValue,
   RunbookVersionDoc,
@@ -128,7 +129,8 @@ import {
 import { focusField } from './fieldIds';
 import { GovernanceStrip, who } from './GovernanceStrip';
 import { HistorySheet } from './HistorySheet';
-import { ISSUES_HEADING_ID, IssuesSummary, problemsLabel } from './IssuesSummary';
+import { ISSUES_HEADING_ID, IssuesSummary, WarningsSummary, problemsLabel } from './IssuesSummary';
+import { asMethod } from '@/soc/runbooks/selection/method-words';
 import { exportRunbookMarkdown as exportMarkdown, parseRunbookMarkdown } from './markdown';
 import { MatchColumn, MatchResults, MatchSummaryButton, type MatchPanelState } from './MatchPanel';
 import { DETAILS_ID, Outline } from './Outline';
@@ -395,13 +397,25 @@ export function RunbookEditor({
     defn: RunbookDefinition | null;
     chars: number;
     budget: number;
+    /** Round 21 (R21-RBS 8.7): worth checking, never blocking; absent from an older server. */
+    warnings: RunbookIssue[];
   } | null>(null);
-  const [match, setMatch] = React.useState<{ state: MatchPanelState; preview: MatchPreview | null; error: string | null }>({
+  const [match, setMatch] = React.useState<{
+    state: MatchPanelState;
+    preview: MatchPreview | null;
+    error: string | null;
+    code?: string | null;
+  }>({
     state: canCases ? 'idle' : 'forbidden',
     preview: null,
     error: null,
   });
   const [matchTick, setMatchTick] = React.useState(0);
+  // Round 21 (R21-RBS 8.7): the method the match preview uses. `null` previews with the method
+  // in force, which the server names in its answer; that answer also tells the editor the
+  // method in force for the header techniques hint.
+  const [previewMethod, setPreviewMethod] = React.useState<RunbookSelectionMethod | null>(null);
+  const [methodInForce, setMethodInForce] = React.useState<RunbookSelectionMethod | null>(null);
   const [matchOpen, setMatchOpen] = React.useState(false);
   const [historyOpen, setHistoryOpen] = React.useState(false);
   const [stepSheetOpen, setStepSheetOpen] = React.useState(false);
@@ -750,7 +764,13 @@ export function RunbookEditor({
     const timer = window.setTimeout(() => {
       validateRunbook(body, ctrl.signal)
         .then((v) =>
-          setValidation({ issues: v.issues, defn: snapshot, chars: v.prompt_chars, budget: v.prompt_budget }),
+          setValidation({
+            issues: v.issues,
+            defn: snapshot,
+            chars: v.prompt_chars,
+            budget: v.prompt_budget,
+            warnings: Array.isArray(v.warnings) ? v.warnings : [],
+          }),
         )
         .catch(() => {
           /* Validation is advisory while typing; a save still asks the server. */
@@ -766,7 +786,9 @@ export function RunbookEditor({
 
   // ---- match preview (debounced on the matching inputs only) ---------------------------- //
   const matchKey =
-    working && !refused ? JSON.stringify([working.id, working.applies_when, working.priority, matchTick]) : null;
+    working && !refused
+      ? JSON.stringify([working.id, working.applies_when, working.priority, working.mitre, previewMethod, matchTick])
+      : null;
   React.useEffect(() => {
     if (!matchKey || !working) return;
     if (!canCases) {
@@ -775,16 +797,20 @@ export function RunbookEditor({
     }
     const ctrl = new AbortController();
     const timer = window.setTimeout(() => {
-      setMatch((m) => ({ ...m, state: 'loading', error: null }));
-      previewRunbookMatch({ definition: working }, ctrl.signal)
-        .then((preview) => setMatch({ state: 'ready', preview, error: null }))
+      setMatch((m) => ({ ...m, state: 'loading', error: null, code: null }));
+      const asked = previewMethod;
+      previewRunbookMatch({ definition: working, method: asked }, ctrl.signal)
+        .then((preview) => {
+          setMatch({ state: 'ready', preview, error: null });
+          if (asked === null) setMethodInForce(asMethod(preview.method));
+        })
         .catch((err) => {
           if (ctrl.signal.aborted) return;
           const failure = runbookFailure(err, 'Could not test this runbook against recent cases.');
           const hidden = isCaseFiguresHidden(failure);
           if (hidden) setMatch({ state: hidden, preview: null, error: null });
           else if (failure.code === 'runbook_invalid' || failure.status === 422) setMatch({ state: 'invalid', preview: null, error: null });
-          else setMatch({ state: 'error', preview: null, error: failure.message });
+          else setMatch({ state: 'error', preview: null, error: failure.message, code: failure.code ?? null });
         });
     }, MATCH_DELAY_MS);
     return () => {
@@ -1156,6 +1182,8 @@ export function RunbookEditor({
         chars: v?.chars ?? 0,
         // The limit the server last said (validation, else the detail); 0 shows no meter.
         budget: v?.budget ?? detail?.prompt_budget ?? 0,
+        // A refused save names problems only; what was worth checking stays until the next check.
+        warnings: v?.warnings ?? [],
       }));
       setAttempted(true);
       setValidateNonce((n) => n + 1);
@@ -1955,7 +1983,10 @@ export function RunbookEditor({
     state: match.state,
     preview: match.preview,
     error: match.error,
+    errorCode: match.code ?? null,
     onRetry: () => setMatchTick((t) => t + 1),
+    method: previewMethod ?? methodInForce ?? asMethod(match.preview?.method),
+    onMethodChange: (m: RunbookSelectionMethod) => setPreviewMethod(m),
   };
 
   const stepPane =
@@ -1968,6 +1999,7 @@ export function RunbookEditor({
         onChange={change}
         onTouch={touch(null)}
         onIdEdited={() => setIdEdited(true)}
+        selectionMethod={methodInForce}
       />
     ) : (
       <StepForm
@@ -2356,6 +2388,7 @@ export function RunbookEditor({
               />
             ) : null}
             <IssuesSummary issues={summaryIssues} defn={working} onGoTo={goTo} total={summaryIssues.length} />
+            {view === 'edit' || view === 'source' ? <WarningsSummary warnings={validation?.warnings ?? []} /> : null}
           </div>
           {mainPane ? <div className="min-w-0">{mainPane}</div> : null}
           {isWide ? <MatchColumn {...matchProps} /> : null}

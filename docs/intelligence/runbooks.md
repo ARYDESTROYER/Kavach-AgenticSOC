@@ -103,6 +103,48 @@ Matching is free: no model is called. A runbook attaches to a case at most once;
 change to the case attaches another runbook only when it matches more specifically than every
 runbook already on the case, and it never removes one.
 
+### Selection methods
+
+The selection method, set at the top of the Runbooks on cases group in Settings (**How a
+runbook is chosen**), chooses among the Published versions. None calls a model in this
+release, and each case says why its choice was made.
+
+- **Rules** (the default) is the matching above: Applies when conditions decide, a rule first,
+  then a technique, then the other conditions.
+- **Weighted score** chooses among the ones whose Applies when conditions match the case when
+  any do. Otherwise it scores each one whose other conditions hold on the case's rule, ATT&CK
+  techniques (more for the same technique than for its parent, less when the source or the
+  investigation reported it), entity type, source and severity, and a little for its priority.
+  The best one that a rule or a technique backs and that clears **Least score to guide the
+  agent** guides the agent; one below the bar but at least half of it is attached for people
+  only, as a checklist, and never guides the agent.
+- **Similar description** and **AI picks from a shortlist** are built but not available in this
+  release: on the test cases they attached the wrong one too often. Their cards say so and
+  cannot be chosen, and Compare methods still shows what they would choose.
+
+**Use techniques the source reports** lets Weighted score read technique ids from the
+detection's own fields, such as `threat.technique.id` or `rule.mitre.id`; they count for less
+than techniques declared in Detection & Rules. Under a method other than Rules, the ATT&CK
+techniques in the header also count, not only those in Applies when.
+
+**Compare methods** shows what each method would choose on your last 500 cases of 30 days, as
+they stood before their verdict, with the values on the page before you save them. It changes
+nothing and calls no model.
+
+A change of method applies to new investigations and new attachments; runs already on a case keep
+the reason they were attached. Saving a different method ends the running trials, because a
+trial compares choices made one way: the page lists them before you confirm, each keeps its
+reading so far, and the person who started it is told. In Demo Mode the method you choose lasts
+for the Demo session and changes nothing stored.
+
+**Why this runbook**, on the Response tab, names the method, its score against the bar, whether
+the choice was attached for people only, and whether it is the one that guided the
+investigation. **Details** opens the factors behind the score and what each method would choose
+now.
+
+A runbook that guides the agent can change what it concludes. A runbook never closes or
+escalates a case: code decides that against your auto-close policy.
+
 ### The fallback and the investigator
 
 Only a specific match guides the investigator. When the fallback is all that matches, the

@@ -666,6 +666,8 @@ export const SETTING_ANCHORS: readonly SettingAnchor[] = [
   { section: 'knowledge', anchor: 'knowledge-threat', label: 'Threat context panel', keywords: ['threat context', 'ioc', 'mitre', 'reputation'] },
   { section: 'knowledge', anchor: 'knowledge-corpus', label: 'Knowledge corpus', keywords: ['resolved cases', 'knowledge corpus', 'mitre corpus', 'precedent'] },
   // Integrations › Runbooks
+  // Round 21 (R21-RBS SPEC 8.1): how a runbook is chosen, the first rows of Runbooks on cases.
+  { section: 'runbooks', anchor: 'runbooks-selection', label: 'How a runbook is chosen', keywords: ['runbook selection', 'selection method', 'weighted score', 'similar description', 'ai shortlist', 'compare methods', 'choose runbook'] },
   { section: 'runbooks', anchor: 'runbooks-cases', label: 'Runbooks on cases', keywords: ['auto attach', 'attach', 'fallback', 'generic incident', 'no runbook', 'fallback runbook'] },
   { section: 'runbooks', anchor: 'runbooks-publishing', label: 'Publishing and review', keywords: ['publish', 'approver', 'distinct approver', 'review', 'step approvals', 'cadence'] },
   // Round 17: runbook trials

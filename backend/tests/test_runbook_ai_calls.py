@@ -353,7 +353,8 @@ def test_demo_answers_are_deterministic() -> None:
                                              case_context={})
     assert json.loads(R.demo_runbook_ai_answer(suggest)) == {
         "runbook_id": "malware-endpoint",
-        "reason": "Demo suggestion: the first published runbook in the library that is not attached yet.",
+        "reason": ("Demo suggestion: the first runbook on the shortlist code ranked for this case. "
+                   "The Demo model does not weigh the runbooks."),
     }
     assert R.demo_runbook_ai_answer([{"role": "system", "content": "other"}]) is None
 

@@ -330,7 +330,26 @@ describe('Done adds a value typed but not yet added (re-review)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     await letCloseFinish();
     expect(screen.getByRole('dialog', { name: 'Rule condition' })).toBeInTheDocument();
-    expect(input).toHaveAccessibleDescription('This rule is already listed.');
+    // Round 21 (R21-RBS 9.6): the error first, then the field's pattern hint.
+    expect(input).toHaveAccessibleDescription(/^This rule is already listed\. Start a value with pattern:/);
     expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+describe('Rule patterns (Round 21, R21-RBS SPEC 8.7 and 9.6)', () => {
+  it('labels a pattern: rule as a Pattern and an exact rule as a Rule', () => {
+    render(<Harness initial={{ ...emptyCriteria(), rule_ids: ['pattern:*brute force*', 'ssh_auth_failed'] }} />);
+    expect(document.querySelector('[data-criterion-chip="Pattern"]')).toHaveTextContent('pattern:*brute force*');
+    expect(document.querySelector('[data-criterion-chip="Rule"]')).toHaveTextContent('ssh_auth_failed');
+    expect(screen.getByRole('button', { name: 'Remove pattern pattern:*brute force*' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove rule ssh_auth_failed' })).toBeInTheDocument();
+  });
+
+  it('says how a pattern matches under the rule field', async () => {
+    render(<Harness initial={emptyCriteria()} />);
+    await chooseFromMenu('Rule', 'click');
+    expect(screen.getByLabelText('Add a rule')).toHaveAccessibleDescription(
+      'Start a value with pattern: to match rule names: * stands for any text, ? for one character, and case is ignored. For example pattern:LP QRadar: *brute force*. A pattern counts the same as an exact rule; give a runbook a higher priority to make it win.',
+    );
   });
 });

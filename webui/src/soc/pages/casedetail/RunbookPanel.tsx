@@ -502,6 +502,7 @@ export function RunbookPanel({
             canAdd={canStart}
             nameOf={nameOf}
             libraryHref={canReadLibrary ? `#/runbooks?id=${encodeURIComponent(run.runbook_id)}` : null}
+            titleOf={(id) => runs.find((r) => r.runbook_id === id)?.title ?? null}
             onAdd={openPicker}
             onExport={() => void exportRunVersion(run)}
             abandonError={abandonError}

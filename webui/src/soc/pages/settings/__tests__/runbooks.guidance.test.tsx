@@ -14,7 +14,11 @@ const mocks = vi.hoisted(() => ({
   auth: null as null | { hasPermission: (resource: string, action: string) => boolean },
 }));
 
-vi.mock('@/lib/api-runbooks', () => ({ listRunbookLibrary: mocks.listRunbookLibrary }));
+vi.mock('@/lib/api-runbooks', () => ({
+  listRunbookLibrary: mocks.listRunbookLibrary,
+  // Round 21 (R21-RBS): the selection cards ask which methods this release offers.
+  getRunbookSelectionTrialsAffected: () => Promise.reject(new Error('not asked here')),
+}));
 
 vi.mock('@/soc/auth', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/soc/auth')>();

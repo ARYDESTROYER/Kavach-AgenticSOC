@@ -54,6 +54,7 @@ import {
 import { Callout } from '@/design-system';
 
 import { PageHeader } from '@/soc/components/PageHeader';
+import { useDemo } from '@/soc/demo';
 import { settingsTopic } from '@/soc/components/ask-topics';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { LoadError } from '@/soc/components/LoadError';
@@ -476,6 +477,26 @@ export default function Settings({ onRerunWizard, onNavigate: onNavigateProp }: 
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  // Round 21 (R21-RBS review RBS-A1): while Demo Mode is on the settings read overlays the
+  // method the Demo holds, so when Demo Mode turns on or off the page reads the settings again
+  // and never saves a Demo value as stored. Only a confirmed answer counts (a failed status
+  // read is not Demo Mode ending).
+  const demo = useDemo();
+  const demoSeen = React.useRef<boolean | null>(null);
+  const dirtyRef = React.useRef(false);
+  dirtyRef.current = dirty;
+  React.useEffect(() => {
+    if (demo.confirmed !== true) return;
+    if (demoSeen.current === null) {
+      demoSeen.current = demo.active;
+      return;
+    }
+    if (demoSeen.current === demo.active) return;
+    demoSeen.current = demo.active;
+    if (dirtyRef.current) toast.message('Demo Mode changed, so the saved settings were read again. Unsaved changes were cleared.');
+    void load();
+  }, [demo.active, demo.confirmed, load]);
 
   // Round 20 (LOGS SPEC 6.4): the last refused save's message, shown at the field it names.
   const [saveError, setSaveError] = React.useState<string | null>(null);

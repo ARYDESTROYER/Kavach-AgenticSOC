@@ -214,6 +214,7 @@ export const AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   { action: 'runbook.trial_started', category: 'config', label: 'Runbook trial started' },
   { action: 'runbook.trial_start_failed', category: 'config', label: 'Runbook trial start failed' },
   { action: 'runbook.trial_stopped', category: 'config', label: 'Runbook trial stopped' },
+  { action: 'runbook.selection_changed', category: 'config', label: 'Runbook selection method changed' },
   { action: 'runbook.trial_stop_failed', category: 'config', label: 'Runbook trial stop failed' },
   { action: 'runbook.returned_to_trial', category: 'config', label: 'Runbook moved back to trial' },
   { action: 'runbook.return_to_trial_failed', category: 'config', label: 'Runbook move back to trial failed' },

@@ -510,8 +510,7 @@ The **Response** tab opens with:
 
 - **The strip**: the runbook's title, its version, how and when it attached ("Matched
   automatically · 12:52 UTC", "Fallback", "Added by Asha Rao", "Suggested by the AI,
-  accepted by Asha Rao"), **Why attached** (the criteria that matched and how matching
-  works), **Add runbook**, and a menu with **Switch to version N** when a newer one is
+  accepted by Asha Rao"), **Why this runbook** (what chose it and how that works), **Add runbook**, and a menu with **Switch to version N** when a newer one is
   Published, **Export as Markdown**, **Open in the Runbooks library**, and **Abandon run**.
 - **The progress line**, for example "4 of 11 steps done · 1 not applicable · 5
   required open · 1 waiting", as the strip's last line (its own short line on a phone).

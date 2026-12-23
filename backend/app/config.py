@@ -1612,6 +1612,13 @@ RUNBOOK_TRIAL_BOUNDS: dict[str, tuple[float, float, bool]] = dict(RunbookTrialCo
 #: Round 21 (R21-RBS): the ways a runbook can be chosen for a case, in the order the Console
 #: lists them. ``rules`` is today's matcher and the default (round decision D1).
 RUNBOOK_SELECTION_MODES: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
+#: The methods a person may choose (Round 21, SIGNOFF S5). A method that missed its corpus gate
+#: (``engine/runbook_selection_eval``) is built but stays out of the choices until the
+#: orchestrator decides: a stored mode outside this set reads ``rules`` (repaired with a
+#: warning) and a settings write that asks for it answers 422. Similar description missed G3
+#: (it attached the wrong runbook for people on 21 of 109 holdout scenarios, against 10%), and
+#: so did AI picks from a shortlist with the scripted planner (26 of 109).
+RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules", "scored")
 RunbookSelectionMode = Literal["rules", "scored", "similar", "ai_shortlist"]
 
 
@@ -1690,6 +1697,12 @@ class RunbookSelectionConfig(BaseModel):
         if "mode" in out and out["mode"] not in RUNBOOK_SELECTION_MODES:
             logger.warning(
                 "Preferences.runbooks.selection.mode=%r is not a selection method; repaired to 'rules'",
+                out["mode"],
+            )
+            out["mode"] = "rules"
+        elif "mode" in out and out["mode"] not in RUNBOOK_SELECTION_AVAILABLE_MODES:
+            logger.warning(
+                "Preferences.runbooks.selection.mode=%r is not available in this release; repaired to 'rules'",
                 out["mode"],
             )
             out["mode"] = "rules"

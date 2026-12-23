@@ -11,8 +11,9 @@ import * as React from 'react';
 import { Lock } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
-import type { RunbookDefinition } from '@/lib/types-runbooks';
+import type { RunbookDefinition, RunbookSelectionMethod } from '@/lib/types-runbooks';
 import { Field } from '@/soc/components/Field';
+import { HEADER_TECHNIQUES_HINT } from '@/soc/runbooks/selection/method-words';
 import { NumberField } from '@/soc/components/NumberField';
 import { TagInput } from '@/soc/components/TagInput';
 import { Input } from '@/ui/input';
@@ -37,6 +38,11 @@ export interface DetailsFormProps {
   onTouch: (field: string) => void;
   /** The id was edited by hand, so the title no longer drives it. */
   onIdEdited?: () => void;
+  /**
+   * Round 21 (R21-RBS 8.7): the selection method in force, when known. Under a method other
+   * than Rules the header techniques also choose the runbook, and the field says so.
+   */
+  selectionMethod?: RunbookSelectionMethod | null;
   className?: string;
 }
 
@@ -69,7 +75,17 @@ export function runbookIdProblem(id: string): string | null {
   return null;
 }
 
-export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, onIdEdited, className }: DetailsFormProps) {
+export function DetailsForm({
+  defn,
+  readOnly,
+  isNew,
+  issues,
+  onChange,
+  onTouch,
+  onIdEdited,
+  selectionMethod = null,
+  className,
+}: DetailsFormProps) {
   const set = (patch: Partial<RunbookDefinition>) => onChange({ ...defn, ...patch });
   const err = (field: string) => {
     const list = messages(issues, field);
@@ -215,7 +231,11 @@ export function DetailsForm({ defn, readOnly, isNew, issues, onChange, onTouch, 
         <div data-rb-field={id('mitre')} className="space-y-1">
           <TagInput
             label="Covers techniques"
-            description="ATT&CK techniques this runbook covers, for the coverage view. Matching uses Applies when."
+            description={
+              selectionMethod && selectionMethod !== 'rules'
+                ? `ATT&CK techniques this runbook covers, for the coverage view. ${HEADER_TECHNIQUES_HINT}`
+                : 'ATT&CK techniques this runbook covers, for the coverage view. Matching uses Applies when.'
+            }
             value={defn.mitre}
             onChange={(mitre) => set({ mitre })}
             max={RUNBOOK_LIMITS.mitre}

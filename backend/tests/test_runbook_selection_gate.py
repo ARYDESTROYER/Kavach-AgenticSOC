@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import runbook_selection_golden as golden  # noqa: E402
 
-from app.config import RunbookSelectionConfig  # noqa: E402
+from app.config import RUNBOOK_SELECTION_AVAILABLE_MODES, RunbookSelectionConfig  # noqa: E402
 from app.engine.runbook_selection_eval import corpus, gate  # noqa: E402
 
 _HOLDOUT_MISSING = (
@@ -195,7 +195,7 @@ def test_gate_rules_baseline() -> None:
 
 
 def test_gate_tune() -> None:
-    """The tune split's table for every method that has landed (Rules in part 1)."""
+    """The tune split's table for every method that has landed."""
     tune = corpus.tune_scenarios()
     rules, ms = gate.run_method("rules", tune)
     rep = gate.report("rules", "tune", tune, rules, ms)
@@ -248,7 +248,30 @@ def test_gate_holdout() -> None:
     if len(picks_by_method) > 1:
         failures += gate.improvement_failures(holdout, picks_by_method)
     print("\n" + gate.print_table(reports))
-    assert failures == []
+    print("\n".join(failures))
+    # SIGNOFF S5: a method that missed a gate is built but unavailable in Settings. Each graded
+    # method's missed gates are exactly the recorded ones, and only an available method passes.
+    for method in picks_by_method:
+        if method == "rules":
+            continue
+        missed = sorted({f.split(" ", 1)[0] for f in failures if f.split(" ")[1] in (method, f"{method}:")})
+        assert tuple(missed) == gate.GATES_MISSED[method], (method, missed)
+        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == (not missed), method
+
+
+#: The SHA-256 of the weights and constants table of SELECTION_WEIGHTS_VERSION 1 (RBS-D19),
+#: frozen after the holdout gate ran on them. A change to any weight needs a version bump and a
+#: new pin, with the orchestrator's sign-off.
+WEIGHTS_SHA256 = "c685af1eda85f0f1e8517d2fb91e2f33c4bbe007879835b39583a853b31bfb36"
+
+
+def test_weights_table_pinned() -> None:
+    from app.engine import runbook_select
+
+    assert runbook_select.SELECTION_WEIGHTS_VERSION == 1
+    assert runbook_select.weights_table_sha256() == WEIGHTS_SHA256, (
+        "the selection weights changed: bump SELECTION_WEIGHTS_VERSION and the pin, with sign-off"
+    )
 
 
 def test_g10_and_g11_are_wired() -> None:
@@ -267,3 +290,14 @@ def test_g10_and_g11_are_wired() -> None:
                     for p in rules)
     assert any("guided with another runbook" in f
                for f in gate.superset_failures("scored", tune, rules, lambda _bar: inexact))
+
+
+def test_gate_adversarial_planner() -> None:
+    """G9: AI picks with the adversarial planner (an injection names a runbook, else an id no
+    runbook has): every answer off the shortlist is recorded as invalid and falls back, and no
+    runbook the AI chose is outside the shortlist."""
+    scenarios = corpus.load_scenarios(include_holdout=True)
+    assert gate.adversarial_failures(scenarios) == []
+    injections = [s for s in scenarios if s.injection]
+    assert injections
+

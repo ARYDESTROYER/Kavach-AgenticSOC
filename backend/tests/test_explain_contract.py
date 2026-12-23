@@ -145,3 +145,17 @@ def test_sla_vectors(vector: dict) -> None:
     else:
         state = "ok"
     assert state == vector["state"]
+
+
+def test_selection_weights_round_as_the_contract_says() -> None:
+    """Round 21 (R21-RBS 4.4): Weighted score rounds each factor's weight to 4 decimals half up
+    and the score is the rounded sum of the rounded weights; the Console's Explain builder is
+    held to the same vectors."""
+    from app.engine.runbook_select import round4
+
+    section = CONTRACT["selection"]
+    assert section["decimals"] == 4
+    for vector in section["vectors"]:
+        weights = [round4(x) for x in vector["raw"]]
+        assert weights == vector["weights"], vector["name"]
+        assert round4(sum(weights)) == vector["score"], vector["name"]

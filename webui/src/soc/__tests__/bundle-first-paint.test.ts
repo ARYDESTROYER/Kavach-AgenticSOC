@@ -632,6 +632,28 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     const own = assets.filter((f) => /^(fact-words|system-states|SeverityWord)-[\w-]+\.js$/.test(f));
     expect(own, 'a chunk of their own').toEqual([]);
   });
+
+  it('runbook selection stays off first paint (Round 21, RBS)', () => {
+    // Round 21 (R21-RBS SPEC 11): the selection kit (`soc/runbooks/selection/`) and the
+    // Weighted score explanation (`lib/explain/selection.ts`) are reached only from lazy
+    // chunks: Settings, the case page and the runbook editor. Their literals never reach the
+    // entry, and none of their modules is on the first-paint graph.
+    const entry = readEntry();
+    for (const marker of ['Comparing needs permission to read runbooks and cases.', 'Each weight to 4 decimals half up']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const { files } = firstPaintGraph();
+    const dir = path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'selection');
+    const builder = path.join(WEBUI_ROOT, 'src', 'lib', 'explain', 'selection.ts');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${dir}${path.sep}`) || file === builder)
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'selection modules on the first-paint graph').toEqual([]);
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const sheet = assets.find((f) => /^CompareMethodsSheet-[^/]+\.js$/.test(f));
+    expect(sheet, 'Compare methods is its own lazy chunk').toBeDefined();
+    expect(entryStaticImports()).not.toContain(sheet);
+  });
 });
 
 /*

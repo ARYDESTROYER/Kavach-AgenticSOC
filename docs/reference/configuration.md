@@ -379,6 +379,24 @@ Stored values are repaired, never rejected: a malformed switch takes its default
 out-of-range cadence or guidance limit is clamped. A settings write with a guidance limit
 outside 3,000 to 30,000 answers `422`.
 
+**How a runbook is chosen** (`runbooks.selection`, Round 21; **Settings → Integrations →
+Runbooks → Runbooks on cases**). The [selection method](../intelligence/runbooks.md#selection-methods)
+that chooses among the Published runbooks.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `mode` | `rules` | `rules` or `scored` (Weighted score). `similar` and `ai_shortlist` are built but not available in this release: a stored value reads `rules`, and a write naming either answers `422` |
+| `min_score` | 0.40 | Weighted score's bar to guide the agent, 0.20 to 0.90. A runbook below it but at least half of it is attached for people only |
+| `similar_min_score` | 2.5 | Similar description's least similarity, 1 to 10 |
+| `similar_margin` | 0.40 | Similar description's lead over the next runbook, 0.05 to 0.70 |
+| `ai_close_calls_only` | `true` | AI picks asks the model only on close calls |
+| `ai_shortlist_size` | 3 | The runbooks AI picks chooses among, 2 to 5 |
+| `use_source_techniques` | `true` | Read technique ids from the detection's own fields; they count for less than techniques declared in Detection & Rules |
+
+Saving a different `mode` ends the running runbook trials after the save, audited first, and
+tells each trial's starter. The other keys end no trial. While Demo Mode is on, a change of
+method is held in the Demo session, changes nothing stored and ends no trial.
+
 **Runbook trials** (`runbooks.trial`, Round 17; **Settings → Integrations → Runbooks →
 Trials**). A [trial](../intelligence/runbooks.md#trials) runs a version in review in a
 separate investigation beside the normal one and compares what Agentic SOC would do. It

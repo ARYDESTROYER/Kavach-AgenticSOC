@@ -28,7 +28,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..config import RUNBOOK_SELECTION_BOUNDS, RUNBOOK_SELECTION_MODES
+from ..config import RUNBOOK_SELECTION_AVAILABLE_MODES, RUNBOOK_SELECTION_BOUNDS, RUNBOOK_SELECTION_MODES
 from ..constants import ActionType
 
 _PREFIX = "Invalid settings: runbooks.selection"
@@ -40,6 +40,12 @@ def _fail(detail: str) -> None:
     raise HTTPException(status_code=422, detail=detail)
 
 
+def _choices() -> str:
+    """The methods a person may choose, as words ("rules, scored or ai_shortlist")."""
+    modes = list(RUNBOOK_SELECTION_AVAILABLE_MODES)
+    return modes[0] if len(modes) == 1 else ", ".join(modes[:-1]) + " or " + modes[-1]
+
+
 def reject_out_of_range_runbook_selection(block: Any) -> None:
     """422 on a malformed ``runbooks.selection`` block in a settings request body. ``None``
     passes: it means no change (:func:`keep_selection_when_null`)."""
@@ -47,8 +53,11 @@ def reject_out_of_range_runbook_selection(block: Any) -> None:
         return
     if not isinstance(block, dict):
         _fail(f"{_PREFIX} must be an object")
-    if "mode" in block and block["mode"] not in RUNBOOK_SELECTION_MODES:
-        _fail(f"{_PREFIX}.mode must be rules, scored, similar or ai_shortlist (received {block['mode']!r})")
+    if "mode" in block and block["mode"] not in RUNBOOK_SELECTION_AVAILABLE_MODES:
+        if block["mode"] in RUNBOOK_SELECTION_MODES:
+            _fail(f"{_PREFIX}.mode {block['mode']} is not available in this release: it missed its "
+                  f"selection quality gate (choose {_choices()})")
+        _fail(f"{_PREFIX}.mode must be {_choices()} (received {block['mode']!r})")
     for name in _BOOL_KEYS:
         if name in block and not isinstance(block[name], bool):
             _fail(f"{_PREFIX}.{name} must be true or false (received {block[name]!r})")
@@ -86,7 +95,7 @@ def _requested_mode(body: Any) -> str | None:
     runbooks = body.get("runbooks")
     block = runbooks.get("selection") if isinstance(runbooks, dict) else None
     mode = block.get("mode") if isinstance(block, dict) else None
-    return mode if mode in RUNBOOK_SELECTION_MODES else None
+    return mode if mode in RUNBOOK_SELECTION_AVAILABLE_MODES else None
 
 
 def hold_selection_mode_in_demo(state: Any, body: Any, current: Any, validated: Any) -> tuple[Any, str | None]:
@@ -153,7 +162,114 @@ def overlay_demo_selection_mode(state: Any, dumped: Any) -> Any:
     return dumped
 
 
+async def after_settings_saved(state: Any, request: Any, before: Any, after: Any) -> list[str]:
+    """After a settings save that changed how a runbook is chosen (RBS-D9, SPEC 5.8): end every
+    running runbook trial of the real store recorded under another method (an unknown method
+    included: the person confirmed that running trials end), each audited first on the
+    ``control`` audit (``runbook.trial_stopped``), with its final reading stored as Stop trial
+    stores it and one Inbox notice to its starter; then one ``runbook.selection_changed`` row.
+    The investigator log access comparison continues. Never in Demo Mode (a Demo-held method is
+    never stored, SIGNOFF S6). A store, audit or notice failure is logged and leaves that trial
+    to the read-time end; the save is already done and answered. Returns the ended trial ids."""
+    import logging
+
+    from ..engine import runbook_trial as RT
+    from ..engine.runbook_select import METHOD_LABELS, context_from_prefs
+    from ..utils import iso_now
+
+    log = logging.getLogger("tlsoc.api.runbook_selection_settings")
+    old = context_from_prefs(before).effective_method
+    new = context_from_prefs(after).effective_method
+    if old == new or bool(getattr(state, "demo_active", False)):
+        return []
+    from ..audit.context import audit_context
+    from ..audit.write import audited_write
+    from ..models import AuditTarget
+    from .deps import current_username
+    from .routes_runbook_trials import _note_changed, _target, invalidate_trial_views, trial_evidence
+
+    actor = current_username(request) or ""
+    context = audit_context(request)
+    store = state.real_runbook_trials
+    try:
+        running = await store.runbook_trials_running()
+    except Exception as exc:  # noqa: BLE001 - the read-time end is the backstop
+        log.warning("running runbook trials not read after a selection method change: %s", exc)
+        running = []
+    ended_ids: list[str] = []
+    for meta in running:
+        if meta.subject != "runbook" or meta.phase == "ended" or meta.selection_method == new:
+            continue
+        try:
+            evidence = await trial_evidence(state, meta)
+        except Exception as exc:  # noqa: BLE001 - the end still records what it can
+            log.warning("runbook trial evidence not read for %s: %s", meta.runbook_id[:80], exc)
+            evidence = {"trial_id": meta.trial_id, "version": meta.version}
+        ended = RT.ended_by_selection(meta, new_method=new, by=actor or None, at=iso_now())
+        if evidence.get("reading"):
+            ended = ended.model_copy(update={"last_reading": evidence["reading"],
+                                             "last_paired": int(evidence.get("paired", 0) or 0),
+                                             "reading_at": ended.ended_at})
+        title = await _runbook_title(state, meta.runbook_id)
+
+        async def write(meta: Any = meta, ended: Any = ended) -> Any:
+            saved = await store.end(meta.runbook_id, ended)
+            if saved is None:
+                raise RuntimeError("the trial was no longer running")
+            return saved
+
+        try:
+            await audited_write(
+                state, sink="control", action="runbook.trial_stopped",
+                target=_target(meta.runbook_id, title), expected_revision=None,
+                changes=[], write=write, action_type=ActionType.RUNBOOK, actor=actor, actor_type="human",
+                surface="runbooks", context=context,
+                result_summary=(f"Stopped the trial of version {meta.version:,} because the runbook "
+                                "selection method changed."),
+                tool_input={"runbook_id": meta.runbook_id, "trial_id": meta.trial_id, "version": meta.version,
+                            "ended_because": "selection_changed", "from": old, "to": new, "trial": evidence},
+            )
+        except Exception as exc:  # noqa: BLE001 - the read-time end is the backstop
+            log.warning("runbook trial %s not ended after a selection method change: %s", meta.trial_id[:80], exc)
+            continue
+        ended_ids.append(meta.trial_id)
+        invalidate_trial_views()
+        _note_changed(state)
+        try:
+            from ..engine.runbook_trial_shadow import notify_selection_changed
+
+            await notify_selection_changed(state.real_trial_shadows.env, ended, title=title or meta.runbook_id,
+                                           old=old, new=new)
+        except Exception as exc:  # noqa: BLE001 - a notice never affects a trial
+            log.info("runbook trial notice not sent after a selection method change: %s", exc)
+    try:
+        await state.control_audit.record_strict(
+            action_type=ActionType.STATUS, action="runbook.selection_changed", surface="settings",
+            actor=actor, actor_type="human",
+            target=AuditTarget(type="setting", id="runbooks.selection", label="How a runbook is chosen"),
+            tool_input={"from": old, "to": new, "trials_ended": ended_ids},
+            result_summary=f"Runbook selection changed from {METHOD_LABELS.get(old, old)} to "
+                           f"{METHOD_LABELS.get(new, new)}.",
+            outcome="success", **context.record_fields(),
+        )
+    except Exception as exc:  # noqa: BLE001 - the settings.updated row already records the change
+        log.warning("runbook.selection_changed audit row not written: %s", exc)
+    return ended_ids
+
+
+async def _runbook_title(state: Any, runbook_id: str) -> str:
+    library = getattr(state, "runbook_library", None)
+    try:
+        record = await library.get(runbook_id) if library is not None else None
+    except Exception:  # noqa: BLE001 - a title is copy only
+        record = None
+    doc = getattr(record, "runbook", None) if record is not None else None
+    version = (getattr(doc, "in_review", None) or getattr(doc, "live", None)) if doc is not None else None
+    return str(getattr(getattr(version, "definition", None), "title", "") or "")
+
+
 __all__ = [
+    "after_settings_saved",
     "apply_demo_selection_mode",
     "hold_selection_mode_in_demo",
     "keep_selection_when_null",

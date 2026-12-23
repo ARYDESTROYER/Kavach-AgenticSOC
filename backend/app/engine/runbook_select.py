@@ -12,9 +12,11 @@ Four methods sit behind ``Preferences.runbooks.selection.mode`` (round decision 
 
 * ``rules`` (the default, D1): today's Applies when matcher (``engine.runbook_match.match``),
   unchanged in choice. The golden Rules table (``tests/fixtures/runbook_selection``) pins it.
-* ``scored``, ``similar`` and ``ai_shortlist``: Weighted score, Similar description and AI picks
-  from a shortlist. They land in parts 2 and 3; until then :func:`select` raises
-  ``NotImplementedError`` for them and nothing calls them.
+* ``scored`` (Weighted score: factors summed, in three stages with exact matches first),
+  ``similar`` (Similar description: lexical BM25 between the detection's words and each
+  runbook's own text, exact matches first) and ``ai_shortlist`` (AI picks from a shortlist:
+  code decides when it is confident; on a close call :func:`select` marks the selection
+  ``needs_model`` and the pipeline alone may ask the model, through ``ask_model``).
 
 Postures: ``guides_agent`` (the investigator is given the runbook), ``people_only`` (attached as
 a checklist for people, never guidance), ``fallback`` (the ``always`` runbook, never guidance)
@@ -29,33 +31,49 @@ status, disposition or decision, and ``engine/case_manager.py`` is never importe
 
 from __future__ import annotations
 
+import asyncio
+import contextvars
+import functools
 import logging
 import re
+import unicodedata
+import weakref
+from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from functools import lru_cache
-from typing import Any, Iterable, Mapping, Sequence
+from typing import Any, AsyncIterator, Awaitable, Callable, Iterable, Mapping, NamedTuple, Sequence, TypeVar
 
 from ..models import (
     CaseSelectionFacts,
+    MatchedCriterion,
     MatchExplanation,
+    MissedCriterion,
     RecordedAiChoice,
+    SelectionAi,
     SelectionAlternative,
+    SelectionFactor,
     SelectionRecord,
     selection_techniques,
 )
 from ..stored_text import single_line
-from ..utils import dotted_get
+from ..utils import dotted_get, round_half_up
 from .runbook_match import (
+    OUTCOME_CRITERIA,
     RULE_PATTERN_PREFIX,
     CaseFacts,
+    Evaluation,
     MatchableRunbook,
     MatchResult,
+    _check,
     case_facts_from_case,
     case_facts_from_cluster,
     describe_explanation,
     glob_match,
     match,
+    present_criteria,
+    split_rule_entries,
     technique_id,
+    technique_matches,
 )
 
 logger = logging.getLogger("tlsoc.engine.runbook_select")
@@ -389,10 +407,15 @@ class SelectionContext:
 
     @property
     def effective_method(self) -> str:
+        """``method`` when given (a preview, Compare or the gate choose any built method), else
+        the configured mode when a person may choose it (SIGNOFF S5: a method that missed its
+        corpus gate runs as Rules even when an in-memory settings copy names it)."""
         if self.method is not None:
             return self.method
+        from ..config import RUNBOOK_SELECTION_AVAILABLE_MODES
+
         mode = getattr(self.config, "mode", None)
-        return mode if mode in SELECTION_METHODS else "rules"
+        return mode if mode in SELECTION_METHODS and mode in RUNBOOK_SELECTION_AVAILABLE_MODES else "rules"
 
 
 def context_from_prefs(prefs: Any, *, method: str | None = None) -> SelectionContext:
@@ -434,6 +457,9 @@ class Selection:
     shortlist: tuple[MatchableRunbook, ...] = ()
     needs_model: bool = False
     match_result: MatchResult | None = field(default=None, compare=False)
+    #: Ties a selection to the preparation it came from (B, C and D), so the model step reuses
+    #: it; ``None`` under Rules.
+    handle: Any = field(default=None, compare=False, repr=False)
 
 
 def _rules_selection(inputs: SelectionInput, result: MatchResult) -> Selection:
@@ -462,25 +488,1305 @@ def _rules_selection(inputs: SelectionInput, result: MatchResult) -> Selection:
     )
 
 
+# --------------------------------------------------------------------------- #
+# The weights and constants of Weighted score, Similar description and AI picks
+# (SELECTION_WEIGHTS_VERSION = 1, SPEC 4.4 to 4.6). A test pins a hash of this table
+# (RBS-D19): a change to any value needs a version bump.
+# --------------------------------------------------------------------------- #
+WEIGHT_RULE = 0.60
+WEIGHT_APPLIES_WHEN = 0.40
+WEIGHT_TECHNIQUE = 0.50
+WEIGHT_TECHNIQUE_PARENT = 0.45
+WEIGHT_TECHNIQUE_FAMILY = 0.35
+WEIGHT_TACTIC = 0.15
+WEIGHT_ENTITY_TYPE = 0.08
+WEIGHT_SOURCE = 0.08
+WEIGHT_SEVERITY = 0.04
+#: The priority factor is ``priority / PRIORITY_DIVISOR`` (0 to 0.05).
+PRIORITY_DIVISOR = 2000
+#: How much a technique counts by where it came from: an operator's declaration in Detection
+#: & Rules, the detection's own fields, or the investigation (after the verdict only).
+ORIGIN_MULTIPLIERS: dict[str, float] = {"operator": 1.0, "source": 0.8, "model": 0.8}
+#: Weighted score candidates within this of each other rank by priority, then id.
+TIE_BAND = 0.01
+BM25_K1 = 1.2
+BM25_B = 0.75
+DOC_MAX_TOKENS = 2000
+QUERY_MAX_TOKENS = 64
+QUERY_RULE_VALUES_MAX = 5
+TOKEN_MIN_CHARS = 3
+#: A trailing ``s`` is stripped from tokens longer than this.
+PLURAL_STRIP_AFTER = 4
+STOP_WORDS: frozenset[str] = frozenset(
+    "a an the of to on in for and or with by from is are be any one our we us it its this that as at".split()
+)
+#: Reciprocal Rank Fusion constant of the AI's shortlist.
+RRF_K = 60
+#: Similar description's list for the shortlist holds runbooks scoring at least this share of
+#: its floor.
+SHORTLIST_SIMILAR_SHARE = 0.6
+SHARED_TERM_MAX_CHARS = 40
+
+
+def weights_table() -> dict[str, Any]:
+    """Every weight and constant the methods other than Rules read, for the version pin."""
+    return {
+        "version": SELECTION_WEIGHTS_VERSION,
+        "rule": WEIGHT_RULE, "applies_when": WEIGHT_APPLIES_WHEN, "technique": WEIGHT_TECHNIQUE,
+        "technique_parent": WEIGHT_TECHNIQUE_PARENT, "technique_family": WEIGHT_TECHNIQUE_FAMILY,
+        "tactic": WEIGHT_TACTIC, "entity_type": WEIGHT_ENTITY_TYPE, "source": WEIGHT_SOURCE,
+        "severity": WEIGHT_SEVERITY, "priority_divisor": PRIORITY_DIVISOR,
+        "origins": dict(sorted(ORIGIN_MULTIPLIERS.items())), "tie_band": TIE_BAND,
+        "bm25_k1": BM25_K1, "bm25_b": BM25_B, "doc_max_tokens": DOC_MAX_TOKENS,
+        "query_max_tokens": QUERY_MAX_TOKENS, "query_rule_values_max": QUERY_RULE_VALUES_MAX,
+        "token_min_chars": TOKEN_MIN_CHARS, "plural_strip_after": PLURAL_STRIP_AFTER,
+        "stop_words": sorted(STOP_WORDS), "rrf_k": RRF_K,
+        "shortlist_similar_share": SHORTLIST_SIMILAR_SHARE,
+    }
+
+
+def weights_table_sha256() -> str:
+    import hashlib
+    import json
+
+    return hashlib.sha256(json.dumps(weights_table(), sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def round4(value: float) -> float:
+    """Four decimals, a half always going up (the Console's Explain builder computes
+    ``Math.floor(x * 10000 + 0.5) / 10000`` on the same doubles)."""
+    return round_half_up(float(value) * 10_000) / 10_000
+
+
+METHOD_LABELS: dict[str, str] = {
+    "rules": "Rules", "scored": "Weighted score", "similar": "Similar description",
+    "ai_shortlist": "AI picks from a shortlist",
+}
+#: The words for a failed AI call (SPEC 9.3).
+AI_FAILURE_WORDS: dict[str, str] = {
+    "budget": "the AI budget for today is used up",
+    "timeout": "it took too long",
+    "provider": "the AI service did not answer",
+    "invalid": "its answer was not on the shortlist",
+    "parse": "its answer could not be read",
+}
+PEOPLE_ONLY_SENTENCE = ("It was not confident enough to guide the agent, so it is a checklist for "
+                        "people only.")
+
+
+# --------------------------------------------------------------------------- #
+# Evidence (shared by B, C and D)
+# --------------------------------------------------------------------------- #
+@lru_cache(maxsize=2048)
+def _tactics_of(technique: str) -> tuple[str, ...]:
+    from . import mitre
+
+    found = mitre.technique(technique)
+    return tuple(found.get("tactics") or ()) if found else ()
+
+
+@lru_cache(maxsize=2048)
+def _technique_words(technique: str) -> str:
+    """The ATT&CK name of ``technique`` from the bundled corpus; a sub-technique also carries
+    its parent's name, as ATT&CK writes it ("Valid Accounts: Cloud Accounts")."""
+    from . import mitre
+
+    found = mitre.technique(technique)
+    name = str(found.get("name") or "") if found else ""
+    if "." in technique:
+        parent = mitre.technique(technique.split(".")[0])
+        parent_name = str(parent.get("name") or "") if parent else ""
+        if parent_name:
+            name = f"{parent_name}: {name}" if name else parent_name
+    return name
+
+
+def _runbook_techniques(definition: Any) -> tuple[str, ...]:
+    """The techniques that choose a runbook under B, C and D: Applies when's ``mitre`` and the
+    header's ``mitre`` (RBS-D26), held to the grammar."""
+    return _techniques_of(tuple(definition.applies_when.mitre or ()), tuple(definition.mitre or ()))
+
+
+@lru_cache(maxsize=4096)
+def _techniques_of(applies: tuple[str, ...], header: tuple[str, ...]) -> tuple[str, ...]:
+    out: list[str] = []
+    for raw in (*applies, *header):
+        technique = technique_id(raw)
+        if technique and technique not in out:
+            out.append(technique)
+    return tuple(out)
+
+
+def _case_techniques(inputs: SelectionInput, config: Any) -> tuple[tuple[str, str], ...]:
+    """``(technique, origin)`` for every technique the case names, operator first."""
+    out: list[tuple[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    use_source = bool(getattr(config, "use_source_techniques", True))
+    groups: list[tuple[str, Iterable[str]]] = [("operator", inputs.operator_techniques)]
+    if use_source:
+        groups.append(("source", inputs.source_techniques))
+    if inputs.basis == BASIS_AFTER:
+        groups.append(("model", inputs.model_techniques))
+    for origin, values in groups:
+        for raw in values:
+            technique = technique_id(raw)
+            if technique and (technique, origin) not in seen:
+                seen.add((technique, origin))
+                out.append((technique, origin))
+    return tuple(out)
+
+
+class _Factor(NamedTuple):
+    """A factor as the hot loop counts it; :meth:`_Member.factor_models` makes the bounded
+    ``SelectionFactor`` records only for the members a selection records."""
+
+    name: str
+    weight: float
+    value: str | None = None
+    origin: str | None = None
+
+
+@dataclass(frozen=True)
+class _Member:
+    """One pool member under B, C and D: whether it is an exact match (RBS-D3) with Rules'
+    evaluation, whether it passed the gates (SPEC 4.2), and its weighted score. The
+    explanation and the factor records are built only when a selection reads them."""
+
+    runbook: MatchableRunbook
+    evaluation: Evaluation | None
+    exact: bool
+    gated: bool
+    score: float
+    factors: tuple[_Factor, ...]
+    evidence: bool
+    structural: bool
+    tier: int
+    matched: tuple[tuple[str, Any], ...] = ()
+    missed: tuple[tuple[str, Any], ...] = ()
+
+    @property
+    def explanation(self) -> MatchExplanation:
+        if self.exact and self.evaluation is not None:
+            return self.evaluation.explanation()
+        return MatchExplanation(
+            tier=self.tier,
+            matched=[MatchedCriterion(criterion=name, value=value) for name, value in self.matched],
+            missed=[MissedCriterion(criterion=name, expected=value, actual=None) for name, value in self.missed],
+        )
+
+    def factor_models(self) -> list[SelectionFactor]:
+        return [SelectionFactor(name=f.name, weight=f.weight, value=f.value, origin=f.origin) for f in self.factors]
+
+
+def _technique_factor(case_techniques: Sequence[tuple[str, str]], runbook_techniques: Sequence[str],
+                      ) -> _Factor | None:
+    """The one technique factor a runbook earns (SPEC 4.4): an equal technique (0.50) or the
+    runbook naming its parent (0.45); else the same base id (0.35); else a shared tactic
+    (0.15); each times the origin multiplier, the best value over every case technique."""
+    if not case_techniques or not runbook_techniques:
+        return None
+    best: tuple[float, _Factor] | None = None
+
+    def offer(weight: float, factor: _Factor) -> None:
+        nonlocal best
+        if best is None or weight > best[0]:
+            best = (weight, factor)
+
+    for technique, origin in case_techniques:
+        multiplier = ORIGIN_MULTIPLIERS[origin]
+        for wanted in runbook_techniques:
+            if technique == wanted:
+                weight = round4(WEIGHT_TECHNIQUE * multiplier)
+            elif _names_parent(wanted, technique):
+                weight = round4(WEIGHT_TECHNIQUE_PARENT * multiplier)
+            else:
+                continue
+            offer(weight, _Factor("technique", weight, technique, origin))
+    if best is not None:
+        return best[1]
+    for technique, origin in case_techniques:
+        multiplier = ORIGIN_MULTIPLIERS[origin]
+        base = technique.split(".")[0]
+        for wanted in runbook_techniques:
+            if wanted.split(".")[0] == base:
+                weight = round4(WEIGHT_TECHNIQUE_FAMILY * multiplier)
+                offer(weight, _Factor("technique_family", weight, technique, origin))
+    if best is not None:
+        return best[1]
+    for technique, origin in case_techniques:
+        multiplier = ORIGIN_MULTIPLIERS[origin]
+        tactics = _tactics_of(technique)
+        if not tactics:
+            continue
+        for wanted in runbook_techniques:
+            shared = [t for t in tactics if t in _tactics_of(wanted)]
+            if shared:
+                weight = round4(WEIGHT_TACTIC * multiplier)
+                offer(weight, _Factor("tactic", weight, shared[0], origin))
+    return best[1] if best is not None else None
+
+
+@lru_cache(maxsize=16384)
+def _names_parent(wanted: str, technique: str) -> bool:
+    """Whether the runbook's ``wanted`` covers the case's ``technique`` (its parent), as
+    :func:`runbook_match.technique_matches` decides; cached, both are grammar-held ids."""
+    return technique_matches(wanted, technique)
+
+
+def _rule_hits(facts: CaseFacts, rule_ids: Iterable[str]) -> list[str]:
+    """The case rule values the runbook's rule ids name under :func:`norm_rule`, or that one of
+    its ``pattern:`` entries matches."""
+    wanted, patterns = _rule_split(tuple(rule_ids))
+    hits: list[str] = []
+    for value in facts.rule_values:
+        if (norm_rule(value) in wanted or any(glob_match(p, value) for p in patterns)) and value not in hits:
+            hits.append(value)
+    return hits
+
+
+@lru_cache(maxsize=4096)
+def _rule_split(rule_ids: tuple[str, ...]) -> tuple[frozenset[str], tuple[str, ...]]:
+    """A runbook's rule ids as :func:`_rule_hits` compares them: the normalised literals and the
+    ``pattern:`` entries."""
+    literals, patterns = split_rule_entries(rule_ids)
+    return frozenset(norm_rule(r) for r in literals) - {""}, tuple(patterns)
+
+
+_EVIDENCE_FACTORS = frozenset({"rule", "applies_when", "technique", "technique_family", "tactic"})
+_GATE_CRITERIA = ("entity_types", "severity_at_least", "sources", "verdicts", "statuses", "any_tags",
+                  "min_event_count")
+
+
+_W_RULE = round4(WEIGHT_RULE)
+_W_APPLIES_WHEN = round4(WEIGHT_APPLIES_WHEN)
+_W_ENTITY_TYPE = round4(WEIGHT_ENTITY_TYPE)
+_W_SOURCE = round4(WEIGHT_SOURCE)
+_W_SEVERITY = round4(WEIGHT_SEVERITY)
+
+
+def _member(item: MatchableRunbook, inputs: SelectionInput, config: Any,
+            case_techniques: Sequence[tuple[str, str]], evaluation: Evaluation | None = None,
+            criteria: Sequence[str] | None = None) -> _Member:
+    """``evaluation`` is Rules' evaluation of ``item`` when Rules matched it (the one match of
+    :func:`_prepare`, so no runbook is evaluated twice); ``None``: Rules did not match it."""
+    definition = item.definition
+    aw = definition.applies_when
+    facts = inputs.facts
+    exact = bool(evaluation is not None and evaluation.matches and evaluation.tier is not None
+                 and evaluation.tier >= 1)
+    factors: list[_Factor] = []
+    matched: list[tuple[str, Any]] = []
+    rule_hits = _rule_hits(facts, aw.rule_ids) if aw.rule_ids else []
+    if rule_hits:
+        factors.append(_Factor("rule", _W_RULE, rule_hits[0]))
+        matched.append(("rule_ids", rule_hits[:20]))
+    if exact:
+        factors.append(_Factor("applies_when", _W_APPLIES_WHEN))
+    technique = _technique_factor(case_techniques, _runbook_techniques(definition))
+    if technique is not None:
+        factors.append(technique)
+        if technique.name == "technique":
+            matched.append(("mitre", [technique.value]))
+    missed: list[tuple[str, Any]] = []
+    gate_missed = False
+    waits_for_outcome = False
+    pending_kept: list[str] = []
+    for name in (present_criteria(aw) if criteria is None else criteria):
+        if name not in _GATE_CRITERIA:
+            continue
+        state, a, b = _check(name, aw, facts)
+        if state == "matched":
+            matched.append((name, a))
+            if name == "entity_types":
+                value = a[0] if isinstance(a, list) and a else a
+                factors.append(_Factor("entity_type", _W_ENTITY_TYPE, str(value)))
+            elif name == "sources":
+                value = a[0] if isinstance(a, list) and a else a
+                factors.append(_Factor("source", _W_SOURCE, str(value)))
+            elif name == "severity_at_least":
+                factors.append(_Factor("severity", _W_SEVERITY, str(aw.severity_at_least)))
+        elif state == "missed":
+            gate_missed = True
+        else:
+            if name in OUTCOME_CRITERIA:
+                waits_for_outcome = True
+            pending_kept.append(name)
+            missed.append((name, a))
+    priority = int(definition.priority)
+    factors.append(_Factor("priority", round4(priority / PRIORITY_DIVISOR), str(priority)))
+    names = {f.name for f in factors}
+    evidence = bool(names & _EVIDENCE_FACTORS)
+    structural = bool({"rule", "applies_when"} & names) or any(
+        f.name in ("technique", "technique_family") and f.origin in ("operator", "source") for f in factors)
+    gated = exact or (not gate_missed and not waits_for_outcome and (not pending_kept or evidence))
+    score = round4(sum(f.weight for f in factors))
+    if exact:
+        assert evaluation is not None
+        tier = int(evaluation.tier or 1)
+    elif "rule" in names:
+        tier = 3
+    elif names & {"technique", "technique_family"}:
+        tier = 2
+    else:
+        tier = 1
+    return _Member(runbook=item, evaluation=evaluation, exact=exact, gated=gated, score=score,
+                   factors=tuple(factors), evidence=evidence, structural=structural, tier=tier,
+                   matched=tuple(matched), missed=tuple(missed))
+
+
+def _band_rank(members: Sequence[_Member], score: Callable[[_Member], float]) -> list[_Member]:
+    """Score descending; candidates within :data:`TIE_BAND` of the first of their band rank by
+    priority descending, then id ascending."""
+    ordered = sorted(members, key=lambda m: (-score(m), m.runbook.id))
+    out: list[_Member] = []
+    while ordered:
+        anchor = score(ordered[0])
+        band = [m for m in ordered if score(m) >= anchor - TIE_BAND - 1e-12]
+        band.sort(key=lambda m: (-int(m.runbook.definition.priority), m.runbook.id))
+        out.extend(band)
+        taken = {id(m) for m in band}
+        ordered = [m for m in ordered if id(m) not in taken]
+    return out
+
+
+def _band_tied(ranked: Sequence[_Member], score: Callable[[_Member], float]) -> int:
+    """How many of the top band share the winner's priority (0 when the id decided nothing)."""
+    if len(ranked) < 2:
+        return 0
+    top = ranked[0]
+    tied = [m for m in ranked if score(m) >= score(top) - TIE_BAND - 1e-12
+            and int(m.runbook.definition.priority) == int(top.runbook.definition.priority)]
+    return len(tied) if len(tied) > 1 else 0
+
+
+# --------------------------------------------------------------------------- #
+# Similar description (SPEC 4.5)
+# --------------------------------------------------------------------------- #
+_TOKEN_RE = re.compile(r"[a-z0-9]+")
+
+
+def tokens(text: str) -> list[str]:
+    """Case folded ``[a-z0-9]`` runs, stop words and tokens under 3 characters dropped, a
+    trailing ``s`` stripped from tokens longer than 4 characters."""
+    out: list[str] = []
+    for raw in _TOKEN_RE.findall(str(text).casefold()):
+        if len(raw) < TOKEN_MIN_CHARS or raw in STOP_WORDS:
+            continue
+        if len(raw) > PLURAL_STRIP_AFTER and raw.endswith("s"):
+            raw = raw[:-1]
+        out.append(raw)
+    return out
+
+
+def _rule_id_words(rule_ids: Iterable[str]) -> list[str]:
+    words: list[str] = []
+    for raw in rule_ids:
+        if not isinstance(raw, str):
+            continue
+        text = raw.strip()
+        if text.startswith(PATTERN_PREFIX):
+            text = text[len(PATTERN_PREFIX):]
+        words.append(text.replace("*", " ").replace("?", " "))
+    return words
+
+
+@lru_cache(maxsize=1024)
+def _document_tokens(key: tuple[Any, ...]) -> tuple[str, ...]:
+    """A runbook's document tokens. ``key`` holds everything the tokens depend on: ``(id,
+    version, origin, published_at, title, summary, use_when, retrieval_queries, rule_ids,
+    techniques)``, so the Demo overlay (which changes rule ids, not the version) is a new key.
+    Thread safe: ``lru_cache`` guards its own structure and the value is an immutable tuple."""
+    (_id, _version, _origin, _published, title, summary, use_when, queries, rule_ids, techniques) = key
+    parts: list[str] = [title, title, summary, use_when, *queries,
+                        *(_technique_words(t) for t in techniques), *_rule_id_words(rule_ids)]
+    out: list[str] = []
+    for part in parts:
+        out.extend(tokens(part))
+        if len(out) >= DOC_MAX_TOKENS:
+            break
+    return tuple(out[:DOC_MAX_TOKENS])
+
+
+@lru_cache(maxsize=1024)
+def _document_index(key: tuple[Any, ...]) -> tuple[Mapping[str, int], int]:
+    from collections import Counter
+    from types import MappingProxyType
+
+    toks = _document_tokens(key)
+    return MappingProxyType(dict(Counter(toks))), len(toks)
+
+
+def _document_key(item: MatchableRunbook) -> tuple[Any, ...]:
+    d = item.definition
+    return (item.id, item.version, item.origin, item.published_at, d.title, d.summary, d.use_when,
+            tuple(d.retrieval_queries or ()), tuple(d.applies_when.rule_ids or ()),
+            _runbook_techniques(d))
+
+
+def query_tokens(inputs: SelectionInput, config: Any) -> tuple[str, ...]:
+    """The case query (a whitelist only, SPEC 4.5): the rule values split into words (at most
+    5 values), the rule names, the operator's descriptions and the ATT&CK names of the
+    techniques; never message text or any other event field. At most 64 tokens, first seen
+    first."""
+    parts: list[str] = []
+    for value in inputs.facts.rule_values[:QUERY_RULE_VALUES_MAX]:
+        parts.append(value)
+    parts.extend(inputs.rule_names)
+    parts.extend(inputs.operator_descriptions)
+    for technique, _origin in _case_techniques(inputs, config):
+        parts.append(_technique_words(technique))
+    out: list[str] = []
+    for part in parts:
+        for token in tokens(part):
+            if token not in out:
+                out.append(token)
+                if len(out) >= QUERY_MAX_TOKENS:
+                    return tuple(out)
+    return tuple(out)
+
+
+@dataclass(frozen=True)
+class _Similar:
+    scores: Mapping[str, float]
+    contributions: Mapping[str, tuple[tuple[str, float], ...]]
+
+
+def _bm25(pool: Sequence[MatchableRunbook], query: Sequence[str]) -> _Similar:
+    """BM25 (k1 1.2, b 0.75) of ``query`` against every pool member, the statistics over the
+    whole pool (SPEC 4.5)."""
+    import math
+
+    indexes = [(_document_index(_document_key(item)), item.id) for item in pool]
+    n_docs = len(indexes)
+    if not n_docs or not query:
+        return _Similar({item.id: 0.0 for item in pool}, {})
+    avgdl = sum(length for (_tf, length), _id in indexes) / n_docs or 1.0
+    idf: dict[str, float] = {}
+    for token in query:
+        n_t = sum(1 for (tf, _length), _id in indexes if token in tf)
+        idf[token] = math.log(1.0 + (n_docs - n_t + 0.5) / (n_t + 0.5))
+    scores: dict[str, float] = {}
+    contributions: dict[str, tuple[tuple[str, float], ...]] = {}
+    for (tf, length), runbook_id in indexes:
+        parts: list[tuple[str, float]] = []
+        norm = BM25_K1 * (1.0 - BM25_B + BM25_B * length / avgdl)
+        for token in query:
+            freq = tf.get(token, 0)
+            if freq:
+                parts.append((token, idf[token] * freq * (BM25_K1 + 1.0) / (freq + norm)))
+        scores[runbook_id] = round4(sum(c for _t, c in parts))
+        contributions[runbook_id] = tuple(sorted(parts, key=lambda p: (-p[1], p[0])))
+    return _Similar(scores, contributions)
+
+
+# --------------------------------------------------------------------------- #
+# The shared preparation of B, C and D
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class _Prepared:
+    inputs: SelectionInput
+    config: Any
+    fallback_on: bool
+    rules: MatchResult
+    pool: tuple[MatchableRunbook, ...]
+    members: tuple[_Member, ...]
+    exact: tuple[_Member, ...]  # in Rules' order
+    fallback: MatchResult
+    query: tuple[str, ...]
+    similar: _Similar
+
+    def member(self, runbook_id: str) -> _Member | None:
+        return next((m for m in self.members if m.runbook.id == runbook_id), None)
+
+
+def _config_of(ctx: SelectionContext) -> Any:
+    if ctx.config is not None:
+        return ctx.config
+    from ..config import RunbookSelectionConfig
+
+    return RunbookSelectionConfig()
+
+
+def _prepare(inputs: SelectionInput, catalog: Sequence[MatchableRunbook], ctx: SelectionContext,
+             rules: MatchResult | None = None) -> _Prepared:
+    config = _config_of(ctx)
+    if rules is None:
+        rules = match(inputs.facts, catalog, fallback=ctx.fallback)
+    # Rules' evaluation of every runbook it matched, by object: the members reuse it.
+    evaluations = {id(c.runbook): c.evaluation for c in rules.candidates}
+    present = [(item, present_criteria(item.definition.applies_when)) for item in catalog
+               if not item.definition.applies_when.always]
+    present = [(item, names) for item, names in present if names]
+    pool = tuple(item for item, _names in present)
+    case_techniques = _case_techniques(inputs, config)
+    members = tuple(_member(item, inputs, config, case_techniques, evaluations.get(id(item)), names)
+                    for item, names in present)
+    by_id = {m.runbook.id: m for m in members}
+    exact = tuple(by_id[c.runbook.id] for c in rules.candidates
+                  if c.tier >= 1 and c.runbook.id in by_id and by_id[c.runbook.id].exact)
+    always = tuple(item for item in catalog if item.definition.applies_when.always)
+    fallback = match(inputs.facts, always, fallback=True) if ctx.fallback and always else MatchResult(None, None)
+    query = query_tokens(inputs, config)
+    similar = _bm25(pool, query)
+    return _Prepared(inputs=inputs, config=config, fallback_on=ctx.fallback, rules=rules, pool=pool,
+                     members=members, exact=exact, fallback=fallback, query=query, similar=similar)
+
+
+def _num(value: float | None) -> str:
+    if value is None:
+        return ""
+    text = f"{round4(value):.4f}".rstrip("0").rstrip(".")
+    return text or "0"
+
+
+def _ranked_picks(ranked: Sequence[_Member], score: Callable[[_Member], float]) -> tuple[RankedPick, ...]:
+    return tuple(RankedPick(runbook=m.runbook, tier=m.tier, score=score(m), explanation=m.explanation)
+                 for m in ranked[:5])
+
+
+def _alternatives(ranked: Sequence[_Member], score: Callable[[_Member], float]) -> list[SelectionAlternative]:
+    return [SelectionAlternative(id=m.runbook.id, tier=m.tier, score=score(m)) for m in ranked[1:4]]
+
+
+def _fallback_or_none(prep: _Prepared, method: str, record: dict[str, Any]) -> Selection:
+    """No candidate: the fallback (posture ``fallback``) or nothing (``none``)."""
+    winner, explanation = prep.fallback.winner, prep.fallback.explanation
+    posture = "fallback" if winner is not None else "none"
+    rec = SelectionRecord(method=method, posture=posture, basis=prep.inputs.basis,
+                          weights_version=SELECTION_WEIGHTS_VERSION, exact_matches=len(prep.exact),
+                          facts_recorded=prep.inputs.facts_recorded, **record)
+    return Selection(method=method, winner=winner, explanation=explanation, posture=posture,
+                     tier=0 if winner is not None else None, tied=0, record=rec)
+
+
+def _member_selection(prep: _Prepared, method: str, member: _Member, posture: str, *,
+                      ranked: Sequence[_Member], score: Callable[[_Member], float], tied: int,
+                      record: dict[str, Any]) -> Selection:
+    explanation = member.explanation
+    if tied:
+        explanation = explanation.model_copy(update={"tie": True})
+    rec = SelectionRecord(method=method, posture=posture, basis=prep.inputs.basis,
+                          weights_version=SELECTION_WEIGHTS_VERSION, exact_matches=len(prep.exact),
+                          facts_recorded=prep.inputs.facts_recorded, alternatives=_alternatives(ranked, score),
+                          **record)
+    return Selection(method=method, winner=member.runbook, explanation=explanation, posture=posture,
+                     tier=member.tier, tied=tied, record=rec, ranked=_ranked_picks(ranked, score))
+
+
+# --------------------------------------------------------------------------- #
+# Method B, Weighted score (SPEC 4.4)
+# --------------------------------------------------------------------------- #
+def _scored_stages(prep: _Prepared) -> tuple[list[_Member], list[_Member], list[_Member]]:
+    bar = float(prep.config.min_score)
+    score = lambda m: m.score  # noqa: E731
+    gated = [m for m in prep.members if m.gated]
+    stage1 = _band_rank([m for m in gated if m.exact], score)
+    stage2 = _band_rank([m for m in gated if not m.exact and m.score >= bar and m.structural], score)
+    taken = {m.runbook.id for m in stage2}
+    stage3 = _band_rank([m for m in gated if not m.exact and m.runbook.id not in taken
+                         and m.score >= bar / 2 and m.evidence], score)
+    return stage1, stage2, stage3
+
+
+def _select_scored(prep: _Prepared) -> Selection:
+    bar = float(prep.config.min_score)
+    score = lambda m: m.score  # noqa: E731
+    stage1, stage2, stage3 = _scored_stages(prep)
+    ranked = [*stage1, *stage2, *stage3]
+    if stage1:
+        chosen, posture = stage1, "guides_agent"
+    elif stage2:
+        chosen, posture = stage2, "guides_agent"
+    elif stage3:
+        chosen, posture = stage3, "people_only"
+    else:
+        best = max((m.score for m in prep.members if m.gated), default=None)
+        return _fallback_or_none(prep, "scored", {"bar": bar, "score": best})
+    winner = chosen[0]
+    runner = ranked[1] if len(ranked) > 1 else None
+    record = {"score": winner.score, "bar": bar, "factors": winner.factor_models(),
+              "runner_up": runner.runbook.id if runner else None,
+              "runner_up_score": runner.score if runner else None}
+    return _member_selection(prep, "scored", winner, posture, ranked=ranked, score=score,
+                             tied=_band_tied(chosen, score), record=record)
+
+
+# --------------------------------------------------------------------------- #
+# Method C, Similar description (SPEC 4.5)
+# --------------------------------------------------------------------------- #
+def _similar_score(prep: _Prepared) -> Callable[[_Member], float]:
+    return lambda m: prep.similar.scores.get(m.runbook.id, 0.0)
+
+
+def _similar_rank(members: Sequence[_Member], score: Callable[[_Member], float]) -> list[_Member]:
+    return sorted(members, key=lambda m: (-score(m), -int(m.runbook.definition.priority), m.runbook.id))
+
+
+def _shared_terms(prep: _Prepared, runbook_id: str) -> tuple[list[str], list[str]]:
+    contributions = prep.similar.contributions.get(runbook_id, ())
+    terms = [t[:SHARED_TERM_MAX_CHARS] for t, _c in contributions][:8]
+    used: list[str] = []
+    wanted = set(terms)
+    for name in prep.inputs.rule_names:
+        if wanted & set(tokens(name)) and name not in used:
+            used.append(name)
+        if len(used) >= 2:
+            break
+    return terms, used
+
+
+def _similar_record(prep: _Prepared, winner: _Member, runner: _Member | None,
+                    score: Callable[[_Member], float]) -> dict[str, Any]:
+    terms, used = _shared_terms(prep, winner.runbook.id)
+    return {"score": score(winner), "bar": float(prep.config.similar_min_score),
+            "runner_up": runner.runbook.id if runner else None,
+            "runner_up_score": score(runner) if runner else None,
+            "shared_terms": terms, "rule_names_used": used}
+
+
+def _select_similar(prep: _Prepared) -> Selection:
+    floor = float(prep.config.similar_min_score)
+    margin = float(prep.config.similar_margin)
+    score = _similar_score(prep)
+    if prep.exact:
+        ranked = _similar_rank(prep.exact, score)
+        winner = ranked[0]
+        if len(ranked) >= 2:
+            top, second = score(ranked[0]), score(ranked[1])
+            if not (top >= floor and second <= (1.0 - margin) * top):
+                winner = prep.exact[0]  # the exact match Rules ranks first
+                ranked = [winner, *[m for m in ranked if m is not winner]]
+        runner = ranked[1] if len(ranked) > 1 else None
+        tied = len(prep.rules.tied) if winner is prep.exact[0] and prep.rules.tied else 0
+        return _member_selection(prep, "similar", winner, "guides_agent", ranked=ranked, score=score,
+                                 tied=tied, record=_similar_record(prep, winner, runner, score))
+    gated = [m for m in prep.members if m.gated and score(m) > 0]
+    ranked = _similar_rank(gated, score)
+    if not ranked:
+        return _fallback_or_none(prep, "similar", {"bar": floor})
+    winner = ranked[0]
+    runner = ranked[1] if len(ranked) > 1 else None
+    top = score(winner)
+    second = score(runner) if runner is not None else 0.0
+    confident = top >= floor and second <= (1.0 - margin) * top
+    if confident and winner.structural:
+        posture = "guides_agent"
+    elif top >= floor:
+        posture = "people_only"
+    else:
+        return _fallback_or_none(prep, "similar", {"bar": floor, "score": top})
+    tied = 2 if runner is not None and second == top and int(runner.runbook.definition.priority) == int(
+        winner.runbook.definition.priority) else 0
+    return _member_selection(prep, "similar", winner, posture, ranked=ranked, score=score, tied=tied,
+                             record=_similar_record(prep, winner, runner, score))
+
+
+# --------------------------------------------------------------------------- #
+# Method D, AI picks from a shortlist: the code path (SPEC 4.6; the model call is ``ask_model``)
+# --------------------------------------------------------------------------- #
+def _rrf(lists: Sequence[Sequence[_Member]], *, limit: int, first: Sequence[_Member] = ()) -> list[_Member]:
+    """Reciprocal Rank Fusion (k = 60) of ``lists``, ties by id, ``first`` kept at the head."""
+    scores: dict[str, float] = {}
+    members: dict[str, _Member] = {}
+    for ranking in lists:
+        for rank, member in enumerate(ranking, start=1):
+            scores[member.runbook.id] = scores.get(member.runbook.id, 0.0) + 1.0 / (RRF_K + rank)
+            members[member.runbook.id] = member
+    out: list[_Member] = []
+    for member in first:
+        if member.runbook.id not in {m.runbook.id for m in out}:
+            out.append(member)
+    for runbook_id in sorted(scores, key=lambda i: (-scores[i], i)):
+        if runbook_id not in {m.runbook.id for m in out}:
+            out.append(members[runbook_id])
+    return out[:limit]
+
+
+def _ai_record(prep: _Prepared, member: _Member | None, *, decided_by: str, ai: SelectionAi,
+               fallback_reason: str | None = None) -> dict[str, Any]:
+    record: dict[str, Any] = {"decided_by": decided_by, "ai": ai, "bar": float(prep.config.min_score)}
+    if fallback_reason is not None:
+        record["fallback_reason"] = fallback_reason
+    if member is not None:
+        record["score"] = member.score
+        record["factors"] = member.factor_models()
+    return record
+
+
+def _ai_selection(prep: _Prepared, member: _Member, posture: str, *, ranked: Sequence[_Member],
+                  decided_by: str, ai: SelectionAi, fallback_reason: str | None = None,
+                  needs_model: bool = False, shortlist: Sequence[_Member] = ()) -> Selection:
+    score = lambda m: m.score  # noqa: E731
+    order = [member, *[m for m in ranked if m is not member]]
+    selection = _member_selection(prep, "ai_shortlist", member, posture, ranked=order, score=score, tied=0,
+                                  record=_ai_record(prep, member, decided_by=decided_by, ai=ai,
+                                                    fallback_reason=fallback_reason))
+    return replace(selection, shortlist=tuple(m.runbook for m in shortlist), needs_model=needs_model)
+
+
+def _wrap_ai(selection: Selection, prep: _Prepared, *, decided_by: str, ai: SelectionAi,
+             fallback_reason: str | None = None, shortlist: Sequence[_Member] = ()) -> Selection:
+    """Another method's selection presented as AI picks' (``decided_by`` names it)."""
+    data = selection.record.model_dump()
+    data.update(method="ai_shortlist", decided_by=decided_by, ai=ai.model_dump(),
+                weights_version=SELECTION_WEIGHTS_VERSION)
+    if fallback_reason is not None:
+        data["fallback_reason"] = fallback_reason
+    record = SelectionRecord.model_validate(data)
+    return replace(selection, method="ai_shortlist", record=record,
+                   shortlist=tuple(m.runbook for m in shortlist))
+
+
+@dataclass(frozen=True)
+class _AiPlan:
+    """What D's code path settled, or the close call it leaves to the model."""
+
+    exact: bool
+    shortlist: tuple[_Member, ...]
+    code_pick: Selection | None  # decided by code (no model call)
+    scored: Selection
+    similar: Selection
+    #: The confident code pick whether or not ``ai_close_calls_only`` lets it decide alone.
+    code_candidate: Selection | None = None
+
+
+def _ai_plan(prep: _Prepared) -> _AiPlan:
+    config = prep.config
+    size = int(config.ai_shortlist_size)
+    close_calls_only = bool(config.ai_close_calls_only)
+    scored = _select_scored(prep)
+    similar = _select_similar(prep)
+    if prep.exact:
+        b_pick = prep.member(scored.winner.id) if scored.winner is not None else None
+        c_pick = prep.member(similar.winner.id) if similar.winner is not None else None
+        b_rank = _band_rank(prep.exact, lambda m: m.score)
+        c_rank = _similar_rank(prep.exact, _similar_score(prep))
+        head = [m for m in (b_pick, c_pick) if m is not None]
+        shortlist = tuple(_rrf([b_rank, c_rank], limit=max(size, len({m.runbook.id for m in head})), first=head))
+        if b_pick is not None and c_pick is not None and b_pick.runbook.id == c_pick.runbook.id and (
+                close_calls_only or len(prep.exact) < 2):
+            code = _wrap_ai(scored, prep, decided_by="scored", ai=SelectionAi(outcome="not_needed"))
+            return _AiPlan(True, shortlist, code, scored, similar, code)
+        return _AiPlan(True, shortlist, None, scored, similar)
+    code_pick: Selection | None = None
+    if scored.posture == "guides_agent" and similar.posture == "guides_agent":
+        if scored.winner is not None and similar.winner is not None and scored.winner.id == similar.winner.id:
+            code_pick = _wrap_ai(scored, prep, decided_by="scored", ai=SelectionAi(outcome="not_needed"))
+    elif scored.posture == "guides_agent":
+        code_pick = _wrap_ai(scored, prep, decided_by="scored", ai=SelectionAi(outcome="not_needed"))
+    elif similar.posture == "guides_agent":
+        code_pick = _wrap_ai(similar, prep, decided_by="similar", ai=SelectionAi(outcome="not_needed"))
+    bar = float(config.min_score)
+    floor = float(config.similar_min_score)
+    sim = _similar_score(prep)
+    gated = [m for m in prep.members if m.gated]
+    b_list = _band_rank([m for m in gated if m.score >= bar / 2 and m.evidence], lambda m: m.score)
+    c_list = _similar_rank([m for m in gated if sim(m) >= SHORTLIST_SIMILAR_SHARE * floor and sim(m) > 0], sim)
+    first: list[_Member] = []
+    if code_pick is not None and not close_calls_only and code_pick.winner is not None:
+        member = prep.member(code_pick.winner.id)
+        if member is not None:
+            first.append(member)
+    shortlist = tuple(_rrf([b_list, c_list], limit=size, first=first))
+    return _AiPlan(False, shortlist, code_pick if close_calls_only else None, scored, similar, code_pick)
+
+
+def ai_structural(selection: Selection, runbook_id: str) -> bool:
+    """Whether the AI choosing ``runbook_id`` would be structurally backed (RBS-D4)."""
+    prep = selection_prepared(selection)
+    member = prep.member(runbook_id) if prep is not None else None
+    return bool(member is not None and member.structural)
+
+
+def _ai_choice_selection(prep: _Prepared, plan: _AiPlan, choice: str | None, confidence: str | None, *,
+                         ai: SelectionAi) -> Selection:
+    """The selection for an AI answer (``choice`` a shortlist id, or ``None`` for none)."""
+    shortlist = plan.shortlist
+    if choice is None:
+        if plan.exact:
+            return _wrap_ai(plan.scored, prep, decided_by="scored", ai=ai, shortlist=shortlist)
+        fallback = _fallback_or_none(prep, "ai_shortlist", {"decided_by": "ai_shortlist", "ai": ai})
+        return replace(fallback, shortlist=tuple(m.runbook for m in shortlist))
+    member = next(m for m in shortlist if m.runbook.id == choice)
+    if plan.exact:
+        posture = "guides_agent"
+    else:
+        posture = "guides_agent" if confidence in ("high", "medium") and member.structural else "people_only"
+    return _ai_selection(prep, member, posture, ranked=list(shortlist), decided_by="ai_shortlist", ai=ai,
+                         shortlist=shortlist)
+
+
+def _select_ai(prep: _Prepared) -> Selection:
+    plan = _ai_plan(prep)
+    if plan.code_pick is not None:
+        return replace(plan.code_pick, shortlist=tuple(m.runbook for m in plan.shortlist))
+    shortlist = plan.shortlist
+    ids = [m.runbook.id for m in shortlist]
+    if not plan.exact:
+        if not shortlist:
+            return _fallback_or_none(prep, "ai_shortlist", {
+                "decided_by": "ai_shortlist", "ai": SelectionAi(outcome="not_needed")})
+        candidate = plan.code_candidate
+        if len(shortlist) == 1 and candidate is not None and candidate.winner is not None \
+                and candidate.winner.id == ids[0]:
+            return replace(candidate, shortlist=tuple(m.runbook for m in shortlist))
+        if len(shortlist) == 1:
+            ai = SelectionAi(outcome="not_needed", shortlist=ids)
+            posture = "people_only"
+            return _ai_selection(prep, shortlist[0], posture, ranked=list(shortlist), decided_by="ai_shortlist",
+                                 ai=ai, shortlist=shortlist)
+    recorded = prep.inputs.ai_choice if prep.inputs.basis == BASIS_AFTER else None
+    if recorded is not None and (recorded.runbook_id is None or recorded.runbook_id in ids):
+        ai = SelectionAi(asked=True, outcome="reused", shortlist=ids, choice=recorded.runbook_id,
+                         confidence=recorded.confidence)
+        return _ai_choice_selection(prep, plan, recorded.runbook_id, recorded.confidence, ai=ai)
+    ai = SelectionAi(outcome="not_asked", shortlist=ids)
+    candidate = plan.code_candidate
+    if plan.exact:
+        selection = _wrap_ai(plan.scored, prep, decided_by="scored", ai=ai, shortlist=shortlist)
+    elif candidate is not None and candidate.winner is not None:
+        # Asking on every shortlist (``ai_close_calls_only`` off) without the model: the
+        # confident code pick stands rather than a people-only first entry.
+        decided = candidate.record.decided_by or "scored"
+        source = plan.scored if decided == "scored" else plan.similar
+        selection = _wrap_ai(source, prep, decided_by=decided, ai=ai, shortlist=shortlist)
+    else:
+        selection = _ai_selection(prep, shortlist[0], "people_only", ranked=list(shortlist),
+                                  decided_by="ai_shortlist", ai=ai, shortlist=shortlist)
+    return replace(selection, needs_model=True)
+
+
+# --------------------------------------------------------------------------- #
+# The selector
+# --------------------------------------------------------------------------- #
+#: The preparation behind a selection, kept so the model step (``ask_model``) and the
+#: answer's posture reuse it without recomputing. Weak keys: an entry lives as long as its
+#: selection.
+_PREPARED: "weakref.WeakKeyDictionary[Any, _Prepared]" = weakref.WeakKeyDictionary()
+
+
+class _Handle:
+    """A weak-referenceable token tying a selection to its preparation."""
+
+    __slots__ = ("__weakref__",)
+
+
+def selection_prepared(selection: Selection) -> _Prepared | None:
+    handle = selection.handle
+    return _PREPARED.get(handle) if handle is not None else None
+
+
+def _with_handle(selection: Selection, prep: _Prepared) -> Selection:
+    handle = _Handle()
+    _PREPARED[handle] = prep
+    return replace(selection, handle=handle)
+
+
 def select(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx: SelectionContext) -> Selection:
     """Choose a runbook for ``inputs`` from ``catalog`` (the matchable catalogue: Published
     versions and the built-ins no Published copy replaces) by the method of ``ctx``. Pure and
-    deterministic; the code path only (no model is ever called here)."""
+    deterministic; the code path only (no model is ever called here; AI picks marks a close
+    call ``needs_model``)."""
     method = ctx.effective_method
+    entries = tuple(catalog)
     if method == "rules":
-        result = match(inputs.facts, tuple(catalog), fallback=ctx.fallback)
+        result = match(inputs.facts, entries, fallback=ctx.fallback)
         return _rules_selection(inputs, result)
-    if method in SELECTION_METHODS:
-        raise NotImplementedError(f"the {method} selection method lands in a later part")
-    raise ValueError(f"unknown selection method {method!r}")
+    if method not in SELECTION_METHODS:
+        raise ValueError(f"unknown selection method {method!r}")
+    prep = _prepare(inputs, entries, ctx)
+    if method == "scored":
+        selection = _select_scored(prep)
+    elif method == "similar":
+        selection = _select_similar(prep)
+    else:
+        selection = _select_ai(prep)
+    return _with_handle(selection, prep)
+
+
+def select_all(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx: SelectionContext,
+               ) -> dict[str, Selection]:
+    """Every method's code path pick on one input, sharing one preparation (Compare)."""
+    entries = tuple(catalog)
+    prep = _prepare(inputs, entries, ctx)
+    rules = _rules_selection(inputs, prep.rules)
+    return {
+        "rules": rules,
+        "scored": _with_handle(_select_scored(prep), prep),
+        "similar": _with_handle(_select_similar(prep), prep),
+        "ai_shortlist": _with_handle(_select_ai(prep), prep),
+    }
+
+
+def apply_ai_answer(selection: Selection, *, choice: str | None, confidence: str | None, reason: str | None,
+                    model: str | None = None, tokens_used: int | None = None) -> Selection:
+    """The selection an AI answer gives for a close call (``selection.needs_model``):
+    ``choice`` a shortlist id or ``None`` (none). Raises ``ValueError`` for an id not on the
+    shortlist (the caller records ``invalid`` and falls back)."""
+    prep = selection_prepared(selection)
+    if prep is None or not selection.needs_model:
+        raise ValueError("this selection is not a close call")
+    plan = _ai_plan(prep)
+    ids = [m.runbook.id for m in plan.shortlist]
+    if choice is not None and choice not in ids:
+        raise ValueError("the answer names a runbook that is not on the shortlist")
+    level = confidence if confidence in ("high", "medium", "low") else "low"
+    ai = SelectionAi(asked=True, outcome="answered" if choice is not None else "none", shortlist=ids,
+                     choice=choice, confidence=level, reason=reason, model=model, tokens=tokens_used)
+    return _with_handle(_ai_choice_selection(prep, plan, choice, level, ai=ai), prep)
+
+
+def ai_failure_selection(selection: Selection, reason: str, *, model: str | None = None,
+                         tokens_used: int | None = None) -> Selection:
+    """A failed AI call (SPEC 4.6 step 7): Weighted score's result with its posture when it has
+    a pick (guides or people only), else Rules'. ``decided_by`` names the method used and
+    ``fallback_reason`` the failure. Between exact matches, Weighted score's exact match
+    guides."""
+    prep = selection_prepared(selection)
+    if prep is None:
+        raise ValueError("this selection carries no preparation")
+    plan = _ai_plan(prep)
+    ids = [m.runbook.id for m in plan.shortlist]
+    ai = SelectionAi(asked=reason not in ("budget",), outcome=reason, shortlist=ids, model=model,
+                     tokens=tokens_used)
+    scored = plan.scored
+    if scored.winner is not None and scored.posture in ("guides_agent", "people_only"):
+        out = _wrap_ai(scored, prep, decided_by="scored", ai=ai, fallback_reason=reason, shortlist=plan.shortlist)
+    else:
+        rules = _rules_selection(prep.inputs, prep.rules)
+        out = _wrap_ai(rules, prep, decided_by="rules", ai=ai, fallback_reason=reason, shortlist=plan.shortlist)
+    return _with_handle(out, prep)
+
+
+# --------------------------------------------------------------------------- #
+# The AI call (part 3, SPEC 4.6.1): pure helpers and the one awaited step
+# --------------------------------------------------------------------------- #
+#: The AI's answer may take this long (RBS-D8); its time sits outside the case clock.
+AI_CALL_TIMEOUT_SECONDS = 20.0
+#: The output budget of the call: the rule's model setting held between these (the floor and
+#: the ceiling the runbook AI help uses for the same JSON shape).
+AI_MAX_TOKENS_FLOOR = 300
+AI_MAX_TOKENS_CEILING = 900
+#: The failure codes of a call (SPEC 4.6 step 7).
+AI_FAILURE_CODES = ("budget", "timeout", "provider", "invalid", "parse")
+FACT_SHEET_RULES_MAX = 5
+FACT_SHEET_RULE_MAX_CHARS = 200
+FACT_SHEET_TECHNIQUES_MAX = 20
+#: The AI's reason as the record keeps it: plain text, at most 280 characters.
+SELECTION_REASON_LIMIT = 280
+
+
+class AiCallFailed(Exception):
+    """The call failed before an answer (``reason`` one of :data:`AI_FAILURE_CODES`)."""
+
+    def __init__(self, reason: str, *, model: str | None = None, tokens: int | None = None) -> None:
+        super().__init__(reason)
+        self.reason = reason if reason in AI_FAILURE_CODES else "provider"
+        self.model = model
+        self.tokens = tokens
+
+
+@dataclass(frozen=True)
+class AiAnswer:
+    """What the model returned for one call: its text, the model that answered and the tokens
+    the call used (never its cost)."""
+
+    text: str
+    model: str | None = None
+    tokens: int | None = None
+
+
+def ai_max_tokens(configured: Any) -> int:
+    """The call's ``max_tokens``: the rule's model setting held to 300 to 900."""
+    try:
+        value = int(configured)
+    except (TypeError, ValueError):
+        value = AI_MAX_TOKENS_FLOOR
+    return min(max(value, AI_MAX_TOKENS_FLOOR), AI_MAX_TOKENS_CEILING)
+
+
+def fact_sheet(inputs: SelectionInput, *, config: Any = None) -> dict[str, Any]:
+    """The case as the AI reads it (SPEC 4.6.1): names and counts only, never a raw event or
+    message text (#7). Every value is untrusted case data; the caller fences it (#9). ``config``
+    is the selection's own ``runbooks.selection`` block: with ``use_source_techniques`` off no
+    source-reported technique reaches the model (SPEC 5.1, the #9 bound); ``None`` reads every
+    origin."""
+    facts = inputs.facts
+    techniques: list[dict[str, Any]] = []
+    view = config if config is not None else RunbookSelectionConfigView()
+    for technique, origin in _case_techniques(inputs, view):
+        if len(techniques) >= FACT_SHEET_TECHNIQUES_MAX:
+            break
+        techniques.append({"id": technique, "name": _technique_words(technique), "origin": origin})
+    return {
+        "rule_values": [str(v)[:FACT_SHEET_RULE_MAX_CHARS] for v in list(facts.rule_values)[:FACT_SHEET_RULES_MAX]],
+        "rule_names": [str(v)[:FACT_SHEET_RULE_MAX_CHARS] for v in list(inputs.rule_names)[:FACT_SHEET_RULES_MAX]],
+        "techniques": techniques,
+        "entity_kind": sorted(facts.entity_types),
+        "source_types": sorted(set(facts.source_types or ())),
+        "severity": facts.severity,
+        "event_count": facts.event_count,
+    }
+
+
+class RunbookSelectionConfigView:
+    """Every technique origin counts on a fact sheet built without the selection's config (the
+    multipliers are the scorer's)."""
+
+    use_source_techniques = True
+
+
+def shortlist_rows(selection: Selection) -> list[dict[str, Any]]:
+    """The shortlisted runbooks as the prompt lists them: id, title, summary, when to use and
+    the technique lines (``T1110 Brute Force``)."""
+    rows: list[dict[str, Any]] = []
+    for item in selection.shortlist:
+        definition = item.definition
+        lines = []
+        for technique in _runbook_techniques(definition)[:10]:
+            name = _technique_words(technique)
+            lines.append(f"{technique} {name}".strip())
+        rows.append({"id": item.id, "title": definition.title, "summary": definition.summary,
+                     "use_when": getattr(definition, "use_when", "") or "", "techniques": lines})
+    return rows
+
+
+def parse_ai_answer(text: str, shortlist_ids: Sequence[str]) -> tuple[str | None, str, str]:
+    """``(choice, confidence, reason)`` of an answer: ``choice`` a shortlist id or ``None`` for
+    none. Raises :class:`AiCallFailed` with ``parse`` for an unreadable answer and ``invalid``
+    for an id that is not on the shortlist (the answer is an enum, #9)."""
+    from ..utils import extract_json
+
+    try:
+        data = extract_json(text or "")
+    except Exception as exc:  # noqa: BLE001 - any unreadable answer is a parse failure
+        raise AiCallFailed("parse") from exc
+    if not isinstance(data, dict) or "choice" not in data:
+        raise AiCallFailed("parse")
+    raw = data.get("choice")
+    if raw is None or (isinstance(raw, str) and raw.strip().casefold() in ("none", "")):
+        choice: str | None = None
+    elif isinstance(raw, str) and raw.strip() in shortlist_ids:
+        choice = raw.strip()
+    else:
+        raise AiCallFailed("invalid")
+    confidence = data.get("confidence")
+    level = confidence if confidence in ("high", "medium", "low") else "low"
+    reason = " ".join(str(data.get("reason") or "").split())
+    reason = "".join(ch for ch in reason if unicodedata.category(ch)[0] != "C")[:SELECTION_REASON_LIMIT]
+    return choice, level, reason
+
+
+
+async def ask_model(selection: Selection, inputs: SelectionInput,
+                    call: Callable[[list[dict[str, str]]], Awaitable[AiAnswer]]) -> Selection:
+    """AI picks' close call (``selection.needs_model``): build the one prompt (the shortlist as
+    trusted library text, the fact sheet fenced), await ``call`` (the caller's one gateway call,
+    #6) and apply the answer. A failure (:class:`AiCallFailed`, a timeout, any error) falls back
+    by SPEC 4.6 step 7. Never raises for the model's behaviour; the answer is validated against
+    the shortlist, so an injected id can never be chosen (#9)."""
+    from ..agents.prompts import build_runbook_select_messages
+
+    if not selection.needs_model:
+        return selection
+    prep = selection_prepared(selection)
+    sheet = fact_sheet(inputs, config=prep.config if prep is not None else None)
+    messages = build_runbook_select_messages(shortlist=shortlist_rows(selection), fact_sheet=sheet)
+    model: str | None = None
+    tokens: int | None = None
+    try:
+        answer = await call(messages)
+        model, tokens = answer.model, answer.tokens
+        ids = [item.id for item in selection.shortlist]
+        choice, confidence, reason = parse_ai_answer(answer.text, ids)
+    except AiCallFailed as exc:
+        return ai_failure_selection(selection, exc.reason, model=exc.model or model, tokens_used=exc.tokens or tokens)
+    except asyncio.TimeoutError:
+        return ai_failure_selection(selection, "timeout", model=model, tokens_used=tokens)
+    except Exception as exc:  # noqa: BLE001 - a failed call never fails the investigation
+        logger.warning("runbook selection model call failed: %s", type(exc).__name__)
+        return ai_failure_selection(selection, "provider", model=model, tokens_used=tokens)
+    return apply_ai_answer(selection, choice=choice, confidence=confidence, reason=reason,
+                           model=model, tokens_used=tokens)
+
+
+#: Round 21 (RBS-D15): how many runbooks "Suggest a runbook" offers the AI.
+SUGGESTION_POOL_SIZE = 8
+
+
+def suggestion_pool(inputs: SelectionInput, catalog: Iterable[MatchableRunbook], ctx: SelectionContext, *,
+                    limit: int = SUGGESTION_POOL_SIZE) -> tuple[MatchableRunbook, ...]:
+    """The runbooks "Suggest a runbook" offers the AI (RBS-D15): the top ``limit`` by the code
+    ranking (Weighted score's and Similar description's rankings of the gated pool, fused by
+    Reciprocal Rank Fusion, ties by id), filled up to ``limit`` by title when fewer rank. The
+    fallback (an ``always`` runbook) is never offered. Pure; no model call."""
+    entries = tuple(item for item in catalog if not item.definition.applies_when.always)
+    if not entries:
+        return ()
+    prep = _prepare(inputs, entries, ctx)
+    sim = _similar_score(prep)
+    gated = [m for m in prep.members if m.gated]
+    by_score = _band_rank([m for m in gated if m.evidence or m.exact], lambda m: m.score)
+    by_words = _similar_rank([m for m in gated if sim(m) > 0], sim)
+    ranked = [m.runbook for m in _rrf([by_score, by_words], limit=limit)]
+    seen = {item.id for item in ranked}
+    for item in sorted(entries, key=lambda e: (e.definition.title.casefold(), e.id)):
+        if len(ranked) >= limit:
+            break
+        if item.id not in seen:
+            seen.add(item.id)
+            ranked.append(item)
+    return tuple(ranked[:limit])
+
+
+def recorded_ai_choice(selection: Selection, *, at: str) -> RecordedAiChoice | None:
+    """The AI's answer as the case records it (``Case.selection_facts.ai_choice``), so an answer
+    already paid for is reused after the verdict; ``None`` when the AI did not answer."""
+    record = selection.record
+    ai = record.ai
+    if ai is None or not ai.asked or ai.outcome not in ("answered", "none"):
+        return None
+    winner = selection.winner if ai.outcome == "answered" else None
+    return RecordedAiChoice(runbook_id=ai.choice if ai.outcome == "answered" else None,
+                            version=winner.version if winner is not None else None,
+                            confidence=ai.confidence, shortlist=list(ai.shortlist), asked_at=at,
+                            weights_version=SELECTION_WEIGHTS_VERSION)
+
+
+def _factor_words(factor: SelectionFactor) -> str:
+    value = factor.value or ""
+    words = {
+        "rule": f"rule {value}", "applies_when": "Applies when", "technique": f"technique {value}",
+        "technique_family": f"technique family {value}", "tactic": f"shared tactic {value}",
+        "entity_type": f"entity type {value}", "source": f"source {value}",
+        "severity": f"severity {value} or higher", "priority": f"priority {value}",
+    }
+    return words.get(factor.name, factor.name)
+
+
+def _join_words(parts: list[str]) -> str:
+    if len(parts) <= 1:
+        return "".join(parts)
+    return ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _scored_sentence(record: SelectionRecord) -> str:
+    factors = _join_words([_factor_words(f) for f in record.factors])
+    return (f"Chosen by Weighted score: {_num(record.score)} against a bar of {_num(record.bar)}"
+            + (f", from {factors}." if factors else "."))
+
+
+def _similar_sentence(record: SelectionRecord) -> str:
+    text = f"Chosen by Similar description: {_num(record.score)} against {_num(record.runner_up_score or 0)}"
+    if record.shared_terms:
+        return text + f", on the words {_join_words(list(record.shared_terms))}."
+    return text + "."
 
 
 def describe_selection(selection: Selection) -> str:
     """One plain sentence for a selection (the audit ``runbook_reason`` and the case
-    rationale). Rules reads exactly as before: the match explanation's sentence."""
+    rationale, SPEC 9.9). Rules reads exactly as before: the match explanation's sentence."""
     if selection.method == "rules":
         return describe_explanation(selection.explanation, tied=selection.tied)
-    raise NotImplementedError(f"the {selection.method} selection method lands in a later part")
+    record = selection.record
+    if selection.posture in ("fallback", "none") and not (
+            record.ai is not None and record.ai.outcome == "none"):
+        text = describe_explanation(selection.explanation, tied=0)
+    elif selection.method == "scored":
+        text = _scored_sentence(record)
+    elif selection.method == "similar":
+        text = _similar_sentence(record)
+    else:
+        decided = record.decided_by or "ai_shortlist"
+        ai = record.ai
+        if decided == "scored":
+            text = _scored_sentence(record)
+        elif decided == "similar":
+            text = _similar_sentence(record)
+        elif decided == "rules":
+            text = describe_explanation(selection.explanation, tied=selection.tied)
+        elif ai is not None and ai.outcome == "none":
+            text = ("The AI chose none of the shortlist, so the fallback was attached."
+                    if selection.winner is not None else "The AI chose none of the shortlist.")
+        elif ai is not None and ai.outcome == "not_asked":
+            text = (f"AI picks from a shortlist found a close call among {len(ai.shortlist)} runbooks; the AI "
+                    "was not asked here, so the first on the shortlist was chosen.")
+        else:
+            count = len(ai.shortlist) if ai is not None else 0
+            confidence = (ai.confidence if ai is not None else None) or "low"
+            text = f"Chosen by the AI from a shortlist of {count}: {confidence} confidence."
+        if record.fallback_reason in AI_FAILURE_WORDS:
+            label = METHOD_LABELS.get(decided, decided)
+            text = f"The AI could not answer ({AI_FAILURE_WORDS[record.fallback_reason]}), so {label} chose. " + text
+    if selection.posture == "people_only":
+        text = f"{text} {PEOPLE_ONLY_SENTENCE}"
+    return text
+
+
+# --------------------------------------------------------------------------- #
+# Bounded selection work off the event loop (RBS-D21)
+# --------------------------------------------------------------------------- #
+SELECTION_WORK_SLOTS = 2
+_WORK_SLOTS = {"busy": 0}
+
+
+class SelectionBusy(Exception):
+    """Every selection work slot is taken; the route answers 429."""
+
+
+_T = TypeVar("_T")
+
+
+class SelectionSlot:
+    """A held selection work slot. :meth:`run` runs the fold in a worker thread; the slot is
+    released once the ``async with`` block has ended and every thread it started has returned,
+    so a cancelled request never frees its slot while its fold still runs (RBS-D21: at most
+    :data:`SELECTION_WORK_SLOTS` folds at a time, cancelled or not)."""
+
+    def __init__(self) -> None:
+        self._threads = 0
+        self._closed = False
+        self._released = False
+
+    async def run(self, fn: Callable[..., _T], /, *args: Any, **kwargs: Any) -> _T:
+        """``fn(*args, **kwargs)`` in a worker thread (as :func:`asyncio.to_thread`, context
+        variables copied). Cancelling the caller does not cancel the thread; the slot stays
+        taken until it returns."""
+        loop = asyncio.get_running_loop()
+        context = contextvars.copy_context()
+        future = loop.run_in_executor(None, functools.partial(context.run, fn, *args, **kwargs))
+        self._threads += 1
+        future.add_done_callback(self._thread_done)
+        return await asyncio.shield(future)
+
+    def _thread_done(self, _future: Any) -> None:
+        self._threads -= 1
+        self._release_if_idle()
+
+    def _close(self) -> None:
+        self._closed = True
+        self._release_if_idle()
+
+    def _release_if_idle(self) -> None:
+        if self._closed and self._threads == 0 and not self._released:
+            self._released = True
+            _WORK_SLOTS["busy"] -= 1
+
+
+@asynccontextmanager
+async def selection_work_slot() -> AsyncIterator[SelectionSlot]:
+    """One of :data:`SELECTION_WORK_SLOTS` process slots for selection over many cases
+    (Settings Compare, a match preview or a trial preview under a method other than Rules),
+    tried without waiting: :class:`SelectionBusy` when none is free. Run the fold with the
+    slot's :meth:`SelectionSlot.run`, so the slot is held until the thread returns."""
+    if _WORK_SLOTS["busy"] >= SELECTION_WORK_SLOTS:
+        raise SelectionBusy()
+    _WORK_SLOTS["busy"] += 1
+    slot = SelectionSlot()
+    try:
+        yield slot
+    finally:
+        slot._close()  # noqa: SLF001
 
 
 # --------------------------------------------------------------------------- #
@@ -542,21 +1848,46 @@ __all__ = [
     "SELECTION_METHODS",
     "SELECTION_WEIGHTS_VERSION",
     "SOURCE_TECHNIQUE_PATHS",
+    "METHOD_LABELS",
+    "SELECTION_WORK_SLOTS",
     "Selection",
+    "SelectionBusy",
     "SelectionContext",
     "SelectionInput",
+    "ai_failure_selection",
+    "apply_ai_answer",
     "context_from_prefs",
     "describe_selection",
+    "suggestion_pool",
+    "SUGGESTION_POOL_SIZE",
+    "ask_model",
+    "fact_sheet",
+    "parse_ai_answer",
+    "recorded_ai_choice",
+    "shortlist_rows",
+    "AiAnswer",
+    "AiCallFailed",
+    "ai_max_tokens",
+    "AI_CALL_TIMEOUT_SECONDS",
     "extract_selection_facts",
     "glob_match",
     "is_pattern_entry",
     "known_tags",
     "norm_rule",
     "operator_rule_facts",
+    "query_tokens",
+    "round4",
     "scan_legacy_pattern_ids",
     "select",
+    "select_all",
     "selection_input_from_case",
+    "selection_prepared",
+    "SelectionSlot",
+    "selection_work_slot",
     "selection_input_from_cluster",
     "source_types_of",
+    "tokens",
     "values_at",
+    "weights_table",
+    "weights_table_sha256",
 ]
