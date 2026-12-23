@@ -36,7 +36,16 @@ import {
 import type { RunbookEntityType, RunbookVerdict, SeverityLevel } from '@/lib/types-runbooks';
 
 import { selectionOfReason } from '@/soc/runbooks/selection/case-line';
-import { GUIDANCE_SENTENCE, DETAILS_BUTTON, START_ANOTHER, WHY_TITLE } from '@/soc/runbooks/selection/method-words';
+import {
+  DETAILS_BUTTON,
+  GUIDANCE_SENTENCE,
+  HOW_IT_WORKS,
+  RULES_HOW_IT_WORKS,
+  START_ANOTHER,
+  WHY_TITLE,
+  asMethod,
+  howItWorksHeading,
+} from '@/soc/runbooks/selection/method-words';
 import { WhySelection } from '@/soc/runbooks/selection/WhySelection';
 
 import { actorName, attachNote, attachedLine, isMatchExplanation, utcTime, type NameOf } from './model';
@@ -154,6 +163,9 @@ export function WhyAttachedContent({
   const explanation = isMatchExplanation(reason) ? reason : null;
   const record = run.attached_by === 'rule' ? selectionOfReason(reason) : null;
   const rulesView = !record || record.method === 'rules';
+  // The disclosure explains the method that chose this run (review RBS-X5); Rules and older
+  // runs keep the three paragraphs the popover has said since Round 14.
+  const method = record ? asMethod(record.method) : 'rules';
   const note = attachNote(run);
   const who = actorName(run.attached_actor, nameOf);
   let summary: string;
@@ -227,16 +239,19 @@ export function WhyAttachedContent({
           className="inline-flex min-h-6 items-center gap-1 rounded-sm text-xs font-medium text-secondary-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <ChevronDown className={cn('size-3.5 transition-transform duration-fast', how && 'rotate-180')} aria-hidden />
-          How matching works
+          {method === 'rules' ? 'How matching works' : howItWorksHeading(method)}
         </button>
-        <div id={howId} hidden={!how} className="mt-2 space-y-1.5 text-xs text-muted-foreground">
-          <p>
-            The most specific match wins: a rule match beats a technique match, which beats other conditions. Then
-            the higher priority, then the most conditions matched, then the newest published version.
-          </p>
-          <p>When nothing else matches, Generic incident (NIST 800-61) attaches as the fallback, if the fallback is on.</p>
-          <p>Only published runbooks match. Drafts and runbooks in review never attach.</p>
-          {explanation?.tie ? <p>More than one runbook matched equally here; the first by name was chosen.</p> : null}
+        <div id={howId} hidden={!how} className="mt-2 space-y-1.5 text-xs text-muted-foreground" data-why-how={method}>
+          {method === 'rules' ? (
+            <>
+              {RULES_HOW_IT_WORKS.map((p) => (
+                <p key={p}>{p}</p>
+              ))}
+              {explanation?.tie ? <p>More than one runbook matched equally here; the first by name was chosen.</p> : null}
+            </>
+          ) : (
+            <p>{HOW_IT_WORKS[method]}</p>
+          )}
         </div>
       </div>
     </div>
@@ -260,9 +275,14 @@ export function WhyAttachedButton({
   const record = props.run.attached_by === 'rule' ? selectionOfReason(props.run.attached_reason) : null;
   // Close the popover first, then open the next surface once focus is back on this button,
   // so the surface that opens remembers it and hands focus back to it on close.
+  // The popover's exit animation keeps its Details button on the page for a frame, so the
+  // button gets focus back first and the sheet is told where focus returns (review RBS-X1).
   const after = (next: () => void) => () => {
     setOpen(false);
-    window.requestAnimationFrame(() => next());
+    window.requestAnimationFrame(() => {
+      triggerRef.current?.focus();
+      next();
+    });
   };
   return (
     <>
@@ -310,6 +330,7 @@ export function WhyAttachedButton({
             explanation={explanation}
             criteria={<CriteriaList explanation={explanation} />}
             titleOf={props.titleOf}
+            returnFocusRef={triggerRef}
           />
         </React.Suspense>
       ) : null}

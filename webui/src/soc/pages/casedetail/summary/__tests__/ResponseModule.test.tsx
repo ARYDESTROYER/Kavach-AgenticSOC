@@ -138,6 +138,14 @@ describe('ResponseModule: the selection method chip (Round 21, R21-RBS 8.5, RBS-
     expect(screen.getByTestId('summary-response-method')).toHaveTextContent('For people only');
   });
 
+  it('tells a screen reader what the chip is about (review RBS-X16)', () => {
+    measured = 640;
+    const { rerender } = render(<ResponseModule run={withReason('rule', { method: 'scored', posture: 'guides_agent' })} open />);
+    expect(screen.getByTestId('summary-response-method').textContent).toBe('Chosen by Weighted score');
+    rerender(<ResponseModule run={withReason('rule', { method: 'scored', posture: 'people_only' })} open />);
+    expect(screen.getByTestId('summary-response-method').textContent).toBe('Attached For people only');
+  });
+
   it('shows no chip on a run a person started', () => {
     measured = 640;
     render(<ResponseModule run={withReason('person', { method: 'scored', posture: 'guides_agent' })} open />);

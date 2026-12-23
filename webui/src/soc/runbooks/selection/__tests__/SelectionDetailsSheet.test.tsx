@@ -75,7 +75,9 @@ describe('SelectionDetailsSheet', () => {
     renderSheet(AI);
     const sheet = screen.getByTestId('selection-details-sheet');
     expect(within(sheet).getByRole('heading', { name: 'Shortlist' })).toBeInTheDocument();
-    expect(within(sheet).getAllByText('brute-force').length).toBeGreaterThan(0);
+    // The run's own runbook by its title, another the case cannot name by its id (review RBS-X19).
+    const items = within(sheet).getAllByRole('listitem').map((li) => li.textContent);
+    expect(items).toEqual(expect.arrayContaining(['Brute force and password spray', 'account-takeover', 'generic']));
     expect(sheet).toHaveTextContent('Reason (AI text):');
     expect(sheet).toHaveTextContent('The sign-ins failed for many accounts from one address.');
     expect(sheet).toHaveTextContent('How AI picks from a shortlist works');

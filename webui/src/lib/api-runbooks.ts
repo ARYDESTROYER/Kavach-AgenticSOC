@@ -25,6 +25,7 @@ import type {
   RunbookMatchPreviewBody,
   RunbookCaseSelection,
   RunbookSelectionCompareBody,
+  RunbookSelectionMethod,
   RunbookSelectionComparison,
   RunbookSelectionTrialsAffected,
   RunbookMetrics,
@@ -197,10 +198,14 @@ export function compareRunbookSelection(
 /**
  * `GET /api/runbook-selection/trials-affected` (`settings:read`; titles also need
  * `runbooks:read`): the running runbook trials a change of method would end, and the methods a
- * person may choose in this release. In Demo Mode `demo` is true and nothing is listed.
+ * person may choose in this release. In Demo Mode `demo` is true and nothing is listed. `to`,
+ * the method chosen, leaves out the trials recorded under it, which the save keeps running.
  */
-export function getRunbookSelectionTrialsAffected(signal?: AbortSignal): Promise<RunbookSelectionTrialsAffected> {
-  return request<RunbookSelectionTrialsAffected>('GET', 'runbook-selection/trials-affected', { signal });
+export function getRunbookSelectionTrialsAffected(
+  signal?: AbortSignal,
+  to?: RunbookSelectionMethod,
+): Promise<RunbookSelectionTrialsAffected> {
+  return request<RunbookSelectionTrialsAffected>('GET', 'runbook-selection/trials-affected', to ? { query: { to }, signal } : { signal });
 }
 
 /** `POST /api/runbooks/import`: Markdown source, always landing as a draft. */

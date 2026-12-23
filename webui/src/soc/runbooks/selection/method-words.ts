@@ -101,7 +101,10 @@ export const CARD_CHIPS: Readonly<Record<RunbookSelectionMethod, readonly string
  */
 export const UNAVAILABLE_LABEL = 'Not available in this release';
 export const UNAVAILABLE_REASON =
-  'On the test cases it attached the wrong runbook too often, so it did not pass its quality check. Compare methods still shows what it would choose.';
+  'In testing before release it attached the wrong runbook too often, so it is held back. Compare methods still shows what it would choose.';
+
+/** Under the editor's Preview with when the method cannot be chosen in this release (D-31). */
+export const PREVIEW_UNAVAILABLE_NOTE = `${UNAVAILABLE_LABEL}. This shows what it would choose.`;
 
 export const FIELD_MIN_SCORE = {
   label: 'Least score to guide the agent',
@@ -147,8 +150,13 @@ export const DEMO_NOTICE =
 // --------------------------------------------------------------------------- //
 export const CONFIRM_TITLE = 'Change how runbooks are chosen?';
 
+/** "From Rules to Weighted score." (the confirm's first sentence, readable list or not). */
+export function confirmFromTo(from: RunbookSelectionMethod, to: RunbookSelectionMethod): string {
+  return `From ${METHOD_LABEL[from]} to ${METHOD_LABEL[to]}.`;
+}
+
 export function confirmLead(from: RunbookSelectionMethod, to: RunbookSelectionMethod): string {
-  return `From ${METHOD_LABEL[from]} to ${METHOD_LABEL[to]}. Running runbook trials end when you save, because a trial compares runbooks chosen one way. Each keeps its reading so far, and the person who started it is told:`;
+  return `${confirmFromTo(from, to)} Running runbook trials end when you save, because a trial compares runbooks chosen one way. Each keeps its reading so far, and the person who started it is told:`;
 }
 
 export function confirmTrialLine(title: string, version: number): string {
@@ -164,6 +172,8 @@ export function confirmHiddenLine(hidden: number, listed: number): string {
 export const CONFIRM_COMPARISON_CONTINUES = 'The investigator log access comparison continues.';
 export const CONFIRM_UNREADABLE = 'Running runbook trials, if there are any, end when you save.';
 export const CONFIRM_ACTION = 'Change method';
+/** Shown under the cards while the trials a change would end are read (after 200 ms, L rules). */
+export const CONFIRM_CHECKING = 'Checking running runbook trials';
 
 export function confirmCancel(from: RunbookSelectionMethod): string {
   return `Keep ${METHOD_LABEL[from]}`;
@@ -220,12 +230,27 @@ export function scoreText(value: number | null | undefined, maxDigits = 4, minDi
   return text.replace(new RegExp(`(\\.\\d{${minDigits}}\\d*?)0+$`), '$1');
 }
 
-export function scoredSummary(score: number | null | undefined, bar: number | null | undefined): string {
-  return `Score ${scoreText(score)} against a bar of ${scoreText(bar)}.`;
+/**
+ * A score in a plain line (review RBS-X15): two decimals, half up, as the bars and their
+ * captions show it; the four it is computed to when two would misstate how it compares with
+ * `bar` (0.3995 is under a bar of 0.40, never "0.40 against a bar of 0.40"). The Explain panel
+ * always shows the four.
+ */
+export function plainScore(value: number | null | undefined, bar?: number | null): string {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'not recorded';
+  const two = Math.floor((Math.round(value * 10_000) + 50) / 100) / 100;
+  if (typeof bar === 'number' && Number.isFinite(bar) && value >= bar !== two >= bar) return scoreText(value);
+  return two.toFixed(2);
 }
 
+export function scoredSummary(score: number | null | undefined, bar: number | null | undefined): string {
+  return `Score ${plainScore(score, bar)} against a bar of ${plainScore(bar)}.`;
+}
+
+/** No runner-up reads as such, never as a runbook that scored 0. */
 export function similarSummary(score: number | null | undefined, runnerUp: number | null | undefined): string {
-  return `${scoreText(score, 2)} against ${scoreText(runnerUp ?? 0, 2)} for the next runbook.`;
+  if (typeof runnerUp !== 'number') return `${scoreText(score, 2)}; no other runbook came close.`;
+  return `${scoreText(score, 2)} against ${scoreText(runnerUp, 2)} for the next runbook.`;
 }
 
 const CONFIDENCE_WORD = { high: 'high', medium: 'medium', low: 'low' } as const;
@@ -340,12 +365,13 @@ export function otherMethodWhy(
       return picked && pick.explanation ? pick.explanation : 'No Applies when conditions match.';
     case 'scored':
       return picked
-        ? `Score ${scoreText(record.score)} for ${pick.title}.`
-        : `Best score ${scoreText(record.score ?? 0)}, under ${scoreText(record.bar)}.`;
+        ? `Score ${plainScore(record.score, record.bar)} for ${pick.title}.`
+        : `Best score ${plainScore(record.score ?? 0, record.bar)}, under ${plainScore(record.bar)}.`;
     case 'similar':
-      return picked
-        ? `${scoreText(record.score, 2)} against ${scoreText(record.runner_up_score ?? 0, 2)}.`
-        : `No runbook reached ${scoreText(record.bar, 2)}.`;
+      if (!picked) return `No runbook reached ${scoreText(record.bar, 2)}.`;
+      return typeof record.runner_up_score === 'number'
+        ? `${scoreText(record.score, 2)} against ${scoreText(record.runner_up_score, 2)}.`
+        : `${scoreText(record.score, 2)}; no other runbook came close.`;
     case 'ai_shortlist': {
       if (pick.needsAi) {
         const n = Math.max(2, record.ai?.shortlist?.length ?? 0);
@@ -372,6 +398,8 @@ export const COMPARE_FIRST_50 = 'Showing the first 50.';
 export const COMPARE_NO_DIFFERENCES = 'Every method chooses the same on these cases.';
 export const COMPARE_NO_CASES = 'No case in the last 30 days to compare on.';
 export const COMPARE_IN_USE = ' (in use)';
+/** The draft's row in Compare when it is not the method saved (review RBS-X3). */
+export const COMPARE_CHOSEN_NOT_SAVED = ' (chosen, not saved)';
 
 export function compareColumns(inForce: RunbookSelectionMethod): readonly string[] {
   return ['Method', 'Guides the agent', 'For people only', 'Generic incident or none', `Same as ${METHOD_LABEL[inForce]}`, 'Model calls'];
@@ -379,11 +407,12 @@ export function compareColumns(inForce: RunbookSelectionMethod): readonly string
 
 /** AI picks' row in Compare: the close calls and, with `cost:view`, the estimate. */
 export function compareModelCalls(closeCalls: number, cost: number | null | undefined, simulated: boolean): string {
+  const calls = closeCalls === 1 ? '1 close call would ask the AI' : `${closeCalls.toLocaleString()} close calls would ask the AI`;
   if (typeof cost === 'number' && Number.isFinite(cost)) {
     const dollars = cost < 0.01 && cost > 0 ? cost.toFixed(4) : cost.toFixed(2);
-    return `${closeCalls.toLocaleString()} close calls would ask the AI, about $${dollars}${simulated ? ' simulated' : ''}`;
+    return `${calls}, about $${dollars}${simulated ? ' simulated' : ''}`;
   }
-  return `${closeCalls.toLocaleString()} close calls would ask the AI`;
+  return calls;
 }
 
 /** A difference cell: "{title}, for people only", "Close call", the title or "Generic incident or none". */
@@ -427,11 +456,11 @@ export function trialStartMethodLine(method: RunbookSelectionMethod): string {
   return `Cases are counted with the selection method in force, ${METHOD_LABEL[method]}.`;
 }
 
-/** Start runbook's Best match line (8.6): "Best match by Weighted score · score 0.505". */
-export function bestMatchLine(record: Pick<RunbookSelectionRecord, 'method' | 'posture' | 'score'>): string {
+/** Start runbook's Best match line (8.6): "Best match by Weighted score · score 0.51". */
+export function bestMatchLine(record: Pick<RunbookSelectionRecord, 'method' | 'posture' | 'score'> & { bar?: number | null }): string {
   const method = asMethod(record.method);
   let line = `Best match by ${METHOD_LABEL[method]}`;
-  if (method === 'scored' && typeof record.score === 'number') line += ` · score ${scoreText(record.score)}`;
+  if (method === 'scored' && typeof record.score === 'number') line += ` · score ${plainScore(record.score, record.bar)}`;
   if (record.posture === 'people_only') line += ', for people only';
   return line;
 }

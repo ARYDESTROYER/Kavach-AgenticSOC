@@ -161,10 +161,11 @@ export function OtherMethods({ caseId, active, rulesExplanation = null, read = g
         {state.kind === 'ready' ? `${OTHER_METHODS_CAPTION} is shown.` : ''}
       </p>
       {state.kind === 'loading' ? (
-        // Holds the height of the four rows it replaces.
-        <LoadingState label={OTHER_METHODS_LOADING} layout="panel" shape="rows" shapeRows={4} className="min-h-[14rem]" />
+        // Holds the height of the caption, the column names and the four rows it replaces, as
+        // measured on the ready list (review RBS-X19).
+        <LoadingState label={OTHER_METHODS_LOADING} layout="panel" shape="rows" shapeRows={4} className="min-h-[15.5rem]" />
       ) : state.kind === 'error' ? (
-        <div className="min-h-[14rem] space-y-2">
+        <div className="min-h-[15.5rem] space-y-2">
           <p role="alert" className="text-sm text-critical-text">
             {state.message}
           </p>
@@ -174,7 +175,7 @@ export function OtherMethods({ caseId, active, rulesExplanation = null, read = g
           </Button>
         </div>
       ) : (
-        <div className="loading-land min-h-[14rem] space-y-2">
+        <div className="loading-land min-h-[15.5rem] space-y-2">
           <p className="text-xs text-muted-foreground">{OTHER_METHODS_CAPTION}</p>
           {/* The column names, for sighted readers from 640px; each cell names its own for a
               screen reader, so the stacked phone list reads the same. */}

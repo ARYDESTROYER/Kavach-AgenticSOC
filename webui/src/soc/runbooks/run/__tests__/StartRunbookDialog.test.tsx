@@ -134,7 +134,7 @@ describe('StartRunbookDialog', () => {
     });
     renderDialog();
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('Best match by Weighted score · score 0.505')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Best match by Weighted score · score 0.51')).toBeInTheDocument();
     // The groups and the pre-selection are unchanged.
     expect(within(dialog).getByRole('radio', { name: /Brute force and password spray, Best match/ })).toBeChecked();
   });

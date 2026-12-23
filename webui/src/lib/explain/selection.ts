@@ -76,7 +76,7 @@ export function explainSelectionScore(
     summary: `Score ${weightText(score)}: ${factors.map((f, i) => `${labelOf(f)} ${weightText(weights[i] ?? 0)}`).join(', ')}${
       bar !== null ? `, against a bar of ${weightText(bar)}` : ''
     }.`,
-    formula: 'round4(sum of round4(weight of each factor))',
+    formula: "Sum of each factor's weight",
     inputs,
     steps,
     rounding: 'Each weight to 4 decimals half up, then the sum to 4 decimals half up',

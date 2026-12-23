@@ -580,7 +580,7 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     // chunks: Settings, the case page and the runbook editor. Their literals never reach the
     // entry, and none of their modules is on the first-paint graph.
     const entry = readEntry();
-    for (const marker of ['Comparing needs permission to read runbooks and cases.', 'round4(sum of round4']) {
+    for (const marker of ['Comparing needs permission to read runbooks and cases.', 'Each weight to 4 decimals half up']) {
       expect(entry, `entry contains ${marker}`).not.toContain(marker);
     }
     const { files } = firstPaintGraph();

@@ -98,7 +98,7 @@ describe('SelectionCards', () => {
     const ai = screen.getByRole('radio', { name: /^AI picks from a shortlist/ });
     expect(similar).toBeDisabled();
     expect(ai).toBeDisabled();
-    expect(similar).toHaveAccessibleDescription(/Not available in this release\. On the test cases it attached the wrong runbook too often/);
+    expect(similar).toHaveAccessibleDescription(/Not available in this release\. In testing before release it attached the wrong runbook too often/);
     await user.click(similar);
     expect(onChange).not.toHaveBeenCalled();
     expect(screen.getByRole('radio', { name: /^Weighted score/ })).toBeEnabled();

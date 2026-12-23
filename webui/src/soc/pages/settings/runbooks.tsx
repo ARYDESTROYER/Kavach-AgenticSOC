@@ -295,6 +295,7 @@ export function RunbooksSection({ prefs, update, persistedPrefs }: SecProps & { 
       },
     } as Partial<Preferences>);
   const selectionMode = runbookSelectionConfig(prefs).mode;
+  const savedMode = runbookSelectionConfig(persistedPrefs ?? prefs).mode;
   // Round 17: the trial block, merged onto the stored one so a key this editor does not know is kept.
   const trial = runbookTrialConfig(prefs);
   const storedTrial = (stored.trial && typeof stored.trial === 'object' ? stored.trial : {}) as Record<string, unknown>;
@@ -334,10 +335,15 @@ export function RunbooksSection({ prefs, update, persistedPrefs }: SecProps & { 
       {/* With runbooks off, every control below is disabled and dims itself; the group
           titles, captions and help stay at full contrast. */}
       <div className="space-y-10">
-        <SettingsGroup id="runbooks-cases" title="Runbooks on cases" caption={GROUP_CAPTION[selectionMode]}>
-          <React.Suspense fallback={<SelectionRowsFrame mode={selectionMode} />}>
-            <SelectionRows prefs={prefs} persistedPrefs={persistedPrefs ?? prefs} off={off} onChange={setSelection} />
-          </React.Suspense>
+        {/* The caption names the method saved, never an unsaved choice (review RBS-X3). */}
+        <SettingsGroup id="runbooks-cases" title="Runbooks on cases" caption={GROUP_CAPTION[savedMode]}>
+          {/* The anchor is outside the lazy rows, so a cold deep link to it scrolls and flashes
+              while the rows load (review RBS-X4). */}
+          <div id="runbooks-selection" className="scroll-mt-24 divide-y divide-border/70">
+            <React.Suspense fallback={<SelectionRowsFrame mode={selectionMode} />}>
+              <SelectionRows prefs={prefs} persistedPrefs={persistedPrefs ?? prefs} off={off} onChange={setSelection} />
+            </React.Suspense>
+          </div>
           <SettingRow
             variant="switch"
             label="Attach the matching runbook"

@@ -82,17 +82,15 @@ export function SelectionRows({
   return (
     <>
       <SettingRow variant="block" width="form">
-        <div id="runbooks-selection" className="scroll-mt-24">
-          <SelectionCards
-            value={sel.mode}
-            saved={saved}
-            shortlistSize={sel.ai_shortlist_size}
-            available={available}
-            disabled={off}
-            error={error}
-            onChange={(mode: RunbookSelectionMethod) => onChange({ mode })}
-          />
-        </div>
+        <SelectionCards
+          value={sel.mode}
+          saved={saved}
+          shortlistSize={sel.ai_shortlist_size}
+          available={available}
+          disabled={off}
+          error={error}
+          onChange={(mode: RunbookSelectionMethod) => onChange({ mode })}
+        />
       </SettingRow>
       {fields.minScore ? (
         <SettingRow variant="field">
@@ -203,6 +201,7 @@ export function SelectionRows({
             open={compareOpen}
             onOpenChange={setCompareOpen}
             draft={{ ...storedSelectionBlock(prefs), ...sel }}
+            saved={saved}
           />
         </React.Suspense>
       ) : null}

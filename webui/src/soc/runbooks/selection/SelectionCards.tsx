@@ -31,6 +31,7 @@ import { SELECTION_METHODS_AVAILABLE_FALLBACK } from './config';
 import { ConfirmMethodChange, confirmNeeded } from './ConfirmMethodChange';
 import {
   CARD_CHIPS,
+  CONFIRM_CHECKING,
   CONTROL_HELP,
   CONTROL_LABEL,
   DEFAULT_BADGE,
@@ -80,9 +81,17 @@ export interface SelectionCardsProps {
   /** A refused save naming the method (the server's words). */
   error?: string | null;
   onChange: (method: RunbookSelectionMethod) => void;
-  /** Read the trials a change would end (defaults to the API; a test passes its own). */
-  readAffected?: () => Promise<RunbookSelectionTrialsAffected>;
+  /**
+   * Read the trials a change to `to` would end (defaults to the API; a test passes its own).
+   * A trial recorded under `to` keeps running, so it is not listed (review RBS-A7).
+   */
+  readAffected?: (to: RunbookSelectionMethod) => Promise<RunbookSelectionTrialsAffected>;
 }
+
+/** How long a pending read waits before the cards say they are checking (the L rules' 200 ms). */
+export const CHECKING_DELAY_MS = 200;
+
+const readAffectedFor = (to: RunbookSelectionMethod) => getRunbookSelectionTrialsAffected(undefined, to);
 
 interface Pending {
   to: RunbookSelectionMethod;
@@ -97,7 +106,7 @@ export function SelectionCards({
   disabled = false,
   error = null,
   onChange,
-  readAffected = getRunbookSelectionTrialsAffected,
+  readAffected = readAffectedFor,
 }: SelectionCardsProps) {
   const { active: demo } = useDemo();
   const baseId = React.useId();
@@ -118,19 +127,30 @@ export function SelectionCards({
   );
   const [pending, setPending] = React.useState<Pending | null>(null);
   const [checking, setChecking] = React.useState(false);
+  // A read that is still pending after 200 ms says so under the cards (review RBS-X11).
+  const [checkingShown, setCheckingShown] = React.useState(false);
+  React.useEffect(() => {
+    if (!checking) {
+      setCheckingShown(false);
+      return undefined;
+    }
+    const timer = window.setTimeout(() => setCheckingShown(true), CHECKING_DELAY_MS);
+    return () => window.clearTimeout(timer);
+  }, [checking]);
   const asked = React.useRef(0);
 
   const choose = (next: string) => {
     const method = next as RunbookSelectionMethod;
     if (method === value || !available.includes(method)) return;
-    // Back to the method saved now: nothing ends.
-    if (method === saved) {
+    // Back to the method saved now, or a choice the Demo holds (it ends no trial, SIGNOFF W2):
+    // nothing ends, so nothing is asked (review RBS-X12).
+    if (method === saved || demo) {
       onChange(method);
       return;
     }
     const ticket = ++asked.current;
     setChecking(true);
-    readAffected()
+    readAffected(method)
       .then((affected) => {
         if (ticket !== asked.current) return;
         if (confirmNeeded(affected)) setPending({ to: method, affected });
@@ -175,6 +195,8 @@ export function SelectionCards({
       >
         {SELECTION_METHODS.map((method) => {
           const id = `${baseId}-${method}`;
+          const nameId = `${id}-name`;
+          const badgeId = `${id}-badge`;
           const descId = `${id}-desc`;
           const chipsId = `${id}-chips`;
           const reasonId = `${id}-reason`;
@@ -189,22 +211,32 @@ export function SelectionCards({
               data-unavailable={usable ? undefined : 'true'}
               className={cn(
                 'flex min-h-11 items-start gap-3 rounded-lg border bg-card p-3 transition-colors',
-                chosen ? 'border-primary ring-1 ring-inset ring-primary' : 'border-border',
-                usable && !disabled ? 'cursor-pointer hover:bg-hover' : 'cursor-not-allowed bg-muted/40',
+                // Forced colours drop the ring (a box shadow), so the chosen edge is 2px there too.
+                chosen ? 'border-primary ring-1 ring-inset ring-primary forced-colors:border-2' : 'border-border',
+                usable && !disabled ? 'cursor-pointer' : 'cursor-not-allowed bg-muted/40',
+                usable && !disabled && !chosen && 'hover:border-border-strong',
               )}
             >
               <RadioGroupItem
                 id={id}
                 value={method}
                 disabled={!usable || disabled}
+                // The card's label wraps the description too; the name alone names the radio,
+                // and the description, chips and reason describe it once (review RBS-X2).
+                aria-labelledby={method === 'rules' ? `${nameId} ${badgeId}` : nameId}
                 aria-describedby={[descId, chipsId, usable ? null : reasonId].filter(Boolean).join(' ')}
                 className="mt-0.5"
               />
               <span className="min-w-0 flex-1 space-y-1.5">
                 <span className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-semibold text-foreground">{METHOD_LABEL[method]}</span>
+                  <span id={nameId} className="text-sm font-semibold text-foreground">
+                    {METHOD_LABEL[method]}
+                  </span>
                   {method === 'rules' ? (
-                    <span className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs font-medium leading-none text-muted-foreground">
+                    <span
+                      id={badgeId}
+                      className="rounded-sm border border-border bg-muted px-1.5 py-0.5 text-xs font-medium leading-none text-muted-foreground"
+                    >
                       {DEFAULT_BADGE}
                     </span>
                   ) : null}
@@ -214,6 +246,7 @@ export function SelectionCards({
                 </span>
                 <span id={chipsId} className="flex flex-wrap gap-1.5">
                   {CARD_CHIPS[method].map((chip, i) => (
+                    // The card shows hover with its edge, so the chips keep their outline (review RBS-X10).
                     <span key={chip} className="rounded-sm border border-border px-1.5 py-0.5 text-xs leading-none text-foreground">
                       {chip}
                       {i < CARD_CHIPS[method].length - 1 ? <span className="sr-only">,</span> : null}
@@ -230,6 +263,9 @@ export function SelectionCards({
           );
         })}
       </RadioGroup>
+      <p className="min-h-5 text-sm text-muted-foreground" aria-live="polite" data-selection-checking="">
+        {checkingShown ? CONFIRM_CHECKING : ''}
+      </p>
       {error ? (
         <p id={errorId} role="alert" className="text-sm text-critical-text" data-selection-error="">
           {error}

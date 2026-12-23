@@ -28,7 +28,7 @@ import { useElementWidth } from '@/soc/hooks/useElementWidth';
 
 import { nextStep, numberedSteps, phaseCounts, phaseTabName, runProgress, type NumberedStep } from '@/soc/runbooks/run/model';
 import { PHASE_LABEL } from '@/soc/runbooks/shared/labels';
-import { selectionOfReason, summaryChip } from '@/soc/runbooks/selection/case-line';
+import { PEOPLE_ONLY_CHIP, selectionOfReason, summaryChip } from '@/soc/runbooks/selection/case-line';
 
 import { HATCH_MUTED, SrList, TRACK } from './parts';
 import { SummaryLink, SummaryModule } from './SummaryModule';
@@ -179,6 +179,8 @@ export function ResponseModule({ run, open, onOpenStep, className }: ResponseMod
               className="shrink-0 rounded-sm border border-border px-1.5 py-0.5 text-xs leading-none text-foreground"
               data-testid="summary-response-method"
             >
+              {/* A screen reader hears what the chip is about (review RBS-X16). */}
+              <span className="sr-only">{chip === PEOPLE_ONLY_CHIP ? 'Attached ' : 'Chosen by '}</span>
               {chip}
             </span>
           ) : null}

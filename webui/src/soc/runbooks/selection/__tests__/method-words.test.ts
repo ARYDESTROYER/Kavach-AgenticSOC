@@ -105,8 +105,15 @@ describe('method words', () => {
     expect(words.guidanceLine(false, 'phishing')).toBe('The investigation was guided by phishing, not this runbook.');
     expect(words.guidanceLine(false, null)).toBe('The investigation was not given a runbook.');
     expect(words.guidanceLine(null, null)).toBe('This case does not record which runbook guided its investigation.');
-    expect(words.scoredSummary(0.505, 0.4)).toBe('Score 0.505 against a bar of 0.40.');
+    // Plain lines show two decimals, half up (review RBS-X15); four when two would misstate
+    // the comparison with the bar.
+    expect(words.scoredSummary(0.505, 0.4)).toBe('Score 0.51 against a bar of 0.40.');
+    expect(words.scoredSummary(1.0375, 0.4)).toBe('Score 1.04 against a bar of 0.40.');
+    expect(words.scoredSummary(0.3995, 0.4)).toBe('Score 0.3995 against a bar of 0.40.');
+    expect(words.plainScore(0.4)).toBe('0.40');
     expect(words.similarSummary(6.4, 2.1)).toBe('6.40 against 2.10 for the next runbook.');
+    // No runner-up is never read as a runbook that scored 0 (review RBS-X19).
+    expect(words.similarSummary(1.71, null)).toBe('1.71; no other runbook came close.');
     expect(words.aiChoiceLine('Phishing', 'high')).toBe('AI choice: Phishing, high confidence.');
     expect(words.aiFailureLine('budget', 'scored')).toBe('The AI could not answer (the AI budget for today is used up), so Weighted score chose.');
     expect(words.aiFailureLine('parse', 'rules')).toBe('The AI could not answer (its answer could not be read), so Rules chose.');
@@ -137,7 +144,7 @@ describe('method words', () => {
     expect(caseLine.summaryChip(SCORED)).toBe('Weighted score');
     expect(caseLine.summaryChip(AI)).toBe('AI picks');
     expect(caseLine.summaryChip(PEOPLE_ONLY)).toBe('For people only');
-    expect(words.bestMatchLine(SCORED)).toBe('Best match by Weighted score · score 0.505');
+    expect(words.bestMatchLine(SCORED)).toBe('Best match by Weighted score · score 0.51');
     expect(words.bestMatchLine(PEOPLE_ONLY)).toBe('Best match by Weighted score · score 0.25, for people only');
     expect(words.bestMatchLine(SIMILAR)).toBe('Best match by Similar description');
     expect(words.peopleOnlyCount(3)).toBe('3 for people only');
@@ -155,6 +162,9 @@ describe('method words', () => {
     expect(words.compareModelCalls(18, 0.0123, false)).toBe('18 close calls would ask the AI, about $0.01');
     expect(words.compareModelCalls(18, 0.0042, true)).toBe('18 close calls would ask the AI, about $0.0042 simulated');
     expect(words.compareModelCalls(18, null, false)).toBe('18 close calls would ask the AI');
+    // One close call reads in the singular (review RBS-X13).
+    expect(words.compareModelCalls(1, null, false)).toBe('1 close call would ask the AI');
+    expect(words.compareModelCalls(1, 0.002, true)).toBe('1 close call would ask the AI, about $0.0020 simulated');
     expect(words.compareCell({ title: 'Phishing', posture: 'people_only' })).toBe('Phishing, for people only');
     expect(words.compareCell({ title: '', posture: 'none', needs_ai: true })).toBe('Close call');
     expect(words.closeCallsLine(4)).toBe('Close calls: 4');

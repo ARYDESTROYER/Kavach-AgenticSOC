@@ -48,6 +48,8 @@ export interface SelectionDetailsSheetProps {
   /** The Rules criteria list of the popover, reused here. */
   criteria?: React.ReactNode;
   titleOf?: (id: string) => string | null;
+  /** The strip's Why button: focus returns to it when the sheet closes (review RBS-X1). */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }
 
 function ScoredDetail({ record }: { record: RunbookSelectionRecord }) {
@@ -97,20 +99,31 @@ function SimilarDetail({ record, title }: { record: RunbookSelectionRecord; titl
   );
 }
 
-function AiDetail({ record, title }: { record: RunbookSelectionRecord; title: string }) {
+function AiDetail({
+  record,
+  title,
+  runbookId,
+  titleOf,
+}: {
+  record: RunbookSelectionRecord;
+  title: string;
+  runbookId: string;
+  titleOf?: (id: string) => string | null;
+}) {
   const ai = record.ai;
   const sentence = selectionSentence(record, title);
+  // A shortlisted runbook by its title where the case knows it; its id otherwise (review RBS-X19).
+  const nameOf = (id: string) => (id === runbookId ? title : (titleOf?.(id) ?? null));
   return (
     <div className="space-y-3" data-details-ai="">
       {ai?.shortlist?.length ? (
         <div>
           <h4 className="text-sm font-medium text-foreground">{AI_SHORTLIST_HEADING}</h4>
           <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-sm text-foreground">
-            {ai.shortlist.map((id) => (
-              <li key={id}>
-                <Mono>{id}</Mono>
-              </li>
-            ))}
+            {ai.shortlist.map((id) => {
+              const name = nameOf(id);
+              return <li key={id}>{name ? <span className="[overflow-wrap:anywhere]">{name}</span> : <Mono>{id}</Mono>}</li>;
+            })}
           </ol>
         </div>
       ) : null}
@@ -128,7 +141,16 @@ function AiDetail({ record, title }: { record: RunbookSelectionRecord; title: st
   );
 }
 
-export function SelectionDetailsSheet({ open, onOpenChange, run, record, explanation, criteria, titleOf }: SelectionDetailsSheetProps) {
+export function SelectionDetailsSheet({
+  open,
+  onOpenChange,
+  run,
+  record,
+  explanation,
+  criteria,
+  titleOf,
+  returnFocusRef,
+}: SelectionDetailsSheetProps) {
   const titleRef = React.useRef<HTMLHeadingElement | null>(null);
   const method = record ? asMethod(record.method) : 'rules';
   const decided = record?.decided_by ? asMethod(record.decided_by) : method;
@@ -142,13 +164,20 @@ export function SelectionDetailsSheet({ open, onOpenChange, run, record, explana
           event.preventDefault();
           titleRef.current?.focus();
         }}
+        onCloseAutoFocus={(event) => {
+          const opener = returnFocusRef?.current;
+          if (opener && opener.isConnected) {
+            event.preventDefault();
+            opener.focus();
+          }
+        }}
       >
         <div className="space-y-6 p-5 sm:p-6">
           <div className="min-w-0 space-y-1 pr-10">
             <SheetTitle
               ref={titleRef}
               tabIndex={-1}
-              className="rounded-sm text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="text-lg outline-none"
             >
               {WHY_TITLE}
             </SheetTitle>
@@ -162,7 +191,7 @@ export function SelectionDetailsSheet({ open, onOpenChange, run, record, explana
             ) : method === 'similar' && record ? (
               <SimilarDetail record={record} title={run.title} />
             ) : method === 'ai_shortlist' && record ? (
-              <AiDetail record={record} title={run.title} />
+              <AiDetail record={record} title={run.title} runbookId={run.runbook_id} titleOf={titleOf} />
             ) : (
               <div className="space-y-2" data-details-rules="">
                 <p className="text-sm text-foreground">{describeExplanation(explanation)}</p>

@@ -20,6 +20,8 @@ import type {
   RunbookSelectionMethodSummary,
 } from '@/lib/types-runbooks';
 import { LoadingState } from '@/design-system/loading';
+import { DemoNotice } from '@/soc/components/DemoNotice';
+import { useDemo } from '@/soc/demo';
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 import { pageHash } from '@/soc/router';
 import { runbookFailure } from '@/soc/runbooks/shared/errors';
@@ -31,6 +33,7 @@ import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, Tabl
 
 import {
   COMPARE_CHANGES_NOTHING,
+  COMPARE_CHOSEN_NOT_SAVED,
   COMPARE_DIFF_CAPTION,
   COMPARE_DIFF_HEADING,
   COMPARE_ERROR,
@@ -55,6 +58,11 @@ export interface CompareMethodsSheetProps {
   onOpenChange: (open: boolean) => void;
   /** The unsaved `runbooks.selection` block to compare with. */
   draft: Record<string, unknown>;
+  /**
+   * The method saved now. When the draft chose another, the saved row reads "(in use)" and the
+   * draft's "(chosen, not saved)" (review RBS-X3); absent, the draft's method is the one in use.
+   */
+  saved?: RunbookSelectionMethod;
 }
 
 type LoadState =
@@ -62,9 +70,19 @@ type LoadState =
   | { kind: 'ready'; data: RunbookSelectionComparison }
   | { kind: 'error'; message: string };
 
-function methodName(summary: RunbookSelectionMethodSummary, inForce: RunbookSelectionMethod): string {
-  return `${METHOD_LABEL[summary.method]}${summary.method === inForce ? COMPARE_IN_USE : ''}`;
+function methodName(
+  summary: RunbookSelectionMethodSummary,
+  inForce: RunbookSelectionMethod,
+  saved: RunbookSelectionMethod = inForce,
+): string {
+  let mark = '';
+  if (summary.method === saved) mark = COMPARE_IN_USE;
+  else if (summary.method === inForce) mark = COMPARE_CHOSEN_NOT_SAVED;
+  return `${METHOD_LABEL[summary.method]}${mark}`;
 }
+
+/** The numeric columns of the summary (right aligned, the standard's number rule). */
+const NUMERIC_COLUMNS = 4;
 
 function modelCalls(summary: RunbookSelectionMethodSummary): string {
   if (summary.method !== 'ai_shortlist') return 'None';
@@ -87,7 +105,7 @@ function CaseLink({ id, number }: { id: string; number: string }) {
 }
 
 /** The summary: one row per method (a table from 640px, a stacked list below). */
-function SummaryView({ data }: { data: RunbookSelectionComparison }) {
+function SummaryView({ data, saved }: { data: RunbookSelectionComparison; saved?: RunbookSelectionMethod }) {
   const inForce = asMethod(data.in_force);
   const columns = compareColumns(inForce);
   const rows = SELECTION_METHODS.map((m) => data.methods?.find((s) => s.method === m)).filter(
@@ -108,8 +126,8 @@ function SummaryView({ data }: { data: RunbookSelectionComparison }) {
         </TableCaption>
         <TableHeader>
           <TableRow>
-            {columns.map((c) => (
-              <TableHead key={c} scope="col">
+            {columns.map((c, i) => (
+              <TableHead key={c} scope="col" className={cn(i >= 1 && i <= NUMERIC_COLUMNS && 'text-right')}>
                 {c}
               </TableHead>
             ))}
@@ -119,11 +137,11 @@ function SummaryView({ data }: { data: RunbookSelectionComparison }) {
           {rows.map((s) => (
             <TableRow key={s.method} data-compare-method={s.method}>
               <TableHead scope="row" className="font-medium text-foreground">
-                {methodName(s, inForce)}
+                {methodName(s, inForce, saved)}
                 {s.available ? null : <span className="block text-xs font-normal text-muted-foreground">{UNAVAILABLE_LABEL}</span>}
               </TableHead>
               {cells(s).map((value, i) => (
-                <TableCell key={i} className={cn('tabular-nums', i === 4 && 'min-w-[12rem]')}>
+                <TableCell key={i} className={cn(i < NUMERIC_COLUMNS ? 'text-right tabular-nums' : 'min-w-[12rem]')}>
                   {value}
                 </TableCell>
               ))}
@@ -137,7 +155,7 @@ function SummaryView({ data }: { data: RunbookSelectionComparison }) {
           {rows.map((s) => (
             <li key={s.method} className="py-2" data-compare-method={s.method}>
               <p className="text-sm font-medium text-foreground">
-                {methodName(s, inForce)}
+                {methodName(s, inForce, saved)}
                 {s.available ? null : <span className="block text-xs font-normal text-muted-foreground">{UNAVAILABLE_LABEL}</span>}
               </p>
               <dl className="mt-1 grid grid-cols-[minmax(10rem,1fr)_auto] gap-x-3 gap-y-0.5 text-sm">
@@ -173,7 +191,7 @@ function DifferencesView({ data }: { data: RunbookSelectionComparison }) {
                 <TableHead scope="col">Case</TableHead>
                 <TableHead scope="col">Detection</TableHead>
                 {SELECTION_METHODS.map((m) => (
-                  <TableHead key={m} scope="col">
+                  <TableHead key={m} scope="col" className="min-w-[9rem]">
                     {METHOD_LABEL[m]}
                   </TableHead>
                 ))}
@@ -186,11 +204,17 @@ function DifferencesView({ data }: { data: RunbookSelectionComparison }) {
                     <CaseLink id={d.case_id} number={d.case_number} />
                     <span className="block max-w-[11rem] text-xs text-muted-foreground [overflow-wrap:break-word]">{d.title}</span>
                   </TableCell>
-                  <TableCell className="align-top">{d.rule ? <Mono>{d.rule}</Mono> : null}</TableCell>
+                  <TableCell className="align-top">
+                    {d.rule ? (
+                      <Mono title={d.rule} className="inline-block max-w-[12rem] truncate align-top [overflow-wrap:normal]">
+                        {d.rule}
+                      </Mono>
+                    ) : null}
+                  </TableCell>
                   {SELECTION_METHODS.map((m) => {
                     const pick = d.picks?.[m];
                     return (
-                      <TableCell key={m} className="align-top text-sm [overflow-wrap:break-word]">
+                      <TableCell key={m} className="min-w-[9rem] align-top text-sm [overflow-wrap:break-word]">
                         {pick ? compareCell(pick) : ''}
                       </TableCell>
                     );
@@ -230,7 +254,16 @@ function DifferencesView({ data }: { data: RunbookSelectionComparison }) {
   );
 }
 
-export function CompareMethodsBody({ draft, active }: { draft: Record<string, unknown>; active: boolean }) {
+export function CompareMethodsBody({
+  draft,
+  active,
+  saved,
+}: {
+  draft: Record<string, unknown>;
+  active: boolean;
+  saved?: RunbookSelectionMethod;
+}) {
+  const { active: demo } = useDemo();
   const [state, setState] = React.useState<LoadState>({ kind: 'loading' });
   const [tick, setTick] = React.useState(0);
   const draftKey = JSON.stringify(draft);
@@ -271,17 +304,28 @@ export function CompareMethodsBody({ draft, active }: { draft: Record<string, un
         {`${data.window_label}, ${data.considered.toLocaleString()} ${data.considered === 1 ? 'case' : 'cases'}, as they stood before their verdict.`}
       </p>
       {data.note ? (
-        <p className="text-sm text-foreground" data-compare-note="">
-          {data.note}
-        </p>
+        demo ? (
+          <div data-compare-note="">
+            <DemoNotice>{demoNoteText(data.note)}</DemoNotice>
+          </div>
+        ) : (
+          <p className="text-sm text-foreground" data-compare-note="">
+            {data.note}
+          </p>
+        )
       ) : null}
-      <SummaryView data={data} />
+      <SummaryView data={data} saved={saved} />
       <DifferencesView data={data} />
     </div>
   );
 }
 
-export function CompareMethodsSheet({ open, onOpenChange, draft }: CompareMethodsSheetProps) {
+/** The Demo notice says "Demo mode:" itself, so the server's note loses its own prefix. */
+export function demoNoteText(note: string): string {
+  return note.replace(/^Demo mode:\s*/i, '');
+}
+
+export function CompareMethodsSheet({ open, onOpenChange, draft, saved }: CompareMethodsSheetProps) {
   const titleRef = React.useRef<HTMLHeadingElement | null>(null);
   return (
     <SideSheet kind="task" open={open} onOpenChange={onOpenChange}>
@@ -299,13 +343,13 @@ export function CompareMethodsSheet({ open, onOpenChange, draft }: CompareMethod
             <SheetTitle
               ref={titleRef}
               tabIndex={-1}
-              className="rounded-sm text-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="text-lg outline-none"
             >
               {COMPARE_TITLE}
             </SheetTitle>
             <SheetDescription>{COMPARE_CHANGES_NOTHING}</SheetDescription>
           </div>
-          <CompareMethodsBody draft={draft} active={open} />
+          <CompareMethodsBody draft={draft} active={open} saved={saved} />
         </div>
       </SideSheetContent>
     </SideSheet>

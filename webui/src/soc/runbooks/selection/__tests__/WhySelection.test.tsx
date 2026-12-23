@@ -37,7 +37,7 @@ describe('WhySelection', () => {
   it('summarises a Weighted score pick', () => {
     render(<WhySelection record={SCORED} title="Brute force" />);
     expect(screen.getByText('Chosen by Weighted score.')).toBeInTheDocument();
-    expect(screen.getByText('Score 0.505 against a bar of 0.40.')).toBeInTheDocument();
+    expect(screen.getByText('Score 0.51 against a bar of 0.40.')).toBeInTheDocument();
     expect(screen.getByText('Attached automatically: a confident choice.')).toBeInTheDocument();
     expect(screen.getByText('The investigation was guided by this runbook.')).toBeInTheDocument();
   });
@@ -116,7 +116,7 @@ describe('Why this runbook popover', () => {
 
   it('replaces the criteria with the summary under another method', () => {
     render(<WhyAttachedContent run={runWith(SCORED)} />);
-    expect(screen.getByText('Score 0.505 against a bar of 0.40.')).toBeInTheDocument();
+    expect(screen.getByText('Score 0.51 against a bar of 0.40.')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Criteria' })).not.toBeInTheDocument();
   });
 

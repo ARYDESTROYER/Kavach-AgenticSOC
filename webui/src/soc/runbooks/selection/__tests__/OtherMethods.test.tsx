@@ -26,7 +26,7 @@ describe('OtherMethods', () => {
     expect(read).toHaveBeenCalledWith('case-1', expect.anything());
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('Loading other methods');
-    expect(status.closest('.min-h-\\[14rem\\]') ?? status.parentElement?.closest('.min-h-\\[14rem\\]')).not.toBeNull();
+    expect(status.closest('.min-h-\\[15\\.5rem\\]') ?? status.parentElement?.closest('.min-h-\\[15\\.5rem\\]')).not.toBeNull();
   });
 
   it('says what each method would choose and why', async () => {
@@ -37,7 +37,7 @@ describe('OtherMethods', () => {
     expect(rows[0]).toHaveTextContent('Rules');
     expect(rows[0]).toHaveTextContent('No Applies when conditions match.');
     expect(rows[1]).toHaveTextContent('Weighted score (in use)');
-    expect(rows[1]).toHaveTextContent('Score 0.505 for Brute force and password spray.');
+    expect(rows[1]).toHaveTextContent('Score 0.51 for Brute force and password spray.');
     expect(rows[2]).toHaveTextContent('Not available in this release');
     expect(rows[3]).toHaveTextContent('Close call');
     expect(rows[3]).toHaveTextContent(

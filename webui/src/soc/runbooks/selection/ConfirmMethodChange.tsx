@@ -20,6 +20,7 @@ import {
   CONFIRM_TITLE,
   CONFIRM_UNREADABLE,
   confirmCancel,
+  confirmFromTo,
   confirmHiddenLine,
   confirmLead,
   confirmTrialLine,
@@ -66,7 +67,7 @@ export function ConfirmMethodChange({ open, from, to, affected, onConfirm, onClo
     </>
   ) : (
     <>
-      <p>{CONFIRM_UNREADABLE}</p>
+      <p>{`${confirmFromTo(from, to)} ${CONFIRM_UNREADABLE}`}</p>
       <p>{CONFIRM_COMPARISON_CONTINUES}</p>
     </>
   );

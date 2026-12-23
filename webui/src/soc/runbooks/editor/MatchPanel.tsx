@@ -23,9 +23,11 @@ import type { MatchPreview, RunbookSelectionMethod } from '@/lib/types-runbooks'
 import { safeRouteHref, useRouteLinkClick } from '@/soc/route-link';
 import { pageHash } from '@/soc/router';
 import { SegmentedControl } from '@/soc/components/SegmentedControl';
+import { SELECTION_METHODS_AVAILABLE_FALLBACK } from '@/soc/runbooks/selection/config';
 import {
   AI_PREVIEW_NOTE,
   METHOD_CHIP,
+  PREVIEW_UNAVAILABLE_NOTE,
   PREVIEW_WITH,
   SELECTION_METHODS,
   closeCallsLine,
@@ -76,6 +78,12 @@ export function PreviewMethodChoice({
         disabled={disabled}
         options={SELECTION_METHODS.map((m) => ({ value: m, label: METHOD_CHIP[m] }))}
       />
+      {/* A method this release holds back is previewed, marked as on the cards (D-31). */}
+      {SELECTION_METHODS_AVAILABLE_FALLBACK.includes(method) ? null : (
+        <p className="text-xs text-muted-foreground" data-preview-unavailable="">
+          {PREVIEW_UNAVAILABLE_NOTE}
+        </p>
+      )}
     </div>
   );
 }
