@@ -426,6 +426,10 @@ async function captureHeaderFixture(page, env, out, label, state, ids) {
     results[name] = {};
     await setViewport(page, '1440x900');
     await page.goto(`${env.base}/#/case_manager?caseId=${encodeURIComponent(ids.c46)}`, { waitUntil: 'domcontentloaded' });
+    // The same address only changes the hash, and the Console keeps the case it already read,
+    // so reload: each variant's rewrite then reaches the page (the first run drew the first
+    // variant twice).
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await settle(page, 1500);
     // Fold the queue so the case pane follows the viewport.
     await page.locator('body').press('[').catch(() => {});
