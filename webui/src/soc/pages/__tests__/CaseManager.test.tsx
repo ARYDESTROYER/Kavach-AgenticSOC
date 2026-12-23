@@ -589,8 +589,10 @@ describe('CaseManager', () => {
     expect(within(critical).queryByText('IP 198.51.100.45')).not.toBeInTheDocument();
     expect(within(critical).getByRole('button', { name: /IP 198\.51\.100\.45/ })).toBeInTheDocument();
     expect(within(critical).queryByTestId('case-queue-fact')).toBeNull();
-    // The severity rail reinforces the word: solid for critical.
+    // Round 21 (UIG1-D9): the rail marks an open Critical or High case nobody has responded
+    // to yet, so this one draws it.
     expect(within(critical).getByTestId('case-queue-severity-rail')).toHaveClass('bg-critical');
+    expect(within(critical).getByTestId('case-queue-severity-rail')).toHaveAttribute('data-rail', 'critical');
 
     const high = rows.find((row) => within(row).queryByText('Multiple failed logins')) as HTMLElement;
     expect(within(high).getByTestId('case-queue-severity')).toHaveTextContent('High');
@@ -636,10 +638,8 @@ describe('CaseManager', () => {
     const row = screen.getAllByTestId('case-queue-row')[0];
     expect(within(row).queryByText('User pnair')).not.toBeInTheDocument();
     expect(within(row).getByTestId('case-queue-id')).toHaveTextContent(/^CASE-2026-0100$/);
-    // Medium is reinforced by a dashed (gradient) rail, not a solid one.
-    expect(within(row).getByTestId('case-queue-severity-rail').className).toMatch(
-      /repeating-linear-gradient/,
-    );
+    // Round 21 (UIG1-D9): a medium case draws no rail (the dashed medium rail is gone).
+    expect(within(row).queryByTestId('case-queue-severity-rail')).toBeNull();
 
     fireEvent.click(screen.getByRole('radio', { name: 'All' }));
     // The All view is a new server query; wait for it so no update lands after the test.
@@ -650,10 +650,8 @@ describe('CaseManager', () => {
     // No entity recorded: the source name is the secondary fact, in the row's name.
     expect(within(resolved).getByRole('button', { name: /Wazuh Manager/ })).toBeInTheDocument();
     expect(within(resolved).getByTestId('case-queue-status')).toHaveTextContent(/^Resolved$/);
-    // Low severity carries no rail colour: colour appears only where it flags something.
-    expect(within(resolved).getByTestId('case-queue-severity-rail').className).not.toMatch(
-      /\bbg-/,
-    );
+    // An ended low case draws no rail: colour appears only where it flags something.
+    expect(within(resolved).queryByTestId('case-queue-severity-rail')).toBeNull();
   });
 
   it('falls through a redundant entity to the source name instead of dropping the fact', async () => {

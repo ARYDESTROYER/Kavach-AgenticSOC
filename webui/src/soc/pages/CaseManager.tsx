@@ -20,6 +20,10 @@
  * The embedded `CaseDetail` is NOT remounted per case: it renders the queue row at once
  * and refreshes in the background, so switching cases never blanks the pane.
  *
+ * Round 21 (UIG1-D9): a row's left rail marks an open Critical or High case that nobody
+ * has responded to yet (`queueRail`), and the row's accessible name and severity title say
+ * so; it no longer repeats the severity of every row.
+ *
  * SECURITY (#9): case-derived strings are rendered only as plain React text nodes.
  * #3: every bulk and single mutation is the existing analyst verb or durable job; the
  * outcome shown on a row is presentation (`caseOutcome`), never a decision.
@@ -196,10 +200,12 @@ import {
   QUEUE_EVENT_WAITING_SHORT,
   EVENT_ACTIVITY_BULK_REINVESTIGATE_MAX,
   queueEventState,
+  queueRail,
   queueSortOptions,
   scopeSort,
   windowPlacement,
   type QueueQueryInput,
+  type QueueRail,
   type QueueReview,
   type QueueScope,
   type QueueSort,
@@ -275,18 +281,20 @@ const BULK_STATUSES = [
 ] as const;
 
 /**
- * The queue's left-edge severity rail. It REINFORCES the visible severity word (never
- * the only channel, WCAG 1.4.1): solid for the two bands that demand attention, a dashed
- * rail for medium, and no rail for low/info.
+ * The queue's left-edge rail (Round 21, UIG1-D9): it marks a Critical or High case that
+ * nobody has responded to yet (`queueRail`), so the bar is a call to act, not a second
+ * severity word. It is never the only channel (WCAG 1.4.1): the row's accessible name says
+ * "awaiting a first response" and the severity word's hover title says nobody has
+ * responded. A medium, low or informational case, an ended case, Event activity and a case
+ * a person has responded to draw no rail. In forced colours the bar is the text colour.
  */
-const SEVERITY_RAIL: Record<string, string> = {
-  critical: 'bg-critical',
-  high: 'bg-high',
-  medium:
-    'bg-[repeating-linear-gradient(to_bottom,hsl(var(--medium))_0_4px,transparent_4px_7px)]',
-  low: '',
-  info: '',
+const QUEUE_RAIL_CLASS: Readonly<Record<QueueRail, string>> = {
+  critical: 'bg-critical forced-colors:bg-[CanvasText]',
+  high: 'bg-high forced-colors:bg-[CanvasText]',
 };
+
+/** The severity word's second sentence on a row with the rail. */
+const RAIL_TITLE = 'Nobody has responded to this case yet.';
 
 /** Severity word tone on the row's meta line: tinted text only for critical/high. */
 const SEVERITY_WORD: Record<string, string> = {
@@ -590,11 +598,14 @@ const QueueRow: React.FC<{
   // The `aria-label` overrides descendant text, so the run's words join the name here
   // (no elapsed time: the row is not drawn again while the run goes on).
   const runText = aiRunAccessibleText(run);
+  // Round 21 (UIG1-D9): an open Critical or High case nobody has responded to yet.
+  const rail = queueRail(item);
   const accessibleName = [
     title,
     displayId,
     fact,
     `${humanizeToken(severity)} severity${sourceAsserted ? ' (reported by the source)' : ''}`,
+    rail ? 'awaiting a first response' : null,
     risk !== null ? `risk ${risk}` : null,
     showOutcome ? `outcome ${outcome.shortLabel}` : statusName,
     owner ? `assigned to ${owner}` : 'unassigned',
@@ -693,11 +704,14 @@ const QueueRow: React.FC<{
             : 'hover:bg-muted/70 active:bg-muted',
       )}
     >
-      <span
-        data-testid="case-queue-severity-rail"
-        className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', SEVERITY_RAIL[severity])}
-        aria-hidden
-      />
+      {rail ? (
+        <span
+          data-testid="case-queue-severity-rail"
+          data-rail={rail}
+          className={cn('pointer-events-none absolute inset-y-0 left-0 w-[3px]', QUEUE_RAIL_CLASS[rail])}
+          aria-hidden
+        />
+      ) : null}
       {active ? (
         <span
           data-testid="case-queue-open-rail"
@@ -800,7 +814,7 @@ const QueueRow: React.FC<{
               <span
                 data-testid="case-queue-severity"
                 className={cn('inline-flex shrink-0 items-center', SEVERITY_WORD[severity], run && RUN_MARK_OUTCOME)}
-                title={sourceAsserted ? 'Severity reported by the source' : 'Severity derived from the risk score'}
+                title={`${sourceAsserted ? 'Severity reported by the source' : 'Severity derived from the risk score'}${rail ? `. ${RAIL_TITLE}` : ''}`}
               >
                 {humanizeToken(severity)}
               </span>
@@ -950,7 +964,7 @@ function caseCloser(c: Case): QueueCloser | null {
 
 /** The page help (the header's "About Case Manager" tip). */
 export const CASE_MANAGER_HELP =
-  'Work the case queue and the open case side by side: the queue reads every case on the server and updates live. Open a case to act on it here, and press ? for the keyboard shortcuts.';
+  "Work the case queue and the open case side by side: the queue reads every case on the server and updates live. Open a case to act on it here, and press ? for the keyboard shortcuts. A coloured bar at a row's left edge marks a Critical or High case that nobody has responded to yet.";
 
 /* ---- The empty case pane (Round 16, WP02; [cmux] §5.9) ------------------------------- */
 
