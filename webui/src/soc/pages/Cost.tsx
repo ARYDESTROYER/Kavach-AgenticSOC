@@ -111,11 +111,6 @@ function costLine(
   };
 }
 
-/**
- * The Cost KPI arithmetic with the real numbers (research explainability R13): per call,
- * per 1K tokens and tokens per call, each the division the tile shows. Null for a tile
- * whose denominator is 0 (the tile then shows a dash).
- */
 /** The spend strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
 export const COST_TILES = [
   'Total cost',
@@ -127,6 +122,11 @@ export const COST_TILES = [
   'Tokens per call',
 ] as const;
 
+/**
+ * The Cost KPI arithmetic with the real numbers (research explainability R13): per call,
+ * per 1K tokens and tokens per call, each the division the tile shows. Null for a tile
+ * whose denominator is 0 (the tile then shows a dash).
+ */
 export function costKpiExplanations({ totalCost, totalTokens, callCount, currency, caption }: CostKpiInputs): {
   perCall: Explanation | null;
   perThousand: Explanation | null;

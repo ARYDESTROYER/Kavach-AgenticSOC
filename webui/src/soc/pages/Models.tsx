@@ -99,13 +99,13 @@ const TAB_BODY = 'mt-6 flex flex-col gap-4 xl:gap-5 3xl:gap-6';
 /** The page's three tabs, in order. */
 export type ModelsTab = 'catalog' | 'cost' | 'providers';
 
+/** The catalogue strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
+export const MODELS_TILES = ['Models', 'Verified pricing', 'Assigned', 'Overrides'] as const;
+
 /**
  * The tab a route names (`navigate('models', { tab: 'cost' })`, as Settings' Event routing
  * group does); any other word opens Catalog.
  */
-/** The catalogue strip's tiles, in order: the loaded strip and its first-load frame (Round 21, UIL 6.6). */
-export const MODELS_TILES = ['Models', 'Verified pricing', 'Assigned', 'Overrides'] as const;
-
 export function modelsTab(tab: string | undefined): ModelsTab {
   return tab === 'cost' || tab === 'providers' ? tab : 'catalog';
 }

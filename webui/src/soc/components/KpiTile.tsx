@@ -741,13 +741,6 @@ function flatDeltaLabel(label: string | undefined): string {
   return rest ? `unchanged ${rest}` : 'unchanged';
 }
 
-/**
- * AdSense-clean KPI tile: muted small-caps label, a big tabular value, and a soft
- * tinted icon chip (or a left accent bar in `variant='bar'`) carrying the only
- * accent color. Border-first (hairline border, no resting shadow); a static card,
- * or — when `onClick` is set — a keyboard-accessible button with focus ring + calm
- * hover. Token-themed. All text plain (UNTRUSTED-safe, #9).
- */
 /** The tile's body; `KpiTile` below owns the first-load state (Round 21, UIL). */
 const KpiTileBody = React.forwardRef<HTMLElement, KpiTileProps & { landing?: boolean }>(
   (
@@ -1596,9 +1589,15 @@ const KpiTileBody = React.forwardRef<HTMLElement, KpiTileProps & { landing?: boo
 KpiTileBody.displayName = 'KpiTileBody';
 
 /**
- * One KPI. On a first load (`loading`) the data props wait and the numeral is the static
- * bar; on the render where `loading` turns false the numeral lands (once per mount), and a
- * figure that arrives then shows at its value without counting (L9).
+ * AdSense-clean KPI tile: muted small-caps label, a big tabular value, and a soft
+ * tinted icon chip (or a left accent bar in `variant='bar'`) carrying the only
+ * accent color. Border-first (hairline border, no resting shadow); a static card,
+ * or, when `onClick` is set, a keyboard-accessible button with focus ring + calm
+ * hover. Token-themed. All text plain (UNTRUSTED-safe, #9).
+ *
+ * On a first load (`loading`) the data props wait and the numeral is the static bar; on
+ * the render where `loading` turns false the numeral lands (once per mount), and a figure
+ * that arrives then shows at its value without counting (L9).
  */
 export const KpiTile = React.forwardRef<HTMLElement, KpiTileProps>((props, ref) => {
   const loading = Boolean(props.loading);
