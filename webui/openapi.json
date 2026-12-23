@@ -2615,6 +2615,16 @@
             ],
             "title": "Runbook Version"
           },
+          "selection_facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CaseSelectionFacts"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "severity_band": {
             "anyOf": [
               {
@@ -3644,6 +3654,57 @@
           }
         },
         "title": "CaseRunbooks",
+        "type": "object"
+      },
+      "CaseSelectionFacts": {
+        "description": "Selection facts that exist only before the verdict (RBS-D6): the detection's rule\nnames and the techniques the source reported on its events, the AI's recorded choice and\nthe latest investigation's guidance. Untrusted, bounded, repaired on load (clipped,\ninvalid techniques dropped, a malformed nested record read as absent), never rejected.\nStored on the case and never indexed (``es.indices``).",
+        "properties": {
+          "ai_choice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedAiChoice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "guidance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordedGuidance"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recorded_at": {
+            "default": "",
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "rule_names": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Rule Names",
+            "type": "array"
+          },
+          "source_techniques": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Source Techniques",
+            "type": "array"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "title": "CaseSelectionFacts",
         "type": "object"
       },
       "CaseStatus": {
@@ -17270,6 +17331,124 @@
         "title": "ReceiverParseRequest",
         "type": "object"
       },
+      "RecordedAiChoice": {
+        "description": "The AI's choice under AI picks from a shortlist (``runbook_id`` ``None``: it answered\nnone), kept so an answer already paid for is reused after the verdict.",
+        "properties": {
+          "asked_at": {
+            "default": "",
+            "title": "Asked At",
+            "type": "string"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "enum": [
+                  "high",
+                  "medium",
+                  "low"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "shortlist": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Shortlist",
+            "type": "array"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          },
+          "weights_version": {
+            "default": 1,
+            "title": "Weights Version",
+            "type": "integer"
+          }
+        },
+        "title": "RecordedAiChoice",
+        "type": "object"
+      },
+      "RecordedGuidance": {
+        "description": "The latest investigation's guidance, stamped by the pipeline when it builds the case\n(RBS-D23): the runbook the investigator was given (``None``: it was given none), with the\nselection's method and posture.",
+        "properties": {
+          "at": {
+            "default": "",
+            "title": "At",
+            "type": "string"
+          },
+          "method": {
+            "default": "rules",
+            "enum": [
+              "rules",
+              "scored",
+              "similar",
+              "ai_shortlist"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "posture": {
+            "default": "none",
+            "enum": [
+              "guides_agent",
+              "people_only",
+              "fallback",
+              "none"
+            ],
+            "title": "Posture",
+            "type": "string"
+          },
+          "runbook_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Runbook Id"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "title": "RecordedGuidance",
+        "type": "object"
+      },
       "RefreshBody": {
         "properties": {
           "refresh_token": {
@@ -25908,7 +26087,7 @@
         "type": "object"
       },
       "RunbookValidation": {
-        "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.",
+        "description": "``POST /api/runbooks/validate``: the issues and the investigator guidance\nlength against its budget. Nothing is written.\n\nRound 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a\npublish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active\nlibrary view; a library that cannot be read gives none.",
         "properties": {
           "issues": {
             "items": {
@@ -25926,6 +26105,13 @@
             "default": 0,
             "title": "Prompt Chars",
             "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/RunbookIssue"
+            },
+            "title": "Warnings",
+            "type": "array"
           }
         },
         "title": "RunbookValidation",
@@ -47788,7 +47974,7 @@
     },
     "/api/runbooks/validate": {
       "post": {
-        "description": "Every issue of a definition or Markdown source and the investigator guidance\nlength against its budget. Nothing is written. A built-in's own bundled text is\nchecked as a built-in (its Source view is not told its id is taken).",
+        "description": "Every issue of a definition or Markdown source and the investigator guidance\nlength against its budget. Nothing is written. A built-in's own bundled text is\nchecked as a built-in (its Source view is not told its id is taken).\n\nRound 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an\nunmarked copy of a built-in) are computed against the active library view and never\nblock anything; a library that cannot be read gives none.",
         "operationId": "validate_runbook_route_api_runbooks_validate_post",
         "requestBody": {
           "content": {

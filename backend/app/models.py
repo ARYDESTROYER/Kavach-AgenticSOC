@@ -2178,6 +2178,241 @@ class CaseRouting(BaseModel):
     held: Literal["share", "cap"] | None = None
 
 
+# --------------------------------------------------------------------------- #
+# Round 21 (R21-RBS SPEC 5.2): how a runbook was chosen, and the selection facts a case keeps.
+# Additive. Every string here is untrusted case data or AI text and is shown as text; a record
+# is bounded and repaired on load, never rejected. ``decide()`` reads none of it (#3).
+# --------------------------------------------------------------------------- #
+SelectionMethod = Literal["rules", "scored", "similar", "ai_shortlist"]
+SelectionPosture = Literal["guides_agent", "people_only", "fallback", "none"]
+SelectionBasis = Literal["before_verdict", "after_verdict"]
+SelectionFactorName = Literal["rule", "applies_when", "technique", "technique_family", "tactic",
+                              "entity_type", "source", "severity", "priority"]
+TechniqueOrigin = Literal["operator", "source", "model", "runbook"]
+SelectionAiOutcome = Literal["not_needed", "answered", "none", "not_asked", "reused",
+                             "budget", "timeout", "provider", "invalid", "parse"]
+SELECTION_RULE_NAMES_MAX = 5
+SELECTION_RULE_NAME_MAX_CHARS = 200
+SELECTION_TECHNIQUES_MAX = 20
+SELECTION_SHORTLIST_MAX = 5
+SELECTION_ALTERNATIVES_MAX = 3
+SELECTION_SHARED_TERMS_MAX = 8
+SELECTION_SHARED_TERM_MAX_CHARS = 40
+SELECTION_REASON_MAX_CHARS = 280
+SELECTION_FACTORS_MAX = 10
+SELECTION_RULE_NAMES_USED_MAX = 2
+SELECTION_VALUE_MAX_CHARS = 256
+SELECTION_ID_MAX_CHARS = 64
+#: An ATT&CK technique or sub-technique id (the grammar ``engine.runbook_match`` holds every
+#: technique to; repeated here because the matcher imports this module).
+_SELECTION_TECHNIQUE_RE = re.compile(r"^T\d{4}(?:\.\d{3})?$")
+
+
+def _selection_line(value: Any, limit: int) -> str | None:
+    """``value`` as one clean line of at most ``limit`` characters, or ``None``."""
+    if not isinstance(value, str):
+        return None
+    text = single_line(value, limit).strip()
+    return text or None
+
+
+def _selection_lines(value: Any, *, items: int, chars: int) -> list[str]:
+    """Up to ``items`` distinct clean lines of at most ``chars`` characters each."""
+    out: list[str] = []
+    for item in value if isinstance(value, (list, tuple)) else []:
+        text = _selection_line(item, chars)
+        if text and text not in out:
+            out.append(text)
+        if len(out) >= items:
+            break
+    return out
+
+
+def selection_techniques(value: Any, *, limit: int = SELECTION_TECHNIQUES_MAX) -> list[str]:
+    """The well-formed technique ids in ``value`` (upper case, unique, first seen first, at
+    most ``limit``); anything else is dropped."""
+    out: list[str] = []
+    for item in value if isinstance(value, (list, tuple)) else []:
+        if not isinstance(item, str):
+            continue
+        text = item.strip().upper()
+        if _SELECTION_TECHNIQUE_RE.match(text) and text not in out:
+            out.append(text)
+        if len(out) >= limit:
+            break
+    return out
+
+
+class SelectionFactor(BaseModel):
+    """One factor a score counted: its name, the weight it added (4 decimals), the case value
+    it matched and, for a technique, where that technique came from."""
+
+    model_config = ConfigDict(extra="ignore")
+    name: SelectionFactorName
+    weight: float
+    value: str | None = None
+    origin: TechniqueOrigin | None = None
+
+    @field_validator("value", mode="before")
+    @classmethod
+    def _bounded_value(cls, value: Any) -> Any:
+        return _selection_line(value, SELECTION_VALUE_MAX_CHARS) if value is not None else None
+
+
+class SelectionAlternative(BaseModel):
+    """A runbook the method ranked after the pick (``score`` is ``None`` under Rules)."""
+
+    model_config = ConfigDict(extra="ignore")
+    id: str
+    tier: int = Field(ge=0, le=3)
+    score: float | None = None
+
+
+class SelectionAi(BaseModel):
+    """What the AI was asked and answered under AI picks from a shortlist. ``reason`` is AI
+    text, plain, at most 280 characters; the cost is never recorded here."""
+
+    model_config = ConfigDict(extra="ignore")
+    asked: bool = False
+    outcome: SelectionAiOutcome
+    shortlist: list[str] = Field(default_factory=list)
+    choice: str | None = None
+    confidence: Literal["high", "medium", "low"] | None = None
+    reason: str | None = None
+    model: str | None = None
+    tokens: int | None = None
+
+    @field_validator("shortlist", mode="before")
+    @classmethod
+    def _bounded_shortlist(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_SHORTLIST_MAX, chars=SELECTION_ID_MAX_CHARS)
+
+    @field_validator("reason", mode="before")
+    @classmethod
+    def _bounded_reason(cls, value: Any) -> Any:
+        return _selection_line(value, SELECTION_REASON_MAX_CHARS) if value is not None else None
+
+
+class SelectionRecord(BaseModel):
+    """What a selection did and why (stored in ``runbook.selected`` and ``attached_reason``).
+    Bounded; every string is untrusted case data or AI text and is rendered as text.
+
+    ``guided_investigation`` and ``guided_by`` are set on attachment records only (basis
+    ``after_verdict``, RBS-D23): whether the attached runbook is the one the latest
+    investigation was given, and that runbook's id; ``None`` when not recorded."""
+
+    model_config = ConfigDict(extra="ignore")
+    method: SelectionMethod
+    posture: SelectionPosture
+    basis: SelectionBasis
+    weights_version: int | None = None
+    score: float | None = None
+    bar: float | None = None
+    runner_up: str | None = None
+    runner_up_score: float | None = None
+    exact_matches: int = 0
+    factors: list[SelectionFactor] = Field(default_factory=list)
+    shared_terms: list[str] = Field(default_factory=list)
+    rule_names_used: list[str] = Field(default_factory=list)
+    ai: SelectionAi | None = None
+    decided_by: SelectionMethod | None = None
+    fallback_reason: SelectionAiOutcome | None = None
+    alternatives: list[SelectionAlternative] = Field(default_factory=list)
+    facts_recorded: bool = True
+    guided_investigation: bool | None = None
+    guided_by: str | None = None
+
+    @field_validator("factors", mode="before")
+    @classmethod
+    def _bounded_factors(cls, value: Any) -> Any:
+        return list(value)[:SELECTION_FACTORS_MAX] if isinstance(value, (list, tuple)) else []
+
+    @field_validator("shared_terms", mode="before")
+    @classmethod
+    def _bounded_terms(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_SHARED_TERMS_MAX, chars=SELECTION_SHARED_TERM_MAX_CHARS)
+
+    @field_validator("rule_names_used", mode="before")
+    @classmethod
+    def _bounded_names(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_RULE_NAMES_USED_MAX, chars=SELECTION_RULE_NAME_MAX_CHARS)
+
+    @field_validator("alternatives", mode="before")
+    @classmethod
+    def _bounded_alternatives(cls, value: Any) -> Any:
+        return list(value)[:SELECTION_ALTERNATIVES_MAX] if isinstance(value, (list, tuple)) else []
+
+
+class RecordedGuidance(BaseModel):
+    """The latest investigation's guidance, stamped by the pipeline when it builds the case
+    (RBS-D23): the runbook the investigator was given (``None``: it was given none), with the
+    selection's method and posture."""
+
+    model_config = ConfigDict(extra="ignore")
+    runbook_id: str | None = None
+    version: int | None = None
+    method: SelectionMethod = "rules"
+    posture: SelectionPosture = "none"
+    at: str = ""
+
+
+class RecordedAiChoice(BaseModel):
+    """The AI's choice under AI picks from a shortlist (``runbook_id`` ``None``: it answered
+    none), kept so an answer already paid for is reused after the verdict."""
+
+    model_config = ConfigDict(extra="ignore")
+    runbook_id: str | None = None
+    version: int | None = None
+    confidence: Literal["high", "medium", "low"] | None = None
+    shortlist: list[str] = Field(default_factory=list)
+    asked_at: str = ""
+    weights_version: int = 1
+
+    @field_validator("shortlist", mode="before")
+    @classmethod
+    def _bounded_shortlist(cls, value: Any) -> Any:
+        return _selection_lines(value, items=SELECTION_SHORTLIST_MAX, chars=SELECTION_ID_MAX_CHARS)
+
+
+class CaseSelectionFacts(BaseModel):
+    """Selection facts that exist only before the verdict (RBS-D6): the detection's rule
+    names and the techniques the source reported on its events, the AI's recorded choice and
+    the latest investigation's guidance. Untrusted, bounded, repaired on load (clipped,
+    invalid techniques dropped, a malformed nested record read as absent), never rejected.
+    Stored on the case and never indexed (``es.indices``)."""
+
+    model_config = ConfigDict(extra="ignore")
+    version: int = 1
+    recorded_at: str = ""
+    rule_names: list[str] = Field(default_factory=list)
+    source_techniques: list[str] = Field(default_factory=list)
+    ai_choice: RecordedAiChoice | None = None
+    guidance: RecordedGuidance | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def _repair(cls, data: Any) -> Any:
+        if isinstance(data, CaseSelectionFacts) or not isinstance(data, dict):
+            return data
+        out = dict(data)
+        version = out.get("version", 1)
+        out["version"] = version if isinstance(version, int) and not isinstance(version, bool) else 1
+        recorded = out.get("recorded_at", "")
+        out["recorded_at"] = _selection_line(recorded, 64) or ""
+        out["rule_names"] = _selection_lines(out.get("rule_names"), items=SELECTION_RULE_NAMES_MAX,
+                                       chars=SELECTION_RULE_NAME_MAX_CHARS)
+        out["source_techniques"] = selection_techniques(out.get("source_techniques"))
+        for name, model in (("ai_choice", RecordedAiChoice), ("guidance", RecordedGuidance)):
+            raw = out.get(name)
+            if raw is None or isinstance(raw, model):
+                continue
+            try:
+                out[name] = model.model_validate(raw)
+            except Exception:  # noqa: BLE001 - a malformed record reads as absent, never rejected
+                out[name] = None
+        return out
+
+
 class Case(BaseModel):
     case_id: str
     cluster_signature: str
@@ -2379,6 +2614,24 @@ class Case(BaseModel):
     # (``engine.precedent.AnalystPolicyMatch.as_dict()``). ``None`` on every ordinary
     # case. Paired with ``decision_by == analyst_policy``.
     analyst_policy: dict[str, Any] | None = None
+    # Round 21 (R21-RBS, RBS-D6): the selection facts that exist only before the verdict (the
+    # detection's rule names, the techniques its source reported), the AI's recorded runbook
+    # choice and the latest investigation's guidance. Written by the pipeline's case builders;
+    # ``None`` on a case created before selection facts were recorded ("not recorded").
+    # Untrusted and bounded; stored and never indexed; never read by
+    # ``engine.case_manager.decide()`` (#3).
+    selection_facts: CaseSelectionFacts | None = None
+
+    @field_validator("selection_facts", mode="wrap")
+    @classmethod
+    def _selection_facts_never_reject(cls, value: Any, handler: Any) -> Any:
+        """A malformed stored block reads as absent ("not recorded"); a case always loads."""
+        if value is None:
+            return None
+        try:
+            return handler(value)
+        except Exception:  # noqa: BLE001 - never reject a case over its selection facts
+            return None
 
     @field_validator("knowledge_used", mode="before")
     @classmethod
@@ -6562,11 +6815,16 @@ class RunbookIssue(BaseModel):
 
 class RunbookValidation(BaseModel):
     """``POST /api/runbooks/validate``: the issues and the investigator guidance
-    length against its budget. Nothing is written."""
+    length against its budget. Nothing is written.
+
+    Round 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a
+    publish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active
+    library view; a library that cannot be read gives none."""
 
     issues: list[RunbookIssue] = Field(default_factory=list)
     prompt_chars: int = 0
     prompt_budget: int = 0
+    warnings: list[RunbookIssue] = Field(default_factory=list)
 
 
 class MatchPreviewCase(BaseModel):

@@ -298,6 +298,7 @@ def test_settings_schema_hides_the_retired_runbook_keys(client):
         "ai_suggest", "ai_step_drafts", "require_distinct_approver", "step_approvals",
         "review_every_days_default", "investigator_guidance_max_chars", "runbooks_config_version",
         "trial",  # Round 17: runbook trials (RunbookTrialConfig)
+        "selection",  # Round 21: how a runbook is chosen (RunbookSelectionConfig)
     ]
     assert fields["review_every_days_default"]["default"] == 180
     # Round 17: the investigator guidance limit is a setting (default 6,000, 3,000 to 30,000).

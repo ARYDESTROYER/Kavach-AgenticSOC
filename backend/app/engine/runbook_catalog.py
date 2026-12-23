@@ -621,6 +621,34 @@ async def matchable(library: Any, *, overlay: MatchableRunbook | None = None,
     return matchable_catalog(builtins, operators, replaced_builtin_ids=replaced)
 
 
+async def validation_warnings_for(
+    library: Any,
+    defn: RunbookDefinition,
+    *,
+    replaces: str | None = None,
+    builtin_overlay: BuiltinOverlay | None = None,
+) -> list[RunbookIssue]:
+    """:func:`validation_warnings` against the active library view (Round 21, RBS-D14): the
+    matchable catalogue as the active stack sees it, and the built-ins Rules can still give a
+    case to, compared as they ship. A library that cannot be read gives no warnings, never an
+    error."""
+    try:
+        catalogue = await matchable(library, builtin_overlay=builtin_overlay)
+    except Exception as exc:  # noqa: BLE001 - warnings are advice; a read failure gives none
+        logger.info("runbook validation warnings not computed: %s", str(exc)[:200])
+        return []
+    live_builtin_ids = {e.id for e in catalogue if e.origin == "builtin"}
+    shipped = [
+        MatchableRunbook(id=b.id, version=b.version, definition=b.definition, origin="builtin")
+        for b in load_builtin_runbooks() if b.id in live_builtin_ids
+    ]
+    try:
+        return validation_warnings(defn, published=catalogue, builtins=shipped, replaces=replaces)
+    except Exception as exc:  # noqa: BLE001 - never turn advice into an error
+        logger.info("runbook validation warnings not computed: %s", str(exc)[:200])
+        return []
+
+
 # --------------------------------------------------------------------------- #
 # Library list.
 # --------------------------------------------------------------------------- #
@@ -792,16 +820,99 @@ def draft_blocking_issues(defn: RunbookDefinition, *, origin: str) -> list[Runbo
 
 def validation(defn: RunbookDefinition, parse_issues: Iterable[RunbookIssue] = (),
                *, origin: str = "operator", version: int | None = None,
-               prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS) -> RunbookValidation:
+               prompt_budget: int = MAX_RUNBOOK_PROMPT_CHARS,
+               warnings: Iterable[RunbookIssue] = ()) -> RunbookValidation:
     """``POST /api/runbooks/validate``: every issue (the parser's first) and the
     investigator guidance length against ``prompt_budget``, the investigator guidance
     limit in force (``runbooks.investigator_guidance_max_chars``, read by the route at
     run time). The length is a measure for the editor's meter, never an issue: a
     version over the limit can be published for people, and the investigator is not
-    given it. Nothing is written."""
+    given it. ``warnings`` (Round 21, :func:`validation_warnings`) never block anything.
+    Nothing is written."""
     issues = [*parse_issues, *validate_runbook(defn, origin=origin, version=version)]
     return RunbookValidation(issues=issues, prompt_chars=prompt_chars(defn, version),
-                             prompt_budget=int(prompt_budget))
+                             prompt_budget=int(prompt_budget), warnings=list(warnings))
+
+
+#: Round 21 (R21-RBS SPEC 9.6): the most shared-rule warnings listed one by one.
+SHARED_RULE_WARNINGS_MAX = 10
+WARNING_SHARED_RULE = "shared_rule"
+WARNING_DUPLICATES_BUILTIN = "duplicates_builtin"
+
+
+def _rule_entries(defn: RunbookDefinition) -> list[str]:
+    out: list[str] = []
+    for raw in defn.applies_when.rule_ids or []:
+        if isinstance(raw, str) and raw.strip() and raw.strip() not in out:
+            out.append(raw.strip())
+    return out
+
+
+def validation_warnings(
+    defn: RunbookDefinition,
+    *,
+    published: Iterable[MatchableRunbook],
+    builtins: Iterable[MatchableRunbook],
+    replaces: str | None = None,
+) -> list[RunbookIssue]:
+    """The editor's non-blocking warnings for ``defn`` (Round 21, R21-RBS, RBS-D14, SPEC 9.6).
+    Pure.
+
+    * ``shared_rule``: a rule value ``defn`` names that a Published runbook (``published``, the
+      matchable catalogue as the active stack sees it) also names, other than ``defn`` itself
+      and the built-in it replaces: Rules gives the case to the runbook with the higher
+      priority. At most 10, then one line with the count of the others.
+    * ``duplicates_builtin``: ``defn`` names the same rules and priority as a built-in
+      (``builtins``, as they ship) and does not replace it: cases go to whichever was published
+      last."""
+    out: list[RunbookIssue] = []
+    entries = _rule_entries(defn)
+    if not entries:
+        return out
+    others = [
+        e for e in published
+        if e.id != defn.id and e.id != replaces and not e.definition.applies_when.always
+    ]
+    by_rule: dict[str, list[MatchableRunbook]] = {}
+    for other in others:
+        for rule in _rule_entries(other.definition):
+            by_rule.setdefault(rule, []).append(other)
+    shared: list[tuple[int, str, MatchableRunbook]] = []
+    for index, rule in enumerate(defn.applies_when.rule_ids or []):
+        if not isinstance(rule, str) or not rule.strip():
+            continue
+        holders = by_rule.get(rule.strip())
+        if not holders or any(s[1] == rule.strip() for s in shared):
+            continue
+        holder = sorted(holders, key=lambda e: (-int(e.definition.priority), e.id))[0]
+        shared.append((index, rule.strip(), holder))
+    for index, rule, holder in shared[:SHARED_RULE_WARNINGS_MAX]:
+        out.append(RunbookIssue(
+            path=f"applies_when.rule_ids[{index}]", code=WARNING_SHARED_RULE,
+            message=(f"Rule {rule} is also in {holder.title}, which is published. Rules gives it to the "
+                     "runbook with the higher priority; the other methods let techniques and words decide."),
+        ))
+    if len(shared) > SHARED_RULE_WARNINGS_MAX:
+        more = len(shared) - SHARED_RULE_WARNINGS_MAX
+        out.append(RunbookIssue(
+            path="applies_when.rule_ids", code=WARNING_SHARED_RULE,
+            message=(f"{more:,} more rule is shared with other runbooks." if more == 1
+                     else f"{more:,} more rules are shared with other runbooks."),
+        ))
+    wanted = set(entries)
+    for builtin in builtins:
+        if builtin.id in (defn.id, replaces) or builtin.definition.applies_when.always:
+            continue
+        theirs = set(_rule_entries(builtin.definition))
+        if theirs and theirs == wanted and int(builtin.definition.priority) == int(defn.priority):
+            out.append(RunbookIssue(
+                path="applies_when.rule_ids", code=WARNING_DUPLICATES_BUILTIN,
+                message=(f"This runbook has the same rules and priority as the built-in {builtin.title} and "
+                         "does not replace it. Cases go to whichever was published last. Set Replaces to "
+                         "the built-in, or change the rules or the priority."),
+            ))
+            break
+    return out
 
 
 def _builtin_fallback(runbook_id: str) -> bool:

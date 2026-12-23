@@ -6879,6 +6879,10 @@ export interface paths {
          * @description Every issue of a definition or Markdown source and the investigator guidance
          *     length against its budget. Nothing is written. A built-in's own bundled text is
          *     checked as a built-in (its Source view is not told its id is taken).
+         *
+         *     Round 21 (R21-RBS, RBS-D14): ``warnings`` (a rule shared with a published runbook, an
+         *     unmarked copy of a built-in) are computed against the active library view and never
+         *     block anything; a library that cannot be read gives none.
          */
         post: operations["validate_runbook_route_api_runbooks_validate_post"];
         delete?: never;
@@ -9960,6 +9964,7 @@ export interface components {
             runbook_id?: string | null;
             /** Runbook Version */
             runbook_version?: number | null;
+            selection_facts?: components["schemas"]["CaseSelectionFacts"] | null;
             /** Severity Band */
             severity_band?: string | null;
             /** Severity Source */
@@ -10481,6 +10486,32 @@ export interface components {
             };
             /** Runs */
             runs?: components["schemas"]["RunbookRun"][];
+        };
+        /**
+         * CaseSelectionFacts
+         * @description Selection facts that exist only before the verdict (RBS-D6): the detection's rule
+         *     names and the techniques the source reported on its events, the AI's recorded choice and
+         *     the latest investigation's guidance. Untrusted, bounded, repaired on load (clipped,
+         *     invalid techniques dropped, a malformed nested record read as absent), never rejected.
+         *     Stored on the case and never indexed (``es.indices``).
+         */
+        CaseSelectionFacts: {
+            ai_choice?: components["schemas"]["RecordedAiChoice"] | null;
+            guidance?: components["schemas"]["RecordedGuidance"] | null;
+            /**
+             * Recorded At
+             * @default
+             */
+            recorded_at: string;
+            /** Rule Names */
+            rule_names?: string[];
+            /** Source Techniques */
+            source_techniques?: string[];
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
         };
         /**
          * CaseStatus
@@ -16908,6 +16939,60 @@ export interface components {
             /** Source Type */
             source_type?: string | null;
         };
+        /**
+         * RecordedAiChoice
+         * @description The AI's choice under AI picks from a shortlist (``runbook_id`` ``None``: it answered
+         *     none), kept so an answer already paid for is reused after the verdict.
+         */
+        RecordedAiChoice: {
+            /**
+             * Asked At
+             * @default
+             */
+            asked_at: string;
+            /** Confidence */
+            confidence?: ("high" | "medium" | "low") | null;
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /** Shortlist */
+            shortlist?: string[];
+            /** Version */
+            version?: number | null;
+            /**
+             * Weights Version
+             * @default 1
+             */
+            weights_version: number;
+        };
+        /**
+         * RecordedGuidance
+         * @description The latest investigation's guidance, stamped by the pipeline when it builds the case
+         *     (RBS-D23): the runbook the investigator was given (``None``: it was given none), with the
+         *     selection's method and posture.
+         */
+        RecordedGuidance: {
+            /**
+             * At
+             * @default
+             */
+            at: string;
+            /**
+             * Method
+             * @default rules
+             * @enum {string}
+             */
+            method: "rules" | "scored" | "similar" | "ai_shortlist";
+            /**
+             * Posture
+             * @default none
+             * @enum {string}
+             */
+            posture: "guides_agent" | "people_only" | "fallback" | "none";
+            /** Runbook Id */
+            runbook_id?: string | null;
+            /** Version */
+            version?: number | null;
+        };
         /** RefreshBody */
         RefreshBody: {
             /**
@@ -21318,6 +21403,10 @@ export interface components {
          * RunbookValidation
          * @description ``POST /api/runbooks/validate``: the issues and the investigator guidance
          *     length against its budget. Nothing is written.
+         *
+         *     Round 21 (R21-RBS, RBS-D14): ``warnings`` are worth checking but never block a save or a
+         *     publish (codes ``shared_rule`` and ``duplicates_builtin``), computed against the active
+         *     library view; a library that cannot be read gives none.
          */
         RunbookValidation: {
             /** Issues */
@@ -21332,6 +21421,8 @@ export interface components {
              * @default 0
              */
             prompt_chars: number;
+            /** Warnings */
+            warnings?: components["schemas"]["RunbookIssue"][];
         };
         /**
          * RunbookVersionBody

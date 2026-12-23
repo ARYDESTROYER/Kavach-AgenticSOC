@@ -1459,6 +1459,25 @@ class AppState:
         return await self.mutate_prefs(mutate)
 
     @property
+    def demo_selection_mode(self) -> str | None:
+        """The runbook selection method a person chose while Demo Mode is on (Round 21,
+        R21-RBS, SIGNOFF S6), held in the Demo run and never stored; ``None`` when Demo Mode is
+        off or no method was chosen in it (the stored method is followed)."""
+        if self._demo is None:
+            return None
+        return self._demo.selection_mode_held()
+
+    def hold_demo_selection_mode(self, mode: str, *, run_id: str | None) -> bool:
+        """Hold ``mode`` as the selection method of the Demo run ``run_id`` (Round 21, SIGNOFF
+        S6). Nothing is held, and ``False`` returned, when that run is no longer the active one.
+        The stored settings are never written."""
+        demo = self._demo
+        if demo is None or run_id is None or self.demo_run_id != run_id:
+            return False
+        demo.hold_selection_mode(mode)
+        return True
+
+    @property
     def enrichment_settings(self) -> EnrichmentConfig:
         """The enrichment settings the Settings page shows and edits, for the active
         stack (Round 14 SPEC §3.5, wro-01): the stored real settings, or while Demo
@@ -3863,6 +3882,15 @@ class AppState:
             await self.run_runbook_migration(project_in_background=True)
         except Exception as exc:  # noqa: BLE001 - resumed at the next start
             logger.error("Runbook migration did not finish (%s); it resumes at the next start", exc)
+        # Round 21 (R21-RBS, SPEC 4.3): a stored rule id starting with ``pattern:`` was a
+        # literal before this release and is a rule name pattern now. Logged once per
+        # Published version; nothing is rewritten.
+        try:
+            from .engine.runbook_select import scan_legacy_pattern_ids
+
+            scan_legacy_pattern_ids((await self._runbook_catalog()).operator)
+        except Exception as exc:  # noqa: BLE001 - never block startup on a log line
+            logger.info("Runbook rule pattern scan skipped (%s)", exc)
         # Round 17: a runbook trial's queue is process-local, so the records a restart
         # left waiting are excluded as lost (counted, never silently dropped).
         try:
@@ -4437,6 +4465,15 @@ class AppState:
         # runbook the investigator would have read (the same match as the seeded runs
         # below), and the Metrics "Runbook usage" panel agrees with the Runbooks
         # library. The catalog is read once and reused for the runs. Never blocks enable.
+        # Round 21 (R21-RBS SPEC 5.10): the seeded cases carry the selection facts live
+        # extraction reads from their storylines (an empty recorded object otherwise), so the
+        # other selection methods and Compare have facts on the Demo history. Never blocks enable.
+        try:
+            from .engine.demo_runbook_selection import stamp_demo_selection_facts
+
+            stamp_demo_selection_facts([*cases, *recent_cases, *hitl_cases, *tuner_cases])
+        except Exception as exc:  # noqa: BLE001 - seeded facts never block enable
+            logger.warning("demo selection facts seeding failed: %s", exc)
         demo_runbook_catalog = None
         try:
             from .engine.demo_generator import seed_demo_runbook_guidance

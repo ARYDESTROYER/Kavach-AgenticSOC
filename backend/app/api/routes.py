@@ -2056,8 +2056,11 @@ async def get_settings(
 ) -> dict[str, Any]:
     from .routes_source_test import withhold_prefs_secrets
 
+    from .runbook_selection_settings import overlay_demo_selection_mode
+
     return {
-        "prefs": withhold_prefs_secrets(state.prefs.model_dump(mode="json")),
+        # Round 21 (R21-RBS, SIGNOFF S6): the Demo run's selection method while Demo Mode is on.
+        "prefs": overlay_demo_selection_mode(state, withhold_prefs_secrets(state.prefs.model_dump(mode="json"))),
         "configured": state.secrets.configured_status(),
         "read_only": state.prefs.read_only_settings_mode,
     }
@@ -2354,6 +2357,11 @@ def _reject_out_of_range_runbooks(body: Any) -> None:
     block = body.get("runbooks")
     if isinstance(block, dict) and "trial" in block:
         _reject_out_of_range_runbook_trial(block["trial"])
+    if isinstance(block, dict) and "selection" in block:
+        # Round 21 (R21-RBS SPEC 5.1): how a runbook is chosen.
+        from .runbook_selection_settings import reject_out_of_range_runbook_selection
+
+        reject_out_of_range_runbook_selection(block["selection"])
     if not isinstance(block, dict) or "investigator_guidance_max_chars" not in block:
         return
     raw = block["investigator_guidance_max_chars"]
@@ -2727,6 +2735,10 @@ async def put_settings(
         keep_changed_on_upgrade(body, merged, current)
         # Round 20 (LOGS SPEC 4.1): ``mode_version`` is a migration marker, never an edit.
         keep_mode_version(merged, current)
+        # Round 21 (R21-RBS, RBS-D27): ``runbooks.selection: null`` keeps the stored block.
+        from .runbook_selection_settings import hold_selection_mode_in_demo, keep_selection_when_null
+
+        keep_selection_when_null(body, merged, current)
         # Demo Mode is managed ONLY by the /api/demo/* endpoints — never via this path.
         merged["demo"] = current.demo.model_dump(mode="json")
         try:
@@ -2738,6 +2750,9 @@ async def put_settings(
         _guard_rbac_settings_change(current, validated, authorized=rbac_authority["checked"])
         # Round 20 (HUNT-D22): the daily event review's plan has its own editor.
         _guard_hunting_settings_change(current, validated)
+        # Round 21 (R21-RBS, SIGNOFF S6): in Demo Mode a change of selection method is held in
+        # the Demo run, never stored (so no real runbook trial ends); it is applied after the save.
+        validated, demo_selection["mode"] = hold_selection_mode_in_demo(state, body, current, validated)
         # Round 16 (B15): every single sign-on change needs a stored Super admin.
         _guard_sso_settings_change(current, validated, authority=sso_authority)
         # Round 19 (SRC S17, #1): a source's saved key never follows it to a new address.
@@ -2753,6 +2768,10 @@ async def put_settings(
     body_sources = body.get("sources") if isinstance(body, dict) else None
     rbac_authority = {"checked": False}
     sso_authority: dict[str, Any] = {"checked": False}
+    # Round 21 (R21-RBS, SIGNOFF S6): the Demo run this save started in, and the selection
+    # method the body asks the Demo to hold (set by ``_apply``).
+    demo_run_id = state.demo_run_id
+    demo_selection: dict[str, str | None] = {"mode": None}
     while True:
         try:
             old_prefs, prefs = await audited_prefs_write(
@@ -2797,8 +2816,11 @@ async def put_settings(
     if prefs.setup_complete and prefs.polling_enabled and not prefs.caps.kill_switch:
         state.poller.start()
     from .routes_source_test import withhold_prefs_secrets
+    from .runbook_selection_settings import apply_demo_selection_mode, overlay_demo_selection_mode
 
-    return {"ok": True, "prefs": withhold_prefs_secrets(prefs.model_dump(mode="json"))}
+    # Round 21 (R21-RBS, SIGNOFF S6): the Demo run holds the method asked for, audited first.
+    await apply_demo_selection_mode(state, request, run_id=demo_run_id, mode=demo_selection["mode"])
+    return {"ok": True, "prefs": overlay_demo_selection_mode(state, withhold_prefs_secrets(prefs.model_dump(mode="json")))}
 
 
 class CaseIdPreviewBody(BaseModel):
@@ -2838,7 +2860,9 @@ async def get_settings_section(
         raise HTTPException(status_code=404, detail=f"Unknown settings section: {section}")
     from .routes_source_test import withhold_prefs_secrets
 
-    dumped = withhold_prefs_secrets(state.prefs.model_dump(mode="json"))
+    from .runbook_selection_settings import overlay_demo_selection_mode
+
+    dumped = overlay_demo_selection_mode(state, withhold_prefs_secrets(state.prefs.model_dump(mode="json")))
     return {"section": section, "value": dumped.get(section)}
 
 

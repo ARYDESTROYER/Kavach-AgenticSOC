@@ -310,7 +310,9 @@ export type RunAttachedBy = 'rule' | 'fallback' | 'person' | 'suggestion';
  * and `over_budget` (the winner's guidance is over the investigator guidance limit in
  * force, `runbooks.investigator_guidance_max_chars`, so it was not used: such a version
  * can be published for people since Round 17, and the investigator is never given it,
- * whole or cut).
+ * whole or cut). Round 21 adds `people_only` (a choice that is not confident is attached for
+ * people only and never guides the investigator; recorded once a method other than Rules
+ * is in force).
  */
 export type RunbookGuidanceStatus =
   | 'matched'
@@ -320,7 +322,8 @@ export type RunbookGuidanceStatus =
   | 'runbooks_off'
   | 'library_unavailable'
   | 'selection_failed'
-  | 'over_budget';
+  | 'over_budget'
+  | 'people_only';
 
 export type RunStatus = 'active' | 'completed' | 'abandoned';
 
@@ -602,6 +605,9 @@ export interface RunbookValidation {
   issues: RunbookIssue[];
   prompt_chars: number;
   prompt_budget: number;
+  /** Round 21: worth checking, never blocking (`shared_rule`, `duplicates_builtin`); absent
+   *  from an older server. */
+  warnings?: RunbookIssue[];
 }
 
 export interface MatchPreviewCase {

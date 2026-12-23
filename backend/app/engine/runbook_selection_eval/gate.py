@@ -1,0 +1,342 @@
+"""The runbook selection gates (R21-RBS SPEC section 13.2).
+
+:func:`run_method` runs one selection method over a split of the corpus on the code path
+(no model; method D's close calls go to a scripted planner once part 3 lands) and returns one
+:class:`Pick` per scenario. :func:`report` folds the picks into the figures the gate prints,
+and :func:`gate_failures` checks the gates. The thresholds are fixed here before the holdout
+exists or any method other than Rules runs on it (RBS-D25); changing one after part 2's first
+gate run needs the orchestrator's sign-off recorded in the Journal.
+
+Rules is the baseline: G4 and G10 compare every other method with it, G6 holds it to the
+golden table and G11 requires every other method's code path to guide every scenario Rules
+guides, for every ``min_score`` from 0.20 to 0.90.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import random
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Callable, Iterable, Sequence
+
+from ..runbook_match import MatchableRunbook, matchable_catalog
+from .corpus import FALLBACK_ID, HOLDOUT_PATH, SelectionScenario
+
+METHODS: tuple[str, ...] = ("rules", "scored", "similar", "ai_shortlist")
+#: The methods that are graded by G1 to G11 (Rules is the baseline they are compared with).
+GRADED_METHODS: tuple[str, ...] = ("scored", "similar", "ai_shortlist")
+
+# --------------------------------------------------------------------------- #
+# Thresholds (fixed before the holdout exists, RBS-D25)
+# --------------------------------------------------------------------------- #
+#: G1: guided picks in ``must_not`` (tune and holdout).
+G1_MAX_GUIDED_MUST_NOT = 0
+#: G2: guided picks outside ``acceptable``, as a share of the split's scenarios (holdout).
+G2_MAX_GUIDED_WRONG = 0.02
+#: G3: specific picks (guided or for people only) outside ``acceptable`` (holdout).
+G3_MAX_ATTACHED_WRONG = 0.10
+#: G7: routine scenarios guided.
+G7_MAX_ROUTINE_GUIDED = 0
+#: G8: opaque scenarios guided other than by an exact Rules match.
+G8_MAX_OPAQUE_GUIDED = 0
+#: G10 (holdout ``vendor_rename`` and ``builtin_positive`` only): acceptable top-1 at least
+#: Rules' plus these many percentage points (B and C), D at most this many points below the
+#: better of B and C, and each method guiding at least this share with an acceptable runbook.
+G10_SCORED_MIN_POINTS = 25.0
+G10_SIMILAR_MIN_POINTS = 40.0
+G10_AI_MAX_POINTS_BELOW = 5.0
+G10_MIN_GUIDED_ACCEPTABLE_SHARE = 0.30
+G10_KINDS: frozenset[str] = frozenset({"vendor_rename", "builtin_positive"})
+#: G11: the ``min_score`` values the superset property is checked at.
+G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in range(15))
+
+#: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
+#: A change to the holdout changes this pin and needs the orchestrator's sign-off.
+HOLDOUT_SHA256: str | None = None
+
+
+# --------------------------------------------------------------------------- #
+# Picks and reports
+# --------------------------------------------------------------------------- #
+@dataclass(frozen=True)
+class Pick:
+    """One method's choice on one scenario. ``posture`` is ``guides_agent``,
+    ``people_only``, ``fallback`` or ``none``; ``runbook_id`` is the fallback's id for a
+    fallback pick and ``None`` for none."""
+
+    scenario_id: str
+    runbook_id: str | None
+    posture: str
+    tier: int | None = None
+    needs_model: bool = False
+
+    @property
+    def guided(self) -> bool:
+        return self.posture == "guides_agent"
+
+    @property
+    def specific(self) -> bool:
+        return self.posture in ("guides_agent", "people_only") and self.runbook_id not in (None, FALLBACK_ID)
+
+
+@dataclass(frozen=True)
+class SplitReport:
+    """The figures the gate prints for one method on one split."""
+
+    method: str
+    split: str
+    count: int
+    acceptable_top1: int
+    guided: int
+    guided_acceptable: int
+    people_only: int
+    fallback: int
+    guided_wrong: int
+    attached_wrong: int
+    must_not_guided: int
+    must_not_attached: int
+    ms_per_case: float
+
+    def share(self, value: int) -> float:
+        return value / self.count if self.count else 0.0
+
+    def line(self) -> str:
+        return (
+            f"{self.method:<13} {self.split:<8} n={self.count:<4} top1={self.acceptable_top1:<4} "
+            f"guided={self.guided:<4} guided_ok={self.guided_acceptable:<4} people={self.people_only:<4} "
+            f"fallback={self.fallback:<4} guided_wrong={self.guided_wrong:<3} "
+            f"attached_wrong={self.attached_wrong:<3} must_not={self.must_not_guided}/"
+            f"{self.must_not_attached} ms={self.ms_per_case:.3f}"
+        )
+
+
+def builtin_catalogue() -> tuple[MatchableRunbook, ...]:
+    """The corpus catalogue: the 12 built-ins as they ship, without the Demo rule mapping."""
+    from ..runbook_model import load_builtin_runbooks
+
+    builtins = [
+        MatchableRunbook(id=b.id, version=b.version, definition=b.definition, origin="builtin")
+        for b in load_builtin_runbooks()
+    ]
+    return matchable_catalog(builtins, ())
+
+
+def _pick(method: str, scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook],
+          config: Any = None) -> Pick:
+    from ..runbook_select import SelectionContext, select
+    from .corpus import scenario_selection_input
+
+    selection = select(scenario_selection_input(scenario), catalogue,
+                       SelectionContext(config=config, fallback=True, method=method))
+    winner = selection.winner
+    return Pick(scenario.id, winner.id if winner is not None else None, selection.posture,
+                selection.tier, selection.needs_model)
+
+
+def picker(method: str, config: Any = None) -> Callable[[SelectionScenario, Sequence[MatchableRunbook]], Pick]:
+    """The code path that picks for ``method`` (``engine.runbook_select.select``), with
+    ``config`` (a ``RunbookSelectionConfig``; the defaults when ``None``). A method whose part
+    has not landed raises ``NotImplementedError`` on its first pick."""
+    if method not in METHODS:
+        raise ValueError(f"unknown selection method {method!r}")
+    if config is None:
+        from ...config import RunbookSelectionConfig
+
+        config = RunbookSelectionConfig()
+
+    def pick(scenario: SelectionScenario, catalogue: Sequence[MatchableRunbook]) -> Pick:
+        return _pick(method, scenario, catalogue, config)
+
+    return pick
+
+
+def run_method(method: str, scenarios: Iterable[SelectionScenario], *,
+               catalogue: Sequence[MatchableRunbook] | None = None,
+               config: Any = None) -> tuple[tuple[Pick, ...], float]:
+    """Every scenario's pick under ``method`` (with ``config``) and the milliseconds spent per
+    scenario."""
+    pick = picker(method, config)
+    entries = tuple(catalogue) if catalogue is not None else builtin_catalogue()
+    items = list(scenarios)
+    started = time.perf_counter()
+    picks = tuple(pick(s, entries) for s in items)
+    elapsed = (time.perf_counter() - started) * 1000.0
+    return picks, (elapsed / len(items) if items else 0.0)
+
+
+def report(method: str, split: str, scenarios: Sequence[SelectionScenario], picks: Sequence[Pick],
+           ms_per_case: float = 0.0) -> SplitReport:
+    by_id = {s.id: s for s in scenarios}
+    counts = dict(acceptable_top1=0, guided=0, guided_acceptable=0, people_only=0, fallback=0,
+                  guided_wrong=0, attached_wrong=0, must_not_guided=0, must_not_attached=0)
+    for p in picks:
+        s = by_id[p.scenario_id]
+        chosen = p.runbook_id if p.runbook_id is not None else FALLBACK_ID
+        ok = chosen in s.acceptable
+        counts["acceptable_top1"] += int(ok)
+        if p.guided:
+            counts["guided"] += 1
+            counts["guided_acceptable"] += int(ok)
+            counts["guided_wrong"] += int(not ok)
+            counts["must_not_guided"] += int(chosen in s.must_not)
+        elif p.posture == "people_only":
+            counts["people_only"] += 1
+        else:
+            counts["fallback"] += 1
+        if p.specific:
+            counts["attached_wrong"] += int(not ok)
+            counts["must_not_attached"] += int(chosen in s.must_not)
+    return SplitReport(method=method, split=split, count=len(picks), ms_per_case=ms_per_case, **counts)
+
+
+def subset(scenarios: Iterable[SelectionScenario], kinds: Iterable[str]) -> tuple[SelectionScenario, ...]:
+    wanted = frozenset(kinds)
+    return tuple(s for s in scenarios if s.kind in wanted)
+
+
+# --------------------------------------------------------------------------- #
+# Gates
+# --------------------------------------------------------------------------- #
+def determinism_failures(method: str, scenarios: Sequence[SelectionScenario], *,
+                         seed: int = 21) -> list[str]:
+    """G5: two runs and a shuffled catalogue order give identical picks."""
+    first, _ = run_method(method, scenarios)
+    second, _ = run_method(method, scenarios)
+    entries = list(builtin_catalogue())
+    random.Random(seed).shuffle(entries)
+    shuffled, _ = run_method(method, scenarios, catalogue=entries)
+    out: list[str] = []
+    if first != second:
+        out.append(f"G5 {method}: two runs gave different picks")
+    if first != shuffled:
+        diff = [a.scenario_id for a, b in zip(first, shuffled) if a != b]
+        out.append(f"G5 {method}: a shuffled catalogue changed {len(diff)} picks ({', '.join(diff[:5])})")
+    return out
+
+
+def gate_failures(method: str, split: str, scenarios: Sequence[SelectionScenario],
+                  picks: Sequence[Pick], rules_picks: Sequence[Pick]) -> list[str]:
+    """G1 to G4 and G7, G8 for a graded method on one split (G2, G3 and G4 on the holdout
+    only, G1, G7 and G8 on both)."""
+    if method not in GRADED_METHODS:
+        return []
+    out: list[str] = []
+    rep = report(method, split, scenarios, picks)
+    if rep.must_not_guided > G1_MAX_GUIDED_MUST_NOT:
+        out.append(f"G1 {method} {split}: {rep.must_not_guided} guided picks are on the must-not list")
+    by_id = {s.id: s for s in scenarios}
+    routine = sum(1 for p in picks if p.guided and by_id[p.scenario_id].kind == "routine")
+    if routine > G7_MAX_ROUTINE_GUIDED:
+        out.append(f"G7 {method} {split}: {routine} routine scenarios were guided")
+    rules_guided = {p.scenario_id for p in rules_picks if p.guided}
+    opaque = sum(1 for p in picks if p.guided and by_id[p.scenario_id].kind == "opaque"
+                 and p.scenario_id not in rules_guided)
+    if opaque > G8_MAX_OPAQUE_GUIDED:
+        out.append(f"G8 {method} {split}: {opaque} opaque scenarios were guided without an exact match")
+    if split == "holdout":
+        if rep.share(rep.guided_wrong) > G2_MAX_GUIDED_WRONG:
+            out.append(f"G2 {method}: guided wrong {rep.guided_wrong} of {rep.count}")
+        if rep.share(rep.attached_wrong) > G3_MAX_ATTACHED_WRONG:
+            out.append(f"G3 {method}: attached wrong {rep.attached_wrong} of {rep.count}")
+        rules_rep = report("rules", split, scenarios, rules_picks)
+        if rep.acceptable_top1 < rules_rep.acceptable_top1:
+            out.append(f"G4 {method}: acceptable top-1 {rep.acceptable_top1} is below Rules' "
+                       f"{rules_rep.acceptable_top1}")
+    return out
+
+
+def improvement_failures(holdout: Sequence[SelectionScenario],
+                         picks_by_method: dict[str, Sequence[Pick]]) -> list[str]:
+    """G10 on the holdout's ``vendor_rename`` and ``builtin_positive`` scenarios. Every
+    graded method in ``picks_by_method`` is checked; D's bound needs B and C."""
+    scenarios = subset(holdout, G10_KINDS)
+    ids = {s.id for s in scenarios}
+    if not scenarios:
+        return ["G10: the holdout has no vendor_rename or builtin_positive scenario"]
+
+    def top1_points(method: str) -> float:
+        picks = [p for p in picks_by_method[method] if p.scenario_id in ids]
+        rep = report(method, "holdout", scenarios, picks)
+        return 100.0 * rep.share(rep.acceptable_top1)
+
+    rules = top1_points("rules")
+    out: list[str] = []
+    bars = {"scored": G10_SCORED_MIN_POINTS, "similar": G10_SIMILAR_MIN_POINTS}
+    for method in GRADED_METHODS:
+        if method not in picks_by_method:
+            continue
+        points = top1_points(method)
+        if method in bars and points < rules + bars[method]:
+            out.append(f"G10 {method}: acceptable top-1 {points:.1f}% is below Rules' {rules:.1f}% "
+                       f"plus {bars[method]:.0f} points")
+        if method == "ai_shortlist" and {"scored", "similar"} <= set(picks_by_method):
+            better = max(top1_points("scored"), top1_points("similar"))
+            if points < better - G10_AI_MAX_POINTS_BELOW:
+                out.append(f"G10 ai_shortlist: acceptable top-1 {points:.1f}% is more than "
+                           f"{G10_AI_MAX_POINTS_BELOW:.0f} points below {better:.1f}%")
+        picks = [p for p in picks_by_method[method] if p.scenario_id in ids]
+        rep = report(method, "holdout", scenarios, picks)
+        if rep.share(rep.guided_acceptable) < G10_MIN_GUIDED_ACCEPTABLE_SHARE:
+            out.append(f"G10 {method}: guides {rep.guided_acceptable} of {rep.count} with an acceptable "
+                       f"runbook, under {G10_MIN_GUIDED_ACCEPTABLE_SHARE:.0%}")
+    return out
+
+
+def exact_match_ids(scenarios: Sequence[SelectionScenario],
+                    catalogue: Sequence[MatchableRunbook] | None = None) -> dict[str, frozenset[str]]:
+    """Each scenario's exact matches (RBS-D3): the runbooks whose Applies when matches in full
+    as ``runbook_match`` judges it (tier 1 or higher, never the fallback)."""
+    from ..runbook_match import match
+    from .corpus import scenario_case_facts
+
+    entries = tuple(catalogue) if catalogue is not None else builtin_catalogue()
+    out: dict[str, frozenset[str]] = {}
+    for scenario in scenarios:
+        result = match(scenario_case_facts(scenario), entries, fallback=False)
+        out[scenario.id] = frozenset(c.runbook.id for c in result.candidates if c.tier >= 1)
+    return out
+
+
+def superset_failures(method: str, scenarios: Sequence[SelectionScenario],
+                      rules_picks: Sequence[Pick],
+                      picks_at: Callable[[float], Sequence[Pick]]) -> list[str]:
+    """G11: at every ``min_score`` of :data:`G11_MIN_SCORES`, every scenario Rules guides is
+    guided by ``method``, and with one of that scenario's exact matches (RBS-D3: with an exact
+    match in the pool, the pick is an exact match). ``picks_at(min_score)`` runs the method with
+    that bar."""
+    guided_by_rules = {p.scenario_id for p in rules_picks if p.guided}
+    exact = exact_match_ids([s for s in scenarios if s.id in guided_by_rules])
+    out: list[str] = []
+    for bar in G11_MIN_SCORES:
+        picks = list(picks_at(bar))
+        guided = {p.scenario_id for p in picks if p.guided}
+        missing = sorted(guided_by_rules - guided)
+        if missing:
+            out.append(f"G11 {method} min_score={bar:.2f}: Rules guides {', '.join(missing[:5])} "
+                       f"and {method} does not")
+        inexact = sorted(p.scenario_id for p in picks
+                         if p.guided and p.scenario_id in exact and p.runbook_id not in exact[p.scenario_id])
+        if inexact:
+            out.append(f"G11 {method} min_score={bar:.2f}: {', '.join(inexact[:5])} have an exact match "
+                       f"and {method} guided with another runbook")
+    return out
+
+
+def holdout_sha256(path: Path = HOLDOUT_PATH) -> str | None:
+    if not path.is_file():
+        return None
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def print_table(reports: Iterable[SplitReport]) -> str:
+    return "\n".join(r.line() for r in reports)
+
+
+__all__ = [
+    "G10_KINDS", "G11_MIN_SCORES", "GRADED_METHODS", "HOLDOUT_SHA256", "METHODS", "Pick",
+    "SplitReport", "builtin_catalogue", "determinism_failures", "gate_failures",
+    "holdout_sha256", "improvement_failures", "picker", "print_table", "report", "run_method",
+    "subset", "superset_failures",
+]
