@@ -100,6 +100,7 @@ export function ConfigurationTab({
   const [failure, setFailure] = React.useState<string | null>(null);
   const [testOpen, setTestOpen] = React.useState(false);
   const problems = draftProblems(draft, manifest, source.configured_secrets ?? [], source.config, sources);
+  const portError = showValidation ? problems.find((p) => p.field === 'port')?.sentence ?? null : null;
   const primaryAllowed = canBePrimary(source, manifest);
   const defaults = React.useMemo(() => {
     const d: Partial<Record<MappingKey, string>> = {};
@@ -220,6 +221,8 @@ export function ConfigurationTab({
           savedId={source.id}
           deploymentAvailable={false}
           readOnly={readOnly}
+          // SRC-D6: a taken syslog port is said under the Port field too, once a save is tried.
+          fieldErrors={portError ? { port: portError } : undefined}
         />
         {!pull ? <PushRoleSection draft={draft} onChange={setDraft} readOnly={readOnly} routingMode={routingMode} /> : null}
         {pull ? (

@@ -585,6 +585,7 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
                     rerunning={state.rerunning.includes(row.id)}
                     onFix={onFix}
                     sampleProps={row.id === 'C18' ? { view: sampleView, onView: onSampleView } : undefined}
+                    feeds={feeds}
                     notRunNote={gs?.note ? null : phase === 'not_run' && sessionRan ? 'This check did not run.' : null}
                     compact={compact}
                   />

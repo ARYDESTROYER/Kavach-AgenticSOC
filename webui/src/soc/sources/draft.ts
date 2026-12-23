@@ -506,6 +506,20 @@ export function syslogPortProblem(
   return null;
 }
 
+/**
+ * SRC-D6 on the writes that only turn a saved source on (the list's switch, its bulk Turn on
+ * and the source page's menu): the same check a save makes, on the stored config. `others` are
+ * the sources as they will be, so a bulk Turn on also checks the ones it has just turned on.
+ */
+export function enableConflict(
+  source: SourceInstance,
+  manifest: ConnectorManifest | null | undefined,
+  others: readonly SourceInstance[],
+): DraftProblem | null {
+  if (!manifest || source.source_type !== 'syslog' || source.demo === true) return null;
+  return syslogPortProblem({ ...draftFrom(manifest, source), enabled: true }, manifest, others);
+}
+
 /** Problems that keep a draft from saving: a required field, a feed without a role, a ceiling, a taken port. */
 export function draftProblems(
   draft: SourceDraft,

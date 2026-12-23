@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { SourceHealthRow, SourceInstance } from '@/lib/types';
 import {
+  heldBackSentence,
   keyBanners,
   needsAttention,
   readLastTest,
@@ -15,6 +16,7 @@ import {
   tabFromWord,
   tabsFor,
 } from '../status';
+import { heldBackFeedSentence } from '../page/tabs';
 
 const SRC: SourceInstance = { id: 's1', source_type: 'elasticsearch', enabled: true, ingest_mode: 'pull' };
 const PUSH: SourceInstance = { id: 'p1', source_type: 'webhook', enabled: true, ingest_mode: 'push_http' };
@@ -134,5 +136,23 @@ describe('page tabs', () => {
     expect(tabFromWord('nonsense', false)).toBe('overview');
     expect(tabFromWord('feeds', true)).toBe('overview');
     expect(tabFromWord(undefined, false)).toBe('overview');
+  });
+});
+
+describe('heldBackSentence (SRC2 C6)', () => {
+  it('chooses the noun and the verb from one count, also with At least', () => {
+    expect(heldBackSentence({ count: 1, atLeast: true })).toBe('At least 1 event dated in the future is held until its time.');
+    expect(heldBackSentence({ count: 1, atLeast: false })).toBe('1 event dated in the future is held until its time.');
+    expect(heldBackSentence({ count: 5, atLeast: true })).toBe('At least 5 events dated in the future are held until their time.');
+  });
+
+  it('uses the same rule on the Feeds tab', () => {
+    const at = (s: string) => s;
+    expect(heldBackFeedSentence({ count: 1, at_least: true, latest_at: null }, at)).toBe(
+      'At least 1 event dated more than a minute ahead is held until its time.',
+    );
+    expect(heldBackFeedSentence({ count: 2, at_least: false, latest_at: 'noon' }, at)).toBe(
+      '2 events dated more than a minute ahead are held until their time; the latest is dated noon.',
+    );
   });
 });

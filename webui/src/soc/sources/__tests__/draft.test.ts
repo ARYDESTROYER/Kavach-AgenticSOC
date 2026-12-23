@@ -20,6 +20,7 @@ import {
   MAPPING_KEYS,
   splitIntoFeeds,
   syslogPortProblem,
+  enableConflict,
 } from '../draft';
 import { applyMappingSuggestions } from '../sections/FieldMappingSection';
 
@@ -252,6 +253,14 @@ describe('syslog port conflicts (SRC-D6)', () => {
   it('is one of the problems that keep the draft from saving', () => {
     const problems = draftProblems(draftWith({}), SYSLOG_M, [], null, [other({})]);
     expect(problems.find((p) => p.field === 'port')).toBeDefined();
+  });
+
+  it('also stops turning a saved source on, which is a save too (SRC2 C1)', () => {
+    const off = other({}, { id: 'fw-b', display_name: 'Core switches', enabled: false });
+    expect(enableConflict(off, SYSLOG_M, [other({}), off])?.sentence).toBe('Edge firewalls already listens on UDP port 514. Choose another port.');
+    expect(enableConflict(off, SYSLOG_M, [other({ port: 5514 }), off])).toBeNull();
+    expect(enableConflict({ ...off, demo: true }, SYSLOG_M, [other({}), off])).toBeNull();
+    expect(enableConflict(off, null, [other({}), off])).toBeNull();
   });
 });
 

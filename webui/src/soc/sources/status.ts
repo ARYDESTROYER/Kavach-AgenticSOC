@@ -255,7 +255,8 @@ export function cursorAhead(feeds: readonly FeedRow[] | null | undefined): numbe
 /** "{n} events dated in the future are held until their time." (SRC SPEC 6.6, About panel). */
 export function heldBackSentence(held: { count: number; atLeast: boolean }): string {
   const n = held.count.toLocaleString('en-GB');
-  const noun = held.count === 1 ? 'event' : 'events';
-  const one = held.count === 1 && !held.atLeast;
-  return `${held.atLeast ? 'At least ' : ''}${n} ${noun} dated in the future ${one ? 'is' : 'are'} held until ${one ? 'its' : 'their'} time.`;
+  // One count decides the noun and the verb together ("At least 1 event ... is held"), the
+  // same rule as the Feeds tab's sentence.
+  const one = held.count === 1;
+  return `${held.atLeast ? 'At least ' : ''}${n} ${one ? 'event' : 'events'} dated in the future ${one ? 'is' : 'are'} held until ${one ? 'its' : 'their'} time.`;
 }

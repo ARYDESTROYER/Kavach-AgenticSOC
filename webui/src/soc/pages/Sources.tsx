@@ -149,9 +149,15 @@ function useSourcesData() {
   const [health, setHealth] = React.useState<Record<string, SourceHealthRow>>({});
   const [coverage, setCoverage] = React.useState<SourceCoverage | null>(null);
   const [undeclared, setUndeclared] = React.useState<Set<string>>(() => new Set());
-  const load = React.useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  const [routingMode, setRoutingMode] = React.useState<string | null>(null);
+  // `quiet` refreshes in place (after Add a source closes): no loading state and no error
+  // banner, so an empty page never flickers; a failed refresh keeps what is shown.
+  const load = React.useCallback(async (opts?: { quiet?: boolean }) => {
+    const quiet = opts?.quiet === true;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [conns, src, healthRes, coverageRes, routing] = await Promise.all([
         api.listConnectors(),
@@ -172,16 +178,17 @@ function useSourcesData() {
       setHealth(map);
       setCoverage(coverageRes);
       setUndeclared(new Set((routing?.undeclared ?? []).map((u) => u.source_id)));
+      setRoutingMode(routing?.mode ?? null);
     } catch (e) {
-      setError(e);
+      if (!quiet) setError(e);
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, []);
   React.useEffect(() => {
     void load();
   }, [load]);
-  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, load };
+  return { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load };
 }
 
 function SourcesRoute(props: SourcesProps) {
@@ -223,7 +230,7 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
   const navigate = (onNavigate ?? routerNavigate) as (page: string, opts?: NavOpts) => void;
   const t = useTimeFormat();
   const mobile = useIsMobile();
-  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, load } = data;
+  const { loading, error, connectors, sources, setSources, health, coverage, undeclared, routingMode, load } = data;
 
   const [adding, setAdding] = React.useState(false);
   const [browsing, setBrowsing] = React.useState(false);
@@ -302,8 +309,21 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     }
   };
 
+  // SRC-D6: turning a syslog source on is a save, so a port another enabled source listens on
+  // is refused here too (the server does not check). Loaded on use, outside the list's chunk.
+  const portConflict = async (s: SourceInstance, others: readonly SourceInstance[]) => {
+    if (s.source_type !== 'syslog') return null;
+    const { enableConflict } = await import('@/soc/sources/draft');
+    return enableConflict(s, connectors.find((c) => c.source_type === s.source_type), others);
+  };
+
   const toggleEnabled = async (s: SourceInstance, next: boolean) => {
     if (s.demo) return;
+    const conflict = next ? await portConflict(s, sources) : null;
+    if (conflict) {
+      toast.error(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+      return;
+    }
     setBusyId(s.id);
     setSources((prev) => prev.map((x) => (x.id === s.id ? { ...x, enabled: next } : x)));
     try {
@@ -440,15 +460,25 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
     setBulkBusy(true);
     let ok = 0;
     let failed = 0;
+    // The sources as they will be: each one turned on here counts for the next (SRC-D6).
+    let pool: SourceInstance[] = sources.slice();
+    const refused: string[] = [];
     for (const s of targets) {
+      const conflict = next ? await portConflict(s, pool) : null;
+      if (conflict) {
+        refused.push(`${sourceLabel(s)} was not turned on. ${conflict.sentence}`);
+        continue;
+      }
       try {
         await upsert(s, { enabled: next });
         ok += 1;
+        pool = pool.map((x) => (x.id === s.id ? { ...x, enabled: next } : x));
       } catch {
         failed += 1;
       }
     }
-    if (failed) toast.warning(`${ok} updated, ${failed} failed`);
+    if (refused.length) toast.warning(`${ok} turned on, ${refused.length + failed} not. ${refused[0]}`);
+    else if (failed) toast.warning(`${ok} updated, ${failed} failed`);
     else toast.success(`${ok} source${ok === 1 ? '' : 's'} ${next ? 'turned on' : 'turned off'}`);
     setSelected([]);
     await load();
@@ -1021,6 +1051,8 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
             connectors={connectors}
             reason={demoManaged ? 'demo' : 'permission'}
             canPreview={canManage}
+            loading={loading}
+            simulatedTypes={sources.filter((s) => s.demo === true).map((s) => s.source_type)}
           />
         </React.Suspense>
       ) : null}
@@ -1029,11 +1061,16 @@ function SourcesList({ onNavigate, data }: SourcesProps & { data: ReturnType<typ
         <React.Suspense fallback={null}>
           <AddSourceFlow
             open={adding}
-            onOpenChange={setAdding}
+            onOpenChange={(next) => {
+              setAdding(next);
+              // A push source is saved before Check delivery; closing there keeps the list current.
+              if (!next) void load({ quiet: true });
+            }}
             connectors={connectors}
             existingIds={sources.map((s) => s.id)}
             defaultPrimary={sources.length === 0}
             sources={sources}
+            routingMode={routingMode}
             onSaved={(id) => {
               setAdding(false);
               requestTestRun(id, false);

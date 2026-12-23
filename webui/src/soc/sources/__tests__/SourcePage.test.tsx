@@ -50,9 +50,11 @@ vi.mock('@/lib/api', async () => {
 });
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), message: vi.fn() } }));
 
+import { api } from '@/lib/api';
+import { toast } from 'sonner';
 import { RouterProvider } from '@/soc/router';
 import SourcePage from '../SourcePage';
-import { ELASTIC, WINDOWS } from './preset-fixtures';
+import { ELASTIC, SYSLOG, WINDOWS } from './preset-fixtures';
 
 const ES: ConnectorManifest = {
   source_type: 'elasticsearch',
@@ -225,10 +227,12 @@ describe('SourcePage', () => {
     expect(screen.getByText('This source is managed for you. Its settings cannot be changed.')).toBeInTheDocument();
     expect(screen.getByLabelText('Display name')).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    // SRC-D28: Test now is the primary; the menu holds Open in Logs only.
-    await user.click(screen.getByRole('button', { name: /More actions/ }));
-    const menu = await screen.findByRole('menu');
-    expect(within(menu).getAllByRole('menuitem').map((i) => i.textContent?.trim())).toEqual(['Open in Logs']);
+    // SRC-D28 with UIG2 H3 (SRC2 X10): Test now is the primary and the one secondary, Open in
+    // Logs, is a ghost button; there is no one-item menu and nothing that changes the source.
+    expect(screen.queryByRole('button', { name: /More actions/ })).toBeNull();
+    const actions = screen.getByTestId('source-page-actions');
+    expect(within(actions).getAllByRole('button').map((b) => b.textContent?.trim())).toEqual(['Test now', 'Open in Logs']);
+    void user;
   });
 
   it('shows a Demo push source as a read-only summary, never a connector form (SRC-C6, SRC-X8)', async () => {
@@ -454,5 +458,82 @@ describe('SourcePage', () => {
       expect(screen.queryByTestId('feed-held-all')).toBeNull();
       expect(screen.queryByTestId('feed-ahead-all')).toBeNull();
     });
+  });
+});
+
+describe('SourcePage, SRC part 2 review fixes', () => {
+  const SYS_A = { id: 'sys-a', source_type: 'syslog', display_name: 'Edge firewalls', enabled: true, ingest_mode: 'push_syslog', config: { protocol: 'udp', port: 5514 } } as SourceInstance;
+  const SYS_B = { id: 'sys-b', source_type: 'syslog', display_name: 'Core switches', enabled: false, ingest_mode: 'push_syslog', config: { protocol: 'udp', port: 5514 } } as SourceInstance;
+  const SYS_HEALTH = {
+    'sys-b': { ...HEALTH['wh-1'], source_id: 'sys-b', source_name: 'Core switches', source_type: 'syslog', enabled: false, ingest_mode: 'push_syslog' },
+  } as Record<string, SourceHealthRow>;
+
+  it('refuses Turn on in the menu while another enabled syslog source listens on the port (SRC2 C1)', async () => {
+    const user = userEvent.setup();
+    vi.mocked(api.upsertSource).mockClear();
+    await renderPage({ sourceId: 'sys-b', sources: [SYS_A, SYS_B], connectors: [SYSLOG, ES], health: SYS_HEALTH });
+    await user.click(screen.getByRole('button', { name: 'More actions for Core switches' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Turn on' }));
+    expect(toast.error).toHaveBeenCalledWith('Core switches was not turned on. Edge firewalls already listens on UDP port 5514. Choose another port.');
+    expect(api.upsertSource).not.toHaveBeenCalled();
+  });
+
+  it('says a taken port under the Port field of Configuration and does not save (SRC2 T3)', async () => {
+    const enabledB = { ...SYS_B, enabled: true };
+    await renderPage({ sourceId: 'sys-b', tab: 'configuration', sources: [SYS_A, enabledB], connectors: [SYSLOG, ES], health: SYS_HEALTH });
+    fireEvent.change(screen.getByLabelText('Display name'), { target: { value: 'Core switches, renamed' } });
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    });
+    expect(screen.getAllByText('Edge firewalls already listens on UDP port 5514. Choose another port.').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Port')).toHaveAttribute('aria-invalid', 'true');
+    expect(saveMock).not.toHaveBeenCalled();
+  });
+
+  it("reads a push source's role from config.role, and Not declared without one (SRC2 T3)", async () => {
+    const { unmount } = await renderPage({ sourceId: 'wh-1', sources: [PULL, { ...PUSH, config: { role: 'events' } }] });
+    expect(within(screen.getByTestId('source-role')).getByText('Events')).toBeInTheDocument();
+    unmount();
+    await renderPage({ sourceId: 'wh-1' });
+    expect(within(screen.getByTestId('source-role')).getByText('Not declared')).toBeInTheDocument();
+  });
+
+  it('links Not declared to Configuration only for a viewer who manages sources (SRC2 C4)', async () => {
+    perms.current = new Set(['sources:read']);
+    await renderPage({ sourceId: 'wh-1' });
+    const role = screen.getByTestId('source-role');
+    expect(within(role).queryByRole('button', { name: 'Choose in Configuration' })).toBeNull();
+    expect(within(role).getByText('A SOC administrator can choose it.')).toBeInTheDocument();
+  });
+
+  it('writes mixed feed roles in sentence case (SRC2 X15)', async () => {
+    const feeds = { index_patterns: [{ pattern: 'a-*', role: 'alerts', enabled: true }, { pattern: 'b-*', role: 'events', enabled: true }] };
+    await renderPage({ sources: [{ ...PULL, config: { ...PULL.config, ...feeds } }, PUSH] });
+    expect(screen.getByTestId('source-role')).toHaveTextContent('Alerts and events');
+  });
+
+  it('never shows the Severity values line for a pull source (SRC2 T3)', async () => {
+    const stored = { ...PULL, config: { ...PULL.config, severity_value_map: { '1': 75 } } };
+    await renderPage({ tab: 'configuration', sources: [stored, PUSH] });
+    expect(screen.queryByTestId('severity-values')).toBeNull();
+    expect(screen.queryByText(/^Severity values:/)).toBeNull();
+  });
+
+  it('insets the sender sheet like its header and opens it on its title (SRC2 X1)', async () => {
+    const user = userEvent.setup();
+    const started = { ...PULL, config: { ...PULL.config, preset_id: WINDOWS.id } };
+    await renderPage({ sources: [started, PUSH], connectors: [ELASTIC, HOOK] });
+    await user.click(within(await screen.findByTestId('source-started-from')).getByRole('button', { name: 'Set up the sender' }));
+    const body = await screen.findByTestId('sender-sheet-body');
+    expect(body.className).toMatch(/\bpx-6\b/);
+    expect(body.className).toMatch(/\bpb-6\b/);
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Set up the sender' })).toHaveFocus());
+  });
+
+  it('says a Demo source of a type with no connector is simulated (SRC2 X2)', async () => {
+    const entra = { id: 'demo-entra', source_type: 'sentinel', display_name: 'Microsoft Entra ID', enabled: true, ingest_mode: 'push_http', demo: true, config: {} } as unknown as SourceInstance;
+    insightsMock.mockResolvedValue({ ...INSIGHTS, demo: true });
+    await renderPage({ sourceId: 'demo-entra', sources: [entra] });
+    expect(screen.getByTestId('source-about')).toHaveTextContent(/simulated in Demo mode/);
   });
 });

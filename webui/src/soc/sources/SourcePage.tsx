@@ -42,7 +42,7 @@ import {
 } from '@/ui/dropdown-menu';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/tabs';
 
-import { applyFix, draftFrom, draftKey, splitIntoFeeds, type SourceDraft } from './draft';
+import { applyFix, draftFrom, draftKey, enableConflict, splitIntoFeeds, type SourceDraft } from './draft';
 import { ConfigurationTab } from './page/ConfigurationTab';
 import { DemoSourceSummary } from './page/DemoSourceSummary';
 import { OverviewTab } from './page/OverviewTab';
@@ -317,7 +317,15 @@ function SourcePageBody({
     menuItems.push(
       <DropdownMenuItem
         key="power"
-        onSelect={() => void upsert({ enabled: source.enabled === false }, source.enabled === false ? `${name} turned on` : `${name} turned off`)}
+        onSelect={() => {
+          // SRC-D6: turning a syslog source on is a save; a taken port is refused before it.
+          const conflict = source.enabled === false ? enableConflict(source, manifest, sources) : null;
+          if (conflict) {
+            toast.error(`${name} was not turned on. ${conflict.sentence}`);
+            return;
+          }
+          void upsert({ enabled: source.enabled === false }, source.enabled === false ? `${name} turned on` : `${name} turned off`);
+        }}
       >
         <Power className="size-4" aria-hidden /> {source.enabled === false ? 'Turn on' : 'Turn off'}
       </DropdownMenuItem>,
@@ -342,11 +350,19 @@ function SourcePageBody({
       Open in Logs
     </Button>
   ) : null;
+  // UIG2 H3: one secondary action is a ghost button with its word; two or more are the menu.
+  // In Demo mode the menu would hold Open in Logs alone.
+  const onlyLogs = menuItems.length === 1 && canManage && canBrowse;
   const actions =
     primary || menuItems.length ? (
       <div className="flex flex-wrap items-center gap-2" data-testid="source-page-actions">
         {primary}
-        {menuItems.length ? (
+        {onlyLogs ? (
+          <Button type="button" variant="ghost" onClick={openLogs}>
+            <ArrowUpRight className="size-4" aria-hidden />
+            Open in Logs
+          </Button>
+        ) : menuItems.length ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button ref={moreRef} type="button" variant="outline" size="icon" aria-label={`More actions for ${name}`} disabled={busy}>
@@ -408,6 +424,7 @@ function SourcePageBody({
                     onOpenTab={goTab}
                     manifest={manifest}
                     typeLabel={typeLabel}
+                    canManage={canManage && !demo}
                   />
                 ) : id === 'feeds' ? (
                   <FeedsTab

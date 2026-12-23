@@ -431,15 +431,26 @@ function C16View({ ev }: { ev: Ev }) {
 
 /**
  * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of its events are
- * dated more than a minute ahead of the test's time, and the latest. Feed ids are plain text.
- * A stored check (no evidence) draws nothing.
+ * dated more than a minute ahead of the test's time, and the latest. A feed reads by its name
+ * on the page when the host passes the feeds, else by its id (plain text). A stored check (no
+ * evidence) draws nothing; a pass (none ahead) draws its caption only.
  */
-function C24View({ ev }: { ev: Ev }) {
+function C24View({ ev, feeds = [] }: { ev: Ev; feeds?: readonly { id: string; label: string }[] }) {
   const t = useTimeFormat();
   // A stored report keeps no evidence: say nothing rather than "not known".
   if (ev.future_total == null && !Array.isArray(ev.feeds)) return null;
+  // Feeds by the names the page shows them under, else their id (SRC2 X12).
+  const feedName = (id: string) => feeds.find((f) => f.id === id)?.label || id;
+  // Nothing ahead: the caption says so, without a table of zeros.
+  if (!Number(ev.future_total)) {
+    return (
+      <p className="text-xs text-muted-foreground" data-testid="c24-evidence">
+        Events dated in the future: <span className="tabular-nums text-foreground">0</span>
+      </p>
+    );
+  }
   const rows = arr(ev.feeds).map((f) => [
-    text(f.feed_id) || 'All data',
+    feedName(text(f.feed_id)) || 'All data',
     <span key="n" className="tabular-nums">
       {n(f.future)}
     </span>,
@@ -556,7 +567,7 @@ function GenericView({ ev }: { ev: Ev }) {
 }
 
 /** The evidence of one check (C18's samples open in the lazy sample viewer instead). */
-export function CheckEvidence({ check }: { check: SourceTestCheck }) {
+export function CheckEvidence({ check, feeds }: { check: SourceTestCheck; feeds?: readonly { id: string; label: string }[] }) {
   const ev = check.evidence ?? {};
   switch (check.id) {
     case 'C6':
@@ -582,7 +593,7 @@ export function CheckEvidence({ check }: { check: SourceTestCheck }) {
     case 'C16':
       return <C16View ev={ev} />;
     case 'C24':
-      return <C24View ev={ev} />;
+      return <C24View ev={ev} feeds={feeds} />;
     case 'C18':
       return null;
     case 'C21':

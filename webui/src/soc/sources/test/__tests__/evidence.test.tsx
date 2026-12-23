@@ -127,6 +127,22 @@ describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('names a feed as the page does, and draws no table when nothing is ahead (SRC2 X12)', () => {
+    const { unmount } = render(
+      <CheckEvidence
+        check={data('C24', { future_total: 2, slack_seconds: 60, feeds: [{ feed_id: 'ecs-alerts', future: 2, latest: null }, { feed_id: 'gone', future: 0, latest: null }] })}
+        feeds={[{ id: 'ecs-alerts', label: 'Detections' }]}
+      />,
+    );
+    expect(screen.getByText('Detections')).toBeInTheDocument();
+    expect(screen.queryByText('ecs-alerts')).toBeNull();
+    expect(screen.getByText('gone')).toBeInTheDocument();
+    unmount();
+    render(<CheckEvidence check={data('C24', { future_total: 0, slack_seconds: 60, feeds: [{ feed_id: 'ecs-alerts', future: 0, latest: null }] })} />);
+    expect(screen.getByTestId('c24-evidence')).toHaveTextContent('Events dated in the future: 0');
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('renders a feed holding markup as text', () => {
     const { container } = render(
       <CheckEvidence check={data('C24', { future_total: 1, slack_seconds: 60, feeds: [{ feed_id: '<b>fw</b>', future: 1, latest: null }] })} />,

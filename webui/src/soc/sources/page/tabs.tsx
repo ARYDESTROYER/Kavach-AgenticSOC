@@ -59,7 +59,8 @@ export function heldBackFeedSentence(
   formatTime: (at: string) => string,
 ): string {
   const n = held.count.toLocaleString('en-GB');
-  const one = held.count === 1 && !held.at_least;
+  // One count decides the noun and the verb together, as the About panel's sentence does.
+  const one = held.count === 1;
   const head = `${held.at_least ? 'At least ' : ''}${n} ${one ? 'event' : 'events'} dated more than a minute ahead ${one ? 'is' : 'are'} held until ${one ? 'its' : 'their'} time`;
   return held.latest_at ? `${head}; the latest is dated ${formatTime(held.latest_at)}.` : `${head}.`;
 }
