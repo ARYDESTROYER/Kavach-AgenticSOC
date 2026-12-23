@@ -47,6 +47,9 @@ export interface StepViewProps {
   large?: boolean;
 }
 
+/** While the next step is pending the buttons look and act inert (the house busy style). */
+export const BUSY_INERT = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
+
 /** Escape, Left and Right, handled on the step itself. */
 export function stepKeyDown(props: Pick<StepViewProps, 'onNext' | 'onBack' | 'onClose' | 'busy'>) {
   return (event: React.KeyboardEvent<HTMLElement>) => {
@@ -75,7 +78,7 @@ export function StepBody(props: StepViewProps): React.ReactElement {
   const guard = (action: () => void) => () => {
     if (!busy) action();
   };
-  const size = large ? 'h-11' : undefined;
+  const size = cn(BUSY_INERT, large && 'h-11');
   return (
     <>
       <Button
@@ -98,7 +101,7 @@ export function StepBody(props: StepViewProps): React.ReactElement {
         ref={headingRef}
         tabIndex={-1}
         className={cn(
-          'mt-1 text-sm font-semibold text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          'mt-1 rounded-sm text-sm font-semibold text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover',
           !large && 'pr-10',
         )}
       >

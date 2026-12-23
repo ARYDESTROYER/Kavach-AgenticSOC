@@ -90,6 +90,8 @@ describe('Offer guided tours', () => {
       'A new account is offered a short tour of the Console, at most three times. Turn this off to stop the offer. Every tour stays in the Help Center and in search. Saved to your account.',
     );
     expect(document.getElementById('tours-auto')).toContainElement(toggle);
+    // Review TX-6: a search jump lands below the sticky top bar, as the other anchors do.
+    expect(document.getElementById('tours-auto')?.className).toContain('scroll-mt-24');
     expect(SETTING_ANCHORS).toContainEqual(
       expect.objectContaining({ section: 'customization', anchor: 'tours-auto', label: 'Offer guided tours' }),
     );

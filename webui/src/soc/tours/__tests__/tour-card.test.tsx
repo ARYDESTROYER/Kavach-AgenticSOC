@@ -82,6 +82,23 @@ describe('TourCard', () => {
     fireEvent.keyDown(next, { key: 'Escape' });
     expect(p.onClose).toHaveBeenCalled();
   });
+
+  it('draws its busy buttons inert, as every busy control does (review TX-5)', () => {
+    render(<TourCard {...props({ busy: true, n: 3, nextTour: 'Ask the assistant' })} cardRef={React.createRef()} position={{ top: 0, left: 0 }} />);
+    for (const name of ['Back', 'Done', 'Next tour: Ask the assistant']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      expect(button.className).toContain('aria-disabled:opacity-50');
+      expect(button.className).toContain('aria-disabled:cursor-not-allowed');
+    }
+  });
+
+  it('gives the focused heading the offset focus ring of the Console (review TX-12)', () => {
+    render(<TourCard {...props()} cardRef={React.createRef()} position={{ top: 0, left: 0 }} />);
+    const heading = screen.getByRole('heading', { level: 2 });
+    expect(heading.className).toContain('focus-visible:ring-offset-2');
+    expect(heading.className).toContain('rounded-sm');
+  });
 });
 
 describe('TourSheet', () => {
@@ -96,6 +113,9 @@ describe('TourSheet', () => {
     expect(sheet.className).toContain('max-h-[45dvh]');
     expect(screen.getByRole('button', { name: 'Next' }).className).toContain('h-11');
     expect(screen.getByRole('button', { name: 'Close the tour' }).className).toContain('size-11');
+    // Review TX-7: on a wide, short window the content keeps the card's measure.
+    expect(sheet.firstElementChild?.className).toContain('max-w-xl');
+    expect(sheet.firstElementChild?.className).toContain('mx-auto');
   });
 
   it('uses the sheet below 768px wide or 480px tall, so a 1280 by 450 window keeps desktop anchors', () => {

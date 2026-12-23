@@ -33,7 +33,9 @@ export function TourSheet({ sheetRef, ...props }: TourSheetProps): React.ReactPo
       onKeyDown={stepKeyDown(props)}
       className="fixed inset-x-0 bottom-0 z-[42] max-h-[45dvh] overflow-y-auto rounded-t-xl border-t border-border bg-popover p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-popover-foreground shadow-overlay"
     >
-      <div className="relative">
+      {/* Full width, but the line length and the buttons stay at card width on a wide,
+          short window (high zoom). */}
+      <div className="relative mx-auto w-full max-w-xl">
         <StepBody {...props} large />
       </div>
     </div>,

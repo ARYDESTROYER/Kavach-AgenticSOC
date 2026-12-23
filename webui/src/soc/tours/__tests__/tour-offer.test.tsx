@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { pushedKey, resetWhatsNewOutcome, settleWhatsNew } from '../../onboarding';
 import { getTourRequest, setTourRequest, WHATS_NEW_LATEST } from '../../whats-new/WhatsNewGate';
-import { OfferToast } from '../OfferToast';
+import { OFFER_TOAST_FRAME, OfferToast } from '../OfferToast';
 import { advance, env, FAKE_TIMERS, resetEnv, setRoute, sonnerModule } from './harness';
 
 vi.mock('../../prefs', async () => (await import('./harness')).prefsModule);
@@ -18,7 +18,7 @@ vi.mock('@/lib/api', async () => (await import('./harness')).apiModule);
 vi.mock('sonner', async () => (await import('./harness')).sonnerModule);
 vi.mock('../defs', async () => {
   const f = await import('./fixtures');
-  return { TOUR_DEFS: { console: f.consoleDef } };
+  return { TOUR_DEFS: { console: f.consoleDef, 'case-manager': f.triageDef } };
 });
 
 import TourHost, { parseOffer } from '../TourHost';
@@ -64,7 +64,7 @@ describe('the offer', () => {
     expect(custom()).not.toHaveBeenCalled();
     await advance(1200);
     expect(custom()).toHaveBeenCalledTimes(1);
-    expect(custom().mock.calls[0][1]).toEqual({ id: 'tour-offer', duration: Infinity });
+    expect(custom().mock.calls[0][1]).toEqual({ id: 'tour-offer', duration: Infinity, className: OFFER_TOAST_FRAME });
     expect(env.patchMisc).toHaveBeenCalledWith({ tours_offer: 'console:2' });
     expect(window.sessionStorage.getItem(pushedKey('ana'))).toBe('1');
     expect(document.activeElement).toBe(page);
@@ -123,6 +123,47 @@ describe('the offer', () => {
     }],
   ];
 
+  it('is kept back when the stamped tour has no definition yet (review R7)', async () => {
+    // Search logs is in the catalogue and available, but this build has no steps for it.
+    stamped({ tours_offer: 'logs:3' });
+    render(<TourHost />);
+    await advance(4000);
+    expect(custom()).not.toHaveBeenCalled();
+  });
+
+  it('is kept back when the stamped tour is not available to the viewer (review R7)', async () => {
+    stamped({ tours_offer: 'case-manager:3' });
+    env.grants = new Set();
+    const { unmount } = render(<TourHost />);
+    await advance(4000);
+    expect(custom()).not.toHaveBeenCalled();
+    unmount();
+    await advance(10);
+    // The same stamp with the grant shows.
+    resetWhatsNewOutcome();
+    window.sessionStorage.clear();
+    stamped({ tours_offer: 'case-manager:3' });
+    env.grants = new Set(['cases:read']);
+    render(<TourHost />);
+    await advance(2000);
+    expect(custom()).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes with the shell on sign-out, and stays when the host alone unmounts (review R4)', async () => {
+    const main = document.createElement('main');
+    main.id = 'socMain';
+    document.body.appendChild(main);
+    const first = render(<TourHost />);
+    first.unmount();
+    await advance(10);
+    expect(sonnerModule.toast.dismiss).not.toHaveBeenCalledWith('tour-offer');
+    const second = render(<TourHost />);
+    main.remove();
+    second.unmount();
+    await advance(10);
+    expect(sonnerModule.toast.dismiss).toHaveBeenCalledWith('tour-offer');
+  });
+
   it.each(blockers)('is kept back by %s', async (_name, setup) => {
     setup();
     render(<TourHost />);
@@ -170,6 +211,47 @@ describe('the offer', () => {
 });
 
 describe('the offer toast buttons', () => {
+  beforeEach(() => {
+    const main = document.createElement('main');
+    main.id = 'socMain';
+    document.body.appendChild(main);
+    window.location.hash = '#/overview';
+  });
+
+  it('closes itself when the person moves to Chat (review R4)', async () => {
+    const dismiss = vi.fn();
+    render(<OfferToast tour="console" patchMisc={vi.fn(async () => true)} dismiss={dismiss} />);
+    await advance(1100);
+    expect(dismiss).not.toHaveBeenCalled();
+    act(() => {
+      window.location.hash = '#/chat?conversationId=c1';
+      window.dispatchEvent(new HashChangeEvent('hashchange'));
+    });
+    expect(dismiss).toHaveBeenCalled();
+  });
+
+  it('closes itself once the shell is gone, and then its buttons only close it (review R4)', async () => {
+    const patchMisc = vi.fn(async () => true);
+    const dismiss = vi.fn();
+    render(<OfferToast tour="console" patchMisc={patchMisc} dismiss={dismiss} />);
+    document.getElementById('socMain')?.remove();
+    await advance(1100);
+    expect(dismiss).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Take the tour' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Don\u2019t show again' }));
+    await advance(10);
+    expect(patchMisc).not.toHaveBeenCalled();
+    expect(getTourRequest()).toBeNull();
+  });
+
+  it('draws one frame: the card has the toast radius and the toaster frame is cleared (review TX-4)', () => {
+    render(<OfferToast tour="console" patchMisc={vi.fn(async () => true)} dismiss={vi.fn()} />);
+    const card = screen.getByTestId('tour-offer');
+    expect(card.className).toContain('rounded-lg');
+    expect(card.className).not.toContain('rounded-xl');
+    expect(OFFER_TOAST_FRAME.split(' ')).toEqual(['!border-0', '!bg-transparent', '!p-0', '!shadow-none']);
+  });
+
   it('Take the tour clears the stamp and starts the tour', async () => {
     const patchMisc = vi.fn(async () => true);
     const dismiss = vi.fn();

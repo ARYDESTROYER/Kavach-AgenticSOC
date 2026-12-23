@@ -329,7 +329,7 @@ export const CustomizationSection: React.FC = () => {
       {/* ---- Offer guided tours (personal, Round 21 TOUR SPEC 5.9) ------------
           Only the one-time offer: turning it off also clears a pending offer in the same
           write, turning it on never brings one back (TOUR-D26). */}
-      <section id="tours-auto" className="border-t border-border py-5">
+      <section id="tours-auto" className="scroll-mt-24 border-t border-border py-5">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h3 id="tours-auto-label" className="text-sm font-semibold text-foreground">
