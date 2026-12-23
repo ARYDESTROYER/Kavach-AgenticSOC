@@ -36,6 +36,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import re
+import tomllib
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -110,6 +111,16 @@ def _json_documents(name: str, patterns: Iterable[str]) -> Iterator[Document]:
                 yield Document(name, f"{rel} {trail}", text)
 
 
+def _toml_documents(name: str, patterns: Iterable[str]) -> Iterator[Document]:
+    """Every string value of each parsed TOML file, one document each (KGD contract C6)."""
+    for pattern in patterns:
+        for path in sorted(ROOT.glob(pattern)):
+            data = tomllib.loads(path.read_text(encoding="utf-8"))
+            rel = path.relative_to(ROOT).as_posix()
+            for trail, text in _json_strings(data):
+                yield Document(name, f"{rel} {trail}", text)
+
+
 #: The corpus build removes image syntax per line (``scripts/build_app_knowledge.py``
 #: ``IMAGE_RE``), so an alt text, which describes its screenshot, never reaches the corpus.
 _IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
@@ -137,6 +148,9 @@ CONTENT_SETS: dict[str, ContentSet] = {
         "backend/app/knowledge/aliases.json", "backend/app/knowledge/console_map.json"])),
     "release_notes": ContentSet("examples", lambda: _json_documents("release_notes", [
         "docs/releases/notes/*.json"])),
+    # Round 21 (KGD contract C6): the key guide data, every string value of each guide.
+    "key_guides": ContentSet("strict", lambda: _toml_documents("key_guides", [
+        "docs/guides/keys/*.toml"])),
 }
 
 # --------------------------------------------------------------------------- #
@@ -318,6 +332,26 @@ def test_knowledge_maps_have_no_environment_specifics() -> None:
 
 def test_release_notes_have_no_environment_specifics() -> None:
     _assert_clean("release_notes")
+
+
+def test_key_guides_have_no_environment_specifics() -> None:
+    _assert_clean("key_guides")
+    files = {d.where.split(" ", 1)[0] for d in CONTENT_SETS["key_guides"].documents()}
+    assert files == {p.relative_to(ROOT).as_posix() for p in (DOCS / "guides" / "keys").glob("*.toml")}
+
+
+def test_a_toml_finding_names_the_guide_and_its_value(tmp_path, monkeypatch) -> None:
+    guide = tmp_path / "docs" / "guides" / "keys" / "sample.toml"
+    guide.parent.mkdir(parents=True)
+    guide.write_text('id = "sample"\n[[steps]]\ntext = "Open https://es01.corp:9200 first."\n', encoding="utf-8")
+    monkeypatch.setitem(globals(), "ROOT", tmp_path)  # the module global the helper reads
+    documents = list(_toml_documents("key_guides", ["docs/guides/keys/*.toml"]))
+    assert [d.where for d in documents] == ["docs/guides/keys/sample.toml id",
+                                            "docs/guides/keys/sample.toml steps[0].text"]
+    findings = [f for d in documents for f in check_text(d.text, mode="strict", content_set="key_guides",
+                                                       where=d.where)]
+    assert [f.rule for f in findings] == ["host"]
+    assert "docs/guides/keys/sample.toml steps[0].text" in str(findings[0])
 
 
 def test_the_scanned_pages_are_the_corpus_pages() -> None:
