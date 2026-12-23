@@ -5,7 +5,7 @@
  * the mocks below are the union the pages read.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 
 import type { BackgroundJob, BackgroundJobsResponse } from '@/lib/types';
 
@@ -13,6 +13,16 @@ const mocks = vi.hoisted(() => ({
   listJobs: vi.fn(),
   genericGet: vi.fn(),
   permissions: new Set<string>(),
+  allGrants: false,
+  tuning: {
+    recommendations: vi.fn(),
+    getConfig: vi.fn(),
+    putConfig: vi.fn(),
+    apply: vi.fn(),
+    rollback: vi.fn(),
+    schedulerHealth: vi.fn(),
+    sourceRecommendations: vi.fn(),
+  },
 }));
 
 vi.mock('@/lib/api', async (importOriginal) => {
@@ -35,17 +45,27 @@ vi.mock('@/soc/auth', () => {
     isAuthenticated: true,
     rbacEnabled: true,
     refresh: vi.fn(),
-    hasPermission: (resource: string, action: string) => mocks.permissions.has(`${resource}:${action}`),
+    hasPermission: (resource: string, action: string) => mocks.allGrants || mocks.permissions.has(`${resource}:${action}`),
   });
   return { useAuth: context, useOptionalAuth: context };
 });
 
 vi.mock('@/lib/useEventStream', () => ({ useEventStream: () => ({ live: false }) }));
+vi.mock('@/soc/pages/Tuning.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../Tuning.api')>();
+  return { ...actual, tuningApi: mocks.tuning };
+});
+vi.mock('@/soc/hooks/useMediaQuery', () => ({ useMediaQuery: () => true, useIsMobile: () => false }));
+vi.mock('@/soc/pages/AgentEffectiveness', () => ({
+  AgentEffectivenessSummary: () => <section aria-label="Observed outcomes" />,
+}));
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }));
 
 import { TooltipProvider } from '@/ui/tooltip';
 import { SYSTEM_WORKER_TONES, SYSTEM_WORKER_WORDS } from '@/soc/components/system-states';
 import BatchJobs from '../BatchJobs';
+import Tuning from '../Tuning';
+import type { TuningRecommendationsResponse } from '../Tuning.api';
 
 function job(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
   return {
@@ -97,6 +117,7 @@ const WORKER_EXPECT: Array<[string, keyof typeof SYSTEM_WORKER_WORDS]> = [
 
 describe('Jobs (UIG1 4.6.1)', () => {
   beforeEach(() => {
+    mocks.allGrants = false;
     mocks.permissions = new Set(['models:read', 'automation:read']);
     mocks.genericGet.mockReset();
     mocks.listJobs.mockReset();
@@ -160,5 +181,124 @@ describe('Jobs (UIG1 4.6.1)', () => {
     }
     // The old words are gone.
     for (const old of ['Idle', 'Gated', 'Disabled']) expect(section).not.toHaveTextContent(old);
+  });
+});
+
+const TUNING_RECS: TuningRecommendationsResponse = {
+  enabled: true,
+  cadence: 'nightly',
+  fp_rate_target: 0.3,
+  min_samples: 25,
+  auto_apply_confirmed: false,
+  window_cases: 120,
+  rule_noise: [
+    { rule_id: 'auth-brute', total: 40, fp: 30, tp: 10, fp_rate: 0.62, volume_ewma: 4.2, over_target: true },
+  ],
+  recommendations: [
+    {
+      rule_id: 'auth-brute',
+      kind: 'correlation_n',
+      before: 3,
+      after: 4,
+      feed_key: null,
+      source_id: null,
+      feed_id: null,
+      fp_rate: 0.62,
+      samples: 40,
+      auto_apply: false,
+      shadow_blocked: false,
+      reason: 'approval_required',
+    },
+  ],
+  applied: [
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    { id: 'led-active', rule_id: 'rule-live', target: 'correlation_n', before: 3, after: 4, rolled_back: false, applied_at: '2026-07-01T10:00:00Z' } as any,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    { id: 'led-reverted', rule_id: 'rule-reverted', target: 'severity_floor', before: 2, after: 3, rolled_back: true, rolled_back_at: '2026-07-01T12:00:00Z', applied_at: '2026-07-01T09:00:00Z' } as any,
+  ],
+} as TuningRecommendationsResponse;
+
+describe('Auto-tuning (UIG1 4.6.2)', () => {
+  beforeEach(() => {
+    mocks.allGrants = true;
+    for (const fn of Object.values(mocks.tuning)) fn.mockReset();
+    mocks.tuning.recommendations.mockResolvedValue(TUNING_RECS);
+    mocks.tuning.getConfig.mockResolvedValue({
+      config: {
+        enabled: true, min_samples: 25, max_n_step: 1, fp_rate_target: 0.3, wilson_z: 1.96,
+        ewma_alpha: 0.2, cadence: 'nightly', shadow_eval: true, auto_apply_confirmed: false,
+      },
+    });
+    mocks.tuning.schedulerHealth.mockResolvedValue({ scheduler_runtime_running: true, workers: WORKERS });
+    mocks.tuning.sourceRecommendations.mockResolvedValue({
+      status: 'available', scanned_cases: 12, truncated: false, evidence_schema: 'case.telemetry_gaps.v1',
+      capture_status: 'available', capture_not_available_reason: '', not_available_reason: '',
+      recommendations: [
+        {
+          field: 'dns.question.name', source_type: 'dns', source_label: 'Outgoing DNS logs',
+          benefit: 'Resolve the destination domain.', affected_case_count: 2, case_ids: ['case-1', 'case-2'],
+          evidence: [{ result: 'DNS context was missing', query: 'source.ip:10.0.0.5' }],
+        },
+      ],
+    });
+  });
+
+  function renderTuning() {
+    return render(
+      <TooltipProvider>
+        <Tuning onNavigate={vi.fn()} />
+      </TooltipProvider>,
+    );
+  }
+
+  it('Auto-tuning: rule, change and recommendation states are status dots', async () => {
+    renderTuning();
+    await screen.findAllByText('auth-brute');
+    // The rule's state: Needs attention in the warning tone, no glyph.
+    const attention = screen
+      .getAllByText('Needs attention')
+      .map((el) => el.closest('[data-status-tone]'))
+      .find(Boolean) as HTMLElement;
+    expect(attention).toHaveAttribute('data-status-tone', 'warning');
+    expect(attention).not.toHaveClass('border');
+    // The recommendation needs approval (review first): a warning dot.
+    const approval = screen
+      .getAllByText('Approval required')
+      .map((el) => el.closest('[data-status-tone]'))
+      .find(Boolean) as HTMLElement;
+    expect(approval).toHaveAttribute('data-status-tone', 'warning');
+
+    // Policy and history: the ledger states are neutral dots, the workers Health's words.
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Policy & history' }), { key: 'Enter' });
+    await screen.findAllByText('rule-live');
+    for (const words of ['Active', 'Rolled back']) {
+      const el = screen.getAllByText(words).map((n) => n.closest('[data-status-tone]')).find(Boolean) as HTMLElement;
+      expect(el, words).toHaveAttribute('data-status-tone', 'neutral');
+    }
+  });
+
+  it('Auto-tuning names a worker\'s state in Health\'s words and tones', async () => {
+    renderTuning();
+    await screen.findAllByText('auth-brute');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Policy & history' }), { key: 'Enter' });
+    await waitFor(() => expect(screen.getAllByText('Failing').length).toBeGreaterThan(0));
+    for (const [, key] of WORKER_EXPECT) {
+      const dots = screen
+        .getAllByText(SYSTEM_WORKER_WORDS[key])
+        .map((el) => el.closest('[data-status-tone]'))
+        .filter(Boolean) as HTMLElement[];
+      expect(dots.length, key).toBeGreaterThan(0);
+      expect(dots[0], key).toHaveAttribute('data-status-tone', SYSTEM_WORKER_TONES[key]);
+    }
+    for (const old of ['Ready', 'Waiting', 'Disabled']) expect(screen.queryByText(old)).toBeNull();
+  });
+
+  it('Auto-tuning: the affected-case count is plain text', async () => {
+    renderTuning();
+    await screen.findAllByText('auth-brute');
+    fireEvent.keyDown(screen.getByRole('tab', { name: 'Outcomes' }), { key: 'Enter' });
+    const count = await screen.findByText('2 affected cases');
+    expect(count).toHaveClass('text-xs', 'tabular-nums', 'text-muted-foreground');
+    expect(count).not.toHaveClass('border');
   });
 });
