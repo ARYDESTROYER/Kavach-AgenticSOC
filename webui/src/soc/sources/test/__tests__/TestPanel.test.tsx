@@ -85,7 +85,7 @@ describe('TestPanel', () => {
     expect([...ids][0]).toMatch(/^[0-9a-f]{32}$/);
     expect(runMock.mock.calls[0][0]).toMatchObject({ source_id: 'es-1', check: null });
     expect(await screen.findByText('Ready')).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Test finished: 20 passed, 0 warnings, 0 failed.');
+    expect(screen.getByRole('status')).toHaveTextContent('Test finished: 21 passed, 0 warnings, 0 failed.');
     await waitFor(() => expect(onStored).toHaveBeenCalled());
     // Group headings (h2 on the page) and the status in words.
     expect(screen.getByRole('heading', { level: 2, name: 'Identity and privileges' })).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe('TestPanel', () => {
     );
     renderPanel();
     fireEvent.click(screen.getByRole('button', { name: 'Run test' }));
-    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test finished: 19 passed, 1 warning, 0 failed.'));
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Test finished: 20 passed, 1 warning, 0 failed.'));
   });
 
   it('re-running one check from the stored report keeps the other stored rows (SRC-X2)', async () => {
@@ -252,7 +252,7 @@ describe('TestPanel', () => {
     expect(screen.queryByText('This check did not run.')).toBeNull();
     expect(screen.queryByText(/Incomplete/)).toBeNull();
     expect(within(screen.getByTestId('test-summary')).getByText('Ready')).toBeInTheDocument();
-    expect(screen.getByTestId('test-summary').textContent).toContain('21 passed');
+    expect(screen.getByTestId('test-summary').textContent).toContain('22 passed');
     expect(screen.getByTestId('test-summary').textContent).not.toContain('failed');
   });
 
@@ -269,6 +269,65 @@ describe('TestPanel', () => {
     );
     expect(await screen.findByText('Ready', undefined, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByText('Checking')).toBeNull();
+  });
+
+  it('the data group reserves nine rows while it runs, C24 right after C8', async () => {
+    runMock.mockImplementation(
+      (body: SourceTestRequest) =>
+        body.group === 'data' ? new Promise<SourceTestGroupResult>(() => undefined) : Promise.resolve(PASSING[body.group]),
+    );
+    const { container } = renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Run test' }));
+    await waitFor(() => expect(runMock).toHaveBeenCalledTimes(4));
+    const group = screen.getByRole('group', { name: 'Data and samples' });
+    const ids = Array.from(group.querySelectorAll('li[data-check-id]')).map((li) => li.getAttribute('data-check-id'));
+    expect(ids).toHaveLength(9);
+    expect(ids.indexOf('C24')).toBe(ids.indexOf('C8') + 1);
+    expect(within(group).getByText('Future-dated events')).toBeInTheDocument();
+    expect(container.querySelector('li[data-check-id="C24"]')).toHaveAttribute('data-check-status', 'checking');
+  });
+
+  it('keeps Re-run this check focusable while the check runs again (FIX-X7)', async () => {
+    let release: (value: SourceTestGroupResult) => void = () => undefined;
+    runMock.mockImplementation((body: SourceTestRequest) => {
+      if (body.check === 'C2') {
+        return new Promise<SourceTestGroupResult>((resolve) => {
+          release = resolve;
+        });
+      }
+      return Promise.resolve(PASSING[body.group]);
+    });
+    renderPanel();
+    fireEvent.click(screen.getByRole('button', { name: 'Run test' }));
+    await screen.findByText('Ready');
+    fireEvent.click(screen.getByRole('button', { name: /Reach and TLS/ }));
+    const rerun = screen.getByRole('button', { name: 'Re-run this check' });
+    rerun.focus();
+    fireEvent.click(rerun);
+    await waitFor(() => expect(rerun).toHaveAttribute('aria-disabled', 'true'));
+    expect(rerun).not.toBeDisabled();
+    expect(document.activeElement).toBe(rerun);
+    // A second press while it runs sends nothing more.
+    fireEvent.click(rerun);
+    expect(runMock.mock.calls.filter((c) => (c[0] as SourceTestRequest).check === 'C2')).toHaveLength(1);
+    await act(async () => release(result('connection', [check('C2', 'connection', 'pass', 'C2 again.')])));
+    await screen.findByText('C2 again.');
+    const after = screen.getByRole('button', { name: 'Re-run this check' });
+    expect(after).not.toHaveAttribute('aria-disabled');
+    expect(document.activeElement).toBe(after);
+  });
+
+  it('keeps every row clear of the pinned summary bar (FIX-X8)', () => {
+    const { container, unmount } = renderPanel({ stickyBelow: 'shell' });
+    const section = container.querySelector('section[aria-label="Test"]') as HTMLElement;
+    expect(section.style.getPropertyValue('--test-row-margin')).toMatch(/^calc\(var\(--header-h\) \+ \d+px \+ 0\.5rem\)$/);
+    expect(section.className).toContain('[&_li_*]:scroll-mt-[var(--test-row-margin)]');
+    expect(screen.getByTestId('test-summary').className).toContain('top-[var(--header-h)]');
+    unmount();
+    const sheet = renderPanel();
+    const inSheet = sheet.container.querySelector('section[aria-label="Test"]') as HTMLElement;
+    expect(inSheet.style.getPropertyValue('--test-row-margin')).toMatch(/^calc\(\d+px \+ 0\.5rem\)$/);
+    expect(screen.getByTestId('test-summary').className).toMatch(/\btop-0\b/);
   });
 
   it('draws a waiting row with the muted word alone, never dimmed (SRC-X5)', () => {

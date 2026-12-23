@@ -15,6 +15,8 @@ import { startOfDay } from '@/lib/time';
 import { cn } from '@/lib/cn';
 import type { SourceTestCheck } from '@/lib/types-sources';
 
+import { aheadText } from '../status';
+
 import {
   explainAge,
   explainAlertShare,
@@ -417,11 +419,35 @@ function C16View({ ev }: { ev: Ev }) {
                 {n(f.count)} events
               </span>
             </ExplainTrigger>
-            {num(f.cursor_millis) ? `, cursor ${t.eventTime(num(f.cursor_millis))}` : ', not polled yet'}
+            {num(f.cursor_millis) ? `, read position ${t.eventTime(num(f.cursor_millis))}` : ', not polled yet'}
+            {num(f.cursor_ahead_seconds) ? `, ${aheadText(num(f.cursor_ahead_seconds))} in the future` : ''}
           </p>
           {f.body ? <RequestBody body={f.body} caption="Query" /> : null}
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of its events are
+ * dated more than a minute ahead of the test's time, and the latest. Feed ids are plain text.
+ */
+function C24View({ ev }: { ev: Ev }) {
+  const t = useTimeFormat();
+  const rows = arr(ev.feeds).map((f) => [
+    text(f.feed_id) || 'All data',
+    <span key="n" className="tabular-nums">
+      {n(f.future)}
+    </span>,
+    f.latest ? t.dayTime(text(f.latest)) : 'none',
+  ]);
+  return (
+    <div className="space-y-1.5" data-testid="c24-evidence">
+      <p className="text-xs text-muted-foreground">
+        Events dated in the future: <span className="tabular-nums text-foreground">{n(ev.future_total)}</span>
+      </p>
+      <EvidenceTable caption="Events dated more than a minute ahead, per feed" head={['Feed', 'Events', 'Latest']} rows={rows} />
     </div>
   );
 }
@@ -466,6 +492,7 @@ const EVIDENCE_LABELS: Record<string, string> = {
   events_24h: 'Events in 24 hours',
   auth_failures: 'Refused requests',
   path: 'Address',
+  future_total: 'Events dated in the future',
 };
 const EVIDENCE_FLAGS: Record<string, string> = {
   port_defaulted: 'No port was given, so the default port is used.',
@@ -474,7 +501,8 @@ const EVIDENCE_FLAGS: Record<string, string> = {
   d9: 'This key has more access than Agentic SOC allows.',
   partial_run: 'The earlier groups of this run were not seen by the server.',
 };
-const HIDDEN_KEYS = new Set(['last_event_millis', 'view']);
+// `slack_seconds` is the minute C24's sentence already names.
+const HIDDEN_KEYS = new Set(['last_event_millis', 'view', 'slack_seconds']);
 
 function evidenceLabel(key: string): string {
   const known = EVIDENCE_LABELS[key];
@@ -550,6 +578,8 @@ export function CheckEvidence({ check }: { check: SourceTestCheck }) {
       return <C15View ev={ev} />;
     case 'C16':
       return <C16View ev={ev} />;
+    case 'C24':
+      return <C24View ev={ev} />;
     case 'C18':
       return null;
     case 'C21':

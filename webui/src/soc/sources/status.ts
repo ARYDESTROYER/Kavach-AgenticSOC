@@ -7,6 +7,7 @@
  * "Listening", never "Connection failed" (S8).
  */
 import type { SourceHealthRow, SourceInstance } from '@/lib/types';
+import type { SourceInsights } from '@/lib/types-sources';
 import type { StatusTone } from '@/design-system/status-dot';
 
 export type SourceStatusKind = 'disabled' | 'error' | 'silent' | 'ready' | 'active' | 'listening' | 'idle';
@@ -206,4 +207,55 @@ export function tabsFor(push: boolean): SourceTab[] {
 export function tabFromWord(word: string | undefined, push: boolean): SourceTab {
   const tabs = tabsFor(push);
   return tabs.includes(word as SourceTab) ? (word as SourceTab) : 'overview';
+}
+
+/* ------------------------------------------------- held back and read position --- */
+
+type FeedRow = SourceInsights['feeds'][number];
+
+/**
+ * How far ahead of now a time is, as the server's `ahead_text` says it (Round 21, FIX-D8):
+ * rounded down, never below one minute; minutes under an hour, hours under two days, then
+ * days.
+ */
+export function aheadText(seconds: number | null | undefined): string {
+  const total = Math.max(0, Math.floor(Number(seconds) || 0));
+  if (total < 3600) return plural(Math.max(1, Math.floor(total / 60)), 'minute');
+  if (total < 2 * 86_400) return plural(Math.floor(total / 3600), 'hour');
+  return plural(Math.floor(total / 86_400), 'day');
+}
+
+/**
+ * The events a source's feeds hold until their time, summed (FIX-D6): `null` when no feed has
+ * a count above 0 (not counted since the backend started, Demo mode, an ignored feed, or an
+ * older server), so nothing is said.
+ */
+export function heldBackTotal(feeds: readonly FeedRow[] | null | undefined): { count: number; atLeast: boolean } | null {
+  let count = 0;
+  let atLeast = false;
+  for (const f of feeds ?? []) {
+    const held = f.held_back;
+    if (!held || !(held.count > 0)) continue;
+    count += held.count;
+    atLeast = atLeast || Boolean(held.at_least);
+  }
+  return count > 0 ? { count, atLeast } : null;
+}
+
+/** The largest read position ahead of now among the feeds (FIX-D5), or `null` when none is. */
+export function cursorAhead(feeds: readonly FeedRow[] | null | undefined): number | null {
+  let most: number | null = null;
+  for (const f of feeds ?? []) {
+    const s = f.cursor_ahead_seconds;
+    if (typeof s === 'number' && Number.isFinite(s) && s > 0) most = most == null ? s : Math.max(most, s);
+  }
+  return most;
+}
+
+/** "{n} events dated in the future are held until their time." (SRC SPEC 6.6, About panel). */
+export function heldBackSentence(held: { count: number; atLeast: boolean }): string {
+  const n = held.count.toLocaleString('en-GB');
+  const noun = held.count === 1 ? 'event' : 'events';
+  const one = held.count === 1 && !held.atLeast;
+  return `${held.atLeast ? 'At least ' : ''}${n} ${noun} dated in the future ${one ? 'is' : 'are'} held until ${one ? 'its' : 'their'} time.`;
 }

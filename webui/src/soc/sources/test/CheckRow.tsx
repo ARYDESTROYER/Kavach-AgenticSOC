@@ -200,8 +200,17 @@ export const CheckRow = React.forwardRef<HTMLLIElement, CheckRowProps>(function 
             </details>
           ) : null}
           {onRerun ? (
-            <Button type="button" size="sm" variant="ghost" onClick={onRerun} disabled={rerunning}>
-              <RotateCw className="size-3.5" aria-hidden />
+            // Round 21 (FIX-X7): the button stays focusable while its check runs again
+            // (`aria-disabled`, presses ignored), so a keyboard user keeps their place.
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              aria-disabled={rerunning ? 'true' : undefined}
+              onClick={rerunning ? undefined : onRerun}
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+            >
+              {rerunning ? <LoadingGlyph size="xs" aria-hidden /> : <RotateCw className="size-3.5" aria-hidden />}
               Re-run this check
             </Button>
           ) : null}
