@@ -171,7 +171,9 @@ describe('Cases fact columns (Round 21, UIG1)', () => {
       },
     ]);
     renderCases();
-    await waitFor(() => expect(screen.getByText('Alpha')).toBeInTheDocument());
+    // The stored column state arrives with the preferences, which can land after the first
+    // rows: wait for the optional columns themselves, not only the row.
+    await waitFor(() => expect(within(rowFor('Alpha')).getByTestId('case-ai-verdict')).toBeInTheDocument());
     const row = rowFor('Alpha');
     const verdict = within(row).getByTestId('case-ai-verdict');
     expect(verdict.textContent).toBe('Needs human review');
