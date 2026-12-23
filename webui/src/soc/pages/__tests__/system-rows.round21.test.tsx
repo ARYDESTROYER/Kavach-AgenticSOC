@@ -16,6 +16,15 @@ const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
   allGrants: false,
   listProposals: vi.fn(),
+  inbox: {
+    list: vi.fn(),
+    unreadCount: vi.fn(),
+    markRead: vi.fn(),
+    markAllRead: vi.fn(),
+    dismiss: vi.fn(),
+    getPrefs: vi.fn(),
+    putPrefs: vi.fn(),
+  },
   tuning: {
     recommendations: vi.fn(),
     getConfig: vi.fn(),
@@ -61,6 +70,10 @@ vi.mock('@/soc/pages/Tuning.api', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../Tuning.api')>();
   return { ...actual, tuningApi: mocks.tuning };
 });
+vi.mock('@/soc/pages/Inbox.api', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../Inbox.api')>();
+  return { ...actual, inboxApi: mocks.inbox };
+});
 vi.mock('@/soc/hooks/useMediaQuery', () => ({ useMediaQuery: () => true, useIsMobile: () => false }));
 vi.mock('@/soc/pages/AgentEffectiveness', () => ({
   AgentEffectivenessSummary: () => <section aria-label="Observed outcomes" />,
@@ -73,6 +86,7 @@ import BatchJobs from '../BatchJobs';
 import Tuning from '../Tuning';
 import type { TuningRecommendationsResponse } from '../Tuning.api';
 import Approvals from '../Approvals';
+import Inbox from '../Inbox';
 
 function job(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
   return {
@@ -411,5 +425,46 @@ describe('Approvals (UIG1 4.6.3)', () => {
     expect(await screen.findByRole('tooltip')).toHaveTextContent(text);
     expect(errors).not.toHaveBeenCalled();
     errors.mockRestore();
+  });
+});
+
+describe('Inbox (UIG1 4.6.4)', () => {
+  beforeEach(() => {
+    mocks.allGrants = true;
+    for (const fn of Object.values(mocks.inbox)) fn.mockReset();
+    mocks.inbox.unreadCount.mockResolvedValue({ unread: 0 });
+    mocks.inbox.list.mockResolvedValue({
+      items: [
+        { id: 'n-sev', category: 'case_escalated', title: 'Case escalated', body: 'Risk 82', severity: 'high', case_id: 'case-1', state: 'read', created_at: '2026-06-30T12:00:00Z' },
+        { id: 'n-odd', category: 'system', title: 'Odd severity', body: 'From a plug-in', severity: 'vendor_p3', state: 'read', created_at: '2026-06-30T11:00:00Z' },
+        { id: 'n-job', category: 'job', title: 'Export ready', body: 'Your export finished', job_id: 'job-1', job_status: 'failed', state: 'read', created_at: '2026-06-30T10:00:00Z' },
+        { id: 'n-run', category: 'job', title: 'Export running', body: 'Your export is running', job_id: 'job-2', job_status: 'running', state: 'read', created_at: '2026-06-30T09:00:00Z' },
+      ],
+      total: 4,
+      limit: 50,
+      offset: 0,
+    });
+  });
+
+  it('Inbox: severity is a word; an unknown severity stays as text; job status is a dot', async () => {
+    render(
+      <TooltipProvider>
+        <Inbox onNavigate={vi.fn()} />
+      </TooltipProvider>,
+    );
+    await screen.findByText('Case escalated');
+    const row = (id: string) => document.querySelector(`[data-inbox-row="${id}"]`) as HTMLElement;
+
+    const sev = row('n-sev').querySelector('[data-severity="high"]') as HTMLElement;
+    expect(sev).toHaveTextContent('High');
+    expect(sev).not.toHaveClass('border');
+
+    // An unknown value is never dropped: humanised plain text, muted.
+    const odd = within(row('n-odd')).getByText('Vendor p3');
+    expect(odd).toHaveClass('text-muted-foreground');
+    expect(odd.closest('[data-severity]')).toBeNull();
+
+    expect(dot(row('n-job'), 'Failed')).toHaveAttribute('data-status-tone', 'critical');
+    expect(dot(row('n-run'), 'Running')).toHaveAttribute('data-status-tone', 'info');
   });
 });
