@@ -64,7 +64,7 @@ import { cn } from '@/lib/cn';
 import { Button } from '@/ui/button';
 import { usePrefersReducedMotion } from '@/soc/hooks/usePrefersReducedMotion';
 import type { ChatAssistantItem, ChatEngine, ChatTranscriptItem, ChatUserItem } from '../useChatEngine';
-import { LoadingGlyph } from '@/design-system/loading';
+import { LoadingGlyph, LoadingState } from '@/design-system/loading';
 import type { PageId } from '@/soc/nav';
 import { RegionLoadingState } from '@/soc/components/RegionLoadingState';
 import { CHAT_COL, CONTENT_COL, LANE_EXCHANGE, LANE_GRID, LANE_SUBGRID } from './lane';
@@ -387,9 +387,12 @@ export interface TranscriptProps {
 /**
  * The loader a restored conversation stays under until it is revealed (D8 (d)). It is the
  * primary region of its page's wait (Round 21, UIL L1): `chat`, or `case_manager` in a
- * case's chat.
+ * case's chat. While the transcript is laid out but hidden (`hidden`, the pending layout)
+ * it is a static frame that never joins the wait, so the ring stays where a reader can see
+ * it (the history rail) instead of in a region nobody sees.
  */
-export function RestoringLoader({ page = 'chat' }: { page?: PageId }) {
+export function RestoringLoader({ page = 'chat', hidden = false }: { page?: PageId; hidden?: boolean }) {
+  if (hidden) return <LoadingState presence="frame" label="Restoring conversation" layout="panel" />;
   return <RegionLoadingState page={page} primary label="Restoring conversation" layout="panel" />;
 }
 

@@ -697,7 +697,8 @@ export function ChatWorkspace({ conv, engine, context, caseId = null, author = n
       </div>
     </div>
   ) : restoringOther || (hintedHistory && !hasTurns) ? (
-    <RestoringLoader page={caseScoped ? 'case_manager' : 'chat'} />
+    // Hidden while the layout is pending: a frame, so the visible rail keeps the ring.
+    <RestoringLoader page={caseScoped ? 'case_manager' : 'chat'} hidden={pending} />
   ) : null;
 
   const empty = (

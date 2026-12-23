@@ -31,6 +31,7 @@ import * as React from 'react';
 import { toast } from 'sonner';
 
 import type { ChatCatchUp, ChatContextInfo, ChatStarter, ChatStartersInfo } from '@/lib/types';
+import { routeStartedAt } from '@/soc/components/PageSkeleton';
 import { getPromptbook, subscribePromptbook } from '../composer/promptbook-store';
 import { nonLatinCharacter } from '../shortcuts/useChatShortcuts';
 import { useGreetingName } from './greeting';
@@ -411,11 +412,19 @@ export function useStartStack({
   const loading = !!starters && starters.loading;
   const failed = !!starters && !!starters.error && !info;
   // A loading stack is laid out but unseen until its cards land, or until
-  // STARTERS_SKELETON_DELAY_MS has passed and the skeleton shows (closing pass).
+  // STARTERS_SKELETON_DELAY_MS has passed and the skeleton shows (closing pass). A stack
+  // that starts loading while the chat page's first wait is open (the history rail still
+  // reading) shows its frames at once instead: its region joins that wait and takes the
+  // ring from the rail on the same clock, so a fresh chat reads as one wait, not two with a
+  // gap between them (Round 21, UIL 7.2).
   const [skeletonDue, setSkeletonDue] = React.useState(false);
   React.useEffect(() => {
     if (!loading) {
       setSkeletonDue(false);
+      return undefined;
+    }
+    if (routeStartedAt('chat') !== undefined) {
+      setSkeletonDue(true);
       return undefined;
     }
     const timer = window.setTimeout(() => setSkeletonDue(true), STARTERS_SKELETON_DELAY_MS);
