@@ -32,7 +32,7 @@ export const LOGS_TOUR: TourDef = {
       side: 'bottom',
       copy: {
         title: 'Records over time',
-        body: 'Split the chart by level, by kind (alert, event or undeclared) or by source. Drag across the bars to look at that span.',
+        body: 'Split by Level, Kind (alert, event or undeclared) or Source. Drag across the bars to look at that span.',
       },
     },
     {

@@ -66,7 +66,8 @@ function TourRow({ entry, user }: { entry: TourCatalogEntry; user: string | null
 }
 
 export function ToursPanel(): React.ReactElement | null {
-  // The Help Center also renders alone (its tests): with no sign-in context, no tour is listed.
+  // The Help Center also renders alone (its tests): with no sign-in context, only the tours
+  // that need no grant are listed.
   const auth = useOptionalAuth();
   const hasPermission = auth?.hasPermission ?? noGrant;
   const navigate = useNavigateOptional();

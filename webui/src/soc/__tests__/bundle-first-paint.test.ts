@@ -633,6 +633,32 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     expect(own, 'a chunk of their own').toEqual([]);
   });
 
+  it('the tour engine stays off first paint (Round 21, TOUR SPEC 12.4)', () => {
+    // The entry carries only the gate's wake flag and one import thunk. The hosts module, the
+    // start module and the tour host are lazy chunks; the host is never modulepreloaded and
+    // never holds the release notes or the What's new host.
+    const entry = readEntry();
+    for (const marker of ['Close the tour', 'Guided tours', 'Take the tour']) {
+      expect(entry, `entry contains ${marker}`).not.toContain(marker);
+    }
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const host = assets.find((f) => /^TourHost-[^/]+\.js$/.test(f));
+    const hosts = assets.find((f) => /^OnboardingHosts-[^/]+\.js$/.test(f)) ?? assets.find((f) => /^entry-[^/]+\.js$/.test(f));
+    expect(host, 'a lazy TourHost chunk').toBeDefined();
+    expect(hosts, 'a lazy onboarding hosts chunk').toBeDefined();
+    const statics = entryStaticImports();
+    for (const name of [host, hosts] as string[]) {
+      expect(statics, name).not.toContain(name);
+      expect(readHtml()).not.toMatch(new RegExp(`modulepreload[^>]*${name.replace(/[.]/g, '\\.')}`));
+    }
+    const hostCode = fs.readFileSync(path.join(DIST, 'assets', host as string), 'utf8');
+    const notes = readWhatsNewNotes();
+    expect(hostCode, 'the tour chunk holds a release note').not.toContain(notes.releases[0].updates[0].highlights[0].summary);
+    expect(hostCode).toContain('Close the tour');
+    const map = JSON.parse(fs.readFileSync(path.join(DIST, 'assets', `${host}.map`), 'utf8')) as { sources: string[] };
+    expect(map.sources.filter((source) => /whats-new\/(WhatsNewHost|WhatsNewDialog|notes)\./.test(source))).toEqual([]);
+  });
+
   it('runbook selection stays off first paint (Round 21, RBS)', () => {
     // Round 21 (R21-RBS SPEC 11): the selection kit (`soc/runbooks/selection/`) and the
     // Weighted score explanation (`lib/explain/selection.ts`) are reached only from lazy
@@ -792,6 +818,25 @@ describe('first-paint shell keeps the palette and Settings metadata lazy (source
     // The gate loads the host only through import() of the What's new chunk, the same
     // thunk the registry route uses.
     expect(fs.readFileSync(gate, 'utf8')).toMatch(/import\('\.\.\/pages\/WhatsNew'\)/);
+  });
+
+  it('the guided tours reach first paint only as the gate: hosts, start module and host are lazy (Round 21)', () => {
+    const { files } = firstPaintGraph();
+    const tours = path.join(WEBUI_ROOT, 'src', 'soc', 'tours');
+    const hosts = path.join(WEBUI_ROOT, 'src', 'soc', 'whats-new', 'OnboardingHosts.tsx');
+    const onboarding = path.join(WEBUI_ROOT, 'src', 'soc', 'onboarding.ts');
+    const reached = [...files.keys()]
+      .filter((file) => file.startsWith(`${tours}${path.sep}`) || file === hosts || file === onboarding)
+      .map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached, 'tour modules on the first-paint graph').toEqual([]);
+    const gate = fs.readFileSync(path.join(WEBUI_ROOT, 'src', 'soc', 'whats-new', 'WhatsNewGate.tsx'), 'utf8');
+    // The gate reaches the hosts only through import(); the hosts reach the tour host only
+    // through the start module's loader, an import() of the host chunk.
+    expect(gate).toMatch(/import\('\.\/OnboardingHosts'\)/);
+    expect(gate).not.toMatch(/tours\//);
+    const entryModule = fs.readFileSync(path.join(tours, 'entry.ts'), 'utf8');
+    expect(entryModule).toMatch(/import\('\.\/TourHost'\)/);
+    expect(fs.readFileSync(hosts, 'utf8')).not.toMatch(/from '\.\.\/tours\/TourHost'/);
   });
 
   it('the Explain kit and the case narration helpers stay off the first-paint graph (Round 16 §3.1)', () => {
