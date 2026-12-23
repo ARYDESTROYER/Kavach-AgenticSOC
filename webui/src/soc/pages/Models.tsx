@@ -244,29 +244,40 @@ export function ModelsInner({ tab }: { tab?: string } = {}) {
       />
 
       {loading && !catalog ? (
-        // The header and the tab list as loaded, then the catalogue's own frame (Round 21,
-        // UIL 7.1): never a page ring inside the page.
+        // The header and the tab list as loaded, on the tab the page will open, then that
+        // tab's own frame (Round 21, UIL 7.1, L2): never a page ring inside the page.
         <>
-          <Tabs value="catalog">
+          <Tabs value={view}>
             <TabsList variant="underline">
-              <TabsTrigger value="catalog">Catalog</TabsTrigger>
-              <TabsTrigger value="cost" disabled>
+              <TabsTrigger value="catalog" disabled={view !== 'catalog'}>
+                Catalog
+              </TabsTrigger>
+              <TabsTrigger value="cost" disabled={view !== 'cost'}>
                 Cost &amp; budget
               </TabsTrigger>
-              <TabsTrigger value="providers" disabled>
+              <TabsTrigger value="providers" disabled={view !== 'providers'}>
                 Providers
               </TabsTrigger>
             </TabsList>
           </Tabs>
           <div className={TAB_BODY}>
-            <PageBodyFrame
-              page="models"
-              label="Loading the model catalogue"
-              tiles={MODELS_TILES}
-              stripLabel="Model summary"
-              panels={['rows']}
-              rows={10}
-            />
+            {view === 'catalog' ? (
+              <PageBodyFrame
+                page="models"
+                label="Loading the model catalogue"
+                tiles={MODELS_TILES}
+                stripLabel="Model summary"
+                panels={['rows']}
+                rows={10}
+              />
+            ) : (
+              <PageBodyFrame
+                page="models"
+                label={view === 'cost' ? 'Loading cost and budget' : 'Loading providers'}
+                panels={view === 'cost' ? ['rows', 'rows'] : ['list']}
+                rows={5}
+              />
+            )}
           </div>
         </>
       ) : error && !catalog ? (

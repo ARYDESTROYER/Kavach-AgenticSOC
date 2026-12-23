@@ -54,6 +54,24 @@ describe('Models: the route tab', () => {
     expect(screen.getByTestId('budget-card')).toBeInTheDocument();
   });
 
+  it('the first-load frame is the tab the route names (Round 21, UIL L2)', () => {
+    catalogMock.mockReset().mockImplementation(() => new Promise(() => {}));
+    providersMock.mockReset().mockImplementation(() => new Promise(() => {}));
+    const view = renderPage('cost');
+    expect(screen.getByRole('tab', { name: 'Cost & budget' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Catalog' })).toBeDisabled();
+    expect(screen.getByRole('status', { name: 'Loading cost and budget' })).toBeInTheDocument();
+    // The catalogue's strip frame belongs to the Catalog tab only.
+    expect(screen.queryByRole('status', { name: 'Loading the model catalogue' })).toBeNull();
+    expect(view.container.querySelector('[data-kpi-loading]')).toBeNull();
+    view.unmount();
+
+    const catalog = renderPage();
+    expect(screen.getByRole('tab', { name: 'Catalog' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('status', { name: 'Loading the model catalogue' })).toBeInTheDocument();
+    expect(catalog.container.querySelectorAll('[data-kpi-loading]').length).toBeGreaterThan(0);
+  });
+
   it('opens Catalog by default, and a new route request wins over the picked tab', async () => {
     const user = userEvent.setup();
     const view = renderPage();
