@@ -61,6 +61,8 @@ import {
   DropdownMenuSeparator,
 } from '@/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/ui/select';
+// Before the status and explain helpers: their shared chunk keeps its name (SRC SPEC 12).
+import { SourceOrPresetMark } from '@/soc/sources/PresetMark';
 import { PageAccess } from './PageAccess';
 import { canBePrimary, DEMO_MANAGED_REASON, PRIMARY_PULL_ONLY, primaryConfirmed } from './sources-primary';
 import {
@@ -82,7 +84,6 @@ import {
   type LastTestReading,
 } from '@/soc/sources/status';
 import { requestTestRun } from '@/soc/sources/test-request';
-import { SourceOrPresetMark } from '@/soc/sources/PresetMark';
 import { getEventsRouting } from '@/lib/api-events-routing';
 
 const SourcePage = React.lazy(() => import('@/soc/sources/SourcePage'));

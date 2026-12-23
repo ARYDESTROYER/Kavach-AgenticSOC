@@ -8,7 +8,7 @@ import type { ConnectorManifest, SourceInstance } from '@/lib/types';
 import { CategoryMark } from '@/design-system/category-mark';
 import { SourceMark } from '@/design-system/source-mark';
 
-import { presetOfSource } from './presets';
+import { presetOfSource } from './preset-lookup';
 
 export function SourceOrPresetMark({
   source,

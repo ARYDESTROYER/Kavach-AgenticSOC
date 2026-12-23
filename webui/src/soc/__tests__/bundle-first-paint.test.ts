@@ -31,6 +31,9 @@ import * as path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect } from 'vitest';
 
+import { CATEGORY_MARK_CATALOG } from '@/design-system/assets/category-marks';
+import { SOURCE_MARK_CATALOG } from '@/design-system/assets/source-marks';
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 // .../webui/src/soc/__tests__ -> .../webui
 const WEBUI_ROOT = path.resolve(HERE, '..', '..', '..');
@@ -573,6 +576,20 @@ describe.skipIf(!HAS_DIST && !REQUIRE_DIST)('first-paint bundle graph', () => {
     const turns = assets.filter((f) => f.startsWith('RegionLoadingState-'));
     expect(entryStaticImports().filter((name) => frame.includes(name) || turns.includes(name))).toEqual([]);
   });
+
+  it('the source and category marks and Browse connectors stay off first paint (SRC)', () => {
+    // Round 21 (SRC SPEC 12, SRC-D24): no mark id reaches the entry, and Browse connectors is a
+    // chunk of its own that nothing preloads at first paint.
+    const entry = readEntry();
+    const ids = [...SOURCE_MARK_CATALOG.map((m) => m.id), ...CATEGORY_MARK_CATALOG.map((m) => m.id)];
+    expect(ids.length).toBe(41);
+    expect(ids.filter((id) => entry.includes(id))).toEqual([]);
+    const assets = fs.readdirSync(path.join(DIST, 'assets'));
+    const browse = assets.filter((f) => /^BrowseConnectors-[^/]+\.js$/.test(f));
+    expect(browse, 'a BrowseConnectors chunk').toHaveLength(1);
+    expect(readHtml()).not.toContain(browse[0]);
+    expect(entryStaticImports()).not.toContain(browse[0]);
+  });
 });
 
 /*
@@ -747,6 +764,17 @@ describe('first-paint shell keeps the palette and Settings metadata lazy (source
     const editor = fs.readFileSync(path.join(WEBUI_ROOT, 'src', 'soc', 'runbooks', 'editor', 'RunbookEditor.tsx'), 'utf8');
     expect(editor).toMatch(/React\.lazy\(\(\) => import\('\.\.\/trial\/TrialPanel'\)\)/);
     expect(editor).not.toMatch(/^import[^;]*from '\.\.\/trial\/TrialPanel';/m);
+  });
+
+  it('no first-paint module imports the category marks or the preset helpers (Round 21 SRC)', () => {
+    const { files } = firstPaintGraph();
+    const banned = [
+      path.join(WEBUI_ROOT, 'src', 'design-system', 'category-mark.tsx'),
+      path.join(WEBUI_ROOT, 'src', 'design-system', 'assets', 'category-marks.ts'),
+      path.join(WEBUI_ROOT, 'src', 'soc', 'sources', 'presets.ts'),
+    ];
+    const reached = banned.filter((file) => files.has(file)).map((file) => `${path.relative(WEBUI_ROOT, file)} (imported by ${files.get(file)})`);
+    expect(reached).toEqual([]);
   });
 
   it('AppShell reaches the command palette only through import()', () => {

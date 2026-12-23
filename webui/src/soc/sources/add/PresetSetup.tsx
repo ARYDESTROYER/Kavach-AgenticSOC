@@ -5,7 +5,7 @@
  * `PresetSetup` opens the Connect or Configure step of a source started from a preset: "Started
  * from the {name} preset" with "Use the plain connector instead", then the sender's steps. A
  * saved source shows the steps alone, closed. `SenderSteps` is the disclosure "Set up {vendor}
- * to send": the ordered steps (code spans through `InlineText`, text nodes only), the
+ * to send": the ordered steps (code spans through `StepText`, text nodes only), the
  * warnings, the links (each opens in a new tab and says so) and the date the steps were
  * verified. Preset text is trusted copy authored in code; nothing is parsed as markup (#9).
  */
@@ -18,7 +18,6 @@ import { CONSOLE_RELEASE_IDENTITY } from '@/lib/release';
 import type { ConnectorPreset, PresetLink } from '@/lib/types';
 import { cn } from '@/lib/cn';
 import { Callout } from '@/design-system/callout';
-import { InlineText } from '@/soc/whats-new/InlineText';
 import { Button } from '@/ui/button';
 
 /** "22 Dec 2026" for a calendar day the server sends as `YYYY-MM-DD` (no zone: a day). */
@@ -41,6 +40,29 @@ export function presetLinkHref(link: Pick<PresetLink, 'href'>): string | null {
   return /^https:\/\/[^/\s?#@:]+(?:\/[^\s?]*)?$/.test(href) ? href : null;
 }
 
+/**
+ * A step or warning: text with code spans between backticks, as React text nodes only (no HTML
+ * is parsed). The code span rule is What's new's `InlineText`; it is not imported, because a
+ * shared import would split that module into a chunk the entry's preload list for What's new
+ * names (SRC SPEC 12: no entry bytes).
+ */
+export function StepText({ text }: { text: string }): React.ReactElement {
+  const parts = text.split(/(`[^`]+`)/g).filter(Boolean);
+  return (
+    <>
+      {parts.map((part, index) =>
+        part.length > 2 && part.startsWith('`') && part.endsWith('`') ? (
+          <code key={index} className="rounded border border-border bg-muted px-1 py-0.5 font-mono text-xs text-foreground [overflow-wrap:anywhere]">
+            {part.slice(1, -1)}
+          </code>
+        ) : (
+          <React.Fragment key={index}>{part}</React.Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
 /** The sender's steps, warnings, links and verified stamp (the disclosure's body). */
 export function SenderStepsBody({ preset }: { preset: ConnectorPreset }) {
   return (
@@ -48,13 +70,13 @@ export function SenderStepsBody({ preset }: { preset: ConnectorPreset }) {
       <ol className="list-decimal space-y-1.5 pl-5 text-sm text-foreground">
         {preset.steps.map((step, i) => (
           <li key={i} className="pl-1">
-            <InlineText text={step} />
+            <StepText text={step} />
           </li>
         ))}
       </ol>
       {preset.warnings.map((w, i) => (
         <Callout key={i} intent="warning">
-          <InlineText text={w} />
+          <StepText text={w} />
         </Callout>
       ))}
       {preset.links.length ? (
