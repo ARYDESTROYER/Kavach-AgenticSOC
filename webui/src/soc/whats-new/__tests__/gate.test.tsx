@@ -188,6 +188,26 @@ describe('OnboardingGate: the guided tours (TOUR-D6)', () => {
     }
   });
 
+  it('renders nothing, and throws nothing, when the hosts chunk cannot load: no welcome and no tour until the next page load (TR2-C5)', async () => {
+    // The welcome is reached through the onboarding hosts chunk since Round 21, so a failed
+    // load of that chunk withholds it as well; a later page load is the retry.
+    vi.doMock('../OnboardingHosts', () => {
+      throw new Error('chunk unavailable');
+    });
+    try {
+      vi.resetModules();
+      const { OnboardingGate } = await import('../WhatsNewGate');
+      prefsState.misc = {};
+      const { container } = render(<OnboardingGate />);
+      await settle();
+      await settle();
+      expect(container).toBeEmptyDOMElement();
+      expect(screen.queryByTestId('whats-new-host')).toBeNull();
+    } finally {
+      vi.doUnmock('../OnboardingHosts');
+    }
+  });
+
   it('a tour asked for while the What\'s new host is mounted never hides it (two boundaries)', async () => {
     let release: () => void = () => {};
     tourChunk.gate = new Promise<void>((resolve) => {
