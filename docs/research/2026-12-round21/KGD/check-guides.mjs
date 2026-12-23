@@ -22,7 +22,10 @@
  *      with the source's feed patterns and its line, no Generate button.
  *   5  Settings, Secret keys: the Elasticsearch and OpenAI triggers, the viewer, the code with
  *      the deployment's pattern and its line.
- *   6  Browse connectors: run only when the page exists (SRC part 2 adds it).
+ *   6  Browse connectors, opened from the Sources page (a sheet with no address of its own;
+ *      the seeded Demo offers it in place of Add source): the Elasticsearch card lists its
+ *      two key guides by title and How to connect, its API key guide opens with its steps,
+ *      its stamp and a loaded picture, and axe reads 0 on the sheet.
  *   7  Steps 2 and 4 with every /docs/ request answered 404: the steps are complete, each
  *      picture says it is not available, no console error other than the failed loads.
  *   8  Phone width (390 x 844), steps 2 and 4: no viewer, See the picture on each step with a
@@ -387,14 +390,47 @@ async function checkSecretKeys(page, theme, width) {
     `triggers ${names.length}; first "${title}"; OpenAI trigger ${openai}; viewer ${report.viewer}; pattern ${pattern} named ${named}; line "${line}"`);
 }
 
+/** The Elasticsearch connector's two key guides, by the titles the Browse card gives them. */
+const BROWSE_GUIDES = ['Find your Elastic Cloud endpoint', 'Create a read-only Elasticsearch API key'];
+
 async function checkBrowse(page, theme, width) {
-  await go(page, '#/sources?view=connectors');
-  const list = page.locator('[data-testid="connector-detail"], [data-testid="browse-connectors"]').first();
-  if (!(await list.isVisible().catch(() => false))) {
-    record('6-browse', theme, width, true, 'not run: Browse connectors arrives with SRC part 2; GuideSlot is covered by its tests');
+  // Browse connectors is a sheet opened from Sources, not a page with an address (wave 2 found
+  // that probing an address never reached it); the seeded Demo shows it in place of Add source.
+  await go(page, '#/sources');
+  const button = page.getByRole('button', { name: 'Browse connectors', exact: true }).first();
+  await button.waitFor({ timeout: WAIT }).catch(() => {});
+  if (!(await button.isVisible().catch(() => false))) {
+    record('6-browse', theme, width, false, 'no Browse connectors button on Sources (the seeded Demo shows it in place of Add source)');
     return;
   }
-  record('6-browse', theme, width, true, 'Browse connectors present: check its guide lists by hand');
+  await button.click();
+  const sheet = page.locator('[data-testid="browse-connectors"]');
+  await sheet.waitFor({ timeout: WAIT });
+  const card = sheet.locator('[data-card-key="connector:elasticsearch"]').first();
+  await card.waitFor({ timeout: WAIT });
+  await card.click();
+  const list = sheet.locator('[data-testid="connector-detail"] [data-testid="connector-guide-list"]').first();
+  await list.waitFor({ timeout: WAIT });
+  const titles = (await list.locator('[data-testid="key-guide-trigger"]').allInnerTexts()).map((t) => t.trim());
+  const listed = BROWSE_GUIDES.every((title) => titles.some((t) => t.includes(title)));
+  const howTo = await list.getByText('How to connect', { exact: true }).count();
+  const keyIndex = titles.findIndex((t) => t.includes(BROWSE_GUIDES[1]));
+  if (keyIndex < 0) {
+    record('6-browse', theme, width, false, `guides listed: ${titles.join(' | ') || 'none'}`);
+    return;
+  }
+  await openGuide(list, keyIndex);
+  const steps = await list.locator('[data-testid="key-guide-panel"] ol > li').count();
+  const stamp = (await list.locator('[data-testid="key-guide-stamp"]').first().innerText()).trim();
+  const report = await viewerReport(list);
+  const loaded = (report.pictures || []).length > 0 && report.pictures.every((p) => p.natural > 0 && p.shown <= p.own + 0.5);
+  await shot(page, 'browse-connectors-guide', theme, width);
+  const violations = await axe(page, '[data-testid="browse-connectors"]');
+  await page.keyboard.press('Escape');
+  await sheet.waitFor({ state: 'hidden', timeout: 10_000 }).catch(() => {});
+  record('6-browse', theme, width,
+    listed && howTo >= 1 && steps > 0 && /^Checked on /.test(stamp) && report.viewer && loaded && violations.length === 0,
+    `guides "${titles.join('" and "')}"; How to connect ${howTo}; steps ${steps}; stamp "${stamp}"; viewer ${report.viewer}; pictures loaded ${loaded}; axe ${violations.join(', ') || 0}`);
 }
 
 /** The touched pages of SPEC 10: their address and the element that says they are shown. */
