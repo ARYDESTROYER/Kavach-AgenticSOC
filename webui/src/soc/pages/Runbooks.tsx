@@ -1217,12 +1217,13 @@ function RunbookLibraryView({
               {Array.from({ length: LIBRARY_FRAME_ROWS }, (_, i) => (
                 <div key={i} className="h-14 rounded-md bg-muted/60" aria-hidden />
               ))}
+              {/* Near the top of the rows, so the ring is on screen on a phone (UIL L1). */}
               <RegionLoadingState
                 page="runbooks"
                 primary
                 layout="table"
                 label="Loading runbooks"
-                className="pointer-events-none absolute inset-0 min-h-0"
+                className="pointer-events-none absolute inset-0 min-h-0 items-start pt-10 [&_[data-loading-status]]:rounded-md [&_[data-loading-status]]:bg-card/95"
               />
             </div>
           ) : rows.length ? (

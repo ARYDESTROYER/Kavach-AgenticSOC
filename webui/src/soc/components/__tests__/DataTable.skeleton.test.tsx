@@ -64,12 +64,70 @@ describe('DataTable: standardized loading state', () => {
     expect(screen.getByRole('status', { name: 'Loading test table' })).toBeInTheDocument();
     expect(screen.queryByRole('progressbar', { name: 'Loading test table' })).not.toBeInTheDocument();
     const ring = screen.getByTestId('data-table-initial-loading');
-    expect(ring).toHaveClass('absolute', 'inset-0', 'pointer-events-none');
+    expect(ring).toHaveClass('absolute', 'inset-x-0', 'bottom-0', 'pointer-events-none');
     expect(ring.closest('tbody')).toBeNull();
     expect(screen.getAllByTestId('console-loading-glyph')).toHaveLength(1);
     expect(container.querySelector('[data-loading-shape="rows"]')).toBeNull();
     // No description line on a first load.
     expect(screen.queryByText('Preparing the latest records.')).toBeNull();
+  });
+
+  it('the ring covers only the frame rows, near their top, on a backing (UIL review X2, X3)', () => {
+    const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetHeight');
+    Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
+      configurable: true,
+      get(this: HTMLElement) {
+        return this.tagName === 'THEAD' ? 40 : 0;
+      },
+    });
+    try {
+      render(
+        <DataTable<Row> columns={columns} rows={[]} getRowId={(r) => r.id} loading loadingRows={12} ariaLabel="Tall table" />,
+      );
+      const ring = screen.getByTestId('data-table-initial-loading');
+      // Below the header row: the header stays clear and readable.
+      expect(ring.style.top).toBe('40px');
+      // Near the top of the rows, so a frame taller than the view keeps its ring on screen.
+      expect(ring).toHaveClass('items-start', 'pt-10');
+      expect(ring).toHaveAttribute('data-loading-layout', 'table');
+      // The words sit on a quiet backing, never on a frame bar.
+      expect(ring.className).toContain('[&_[data-loading-status]]:bg-card/95');
+    } finally {
+      if (height) Object.defineProperty(HTMLElement.prototype, 'offsetHeight', height);
+    }
+  });
+
+  it('a frame of one or two rows takes the ring and its words on one line', () => {
+    render(<DataTable<Row> columns={columns} rows={[]} getRowId={(r) => r.id} loading loadingRows={1} ariaLabel="Trials" />);
+    const ring = screen.getByTestId('data-table-initial-loading');
+    expect(ring).toHaveAttribute('data-loading-layout', 'inline');
+    expect(ring).not.toHaveClass('items-start');
+    expect(screen.getByRole('status', { name: 'Loading trials' })).toBeInTheDocument();
+  });
+
+  it('leaves the frame cell empty in an actions column and in a column headed for screen readers only', () => {
+    const withActions: DataTableColumn<Row>[] = [
+      ...columns,
+      { id: 'icon', header: <span className="sr-only">Flag</span>, cell: () => null },
+      { id: 'actions', header: 'Actions', cell: () => null },
+    ];
+    const { container } = render(
+      <DataTable<Row>
+        columns={withActions}
+        rows={[]}
+        getRowId={(r) => r.id}
+        loading
+        loadingRows={3}
+        showRowAction={false}
+        ariaLabel="Actions table"
+      />,
+    );
+    const cells = (container.querySelector('tbody tr[data-loading-row]') as HTMLElement).querySelectorAll('td');
+    expect(cells).toHaveLength(4);
+    expect(cells[0].querySelector('.bg-muted\\/75')).not.toBeNull();
+    expect(cells[1].querySelector('.bg-muted\\/75')).not.toBeNull();
+    expect(cells[2].querySelector('.bg-muted\\/75')).toBeNull();
+    expect(cells[3].querySelector('.bg-muted\\/75')).toBeNull();
   });
 
   it('with loadingPage the ring takes turns with the page\'s other regions', () => {

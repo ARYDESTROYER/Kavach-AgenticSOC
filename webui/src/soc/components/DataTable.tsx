@@ -354,6 +354,27 @@ const STICKY_HEAD = 'sticky z-[1] bg-card';
 /** The widths of a first-load frame's bars, by (row + column) % 4 (Round 21, UIL 6.8). */
 const FRAME_WIDTHS = ['72%', '56%', '88%', '64%'] as const;
 
+/**
+ * A column the first-load frame leaves empty (UIL 6.8): the row actions, or any column whose
+ * header is only for screen readers (an icon or a menu, on some rows only).
+ */
+function frameLeavesEmpty(col: { id: string; header?: React.ReactNode }): boolean {
+  if (col.id === 'actions') return true;
+  if (!React.isValidElement(col.header)) return false;
+  const className = (col.header.props as { className?: unknown }).className;
+  return typeof className === 'string' && /(^|\s)sr-only(\s|$)/.test(className);
+}
+
+/**
+ * The first load's ring over the frame rows (UIL L1, L2): below the header row, near the
+ * top of the rows so it is on screen even when the frame is taller than the view, on a quiet
+ * backing so its words never sit on a frame bar. A frame of one or two rows takes the ring
+ * and its words on one line, centred in the rows.
+ */
+const FRAME_RING_CLASS =
+  'pointer-events-none absolute inset-x-0 bottom-0 min-h-0 [&_[data-loading-status]]:rounded-md [&_[data-loading-status]]:bg-card/95';
+const FRAME_RING_TALL = 'items-start pt-10';
+
 /** The selection announcements' noun when a table does not name its rows. */
 const DEFAULT_ROW_NOUN = { one: 'row', other: 'rows' } as const;
 
@@ -752,6 +773,15 @@ export function DataTable<T>({
     (onPageChange != null || total != null) &&
     (pagerHasWork || (selectable && (selected?.length ?? 0) > 0));
   const initialLoading = loading && rows.length === 0;
+  // The ring's box starts under the header row, so it covers only the frame rows (UIL L2).
+  const headRef = React.useRef<HTMLTableSectionElement>(null);
+  const [headHeight, setHeadHeight] = React.useState(0);
+  React.useLayoutEffect(() => {
+    if (initialLoading) setHeadHeight(headRef.current?.offsetHeight ?? 0);
+  }, [initialLoading]);
+  const frameRows = Math.min(Math.max(loadingRows, 1), 20);
+  const ringLayout = frameRows <= 2 ? 'inline' : 'table';
+  const ringClass = cn(FRAME_RING_CLASS, ringLayout === 'table' && FRAME_RING_TALL);
   const refreshing = loading && rows.length > 0;
   // Rows that replace first-load frames land with a 120ms fade (Round 21, UIL L9).
   const hadFrames = React.useRef(false);
@@ -839,7 +869,7 @@ export function DataTable<T>({
             layout={fixedLayout ? 'fixed' : 'auto'}
             style={tableMinWidth ? { minWidth: tableMinWidth } : undefined}
           >
-            <TableHeader sticky={sticky}>
+            <TableHeader ref={headRef} sticky={sticky}>
               <TableRow className="hover:bg-transparent">
                 {selectable && (
                   <TableHead
@@ -954,7 +984,7 @@ export function DataTable<T>({
               {initialLoading ? (
                 // Round 21 (UIL L2, UIL-D13): the first load draws the table's own rows, with
                 // its displayed columns, alignment and density, as static frames.
-                Array.from({ length: Math.min(Math.max(loadingRows, 1), 20) }, (_, rowIndex) => (
+                Array.from({ length: frameRows }, (_, rowIndex) => (
                   <TableRow key={rowIndex} data-loading-row="" aria-hidden="true" className="hover:bg-transparent">
                     {selectable && (
                       <TableCell className={cn(cellPad, edgeStart(true))}>
@@ -975,10 +1005,12 @@ export function DataTable<T>({
                           )}
                         >
                           <span className="flex h-5 items-center">
-                            <span
-                              className={cn('block h-3.5 rounded-sm bg-muted/75', align === 'right' && 'ml-auto')}
-                              style={{ width: FRAME_WIDTHS[(rowIndex + colIndex) % 4] }}
-                            />
+                            {frameLeavesEmpty(col) ? null : (
+                              <span
+                                className={cn('block h-3.5 rounded-sm bg-muted/75', align === 'right' && 'ml-auto')}
+                                style={{ width: FRAME_WIDTHS[(rowIndex + colIndex) % 4] }}
+                              />
+                            )}
                           </span>
                         </TableCell>
                       );
@@ -1170,15 +1202,17 @@ export function DataTable<T>({
               primary={loadingPrimary}
               data-testid="data-table-initial-loading"
               label={loadingLabel}
-              layout="table"
-              className="pointer-events-none absolute inset-0 min-h-0"
+              layout={ringLayout}
+              className={ringClass}
+              style={{ top: headHeight }}
             />
           ) : (
             <LoadingState
               data-testid="data-table-initial-loading"
               label={loadingLabel}
-              layout="table"
-              className="pointer-events-none absolute inset-0 min-h-0"
+              layout={ringLayout}
+              className={ringClass}
+              style={{ top: headHeight }}
             />
           )
         ) : null}
