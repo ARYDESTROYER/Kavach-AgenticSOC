@@ -31,7 +31,6 @@ import * as React from 'react';
 import { toast } from 'sonner';
 
 import type { ChatCatchUp, ChatContextInfo, ChatStarter, ChatStartersInfo } from '@/lib/types';
-import { routeStartedAt } from '@/soc/components/PageSkeleton';
 import { getPromptbook, subscribePromptbook } from '../composer/promptbook-store';
 import { nonLatinCharacter } from '../shortcuts/useChatShortcuts';
 import { useGreetingName } from './greeting';
@@ -324,6 +323,12 @@ export interface UseStartStackOptions {
   active?: boolean;
   /** The hero (Round 20 D7): always two by two. */
   hero?: boolean;
+  /**
+   * The cards' read has not started yet (the conversation list is still unread): the stack
+   * stays laid out but unseen, with no skeleton timer running, until it does (Round 21,
+   * UIL 7.2: the page's one wait covers it, so a fresh chat reads as one wait).
+   */
+  readPending?: boolean;
 }
 
 export interface StartStack {
@@ -385,6 +390,7 @@ export function useStartStack({
   onShownKeysChange,
   active = true,
   hero = false,
+  readPending = false,
 }: UseStartStackOptions): StartStack {
   const headingId = React.useId();
   const reasonId = React.useId();
@@ -412,19 +418,11 @@ export function useStartStack({
   const loading = !!starters && starters.loading;
   const failed = !!starters && !!starters.error && !info;
   // A loading stack is laid out but unseen until its cards land, or until
-  // STARTERS_SKELETON_DELAY_MS has passed and the skeleton shows (closing pass). A stack
-  // that starts loading while the chat page's first wait is open (the history rail still
-  // reading) shows its frames at once instead: its region joins that wait and takes the
-  // ring from the rail on the same clock, so a fresh chat reads as one wait, not two with a
-  // gap between them (Round 21, UIL 7.2).
+  // STARTERS_SKELETON_DELAY_MS has passed and the skeleton shows (closing pass).
   const [skeletonDue, setSkeletonDue] = React.useState(false);
   React.useEffect(() => {
     if (!loading) {
       setSkeletonDue(false);
-      return undefined;
-    }
-    if (routeStartedAt('chat') !== undefined) {
-      setSkeletonDue(true);
       return undefined;
     }
     const timer = window.setTimeout(() => setSkeletonDue(true), STARTERS_SKELETON_DELAY_MS);
@@ -761,7 +759,7 @@ export function useStartStack({
     if (event.relatedTarget) retryHadFocus.current = false;
   };
   const showError = failed || retryBusy;
-  const waiting = loading && !skeletonDue && !showError;
+  const waiting = (loading && !skeletonDue && !showError) || (readPending && !!starters && !info && !showError);
   // A stack that waited unseen fades in when it shows, once.
   const waited = React.useRef(false);
   if (waiting) waited.current = true;

@@ -3,8 +3,9 @@
  *
  * While the layout is still pending, the conversation is laid out but hidden, so the
  * restoring loader there is a static frame and the history rail keeps the page's one ring.
- * The start stack that begins loading while the page's first wait is open shows its frames
- * at once and joins that wait, so a fresh chat reads as one wait.
+ * While the layout is pending or the start stack waits unseen for its cards, one visible
+ * region over them holds the page's wait, so a phone (whose history is in a sheet) keeps a
+ * ring, and the suggestions' frames continue the same wait: a fresh chat reads as one.
  */
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +42,7 @@ import { clearChatStartersCache } from '@/soc/chat/starters/useChatStarters';
 import { makeInfo } from '@/soc/chat/starters/__tests__/fixtures';
 import Chat from '@/soc/pages/Chat';
 import { markRouteStart, routeStartedAt } from '@/soc/components/PageSkeleton';
+import { STARTERS_SKELETON_DELAY_MS } from '@/soc/chat/starters/useStartStack';
 
 let rows: ChatConversationSummary[] = [];
 let details: Record<string, ChatConversation> = {};
@@ -190,7 +192,39 @@ describe('the chat page\'s loading turns (UIL)', () => {
     expect(screen.getByRole('status', { name: 'Loading conversations' })).toBeInTheDocument();
   });
 
-  it('a start stack that loads inside the page\'s first wait shows its frames at once and joins that wait', async () => {
+  it('on a phone, where the history is in a sheet, the unseen layout keeps a visible ring on the page\'s clock', async () => {
+    frame = { width: 390, height: 844 };
+    holdStarters = true;
+    holdList = true;
+    rows = [];
+    markRouteStart('chat', { phone: true });
+    renderChat({ opts: { newChat: true } as NavOpts });
+    const unseen = await screen.findByTestId('chat-unseen-loading');
+    // Visible over the unseen layout (`visible` inside the hidden region): the one ring, in
+    // the route fallback's words.
+    expect(unseen).toHaveClass('visible');
+    expect(unseen.closest('[data-region="above"]')).not.toBeNull();
+    expect(statuses()).toHaveLength(1);
+    expect(within(unseen).getByRole('status', { name: 'Loading chat' })).toHaveAttribute('data-loading-continued', '');
+    await act(async () => {
+      releaseList();
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    // The start stack waits unseen for its cards: the same region names what it waits for.
+    expect(within(screen.getByTestId('chat-unseen-loading')).getByRole('status', { name: 'Loading suggestions' })).toBeInTheDocument();
+    expect(statuses()).toHaveLength(1);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, STARTERS_SKELETON_DELAY_MS + 50));
+    });
+    // The frames show and their region continues the same wait: no gap, no second hold.
+    await screen.findByTestId('starter-skeletons', {}, { timeout: 2000 });
+    expect(screen.queryByTestId('chat-unseen-loading')).toBeNull();
+    const suggestions = screen.getByRole('status', { name: 'Loading suggestions' });
+    expect(suggestions).toHaveAttribute('data-loading-continued', '');
+    expect(statuses()).toHaveLength(1);
+  });
+
+  it('beside a loading rail the ring stays on the rail, then moves to the suggestions on the same wait', async () => {
     holdStarters = true;
     holdList = true;
     rows = [];
@@ -200,14 +234,14 @@ describe('the chat page\'s loading turns (UIL)', () => {
     // The rail reads the list and holds the page's wait meanwhile: the one ring.
     expect(await screen.findByRole('status', { name: 'Loading conversations' })).toBeInTheDocument();
     expect(statuses()).toHaveLength(1);
+    expect(screen.getByTestId('chat-unseen-loading')).toHaveAttribute('data-loading-presence', 'frame');
     await act(async () => {
       releaseList();
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, STARTERS_SKELETON_DELAY_MS + 50));
     });
-    const frames = await screen.findByTestId('starter-skeletons');
-    expect(screen.queryByTestId('starter-grid-reserve')).toBeNull();
-    expect(frames.closest('[data-waiting]')).toBeNull();
-    const suggestions = await screen.findByRole('status', { name: 'Loading suggestions' });
+    await screen.findByTestId('starter-skeletons', {}, { timeout: 2000 });
+    expect(screen.queryByTestId('chat-unseen-loading')).toBeNull();
+    const suggestions = screen.getByRole('status', { name: 'Loading suggestions' });
     // The same wait the page opened: no second hold.
     expect(start).toBeTypeOf('number');
     expect(suggestions).toHaveAttribute('data-loading-continued', '');
