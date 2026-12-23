@@ -86,9 +86,14 @@ describe('BrowseConnectors', () => {
     expect(within(detail).getByText('Poll a read-only Elasticsearch index pattern. Uses the read-only key.')).toBeInTheDocument();
     const asks = within(detail).getByRole('heading', { name: 'What it asks for' }).nextElementSibling as HTMLElement;
     expect(within(asks).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['Elasticsearch URL', 'API key (read-only), Secret']);
-    const slot = detail.querySelector('[data-slot="connector-guides"]');
+    // The slot holds KGD's body (contract C1): the connector's key guides by title.
+    const slot = detail.querySelector('[data-slot="connector-guides"]') as HTMLElement | null;
     expect(slot).not.toBeNull();
-    expect(slot).toBeEmptyDOMElement();
+    const guides = within(slot as HTMLElement).getByRole('list', { name: 'Key guides' });
+    expect(within(guides).getAllByRole('button').map((b) => b.textContent)).toEqual([
+      'Find your Elastic Cloud endpoint',
+      'Create a read-only Elasticsearch API key',
+    ]);
   });
 });
 
