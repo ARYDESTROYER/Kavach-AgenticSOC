@@ -404,3 +404,286 @@ beyond SPEC 5.7.7's copy; `check_guide_links.py` gains `--extra`; `backend/tests
 ## 9. Journal entry
 
 Returned in the package's final report for the orchestrator to append.
+
+---
+
+# KGD part 2, as built
+
+Round 21, package KGD (key guides), part 2: the Console. Built on branch `r21/kgd` from
+`e5109aaf` (wave 1 merged and its sign-off rulings), after part 1 and its review fixes. Part 2
+adds the lazy key guide module, the triggers under every guided credential field, the field help
+grammar of KGD-D4, the enrichment, Secret keys, setup wizard and Teams surfaces, the plain-text
+setup help, **Generate a token**, the Console crops from the screenshot pipeline's fresh scene,
+and the visibility check in the seeded Demo. The single sign-on guides (S1, S2), a stretch in
+KGD-D17, are not built.
+
+## 10. What shipped
+
+Commits on top of `e5109aaf`, in order:
+
+| Commit | What |
+|---|---|
+| `05ac648d` | The module `webui/src/soc/key-guides/` and its tests |
+| `b51a7e13` | The connector forms (`fields.tsx`, `ConnectionSection.tsx`), the retired (?) popover and the guide slot |
+| `7ac74de8` | Enrichment, Secret keys, the setup wizard's AI step and the Teams card |
+| `d8df1e9d` | The bundle-first-paint case |
+| `edf211e9` | The part 2 doc edits (SPEC 14) and the usage page's field help paragraph |
+| `014096e8` | Knowledge corpus regenerated |
+| `f9884a95` | Six fresh scene steps and eight crop pairs in the screenshot pipeline |
+| `4285bc64` | This Console's pictures at the end of ten guides, pages and data regenerated |
+| `c307e1fa` | The viewer test walks to the Console picture |
+| `8b13fc24` | The crops taken again with the Console's own font files |
+| this commit | The visibility check script and this note |
+
+### 10.1 The module (`webui/src/soc/key-guides/`)
+
+* `types.ts` (SPEC 5.5), `lookup.ts` (the index: `findGuide(surface, id, field?)` with an exact
+  field first and a field-less entry second, `guidesForConnector`, `connectorHasGuide`,
+  `splitPatterns`), `token.ts` (32 random bytes as 43 base64url characters), `patterns.ts`
+  (clean the patterns, refuse a star, a colon or a quote, at most 20, then write them into the
+  code body's `["<patterns>"]`), `marks.tsx` (`**label**` and `` `code` `` as text nodes),
+  `SetupHelpText.tsx` (numbered lines as an ordered list, the rest as paragraphs),
+  `HowToConnect.tsx` (a closed disclosure), `read-support.ts` (the not-read-yet sentence),
+  `GeneratedSecret.tsx`, `ConnectorGuideList.tsx`, `core.ts` and `index.ts`.
+* `KeyGuideTrigger.tsx`: **Where do I find this?**, a link-styled button with `aria-expanded`
+  and `aria-controls`, a region named by the guide's title that is `inert`, `aria-hidden` and
+  then `hidden` once closed (150 ms, at once under reduced motion), the panel behind
+  `React.lazy`, UIL's `LoadingState` "Loading the steps" in an 8rem frame while it loads, and an
+  error boundary that says "The steps could not load. Reload the page to try again." with
+  **Open in Help Center**.
+* `KeyGuidePanel.tsx` (its own lazy chunk with `guides.gen.json`): the stamp "Checked on D Mon
+  YYYY against ...", the warnings, the numbered steps, code with **Copy** (toast "Copied") and
+  the patterns line, the picture viewer from a 38rem content box (measured with
+  `useElementWidth`) with **Previous picture**, **Next picture**, **Enlarge** and a polite live
+  line, **See the picture** on each step with a picture below 38rem, the full-size dialog that
+  returns focus to its opener, official links in a new tab with "(opens in a new tab)",
+  **Open in Help Center** and **See also**. `GuideFigure.tsx` picks the theme's file from the
+  Help Center bundle, caps a picture at its own width and swaps a missing one for "The picture is
+  not available here. The steps are complete without it."
+
+### 10.2 Hosts
+
+* **Connector forms** (KGD-D4): the (?) popover is gone from every `FieldRow` branch. Help stays
+  under the field; `help_link` is an inline **Learn more**; `help_code` is a closed **Show an
+  example** with **Copy**; a field with a ready guide shows **Where do I find this?** instead of
+  its example, spans both columns and carries `data-guide-field`. A receiver's token or shared
+  secret field offers **Generate a token** (or **Generate a secret**), never on a read-only
+  form. The Connection section names the source's feed patterns (feeds not ignored, else the
+  pattern list) to the Elasticsearch key guide, shows the not-read-yet callout for OpenSearch and
+  Wazuh, puts `data-testid="ingest-address"` on a saved receiver's address, and shows **How to
+  connect** with the plain-text setup help when the connector has no guide.
+* **Guide slot** (`sources/browse/GuideSlot.tsx`, SRC contract C1 and C2): the body is
+  `ConnectorGuideList`, the not-read-yet line, one trigger per guide labelled with its title, then
+  **How to connect**. SRC part 2 creates the same file; the merge keeps this body.
+* **Enrichment**: the trigger sits between a key field and **Save**; a provider with a guide
+  opens its panel at the wide width, chosen before it opens; **How to set up** is hidden while a
+  key field has a guide; saving the abuse.ch Auth-Key marks URLhaus, ThreatFox and MalwareBazaar
+  **Key set** together; **Try a lookup** shows "abuse.ch did not answer this lookup." when an
+  abuse.ch provider's `query_status` ends in `no_answer` (part 1 hand-off, review KGD-T8).
+* **Secret keys**: a trigger under each guided key, the new help lines of SPEC 8.1, and the
+  deployment's data view pattern given to the Elasticsearch key guide ("Uses the index patterns
+  this deployment reads.").
+* **Setup wizard, AI step**: `data-testid="wizard-ai-keys"` and a trigger under each key.
+* **Teams**: the secret is **Workflows webhook URL** with the retired connector note, a
+  **Message format** select (**Adaptive Card (Workflows)**, **Message card (older format)**; a
+  channel without the field shows the older format), a new channel writes `adaptive_card`, and
+  the Teams guide's trigger sits under the secret field.
+
+`backend/tests/test_key_guides.py::test_console_shows_what_the_docs_name` now runs its Console
+half (part 1's marker `key-guides/lookup.ts` exists) and passes.
+
+### 10.3 Docs and the screenshot pipeline
+
+* `INSTALL.md`, `docs/getting-started/first-run.md`, `docs/sources/pull.md` and
+  `docs/sources/event-logs-by-push.md` name **Where do I find this?**; `docs/USAGE.md` describes
+  the new field help. The console map has no new entry; the knowledge corpus is regenerated
+  (1,530 chunks).
+* `scripts/screenshots/`: `docs/assets/guides/console/` is a screenshot folder (`take.py`
+  `OUT_PREFIXES` and its reference pattern); six fresh steps chain from `fresh.hunts-enable`
+  (`fresh.eventhub-connect`, four enrichment panels, `fresh.webhook-saved` last) and sit before
+  `fresh.sign-in-code` in the step table, so a full run still signs out last; eight light and dark
+  pairs (16 targets, 77 in all) with the 608 by 380 crop box of SPEC 12.
+* Ten guides end in this Console's picture (G1, G2, G3, G5 to G11); the pages gain "Where a guide
+  ends in this Console, its last picture shows it."
+
+### 10.4 Visibility check (`KGD/check-guides.mjs`, SPEC 13)
+
+Run by hand against a seeded Demo started from this worktree (`DEMO_MODE=seeded
+scripts/run-demo.sh` on free ports), light and dark, 1440 by 900 and 390 by 844, device scale 2,
+on 23 December 2026: **22 of 22 checks passed**.
+
+| SPEC 13 step | Result (both themes) |
+|---|---|
+| 2 VirusTotal | The panel opens at 736 px (46rem); 3 steps; "Checked on 22 Dec 2026 against the VirusTotal API documentation."; the viewer with 2 loaded pictures, each no wider than its own width, this Console's picture last; axe 0 on the open panel; Tab from the trigger of the closed guide moves past it |
+| 3 URLhaus | **Needs key** on URLhaus, ThreatFox and MalwareBazaar; **How to set up** hidden while the trigger shows; pictures loaded |
+| 4 Elasticsearch (ECS logs), Configuration | Both triggers; the viewer; the code names the source's feed patterns `logs-demo-ecs-alerts-*` and `logs-demo-ecs-*`; "Uses the index patterns this source reads."; no Generate button |
+| 5 Secret keys | Five triggers, the Elasticsearch guide first, the OpenAI trigger present; the viewer; the code names the deployment's `all-logs-*`; "Uses the index patterns this deployment reads." |
+| 6 Browse connectors | Not run: the page comes with SRC part 2; `GuideSlot` is covered by its four tests |
+| 7 every `/docs/` request answered 404 | The steps complete, the picture's place says "The picture is not available here. The steps are complete without it.", no console error besides the refused loads |
+| 8 phone | No viewer; **See the picture** on each step with a picture; the dialog shows a loaded picture; Escape returns focus to the button |
+
+No page error and no console error came from the guides. The only refused request was the
+Demo's own `GET /api/sources/demo-elastic/test` (404, no stored test). The script sets the
+account's theme to each theme in turn and puts it back at the end. Screenshots of every open
+guide, both themes and both widths, are kept outside the repository with the round's
+screenshots (`KGD/`).
+
+## 11. Deviations from the SPEC (part 2)
+
+1. **Inline marks are a copy, not an import (KGD-D25).** Importing
+   `whats-new/InlineText.tsx` made Rollup split it into a shared chunk named in the entry's
+   preload map, which costs entry bytes (KGD's allowance is 0 B, SIGNOFF W1). `marks.tsx` renders
+   the same two marks the same way; `marks.test.tsx` pins its HTML to `InlineText`'s, and the
+   chunk-home test refuses an import of `InlineText` from `key-guides/`.
+2. **Plain `React.lazy`, not `retryingLoader`.** Importing the retrying loader into the host
+   chunk added an entry export (9 B). A failed panel chunk shows the error boundary's sentence and
+   **Open in Help Center** instead of retrying.
+3. **The Help Center address is built in the trigger** (the same rule as `docsArticleUrl`):
+   importing `lib/docs-url.ts` added a chunk to the Settings routes' preload lists in the entry.
+4. **The host code shares the SecretField chunk.** `components/SecretField.tsx` re-exports
+   `key-guides/core.ts` (the trigger and the index lookups), so the hosts, which all load
+   SecretField already, add no chunk and no entry byte. `index.ts` keeps the module's public
+   names; the chunk-home test holds the arrangement. The SecretField chunk grows 6,650 B, against
+   SPEC 10's estimate of at most 4,000 B for the host chunks; the index JSON is 2,683 B of it.
+5. **No `data-tour` anchors** (SIGNOFF S19): TOUR part 2 adds `data-tour="key-guide-trigger"`.
+6. **Help Center links open in a new tab**, like the official links, so the form keeps its place.
+7. **Viewer caption.** A drawing whose title already starts "Step n:" shows its title alone;
+   this Console's picture shows "Step n. In this Console" (the generator's figure title).
+8. **Placement.** On an enrichment panel the trigger sits between the key field and **Save**;
+   on the Teams card it sits under the secret field.
+9. **Single sign-on guides** (S1, S2, a stretch in KGD-D17) and the `guide-sso-callback` crop are
+   not built. The notification guides are Teams only, as specified.
+10. **Dark Console crops switch the page's dark class.** The fresh install's organisation default
+    theme is dark, so a Console that follows the system theme draws both pictures dark, and the
+    setup wizard has no theme control (reloading it would lose the step). For each dark target
+    the capture sets the `dark` class and the colour scheme on the root, the switch the theme
+    provider makes, and puts them back after the shot; the wizard's AI step captured both ways
+    gave the same bytes. Light targets keep the fresh scene's pinned light theme.
+11. **The webhook address is shown under a documentation host.** A second browser in the
+    `fresh.webhook-saved` step maps `soc.example.com` to the scene's Console, so the Address reads
+    `http://soc.example.com/api/ingest/edr-webhook` and no loopback address or port reaches the
+    picture or the privacy scan. The host is plain HTTP, and a page under it is not a secure
+    context, so it keeps its sign-in only until it reloads: the step moves within the page.
+12. **Crop alt texts.** The Elasticsearch crop is taken in the setup wizard's source step, so its
+    alt says "a new Elasticsearch source" rather than "Add a source"; the Event Hubs alt says
+    "Configure step", the push flow's step name, not "Connect step".
+13. **Pipeline checks.** `take.py` creates a new screenshot folder on its first write; its
+    message now says "outside the screenshot folders"; `test_round20_rel_screenshots.py` pins 77
+    targets and the new message. `scripts/test_build_key_guides.py` copies the screenshot
+    manifest (and, for the cross-guide test, the Console pictures) into its temporary trees.
+14. **Layout shift measured by the check script** (`--cls`), not the Round 19 smoothness
+    script, whose page list does not hold the four touched pages; the measure is the same (layout
+    shifts without recent input from navigation until ready plus one second).
+15. **The check script lives beside this note** (`KGD/check-guides.mjs`), not in a lowercase
+    `kgd/` folder.
+16. **Capture-time checks the sandbox could not make.** The GreyNoise key page (G9 step 1 and
+    the provider's setup step) and the OpenAI key pages (SPEC open point 3, the restricted
+    permission names in G10 step 2) answer automated clients with a refusal or a challenge
+    (CloudFront 403 for GreyNoise to both a plain client and a headless browser; a challenge page
+    for OpenAI). Neither guide changed; the check goes to REC or the maintainer (section 14).
+
+## 12. Measurements (part 2)
+
+* **Entry chunk: 310,091 B, equal to the base, 0 B.** Measured on the stamped build
+  (`TLSOC_VERSION=0.2.2`, `TLSOC_RELEASE_CHANNEL=testing`, a 40-character SHA and an ISO date,
+  `npm run build`), and on `e5109aaf` built the same way: both 310,091 B.
+* `KeyGuidePanel` chunk: 34,816 B minified (limit 60,000 B), 9,871 B gzip with the guide data
+  (limit 16 KB). Never imported or preloaded by the entry (bundle-first-paint, 37 of 37 with
+  `REQUIRE_DIST_BUILD=1`).
+* Host chunk: SecretField 2,110 B to 8,760 B (deviation 4); `marks` 620 B, its own chunk, loaded
+  with the panel or the setup text.
+* Console data: `guides.gen.json` 37,706 B (10 Console figures added), `guide-index.gen.json`
+  3,955 B.
+* Console pictures: 16 WebP files, 339,898 B in all, from 10,120 B to 44,664 B, each 1,216 by 760
+  pixels (608 by 380 CSS pixels at scale 2); every guide's images under the generator's 614,400 B.
+* First-load layout shift (production build, seeded Demo backend, three cold loads, both themes):
+  Sources source page Configuration 0.000, Settings Enrichment 0.022, Settings Secret keys 0.000,
+  Settings Alerting and notifications 0.000; worst 0.022 against UIL's 0.05.
+* Build: 3,847 modules; Help Center 102 public pages; knowledge corpus 1,530 chunks.
+
+## 13. Tests and gates run (part 2)
+
+* Backend (proxy and AWS variables unset): `test_key_guides.py`, `test_connector_presets.py`,
+  `test_round20_rel_screenshots.py`, `test_app_knowledge.py` and `scripts/test_build_key_guides.py`,
+  479 passed; `test_chat_tools_knowledge.py` passed with the knowledge run;
+  `test_console_shows_what_the_docs_name` runs and passes.
+* Scripts: `build_key_guides.py --check` (12 ready, 2 held, 30 drawings), `test_build_key_guides.py`
+  46 OK, `take.py --check-only` (77 targets, 54 steps, every reference), `check_docs.py` (102
+  pages), `build_app_knowledge.py --check` (1,530 chunks), `check_version.py`, `docs:check`; ruff
+  fatal rules clean on the pipeline, and no new ruff finding in the changed scripts.
+* Console: `tsc --noEmit` (in the build), ESLint on the 46 changed Console files 0 problems.
+  Vitest: `key-guides` 51 of 51; the sources, settings, wizard, enrichment, notifications and
+  SecretField suites 69 files, 738 tests; `src/soc/__tests__` 171 files, 2,009 tests, 1 skipped
+  (the console grammar guard, the copy and relative-time guards and the uix files among them).
+  Two tests failed only under the load of a parallel capture and passed alone
+  (`TestPanel.test.tsx` 11 of 11, `spec-independent-drilldown.test.tsx` 13 of 13); the viewer test
+  failed on the fourth picture the guide gained and was updated (`c307e1fa`).
+* Not run here: the whole backend suite, `npm run test:strict` over the whole Console and
+  `npm run gates` (no design system change); the Console has no new check:types input (no backend
+  model change in part 2).
+* Dash check on the lines added since `e5109aaf`: none. Spine check against `92ace0fe`
+  (`case_manager.py`, `risk.py`, `signatures.py`): empty.
+
+## 14. Hand-offs (part 2)
+
+### 14.1 To the merge and later packages
+
+* **SRC part 2** creates `sources/browse/GuideSlot.tsx` too: keep this body
+  (`<ConnectorGuideList manifest={manifest} />`). SRC part 2 also rewrites the connector picker;
+  the fresh steps choose a connector by the start of its name in a textbox named "Search
+  connectors", which the rewrite must keep or the steps follow it.
+* **TOUR part 2** adds `data-tour="key-guide-trigger"` (S19) on the trigger.
+* **UIG2** rebases on `fields.tsx` and the Settings rows; the field help grammar (KGD-D4) and the
+  42rem row cap stay.
+* **The existing install figures are stale.** `install-04b-connect` and
+  `install-05-setup-ai-runtime` still show the Round 20 field help (the read-only key disclosure,
+  no **Where do I find this?**). Recapture them after the wave 2 merge with
+  `take.py --scene fresh --only install-04b-connect,install-05-setup-ai-runtime`.
+* **`fresh.webhook-saved` saves a source.** It leaves a Generic Webhook source named "EDR
+  webhook" in the fresh scene: any step chained after it sees it in the Sources list, the source
+  count and Health. Chain other fresh steps from `fresh.hunts-enable` or before.
+* **Capturing in this sandbox.** A worktree whose `webui/node_modules` links to another
+  checkout's folder shares Vite's dependency cache with every other development server using
+  it, and the development server refuses the linked font files. A private `node_modules` folder
+  of links (with its own `.vite`) and real copies of `@fontsource-variable` and `@fontsource` gave
+  stable runs with the Console's own fonts. Nothing of this is in the repository.
+
+### 14.2 For REC
+
+* **CHANGELOG `[Unreleased]`, Added:** "Key guides: **Where do I find this?** under the key and
+  address fields of a new source, on the enrichment panels, in Settings, Secret keys, in the
+  setup wizard's AI step and on the Teams channel, with drawings of the vendor's screen, this
+  Console's own pictures, official links and the date each guide was checked; **Generate a
+  token** for webhook and HEC sources; **How to connect** with the connector's setup steps where
+  no guide exists." **Changed:** "Connector field help is a line under the field with **Learn
+  more** and **Show an example**, never a popover; OpenSearch and Wazuh say on the form that this
+  backend cannot read them yet; a new Teams channel sends an Adaptive Card to a Workflows webhook
+  and the card shows a **Message format** choice; the abuse.ch key saved on one panel marks all
+  three providers **Key set**; **Try a lookup** says when abuse.ch did not answer." (with part
+  1's lines in section 7.1).
+* **What's new:** the two highlights of section 7.2; the screenshot pair
+  `docs/assets/releases/0.2.2/key-guide-{light,dark}.webp` of the Elasticsearch key guide open on
+  the Demo source's Configuration tab, captured by REC (the Demo screenshots of this part show
+  the view).
+* **Help Center:** no new page in part 2; `sources/keys.md` and `administration/keys.md` now end
+  ten guides with this Console's picture. `INSTALL.md`, `first-run.md`, `pull.md`,
+  `event-logs-by-push.md` and `USAGE.md` changed.
+* **Known limitations (0.2.2), part 2's:** pictures show inline from a 38rem panel and behind
+  **See the picture** below it (phones, narrow windows); the guides were not checked with a
+  screen reader in the sandbox; a guide's picture comes from the Help Center bundle, so a
+  deployment without the bundle shows the steps and the missing picture line; the single sign-on
+  guides wait for a later round.
+* **ROADMAP:** the single sign-on guides (S1, S2) and their callback crop; the GreyNoise key page
+  address and the OpenAI restricted permission names checked by hand in a browser (deviation 16),
+  then `verified_on` updated and the generator run.
+* **AGENTS.md layout lines** (with section 7.6): `webui/src/soc/key-guides/**` (the lazy panel,
+  the trigger in the SecretField chunk, the generated data), `docs/assets/guides/console/` (the
+  fresh scene's crops), the six fresh steps, `KGD/check-guides.mjs`.
+* **Design system and UI standard** (SPEC 14): the key guide component's rules (text first,
+  pictures supplementary, no vendor artwork, a picture never wider than its own width) for
+  `docs/development/design-system.md`, and the field help grammar of KGD-D4 for
+  `docs/development/ui-standard.md`.
+
+## 15. Journal entry (part 2)
+
+Returned in the package's final report for the orchestrator to append.
