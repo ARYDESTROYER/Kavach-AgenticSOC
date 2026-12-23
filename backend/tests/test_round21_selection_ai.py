@@ -2,9 +2,10 @@
 
 The selector's pure step (the fact sheet, the prompt, the parse and the enum check, the fallback
 chain) with a fake call, and the pipeline's one gateway call on the ``runbook_selection`` surface
-on the in-memory app state with the mock provider. AI picks missed G3 with the scripted planner,
-so it is built but not a method a person may choose (SIGNOFF S5); the pipeline tests make it
-available for the test's run only.
+on the in-memory app state with the mock provider. AI picks missed G3 with the scripted planner
+(SIGNOFF S5); the Round 21 retune's evidence rules bring it within every gate on both development
+splits, and it stays out of the methods a person may choose until the second holdout decides
+(SIGNOFF W6). The pipeline tests make it available for the test's run only.
 """
 
 from __future__ import annotations
@@ -25,10 +26,15 @@ from app.models import AppliesWhen, RunbookDefinition, RunbookStep
 
 from tests.test_round21_selection_contract import _named_cluster, _quiet
 
-#: A close call between two exact matches (B and C disagree): every AI choice guides.
-EXACT = ("impossible_travel", "Impossible travel for a cloud service principal", "T1078.004")
+#: A close call between two exact matches (B and C disagree): every AI choice guides. The words
+#: lead clearly for Compromised account while the technique backs Cloud identity and keys.
+EXACT = ("impossible_travel",
+         "Suspicious sign-in triage: impossible travel, new device, take the account back",
+         "T1078.004")
 #: A close call without an exact match and without structure: an AI choice is for people only.
-LOOSE = ("LP-ES-RISK-1006", "Insider data staging", "T1048")
+#: The technique shares only a tactic with the shortlisted runbooks (evidence, not structure), so
+#: they reach the shortlist (the evidence rules of the Round 21 retune) and none can guide.
+LOOSE = ("LP-ES-RISK-1006", "Insider data staging", "T1133")
 
 
 def _rb(rid: str, title: str, summary: str, use_when: str, mitre: list[str], priority: int) -> MatchableRunbook:
@@ -145,7 +151,8 @@ def test_fact_sheet_has_no_raw_event_fields() -> None:
     assert set(sheet) == {"rule_values", "rule_names", "techniques", "entity_kind", "source_types", "severity",
                           "event_count"}
     assert sheet["rule_names"] == ["Insider data staging"]
-    assert sheet["techniques"] == [{"id": "T1048", "name": sheet["techniques"][0]["name"], "origin": "source"}]
+    name = sheet["techniques"][0]["name"]
+    assert sheet["techniques"] == [{"id": "T1133", "name": name, "origin": "source"}]
     text = json.dumps(sheet)
     for raw in ("message", "url", "@timestamp", "10.10.109.72"):
         assert raw not in text

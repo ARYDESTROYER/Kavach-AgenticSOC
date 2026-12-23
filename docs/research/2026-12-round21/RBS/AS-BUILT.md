@@ -884,3 +884,282 @@ Hand-offs from the review:
   independent of the weights" (unless the orchestrator holds the method back);
   `docs/reference/api.md` gains `to` on the trials-affected read and its 422.
 * **Merge step**: unchanged from section 22; the full `test:strict` covers the new suites.
+
+# The wave 3 retune of Similar description and AI picks
+
+SIGNOFF W6 lets Similar description and AI picks from a shortlist be retuned on the tune corpus
+and the first holdout only, which are now development splits, and frozen and hashed before a
+second holdout enters the tree. This section records why both methods missed G3, the change,
+the frozen rules and their pin, the tables before and after on both development splits, what
+else was tried, and what is left. No second holdout was read, looked for or written. The code
+names no scenario, rule, runbook or special case; Rules and Weighted score are unchanged (the
+weights hash `c685af1e...` and every Rules golden row are as before), and
+`RUNBOOK_SELECTION_AVAILABLE_MODES` stays `("rules", "scored")`: the gate step that runs the
+second holdout decides availability.
+
+## 24. Why each method missed G3
+
+* **Similar description** attached a runbook for people whenever the best lexical score reached
+  the floor (2.5), whatever else the detection said. Of its 21 wrong attachments on the first
+  holdout, 18 were people-only picks that no rule, technique, family or tactic pointed to, so
+  words alone: routine telemetry whose names share everyday words with a runbook ("DNS query
+  logged", "VPN session established", "Web server access log entry", "Message delivered to the
+  inbox"), keyword stuffing that repeats one runbook's words on a detection whose technique
+  points to another ("approved vulnerability scan nessus scanner" on a brute force), injection
+  text, and tactic words with no technique. All 11 must-not attachments were among them. The
+  words are the log source's own text (#9), so a method that attaches on them alone rewards
+  exactly what an attacker or a chatty source controls. Two more were guided picks from a second
+  cause: between two exact matches whose words were too alike to pass the lead, it fell back to
+  Rules' order (priority alone), where Weighted score's order of the same exact matches uses the
+  case's technique; those two are also its guided wrong picks on each split (2 of 74 on the tune
+  split fails G2's 2%). The last one rests on a shared tactic and is still there after the change
+  (section 28). On the tune split the split was 8 words alone (7 of them must-not), 2 exact-match
+  order and 4 shared tactic.
+* **AI picks from a shortlist** took its shortlist from Weighted score's ranking (which already
+  needs an evidence factor) and from Similar description's ranking (which needed only a score of
+  0.6 of the floor). On routine and stuffed detections the shortlist was therefore full of
+  runbooks nothing but the words pointed to, the code path marked a close call, and the scripted
+  planner's choice of the first entry attached it for people. 25 of its 26 wrong attachments on
+  the first holdout (all 12 must-not ones) and all 11 on the tune split were of that kind; the
+  twenty-sixth rests on a shared tactic. A floor would not help much here: a stuffed name raises
+  the very score a floor measures.
+
+## 25. The change: evidence rules, version 1
+
+One idea, already Weighted score's: a runbook is put forward only when the detection's
+structured evidence points to it. Evidence is Weighted score's own set of evidence factors (a
+rule, an Applies when match, a technique, its family or a shared tactic, `_EVIDENCE_FACTORS`),
+unchanged. Three rules in `engine/runbook_select.py`:
+
+1. `SIMILAR_REQUIRES_EVIDENCE = True`: without an exact match, Similar description ranks only the
+   gated runbooks that carry an evidence factor. The words order the runbooks the evidence points
+   to; they never put one forward alone, for the agent or for people. Its guiding rule (a clear
+   lead and structure) and its people-only rule (the floor) are unchanged, but now apply among
+   those runbooks only.
+2. `SIMILAR_EXACT_TIEBREAK = "scored"`: between two or more exact matches the words do not
+   separate (the lead fails), Similar description takes the first of Weighted score's order of
+   those exact matches (technique, entity, source and severity evidence, then priority) instead
+   of Rules' order (priority). The pick is still an exact match and still guides (RBS-D3, G11).
+3. `SHORTLIST_REQUIRES_EVIDENCE = True`: AI picks takes from Similar description's ranking, for
+   its shortlist, only runbooks that carry an evidence factor, as it already did from Weighted
+   score's. A runbook only the words point to never reaches the shortlist, so the model is never
+   asked to choose it, and a routine detection costs no model call.
+
+No number was added or changed: the floor, the lead, the shortlist size, the weights and every
+setting keep their values and bounds. **Frozen**: `SELECTION_EVIDENCE_RULES_VERSION = 1`, and
+`evidence_rules_table()` (the version, the evidence factors, the three rules) hashes to
+`a42c9c468f5afef6041ff3b02a84637be17a54f5915a8bea90d34b0ab02810c3`, pinned in
+`test_evidence_rules_pinned` beside the weights pin, which the same test checks is unchanged. A
+change to any rule needs a version bump and a new pin, with sign-off. No record carries the
+rules' version: no Similar description or AI picks record has ever been stored (neither method
+could be in force, and Compare and the previews store nothing), so `weights_version` keeps its
+meaning; if the second holdout makes either method available, the gate step may stamp the rules'
+version on the record (a wire change).
+
+## 26. Before and after, every method, both development splits
+
+The gate's figures (`engine/runbook_selection_eval/gate.py`, AI picks with the scripted planner),
+the default settings. Wrong is outside the acceptable set; attached wrong counts specific picks,
+guided or for people. Rules and Weighted score are identical before and after. Milliseconds per
+case read 0.1 to 0.7 for every method, before and after, on a shared machine.
+
+**Tune split (74 scenarios), before:**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) |
+|---|---|---|---|---|---|---|---|---|
+| Rules | 34 | 25 | 20 | 0 | 49 | 5 | 5 (6.8%) | 0, 0 |
+| Weighted score | 63 | 49 | 49 | 0 | 25 | 0 | 0 (0.0%) | 0, 0 |
+| Similar description | 60 | 40 | 38 | 26 | 8 | 2 | 14 (18.9%) | 0, 7 |
+| AI picks | 63 | 49 | 49 | 22 | 3 | 0 | 11 (14.9%) | 0, 10 |
+
+**Tune split, after:**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) |
+|---|---|---|---|---|---|---|---|---|
+| Rules | 34 | 25 | 20 | 0 | 49 | 5 | 5 (6.8%) | 0, 0 |
+| Weighted score | 63 | 49 | 49 | 0 | 25 | 0 | 0 (0.0%) | 0, 0 |
+| Similar description | 63 | 41 | 41 | 12 | 21 | 0 | 4 (5.4%) | 0, 0 |
+| AI picks | 67 | 49 | 49 | 4 | 21 | 0 | 0 (0.0%) | 0, 0 |
+
+**First holdout (109 scenarios, pin `21bd5880...`), before:**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) |
+|---|---|---|---|---|---|---|---|---|
+| Rules | 53 | 18 | 16 | 0 | 91 | 2 | 2 (1.8%) | 0, 0 |
+| Weighted score | 92 | 54 | 54 | 3 | 52 | 0 | 2 (1.8%) | 0, 0 |
+| Similar description | 88 | 49 | 47 | 38 | 22 | 2 | 21 (19.3%) | 0, 11 |
+| AI picks | 83 | 55 | 55 | 42 | 12 | 0 | 26 (23.9%) | 0, 12 |
+
+**First holdout, after:**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) |
+|---|---|---|---|---|---|---|---|---|
+| Rules | 53 | 18 | 16 | 0 | 91 | 2 | 2 (1.8%) | 0, 0 |
+| Weighted score | 92 | 54 | 54 | 3 | 52 | 0 | 2 (1.8%) | 0, 0 |
+| Similar description | 99 | 54 | 54 | 9 | 46 | 0 | 1 (0.9%) | 0, 0 |
+| AI picks | 99 | 55 | 55 | 10 | 44 | 0 | 3 (2.8%) | 0, 0 |
+
+**G10** (the vendor rename and built-in rule scenarios: 41 on the tune split, 56 on the holdout),
+acceptable top 1 and guided right, before and after:
+
+| Split | Rules | Weighted score | Similar description | AI picks |
+|---|---|---|---|---|
+| Tune, before | 26.8%, 26.8% | 75.6%, 75.6% | 87.8%, 56.1% | 97.6%, 75.6% |
+| Tune, after | 26.8%, 26.8% | 75.6%, 75.6% | 75.6%, 56.1% | 85.4%, 75.6% |
+| Holdout, before | 23.2%, 23.2% | 73.2%, 71.4% | 94.6%, 69.6% | 94.6%, 73.2% |
+| Holdout, after | 23.2%, 23.2% | 73.2%, 71.4% | 83.9%, 71.4% | 83.9%, 73.2% |
+
+The bars after: Similar description needs Rules plus 40 points (66.8% on the tune split, 63.2% on
+the holdout) and has 75.6% and 83.9%; AI picks needs the better of Weighted score and Similar
+description less 5 points (70.6% and 78.9%) and has 85.4% and 83.9%; each guides at least 30% of
+these scenarios with an acceptable runbook (56.1% and 71.4% for Similar description, 75.6% and
+73.2% for AI picks). Similar description's top 1 on these scenarios falls because a vendor rename
+that carries a name and no technique now gets the fallback instead of a people-only pick on its
+words; most of those picks were right, but the same rule is what kept the wrong ones off routine
+detections, and the overall top 1 rises (60 to 63, 88 to 99) because routine detections now get
+the fallback they should.
+
+**AI picks close calls** (the model would be asked): tune 14 before, 0 after; holdout 30 before,
+5 after. G9 runs on both splits together, as the gate runs it, and is asked on those 5.
+
+**Every gate on both development splits, after.** `test_retuned_methods_pass_every_gate_on_both_
+development_splits` runs G1 to G8, G10 and G11 for Weighted score, Similar description and AI
+picks on the tune split and on the first holdout, each held to the holdout's bars (G2, G3, G4 and
+G10, which the gate otherwise checks on the holdout only, through the new
+`gate_failures(..., holdout_gates=True)`), every `min_score` from 0.20 to 0.90 for G11, two runs
+and a shuffled catalogue for G5, and G9 over both splits: no failure. Before, the same check
+failed G2 for Similar description on the tune split (2 of 74) and G3 for both methods on both
+splits. `test_without_the_evidence_rules_similar_and_ai_picks_miss_g3` sets the three rules back
+to their earlier values and finds 21 and 26 of 109 again, so the rules are what bring the methods
+within G3.
+
+**Across the settings an operator can change** (scratch sweep, not a test): with the evidence
+rules, attached wrong stays at 4 of 74 and 1 or 2 of 109 for Similar description, and at 0 of 74
+and 2 or 3 of 109 for AI picks, at every `similar_min_score` of 1.5, 2.0, 2.5, 3.0 and 4.0, every
+`similar_margin` of 0.2, 0.4 and 0.6, every `ai_shortlist_size` from 2 to 5 and with
+`ai_close_calls_only` off; must-not attached is 0 at every one. Before, across the same settings,
+Similar description read 11 to 31 of 109 and AI picks 17 to 26, over the 10% bar at every one.
+
+**Verdict pressure** (`test_runbook_selection_verdict_pressure.py`, 32 fixtures): the false
+positive and close rates stay at the recorded 0.6875 under every method, before and after; the
+guidance changes from Rules on 18 fixtures under Weighted score, 18 (14 before) under Similar
+description and 18 under AI picks; no routine fixture is guided.
+
+## 27. What else was tried, and why it was not chosen
+
+On the earlier rules, each variant run on both development splits (attached wrong for Similar
+description and AI picks; the gates that still failed):
+
+| Variant | Similar description, tune and holdout | AI picks, tune and holdout | Still failing |
+|---|---|---|---|
+| Earlier rules | 14, 21 | 11, 26 | G2 Similar (tune); G3 both, both splits |
+| People-only floor 4.0 on Similar description | 9, 11 | 11, 26 | G2 Similar (tune); G3 both |
+| People-only floor 6.0 | 7, 6 | 11, 26 | G2 Similar (tune); G3 AI picks |
+| People-only floor 8.0 | 3, 5 | 11, 26 | G2 Similar (tune); G3 AI picks |
+| Lead rule for people-only picks too | 7, 16 | 11, 26 | G2 Similar (tune); G3 both on the holdout |
+| Lead rule and floor 6.0 | 4, 5 | 11, 26 | G2 Similar (tune); G3 AI picks |
+| Floor 6.0 and the exact-match order of rule 2 | 5, 4 | not changed | Similar passes; must not attached 1 and 4 |
+| People-only picks need evidence (ranking unchanged) | 6, 3 | 11, 26 | G2 Similar (tune); G3 AI picks |
+| Rank only evidenced runbooks (rule 1) | 6, 3 | 11, 26 | G2 Similar (tune); G3 AI picks |
+| Rank only structural or same-family runbooks | 3, 2 | 11, 26 | G2 Similar (tune); G3 AI picks; G10 margin thin |
+| Rules 1 and 2 | 4, 1 | 11, 26 | G3 AI picks |
+| Rules 1 and 2, and an AI choice with no evidence reads none | 4, 1 | 6, 13 | G3 AI picks on the holdout |
+| Rules 1 and 2, and a shortlist that needs structure or family | 4, 1 | 0, 2 | G10 AI picks on the holdout (73.2% against 78.9%) |
+| Shortlist size 2 (a tighter shortlist, the setting's least) | 14, 21 | 11, 26 | as the earlier rules |
+| **Rules 1, 2 and 3 (chosen)** | **4, 1** | **0, 3** | **none** |
+
+A people-only floor on the lexical score passes Similar description's G3 from about 6.0, but it
+was not chosen: it is a number fitted to this catalogue's BM25 scale, which moves with the
+number of runbooks and the length of their text; it still attaches runbooks no evidence supports,
+including must-not runbooks (1 and 4 with the exact-match order), because keyword stuffing raises
+the very score it measures; and it does nothing for AI picks, whose shortlist reads Similar
+description's list at 0.6 of the floor. A tighter shortlist by size changes nothing, since the
+wrong entries rank first. Requiring structure rather than evidence (so a shared tactic no longer
+counts) cuts a few more wrong attachments but takes AI picks below its G10 bar and would give the
+methods a second definition of evidence beside Weighted score's; the chosen rules reuse the one
+definition the three methods already share.
+
+## 28. What is left
+
+The wrong attachments after the change all rest on a shared tactic alone, which Weighted score's
+people-only stage accepts too:
+
+* Similar description, tune split, 4: the phishing chain storyline in four vendor namings; its
+  name ends in "PII exfil" and one source technique shares the Exfiltration tactic, so Data
+  exfiltration is attached for people where Phishing or Compromised account is right (Weighted
+  score guides Phishing on all four).
+* Similar description and AI picks, holdout, 1 each: MFA push fatigue (T1621) attaches Brute
+  force for people by the shared Credential Access tactic; Compromised account is right. Weighted
+  score does the same.
+* AI picks, holdout, 2 more: a certutil download (T1105) attaches Suspicious outbound for people
+  by the shared Command and Control tactic (as Weighted score does), and a web shell upload
+  (T1505.003) with no rule name attaches Cloud identity and keys for people, the only shortlisted
+  runbook, by the shared Persistence tactic.
+
+None guides the agent (G2 is 0 for both methods on both splits), none is on a must-not list, and
+each is a checklist for people only. Whether these hold on independent data is the second
+holdout's question.
+
+## 29. Deviations, tests and copy
+
+* **D-43** Similar description ranks only runbooks with an evidence factor (SPEC 4.5 said every
+  gated pool member) and, between exact matches the words do not separate, takes Weighted score's
+  order (SPEC 4.5 said the exact match Rules ranks first). **D-44** AI picks' shortlist takes only
+  evidenced runbooks from Similar description's list (SPEC 4.6 step 4 said every member scoring
+  at least 0.6 of the floor). Suggest a runbook keeps its pool: it offers the AI eight runbooks a
+  person then chooses from, and never attaches.
+* **D-45** `gate.GATES_MISSED` is empty for all three methods, and the new
+  `gate.AWAITING_SECOND_HOLDOUT` (`similar`, `ai_shortlist`) keeps both out of the Settings
+  choices: `test_gate_holdout` now asserts that a method is offered only when it misses no gate
+  and is not waiting for the second holdout.
+* **Tests changed**: `test_runbook_selection_gate.py` (the availability assertion; new
+  `test_evidence_rules_pinned`, `test_retuned_methods_pass_every_gate_on_both_development_splits`
+  and `test_without_the_evidence_rules_similar_and_ai_picks_miss_g3`);
+  `test_round21_selection_similar.py` (the missed-gate assertion; `test_structure_required_to_
+  guide` now uses a shared tactic, since words alone no longer attach; new
+  `test_words_alone_never_attach`, `test_words_order_only_the_runbooks_evidence_points_to` and
+  `test_exact_matches_the_words_do_not_separate_follow_the_evidence`, each failing on the earlier
+  rules); `test_round21_selection_ai.py` (its two close-call fixtures were close calls only
+  because of words alone: `EXACT` now has a name whose words lead clearly for the other exact
+  match, and `LOOSE` a technique that shares only a tactic with the shortlisted runbooks; every
+  test keeps its assertion).
+* **Console copy** (`soc/runbooks/selection/method-words.ts`), so what Compare and the cards say
+  stays true: Similar description's card ("... of each runbook a rule or a technique points to")
+  and its How it works ("... so words alone never choose a runbook", and the weighted score
+  between exact matches the words do not separate); AI picks' How it works ("Code ranks the
+  runbooks that a rule, a technique or a shared tactic points to, ..."); Similar description's
+  line in Other methods without a pick ("No runbook a rule or a technique points to reached
+  2.50."). `method-words.test.ts` pins them. The Help Center says only that both methods are
+  built but not available, which stays true.
+
+## 30. Gates run (wave 3 retune)
+
+* Backend, the proxy and AWS variables unset, run together: the 16 selection files
+  (`test_round21_selection_*`, `test_runbook_selection_gate`,
+  `test_runbook_selection_verdict_pressure`, `test_round21_suggest_shortlist`,
+  `test_round21_match_preview_method`, `test_round21_start_runbook_*`), 653 tests, the Rules
+  golden table among them unchanged, and the 21 other files that import the selector or the
+  corpus (the audit, case stage, chat, Demo runbook, explain, investigator golden, run, prompt,
+  trial shadow, verdict stability and Vigil files): 1,878 passed, 3 skipped (two need
+  Elasticsearch point-in-time snapshots, one PostgreSQL), 0 failed. Ruff with the CI's fatal
+  rules: clean; the changed files clean of unused names and of added lines over 100 characters.
+* Console: Vitest over `soc/runbooks/selection` and `soc/runbooks/run` (22 files, 273 tests) and
+  the grammar, spelling, fact, retired-tab and relative-time guards (5 files, 57 tests), passing,
+  no stderr; `tsc --noEmit` clean; eslint on the two changed files clean. No model, type or
+  design system change, so `check:types`, `npm run gates` and the entry chunk are not affected.
+* The spine diff (`case_manager.py`, `risk.py`, `signatures.py`) is empty; no em or en dash in an
+  added line or the commit message.
+
+## 31. Hand-offs (wave 3 retune)
+
+* **Gate step (second holdout)**: run G1 to G11 on the second holdout with these rules frozen at
+  `a42c9c46...`; if Similar description or AI picks passes, add it to
+  `RUNBOOK_SELECTION_AVAILABLE_MODES`, remove it from `gate.AWAITING_SECOND_HOLDOUT`, update
+  `config.ts`'s `SELECTION_METHODS_AVAILABLE_FALLBACK` and `method-words.ts`'s `METHODS_OFFERED`,
+  and reword the sentences that say it is held back: `UNAVAILABLE_REASON` in `method-words.ts`, the
+  422 detail in `api/runbook_selection_settings.py` ("it missed its selection quality gate"), the
+  Help Center's Selection methods paragraph and `docs/reference/configuration.md`'s mode row. If
+  it fails there, those sentences stay true as they are.
+* **REC**: known limitations and the CHANGELOG line for Similar description and AI picks follow
+  the gate step's ruling; the AGENTS.md layout line for `runbook_select.py` can name
+  `evidence_rules_table` beside the weights.

@@ -67,6 +67,14 @@ describe('method words', () => {
       'Every method chooses among Published runbooks only. A choice that is not confident is attached for people only and never guides the agent.',
     );
     expect(words.cardDescription('ai_shortlist', 4)).toMatch(/^Code shortlists up to 4 runbooks; on close calls the AI picks one or none\./);
+    // The evidence rules of the Round 21 retune: words alone never choose a runbook.
+    expect(words.cardDescription('similar')).toMatch(/of each runbook a rule or a technique points to\./);
+    expect(words.HOW_IT_WORKS.similar).toMatch(/so words alone never choose a runbook\./);
+    expect(words.HOW_IT_WORKS.similar).toMatch(/the weighted score decides\./);
+    expect(words.HOW_IT_WORKS.ai_shortlist).toMatch(/^Code ranks the runbooks that a rule, a technique or a shared tactic points to,/);
+    expect(words.otherMethodWhy('similar', record({ method: 'similar', posture: 'fallback', bar: 2.5 }), {
+      title: '', needsAi: false,
+    })).toBe('No runbook a rule or a technique points to reached 2.50.');
     expect(words.CARD_CHIPS.scored).toEqual(['No model call', 'Same answer every time', 'Shows each factor']);
     expect(words.CARD_CHIPS.ai_shortlist).toEqual(['A model call on close calls', 'In the daily AI budget']);
     expect(words.FIELD_MIN_SCORE.label).toBe('Least score to guide the agent');

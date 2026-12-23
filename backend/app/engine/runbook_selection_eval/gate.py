@@ -52,11 +52,19 @@ G10_KINDS: frozenset[str] = frozenset({"vendor_rename", "builtin_positive"})
 #: G11: the ``min_score`` values the superset property is checked at.
 G11_MIN_SCORES: tuple[float, ...] = tuple(round(0.20 + 0.05 * i, 2) for i in range(15))
 
-#: The gates each method missed on the holdout when its part landed (SIGNOFF S5: such a method
-#: is built but stays out of the Settings choices, ``config.RUNBOOK_SELECTION_AVAILABLE_MODES``,
-#: until the orchestrator decides). The gate test holds these exactly, so a change to a method
-#: that makes it pass, or fail another gate, is seen.
-GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": ("G3",), "ai_shortlist": ("G3",)}
+#: The gates each method misses on the holdout (SIGNOFF S5: such a method is built but stays out
+#: of the Settings choices, ``config.RUNBOOK_SELECTION_AVAILABLE_MODES``, until the orchestrator
+#: decides). The gate test holds these exactly, so a change to a method that makes it pass, or
+#: fail another gate, is seen. Similar description and AI picks missed G3 when their parts
+#: landed (21 and 26 of 109); the evidence rules of the Round 21 retune
+#: (``runbook_select.evidence_rules_table``) bring both within every gate on both development
+#: splits.
+GATES_MISSED: dict[str, tuple[str, ...]] = {"scored": (), "similar": (), "ai_shortlist": ()}
+#: SIGNOFF W6: methods retuned on the development splits (the tune split and the first holdout)
+#: stay out of the Settings choices until a second holdout, written by an agent that never saw
+#: the code, decides; the gate step that runs it changes ``RUNBOOK_SELECTION_AVAILABLE_MODES``,
+#: not the tuner.
+AWAITING_SECOND_HOLDOUT: tuple[str, ...] = ("similar", "ai_shortlist")
 
 #: The SHA-256 of ``holdout.json`` once the holdout agent's commit lands (``None`` before it).
 #: A change to the holdout changes this pin and needs the orchestrator's sign-off.
@@ -245,11 +253,15 @@ def determinism_failures(method: str, scenarios: Sequence[SelectionScenario], *,
 
 
 def gate_failures(method: str, split: str, scenarios: Sequence[SelectionScenario],
-                  picks: Sequence[Pick], rules_picks: Sequence[Pick]) -> list[str]:
+                  picks: Sequence[Pick], rules_picks: Sequence[Pick], *,
+                  holdout_gates: bool | None = None) -> list[str]:
     """G1 to G4 and G7, G8 for a graded method on one split (G2, G3 and G4 on the holdout
-    only, G1, G7 and G8 on both)."""
+    only, G1, G7 and G8 on both). ``holdout_gates`` True checks G2 to G4 on any split (a
+    development split held to the holdout's bars, SIGNOFF W6)."""
     if method not in GRADED_METHODS:
         return []
+    if holdout_gates is None:
+        holdout_gates = split == "holdout"
     out: list[str] = []
     rep = report(method, split, scenarios, picks)
     if rep.must_not_guided > G1_MAX_GUIDED_MUST_NOT:
@@ -263,7 +275,7 @@ def gate_failures(method: str, split: str, scenarios: Sequence[SelectionScenario
                  and p.scenario_id not in rules_guided)
     if opaque > G8_MAX_OPAQUE_GUIDED:
         out.append(f"G8 {method} {split}: {opaque} opaque scenarios were guided without an exact match")
-    if split == "holdout":
+    if holdout_gates:
         if rep.share(rep.guided_wrong) > G2_MAX_GUIDED_WRONG:
             out.append(f"G2 {method}: guided wrong {rep.guided_wrong} of {rep.count}")
         if rep.share(rep.attached_wrong) > G3_MAX_ATTACHED_WRONG:
@@ -401,8 +413,8 @@ def print_table(reports: Iterable[SplitReport]) -> str:
 
 
 __all__ = [
-    "G10_KINDS", "G11_MIN_SCORES", "GATES_MISSED", "GRADED_METHODS", "HOLDOUT_SHA256", "METHODS", "Pick",
-    "SplitReport", "builtin_catalogue", "determinism_failures", "gate_failures",
-    "holdout_sha256", "improvement_failures", "picker", "print_table", "report", "run_method",
-    "subset", "superset_failures",
+    "AWAITING_SECOND_HOLDOUT", "G10_KINDS", "G11_MIN_SCORES", "GATES_MISSED", "GRADED_METHODS",
+    "HOLDOUT_SHA256", "METHODS", "Pick", "SplitReport", "builtin_catalogue", "determinism_failures",
+    "gate_failures", "holdout_sha256", "improvement_failures", "picker", "print_table", "report",
+    "run_method", "subset", "superset_failures",
 ]

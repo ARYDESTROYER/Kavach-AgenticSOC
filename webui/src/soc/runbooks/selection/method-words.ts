@@ -81,7 +81,7 @@ export function cardDescription(method: RunbookSelectionMethod, shortlistSize = 
     case 'scored':
       return "Scores each runbook on the case's rule, ATT&CK techniques, entity type, source and severity. Runbooks whose Applies when conditions match come first. Its other conditions (entity type, source, severity, verdict, status, tags, event count) still have to hold.";
     case 'similar':
-      return "Compares the detection's name and techniques with each runbook's title, summary, Use when and search phrases. Runbooks whose Applies when conditions match come first.";
+      return "Compares the detection's name and techniques with the title, summary, Use when and search phrases of each runbook a rule or a technique points to. Runbooks whose Applies when conditions match come first.";
     case 'ai_shortlist':
       return `Code shortlists up to ${shortlistSize.toLocaleString()} runbooks; on close calls the AI picks one or none. Runbooks whose Applies when conditions match come first. When the AI cannot answer, the weighted score decides.`;
   }
@@ -338,9 +338,9 @@ export const HOW_IT_WORKS: Readonly<Record<Exclude<RunbookSelectionMethod, 'rule
   scored:
     "When runbooks' Applies when conditions match the case, it chooses among those. Otherwise each runbook whose other conditions hold gets points for a matching rule, a matching technique (more for the same technique than for its parent, less when the source or the investigation reported it), its entity type, source and severity, and a little for its priority. The best runbook that a rule or a technique backs and that clears the bar guides the agent; one below the bar is attached for people only.",
   similar:
-    "When a runbook's Applies when conditions match, it is chosen among those. Otherwise the detection's name, rule and techniques are compared with each runbook's title, summary, Use when and search phrases. It guides the agent when the best runbook leads clearly and a rule or a technique agrees.",
+    "When a runbook's Applies when conditions match, it is chosen among those, and when their words are too alike to tell them apart, the weighted score decides. Otherwise the detection's name, rule and techniques are compared with the title, summary, Use when and search phrases of each runbook that a rule, a technique or a shared tactic points to, so words alone never choose a runbook. It guides the agent when the best runbook leads clearly and a rule or a technique agrees.",
   ai_shortlist:
-    "Code ranks the runbooks by weighted score and by description. When code is confident, it decides. On a close call the AI chooses one of the top runbooks, or none, from their published text and the case's facts. When runbooks' Applies when conditions match, it chooses among those only. If it cannot answer, the weighted score decides.",
+    "Code ranks the runbooks that a rule, a technique or a shared tactic points to, by weighted score and by description. When code is confident, it decides. On a close call the AI chooses one of the top runbooks, or none, from their published text and the case's facts. When runbooks' Applies when conditions match, it chooses among those only. If it cannot answer, the weighted score decides.",
 });
 
 /** Rules' three paragraphs, as the popover has said them since Round 14. */
@@ -376,7 +376,7 @@ export function otherMethodWhy(
         ? `Score ${plainScore(record.score, record.bar)} for ${pick.title}.`
         : `Best score ${plainScore(record.score ?? 0, record.bar)}, under ${plainScore(record.bar)}.`;
     case 'similar':
-      if (!picked) return `No runbook reached ${scoreText(record.bar, 2)}.`;
+      if (!picked) return `No runbook a rule or a technique points to reached ${scoreText(record.bar, 2)}.`;
       return typeof record.runner_up_score === 'number'
         ? `${scoreText(record.score, 2)} against ${scoreText(record.runner_up_score, 2)}.`
         : `${scoreText(record.score, 2)}; no other runbook came close.`;

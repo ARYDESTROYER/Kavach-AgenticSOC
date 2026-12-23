@@ -1617,7 +1617,10 @@ RUNBOOK_SELECTION_MODES: tuple[str, ...] = ("rules", "scored", "similar", "ai_sh
 #: orchestrator decides: a stored mode outside this set reads ``rules`` (repaired with a
 #: warning) and a settings write that asks for it answers 422. Similar description missed G3
 #: (it attached the wrong runbook for people on 21 of 109 holdout scenarios, against 10%), and
-#: so did AI picks from a shortlist with the scripted planner (26 of 109).
+#: so did AI picks from a shortlist with the scripted planner (26 of 109). Their evidence rules
+#: were retuned on the tune split and that first holdout, now development splits (SIGNOFF W6),
+#: and pass every gate there; both stay out until a second holdout decides, and the gate step
+#: that runs it changes this tuple.
 RUNBOOK_SELECTION_AVAILABLE_MODES: tuple[str, ...] = ("rules", "scored")
 RunbookSelectionMode = Literal["rules", "scored", "similar", "ai_shortlist"]
 

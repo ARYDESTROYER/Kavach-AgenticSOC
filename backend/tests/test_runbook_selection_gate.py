@@ -250,13 +250,16 @@ def test_gate_holdout() -> None:
     print("\n" + gate.print_table(reports))
     print("\n".join(failures))
     # SIGNOFF S5: a method that missed a gate is built but unavailable in Settings. Each graded
-    # method's missed gates are exactly the recorded ones, and only an available method passes.
+    # method's missed gates are exactly the recorded ones, and a method is available only when it
+    # passes and is not waiting for the second holdout (SIGNOFF W6: the methods retuned on the
+    # development splits wait for it; the gate step that runs it decides, not the tuner).
     for method in picks_by_method:
         if method == "rules":
             continue
         missed = sorted({f.split(" ", 1)[0] for f in failures if f.split(" ")[1] in (method, f"{method}:")})
         assert tuple(missed) == gate.GATES_MISSED[method], (method, missed)
-        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == (not missed), method
+        offered = not missed and method not in gate.AWAITING_SECOND_HOLDOUT
+        assert (method in RUNBOOK_SELECTION_AVAILABLE_MODES) == offered, method
 
 
 #: The SHA-256 of the weights and constants table of SELECTION_WEIGHTS_VERSION 1 (RBS-D19),
@@ -272,6 +275,78 @@ def test_weights_table_pinned() -> None:
     assert runbook_select.weights_table_sha256() == WEIGHTS_SHA256, (
         "the selection weights changed: bump SELECTION_WEIGHTS_VERSION and the pin, with sign-off"
     )
+
+
+#: The SHA-256 of the evidence rules of Similar description and AI picks from a shortlist
+#: (``runbook_select.evidence_rules_table``, SELECTION_EVIDENCE_RULES_VERSION 1), frozen on the
+#: development splits (the tune split and the first holdout) before the second holdout exists
+#: (SIGNOFF W6). A change to any rule needs a version bump and a new pin, with sign-off.
+EVIDENCE_RULES_SHA256 = "a42c9c468f5afef6041ff3b02a84637be17a54f5915a8bea90d34b0ab02810c3"
+
+
+def test_evidence_rules_pinned() -> None:
+    from app.engine import runbook_select
+
+    assert runbook_select.SELECTION_EVIDENCE_RULES_VERSION == 1
+    assert runbook_select.evidence_rules_table_sha256() == EVIDENCE_RULES_SHA256, (
+        "the evidence rules changed: bump SELECTION_EVIDENCE_RULES_VERSION and the pin, "
+        "with sign-off"
+    )
+    # The retune leaves the weights of every method alone (Weighted score's included).
+    assert runbook_select.weights_table_sha256() == WEIGHTS_SHA256
+
+
+def _development_failures(method: str, scenarios, rules) -> list[str]:
+    """Every gate for ``method`` on one development split, G2 to G4 and G10 included, which the
+    gate otherwise checks on the holdout only (SIGNOFF W6: the first holdout is a development
+    split, held to the same bars as the tune split)."""
+    picks, _ms = gate.run_method(method, scenarios)
+    failures = gate.gate_failures(method, "development", scenarios, picks, rules,
+                                  holdout_gates=True)
+    failures += gate.determinism_failures(method, scenarios)
+    failures += gate.superset_failures(method, scenarios, rules, _picks_at(method, scenarios))
+    return failures
+
+
+def test_retuned_methods_pass_every_gate_on_both_development_splits() -> None:
+    """G1 to G11 for every graded method on the tune split and on the first holdout, each held to
+    the holdout's bars; G9 over both splits together, as the gate runs it."""
+    holdout = corpus.load_holdout()
+    if not holdout:
+        pytest.skip(_HOLDOUT_MISSING)
+    failures: list[str] = []
+    for split in (corpus.tune_scenarios(), holdout):
+        rules, _ms = gate.run_method("rules", split)
+        picks_by_method = {"rules": rules}
+        for method in gate.GRADED_METHODS:
+            failures += _development_failures(method, split, rules)
+            picks_by_method[method] = gate.run_method(method, split)[0]
+        failures += gate.improvement_failures(split, picks_by_method)
+    failures += gate.adversarial_failures(corpus.load_scenarios(include_holdout=True))
+    assert failures == []
+
+
+def test_without_the_evidence_rules_similar_and_ai_picks_miss_g3(monkeypatch) -> None:
+    """The evidence rules are what bring Similar description and AI picks within G3: with the
+    rules they replaced (a lexical match alone attached for people, Rules' order between exact
+    matches the words did not separate, a lexical match alone on the shortlist), both miss it on
+    the first holdout again, 21 and 26 of 109 as when their parts landed."""
+    from app.engine import runbook_select
+
+    holdout = corpus.load_holdout()
+    if not holdout:
+        pytest.skip(_HOLDOUT_MISSING)
+    monkeypatch.setattr(runbook_select, "SIMILAR_REQUIRES_EVIDENCE", False)
+    monkeypatch.setattr(runbook_select, "SIMILAR_EXACT_TIEBREAK", "rules")
+    monkeypatch.setattr(runbook_select, "SHORTLIST_REQUIRES_EVIDENCE", False)
+    rules, _ms = gate.run_method("rules", holdout)
+    wrong = {}
+    for method in ("similar", "ai_shortlist"):
+        picks, _ms = gate.run_method(method, holdout)
+        wrong[method] = gate.report(method, "holdout", holdout, picks).attached_wrong
+        failures = gate.gate_failures(method, "holdout", holdout, picks, rules)
+        assert any(f.startswith("G3 ") for f in failures)
+    assert wrong == {"similar": 21, "ai_shortlist": 26}
 
 
 def test_g10_and_g11_are_wired() -> None:
