@@ -3200,7 +3200,12 @@ class AppState:
         row["processed"] = max(0, int(processed))
 
     def _scheduler_failure(self, name: str, exc: object) -> None:
-        self._scheduler_health[name]["last_error"] = str(exc)[:500]
+        # A failure is an attempt that ended badly, so it also stamps the attempt: a worker
+        # whose error was recorded outside a stamped pass (the tuner's cadence read, the
+        # startup reconciliation) then reads Failing, never a stale success (UIG1 L1-5).
+        row = self._scheduler_health[name]
+        row["last_attempt_at"] = self._scheduler_now()
+        row["last_error"] = str(exc)[:500]
 
     @staticmethod
     def _require_tuner_success(outcome: Any) -> None:
