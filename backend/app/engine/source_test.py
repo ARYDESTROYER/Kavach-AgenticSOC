@@ -3,9 +3,9 @@
 A test runs as check groups, one request per group (D10): ``connection`` (C1 URL, C2
 reach and TLS), ``identity`` (C3 identity, C4 privileges, C5 cluster and version),
 ``indices`` (C11 field capabilities, C7 time field, C6 index resolution, C12 entity
-coverage, C13 mapping coverage), ``data`` (C8 freshness, C9 ingestion lag, C10 volume,
-C14 alerts versus events, C15 scope filters, C18 sample events, C22 reporting hosts,
-C23 datasets) and ``preview`` (C16 poll preview, C17 point in time, C21 latency); a push
+coverage, C13 mapping coverage), ``data`` (C8 freshness, C24 future-dated events, C9
+ingestion lag, C10 volume, C14 alerts versus events, C15 scope filters, C18 sample events,
+C22 reporting hosts, C23 datasets) and ``preview`` (C16 poll preview, C17 point in time, C21 latency); a push
 source has one ``receiver`` group (R1 to R6, :mod:`app.engine.receiver_test`).
 
 Every read goes through the source's resolved read-only client (#1,
@@ -35,6 +35,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Iterable, Mapping
 
 from ..config import IndexPattern, Preferences
+from ..connectors.future_dated import FUTURE_SLACK_MS
 from ..constants import DEFAULT_SEVERITY_SCALE_MAX, IndexRole
 from ..es.source_connection import (
     RESERVED_NETWORKS,
@@ -114,6 +115,7 @@ TITLES: dict[str, str] = {
     "C12": "Entity coverage", "C13": "Mapping coverage", "C14": "Alerts versus events",
     "C15": "Scope filters", "C16": "Poll preview", "C17": "Point in time and window",
     "C18": "Sample events", "C21": "Latency", "C22": "Reporting hosts", "C23": "Datasets",
+    "C24": "Future-dated events",
     "R1": "Endpoint", "R2": "Authentication", "R3": "Signed request", "R4": "Listener",
     "R5": "Consumer", "R6": "Recent deliveries",
 }
@@ -121,7 +123,7 @@ GROUP_CHECKS: dict[str, tuple[str, ...]] = {
     "connection": ("C1", "C2"),
     "identity": ("C3", "C4", "C5"),
     "indices": ("C11", "C7", "C6", "C12", "C13"),
-    "data": ("C8", "C9", "C10", "C14", "C15", "C18", "C22", "C23"),
+    "data": ("C8", "C24", "C9", "C10", "C14", "C15", "C18", "C22", "C23"),
     "preview": ("C16", "C17", "C21"),
     "receiver": ("R1", "R2", "R3", "R4", "R5", "R6"),
 }
@@ -195,6 +197,27 @@ def plural(n: Any, word: str, many: str | None = None) -> str:
     except (TypeError, ValueError):
         one = False
     return f"{fmt_n(n)} {word if one else (many or word + 's')}"
+
+
+def ahead_text(seconds: Any) -> str:
+    """How far ahead of now a time is, for a fixed sentence (Round 21, FIX-D8): rounded down,
+    never below one minute; minutes under an hour, hours under two days, then days."""
+    try:
+        total = max(0, int(float(seconds)))
+    except (TypeError, ValueError):
+        total = 0
+    if total < 3600:
+        return plural(max(1, total // 60), "minute")
+    if total < 2 * 86_400:
+        return plural(total // 3600, "hour")
+    return plural(total // 86_400, "day")
+
+
+#: Round 21 (FIX-D8): C24 and C16 name both clocks and assert no single cause.
+FUTURE_REMEDIATION = ("Check the sender's clock and time zone, and this server's clock: local times "
+                      "labelled UTC look like this.")
+CURSOR_AHEAD_REMEDIATION = ("Check the sender's clock and time zone, and this server's clock. Events indexed "
+                            "late with earlier times are not read into cases; Logs still finds them.")
 
 
 def _pct(part: int | float, whole: int | float) -> int:
@@ -1904,7 +1927,7 @@ async def _c12(runner: CallRunner, target: SourceTestTarget, feeds: list[FeedUnd
 
 
 # --------------------------------------------------------------------------- #
-# data: C8, C9, C10, C14, C15, C18, C22, C23
+# data: C8, C24, C9, C10, C14, C15, C18, C22, C23
 # --------------------------------------------------------------------------- #
 def _scope_parts(prefs: Preferences) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
     """``(filter clauses, must_not clauses, described filters)`` of the scope filters."""
@@ -2007,6 +2030,12 @@ def _profile_body(feed: FeedUnderTest, *, now: int, window: str, host_path: str 
                                 "aggs": {"first": {"min": {"field": tf}}, "last": {"max": {"field": tf}}}}
         aggs = {
             "newest": {"max": {"field": tf}}, "oldest": {"min": {"field": tf}},
+            # Round 21 (FIX-D8): freshness from the newest event at or before the test's time,
+            # and the events dated more than a minute after it (filter counts are exact).
+            "present": {"filter": {"range": {tf: {"lte": now, "format": "epoch_millis"}}},
+                        "aggs": {"newest": {"max": {"field": tf}}}},
+            "future": {"filter": {"range": {tf: {"gt": now + FUTURE_SLACK_MS, "format": "epoch_millis"}}},
+                       "aggs": {"latest": {"max": {"field": tf}}}},
             "d7": {"filters": {"filters": {"d7": _window_clause(tf, now - 7 * DAY_MS, now)}}, "aggs": d7_aggs},
             "win": {"filters": {"filters": {"win": _window_clause(tf, win_from, now)}}, "aggs": win_aggs},
         }
@@ -2088,7 +2117,7 @@ async def run_data(target: SourceTestTarget, feeds: list[FeedUnderTest], options
         rule_card = _agg_path(caps, _mapping_path(f.prefs, "rule_field")) if caps is not None else None
         sf, mn, described = _scope_parts(f.prefs)
         scope = {"bool": {"filter": sf, "must_not": mn}} if (sf or mn) else None
-        needs_profile = any(want(c) for c in ("C8", "C10", "C14", "C15", "C22", "C23"))
+        needs_profile = any(want(c) for c in ("C8", "C24", "C10", "C14", "C15", "C22", "C23"))
         if needs_profile and dated:
             body = _profile_body(f, now=now, window=window, host_path=host_path, rule_paths=rule_paths,
                                  rule_card=rule_card, scope=scope, dated=True)
@@ -2142,7 +2171,8 @@ async def run_data(target: SourceTestTarget, feeds: list[FeedUnderTest], options
     ctx = _DataContext(target=target, rows=rows, now=now, window=window, caps=caps, options=options,
                        has_ingested=has_ingested, deadline=runner.deadline_hit)
     builders: dict[str, Callable[[_DataContext], SourceTestCheck]] = {
-        "C8": _c8, "C9": _c9, "C10": _c10, "C14": _c14, "C15": _c15, "C18": _c18, "C22": _c22, "C23": _c23,
+        "C8": _c8, "C24": _c24, "C9": _c9, "C10": _c10, "C14": _c14, "C15": _c15, "C18": _c18,
+        "C22": _c22, "C23": _c23,
     }
     suggestions = SourceTestSuggestions()
     for cid in GROUP_CHECKS[group]:
@@ -2231,17 +2261,19 @@ def _c8(ctx: _DataContext) -> SourceTestCheck:
         if row.profile is None:
             continue
         f = row.feed
-        newest = _agg_value(_bucket(row.profile, "newest"))
+        # Round 21 (FIX-D8): freshness reads the newest event dated at or before the test's
+        # time, so one event dated in the future can no longer hide stale data (C24 counts those).
+        overall = _agg_value(_bucket(row.profile, "newest"))
+        newest = _agg_value(_bucket(row.profile, "present", "newest"))
         oldest = _agg_value(_bucket(row.profile, "oldest"))
         age = (ctx.now - newest) / 1000.0 if newest is not None else None
         feeds_ev.append({"feed_id": f.feed_id, "newest": _iso(newest), "oldest": _iso(oldest),
                          "age_seconds": int(age) if age is not None else None})
         p = quote(f.pattern)
-        if newest is None:
+        if overall is None:
             findings.append(("warn", f"{p} holds no events yet.", f"Check that the shipper writes to {p}."))
-        elif age is not None and age < -300:
-            findings.append(("warn", f"The newest event in {p} is {plural(-age / 60, 'minute')} in the future.",
-                             "Check the shipper's clock and time zone: local times labelled UTC look like this."))
+        elif newest is None:
+            findings.append(("info", f"Every event in {p} is dated in the future. See Future-dated events.", None))
         elif age is not None and age <= max(2 * f.interval_s, 300):
             findings.append(("pass", f"Newest event {plural(max(0, age), 'second')} ago in {p}.", None))
         elif age is not None and age <= 3600:
@@ -2252,6 +2284,48 @@ def _c8(ctx: _DataContext) -> SourceTestCheck:
                              f"Check that the shipper is running and writing to {p}."))
     worst = max(findings, key=lambda x: _rank(x[0]))
     return _check("C8", "data", worst[0], worst[1], remediation=worst[2], evidence={"feeds": feeds_ev},
+                  calls=_calls(ctx))
+
+
+def _c24(ctx: _DataContext) -> SourceTestCheck:
+    """Round 21 (FIX-D8): the events each feed's pattern holds dated more than a minute after
+    the test's time, from one filter aggregation in the profile request (an exact count). A
+    poll reads such an event once its time arrives (FIX-D3)."""
+    early = _profile_failure("C24", ctx)
+    if early is not None:
+        return early
+    feeds_ev: list[dict[str, Any]] = []
+    findings: list[tuple[str, str, str | None]] = []
+    total = 0
+    for row in ctx.rows:
+        if row.profile is None:
+            continue
+        f = row.feed
+        node = _bucket(row.profile, "future")
+        try:
+            future = int((node or {}).get("doc_count") or 0)
+        except (TypeError, ValueError, AttributeError):
+            future = 0
+        latest = _agg_value(_bucket(row.profile, "future", "latest")) if future else None
+        total += future
+        feeds_ev.append({"feed_id": f.feed_id, "future": future, "latest": _iso(latest)})
+        p = quote(f.pattern)
+        if future <= 0:
+            findings.append(("pass", f"No event in {p} is dated more than a minute in the future.", None))
+            continue
+        ahead = ahead_text(((latest or ctx.now) - ctx.now) / 1000.0)
+        if future == 1:
+            sentence = (f"1 event in {p} is dated {ahead} in the future. "
+                        "Polling reads it once that time arrives.")
+        else:
+            sentence = (f"{fmt_n(future)} events in {p} are dated in the future; the latest is {ahead} "
+                        "ahead. Polling reads each one once its time arrives.")
+        findings.append(("warn", sentence, FUTURE_REMEDIATION))
+    evidence = {"future_total": total, "slack_seconds": FUTURE_SLACK_MS // 1000, "feeds": feeds_ev}
+    worst = max(findings, key=lambda x: _rank(x[0]))
+    if worst[0] == "pass" and len(findings) > 1:
+        worst = ("pass", "No event in any feed is dated more than a minute in the future.", None)
+    return _check("C24", "data", worst[0], worst[1], remediation=worst[2], evidence=evidence,
                   calls=_calls(ctx))
 
 
@@ -2697,7 +2771,8 @@ async def _c16(runner: CallRunner, target: SourceTestTarget, feeds: list[FeedUnd
         cold_from = now - int(f.prefs.cold_start_lookback_minutes) * 60_000
         fp = f.prefs if include_scope else f.prefs.model_copy(update={
             "severity_threshold": 0, "in_scope_rules": [], "excluded_rules": [], "suppression_rules": []})
-        body = poll_query(fp, cursor or Cursor(), cold_from)
+        # Round 21 (FIX-D8): counted with the bound the poll uses (its own start time).
+        body = poll_query(fp, cursor or Cursor(), cold_from, until_millis=now)
         if f.feed is not None:
             ElasticConnector._apply_feed_query(body, f.feed)
         count_body = {"size": 0, "track_total_hits": 10_001, "timeout": BODY_TIMEOUT, "query": body["query"]}
@@ -2721,10 +2796,15 @@ async def _c16(runner: CallRunner, target: SourceTestTarget, feeds: list[FeedUnd
         count = min(count, 10_000) if at_least else count
         polled = cursor is not None and cursor.is_set()
         lookback = int(f.prefs.cold_start_lookback_minutes)
-        rows.append({"feed_id": f.feed_id, "cursor_key": f.cursor_key,
-                     "cursor_millis": cursor.timestamp_millis if polled else None, "cold_start": not polled,
-                     "from_millis": cursor.timestamp_millis if polled else cold_from, "count": count,
-                     "at_least": at_least, "body": _cap_body(body)})
+        ahead_ms = (cursor.timestamp_millis - now) if polled else 0
+        row_ev: dict[str, Any] = {
+            "feed_id": f.feed_id, "cursor_key": f.cursor_key,
+            "cursor_millis": cursor.timestamp_millis if polled else None, "cold_start": not polled,
+            "from_millis": cursor.timestamp_millis if polled else cold_from, "count": count,
+            "at_least": at_least, "until_millis": now, "body": _cap_body(body)}
+        if ahead_ms > FUTURE_SLACK_MS:
+            row_ev["cursor_ahead_seconds"] = int(ahead_ms // 1000)
+        rows.append(row_ev)
         n_words = f"at least {fmt_n(10_000)} events" if at_least else plural(count, "event")
         p = quote(f.pattern)
         if target.demo:
@@ -2732,6 +2812,10 @@ async def _c16(runner: CallRunner, target: SourceTestTarget, feeds: list[FeedUnd
         elif not target.enabled:
             findings.append(("info", f"This source is turned off, so it is not polled. Once on, the next poll "
                                      f"reads {n_words}.", None))
+        elif polled and ahead_ms > FUTURE_SLACK_MS:
+            findings.append(("warn", f"The read position of {p} is {ahead_text(ahead_ms / 1000.0)} in the future, "
+                                     "so polling waits until then. A sender whose clock ran ahead, or this "
+                                     "server's clock moving back, put it there.", CURSOR_AHEAD_REMEDIATION))
         elif polled:
             catch = ""
             if count > 32_000 or at_least:

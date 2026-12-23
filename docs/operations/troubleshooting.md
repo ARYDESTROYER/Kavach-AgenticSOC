@@ -54,11 +54,34 @@ unverified email or attempted unsafe link to a local account is expected to fail
 
 Do not reset a source as a first diagnostic step; preserve cursor and mapping evidence.
 
+## Events dated in the future are not in cases yet
+
+A poll reads up to the moment it starts by this server's clock. An event dated later, often
+from a sender whose clock runs ahead or that writes local time labelled UTC, waits until its
+time and is then read. Test connection's **Future-dated events** check counts them for each
+feed, with how far ahead the latest is. Fix the sender's clock or time zone. If most recent
+events read as future dated, check this server's clock too: a server clock running behind
+delays every event by as much. If **Poll preview** says a feed's read position is in the
+future, polling resumes when the time passes it, and events indexed late with earlier times
+stay searchable in **Logs**.
+
 ## Investigation does not call a model
 
 Check provider configuration/test results, model routing, the daily/monthly budget,
 autopilot risk admission, per-tick caps, and whether the case is already queued/deferred.
 A budget block should produce human-review work rather than drop the case.
+
+## Event cases that wait for budget room did not start on PostgreSQL
+
+Before version 0.2.2, on the PostgreSQL state backend, the pass that starts event
+investigations held back by the per-tick cap or by the events share of the budget could not
+read its queue: each time it ran, the backend logged "Event-born deferred queue read failed"
+and those cases kept waiting.
+
+Version 0.2.2 reads the queue. After upgrading, cases decided in the last 24 hours start as
+budget room allows; older ones start when their signal fires again. If the read fails again,
+Health shows the note **Background steps failed and were skipped** (see
+[The Health page](health-backup.md#the-health-page)).
 
 ## Notifications do not arrive
 

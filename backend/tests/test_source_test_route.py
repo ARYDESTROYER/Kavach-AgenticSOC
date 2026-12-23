@@ -244,6 +244,20 @@ def test_error_codes(client, payload, status, code, message) -> None:
     assert r.json()["detail"] == {"code": code, "message": message}
 
 
+def test_check_pattern_accepts_c24(client) -> None:
+    """Round 21 (FIX-D8): ``check`` accepts C24 (and still refuses C19, C20 and C25)."""
+    from app.models_sources import SourceTestRequest
+
+    assert SourceTestRequest(group="data", check="C24", source_type="elasticsearch").check == "C24"
+    for bad in ("C19", "C20", "C25"):
+        with pytest.raises(ValueError):
+            SourceTestRequest(group="data", check=bad, source_type="elasticsearch")
+    _save(client)
+    r = client.post("/api/sources/test", json={"group": "data", "check": "C24", "source_id": "corp"})
+    assert r.status_code == 200, r.text
+    assert [c["id"] for c in r.json()["checks"]] == ["C24"]
+
+
 def test_too_large_unknown_feed_and_validation(client) -> None:
     big = client.post("/api/sources/test", json={"group": "connection", "source_type": "elasticsearch",
                                                  "config": {"x": "y" * 70_000}})
@@ -364,7 +378,7 @@ def test_demo_refuses_a_real_source_and_tests_the_demo_copy(client) -> None:
 # hours may move it: C18 samples the newest events, which carry a user, a source address and a
 # host or not by the hour.
 DEMO_EXACT = {"C1": "info", "C2": "info", "C3": "pass", "C4": "pass", "C5": "not_permitted",
-              "C6": "warn", "C7": "pass", "C8": "warn", "C9": "info", "C11": "pass", "C12": "pass",
+              "C6": "warn", "C7": "pass", "C8": "warn", "C24": "pass", "C9": "info", "C11": "pass", "C12": "pass",
               "C13": "warn", "C14": "info", "C15": "info", "C16": "info", "C17": "pass", "C21": "pass"}
 DEMO_SETS = {
     "C18": {"pass", "warn"},

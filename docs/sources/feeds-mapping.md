@@ -16,11 +16,11 @@ role for feed N") before it saves, and offers the role the source's test suggest
 marked **(suggested)** with its reason, for example "Suggested: Alerts, because 87% of
 documents are event.kind: alert."
 
-| Role | Behavior |
+| Role | Behaviour |
 | --- | --- |
 | **Alerts** (`alerts`) | Detections the source already raised. Every cluster is investigated, subject to global caps and budget |
 | **Events** (`events`) | Raw logs, normalised, correlated into clusters and risk-scored. A cluster goes to an investigation through deterministic routing; the rest wait in Case Manager under Event activity |
-| **Ignore** (`ignore`) | The feed is dropped at ingest: its events never form cases |
+| **Ignore** (`ignore`) | The feed is dropped at ingest and left out of every read: its events never form cases, and Logs, chat and investigations do not show them. A pattern an index wildcard cannot express (a character class or a list) is still left out of the rows, but a count may include its events |
 
 The Events help on each feed follows the deployment's routing mode. With signal routing
 (the default), a cluster goes to an investigation when a signal fires: an allowlisted
@@ -101,6 +101,12 @@ Correct mapping is still essential because correlation, risk, filters, and case
 readability depend on canonical fields. The test's **Mapping coverage** and **Entity
 coverage** checks report how often each mapped field is set in the data, and the
 source page's **Fields** tab shows what the last test saw.
+
+A feed's own rule field works in rule filters too. When a feed maps its own rule or rule
+name field, a rule filter (a rule's sheet, **Open in Logs**, `@rule` in Logs, chat and
+investigations) also matches that field on the feed's own indices; the source's own rule
+field is still matched on every index. Rows and rule breakdowns still use the rule the
+source's mapping gives.
 
 ## Use the sample analyzer
 

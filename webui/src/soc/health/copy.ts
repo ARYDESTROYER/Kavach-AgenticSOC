@@ -333,6 +333,17 @@ const str = (a: Args, key: string): string | null => {
 const grouped = (n: number) => n.toLocaleString('en-GB');
 const count = (n: number, one: string, many: string) => (n === 1 ? one : many.replace('{n}', grouped(n)));
 
+/**
+ * Round 21 (FIX-D13): the background steps allowed to fail, in the server's catalogue order
+ * (`engine/fail_open.py` `LABELS`; the contract test pins the two). Adding a step means adding
+ * it there, to `CHECK_ARGS["steps_skipped"]` and here, in one change.
+ */
+export const STEP_LABELS: Readonly<Record<string, string>> = {
+  event_drain_read: 'Reading event cases that wait for budget room',
+  future_count_read: 'Counting events dated in the future',
+  rule_scope_read: "Listing a source's indices for a rule filter",
+};
+
 /** "OpenAI completions" (the provider's display name, review CX-10), or "A provider" when the
  * viewer may not read the provider. */
 const providerName = (a: Args) => {
@@ -416,6 +427,12 @@ const TITLES: Record<HealthCheckId, Builder> = {
       int(a, 'count'),
       'Reads from 1 source were turned away in the last hour',
       'Reads from {n} sources were turned away in the last hour',
+    ),
+  steps_skipped: (a) =>
+    count(
+      int(a, 'count'),
+      '1 background step failed and was skipped in the last hour',
+      '{n} background steps failed and were skipped in the last hour',
     ),
 };
 
@@ -513,6 +530,14 @@ const DETAILS: Record<HealthCheckId, Builder> = {
   breaker_open: () => 'It is advisory unless enforcement is on; enforced, calls on those keys go to a person.',
   source_reads_refused: () =>
     'The source was busy with other reads; chat, investigations and the daily review each keep a share.',
+  steps_skipped: (a) =>
+    [
+      'Work carried on without them.',
+      ...Object.entries(STEP_LABELS)
+        .filter(([name]) => int(a, name) > 0)
+        .map(([name, label]) => `${label}: ${grouped(int(a, name))}.`),
+      'The backend log has each error.',
+    ].join(' '),
 };
 
 /** Whether the page has a sentence builder for `id` (a contract test reads every id). */

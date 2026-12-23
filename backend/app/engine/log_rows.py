@@ -62,6 +62,7 @@ __all__ = [
     "demo_reader",
     "event_rule_identities",
     "fan_out",
+    "feed_rule_fields",
     "in_ring_window",
     "log_message",
     "log_row",
@@ -234,13 +235,54 @@ def _str_values(value: Any) -> list[str]:
     return [str(item) for item in items if item is not None and not isinstance(item, (dict, list, tuple))]
 
 
-def event_rule_identities(ev: Any, prefs: Any = None) -> set[str]:
+#: Round 21 (review FIX-R1): the rule fields a feed of the event's index adds to its identity.
+FeedRuleFields = Callable[[Any], tuple[str, ...]]
+
+
+def feed_rule_fields(conn: Any, prefs: Any) -> FeedRuleFields | None:
+    """Round 21 (review FIX-R1): the Python side of the feed rule scopes
+    (``connectors.elastic.FeedRuleScope``). A native rule read on a source whose feeds map
+    their own rule fields also matches those fields on each such feed's indices, so the
+    readers that re-check its rows in Python must read the same fields: this returns, for an
+    event, the rule field and rule name field of the overriding feed its index belongs to
+    (``_feed_for_read_index``), else nothing. ``None`` when the connector has no overriding
+    feed (every reader then checks exactly as before). Computed once per read, no request."""
+    overrides = getattr(conn, "_rule_override_feeds", None)
+    feed_of = getattr(conn, "_feed_for_read_index", None)
+    if not callable(overrides) or not callable(feed_of):
+        return None
+    try:
+        eff = conn._effective_prefs(prefs)
+        paths: dict[str, tuple[str, ...]] = {}
+        for feed in overrides(eff):
+            fp = conn._feed_prefs(eff, feed)
+            own = tuple(dict.fromkeys(p for p in (fp.rule_field, getattr(fp, "rule_name_field", None)) if p))
+            if own:
+                paths[feed.id] = own
+    except Exception:  # noqa: BLE001 (a mapping that cannot be read checks as before)
+        return None
+    if not paths:
+        return None
+
+    def of(ev: Any) -> tuple[str, ...]:
+        index = getattr(ev, "index", None)
+        if not index:
+            return ()
+        feed = feed_of(str(index))
+        return paths.get(getattr(feed, "id", None), ()) if feed is not None else ()
+
+    return of
+
+
+def event_rule_identities(ev: Any, prefs: Any = None, *, feed_fields: FeedRuleFields | None = None) -> set[str]:
     """Every rule identity an event carries: its classified rule (``RawEvent.rule``: the
     suite rule it matched, else the rule field), its rule name, and, when the source's
     effective ``prefs`` are given, every raw value of the rule field and the rule name
     field. A ``rule`` filter matches an event when the value equals any of them, which
     is what the Elastic-family connectors compile natively
-    (``connectors.elastic.rule_identity_clause``)."""
+    (``connectors.elastic.rule_identity_clause``). Round 21 (review FIX-R1):
+    ``feed_fields`` (:func:`feed_rule_fields`) adds the raw values of the rule fields the
+    event's own feed maps, as the native feed rule scopes match them."""
     from ..utils import dotted_get
 
     identities: set[str] = set()
@@ -248,10 +290,14 @@ def event_rule_identities(ev: Any, prefs: Any = None) -> set[str]:
         if value is not None:
             identities.add(str(value))
     source = getattr(ev, "source", None)
-    if prefs is not None and isinstance(source, dict):
-        for path in (getattr(prefs, "rule_field", None), getattr(prefs, "rule_name_field", None)):
-            if path:
-                identities.update(_str_values(dotted_get(source, path)))
+    if isinstance(source, dict):
+        paths: list[str] = []
+        if prefs is not None:
+            paths += [p for p in (getattr(prefs, "rule_field", None), getattr(prefs, "rule_name_field", None)) if p]
+        if feed_fields is not None:
+            paths += list(feed_fields(ev))
+        for path in dict.fromkeys(paths):
+            identities.update(_str_values(dotted_get(source, path)))
     return identities
 
 
@@ -345,13 +391,14 @@ class LogFilter:
         return True
 
     def matches_event(self, ev: Any, *, scale_max: Any, prefs: Any = None, entity_fields: Any = None,
-                      simulated: bool = False) -> bool:
+                      simulated: bool = False, feed_fields: FeedRuleFields | None = None) -> bool:
         """Does one ``RawEvent`` pass every filter (the Python form of the native one)?
         ``entity_fields`` are the source's own entity fields when the caller has them;
-        ``simulated`` marks a Demo simulator's record (Round 20, the record kind)."""
+        ``simulated`` marks a Demo simulator's record (Round 20, the record kind);
+        ``feed_fields`` the feeds' own rule fields (:func:`feed_rule_fields`, Round 21)."""
         if not self.kind_ok_event(ev, simulated=simulated):
             return False
-        if self.rule is not None and self.rule not in event_rule_identities(ev, prefs):
+        if self.rule is not None and self.rule not in event_rule_identities(ev, prefs, feed_fields=feed_fields):
             return False
         if not self.entity_ok_event(ev, prefs=prefs, fields=entity_fields):
             return False
@@ -759,6 +806,7 @@ def pull_filtered_reader(
             effective = conn._effective_prefs(prefs)
             native = source_counts_natively(conn)
             entity_fields = _source_entity_fields(conn, effective, log_filter)
+            feed_fields = feed_rule_fields(conn, prefs) if log_filter.rule is not None else None
             index_any, answered = await kind_indices_for(conn, prefs, src.id, log_filter.record_kind, sq)
             if answered is not None:
                 return answered
@@ -776,7 +824,7 @@ def pull_filtered_reader(
                 note_rendering(src.id, getattr(src, "display_name", None) or src.id, result)
                 kept = [ev for ev in result.events
                         if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective,
-                                                    entity_fields=entity_fields)]
+                                                    entity_fields=entity_fields, feed_fields=feed_fields)]
                 complete = (native and search_kept_every_hit(result)
                             and result.total is not None and int(result.total) <= len(result.events)
                             and search_total_relation(result) == "eq")
@@ -786,7 +834,7 @@ def pull_filtered_reader(
                 )
         kept = [ev for ev in result.events
                 if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective,
-                                            entity_fields=entity_fields)]
+                                            entity_fields=entity_fields, feed_fields=feed_fields)]
         rows = [log_row(ev) for ev in kept]
         if len(kept) != len(result.events):
             logger.warning(
@@ -975,8 +1023,10 @@ def demo_filtered_reader(
                            result)
             effective = conn._effective_prefs(prefs)
             fields = _source_entity_fields(conn, effective, log_filter)
+            feed_fields = feed_rule_fields(conn, prefs) if log_filter.rule is not None else None
             kept = [ev for ev in result.events
-                    if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective, entity_fields=fields)]
+                    if log_filter.matches_event(ev, scale_max=scale_max, prefs=effective, entity_fields=fields,
+                                                feed_fields=feed_fields)]
             relation = search_total_relation(result)
             if len(kept) == len(result.events) and search_kept_every_hit(result):
                 return FilteredRead([log_row(ev) for ev in kept], result.total, relation == "eq", relation)

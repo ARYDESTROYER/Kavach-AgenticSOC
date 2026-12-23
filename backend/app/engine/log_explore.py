@@ -451,9 +451,17 @@ def clear_index_lists() -> None:
     _INDEX_LISTS.clear()
 
 
-async def _role_feed_indices(conn: Any, prefs: Any, source_id: str) -> tuple[dict[str, list[str]],
-                                                                             dict[str, list[str]]]:
-    indices = await _index_list(conn, prefs, source_id)
+async def _role_feed_indices(conn: Any, prefs: Any, source_id: str, *,
+                             fresh_after_ms: int | None = None) -> tuple[dict[str, list[str]],
+                                                                       dict[str, list[str]]]:
+    """A source's indices filed by role and by feed. ``fresh_after_ms`` (Round 21, FIX-D10:
+    the window's end when ``@rule`` needs the feed rule scopes) reads the list again when it
+    was fetched before then, the record kind filter's rule (LOGS-D27)."""
+    if fresh_after_ms is None:
+        indices = await _index_list(conn, prefs, source_id)
+    else:
+        listed, _fetched = await index_list_with_time(conn, prefs, source_id, fresh_after_ms=fresh_after_ms)
+        indices = list(listed or [])
     roles: dict[str, list[str]] = {"events": [], "alerts": []}
     feeds: dict[str, list[str]] = {}
     # Round 20 (LOGS-D26): a data stream's backing index is filed by its stream's feed.
@@ -499,8 +507,27 @@ async def _prepare_native(p: Prepared, base_prefs: Any, parsed: fg.ParsedQuery, 
     p.feeds = _feed_info(conn)
     p.caps = await conn.field_capabilities(base_prefs, None)
     role_indices = feed_indices = None
+    # Round 21 (FIX-D10): ``@rule`` also matches a feed's own rule fields on its own indices,
+    # built from the same index list ``@role`` and ``@feed`` read (no second read).
+    overrides = getattr(conn, "_rule_override_feeds", None)
+    want_scopes = bool(fg.names_virtual(parsed.ast, "@rule") and callable(overrides) and overrides(eff))
+    fresh = min(window.to_ms, window.now_ms) if want_scopes else None
+    rule_scopes: tuple[Any, ...] = ()
     if need_indices and p.feeds:
-        role_indices, feed_indices = await _role_feed_indices(conn, eff, p.target.source_id)
+        role_indices, feed_indices = await _role_feed_indices(
+            conn, eff, p.target.source_id, fresh_after_ms=fresh)
+        if want_scopes:
+            rule_scopes = conn.rule_scopes_from(eff, feed_indices)
+    elif want_scopes:
+        try:
+            _roles, scope_indices = await _role_feed_indices(
+                conn, eff, p.target.source_id, fresh_after_ms=fresh)
+            rule_scopes = conn.rule_scopes_from(eff, scope_indices)
+        except Exception as exc:  # noqa: BLE001 (fail-open: @rule matches as before)
+            from . import fail_open
+
+            fail_open.note("rule_scope_read")
+            logger.info("rule filter index list for %s failed (%s)", p.target.source_id, type(exc).__name__)
     entities: dict[EntityMatch, Any] = {}
     for match in fg.entity_matches(parsed.ast):
         entities[match] = await conn.compile_entity(eff, match)
@@ -509,6 +536,7 @@ async def _prepare_native(p: Prepared, base_prefs: Any, parsed: fg.ParsedQuery, 
         scale_max=p.target.scale_max, role_indices=role_indices, feed_indices=feed_indices,
         entities=entities, free_text_fields=list(eff.free_text_search_fields()), now_ms=window.now_ms,
         has_feeds=bool(p.feeds), feed_roles={f.id: getattr(f.role, "value", str(f.role)) for f in p.feeds},
+        rule_scopes=tuple(rule_scopes),
     )
 
 

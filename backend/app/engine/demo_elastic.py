@@ -318,6 +318,8 @@ class DemoElasticSource:
                     "time_field": "@timestamp", "index_patterns": [dict(f) for f in DEMO_ELASTIC_FEEDS]},
             connector_id=DEMO_ELASTIC_SOURCE_ID,
         )
+        # Round 21 (FIX-D6): the Demo's one seeding poll read starts no held-back count.
+        self.connector.count_held_back = False
 
     def note_added(self, docs: list[tuple[str, str, dict[str, Any]]], newest: int) -> None:
         """Count documents added after construction (Round 20: the cross-source storyline,

@@ -95,6 +95,7 @@ from ...engine.log_rows import (
     clamp_per_source_timeout,
     event_rule_identities,
     fan_out,
+    feed_rule_fields,
     log_message,
 )
 from ...engine.severity_levels import SeverityTally, level_of_raw, level_ranges, source_scale_max
@@ -1082,8 +1083,15 @@ async def compile_where(ctx: ChatToolContext, args: _LogFilters, plan: "_Plan",
             continue
     prefs = _effective(conn, ctx.prefs)
     free = list(prefs.free_text_search_fields()) if hasattr(prefs, "free_text_search_fields") else []
+    # Round 21 (FIX-D10): ``@rule`` also matches a feed's own rule fields on its own indices
+    # (no read unless a feed overrides the source's rule fields).
+    rule_scopes: tuple[Any, ...] = ()
+    scopes_of = getattr(conn, "feed_rule_scopes", None)
+    if fg.names_virtual(checked.parsed.ast, "@rule") and callable(scopes_of):
+        rule_scopes = tuple(await scopes_of(ctx.prefs, fresh_after_ms=now_ms) or ())
     compiled = checked.compile(fg.CompileContext(source_id=sid, source_name=plan.name, caps=caps, prefs=prefs,
-                                                 entities=entities, free_text_fields=free, now_ms=now_ms))
+                                                 entities=entities, free_text_fields=free, now_ms=now_ms,
+                                                 rule_scopes=rule_scopes))
     if compiled.matches_nothing:
         return (compiled.clause or {"bool": {"must_not": [{"match_all": {}}]}}, compiled.kql)
     return compiled.clause, compiled.kql
@@ -1178,7 +1186,9 @@ def _rule_rechecked(ctx: ChatToolContext, conn: Any, args: _LogFilters, events: 
         prefs = conn._effective_prefs(ctx.prefs)
     except Exception:  # noqa: BLE001 -- the shared prefs still name the rule fields
         prefs = ctx.prefs
-    kept = [ev for ev in events if args.rule in event_rule_identities(ev, prefs)]
+    # Round 21 (review FIX-R1): the feeds' own rule fields the native read matched.
+    feed_fields = feed_rule_fields(conn, ctx.prefs)
+    kept = [ev for ev in events if args.rule in event_rule_identities(ev, prefs, feed_fields=feed_fields)]
     return kept, len(kept) == len(events)
 
 

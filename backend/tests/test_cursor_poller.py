@@ -38,7 +38,10 @@ async def test_poll_registers_candidate_and_is_idempotent(app_state: AppState):
     assert total2 == 1
 
 
-async def test_no_event_skipped_after_first_poll(app_state: AppState):
+async def test_no_event_skipped_after_first_poll(app_state: AppState, freeze_poll_until):
+    # Round 21 (FIX-D3): the later events are dated up to two seconds past the real clock,
+    # so the poll bound is frozen past them; a poll never reads an event dated after it.
+    freeze_poll_until(to_millis(now_utc()) + 60_000)
     await _set_threshold(app_state, 3)
     base = to_millis(now_utc()) - 120_000
     seed_logs(app_state.es, [make_log_event(ip="6.6.6.6", ts_millis=base + i * 1000) for i in range(3)])

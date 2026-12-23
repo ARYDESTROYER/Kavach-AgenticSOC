@@ -78,7 +78,7 @@ arrives:
 | Connection | URL, Reach and TLS | The address, DNS, the TCP connection and the certificate. No credential is sent |
 | Identity and privileges | Identity, Privileges, Cluster and version | Who the key is and what it may do. Cluster `monitor` is optional: without it, Cluster and version reads **Not permitted** |
 | Indices and fields | Field capabilities, Time field, Index resolution, Entity coverage, Mapping coverage | The indices each feed pattern matches, the time field's type, and how often each mapped field is set |
-| Data and samples | Freshness, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets | The newest event, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets |
+| Data and samples | Freshness, Future-dated events, Ingestion lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets | The newest event at or before now, events dated in the future, the lag, the hourly volume over 7 days, the alert share, what the scope filters exclude, sample records, hosts and datasets |
 | Poll preview | Poll preview, Point in time and window, Latency | What the next poll would read, the point-in-time view, and how long the test's requests took |
 
 Every check reads one of **Pass**, **Warning**, **Fail**, **Not permitted**, **Not run**
@@ -112,6 +112,16 @@ frontier rather than skipping ahead.
 Overlapping feeds use deterministic ownership so a narrower pattern can own a record
 without causing the broader feed to stall. Delivery retries and inclusive timestamp
 boundaries are deduplicated with stable source-scoped identities.
+
+Each poll reads up to the moment it starts by this server's clock, and never past it, so a
+read position never moves into the future. An event dated in the future, from a sender whose
+clock runs ahead or that writes local time labelled UTC, waits until its time arrives and is
+then read; it is never skipped. Keep this server's clock synchronised: a server clock that
+runs behind delays every event by as much. Test connection's **Future-dated events** check
+counts, for each feed, the events dated more than a minute ahead of this server's clock. A
+read position in the future, which an earlier version could leave or this server's clock
+moving back can cause, reads as a warning in **Poll preview**: polling resumes when the time
+passes it, and events indexed late with earlier times stay searchable in Logs.
 
 ## Validate
 

@@ -229,8 +229,8 @@ stops early with a sentence such as "Fix the connection, then test again."
 The test runs in five groups, one request each (`POST /api/sources/test`): **Connection**
 (URL, Reach and TLS), **Identity and privileges** (Identity, Privileges, Cluster and
 version), **Indices and fields** (Field capabilities, Time field, Index resolution, Entity
-coverage, Mapping coverage), **Data and samples** (Freshness, Ingestion lag, Volume, Alerts
-versus events, Scope filters, Sample events, Reporting hosts, Datasets) and **Poll
+coverage, Mapping coverage), **Data and samples** (Freshness, Future-dated events, Ingestion
+lag, Volume, Alerts versus events, Scope filters, Sample events, Reporting hosts, Datasets) and **Poll
 preview** (Poll preview, Point in time and window, Latency). A push receiver has one group,
 **Receiver checks** (Endpoint, Authentication, Signed request, Listener, Consumer, Recent
 deliveries). Open a failed check to see what it found, **What to do**, the requests it sent

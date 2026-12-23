@@ -1226,10 +1226,10 @@ Changes to other routes:
 
 | Route | Contract |
 | --- | --- |
-| `POST /api/sources/test` | `sources:manage`. One check group a request (`connection`, `identity`, `indices`, `data`, `preview`, or `receiver` for a push source) under one `run_id`, for a saved source or a draft, with `options` (window, sample size, sample view, scope filters, feed); `check` re-runs one check (C1 to C18, C21 to C23, R1 to R6). One `source.tested` audit row per request (the Add flow's Check pattern requests coalesce to one row per person, source, address and configuration every ten minutes). `409 source_demo_active` for a real source in Demo Mode, `413 source_test_too_large` for an oversized request, `429 source_test_busy` past two tests at once or 30 a minute per person, or four at once in the process (the parse preview shares the bound) |
+| `POST /api/sources/test` | `sources:manage`. One check group a request (`connection`, `identity`, `indices`, `data`, `preview`, or `receiver` for a push source) under one `run_id`, for a saved source or a draft, with `options` (window, sample size, sample view, scope filters, feed); `check` re-runs one check (C1 to C18, C21 to C24, R1 to R6). One `source.tested` audit row per request (the Add flow's Check pattern requests coalesce to one row per person, source, address and configuration every ten minutes). `409 source_demo_active` for a real source in Demo Mode, `413 source_test_too_large` for an oversized request, `429 source_test_busy` past two tests at once or 30 a minute per person, or four at once in the process (the parse preview shares the bound) |
 | `GET /api/sources/{source_id}/test` | `sources:read`. The stored last report of a saved source (secret-free, no samples or values; `404 source_test_none` when untested), kept in the `source_tests` key-value namespace |
 | `POST /api/sources/parse-preview` | `sources:manage`. How a push source would parse a payload (at most 20 events); nothing is ingested, stored or audited |
-| `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds, the last test, the key posture and the receiver state; a part that is late reads `timeout` |
+| `GET /api/sources/{source_id}/insights` | `sources:read`; its `cases` block also needs `cases:read`. Volume against its usual band, polls, cases (with `event_activity_open`), feeds (with each feed's held-back count and a read position ahead of now), the last test, the key posture and the receiver state; a part that is late reads `timeout` |
 
 `POST /api/sources` takes `secrets` and `expected_updated_at` and answers `key_check`. A save
 can answer `409 source_changed` (someone saved since), `422 source_key_too_powerful` (the key
@@ -1281,7 +1281,7 @@ sentence (the Console does, with times in the viewer's zone); the server's `titl
 environment value, secret, user name, case id, raw provider response or log value. Only a
 defect in the assembler answers `503 {"detail": {"code": "health_unavailable"}}`. Every
 figure is process-local: each backend process answers for itself, and a restart empties the
-trends and counters. The catalogue of the 45 checks is in
+trends and counters. The catalogue of the 46 checks is in
 [The Health page](../operations/health-backup.md#the-health-page).
 
 ## Explained numbers
