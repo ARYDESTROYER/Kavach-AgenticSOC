@@ -22,7 +22,7 @@ export function cleanPatterns(patterns: readonly string[]): string[] {
 }
 
 /**
- * `body` with every `["<placeholder>"]` replaced by the patterns as a compact JSON list, and
+ * `body` with every `["<placeholder>"]` replaced by the patterns as a JSON list, and
  * whether that happened. Nothing changes unless 1 to 20 safe patterns remain, none is `*`,
  * and the body holds the placeholder token.
  */
@@ -39,5 +39,7 @@ export function applyPatterns(
   }
   const token = `["${placeholder}"]`;
   if (!body.includes(token)) return { body, applied: false };
-  return { body: body.split(token).join(JSON.stringify(entries)), applied: true };
+  // Spaced like the rest of the role descriptor (`["read", "view_index_metadata"]`, review KX-14).
+  const list = `[${entries.map((entry) => JSON.stringify(entry)).join(', ')}]`;
+  return { body: body.split(token).join(list), applied: true };
 }

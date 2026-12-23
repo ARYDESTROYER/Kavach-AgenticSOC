@@ -83,7 +83,7 @@ describe('KeysSection composition', () => {
       fireEvent.click(within(guided[0]).getByRole('button', { name: 'Where do I find this?' }));
     });
     const panel = await within(guided[0]).findByTestId('key-guide-panel');
-    expect(within(panel).getByTestId('key-guide-code-3')).toHaveTextContent('"names": ["soc-logs-*","all-logs-*"]');
+    expect(within(panel).getByTestId('key-guide-code-3')).toHaveTextContent('"names": ["soc-logs-*", "all-logs-*"]');
     expect(within(panel).getAllByText('Uses the index patterns this deployment reads.').length).toBeGreaterThan(0);
   });
 });

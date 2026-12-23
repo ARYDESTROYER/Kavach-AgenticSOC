@@ -11,12 +11,18 @@ import * as React from 'react';
 import { cn } from '@/lib/cn';
 import { docsAssetUrl } from '@/lib/docs-url';
 import { CONSOLE_RELEASE_IDENTITY } from '@/lib/release';
+import { useElementWidth } from '@/soc/hooks/useElementWidth';
 import { useTheme } from '@/soc/theme';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/ui/dialog';
 
 import type { KeyGuideFigure, KeyGuideImage } from './types';
 
 export const PICTURE_MISSING = 'The picture is not available here. The steps are complete without it.';
+
+/** A figure's own width in CSS pixels: the wider of its two theme files. */
+export function figureWidth(figure: Pick<KeyGuideFigure, 'light' | 'dark'>): number {
+  return Math.max(figure.light.width, figure.dark.width);
+}
 
 /** The figure's image for the current theme. */
 export function useFigureImage(figure: KeyGuideFigure): { image: KeyGuideImage; src: string } {
@@ -72,18 +78,32 @@ export interface GuideLightboxProps {
   onOpenChange: (open: boolean) => void;
   /** Hands focus back to the control that opened it. */
   onCloseAutoFocus?: (event: Event) => void;
+  /** Told when the picture fails, so the host can say once that the pictures are missing. */
+  onBroken?: (broken: boolean) => void;
 }
 
-/** The picture full size: its own size at most, within min(96vw, 1440px) and 75dvh. */
-export function GuideLightbox({ figure, onOpenChange, onCloseAutoFocus }: GuideLightboxProps) {
+/** The dialog's padding and border around the picture: 20 px and 1 px a side. */
+const LIGHTBOX_CHROME_PX = 42;
+
+/**
+ * The picture full size, which is its own size (KGD-D14): the dialog is as wide as the
+ * picture (within 96vw), and on a screen narrower than the picture it keeps its own size in
+ * an area the reader scrolls, never scaled down below its drawn text size (review KX-7).
+ */
+export function GuideLightbox({ figure, onOpenChange, onCloseAutoFocus, onBroken }: GuideLightboxProps) {
   return (
     <Dialog open={figure !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[min(96vw,1440px)] gap-3 p-4 sm:p-5" onCloseAutoFocus={onCloseAutoFocus}>
+      <DialogContent
+        className="max-w-none gap-3 p-4 sm:p-5"
+        style={figure ? { maxWidth: `min(96vw, ${figureWidth(figure) + LIGHTBOX_CHROME_PX}px)` } : undefined}
+        onCloseAutoFocus={onCloseAutoFocus}
+        data-testid="key-guide-lightbox"
+      >
         {figure ? (
           <>
             <DialogTitle className="pr-8 text-sm">{figure.title}</DialogTitle>
             <DialogDescription className="sr-only">{figure.alt}</DialogDescription>
-            <LightboxImage figure={figure} />
+            <LightboxImage figure={figure} onBroken={onBroken} />
           </>
         ) : null}
       </DialogContent>
@@ -91,23 +111,41 @@ export function GuideLightbox({ figure, onOpenChange, onCloseAutoFocus }: GuideL
   );
 }
 
-function LightboxImage({ figure }: { figure: KeyGuideFigure }) {
+function LightboxImage({ figure, onBroken }: { figure: KeyGuideFigure; onBroken?: (broken: boolean) => void }) {
   const { image, src } = useFigureImage(figure);
   const [broken, setBroken] = React.useState(false);
+  const [area, setArea] = React.useState<HTMLDivElement | null>(null);
+  const areaWidth = useElementWidth(area);
+  // The area scrolls only when the screen is narrower than the picture; only then is it a
+  // named stop the keyboard can scroll (axe scrollable-region-focusable).
+  const pans = areaWidth !== null && areaWidth < image.width;
+  React.useEffect(() => {
+    if (broken) onBroken?.(true);
+  }, [broken, onBroken]);
   if (broken) return <p className="text-sm text-muted-foreground">{PICTURE_MISSING}</p>;
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions
-    <img
-      src={src}
-      alt={figure.alt}
-      width={image.width}
-      height={image.height}
-      decoding="async"
-      onError={() => setBroken(true)}
-      // Full size is the picture's own size, never wider (KGD-D14).
-      style={{ maxWidth: `min(100%, ${image.width}px)` }}
-      className="mx-auto block h-auto max-h-[75dvh] w-full rounded-md border border-border object-contain"
-      data-testid="key-guide-lightbox-picture"
-    />
+    <div
+      ref={setArea}
+      className="max-h-[75dvh] min-w-0 overflow-auto rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrollable area must take focus
+      tabIndex={pans ? 0 : undefined}
+      role={pans ? 'region' : undefined}
+      aria-label={pans ? 'The picture at full size. Scroll to see all of it.' : undefined}
+      data-testid="key-guide-lightbox-area"
+    >
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+      <img
+        src={src}
+        alt={figure.alt}
+        width={image.width}
+        height={image.height}
+        decoding="async"
+        onError={() => setBroken(true)}
+        // Its own size: never wider (KGD-D14) and never scaled down below it.
+        style={{ width: `${image.width}px`, maxWidth: 'none' }}
+        className="mx-auto block h-auto rounded-md border border-border"
+        data-testid="key-guide-lightbox-picture"
+      />
+    </div>
   );
 }

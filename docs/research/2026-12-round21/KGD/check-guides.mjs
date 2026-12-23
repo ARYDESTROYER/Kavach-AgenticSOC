@@ -178,7 +178,8 @@ async function viewerReport(scope) {
         .catch(() => ({ missing: true })),
     );
     const next = viewer.getByRole('button', { name: 'Next picture' });
-    if (await next.isDisabled().catch(() => true)) break;
+    // At its end the button is aria-disabled and keeps focus (review KX-2).
+    if ((await next.getAttribute('aria-disabled').catch(() => 'true')) === 'true') break;
     await next.click();
     await sleep(300);
   }
@@ -377,12 +378,9 @@ async function checkSecretKeys(page, theme, width) {
   const line = await region.locator('[data-testid="key-guide-patterns-line"]').first().innerText().catch(() => '');
   const report = await viewerReport(region);
   await shot(page, 'secret-keys-guide', theme, width);
+  // A closed region carries no name (review KGD2-C5), so the guide is read from its host.
   const openai = await page.locator('[data-testid="key-guide-trigger"]').evaluateAll((els) =>
-    els.some((el) => {
-      const id = el.getAttribute('aria-controls');
-      const region = id && document.getElementById(id);
-      return Boolean(region) && /OpenAI/.test(region.getAttribute('aria-label') || '');
-    }));
+    els.some((el) => el.closest('[data-key-guide]')?.getAttribute('data-key-guide') === 'openai-key'));
   const named = Boolean(pattern) && String(pattern).split(',').map((p) => p.trim()).filter(Boolean).every((p) => code.includes(`"${p}"`));
   record('5-secret-keys', theme, width,
     names.length >= 2 && /Elasticsearch/.test(title || '') && openai && report.viewer && named && /this deployment reads/.test(line),

@@ -14,7 +14,7 @@
  * holds, so its chunk costs the entry chunk nothing.
  */
 import * as React from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, TriangleAlert } from 'lucide-react';
 
 import { cn } from '@/lib/cn';
 import { CONSOLE_RELEASE_IDENTITY } from '@/lib/release';
@@ -38,6 +38,13 @@ export const GUIDE_COLLAPSE_MS = 150;
 
 export const GUIDE_TRIGGER_LABEL = 'Where do I find this?';
 
+/**
+ * The guide's frame, shared by the loading frame and the panel so the one becomes the other
+ * without a change of edge or fill (UIL L2, review KX-17): the panel surface with a hairline,
+ * which keeps an edge on a Settings row's panel of the same fill.
+ */
+export const GUIDE_FRAME = 'surface-panel rounded-lg border border-border';
+
 export interface KeyGuideTriggerProps {
   surface: GuideSurface;
   id: string;
@@ -51,6 +58,8 @@ export interface KeyGuideTriggerProps {
   label?: string;
   /** Heading level of the guide title inside the panel; 4 by default. */
   headingLevel?: 3 | 4 | 5;
+  /** Shown on the trigger's line before it (a field's **Learn more**, review KX-13). */
+  lead?: React.ReactNode;
   className?: string;
 }
 
@@ -78,23 +87,32 @@ class GuideChunkBoundary extends React.Component<{ help: string; children: React
 
   override render() {
     if (!this.state.failed) return this.props.children;
+    // A polite status with the warning glyph, as a Callout says it (review KX-11), so a
+    // reader whose focus stays on the trigger hears that the steps did not load.
     return (
-      <div className="space-y-1 rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm" data-testid="key-guide-failed">
-        <p className="text-foreground">The steps could not load. Reload the page to try again.</p>
-        <a
-          href={this.props.help}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-block rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Open in Help Center<span className="sr-only"> (opens in a new tab)</span>
-        </a>
+      <div
+        role="status"
+        className="flex gap-2.5 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm"
+        data-testid="key-guide-failed"
+      >
+        <TriangleAlert className="mt-0.5 size-4 shrink-0 text-warning-text" aria-hidden />
+        <div className="space-y-1">
+          <p className="text-foreground">The steps could not load. Reload the page to try again.</p>
+          <a
+            href={this.props.help}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-block rounded-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            Open in Help Center<span className="sr-only"> (opens in a new tab)</span>
+          </a>
+        </div>
       </div>
     );
   }
 }
 
-export function KeyGuideTrigger({ surface, id, field, patterns, label, headingLevel = 4, className }: KeyGuideTriggerProps) {
+export function KeyGuideTrigger({ surface, id, field, patterns, label, headingLevel = 4, lead, className }: KeyGuideTriggerProps) {
   const entry = findGuide(surface, id, field);
   const reduced = usePrefersReducedMotion();
   const regionId = React.useId();
@@ -147,28 +165,34 @@ export function KeyGuideTrigger({ surface, id, field, patterns, label, headingLe
     }
   };
 
+  const button = (
+    <Button
+      type="button"
+      variant="link"
+      size="sm"
+      className="h-auto min-h-6 gap-1 px-0 py-0.5 text-xs"
+      aria-expanded={open}
+      aria-controls={regionId}
+      onClick={toggle}
+      data-testid="key-guide-trigger"
+    >
+      {label ?? GUIDE_TRIGGER_LABEL}
+      <ChevronDown
+        className={cn('transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')}
+        aria-hidden
+      />
+    </Button>
+  );
+
   return (
     <div className={cn('min-w-0', className)} data-key-guide={entry.guide}>
-      <Button
-        type="button"
-        variant="link"
-        size="sm"
-        className="h-auto min-h-6 gap-1 px-0 py-0.5 text-xs"
-        aria-expanded={open}
-        aria-controls={regionId}
-        onClick={toggle}
-        data-testid="key-guide-trigger"
-      >
-        {label ?? GUIDE_TRIGGER_LABEL}
-        <ChevronDown
-          className={cn('transition-transform duration-150 motion-reduce:transition-none', open && 'rotate-180')}
-          aria-hidden
-        />
-      </Button>
+      {lead ? <div className="flex flex-wrap items-center gap-x-4 gap-y-1">{lead}{button}</div> : button}
+      {/* Named only while shown (review KGD2-C5): a closed region keeps no role or name, so
+          a query by the field's own label never meets the guide's title. */}
       <div
         id={regionId}
-        role="region"
-        aria-label={entry.title}
+        role={shown ? 'region' : undefined}
+        aria-label={shown ? entry.title : undefined}
         aria-hidden={open ? undefined : 'true'}
         hidden={!shown}
         {...inert(!open)}
@@ -185,7 +209,7 @@ export function KeyGuideTrigger({ surface, id, field, patterns, label, headingLe
               <GuideChunkBoundary help={guideHelpUrl(entry)}>
                 <React.Suspense
                   fallback={
-                    <div className="min-h-32 rounded-lg border border-border" data-testid="key-guide-loading">
+                    <div className={cn(GUIDE_FRAME, 'min-h-32')} data-testid="key-guide-loading">
                       <LoadingState label="Loading the steps" layout="panel" className="min-h-32" />
                     </div>
                   }

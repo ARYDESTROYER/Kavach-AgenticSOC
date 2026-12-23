@@ -6,9 +6,9 @@ import { applyPatterns, cleanPatterns } from '../patterns';
 const BODY = '{\n  "names": ["all-logs-*"],\n  "privileges": ["read"]\n}';
 
 describe('applyPatterns (KGD-D15, SPEC 5.9.4)', () => {
-  it('writes the patterns in as a compact list and says so', () => {
+  it('writes the patterns in as a spaced list and says so', () => {
     expect(applyPatterns(BODY, 'all-logs-*', ['logs-*', 'all-logs-*'])).toEqual({
-      body: '{\n  "names": ["logs-*","all-logs-*"],\n  "privileges": ["read"]\n}',
+      body: '{\n  "names": ["logs-*", "all-logs-*"],\n  "privileges": ["read"]\n}',
       applied: true,
     });
   });
@@ -23,7 +23,7 @@ describe('applyPatterns (KGD-D15, SPEC 5.9.4)', () => {
     }
     // A comma inside one entry is not a list: splitPatterns splits the text first.
     expect(applyPatterns(BODY, 'all-logs-*', ['a,b']).applied).toBe(false);
-    expect(applyPatterns(BODY, 'all-logs-*', splitPatterns('a-*, b-*')).body).toContain('["a-*","b-*"]');
+    expect(applyPatterns(BODY, 'all-logs-*', splitPatterns('a-*, b-*')).body).toContain('["a-*", "b-*"]');
   });
 
   it('leaves the body when the placeholder is missing or not set', () => {

@@ -216,10 +216,7 @@ describe('Teams channel (Round 21, KGD-D9)', () => {
     ).toBeInTheDocument();
     expect(screen.queryByText('Incoming Webhook URL')).toBeNull();
     const trigger = screen.getByRole('button', { name: 'Where do I find this?' });
-    expect(document.getElementById(trigger.getAttribute('aria-controls') as string)).toHaveAttribute(
-      'aria-label',
-      'Create a Teams Workflows webhook',
-    );
+    expect(trigger.closest('[data-key-guide]')).toHaveAttribute('data-key-guide', 'teams-workflow');
     expect(screen.getByRole('combobox', { name: 'Message format' })).toHaveTextContent('Adaptive Card (Workflows)');
   });
 

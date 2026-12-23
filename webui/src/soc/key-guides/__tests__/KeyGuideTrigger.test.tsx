@@ -69,17 +69,28 @@ describe('KeyGuideTrigger', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('names its region from the index before the chunk loads, and wires aria-controls', () => {
+  // Review KGD2-C5: closed, the region has no role and no name, so a query by the field's
+  // own label never meets the guide's title; open, it is named from the index before the
+  // chunk loads.
+  it('names its region from the index only while it is shown, before the chunk loads', async () => {
+    let finish: (m: PanelModule) => void = () => {};
+    loader.next = () => new Promise<PanelModule>((resolve) => (finish = resolve));
     render(<Host />);
     const trigger = screen.getByRole('button', { name: 'Where do I find this?' });
     expect(trigger).toHaveAttribute('aria-expanded', 'false');
     const region = document.getElementById(trigger.getAttribute('aria-controls') as string);
     expect(region).not.toBeNull();
-    expect(region).toHaveAttribute('role', 'region');
-    expect(region).toHaveAttribute('aria-label', 'Create a read-only Elasticsearch API key');
+    expect(region).not.toHaveAttribute('role');
+    expect(region).not.toHaveAttribute('aria-label');
+    expect(screen.queryByLabelText(/Elasticsearch API key/)).toBeNull();
     expect(region).toHaveAttribute('hidden');
     expect(region).toHaveAttribute('inert');
     expect(region).toHaveAttribute('aria-hidden', 'true');
+    fireEvent.click(trigger);
+    expect(await screen.findByTestId('key-guide-loading')).toBeInTheDocument();
+    expect(region).toHaveAttribute('role', 'region');
+    expect(region).toHaveAttribute('aria-label', 'Create a read-only Elasticsearch API key');
+    await act(async () => finish({ default: FakePanel }));
   });
 
   it('opens in place, keeps focus on the trigger and loads the panel', async () => {
@@ -114,6 +125,11 @@ describe('KeyGuideTrigger', () => {
     render(<Host />);
     fireEvent.click(screen.getByRole('button', { name: 'Where do I find this?' }));
     expect(await screen.findByText('The steps could not load. Reload the page to try again.')).toBeInTheDocument();
+    // Review KX-11: announced politely, with the warning glyph.
+    const failed = screen.getByTestId('key-guide-failed');
+    expect(failed).toHaveAttribute('role', 'status');
+    expect(failed.querySelector('svg.text-warning-text')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Create a read-only Elasticsearch API key' })).toContainElement(failed);
     const link = screen.getByRole('link', { name: /Open in Help Center/ });
     expect(link).toHaveAttribute('href', '/docs/0.2/sources/keys/#elasticsearch-read-key');
     expect(screen.getByRole('button', { name: 'Where do I find this?' })).toBeInTheDocument();
@@ -154,6 +170,28 @@ describe('KeyGuideTrigger', () => {
     const region = document.getElementById(trigger.getAttribute('aria-controls') as string) as HTMLElement;
     expect(region).toHaveAttribute('hidden');
     expect(region).toHaveAttribute('inert');
+  });
+
+  // Review KGD2-C8: the failure line's Help Center address is the one `docsArticleUrl` builds
+  // (the trigger keeps its own copy so its chunk stays off the Settings preload lists).
+  it('builds the same Help Center address as docsArticleUrl', async () => {
+    const { guideHelpUrl } = await import('../KeyGuideTrigger');
+    const { docsArticleUrl } = await import('@/lib/docs-url');
+    for (const version of ['0.2.2', '1.10.0', 'unknown', ' 0.3.0 ']) {
+      for (const help of ['sources/keys/#x', '/administration/keys/', 'sources/keys/']) {
+        expect(guideHelpUrl({ help }, version)).toBe(docsArticleUrl(help, version));
+      }
+    }
+  });
+
+  // Review KX-17: the loading frame is drawn like the panel it becomes.
+  it('draws the loading frame with the panel frame', async () => {
+    const { GUIDE_FRAME } = await import('../KeyGuideTrigger');
+    loader.next = () => new Promise<PanelModule>(() => {});
+    render(<Host />);
+    fireEvent.click(screen.getByRole('button', { name: 'Where do I find this?' }));
+    const frame = await screen.findByTestId('key-guide-loading');
+    for (const name of GUIDE_FRAME.split(' ')) expect(frame).toHaveClass(name);
   });
 
   it('takes a label for Browse connectors', () => {

@@ -26,7 +26,7 @@ import { useReturnFocus } from '@/soc/hooks/useReturnFocus';
 import { InlineMarks } from './marks';
 import { Button } from '@/ui/button';
 
-import { GuideImage, GuideLightbox } from './GuideFigure';
+import { GuideImage, GuideLightbox, PICTURE_MISSING, figureWidth } from './GuideFigure';
 import rawGuides from './guides.gen.json';
 import { applyPatterns } from './patterns';
 import type { GuidePatterns, KeyGuide, KeyGuideFigure, KeyGuidesFile, KeyGuideStep } from './types';
@@ -67,6 +67,9 @@ function figureNote(figure: KeyGuideFigure): string {
 const linkClass =
   'inline-flex items-center gap-1 rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring';
+
+/** A viewer button at its end: dimmed, still focusable, and inert to a press. */
+const END_BUTTON = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50';
 
 function NewTab() {
   return <span className="sr-only"> (opens in a new tab)</span>;
@@ -138,10 +141,21 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
   );
   const [selected, setSelected] = React.useState(0);
   const [live, setLive] = React.useState('');
-  const [broken, setBroken] = React.useState(false);
+  // One picture that fails means the bundle has none (they all come from the same Help
+  // Center files), so the viewer, its buttons and every See the picture go, and one line
+  // says so under the steps (review KX-12).
+  const [missing, setMissing] = React.useState(false);
   const [zoom, setZoom] = React.useState<{ step: number; figure: KeyGuideFigure } | null>(null);
   const viewerRef = React.useRef<HTMLElement | null>(null);
+  const missingRef = React.useRef<HTMLParagraphElement | null>(null);
+  // The viewer's picture box: Enlarge shows only while the picture is drawn narrower than
+  // its own width, because full size is never wider than that (review KX-7).
+  const [frame, setFrame] = React.useState<HTMLDivElement | null>(null);
+  const frameWidth = useElementWidth(frame);
   const opener = useReturnFocus();
+  const onBroken = React.useCallback((failed: boolean) => {
+    if (failed) setMissing(true);
+  }, []);
 
   if (!guide) return null;
   const Heading = `h${headingLevel}` as 'h3' | 'h4' | 'h5';
@@ -149,13 +163,15 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
 
   const choose = (index: number) => {
     const next = Math.max(0, Math.min(index, pictures.length - 1));
+    if (next === selected) return;
     setSelected(next);
-    setBroken(false);
     setLive(`Picture ${next + 1} of ${pictures.length}: step ${pictures[next].step}`);
   };
 
+  // A picture the dialog could not load takes See the picture away while the dialog is open,
+  // so focus then lands on the one line that says the pictures are missing.
   const openZoom = (event: React.MouseEvent<HTMLButtonElement>, picture: { step: number; figure: KeyGuideFigure }) => {
-    opener.remember(event.currentTarget);
+    opener.remember(event.currentTarget, { empty: () => missingRef.current });
     setZoom(picture);
   };
 
@@ -171,11 +187,15 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
   };
 
   const help = docsArticleUrl(guide.help, CONSOLE_RELEASE_IDENTITY.version);
+  const atStart = selected <= 0;
+  const atEnd = selected >= pictures.length - 1;
+  const fullSize = current !== undefined && frameWidth !== null && frameWidth >= figureWidth(current.figure);
 
   return (
     <div
       ref={setRoot}
-      className="@container/keyguide surface-panel space-y-4 rounded-lg p-4 text-sm"
+      // The trigger's loading frame draws the same edge and fill (`GUIDE_FRAME`, review KX-17).
+      className="@container/keyguide surface-panel rounded-lg border border-border space-y-4 p-4 text-sm"
       data-testid="key-guide-panel"
       data-guide={guide.id}
       data-viewer={wide ? 'inline' : 'button'}
@@ -208,7 +228,7 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
               <InlineMarks text={step.text} />
             </p>
             <StepCode step={step} index={index} patterns={patterns} />
-            {step.figure ? (
+            {step.figure && !missing ? (
               <Button
                 type="button"
                 variant="link"
@@ -225,7 +245,13 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
         ))}
       </ol>
 
-      {wide && current ? (
+      {missing && pictures.length ? (
+        <p ref={missingRef} tabIndex={-1} className="text-sm text-muted-foreground focus:outline-none" data-testid="key-guide-picture-missing">
+          {PICTURE_MISSING}
+        </p>
+      ) : null}
+
+      {wide && current && !missing ? (
         <section
           ref={viewerRef}
           aria-label="Pictures"
@@ -240,16 +266,27 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
               Picture {Math.min(selected, pictures.length - 1) + 1} of {pictures.length}
             </p>
           </div>
-          <GuideImage
-            key={`${current.step}`}
-            figure={current.figure}
-            eager={selected === 0}
-            onBroken={setBroken}
-            className="loading-land"
-          />
-          {broken ? null : <p className="text-xs text-muted-foreground">{figureNote(current.figure)}</p>}
+          <div ref={setFrame} data-testid="key-guide-picture-frame">
+            <GuideImage
+              key={`${current.step}`}
+              figure={current.figure}
+              eager={selected === 0}
+              onBroken={onBroken}
+              className="loading-land"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{figureNote(current.figure)}</p>
+          {/* At either end the button is dimmed with aria-disabled, never disabled, so the
+              focus that pressed it stays on it (review KX-2, WCAG 2.4.3). */}
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={selected <= 0} onClick={() => choose(selected - 1)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-disabled={atStart || undefined}
+              className={END_BUTTON}
+              onClick={() => (atStart ? undefined : choose(selected - 1))}
+            >
               <ChevronLeft aria-hidden />
               Previous picture
             </Button>
@@ -257,13 +294,14 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
               type="button"
               variant="outline"
               size="sm"
-              disabled={selected >= pictures.length - 1}
-              onClick={() => choose(selected + 1)}
+              aria-disabled={atEnd || undefined}
+              className={END_BUTTON}
+              onClick={() => (atEnd ? undefined : choose(selected + 1))}
             >
               Next picture
               <ChevronRight aria-hidden />
             </Button>
-            {broken ? null : (
+            {fullSize ? null : (
               <Button type="button" variant="ghost" size="sm" onClick={(event) => openZoom(event, current)}>
                 <Maximize2 aria-hidden />
                 Enlarge
@@ -291,7 +329,10 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
             <NewTab />
           </a>
         ))}
+        {/* Every link here opens a new tab, so each leads with the same glyph and their text
+            lines up (review KX-13). */}
         <a href={help} target="_blank" rel="noopener noreferrer" className={linkClass} data-testid="key-guide-help">
+          <ExternalLink className="size-3.5 shrink-0" aria-hidden />
           Open in Help Center
           <NewTab />
         </a>
@@ -303,6 +344,7 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
             rel="noopener noreferrer"
             className={cn(linkClass, 'font-normal')}
           >
+            <ExternalLink className="size-3.5 shrink-0" aria-hidden />
             See also: {see.title}
             <NewTab />
           </a>
@@ -313,6 +355,7 @@ export default function KeyGuidePanel({ guideId, patterns, headingLevel = 4 }: K
         figure={zoom ? { ...zoom.figure, title: pictureCaption(zoom.step, zoom.figure) } : null}
         onOpenChange={(open) => (open ? undefined : setZoom(null))}
         onCloseAutoFocus={opener.onCloseAutoFocus}
+        onBroken={onBroken}
       />
     </div>
   );

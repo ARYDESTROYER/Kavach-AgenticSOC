@@ -134,7 +134,7 @@ describe('Connection section key guides', () => {
     expect(draftPatterns(fed)).toEqual({ values: ['logs-a-*', 'logs-b-*'], of: 'source' });
     const { unmount } = render(<Harness manifest={ES} initial={fed} />);
     let panel = await openGuide('es_api_key');
-    expect(within(panel).getByTestId('key-guide-code-3')).toHaveTextContent('"names": ["logs-a-*","logs-b-*"]');
+    expect(within(panel).getByTestId('key-guide-code-3')).toHaveTextContent('"names": ["logs-a-*", "logs-b-*"]');
     unmount();
     render(<Harness manifest={ES} initial={{ ...draftFrom(ES, null), pattern: '*' }} />);
     panel = await openGuide('es_api_key');

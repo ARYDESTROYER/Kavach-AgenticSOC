@@ -30,7 +30,10 @@ describe('KeysStep key guides', () => {
     const keys = screen.getByTestId('wizard-ai-keys');
     const triggers = within(keys).getAllByRole('button', { name: 'Where do I find this?' });
     expect(triggers).toHaveLength(2);
-    const regions = triggers.map((t) => document.getElementById(t.getAttribute('aria-controls') as string));
-    expect(regions.map((r) => r?.getAttribute('aria-label'))).toEqual(['Create an OpenAI API key', 'Create an Anthropic API key']);
+    // A closed region is unnamed (review KGD2-C5): each trigger's host names its guide.
+    expect(triggers.map((t) => t.closest('[data-key-guide]')?.getAttribute('data-key-guide'))).toEqual(['openai-key', 'anthropic-key']);
+    triggers.forEach((t) => expect(document.getElementById(t.getAttribute('aria-controls') as string)).not.toBeNull());
+    // Unanchored, the field's label meets only its field, never a guide's title.
+    expect(screen.getAllByLabelText(/OpenAI API key/i)).toHaveLength(1);
   });
 });
