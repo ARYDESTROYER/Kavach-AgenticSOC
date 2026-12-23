@@ -7,7 +7,7 @@
  *
  *                         [mark 40]
  *                    Good morning, Priya                         text-4xl
- *      Since 09:12: 40 new cases (6 critical) and 1 new campaign.    the line slot
+ *  Since 09:12 (UTC): 40 new cases (6 critical) and 1 new campaign.    the line slot
  *   +-- composer (the same 88px composer as in a conversation) --+   (the dock)
  *                Answers can be wrong. Check the evidence.           trust line
  *   [tile 104px][tile 104px]                                         2 x 2, gap 12px

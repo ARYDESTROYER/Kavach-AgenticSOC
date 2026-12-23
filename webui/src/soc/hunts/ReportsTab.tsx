@@ -170,7 +170,11 @@ export function ReportsTab({ schedule, reports, runId, leadKey, canReadSources, 
                   className={cn(
                     'flex w-full flex-col gap-0.5 border-l-2 border-transparent py-2 text-left text-sm hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
                     PANEL_PADDING_X,
-                    active && 'border-l-primary bg-muted',
+                    // A forced palette draws the reserved transparent rule in CanvasText on
+                    // every row: Canvas hides it, and the selected row's rule is Highlight.
+                    active
+                      ? 'border-l-primary bg-muted forced-colors:border-l-[Highlight]'
+                      : 'forced-colors:border-l-[Canvas]',
                   )}
                   data-testid="hunt-day-row"
                 >

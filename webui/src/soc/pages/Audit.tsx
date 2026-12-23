@@ -171,7 +171,6 @@ function retentionText(retention: AuditRetention | null): string | null {
   return null;
 }
 
-/** Is the key press a shortcut the page may act on (not typing, not in a menu or another dialog)? */
 /**
  * The scope line's zone (Round 21 UIG2): "UTC" for the UTC preference and for a local zone at
  * offset zero now (one spelling for one offset), else "local time (UTC+5:30)".
@@ -182,6 +181,7 @@ export function scopeZoneWords(zone: 'local' | 'utc', nowMs: number): string {
   return label === 'UTC' ? 'UTC' : `local time (${label})`;
 }
 
+/** Is the key press a shortcut the page may act on (not typing, not in a menu or another dialog)? */
 function shortcutTarget(event: KeyboardEvent): boolean {
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
   const target = event.target as HTMLElement | null;

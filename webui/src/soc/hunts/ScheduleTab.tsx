@@ -308,9 +308,14 @@ export function ScheduleTab({
 
       {/* The Settings save bar's chrome (Round 21 UIG2): a hairline above and below on the
           page's own background, no radius and no shadow. It holds the review's actions on this
-          tab (UIG2-D27): the header leaves them out here, so each shows once. */}
+          tab (UIG2-D27): the header leaves them out here, so each shows once. In Demo every
+          action is disabled and the page's notice says why, so the bar closes the page instead
+          of staying over its end. */}
       <div
-        className="sticky bottom-0 z-20 -mx-1 flex flex-wrap items-center justify-between gap-2 border-y border-border/90 bg-background px-4 py-3"
+        className={cn(
+          !demo && "sticky bottom-0 z-20",
+          "-mx-1 flex flex-wrap items-center justify-between gap-2 border-y border-border/90 bg-background px-4 py-3",
+        )}
         data-testid="hunt-schedule-actions"
       >
         <div className="min-w-0 text-sm">

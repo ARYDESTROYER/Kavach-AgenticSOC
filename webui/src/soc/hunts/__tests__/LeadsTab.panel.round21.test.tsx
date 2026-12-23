@@ -91,6 +91,8 @@ describe('the Leads panel', () => {
     expect(screen.queryByText('5 leads')).toBeNull();
     // The table sits flush: no bordered wrapper of its own.
     expect(panel.querySelector('.rounded-lg.border')).toBeNull();
+    // The Sample column holds its badge inside the cell's padding (96px, the badge about 52px).
+    expect(panel.querySelector('col[data-col="sample"]')).toHaveClass('w-24');
   });
 
   it('selection controls appear in the title row only while something is selected', async () => {
@@ -126,6 +128,8 @@ describe('the Leads panel', () => {
     const panel = list.closest('.surface-panel') as HTMLElement;
     expect(panel).not.toBeNull();
     expect(within(panel).getByRole('heading', { name: 'Leads' })).toBeInTheDocument();
+    // It counts its rows as the desktop panel does.
+    expect(panel.querySelector('[data-panel-count]')).toHaveTextContent('5');
     expect(screen.getByTestId('hunt-leads-zone')).toHaveTextContent('reviewed dates in Europe/London');
     expect(list.className).not.toMatch(/rounded-md border/);
   });
@@ -149,6 +153,23 @@ describe('the Suppressions panel', () => {
     resolve({ items: rows(), next: null, more_in_reports: 0 });
     await table();
     expect(await screen.findByTestId('hunt-suppressions')).toBeInTheDocument();
+  });
+
+  it('stays while a filter change reads the leads again, and reads its own list once', async () => {
+    renderTab();
+    await table();
+    expect(await screen.findByTestId('hunt-suppressions')).toBeInTheDocument();
+    await waitFor(() => expect(api.listHuntSuppressions).toHaveBeenCalledTimes(1));
+    // The next leads read stays pending: the leads show their loading frame meanwhile.
+    api.listHuntLeads.mockReturnValue(new Promise(() => {}));
+    const trigger = screen.getByRole('combobox', { name: 'State' });
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Promoted to a case' }));
+    await waitFor(() => expect(api.listHuntLeads).toHaveBeenLastCalledWith(expect.objectContaining({ state: 'promoted' }), expect.anything()));
+    expect(screen.queryAllByTestId('hunt-lead-row')).toHaveLength(0);
+    expect(screen.getByTestId('hunt-suppressions')).toBeInTheDocument();
+    expect(api.listHuntSuppressions).toHaveBeenCalledTimes(1);
   });
 
   it('shows under a leads load failure too', async () => {

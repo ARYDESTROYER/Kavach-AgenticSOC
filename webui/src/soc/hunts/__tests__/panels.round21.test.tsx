@@ -148,6 +148,19 @@ describe('the Reports tab on panels', () => {
     for (const row of rows.filter((r) => r !== current[0])) expect(row).toHaveClass('border-transparent');
   });
 
+  it('in forced colours only the selected day row keeps its start rule, in Highlight', async () => {
+    renderPage();
+    const rows = await screen.findAllByTestId('hunt-day-row');
+    const current = rows.find((r) => r.getAttribute('aria-current') === 'true') as HTMLElement;
+    expect(current).toHaveClass('forced-colors:border-l-[Highlight]');
+    expect(current).not.toHaveClass('forced-colors:border-l-[Canvas]');
+    for (const row of rows.filter((r) => r !== current)) {
+      // A forced palette draws the reserved transparent rule in CanvasText; Canvas hides it.
+      expect(row).toHaveClass('forced-colors:border-l-[Canvas]');
+      expect(row).not.toHaveClass('forced-colors:border-l-[Highlight]');
+    }
+  });
+
   it('the report pane holds the five panels in order as h3', async () => {
     renderPage();
     const report = await screen.findByTestId('hunt-report');
@@ -181,6 +194,12 @@ describe('the Reports tab on panels', () => {
     const actions = within(lead).getByTestId('lead-actions');
     const rail = within(actions).getByRole('group', { name: 'Grade this lead' });
     expect(within(rail).getAllByRole('button').map((b) => b.textContent)).toEqual(['Useful', 'Benign', 'Not enough information']);
+    // The pressed grade takes SegmentedControl's selected fill: the muted fill is nearly the
+    // panel's own (about 1.08:1) and hides it.
+    for (const b of within(rail).getAllByRole('button')) {
+      expect(b).toHaveClass('aria-pressed:bg-accent/70', 'aria-pressed:text-foreground');
+      expect(b).not.toHaveClass('aria-pressed:bg-muted');
+    }
     const promote = within(actions).queryByRole('button', { name: 'Promote' });
     if (promote) expect(promote.className).not.toMatch(/bg-primary/);
     expect(within(actions).queryByRole('button', { name: 'Investigate' })).toBeNull();

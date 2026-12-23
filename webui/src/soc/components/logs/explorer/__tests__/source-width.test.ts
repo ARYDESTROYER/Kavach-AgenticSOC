@@ -1,7 +1,7 @@
 /**
  * The Logs table's Source column width (Round 21 UIG2-D16): the widest short name plus the cell
- * chrome, between 132 and 224 px, never more than the room the other columns leave, and 132 when
- * they already overflow. A name is measured as text, never parsed as markup (#9).
+ * chrome, between 132 and 224 px, when the room the other columns leave holds it, else 132 (and
+ * 132 when they already overflow). A name is measured as text, never parsed as markup (#9).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -34,9 +34,20 @@ describe('sourceColumnWidth', () => {
 
   it('never more than the room left, and 132 when there is none', () => {
     const names = ['x'.repeat(80)];
-    expect(sourceColumnWidth(names, 180, perChar(6))).toBe(180);
     expect(sourceColumnWidth(names, 40, perChar(6))).toBe(SOURCE_COL_MIN);
     expect(sourceColumnWidth(names, -300, perChar(6))).toBe(SOURCE_COL_MIN);
+    expect(sourceColumnWidth(names, 400, perChar(6))).toBe(SOURCE_COL_MAX);
+  });
+
+  it('grows only to a width the room holds whole, else stays at 132 and leaves Message the room', () => {
+    // "Splunk Enterprise Security": 26 characters at 6 px, 202 px with the chrome.
+    const names = ['Splunk Enterprise Security'];
+    const wanted = Math.ceil(26 * 6 + SOURCE_CELL_CHROME);
+    expect(sourceColumnWidth(names, wanted, perChar(6))).toBe(wanted);
+    expect(sourceColumnWidth(names, wanted + 0.9, perChar(6))).toBe(wanted);
+    // A column that would still cut the name takes nothing from Message.
+    expect(sourceColumnWidth(names, wanted - 1, perChar(6))).toBe(SOURCE_COL_MIN);
+    expect(sourceColumnWidth(['x'.repeat(80)], 180, perChar(6))).toBe(SOURCE_COL_MIN);
   });
 
   it('falls back to the estimate without a canvas or with a zero measure', () => {

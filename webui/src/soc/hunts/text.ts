@@ -493,7 +493,6 @@ export function telemetryText(t: HuntTelemetryFinding): string {
 
 /* ---------------------------------------------------------------- helpers -- */
 
-/** "1 lead", "3 leads". */
 /** The two formatters `ranLine` reads (a subset of `BoundTimeFormat`). */
 export interface RunLineFormat {
   dayTime: (value: string) => string;
@@ -522,6 +521,7 @@ export function ranLine(
   return `${verb} ${t.range(report.started_at, report.finished_at)}`;
 }
 
+/** "1 lead", "3 leads". */
 export function plural(n: number, word: string, many?: string): string {
   return `${fmtNumber(n)} ${n === 1 ? word : (many ?? `${word}s`)}`;
 }

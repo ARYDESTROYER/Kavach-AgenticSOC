@@ -154,6 +154,25 @@ function writeStripHeight(phone: boolean, height: number): void {
   }
 }
 
+/**
+ * The table cell's font before a cell is drawn (Round 21 UIG2): the cells' text-xs, three
+ * quarters of the root font size, in the page's font, so a viewer's root size and text zoom
+ * are followed from the first answer.
+ */
+function fallbackCellFont(): { font: string; size: number } {
+  let root = 16;
+  let family = 'sans-serif';
+  try {
+    const rootSize = Number.parseFloat(window.getComputedStyle(document.documentElement).fontSize);
+    if (Number.isFinite(rootSize) && rootSize > 0) root = rootSize;
+    family = window.getComputedStyle(document.body).fontFamily || family;
+  } catch {
+    /* no layout engine: the defaults */
+  }
+  const size = root * 0.75;
+  return { font: `${size}px ${family}`, size };
+}
+
 /** "the last 24 hours" or the range's own words. */
 export function windowWords(from: string, to: string, zone: 'local' | 'utc'): string {
   const label = labelForRange(from, to, LOGS_PRESETS, zone);
@@ -233,8 +252,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const prefs = useOptionalPrefs();
   const [localColumns, setLocalColumns] = React.useState<ColumnState | undefined>(undefined);
   const isPhone = useIsMobile();
-  // Below 640px the header leaves out Shortcuts (UIG2-D8).
-  const smallScreen = !useMediaQuery('(min-width: 640px)');
+  // Below 640px the header leaves out Shortcuts (UIG2-D8), by the query Audit uses.
+  const smallScreen = useMediaQuery('(max-width: 639.98px)');
   const stripRef = React.useRef<HTMLDivElement>(null);
   const stripReserve = React.useMemo(() => readStripHeight(isPhone), [isPhone]);
   const wide = useMediaQuery('(min-width: 1400px)');
@@ -275,6 +294,9 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   const refreshRef = React.useRef(refresh);
   refreshRef.current = refresh;
   const [keysOpen, setKeysOpen] = React.useState(false);
+  // The keys dialog has no Radix trigger, so it hands focus back itself: to Shortcuts when that
+  // opened it, to whatever held focus when `?` did.
+  const keysReturnRef = React.useRef<HTMLElement | null>(null);
   const [fieldsSheet, setFieldsSheet] = React.useState(false);
   const [sidebarChoice, setSidebarChoice] = React.useState<boolean | null>(() => readSidebarChoice());
   const [open, setOpen] = React.useState<OpenEvent | null>(() => (url.ev ? { ref: url.ev, hint: null, index: null } : null));
@@ -328,22 +350,29 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   // The Source column fits the searched sources' names (Round 21 UIG2-D16): it follows the
   // strip's source list, not each answer's rows, so it holds across searches of the same sources.
   const regionWidth = useElementWidth(tableRegion);
-  const sourceNames = React.useMemo(
-    () => sources.map((s) => shortSourceName(s.source_name || s.source_id)),
-    [sources],
-  );
-  const cellFont = React.useRef<{ font: string; size: number } | null>(null);
+  // Keyed on the names' text, so an answer naming the same sources keeps the same list.
+  const sourceKey = sources.map((s) => shortSourceName(s.source_name || s.source_id)).join('\u001f');
+  const sourceNames = React.useMemo(() => (sourceKey ? sourceKey.split('\u001f') : []), [sourceKey]);
+  // The font of a rendered body cell (else the table), read once per page visit after a commit
+  // has drawn one: during render the first answer's table is not in the page yet. A layout
+  // effect, so the corrected width is drawn before the first paint of the table.
+  const [cellFont, setCellFont] = React.useState<{ font: string; size: number } | null>(null);
+  React.useLayoutEffect(() => {
+    if (cellFont || typeof window === 'undefined') return;
+    // A selector list answers in document order, which puts the table before its cells: ask
+    // for a body cell first.
+    const region = tableRegion.current;
+    const cell = region?.querySelector('[data-testid="logs-table"] td') ?? region?.querySelector('[data-testid="logs-table"]');
+    if (!cell) return;
+    const style = window.getComputedStyle(cell);
+    const size = Number.parseFloat(style.fontSize);
+    if (style.font) setCellFont({ font: style.font, size: Number.isFinite(size) && size > 0 ? size : 12 });
+    // Each answer and each layout may be the first commit with a table in it.
+  }, [cellFont, search.data, isPhone]);
   const widthCache = React.useRef(new Map<string, number>());
   const sourceWidth = React.useMemo(() => {
     if (!tableColumns.includes('source') || !sourceNames.length) return SOURCE_COL_MIN;
-    if (!cellFont.current && typeof window !== 'undefined') {
-      // The font of a rendered cell (else the table), read once per page visit.
-      const cell = tableRegion.current?.querySelector('[data-testid="logs-table"] td, [data-testid="logs-table"]');
-      const style = cell ? window.getComputedStyle(cell) : null;
-      const size = style ? Number.parseFloat(style.fontSize) : 12;
-      if (style && style.font) cellFont.current = { font: style.font, size: Number.isFinite(size) ? size : 12 };
-    }
-    const font = cellFont.current ?? { font: '12px sans-serif', size: 12 };
+    const font = cellFont ?? fallbackCellFont();
     const measure = (text: string) => {
       const key = `${font.font}\u001f${text}`;
       const hit = widthCache.current.get(key);
@@ -353,9 +382,10 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
       return width;
     };
     const others = tableColumns.filter((id) => id !== 'source');
-    const available = regionWidth === null ? null : regionWidth - eventTableMinWidth(others);
+    // One pixel of slack: the measured width is rounded, so it can read up to half a pixel wide.
+    const available = regionWidth === null ? null : regionWidth - eventTableMinWidth(others) - 1;
     return sourceColumnWidth(sourceNames, available, measure);
-  }, [sourceNames, regionWidth, tableColumns]);
+  }, [sourceNames, regionWidth, tableColumns, cellFont]);
   const columnWidths = React.useMemo(() => ({ source: sourceWidth }), [sourceWidth]);
   const scaleMaxBySource = React.useMemo(() => {
     const out: Record<string, number> = {};
@@ -653,6 +683,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
         if (focusResults()) event.preventDefault();
       } else if (event.key === '?') {
         event.preventDefault();
+        const active = document.activeElement;
+        keysReturnRef.current = active instanceof HTMLElement && active !== document.body ? active : null;
         setKeysOpen(true);
       } else if (event.key === 'L' && event.shiftKey) {
         event.preventDefault();
@@ -717,7 +749,18 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
         // H3 and UIG2-D8: a visible word, from 640px only (a phone has no keyboard, and no
         // empty slot is drawn there).
         smallScreen ? undefined : (
-          <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={() => setKeysOpen(true)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            aria-keyshortcuts="?"
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              keysReturnRef.current = event.currentTarget;
+              setKeysOpen(true);
+            }}
+          >
             <Keyboard aria-hidden />
             Shortcuts
           </Button>
@@ -864,10 +907,8 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
     : null;
 
   const table = isPhone ? (
-    // The phone list keeps its own grammar, on the results panel's inset.
-    <div className={PANEL_PADDING_X}>
-      <EventPhoneList rows={rows} caption="Events matching the query" onOpenEvent={openRow} scaleMaxBySource={scaleMaxBySource} />
-    </div>
+    // Flush in the results panel as the table is (UIG2-D15): no card of its own inside it.
+    <EventPhoneList flush rows={rows} caption="Events matching the query" onOpenEvent={openRow} scaleMaxBySource={scaleMaxBySource} />
   ) : (
     <EventTable
       rows={rows}
@@ -978,20 +1019,7 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
   // The phone's Fields sheet keeps the sidebar's own heading; on the wide screen's panel the
   // panel's title names it.
   const sidebarInPanel = <FieldSidebar {...sidebarProps} heading={false} />;
-  const sidebar = (
-    <FieldSidebar
-      catalog={reads.catalog.data}
-      catalogFailed={reads.catalog.phase === 'error'}
-      shown={reads.shownFields.data}
-      total={chartTotal?.relation === 'eq' ? chartTotal : total}
-      selected={fieldColumns}
-      base={search.data ? { q: reads.run.q, from: reads.run.fromIso, to: reads.run.toIso, now_ms: reads.run.nowMs } : null}
-      onAddColumn={addColumn}
-      onRemoveColumn={removeColumn}
-      onFilter={onFilter}
-      onExists={onExists}
-    />
-  );
+  const sidebar = <FieldSidebar {...sidebarProps} />;
 
   return (
     <PageContainer variant="wide">
@@ -1217,7 +1245,17 @@ export function LogsExplorer({ opts }: LogsExplorerProps) {
           </SideSheetContent>
         </SideSheet>
         <Dialog open={keysOpen} onOpenChange={setKeysOpen}>
-          <DialogContent className="max-w-md">
+          <DialogContent
+            className="max-w-md"
+            onCloseAutoFocus={(event) => {
+              const back = keysReturnRef.current;
+              keysReturnRef.current = null;
+              if (back && back.isConnected) {
+                event.preventDefault();
+                back.focus();
+              }
+            }}
+          >
             <DialogHeader>
               <DialogTitle>Keyboard shortcuts</DialogTitle>
               <DialogDescription>Keys work while you are not typing in a field.</DialogDescription>

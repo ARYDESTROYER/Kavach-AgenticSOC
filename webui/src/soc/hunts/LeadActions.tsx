@@ -358,7 +358,7 @@ export function LeadActions({
                 disabled={demo || busy !== null}
                 className={cn(
                   "inline-flex h-7 items-center whitespace-nowrap rounded-sm px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
-                  "aria-pressed:bg-muted aria-pressed:text-foreground",
+                  "aria-pressed:bg-accent/70 aria-pressed:text-foreground",
                   "forced-colors:aria-pressed:outline forced-colors:aria-pressed:outline-1 forced-colors:aria-pressed:-outline-offset-1",
                   "disabled:pointer-events-none disabled:opacity-50",
                   focusRing,

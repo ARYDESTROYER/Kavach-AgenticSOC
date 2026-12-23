@@ -4,6 +4,8 @@
  * most. Each item is one button that opens the event. Values are text (#9). An alert carries
  * the one alert glyph after its level (Round 20, LOGS SPEC 6.3).
  */
+import { PANEL_PADDING_X } from '@/design-system';
+import { cn } from '@/lib/cn';
 import { isAlertRow } from '@/lib/record-kind';
 import type { LogExploreRow } from '@/lib/types-logs';
 
@@ -21,14 +23,23 @@ export interface EventPhoneListProps {
   onOpenEvent: (row: LogExploreRow, index: number) => void;
   scaleMaxBySource?: Readonly<Record<string, number>>;
   emptyText?: string;
+  /**
+   * Inside a panel (Round 21 UIG2-D15): no edge, radius or fill of its own, a hairline above
+   * the first row, and rows on the panel's inset.
+   */
+  flush?: boolean;
 }
 
-export function EventPhoneList({ rows, caption, onOpenEvent, scaleMaxBySource, emptyText = 'No events to show.' }: EventPhoneListProps) {
+export function EventPhoneList({ rows, caption, onOpenEvent, scaleMaxBySource, emptyText = 'No events to show.', flush = false }: EventPhoneListProps) {
   const time = useTimeFormat();
   const names = useSourceNames();
   if (!rows.length) return <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>;
   return (
-    <ul aria-label={caption} className="divide-y divide-border/70 rounded-md border border-border bg-card" data-testid="event-phone-list">
+    <ul
+      aria-label={caption}
+      className={cn('divide-y divide-border/70', flush ? 'border-t border-border/70' : 'rounded-md border border-border bg-card')}
+      data-testid="event-phone-list"
+    >
       {rows.map((row, index) => {
         const source = row.source_name || names[row.source_id] || row.source_id;
         return (
@@ -37,7 +48,10 @@ export function EventPhoneList({ rows, caption, onOpenEvent, scaleMaxBySource, e
               type="button"
               onClick={() => onOpenEvent(row, index)}
               aria-label={`Open event at ${time.clock(row.ts_ms || row.ts, { seconds: true })} from ${source}`}
-              className="flex w-full min-w-0 flex-col gap-0.5 px-3 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              className={cn(
+                'flex w-full min-w-0 flex-col gap-0.5 py-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+                flush ? PANEL_PADDING_X : 'px-3',
+              )}
             >
               <span className="flex min-w-0 items-center gap-2 text-xs">
                 <span className="font-mono tabular-nums text-foreground">{time.clock(row.ts_ms || row.ts, { seconds: true })}</span>

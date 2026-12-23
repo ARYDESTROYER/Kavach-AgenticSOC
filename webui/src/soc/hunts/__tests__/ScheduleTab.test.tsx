@@ -328,6 +328,14 @@ describe('Save', () => {
     expect(await screen.findByRole('button', { name: 'Save' })).toBeDisabled();
     expect(within(screen.getByTestId('hunt-schedule-actions')).queryByText('Demo mode: these reports cannot be changed.')).toBeNull();
     expect(screen.getByLabelText('Time (24 hour, HH:MM)')).toBeDisabled();
+    // Every action in it is disabled, so it closes the page instead of covering its end.
+    expect(screen.getByTestId('hunt-schedule-actions')).not.toHaveClass('sticky');
+  });
+
+  it('outside Demo the actions bar stays at the bottom of the view', async () => {
+    renderTab(realSchedule());
+    await screen.findByRole('button', { name: 'Save' });
+    expect(screen.getByTestId('hunt-schedule-actions')).toHaveClass('sticky', 'bottom-0');
   });
 });
 

@@ -4,7 +4,7 @@
  *
  *   [mark 32]
  *   Good afternoon, Aryan                                   h3, text-3xl
- *   Since 09:12: 5 new cases (2 critical) and Wazuh quiet…   or the capability line
+ *   Since 09:12 (UTC): 5 new cases (2 critical) and Wazuh…   or the capability line
  *   [tile][tile]                                             1 column of 3 below 560px,
  *   [tile][tile]                                             2 by 2 from 560px
  *   (Investigate) (Hunt) (Posture) (Report) (Learn the app) (All prompts)

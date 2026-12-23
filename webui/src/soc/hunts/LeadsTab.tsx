@@ -210,6 +210,10 @@ export function LeadsTab({
   const [error, setError] = React.useState<unknown>(null);
   const [nonce, setNonce] = React.useState(0);
   const [loadingMore, setLoadingMore] = React.useState(false);
+  // The Suppressions panel waits for the first leads answer (Round 21, UIG2 11.3), then stays
+  // through every later read: a filter change empties `rows` while it reads again.
+  const [leadsSettled, setLeadsSettled] = React.useState(false);
+  if (!leadsSettled && (rows || error)) setLeadsSettled(true);
 
   React.useEffect(() => {
     const controller = new AbortController();
@@ -406,6 +410,7 @@ export function LeadsTab({
       // named once in its caption (CX-12).
       <Panel
         title="Leads"
+        count={shown.length}
         padding="none"
         caption={<span data-testid="hunt-leads-zone">{`reviewed dates in ${zone}`}</span>}
       >
@@ -508,10 +513,10 @@ export function LeadsTab({
           Load more
         </Button>
       ) : null}
-      {/* Below the leads once they have settled (Round 21, UIG2 11.3): drawn under the
+      {/* Below the leads once they have first settled (Round 21, UIG2 11.3): drawn under the
           loading frame, the panel was pushed down when the taller table arrived, a 0.08
           first-load shift. */}
-      {rows || error ? <Suppressions demo={demo} canManage={grants.suppress} /> : null}
+      {leadsSettled ? <Suppressions demo={demo} canManage={grants.suppress} /> : null}
       <LeadSheet
         row={openRow}
         cache={reportCache.current}
@@ -776,7 +781,8 @@ export function LeadsTable({
             <col className="w-16" />
             <col className="w-[7.5rem]" />
             <col className="w-[13rem]" />
-            <col className="w-20" />
+            {/* Wide enough for the Sample badge inside the cell's padding (Round 21 UIG2). */}
+            <col className="w-24" data-col="sample" />
           </colgroup>
           <TableHeader>
             <TableRow>

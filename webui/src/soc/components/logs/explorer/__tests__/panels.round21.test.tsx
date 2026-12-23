@@ -24,6 +24,8 @@ const h = vi.hoisted(() => ({
   mobile: { current: false },
   wide: { current: true },
   small: { current: false },
+  region: { current: null as number | null },
+  measure: { current: (text: string, _font: string): number | null => text.length * 6 },
 }));
 vi.mock('@/lib/api-logs', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-logs')>()),
@@ -49,14 +51,16 @@ vi.mock('@/soc/demo', async (importOriginal) => ({
 vi.mock('@/lib/clipboard', () => ({ copyText: h.copyText, default: h.copyText }));
 vi.mock('@/soc/hooks/useMediaQuery', () => ({
   useIsMobile: () => h.mobile.current,
-  // The header's "640px and wider" query follows the phone flag; every other query reads wide.
-  useMediaQuery: (q: string) => (q === '(min-width: 640px)' ? !h.small.current : h.wide.current),
+  // The header's "below 640px" query follows the phone flag; every other query reads wide.
+  useMediaQuery: (q: string) => (q === '(max-width: 639.98px)' ? h.small.current : h.wide.current),
 }));
 // The test setup's canvas measures 0, so the Source column's measure is injected here.
 vi.mock('../source-width', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../source-width')>()),
-  measureCellText: (text: string) => text.length * 6,
+  measureCellText: (text: string, font: string) => h.measure.current(text, font),
 }));
+// The results region's measured width (null: not measured, as jsdom's observer reports).
+vi.mock('@/soc/hooks/useElementWidth', () => ({ useElementWidth: () => h.region.current }));
 
 import { ApiError } from '@/lib/api';
 import type { LogExploreResult, LogExploreRow, LogExploreSourceStatus, LogHistogramResult } from '@/lib/types-logs';
@@ -64,7 +68,8 @@ import { TooltipProvider } from '@/ui/tooltip';
 import { optsFromHash } from '@/soc/router';
 
 import { LogsExplorer } from '../LogsExplorer';
-import { SOURCE_CELL_CHROME } from '../source-width';
+import { SOURCE_CELL_CHROME, SOURCE_COL_MIN } from '../source-width';
+import { DEFAULT_EVENT_COLUMNS, eventTableMinWidth } from '../../event-columns';
 
 const WINDOW = { from_ms: 0, to_ms: 3_600_000, from_iso: '2026-12-13T02:00:00Z', to_iso: '2026-12-13T03:00:00Z', now_ms: 3_600_000 };
 
@@ -147,9 +152,12 @@ beforeEach(() => {
   h.mobile.current = false;
   h.wide.current = true;
   h.small.current = false;
+  h.region.current = null;
+  h.measure.current = (text: string) => text.length * 6;
 });
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   window.location.hash = '';
 });
 
@@ -207,6 +215,9 @@ describe('LogsExplorer on panels (UIG2)', () => {
     await screen.findAllByTestId('event-row');
     const shortcuts = screen.getByRole('button', { name: 'Shortcuts' });
     expect(shortcuts.closest('[data-page-header-menu]')).not.toBeNull();
+    // Set up as its Audit twin: it names its key and the dialog it opens.
+    expect(shortcuts).toHaveAttribute('aria-keyshortcuts', '?');
+    expect(shortcuts).toHaveAttribute('aria-haspopup', 'dialog');
     fireEvent.click(shortcuts);
     expect(await screen.findByRole('dialog', { name: 'Keyboard shortcuts' })).toBeInTheDocument();
     unmount();
@@ -215,6 +226,42 @@ describe('LogsExplorer on panels (UIG2)', () => {
     await screen.findAllByTestId('event-row');
     expect(screen.queryByRole('button', { name: 'Shortcuts' })).toBeNull();
     expect(document.querySelector('[data-page-header-menu]')).toBeNull();
+  });
+
+  it('Shortcuts returns focus when its dialog closes', async () => {
+    show();
+    await screen.findAllByTestId('event-row');
+    const shortcuts = screen.getByRole('button', { name: 'Shortcuts' });
+    act(() => shortcuts.focus());
+    fireEvent.click(shortcuts);
+    const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull());
+    await waitFor(() => expect(shortcuts).toHaveFocus());
+  });
+
+  it('the ? key hands focus back to where it was', async () => {
+    show();
+    await screen.findAllByTestId('event-row');
+    const refresh = screen.getByRole('button', { name: 'Refresh results' });
+    act(() => refresh.focus());
+    fireEvent.keyDown(refresh, { key: '?' });
+    const dialog = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Keyboard shortcuts' })).toBeNull());
+    await waitFor(() => expect(refresh).toHaveFocus());
+  });
+
+  it('on a phone the event list sits flush in the results panel, not as a card inside it', async () => {
+    h.mobile.current = true;
+    show();
+    const list = await screen.findByTestId('event-phone-list');
+    expect(screen.getByTestId('logs-results')).toContainElement(list);
+    const classes = list.className.split(/\s+/);
+    for (const card of ['border', 'rounded-md', 'bg-card']) expect(classes).not.toContain(card);
+    expect(list).toHaveClass('border-t');
+    // Its rows sit on the panel's inset, as the status line does.
+    expect(within(list).getAllByRole('button')[0]).toHaveClass('px-4');
   });
 
   it('the picker is size sm', async () => {
@@ -239,5 +286,64 @@ describe('LogsExplorer on panels (UIG2)', () => {
     const header = screen.getByRole('columnheader', { name: 'Source' });
     const width = col?.style.width || header.style.width;
     expect(width).toBe(`${expected}px`);
+  });
+
+  it('the first answer measures the names in the cell\'s own font, not a fixed 12 px', async () => {
+    // A viewer at twice the root size: the cells read 24 px, and names measure twice as wide.
+    const real = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
+      const style = real(el, pseudo);
+      if (!(el instanceof HTMLTableCellElement) || !el.closest('[data-testid="logs-table"]')) return style;
+      return new Proxy(style, {
+        get: (target, prop) => {
+          if (prop === 'font') return '400 24px TestSans';
+          if (prop === 'fontSize') return '24px';
+          const value = Reflect.get(target, prop) as unknown;
+          return typeof value === 'function' ? (value as (...a: unknown[]) => unknown).bind(target) : value;
+        },
+      });
+    });
+    h.measure.current = (text: string, font: string) => text.length * (font.includes('24px') ? 12 : 6);
+    const name = 'Prod Elastic';
+    h.searchLogs.mockResolvedValue(
+      result({ rows: rows(3).map((r) => ({ ...r, source_name: name })), sources: [source({ source_name: name })] }),
+    );
+    show();
+    await screen.findAllByTestId('event-row');
+    // 12 characters at 12 px plus the chrome, from the first answer (no second search).
+    const header = screen.getByRole('columnheader', { name: 'Source' });
+    const col = screen.getByTestId('logs-table').querySelector('col[data-col="source"], colgroup col:nth-child(2)') as HTMLElement | null;
+    await waitFor(() => expect(col?.style.width || header.style.width).toBe(`${12 * 12 + SOURCE_CELL_CHROME}px`));
+  });
+
+  it('the Source column never takes room the region does not have', async () => {
+    const others = eventTableMinWidth(DEFAULT_EVENT_COLUMNS.filter((id) => id !== 'source'));
+    const name = 'Splunk Enterprise Security';
+    const wanted = 26 * 6 + SOURCE_CELL_CHROME;
+    h.searchLogs.mockResolvedValue(
+      result({ rows: rows(3).map((r) => ({ ...r, source_name: name })), sources: [source({ source_name: name })] }),
+    );
+    const widthOf = () => {
+      const header = screen.getByRole('columnheader', { name: 'Source' });
+      const col = screen.getByTestId('logs-table').querySelector('col[data-col="source"], colgroup col:nth-child(2)') as HTMLElement | null;
+      return col?.style.width || header.style.width;
+    };
+    // Room for the name whole, with the pixel of slack a rounded width needs: it fits.
+    h.region.current = others + wanted + 1;
+    const first = show();
+    await screen.findAllByTestId('event-row');
+    expect(widthOf()).toBe(`${wanted}px`);
+    first.unmount();
+    // Exactly the name's width: the rounded region may be half a pixel wide, so it does not.
+    h.region.current = others + wanted;
+    const second = show();
+    await screen.findAllByTestId('event-row');
+    expect(widthOf()).toBe(`${SOURCE_COL_MIN}px`);
+    second.unmount();
+    // Less room than the other columns take: it stays at 132.
+    h.region.current = others - 40;
+    show();
+    await screen.findAllByTestId('event-row');
+    expect(widthOf()).toBe(`${SOURCE_COL_MIN}px`);
   });
 });
