@@ -503,13 +503,15 @@ export const TestPanel = React.forwardRef<TestPanelHandle, TestPanelProps>(funct
           ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {/* Round 21 (FIX-X9): Stop and Run take one width, so the row never rewraps when a
+              run starts or ends (a phone-width bar moved every row below it). */}
           {running ? (
-            <Button type="button" size="sm" variant="outline" onClick={controller.stop}>
+            <Button type="button" size="sm" variant="outline" onClick={controller.stop} className="min-w-[6.75rem]">
               <Square className="size-3.5" aria-hidden />
               Stop
             </Button>
           ) : canManage && !hideRun ? (
-            <Button type="button" size="sm" onClick={() => void controller.run()} disabled={!target}>
+            <Button type="button" size="sm" onClick={() => void controller.run()} disabled={!target} className="min-w-[6.75rem]">
               <Play className="size-3.5" aria-hidden />
               {sessionRan || stored ? 'Run again' : 'Run test'}
             </Button>

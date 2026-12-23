@@ -77,6 +77,7 @@ describe('TestPanel', () => {
     const onStored = vi.fn();
     renderPanel({ onStored });
     expect(screen.getByText('This source has not been tested yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Run test' }).className).toContain('min-w-[6.75rem]');
     fireEvent.click(screen.getByRole('button', { name: 'Run test' }));
     await waitFor(() => expect(runMock).toHaveBeenCalledTimes(5));
     expect(runMock.mock.calls.map((c) => (c[0] as SourceTestRequest).group)).toEqual(['connection', 'identity', 'indices', 'data', 'preview']);
@@ -124,6 +125,8 @@ describe('TestPanel', () => {
     await waitFor(() => expect(runMock).toHaveBeenCalledTimes(2));
     expect(screen.getAllByText('Checking').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Waiting').length).toBeGreaterThan(0);
+    // Stop takes the width Run had, so the bar never rewraps when a run starts (FIX-X9).
+    expect(screen.getByRole('button', { name: 'Stop' }).className).toContain('min-w-[6.75rem]');
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     await act(async () => release(PASSING.identity));
     expect(screen.getAllByText('Stopped by you.').length).toBeGreaterThan(0);

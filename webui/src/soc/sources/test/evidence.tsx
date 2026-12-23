@@ -432,9 +432,12 @@ function C16View({ ev }: { ev: Ev }) {
 /**
  * Round 21 (FIX-X1): C24 Future-dated events, one row per feed: how many of its events are
  * dated more than a minute ahead of the test's time, and the latest. Feed ids are plain text.
+ * A stored check (no evidence) draws nothing.
  */
 function C24View({ ev }: { ev: Ev }) {
   const t = useTimeFormat();
+  // A stored report keeps no evidence: say nothing rather than "not known".
+  if (ev.future_total == null && !Array.isArray(ev.feeds)) return null;
   const rows = arr(ev.feeds).map((f) => [
     text(f.feed_id) || 'All data',
     <span key="n" className="tabular-nums">

@@ -122,6 +122,11 @@ describe('C24 and C16 in the words of each check (FIX-X1, FIX-X2)', () => {
     expect(screen.getByText(/Events dated in the future/)).toBeInTheDocument();
   });
 
+  it('draws nothing for a stored check, which keeps no evidence', () => {
+    const { container } = render(<CheckEvidence check={data('C24', {})} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
   it('renders a feed holding markup as text', () => {
     const { container } = render(
       <CheckEvidence check={data('C24', { future_total: 1, slack_seconds: 60, feeds: [{ feed_id: '<b>fw</b>', future: 1, latest: null }] })} />,
