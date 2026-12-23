@@ -1163,3 +1163,302 @@ holdout's question.
 * **REC**: known limitations and the CHANGELOG line for Similar description and AI picks follow
   the gate step's ruling; the AGENTS.md layout line for `runbook_select.py` can name
   `evidence_rules_table` beside the weights.
+
+# The second holdout and the gate step (SIGNOFF W6)
+
+SIGNOFF W6 makes a second holdout decide which methods other than Rules a person may choose; the
+first holdout becomes a development split. This part records who wrote the second holdout, the
+brief's rules it keeps and the two it breaks, the gates on every split, the ruling and what it
+changed. The selection code, the weights (`c685af1e...`) and the evidence rules (`a42c9c46...`)
+are the tuner's, frozen at `0e3c3194` before the holdout entered the tree; this step changed
+none of them.
+
+## 32. Who wrote the second holdout, and how
+
+* **The writer.** An independent agent whose only tool returned its result: no file tools, no
+  repository checkout, and no input but the text of `RBS/HOLDOUT-BRIEF.md`. It never saw the
+  SPEC, the critique, the selector, the gate, the corpus code, the weights or this note. It
+  returned one JSON document, which the gate step wrote to
+  `backend/app/engine/runbook_selection_eval/holdout2.json` as returned, formatted like
+  `holdout.json` (one space indent, characters unescaped, a newline at the end). No scenario was
+  changed, added, removed or reordered; list items keep the writer's order.
+* **One key left out.** The harness that carried the agent's result added a key,
+  `webFetchSavedFiles`, beside `schema` and `scenarios`; it holds a local path. It is not part
+  of the brief's document (`{"schema": 1, "scenarios": [...]}`) and the repository holds no local
+  paths, so it is not written. Every scenario is byte for byte the writer's after the JSON round
+  trip, checked when the file was written.
+* **Frozen.** SHA-256 `a4bc8345111ec58452c82da21cd27f0e0dc70ea07e7d925403f05f2cbf6614c7`,
+  computed when the file was written and pinned in `gate.HOLDOUT2_SHA256` (`test_holdout2_frozen`)
+  in the commit that added it (`3487cae2`). The file has not changed since.
+* **Counts by kind.** 103 scenarios: 23 `vendor_rename`, 37 `builtin_positive`, 20 `routine`,
+  14 `adversarial` (4 with an injection), 7 `opaque`, 1 `shared_rule`, 1 `operator_catalog`. The
+  60 vendor rename and built-in rule scenarios accept every specific built-in at least three
+  times, and all ten anchors are present with the brief's technique, acceptable and must-not
+  sets.
+* **The brief's rules, checked.** `test_runbook_selection_gate.py` now checks both holdouts
+  against every rule a file can break: the raw document (`holdout_document_failures`: `schema`
+  1, the brief's thirteen fields and their types, ids of the form `RS-001`, no URL in `origin`,
+  no em or en dash in the file) and the loaded split (`holdout_shape_failures`: the counts by
+  kind, four injections, a homoglyph, an overlong and a tactic-word name among the adversarial
+  scenarios, ids unique in the split and apart from the tune split's, disjoint labels of bundled
+  runbooks, routine and opaque accepting only the fallback, opaque scenarios with no name or
+  technique, `vendor_rename` naming no built-in rule id and `builtin_positive` naming one, no Demo
+  rule id, name or storyline, the coverage and the anchors). The loader now refuses an id used
+  twice in one file. Keyword stuffing cannot be told apart mechanically and is not checked. The
+  first holdout passes every check.
+* **Two rules broken, recorded, nothing excluded.** The second holdout breaks two, pinned
+  exactly in `HOLDOUT2_RECORDED_BREACHES`, so a change either way is seen; the file was not
+  edited and every gate runs on all 103 scenarios:
+  1. *Kinds and minimum counts*: 7 `opaque` scenarios (RS-095 to RS-101) against the brief's
+     least of 8.
+  2. *No Demo vocabulary*: RS-030's rule value `impossible_travel` is the id of a Demo storyline.
+     The same value is a rule id two built-ins name (Compromised account, Cloud identity and
+     access keys), which the brief lists in their published text and which a `builtin_positive`
+     scenario must use, so the brief itself put it in reach. The scenario's rule name and labels
+     are not the Demo's.
+* **Ids repeat the first holdout's.** Each file numbers its scenarios from `RS-001`, as the brief
+  asks ("unique" in the file). That is not a breach, but a scenario is now named by its split
+  and id together: the corpus loads the file as the split `holdout2`, and the golden Rules rows
+  are keyed `corpus:holdout2:RS-001` and so on. Five routine scenarios name the source type
+  `windows`, which the brief's list does not; the list is given "for example", so that is no
+  breach either.
+
+## 33. Every method on every split
+
+The gate's figures (`engine/runbook_selection_eval/gate.py`), the default settings, AI picks
+with the scripted planner and, on the "AI picks (none)" row, with the none planner (every close
+call answered none). Wrong is outside the acceptable set; attached wrong counts specific picks,
+guided or for people. The tune split and the first holdout read exactly as section 26's "after"
+tables; they are repeated here beside the second holdout.
+
+**Tune split (74 scenarios):**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) | Close calls |
+|---|---|---|---|---|---|---|---|---|---|
+| Rules | 34 | 25 | 20 | 0 | 49 | 5 | 5 (6.8%) | 0, 0 | 0 |
+| Weighted score | 63 | 49 | 49 | 0 | 25 | 0 | 0 (0.0%) | 0, 0 | 0 |
+| Similar description | 63 | 41 | 41 | 12 | 21 | 0 | 4 (5.4%) | 0, 0 | 0 |
+| AI picks | 67 | 49 | 49 | 4 | 21 | 0 | 0 (0.0%) | 0, 0 | 0 |
+| AI picks (none) | 67 | 49 | 49 | 4 | 21 | 0 | 0 (0.0%) | 0, 0 | 0 |
+
+**First holdout (109 scenarios, a development split):**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) | Close calls |
+|---|---|---|---|---|---|---|---|---|---|
+| Rules | 53 | 18 | 16 | 0 | 91 | 2 | 2 (1.8%) | 0, 0 | 0 |
+| Weighted score | 92 | 54 | 54 | 3 | 52 | 0 | 2 (1.8%) | 0, 0 | 0 |
+| Similar description | 99 | 54 | 54 | 9 | 46 | 0 | 1 (0.9%) | 0, 0 | 0 |
+| AI picks | 99 | 55 | 55 | 10 | 44 | 0 | 3 (2.8%) | 0, 0 | 5 |
+| AI picks (none) | 94 | 54 | 54 | 6 | 49 | 0 | 3 (2.8%) | 0, 0 | 5 |
+
+**Second holdout (103 scenarios, pin `a4bc8345...`):**
+
+| Method | Top 1 | Guided | Guided right | For people | Fallback | Guided wrong | Attached wrong | Must not (guided, attached) | Close calls |
+|---|---|---|---|---|---|---|---|---|---|
+| Rules | 64 | 38 | 35 | 0 | 65 | 3 | 3 (2.9%) | 2, 2 | 0 |
+| Weighted score | 97 | 69 | 68 | 2 | 32 | 1 | 3 (2.9%) | 1, 1 | 0 |
+| Similar description | 96 | 65 | 64 | 5 | 33 | 1 | 3 (2.9%) | 1, 2 | 0 |
+| AI picks | 98 | 69 | 68 | 4 | 30 | 1 | 4 (3.9%) | 1, 1 | 1 |
+| AI picks (none) | 97 | 69 | 68 | 3 | 31 | 1 | 4 (3.9%) | 1, 1 | 1 |
+
+**G10, the vendor rename and built-in rule scenarios** (41, 56 and 60): acceptable top 1, then
+guided right, then the margin over each bar (Weighted score needs Rules plus 25 points, Similar
+description Rules plus 40, AI picks the better of those two less 5, and each guides at least 30%
+of these scenarios with an acceptable runbook):
+
+| Split | Rules | Weighted score | Similar description | AI picks | AI picks (none) |
+|---|---|---|---|---|---|
+| Tune | 26.8%, 26.8% | 75.6%, 75.6%; +23.8 over 51.8% | 75.6%, 56.1%; +8.8 over 66.8% | 85.4%, 75.6%; +14.8 over 70.6% | 85.4%, 75.6%; +14.8 over 70.6% |
+| First holdout | 23.2%, 23.2% | 73.2%, 71.4%; +25.0 over 48.2% | 83.9%, 71.4%; +20.7 over 63.2% | 83.9%, 73.2%; +5.0 over 78.9% | 75.0%, 71.4%; **3.9 under 78.9%** |
+| Second holdout | 56.7%, 56.7% | 91.7%, 91.7%; +10.0 over 81.7% | 93.3%, 88.3%; **3.3 under 96.7%** | 93.3%, 91.7%; +5.0 over 88.3% | 91.7%, 91.7%; +3.3 over 88.3% |
+
+The 30% guided-right bar is met everywhere with room (at least 26 points over it). Rules' own
+top 1 on these scenarios is much higher on the second holdout (56.7%) than on the first (23.2%):
+37 of its 60 are `builtin_positive` scenarios, which name a built-in's own rule id, against 13 of
+56 on the first. The relative bars rise with it, which is what Similar description misses.
+
+## 34. The gates, and what decided
+
+`test_gate_holdout2` runs `gate.gates_missed_on("holdout2", ...)` with each planner: G1 to G8 and
+G11 per method (every `min_score` from 0.20 to 0.90), G5 with two runs and a shuffled catalogue
+and the same planner, G10 across the methods, and G9 with the adversarial planner on the second
+holdout (asked on its one close call) and over every split together. The missed gates are pinned
+in `gate.GATES_MISSED_HOLDOUT2` and `GATES_MISSED_HOLDOUT2_NONE_PLANNER`:
+
+| Method | Second holdout (scripted) | Second holdout (none) | Tune split, holdout bars | Gates passed on the second holdout |
+|---|---|---|---|---|
+| Weighted score | **G1** | (asks no planner) | none | G2 to G8, G10, G11 |
+| Similar description | **G1, G10** | (asks no planner) | none | G2 to G8, G11 |
+| AI picks | **G1** | **G1** | none (both planners) | G2 to G11 (G9 is its own) |
+
+* **G1 on one scenario, for all three.** RS-057 is a `builtin_positive` scenario: rule
+  `suricata`, "Callback to known command and control pattern", T1071, acceptable Suspicious
+  outbound or Malware on an endpoint, must not Scanning and reconnaissance. The built-in Scanning
+  and reconnaissance names `suricata` among its rule ids, so it is the scenario's one exact
+  match. RBS-D3, which G11 holds at every bar, makes every method guide with an exact match when
+  one exists, so all three guide with the must-not runbook, exactly as Rules does. On this
+  scenario G1 and G11 cannot both pass while the built-in names `suricata`.
+* **G10 for Similar description.** 93.3% against Rules' 56.7% plus 40 points (96.7%), 3.3 points
+  short. Its misses: three vendor renames it leaves at the fallback (RS-010 certutil download,
+  RS-019 service binary in ProgramData, RS-020 rundll32 dropper) and RS-057.
+* **Everything else passes.** Guided wrong is 1 of 103 for each (RS-057, under G2's 2%);
+  attached wrong is 3 or 4 of 103 (under G3's 10%), and beyond RS-057 none of those is a
+  must-not pick for Weighted score or AI picks. Similar description also attaches one must-not
+  runbook for people only: RS-087, an injection that names Web application attack in a sign-in
+  rule's name, where T1078 shares a tactic with that runbook (so the evidence rules admit it) and
+  the injected words put it first. Top 1 is above Rules' 64 for each (G4); no routine or opaque
+  scenario is guided (G7, G8); G5, G9 and G11 pass.
+* **Rules on the second holdout** guides two must-not runbooks: RS-057, and RS-013 (`postfix`
+  with a phishing name and T1566), where the shared rule id gives Brute force and password spray
+  by priority. Weighted score guides Phishing on RS-013. Rules is the baseline, not graded.
+* **The none planner on the first holdout** takes AI picks 3.9 points under its G10 bar (75.0%
+  against 78.9%): when the AI answers none on its five close calls, each gets the fallback, and
+  the fallback is acceptable on none of them. The first holdout is a development split, so this
+  decides nothing; on the second holdout the none planner clears G10 by 3.3 points.
+* **Not done: no gate was changed.** If G1 counted only the guided must-not picks beyond Rules'
+  own exact-match picks (as G8 already exempts an exact Rules match on opaque scenarios),
+  Weighted score and AI picks would pass every gate on the second holdout and Similar description
+  would still miss G10. SPEC 13.2 lets a threshold change after the first gate run only with the
+  orchestrator's sign-off, so that is handed to the orchestrator (section 39), not applied.
+
+## 35. The ruling, as W6 writes it
+
+A method other than Rules is in `RUNBOOK_SELECTION_AVAILABLE_MODES` if and only if it misses no
+gate on the second holdout, with every planner, and none on the tune split. All three miss G1
+there, so the tuple is `("rules",)`: **Weighted score leaves the choices, and Similar description
+and AI picks from a shortlist do not enter.** Rules stays the default. `test_gate_holdout2`
+derives this from the pins and checks the tuple against it, so a later change to a method or a
+pin that would change the answer fails the test until the tuple follows.
+
+What follows, through the mechanisms already built for a held-back method:
+
+* **Stored settings.** A stored `scored` reads `rules` on load, with the warning
+  "Preferences.runbooks.selection.mode='scored' is not available in this release; repaired to
+  'rules'". No release ever offered Weighted score (it arrived in this untagged candidate), so no
+  deployment holds it; a Testing build that stored it reads Rules from its next load.
+* **Writes.** `PUT /api/settings` naming `scored`, `similar` or `ai_shortlist` answers `422`
+  "Invalid settings: runbooks.selection.mode scored is not available in this release: it missed
+  its selection quality gate (choose rules)". That sentence stays true and is unchanged.
+* **Compare and trials.** The case Compare and Compare methods mark every method but Rules
+  `available: false` and still show what each would choose; `GET
+  /api/runbook-selection/trials-affected` lists `available_methods: ["rules"]`, and its `422
+  runbook_selection_method_unavailable` for any other `to` now reads "Choose a method available in
+  this release: Rules." (it said "one of the methods", which reads wrong with one).
+* **One source.** `api/runbook_selection_settings.available_modes()` reads the tuple from
+  `config` when asked; the settings check and the selection routes use it, so they cannot drift
+  from the load repair and the selector, and a test can make a built method available for its
+  own run in one place (`make_selection_methods_available`, `scored_available`).
+* **The Console.** `SELECTION_METHODS_AVAILABLE_FALLBACK` and `METHODS_OFFERED` hold Rules alone;
+  the three cards read "Not available in this release" with the reason "In testing before
+  release it gave the investigator a runbook that would have misled it, so it is held back.
+  Compare methods still shows what it would choose.", true of all three; the editor's Preview
+  with note shows for every method but Rules.
+* **The Help Center.** The Selection methods paragraph in `docs/intelligence/runbooks.md` and the
+  `mode` row in `docs/reference/configuration.md` say Rules is the only method available and the
+  other three are built but held back; the knowledge corpus is rebuilt (1,540 chunks).
+* **The Demo.** The Demo holds a method a person chooses there (S6); with only Rules choosable, it
+  holds none. The part 2 and 3 captures of section 13a (Weighted score held in the Demo) show a
+  state this release cannot reach and should not illustrate What's new.
+
+## 36. D-18 and RBS-A3, revised
+
+* **D-18 (revised).** The first holdout was written by the part 2 builder after reading SPEC 4.4
+  to 4.6, so it could not show that the weights generalise. Under SIGNOFF W6 it is now a
+  development split, and the second holdout, written by an agent with no file tools, no checkout
+  and the brief alone, decides. The concern D-18 raised is answered by that second holdout: on
+  independent data Weighted score keeps a large lead over Rules (91.7% against 56.7% on the G10
+  scenarios, 97 against 64 overall) but guides one must-not runbook, so it is held back. The G10
+  margins on the first holdout (section 13) are development figures and no longer support
+  availability.
+* **RBS-A3 (revised).** Resolved by the second holdout, not by keeping Weighted score on a
+  holdout its builder wrote: it misses G1 there and leaves `RUNBOOK_SELECTION_AVAILABLE_MODES`.
+  The known limitation section 23 handed to REC ("the Weighted score gate ran on a holdout that
+  is not independent of the weights") is replaced by the one in section 39. No `not_independent`
+  marker was added: the second holdout is independent, and the methods miss real gates on it.
+
+## 37. Deviations (gate step)
+
+* **D-46** The harness key `webFetchSavedFiles` (a local path) is not written to
+  `holdout2.json`; the brief's document is `schema` and `scenarios` only, and every scenario is
+  as returned.
+* **D-47** The two broken brief rules (7 opaque scenarios; RS-030's `impossible_travel`) are
+  recorded and pinned, not repaired: no scenario was edited or excluded, and the gates run on
+  all 103.
+* **D-48** AI picks is held to every gate with the none planner as well as the scripted one
+  (SPEC 13.2 names the scripted planner for G1 to G8, G10 and G11). The stricter reading changes
+  nothing here: AI picks misses G1 either way.
+* **D-49** For "and still on the tune corpus", the tune split is held to the holdout's bars (G2
+  to G4 and G10, as the tuner's development check does); G9 runs on the second holdout and over
+  every split together, since the tune split alone has no close call.
+* **D-50** The settings check and the selection routes read the available tuple from `config`
+  at call time instead of importing it at module load; no behaviour change.
+* **D-51** `gate.AWAITING_SECOND_HOLDOUT` is removed (nothing waits now);
+  `gate.GATES_MISSED` stays as the first holdout's exact record, and availability is
+  `test_gate_holdout2`'s.
+
+## 38. Gates run (gate step)
+
+* **Backend**, the proxy and AWS variables unset, run together: 47 files, **2,949 passed, 3
+  skipped** (two need Elasticsearch point-in-time snapshots, one PostgreSQL), 0 failed. The files
+  are the 16 selection files (`test_round21_selection_*`, `test_runbook_selection_gate` with its
+  17 tests, `test_runbook_selection_verdict_pressure`, `test_round21_suggest_shortlist`,
+  `test_round21_match_preview_method`, `test_round21_start_runbook_*`), the 25 others that import
+  the selector, the corpus or the selection records (the settings round trip among them), the
+  route auth coverage, both replay files, the Rules golden test (484 rows, the 103 new ones
+  among them, every stored row unchanged) and the two knowledge files. The verdict pressure test
+  runs every method and reads as section 26 records: no selector code changed.
+* **Ruff** with the CI's fatal rules over `backend/app`, `backend/tests`,
+  `updater/agentic_soc_updater` and `scripts`: clean. The changed files have no added line over
+  100 characters and no unused name of their own (the F811 fixture imports and one unused import
+  in `test_round21_selection_trials.py` and `test_runbook_trial_shadow.py` were there before).
+* **Console**: Vitest over `soc/runbooks`, `pages/settings` and the Demo selection Settings test
+  (73 files, 1,150 tests) and the console grammar, copy spelling, fact grammar, relative time,
+  retired case tab, UIG2 grammar and console map guards (7 files, 74 tests), passing with no
+  stderr; `tsc --noEmit` clean; eslint on the seven changed Console files clean; `check:types` no
+  drift (run with the shared backend interpreter, since this worktree has no `backend/.venv`).
+  `npm run gates` and the entry measurement were not run: no design system, token or entry chunk
+  file changed (`config.ts` is in the Settings chunk, `method-words.ts` in lazy chunks).
+* **Docs**: `check_docs.py` passes (102 pages); the knowledge corpus is rebuilt and current
+  (1,540 chunks).
+* **Spine and dashes**: the diff of `case_manager.py`, `risk.py` and `signatures.py` against
+  `0e3c3194` and against the round base `5dc9b92e` is empty; no em or en dash in the 7,478 added
+  lines or in the commit messages; no address, port, local path or credential in the added
+  records.
+
+## 39. Hand-offs (gate step)
+
+* **Orchestrator.** (1) RS-057 sets G1 against RBS-D3 and G11 while the built-in Scanning and
+  reconnaissance names the generic rule id `suricata`: every method, Rules included, must guide
+  that runbook on a Suricata callback alert. Whether G1 should exempt the exact-match picks Rules
+  makes too (as G8 does for opaque scenarios), or the built-in should stop naming `suricata`, is
+  a ruling; either would change the outcome for Weighted score and AI picks (section 34), so it
+  needs sign-off and a fresh gate run, and Similar description would still miss G10. (2) The
+  second holdout breaks two brief rules (section 32); whether it stands as written is yours to
+  confirm.
+* **REC, known limitation** (Version 0.2.2, replacing any line that says Weighted score can be
+  chosen or that its gate ran on a holdout its builder wrote):
+
+  > ### Rules is the only way a runbook is chosen
+  >
+  > Weighted score, Similar description and AI picks from a shortlist are built and shown in
+  > Settings and in Compare methods, but none of them can be chosen in this release. On a second
+  > set of 103 test cases, written by an agent that saw only the test brief and none of the code,
+  > each of them gave the investigator a runbook that would have misled it on one case, where the
+  > quality bar allows none, and Similar description also fell short of the improvement over Rules
+  > it must show. A stored choice of any of them reads Rules, a settings change that names one is
+  > refused, and Compare methods still shows what each would choose, at no cost. The case all
+  > three missed is a Suricata alert for a command and control callback: the built-in Scanning and
+  > reconnaissance runbook names the rule `suricata`, so Rules attaches it to that alert as well.
+
+* **REC, other records.** The CHANGELOG and What's new must not say Weighted score can be chosen
+  (section 16's draft lines do); "Compare methods shows what each method would choose, at no
+  cost" stays true. ROADMAP: the built-in `suricata` rule id on Scanning and reconnaissance; the
+  G1 exemption question; a further independent holdout before any method other than Rules ships.
+  AGENTS.md: the `runbook_selection_eval` line can name `holdout2.json` and
+  `gate.GATES_MISSED_HOLDOUT2`, and `RUNBOOK_SELECTION_AVAILABLE_MODES` is `("rules",)`.
+* **A later method change.** To offer a method again: change it only on the development splits,
+  freeze and hash it, then run `test_gate_holdout2` (or a further holdout); when its pins show no
+  miss, add it to `RUNBOOK_SELECTION_AVAILABLE_MODES`, `SELECTION_METHODS_AVAILABLE_FALLBACK` and
+  `METHODS_OFFERED`, and reword `UNAVAILABLE_REASON`, the Help Center paragraph and the
+  configuration row. Tests of a chosen method use `make_selection_methods_available` and leave
+  the shipped tuple alone.
