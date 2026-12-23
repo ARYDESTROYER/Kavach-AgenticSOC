@@ -595,7 +595,9 @@ export function ReleaseBadge({
 }) {
   const release = resolveReleasePresentation(consoleIdentity, buildInfo);
   const tone = release.mismatch || !release.provenanceComplete ? 'warning' : 'outline';
-  const ariaLabel = `Agentic SOC v${release.version}, ${release.contextLabel}${
+  // Round 21 (UIG2 15.3, SIGNOFF S16): the name holds the visible channel word, so the words
+  // on the chip are always in its name (WCAG 2.5.3); the version stays visible at every width.
+  const ariaLabel = `Agentic SOC v${release.version}, ${release.channelLabel}, ${release.contextLabel}${
     release.mismatch ? ', build identity mismatch' : ''
   }${release.provenanceComplete ? '' : ', build provenance incomplete'}${
     sourceNotice ? ', source update noticed' : ''

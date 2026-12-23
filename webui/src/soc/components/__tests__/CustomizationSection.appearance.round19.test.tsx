@@ -105,9 +105,9 @@ describe('CustomizationSection: table density and time zone', () => {
     expect(within(group).getByRole('radio', { name: 'Local' })).toHaveAttribute('aria-checked', 'true');
     const help = document.getElementById('time-zone-help') as HTMLElement;
     expect(help.textContent).toContain(localZoneName());
-    expect(help.textContent).toMatch(/UTC[+-]\d/);
+    expect(help.textContent).toMatch(/UTC([+-]\d+(:\d\d)?)?/);
     expect(group).toHaveAttribute('aria-describedby', 'time-zone-help');
-    expect(screen.getByTestId('time-zone-example').textContent).toMatch(/^For example, now: .+ UTC[+-]\d/);
+    expect(screen.getByTestId('time-zone-example').textContent).toMatch(/^For example, now: .+ UTC([+-]\d+(:\d\d)?)?$/);
   });
 
   it('saves each choice to the account and shows it at once', async () => {

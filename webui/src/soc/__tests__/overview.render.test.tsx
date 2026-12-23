@@ -266,7 +266,7 @@ describe('Overview — Cyber Defence Center (rebuild)', () => {
     expect(range).toHaveTextContent('Last 24h');
     // 8px like every other button and select (Round 12 concentric radii; was 3px).
     expect(range).toHaveClass('rounded-md', 'bg-transparent');
-    expect(within(controls).getByRole('combobox', { name: /Auto-refresh interval: LIVE/i })).toHaveClass(
+    expect(within(controls).getByRole('combobox', { name: /^Live, auto-refresh$/i })).toHaveClass(
       'rounded-md',
       'bg-transparent',
     );
