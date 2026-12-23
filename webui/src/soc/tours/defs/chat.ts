@@ -30,11 +30,19 @@ export const CHAT_TOUR: TourDef = {
     {
       id: 'chat.starters',
       anchor: 'chat.starters',
+      // The list is taller than the room a phone's sheet leaves: the first card stands for it.
+      phone: 'chat.starter',
       side: 'top',
       optional: true,
       copy: {
         title: 'Suggestions from your work',
         body: 'These are worked out from your cases and the Console\u2019s own figures, and change with them. Nothing is spent until you ask one.',
+      },
+      variants: {
+        phone: {
+          title: 'Suggestions from your work',
+          body: 'Suggestions like this one are worked out from your cases and the Console\u2019s own figures, and change with them. Nothing is spent until you ask one.',
+        },
       },
     },
     {

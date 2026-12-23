@@ -186,7 +186,9 @@ function VerdictInstrument({
   const todays = gate.kind === 'on' || gate.kind === 'off';
 
   return (
-    <div className="flex min-w-0 flex-1 flex-col" data-instrument="verdict" data-testid="summary-verdict">
+    // Round 21 (TOUR S19): the triage tour's verdict step on a phone, where the case header
+    // leaves the verdict and the risk out; the risk instrument follows it.
+    <div className="flex min-w-0 flex-1 flex-col" data-instrument="verdict" data-testid="summary-verdict" data-tour="cm.verdict">
       <InstrumentLabel provenance={gate.verdict ? 'ai' : undefined}>AI verdict</InstrumentLabel>
       <div className="mt-1 flex min-w-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <p
@@ -600,9 +602,6 @@ export function SituationBand({
       aria-labelledby={headingId}
       data-summary-module="situation"
       data-testid="summary-situation"
-      // Round 21 (TOUR S19): the triage tour's verdict step on a phone, where the case header
-      // leaves the verdict and the risk out.
-      data-tour="cm.verdict"
       className={cn('min-w-0', className)}
     >
       {/* The band's heading, for heading navigation (every other module has a visible h3);

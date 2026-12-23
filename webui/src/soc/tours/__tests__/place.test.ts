@@ -81,7 +81,7 @@ describe('the top bar and the phone sheet (TX2-3, TX2-1)', () => {
     expect(verticalOverlap(target, 56, 400)).toBe(0);
   });
 
-  it('docks the sheet under the top bar only when the bottom covers the target more', () => {
+  it('docks the sheet under the top bar only when that clears a target the bottom would cover', () => {
     const phone = { width: 390, height: 844 };
     const composer = { top: 718, left: 0, width: 390, height: 86 };
     expect(sheetDock(composer, 240, phone)).toBe('top');
@@ -89,6 +89,8 @@ describe('the top bar and the phone sheet (TX2-3, TX2-1)', () => {
     expect(sheetDock(title, 240, phone)).toBe('bottom');
     // A target as tall as the page: the bottom stays.
     expect(sheetDock({ top: 60, left: 0, width: 390, height: 780 }, 240, phone)).toBe('bottom');
+    // A list the top dock would clip less than the bottom: the bottom stays, keeping its top in view.
+    expect(sheetDock({ top: 280, left: 0, width: 390, height: 380 }, 300, phone)).toBe('bottom');
     expect(sheetDock(null, 240, phone)).toBe('bottom');
   });
 });

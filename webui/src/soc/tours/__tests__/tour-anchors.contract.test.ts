@@ -30,6 +30,7 @@ const ANCHOR_FILES: Readonly<Record<string, readonly string[]>> = {
   'chat.composer': ['soc/chat/composer/Composer.tsx'],
   'chat.scope': ['soc/chat/composer/ScopeControls.tsx', 'soc/chat/workspace/ScopeLine.tsx'],
   'chat.starters': ['soc/chat/workspace/StartLayout.tsx'],
+  'chat.starter': ['soc/chat/workspace/StartLayout.tsx'],
   'chat.categories': ['soc/chat/starters/CategoryPills.tsx'],
   'chat.history': ['soc/chat/workspace/HistoryRail.tsx', 'soc/chat/workspace/ThreadToolbar.tsx'],
   'logs.query-bar': ['soc/components/logs/explorer/QueryBar.tsx'],

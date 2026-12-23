@@ -330,6 +330,10 @@ async function walkTour(page, args, axe, label, tour, results, shotsDir) {
       steps.push({ error: 'no step within 15 s', after: previous });
       break;
     }
+    // Rest the pointer on the step, as a person reading it would: left where the last Next
+    // was, it can hover a page control under it and open that control's tip over the step.
+    await page.locator('[data-tour-step] h2').hover().catch(() => {});
+    await page.waitForTimeout(300);
     const facts = await readStep(page);
     const axeResult = await runAxe(page, axe);
     const n = i + 1;

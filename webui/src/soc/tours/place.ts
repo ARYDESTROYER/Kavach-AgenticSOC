@@ -149,14 +149,15 @@ export function verticalOverlap(target: Box, top: number, bottom: number): numbe
 }
 
 /**
- * Where the phone sheet docks: at the bottom unless that covers more of the target than a
- * sheet docked under the top bar would (a docked composer or a control at the foot of the
- * page, which no scroll can lift above the sheet).
+ * Where the phone sheet docks: at the bottom, unless it would cover the target there and a
+ * sheet docked under the top bar clears the target entirely (a docked composer or a control at
+ * the foot of the page, which no scroll can lift above the sheet). A target that neither dock
+ * clears keeps the bottom dock, so its top, where it starts, stays in view.
  */
 export function sheetDock(target: Box | null, sheetHeight: number, view: Size): 'bottom' | 'top' {
   if (!target || sheetHeight <= 0) return 'bottom';
   const below = verticalOverlap(target, view.height - sheetHeight, view.height);
   if (below === 0) return 'bottom';
   const above = verticalOverlap(target, TOP_BAR_HEIGHT, TOP_BAR_HEIGHT + sheetHeight);
-  return above < below ? 'top' : 'bottom';
+  return above === 0 ? 'top' : 'bottom';
 }
