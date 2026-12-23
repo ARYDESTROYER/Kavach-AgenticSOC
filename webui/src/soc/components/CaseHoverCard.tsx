@@ -6,7 +6,7 @@ import { cn } from '@/lib/cn';
 import { CaseStatus, severityBand } from './badges';
 import { AiVerdictWord, ConfidenceFigure, OutcomeWord, RiskFigure } from './fact-words';
 import { SeverityWord } from './SeverityWord';
-import { caseOutcome } from './outcome';
+import { canonicalVerdict, caseOutcome } from './outcome';
 import { ProvenanceTag, severityProvenance } from './ProvenanceTag';
 import { InlineCode } from './CodeBlock';
 import { TimeText } from './TimeText';
@@ -166,9 +166,14 @@ export function CaseHoverCard({
             </span>
           ) : null}
           {outcome.source !== 'pending' ? <OutcomeWord outcome={outcome} /> : null}
-          {c.verdict ? <AiVerdictWord verdict={c.verdict} labelled={outcome.source !== 'pending'} /> : null}
+          {/* The confidence qualifies the verdict, so it rides with it ("AI verdict True
+              positive 51%"), as in the case header; alone it never wraps onto a line of its own
+              after the risk. Without a verdict it is its own figure. */}
+          {c.verdict ? (
+            <AiVerdictWord verdict={c.verdict} confidence={c.confidence} labelled={outcome.source !== 'pending'} />
+          ) : null}
           {typeof c.risk_score === 'number' ? <RiskFigure score={c.risk_score} /> : null}
-          {typeof c.confidence === 'number' ? (
+          {!canonicalVerdict(c.verdict) && typeof c.confidence === 'number' ? (
             <ConfidenceFigure confidence={c.confidence} suffix=" confidence" className="text-xs" />
           ) : null}
         </div>

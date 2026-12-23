@@ -50,9 +50,10 @@ describe('CaseHoverCard facts (Round 21, UIG1)', () => {
     expect(outcome).toHaveTextContent('Auto-closed as false positive');
     expect(outcome.querySelector('svg')).toHaveClass('lucide-bot');
     const verdict = screen.getByTestId('case-ai-verdict');
-    // The confidence is its own figure after the risk, so the verdict words stand alone.
-    expect(verdict).toHaveTextContent(/^AI verdictFalse positive$/);
-    expect(document.querySelector('[data-confidence]')).toHaveTextContent('93% confidence');
+    // The confidence rides with the verdict it qualifies, as in the case header, so it never
+    // wraps onto a line of its own after the risk (the review's X2).
+    expect(verdict).toHaveTextContent(/^AI verdictFalse positive93%$/);
+    expect(document.querySelector('[data-confidence]')).toBeNull();
     const facts = screen.getByTestId('case-hover-facts');
     expect(facts).toHaveClass('gap-x-3');
     for (const el of facts.querySelectorAll('[data-testid="case-outcome"], [data-testid="case-ai-verdict"], [data-risk-band], [data-confidence]')) {
@@ -73,13 +74,19 @@ describe('CaseHoverCard facts (Round 21, UIG1)', () => {
   });
 
   it('risk and confidence show only when they are numbers', () => {
-    const { unmount } = card(mk({ status: 'escalated', verdict: 'NEEDS_HUMAN', risk_score: 21, confidence: 0.55 }));
+    const first = card(mk({ status: 'escalated', verdict: 'NEEDS_HUMAN', risk_score: 21, confidence: 0.55 }));
     expect(document.querySelector('[data-risk-band]')).toHaveTextContent('Risk 21 Low');
-    expect(document.querySelector('[data-confidence]')).toHaveTextContent('55% confidence');
-    unmount();
-    card(mk({ status: 'escalated', verdict: 'NEEDS_HUMAN' }));
-    expect(document.querySelector('[data-risk-band]')).toBeNull();
+    expect(screen.getByTestId('case-ai-verdict')).toHaveTextContent(/^Needs human review55%$/);
     expect(document.querySelector('[data-confidence]')).toBeNull();
+    first.unmount();
+    const second = card(mk({ status: 'escalated', verdict: 'NEEDS_HUMAN' }));
+    expect(document.querySelector('[data-risk-band]')).toBeNull();
+    expect(screen.getByTestId('case-ai-verdict')).toHaveTextContent(/^Needs human review$/);
+    second.unmount();
+    // With no verdict to qualify, a confidence is its own figure.
+    card(mk({ status: 'escalated', confidence: 0.4 }));
+    expect(screen.queryByTestId('case-ai-verdict')).toBeNull();
+    expect(document.querySelector('[data-confidence]')).toHaveTextContent('40% confidence');
   });
 
   it('the severity is the severity word beside its provenance tag', () => {
