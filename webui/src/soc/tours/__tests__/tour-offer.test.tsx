@@ -72,6 +72,18 @@ describe('the offer', () => {
     expect(custom()).toHaveBeenCalledTimes(1);
   });
 
+  it('goes once a tour starts, leaving the stamp as it was', async () => {
+    stamped();
+    render(<TourHost />);
+    await advance(2000);
+    expect(custom()).toHaveBeenCalledTimes(1);
+    env.patchMisc.mockClear();
+    act(() => setTourRequest({ id: 'console', seq: 99, invoker: null, resume: false }));
+    await advance(50);
+    expect(sonnerModule.toast.dismiss).toHaveBeenCalledWith('tour-offer');
+    expect(env.patchMisc).not.toHaveBeenCalledWith(expect.objectContaining({ tours_offer: expect.anything() }));
+  });
+
   it('clears the stamp on its last showing', async () => {
     stamped({ tours_offer: 'console:1' });
     render(<TourHost />);

@@ -81,20 +81,26 @@ export function StepBody(props: StepViewProps): React.ReactElement {
       <Button
         variant="ghost"
         size="icon"
-        className={cn('absolute right-2 top-2 size-8', large && 'size-11')}
+        className={large ? 'absolute right-0 top-0 size-11' : 'absolute right-2 top-2 size-8'}
         aria-label={TOUR_COPY.close}
         onClick={props.onClose}
       >
         <X aria-hidden />
       </Button>
-      <p id={`${idBase}-progress`} className="pr-10 text-xs text-muted-foreground">
+      <p
+        id={`${idBase}-progress`}
+        className={cn('text-xs text-muted-foreground', large ? 'flex min-h-11 items-center pr-14' : 'pr-10')}
+      >
         {progressLine(tourTitle, n, total)}
       </p>
       <h2
         id={`${idBase}-title`}
         ref={headingRef}
         tabIndex={-1}
-        className="mt-1 pr-10 text-sm font-semibold text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn(
+          'mt-1 text-sm font-semibold text-popover-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
+          !large && 'pr-10',
+        )}
       >
         {copy.title}
       </h2>

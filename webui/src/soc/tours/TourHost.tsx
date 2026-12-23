@@ -40,7 +40,7 @@ import { TOUR_DEFS } from './defs';
 import { requestTour } from './entry';
 import { writeMarker } from './marker';
 import { modalDialogOpen } from './layers';
-import { showOfferToast } from './OfferToast';
+import { OFFER_TOAST_ID, showOfferToast } from './OfferToast';
 import { placeCard, spotlightBox, visiblePart, type Box } from './place';
 import { copyFor, planTour, type PlannedStep } from './plan';
 import { IDLE, progressOf, tourReducer, type RunState } from './runner';
@@ -217,6 +217,8 @@ export default function TourHost(): React.ReactElement | null {
       chain: false,
     };
     handled.current = null;
+    // A tour that starts makes a pending offer moot: its toast goes (the stamp is unchanged).
+    toast.dismiss(OFFER_TOAST_ID);
     setShown(null);
     setGeometry({ spot: null, card: null });
     applyViewRule(runRef.current);
