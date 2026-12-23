@@ -224,6 +224,16 @@ def test_verified_on_is_a_date_no_later_than_today() -> None:
         assert date.fromisoformat(p.verified_on) <= today, p.id
 
 
+def test_verified_against_continues_the_stamp_sentence() -> None:
+    """The Console prints "Verified on {day} against {verified_against}." (SRC2 review X9)."""
+    for p in PRESETS:
+        assert p.verified_against.split()[0] not in {"A", "An", "Both", "The", "These", "This"}, p.id
+    capitalised = PRESETS[0].model_copy().model_dump()
+    capitalised["verified_against"] = "Both pages of the guide"
+    with pytest.raises(ValueError, match="lower case"):
+        type(PRESETS[0])(**capitalised)
+
+
 def test_serialised_size_cap() -> None:
     assert presets_json_size() <= 49_152
 
