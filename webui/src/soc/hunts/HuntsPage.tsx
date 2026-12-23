@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { disableHuntSchedule, getHuntLibrary, huntErrorCode, runHuntNow } from '@/lib/api-hunts';
 import type { HuntScheduleState } from '@/lib/types-hunts';
 import { Callout, Panel } from '@/design-system';
+import type { StatusTone } from '@/design-system/status-dot';
 import { LoadingState } from '@/design-system/loading';
 import { useLoadingTurn } from '@/soc/components/RegionLoadingState';
 import { rememberHuntsPageWait } from './page-wait';
@@ -37,6 +38,7 @@ import { DemoNotice } from '@/soc/components/DemoNotice';
 import { LoadError } from '@/soc/components/LoadError';
 import { PageContainer } from '@/soc/components/PageContainer';
 import { PageHeader } from '@/soc/components/PageHeader';
+import { jobState } from '@/soc/components/system-states';
 import { useDemo } from '@/soc/demo';
 import { useMediaQuery } from '@/soc/hooks/useMediaQuery';
 import { PageAccess } from '@/soc/pages/PageAccess';
@@ -75,15 +77,13 @@ import { useHuntsData } from './useHunts';
 /** Below this width the page takes its phone layout (390 px in the spec). */
 export const PHONE_QUERY = '(max-width: 767.98px)';
 
-type ChipTone = 'success' | 'info' | 'warning' | 'neutral';
+type ChipTone = StatusTone;
 
 /**
  * The tone of a running review: the tone the Jobs page gives a running job (UIG1's
- * `jobState('running')`, info: SIGNOFF S13 keeps a running job on the info tone). MERGE
- * FOLLOW-UP (UIG2-D28): once UIG1's `soc/components/system-states.ts` is on the tree, read it
- * from `jobState('running').tone` instead of this constant.
+ * `jobState('running')`, info: SIGNOFF S13 keeps a running job on the info tone; UIG2-D28).
  */
-export const RUNNING_TONE: ChipTone = 'info';
+export const RUNNING_TONE: ChipTone = jobState('running').tone;
 
 /** The state and the primary action of the title row (6.2). */
 export function headerState(schedule: HuntScheduleState | null, demo: boolean): {
