@@ -27,7 +27,8 @@ import { cn } from '@/lib/cn';
 import { DASH, caseLabel, fmtDuration, fmtNumber, fmtOverage, humanizeToken } from '@/lib/format';
 import { Badge } from '@/ui/badge';
 import type { Explanation } from '@/lib/explain/types';
-import { CaseStatus, RiskBadge } from '@/soc/components/badges';
+import { CaseStatus } from '@/soc/components/badges';
+import { RiskFigure } from '@/soc/components/fact-words';
 import { EmptyState } from '@/soc/components/EmptyState';
 import { slaAttainmentInitial } from '@/soc/components/metrics-explain/builders';
 import { MetricExplain } from '@/soc/components/metrics-explain/MetricExplain';
@@ -240,7 +241,8 @@ export function AttentionQueueWidget(props: WidgetProps) {
             // A case known only from the SLA lists has no title here: its case number,
             // the row's link, leads instead.
             primary={slaOnly ? <CaseNumberLink caseId={row.case_id} label={caseLabel(row)} /> : row.title || caseLabel(row)}
-            trailing={knownRisk(row) ? <RiskBadge score={row.risk_score} label="" className="px-1.5 py-0 text-2xs" /> : undefined}
+            // Round 21 (UIG1, SPEC 4.4.11): the risk as a figure with its band word, no chip.
+            trailing={knownRisk(row) ? <RiskFigure score={row.risk_score} label={null} className="text-2xs" /> : undefined}
             secondary={
               <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
                 {slaOnly ? null : <CaseNumberLink caseId={row.case_id} label={caseLabel(row)} />}
@@ -285,7 +287,7 @@ export function AttentionQueueWidget(props: WidgetProps) {
               },
               {
                 content: knownRisk(row) ? (
-                  <RiskBadge score={row.risk_score} label="" className="px-1.5 py-0 text-2xs" />
+                  <RiskFigure score={row.risk_score} label={null} className="text-2xs" />
                 ) : (
                   // Not in the report for a case outside the server's queue.
                   <span className="text-xs text-muted-foreground">

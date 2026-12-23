@@ -16,7 +16,8 @@ import { AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 import { DASH, caseLabel, fmtNumber, humanizeAge, humanizeToken } from '@/lib/format';
 import type { Case } from '@/lib/types';
-import { VerdictBadge } from '@/soc/components/badges';
+import { AiVerdictWord } from '@/soc/components/fact-words';
+import { verdictWords } from '@/soc/components/outcome';
 
 import { useDashboardData, useDashboardRequest, type SourceHealthRow } from '../DashboardDataProvider';
 import type { DashboardRequest } from './requests';
@@ -164,7 +165,8 @@ export function recentCaseRows(cases: readonly Case[] | undefined): Case[] {
 const RECENT_CASE_COLUMNS: readonly PanelColumn[] = [
   { label: 'Case', width: '9rem' },
   { label: 'Entity' },
-  { label: 'Verdict', width: '9rem' },
+  // Round 21 (UIG1, SPEC 4.4.11): 10rem holds "Needs human review" with its glyph.
+  { label: 'Verdict', width: '10rem' },
   { label: 'Age', width: '6rem', align: 'right' },
 ];
 
@@ -178,7 +180,17 @@ export function RecentCasesWidget(props: WidgetProps) {
   const rows = React.useMemo(() => recentCaseRows(data?.cases), [data]);
   if (!state && data && rows.length === 0) state = { kind: 'empty', title: 'No cases yet' };
   const verdict = (c: Case) =>
-    c.verdict ? <VerdictBadge verdict={c.verdict} /> : <span className="text-muted-foreground">No verdict yet</span>;
+    c.verdict ? (
+      <AiVerdictWord
+        verdict={c.verdict}
+        labelled={false}
+        className="max-w-full"
+        wordsClassName="min-w-0 truncate"
+        title={verdictWords(c.verdict)}
+      />
+    ) : (
+      <span className="text-muted-foreground">No verdict yet</span>
+    );
   return (
     <WidgetShell
       title={title}
