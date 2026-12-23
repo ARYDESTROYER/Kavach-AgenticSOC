@@ -59,3 +59,10 @@ appends the merged figure.
 | Step | Stamped entry | Change | Headroom | Note |
 |---|---|---|---|---|
 | R21-BASE | 318,059 B | | 927 B | version 0.2.2, placeholder update id |
+| FIX | 318,059 B | 0 B | 927 B | as built (FIX AS-BUILT section 5) |
+| RBT | 318,059 B | 0 B | 927 B | as built; the Start runbook picker stays in the RunbookPanel chunk |
+| RBS part 1 | 318,059 B | 0 B | 927 B | backend only |
+| KGD part 1 | 318,059 B | 0 B | 927 B | the generated guide files are not imported yet |
+| SRC part 1 | 318,059 B | 0 B | 927 B | Console types only |
+| UIL | 310,091 B | 7,968 B smaller | 8,895 B | as built; the S4 imports take the design-system barrel out (8,602 B), UIL's own code adds 634 B against its 300 B allowance (UIL-R7, for the orchestrator) |
+| Wave 1 merged (`5616538d`) | **310,091 B** | 7,968 B smaller than R21-BASE | 8,895 B | measured on the merged head, stamped as CI builds it; equal to UIL's figure (WAVE1.md section 5) |

@@ -29,6 +29,7 @@ as-built notes and the measurement scripts join this folder as the round proceed
 | [TOUR.md](TOUR.md) | 6 | An in-app guided tour: anchors on each page, the step card, accessibility, the phone sheet and the entry chunk cost. |
 | [EXT.md](EXT.md) | 7 | A review of the fork's `Testing` branch: fixes to take (A1 to A5), ideas for the roadmap, and what to ignore. |
 | [ENTRY-LEDGER.md](ENTRY-LEDGER.md) | 8 | The entry chunk measured at the start of the round, stamped and unstamped, with each package's allowance. |
+| [WAVE1.md](WAVE1.md) | 8 | The wave 1 merge: order, conflicts and how each was resolved, the seam fixes, the gates on the merged head, the entry chunk and the open items. |
 
 ## Images
 
