@@ -69,7 +69,10 @@ tested**, and **changed since** when the source's settings changed after that te
 Select a source to open its page. Its header has **All sources** to go back, the
 source's name, its status and one action: **Test now** for a viewer who manages sources,
 otherwise **Open in Logs**. **More actions** holds the rest: **Open in Logs**, **Make
-primary**, **Turn on** or **Turn off** and **Remove source**. The tabs are **Overview**,
+primary**, **Turn on** or **Turn off** and **Remove source**. When **Open in Logs** is the
+only other action, as in Demo mode, it is a button of its own rather than a menu. **Turn on**
+is refused, with the reason, while another enabled syslog source listens on the same port.
+The tabs are **Overview**,
 **Feeds**, **Fields** (what the test saw for each mapped field), **Events** (the newest 25
 events in the last 24 hours), **Test**, **Configuration** and **History** (the source's
 audit rows and polls). A push receiver has no Feeds or Fields tab.

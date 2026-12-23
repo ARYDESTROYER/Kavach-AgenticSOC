@@ -28,15 +28,16 @@ changes what a source is configured with, never how a case is decided.
    filled in, with a note, "Started from the {name} preset". Change anything that differs for
    your setup, or choose **Use the plain connector instead** to start over from the bare
    connector; a name you typed is kept.
-3. Follow **Set up {vendor} to send**: the steps on the vendor's side, any warnings, the
+3. Follow **Set up the sender**: the steps on the vendor's side, any warnings, the
    vendor's pages (each opens in a new tab) and the date the steps were checked. A syslog
    preset also says which port the backend must publish.
 4. A push source asks **What this source sends**: Alerts or Events. The preset chooses one;
    you can change it.
 5. On **Field mapping**, **Check the mapping** shows the preset's synthetic sample. Choose
    **Preview the sample** to see how each record would be read (its address, user, host,
-   rule, severity in words and where its time came from) before anything is saved, or
-   **Use my own payload** to paste one of yours. Nothing is ingested.
+   rule name, severity in words and where its time came from) before anything is saved, or
+   **Use my own payload** to paste one of yours and **Use the sample** to go back to it.
+   Nothing is ingested.
 6. **Review and save** lists what the preset set: **Started from**, **Records are**, the
    **Severity ladder maximum** and, when the preset adds evidence fields, what happens to your
    global list.
@@ -47,19 +48,24 @@ from the {name} preset on {day}." A source whose preset this version does not in
 "A preset this version does not include", with the stored id.
 
 Two syslog sources cannot listen on the same port and protocol: the Console says which
-source already listens there before you save.
+source already listens there, under the **Port** field, before you save, and refuses to turn
+a source on from the Sources list or its page while another enabled source listens there.
 
 ## Browse connectors
 
 Where **Add source** is not offered, **Browse connectors** opens the same catalogue read
 only: in Demo mode, which manages the sources, and for a viewer without the Manage sources
 permission (also on an empty Sources page). Each product or connector opens its detail: how
-it ingests, what it maps, the sender steps and the sample. **Connect** is disabled there, with
-the reason beside it. A viewer who manages sources can still preview the sample, at no cost;
-nothing is saved, ingested or audited.
+it ingests, what it maps, the sender steps and the sample. **What it maps** names the field
+the preset reads for each value, says when a CEF or LEEF preset reads it from the message,
+and says **Not set by this preset** where the default fields apply when your records have
+them. **Connect** is disabled there, with the reason beside it. A viewer who manages sources
+can still preview the sample, at no cost; nothing is saved, ingested or audited.
 
 Connectors this backend does not read directly yet, such as Splunk or Microsoft Sentinel,
-are listed under **Not built yet**; several of them can send through a preset above.
+are listed under **Not built yet**; several of them can send through a product preset. In
+Demo mode, a type the Demo's own sources use is marked "simulated in this Demo": the Demo
+simulates those sources, and a real deployment cannot connect them yet.
 
 ## How much a preset maps
 

@@ -34,7 +34,8 @@ candidate for manual review.
 
 A feed saved before roles were required, without one, reads as undeclared: the Sources
 list marks it **Role not declared**, and the source page's **About this source** panel reads
-**Not declared** with **Choose in Configuration**, until a role is chosen and saved.
+**Not declared** with **Choose in Configuration** (for a viewer who manages sources; others
+read that a SOC administrator can choose it), until a role is chosen and saved.
 
 **What a push source sends.** A push source (a webhook, syslog, a queue or an object store)
 has no feeds; it declares one role for everything it receives, in the **What this source
