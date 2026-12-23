@@ -95,6 +95,20 @@ reads the settings with the channel, and its graceful stop rewrites the preferen
 ``config`` is a free dictionary in 0.2.0 and later. The lane has no network, so it proves the
 round trip, not delivery; ``backend/tests/test_notifications_teams.py`` pins both formats.
 
+Round 21 (RBS D-27) adds, unconditionally: in step 1, a case whose ``selection_facts``
+record the detection's rule names and source techniques, written through the SQL case
+repository; an operator runbook published through N's routes whose Applies when names one
+``pattern:`` rule that matches the case's rule; and ``runbooks.selection.min_score`` changed
+through N's settings route. N serves the facts (its case selection read says the facts were
+recorded) and its match preview gives the case to the runbook. In step 2, N-1 reads the case
+and makes a full save of it (a comment), and reads the runbook with its rule as written; its
+match preview compares a ``pattern:`` entry as a literal when it has no pattern matcher, so the
+case does not get the runbook there. In step 3, N reads the case: when N-1 does not define the
+selection facts its save dropped them, and the case selection read says "not recorded"; the
+runbook's rule reads back unchanged and N's match preview gives the case to it again;
+``min_score`` keeps the operator's value when N-1 defines the block or keeps unknown preference
+keys. An N-1 that defines the facts (the self-forward scenario) must keep them.
+
 With ``"forward_contract": true`` in the pin file (set it once N-1 is a release that
 carries the forward-compatibility contract: tolerated unknown job kinds, preserved
 unknown preference keys, corpus-migration markers), the lane also plants synthetic
@@ -269,6 +283,26 @@ TEAMS_CHANNEL_ID = "rollback-lane-teams"
 TEAMS_CHANNEL_NAME = "Rollback lane Teams"
 TEAMS_PAYLOAD_FORMAT = "adaptive_card"
 
+# Round 21 (RBS D-27): a case with recorded selection facts, a runbook whose Applies when names
+# one ``pattern:`` rule matching the case's rule, and a changed ``runbooks.selection`` value.
+SELECTION_CASE_ID = "case-rollback-lane-selection"
+SELECTION_CASE_NUMBER = "CASE-ROLLBACK-LANE-SELECTION"
+SELECTION_COMMENT = "Saved again by the previous release (selection facts)."
+SELECTION_RULE = "rollback-lane-pattern-alpha"
+SELECTION_RULE_NAME = "Rollback lane: password spray across many accounts"
+SELECTION_TECHNIQUE = "T1110.003"
+SELECTION_FACT_FIELDS = ("recorded_at", "rule_names", "source_techniques")
+PATTERN_RUNBOOK_ID = "rollback-lane-pattern"
+PATTERN_RUNBOOK_TITLE = "Rollback lane: a pattern rule"
+PATTERN_RUNBOOK_BASE = "scanning-reconnaissance"
+PATTERN_RULE = "pattern:rollback-lane-pattern-*"
+SELECTION_MIN_SCORE = 0.55
+SELECTION_MIN_SCORE_DEFAULT = 0.40
+DEFINES_SELECTION_FACTS = "class CaseSelectionFacts("
+DEFINES_RUNBOOK_SELECTION = "class RunbookSelectionConfig("
+DEFINES_PATTERN_RULES = "def glob_match("
+PATTERN_MATCHER_MODULE = "engine/runbook_match.py"
+
 
 class LaneFailure(AssertionError):
     """One lane assertion failed."""
@@ -419,6 +453,15 @@ def previous_defines(backend: Path, token: str, *, module: str = "models.py") ->
     except OSError as exc:
         raise LaneFailure(f"the previous backend has no readable app/{module} ({exc})") from exc
     return token in source
+
+
+def previous_matches_patterns(backend: Path) -> bool:
+    """Whether the backend at ``backend`` matches ``pattern:`` rules in Applies when (Round 21,
+    ``glob_match`` in ``app/engine/runbook_match.py``). One without the matcher, or without the
+    module at all (a release before Round 14's runbooks), compares the entry as a literal."""
+    if not (backend / "app" / PATTERN_MATCHER_MODULE).is_file():
+        return False
+    return previous_defines(backend, DEFINES_PATTERN_RULES, module=PATTERN_MATCHER_MODULE)
 
 
 def previous_keeps_unknown_preferences(backend: Path) -> bool:
@@ -660,6 +703,57 @@ def teams_channel() -> dict[str, Any]:
     }
 
 
+def selection_case_doc(now_iso: str) -> dict[str, Any]:
+    """The Round 21 RBS plant (:data:`SELECTION_CASE_ID`): an open case whose rule
+    (:data:`SELECTION_RULE`) the pattern runbook's rule matches, with its selection facts
+    recorded (the detection's rule name and one source technique). Pure."""
+    return {
+        "case_id": SELECTION_CASE_ID,
+        "case_number": SELECTION_CASE_NUMBER,
+        "title": "Rollback lane: a case with recorded selection facts",
+        "cluster_signature": "sig-rollback-lane-selection",
+        "source_surface": "automated_scan",
+        "rule_ids": [SELECTION_RULE],
+        "entity": {"type": "ip", "value": "198.51.100.21"},
+        "risk_score": 30.0,
+        "status": "new",
+        "created_at": now_iso,
+        "updated_at": now_iso,
+        "selection_facts": {
+            "version": 1,
+            "recorded_at": now_iso,
+            "rule_names": [SELECTION_RULE_NAME],
+            "source_techniques": [SELECTION_TECHNIQUE],
+        },
+    }
+
+
+def selection_fields(case: dict[str, Any]) -> dict[str, Any] | None:
+    """The recorded selection facts of a case read (``None`` when the case has none)."""
+    facts = case.get("selection_facts")
+    if not isinstance(facts, dict):
+        return None
+    return {key: facts.get(key) for key in SELECTION_FACT_FIELDS}
+
+
+def pattern_runbook_definition(base: dict[str, Any]) -> dict[str, Any]:
+    """The Round 21 RBS plant (:data:`PATTERN_RUNBOOK_ID`): ``base`` (a built-in's live
+    definition, as N's detail route serves it) under another id and title, applying only to
+    cases whose rule matches :data:`PATTERN_RULE`. Every field stays within 0.2.0's limits
+    (a rule id of 1 to 256 characters), so N-1 reads it. Pure."""
+    definition = json.loads(json.dumps(base))
+    definition["id"] = PATTERN_RUNBOOK_ID
+    definition["title"] = PATTERN_RUNBOOK_TITLE
+    definition["applies_when"] = {"rule_ids": [PATTERN_RULE]}
+    return definition
+
+
+def preview_case_ids(preview: Any) -> list[str]:
+    """The case ids a match preview gives to the previewed runbook ("Gets it")."""
+    rows = preview.get("gets_it") if isinstance(preview, dict) else None
+    return [str(row.get("case_id") or "") for row in rows or [] if isinstance(row, dict)]
+
+
 def check(condition: bool, message: str) -> None:
     if not condition:
         raise LaneFailure(message)
@@ -765,6 +859,8 @@ class Lane:
         self.round19: dict[str, Any] = {}
         #: The Round 20 (HUNT) plants as N wrote them.
         self.round20: dict[str, Any] = {}
+        #: The Round 21 RBS plants as N wrote them (the case's facts, the runbook's live version).
+        self.round21: dict[str, Any] = {}
 
     # ----- set-up ------------------------------------------------------ #
     def materialise_previous(self) -> None:
@@ -1585,6 +1681,156 @@ class Lane:
             f"{boot.label}: the Teams channel's payload_format reads {got!r}, expected {TEAMS_PAYLOAD_FORMAT!r}",
         )
 
+    # ----- Round 21 (RBS D-27): selection facts and a pattern rule ------- #
+    def plant_round21_rbs(self, boot: Boot) -> None:
+        """On release N: the case with recorded selection facts, written directly (N's case
+        repository); then ``runbooks.selection.min_score`` through N's settings route, and the
+        pattern runbook created and published through N's runbook routes. N serves each back,
+        and its match preview gives the case to the runbook."""
+        self.round21 = asyncio.run(self._plant_round21_rbs())
+        status, body = boot.put("/api/settings", {"runbooks": {"selection": {"min_score": SELECTION_MIN_SCORE}}})
+        check(status == 200, f"release-n: the runbook selection write answered {status} {body}")
+        status, base = boot.get(f"/api/runbooks/{PATTERN_RUNBOOK_BASE}")
+        definition = ((base or {}).get("live") or {}).get("definition") if isinstance(base, dict) else None
+        check(status == 200 and isinstance(definition, dict), f"release-n: the built-in {PATTERN_RUNBOOK_BASE} answered {status}")
+        status, created = boot.post("/api/runbooks", {"definition": pattern_runbook_definition(definition)})
+        check(status == 201 and isinstance(created, dict), f"release-n: the pattern runbook create answered {status} {created}")
+        draft = created.get("draft") or {}
+        status, published = boot.post(f"/api/runbooks/{PATTERN_RUNBOOK_ID}/publish", {
+            "version": draft.get("version"), "expected_revision": created.get("revision"),
+            "content_hash": draft.get("content_hash"),
+        })
+        check(status == 200 and isinstance(published, dict), f"release-n: the pattern runbook publish answered {status} {published}")
+        live = published.get("live") or {}
+        self.round21["version"] = live.get("version")
+        self.round21["content_hash"] = live.get("content_hash")
+        self.assert_selection_case(boot, kept=True)
+        self.assert_pattern_runbook(boot, matches=True)
+        self.assert_selection_block(boot, kept=True)
+
+    async def _plant_round21_rbs(self) -> dict[str, Any]:
+        _backend_on_path()
+        from datetime import datetime, timezone  # noqa: PLC0415
+
+        from app.models import Case  # noqa: PLC0415
+        from app.stores.sql import build_async_engine  # noqa: PLC0415
+        from app.stores.sql.repositories import SqlCaseRepository  # noqa: PLC0415
+
+        case = Case.model_validate(selection_case_doc(datetime.now(timezone.utc).isoformat()))
+        engine = build_async_engine(self.url)
+        try:
+            repository = SqlCaseRepository(engine)
+            # Written as stored data, never announced on a bus (no process listens here).
+            repository.publishes_case_events = False
+            await repository.save(case)
+        finally:
+            await engine.dispose()
+        facts = selection_fields(case.model_dump(mode="json"))
+        check(facts is not None, "release-n: the selection case was written without its facts")
+        return {"facts": facts}
+
+    def assert_selection_case(self, boot: Boot, *, kept: bool, comment: bool = False) -> None:
+        """This build reads the selection case: its facts as planted (``kept``), or, after a
+        save by a release that does not define them, none; and its case selection read says
+        whether the facts were recorded (the Console's "not recorded" line otherwise)."""
+        status, case = boot.get(f"/api/cases/{SELECTION_CASE_ID}")
+        check(status == 200 and isinstance(case, dict), f"{boot.label}: the selection case answered {status}")
+        check(
+            list(case.get("rule_ids") or []) == [SELECTION_RULE],
+            f"{boot.label}: the selection case's rule changed ({case.get('rule_ids')})",
+        )
+        facts = selection_fields(case)
+        if kept:
+            check(facts == self.round21["facts"], f"{boot.label}: the selection facts read {facts}")
+        else:
+            check(facts is None, f"{boot.label}: the selection facts survived a save that drops them ({facts})")
+        if comment:
+            comments = [str(c.get("body") or "") for c in case.get("comments") or []]
+            check(SELECTION_COMMENT in comments, f"{boot.label}: the previous release's save of the selection case is missing")
+        status, read = boot.get(f"/api/cases/{SELECTION_CASE_ID}/runbooks/selection")
+        check(status == 200 and isinstance(read, dict), f"{boot.label}: the case selection read answered {status}")
+        check(
+            read.get("facts_recorded") is kept,
+            f"{boot.label}: the case selection read says facts_recorded {read.get('facts_recorded')!r}, expected {kept!r}",
+        )
+        check(
+            bool(read.get("note")) is not kept,
+            f"{boot.label}: the case selection read's not recorded line is {read.get('note')!r}",
+        )
+
+    def assert_pattern_runbook(self, boot: Boot, *, matches: bool) -> None:
+        """This build serves the pattern runbook as N published it, its rule as written, and
+        its match preview gives the selection case to it exactly when the build matches
+        ``pattern:`` rules (``matches``); a build without the matcher compares the entry as a
+        literal, which no rule value equals."""
+        status, detail = boot.get(f"/api/runbooks/{PATTERN_RUNBOOK_ID}")
+        check(status == 200 and isinstance(detail, dict), f"{boot.label}: the pattern runbook answered {status}")
+        live = detail.get("live") or {}
+        check(
+            live.get("version") == self.round21["version"] and live.get("content_hash") == self.round21["content_hash"],
+            f"{boot.label}: the pattern runbook's live version is not the one N published ({live.get('version')!r})",
+        )
+        rules = ((live.get("definition") or {}).get("applies_when") or {}).get("rule_ids")
+        check(rules == [PATTERN_RULE], f"{boot.label}: the pattern runbook's rules read {rules!r}")
+        status, preview = boot.post("/api/runbooks/match-preview", {"id": PATTERN_RUNBOOK_ID})
+        check(status == 200 and isinstance(preview, dict), f"{boot.label}: the match preview answered {status} {preview}")
+        gets = preview_case_ids(preview)
+        if matches:
+            check(SELECTION_CASE_ID in gets, f"{boot.label}: the pattern did not give the selection case the runbook ({gets})")
+        else:
+            check(
+                SELECTION_CASE_ID not in gets,
+                f"{boot.label}: a build without the pattern matcher gave the selection case the runbook",
+            )
+
+    def assert_selection_block(self, boot: Boot, *, kept: bool) -> None:
+        """The operator's ``runbooks.selection`` choice as this build reads it: the changed
+        ``min_score`` (``kept``) or its default, with the method still Rules."""
+        status, settings = boot.get("/api/settings")
+        check(status == 200 and isinstance(settings, dict), f"{boot.label}: /api/settings answered {status}")
+        block = ((settings.get("prefs") or settings).get("runbooks") or {}).get("selection") or {}
+        expected = SELECTION_MIN_SCORE if kept else SELECTION_MIN_SCORE_DEFAULT
+        check(
+            block.get("min_score") == expected and block.get("mode") == "rules",
+            f"{boot.label}: runbooks.selection reads min_score {block.get('min_score')!r} and mode "
+            f"{block.get('mode')!r}, expected {expected!r} and 'rules'",
+        )
+
+    def round21_rbs_on_previous(self, boot: Boot) -> None:
+        """On release N-1: it reads the selection case and makes a full save of it (a
+        comment), and reads the pattern runbook with its rule as written. Its match preview
+        gives the case to the runbook only when it has the pattern matcher."""
+        status, case = boot.get(f"/api/cases/{SELECTION_CASE_ID}")
+        check(status == 200 and isinstance(case, dict), f"release-n-1: the selection case answered {status}")
+        check(list(case.get("rule_ids") or []) == [SELECTION_RULE], "release-n-1: the selection case's rule changed")
+        status, saved = boot.post(
+            f"/api/cases/{SELECTION_CASE_ID}/comment", {"author": "rollback-lane", "body": SELECTION_COMMENT},
+        )
+        check(status == 200, f"release-n-1: the comment on the selection case answered {status} {saved}")
+        self.assert_pattern_runbook(boot, matches=previous_matches_patterns(self.previous_backend))
+
+    def assert_round21_rbs_return(self, boot: Boot) -> list[str]:
+        """On release N again, after N-1's save and preferences rewrite: the case's facts
+        (kept when N-1 defines them), the pattern runbook matching again, and the selection
+        block (kept when N-1 defines it or keeps unknown preference keys). Returns the result
+        lines."""
+        keeps_facts = previous_defines(self.previous_backend, DEFINES_SELECTION_FACTS)
+        keeps_block = previous_defines(
+            self.previous_backend, DEFINES_RUNBOOK_SELECTION, module="config.py",
+        ) or previous_keeps_unknown_preferences(self.previous_backend)
+        literal = not previous_matches_patterns(self.previous_backend)
+        self.assert_selection_case(boot, kept=keeps_facts, comment=True)
+        self.assert_pattern_runbook(boot, matches=True)
+        self.assert_selection_block(boot, kept=keeps_block)
+        return [
+            "release-n again: the selection case kept its recorded facts through N-1's save" if keeps_facts
+            else "release-n again: N-1's save dropped the case's selection facts; its selection read says not recorded",
+            "release-n again: the pattern rule reads back as written and gives the case the runbook again"
+            + (" (N-1 compared it as a literal)" if literal else ""),
+            "release-n again: runbooks.selection kept the operator's min_score" if keeps_block
+            else "release-n again: N-1's preferences rewrite reset runbooks.selection to its defaults",
+        ]
+
     # ----- the phases -------------------------------------------------- #
     def phase_n(self) -> None:
         boot = self.boot("release-n", BACKEND, sys.executable)
@@ -1615,6 +1861,7 @@ class Lane:
         self.plant_round19(boot)
         self.plant_round20(boot)
         self.plant_round21_kgd(boot)
+        self.plant_round21_rbs(boot)
         self.stop(boot)
         self.results.append("release-n: wrote an audit export, the migrated corpus and runbook settings")
         self.results.append("release-n: recorded an auto-close review and a screenshot on an agent-closed case")
@@ -1631,6 +1878,10 @@ class Lane:
         )
         self.results.append("release-n: saved a daily event review plan and wrote a report and its hunt_run job row")
         self.results.append("release-n: saved a Teams channel with the Adaptive Card payload format")
+        self.results.append(
+            "release-n: wrote a case with recorded selection facts, published a runbook with a pattern "
+            "rule and changed runbooks.selection"
+        )
 
     def phase_previous(self) -> None:
         boot = self.boot("release-n-1", self.previous_backend, self.previous_python)
@@ -1657,6 +1908,8 @@ class Lane:
         self.round19_on_previous(boot)
         # The Round 21 KGD plant: N-1 reads the Teams channel with its payload format.
         self.assert_teams_channel(boot)
+        # The Round 21 RBS plants (D-27): N-1 saves the selection case and reads the pattern runbook.
+        self.round21_rbs_on_previous(boot)
         self.stop(boot)
         self.results.append("release-n-1: healthy on release N data; corpus served; settings intact")
         self.results.append("release-n-1: made a full save of the reviewed case")
@@ -1667,6 +1920,7 @@ class Lane:
         self.results.append("release-n-1: read the long runbook as N published it, and the settings")
         self.results.append("release-n-1: read the event activity case and made a full save of it")
         self.results.append("release-n-1: read the Teams channel with its payload format")
+        self.results.append("release-n-1: made a full save of the selection case and read the pattern runbook")
 
     def phase_return(self) -> None:
         boot = self.boot("release-n-again", BACKEND, sys.executable)
@@ -1685,6 +1939,7 @@ class Lane:
         round19 = self.assert_round19_return(boot)
         round20 = self.assert_round20_return(boot)
         self.assert_teams_channel(boot)
+        round21 = self.assert_round21_rbs_return(boot)
         self.stop(boot)
         self.results.append("release-n again: the runbook settings survived the round trip")
         self.results.append(review_marker_note(case))
@@ -1694,6 +1949,7 @@ class Lane:
         self.results.extend(round19)
         self.results.extend(round20)
         self.results.append("release-n again: the Teams channel keeps payload_format adaptive_card")
+        self.results.extend(round21)
 
     # ----- synthetic future data (forward_contract) -------------------- #
     async def _plant_future(self) -> dict[str, Any]:
