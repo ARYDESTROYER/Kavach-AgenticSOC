@@ -26,13 +26,8 @@ import { navCurrentLabel, navLabel } from '../nav';
 import { opensRecord, wasPushed, markPushed, whatsNewSettled, WHATS_NEW_OPEN_DELAY_MS } from '../onboarding';
 import { usePrefs } from '../prefs';
 import { useRoute } from '../router';
-import {
-  getTourRequest,
-  setTourRequest,
-  subscribeTour,
-  WHATS_NEW_LATEST,
-  type TourRequest,
-} from '../whats-new/WhatsNewGate';
+import { WHATS_NEW_LATEST } from '../whats-new/WhatsNewGate';
+import { getTourRequest, setTourRequest, subscribeTour, type TourRequest } from '../whats-new/OnboardingHosts';
 import { findVisible, isVisible, resolve, reveal } from './anchors';
 import { onListView, tourAvailable, tourEntry, type TourCatalogEntry, type TourId } from './catalog';
 import { openingLine, TOUR_COPY } from './copy';

@@ -5,7 +5,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Popover, PopoverContent, PopoverTrigger } from '@/ui/popover';
-import { getTourRequest, setTourRequest } from '../../whats-new/WhatsNewGate';
+import { getTourRequest, setTourRequest } from '../../whats-new/OnboardingHosts';
 import { startTour, tourStateOf } from '../entry';
 import { tourMinutesText } from '../copy';
 import { progressKey, seenMirrorKey } from '../storage';
@@ -17,8 +17,8 @@ const gate = vi.hoisted(() => ({ fail: false }));
 vi.mock('../../prefs', async () => (await import('./harness')).prefsModule);
 vi.mock('../../auth', async () => (await import('./harness')).authModule);
 vi.mock('sonner', async () => (await import('./harness')).sonnerModule);
-vi.mock('../../whats-new/WhatsNewGate', async (importOriginal) => {
-  const real = await importOriginal<typeof import('../../whats-new/WhatsNewGate')>();
+vi.mock('../../whats-new/OnboardingHosts', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../whats-new/OnboardingHosts')>();
   return {
     ...real,
     loadTourHost: () => (gate.fail ? Promise.reject(new Error('chunk')) : Promise.resolve({ default: () => null })),

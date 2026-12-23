@@ -7,7 +7,7 @@ import * as React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { setTourRequest, getTourRequest } from '../../whats-new/WhatsNewGate';
+import { setTourRequest, getTourRequest } from '../../whats-new/OnboardingHosts';
 import { progressKey, seenMirrorKey } from '../storage';
 import { SHEET_QUERY } from '../TourSheet';
 import { addAnchor, placeAt } from './fixtures';

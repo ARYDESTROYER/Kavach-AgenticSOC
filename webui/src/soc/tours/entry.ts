@@ -11,7 +11,7 @@ import * as React from 'react';
 import { toast } from 'sonner';
 
 import { usePrefs } from '../prefs';
-import { getTourRequest, loadTourHost, setTourRequest, subscribeTour } from '../whats-new/WhatsNewGate';
+import { getTourRequest, loadTourHost, setTourRequest, subscribeTour } from '../whats-new/OnboardingHosts';
 import { tourAvailable as catalogAvailable, tourEntry, type TourId } from './catalog';
 import { TOUR_COPY } from './copy';
 import type { HasPermission } from '../onboarding';
