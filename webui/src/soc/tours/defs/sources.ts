@@ -1,8 +1,9 @@
 /**
  * Connect and test a source (`sources`, page `sources`, view `list`, `sources:read`; TOUR SPEC
  * 6.7, resolved in the part 2 anchor audit). The coverage figures are drawn on the page's first
- * render; on a deployment with no source yet the first-run panel stands in (W10). The tour never
- * opens Add source or Browse connectors (TOUR-D8): it names them.
+ * render; on a deployment with no source yet the first-run panel stands in (W10), and the steps
+ * about the list are dropped with it (`needsAnchorOf`), so the tour goes straight to Add source.
+ * The tour never opens Add source or Browse connectors (TOUR-D8): it names them.
  */
 import type { TourDef } from '../types';
 
@@ -30,6 +31,7 @@ export const SOURCES_TOUR: TourDef = {
       anchor: 'src.list',
       side: 'bottom',
       optional: true,
+      needsAnchorOf: 'sources.figures',
       copy: {
         title: 'Your sources',
         body: 'Each source with its status, its recent volume and when it was last tested.',
@@ -40,6 +42,7 @@ export const SOURCES_TOUR: TourDef = {
       anchor: 'src.source-link',
       side: 'right',
       optional: true,
+      needsAnchorOf: 'sources.figures',
       copy: {
         title: 'A page for each source',
         body: 'Open a source for its overview, events, test, configuration and history, and for a pull source its feeds and fields.',
@@ -51,8 +54,9 @@ export const SOURCES_TOUR: TourDef = {
       phone: null,
       side: 'left',
       optional: true,
+      needsAnchorOf: 'sources.figures',
       copy: {
-        title: 'Its last test',
+        title: 'Last test',
         body: 'When each source was last tested. The Test tab on a source\u2019s page checks that a pull source can be reached and read, or that a receiver is getting records, and shows a sample of what it sees.',
       },
     },

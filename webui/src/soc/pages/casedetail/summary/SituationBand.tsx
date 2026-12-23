@@ -600,6 +600,9 @@ export function SituationBand({
       aria-labelledby={headingId}
       data-summary-module="situation"
       data-testid="summary-situation"
+      // Round 21 (TOUR S19): the triage tour's verdict step on a phone, where the case header
+      // leaves the verdict and the risk out.
+      data-tour="cm.verdict"
       className={cn('min-w-0', className)}
     >
       {/* The band's heading, for heading navigation (every other module has a visible h3);

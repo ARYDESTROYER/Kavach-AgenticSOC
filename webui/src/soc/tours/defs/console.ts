@@ -39,7 +39,7 @@ export const CONSOLE_TOUR: TourDef = {
       when: { grant: ['cases', 'read'] },
       copy: {
         title: 'Your queue is in Case Manager',
-        body: 'Open a case there to see what the agent found, the evidence and what to do next. The tour Triage a case walks through it.',
+        body: 'Open a case there to see what the agent found, the evidence and what to do next. The Triage a case tour walks through it.',
       },
     },
     {
@@ -48,12 +48,12 @@ export const CONSOLE_TOUR: TourDef = {
       side: 'bottom',
       copy: {
         title: 'Jump anywhere',
-        body: 'Search, or press Ctrl+K (Cmd+K on a Mac), to open any page, setting, case or source. Type tour to find every guided tour.',
+        body: 'Search, or press Ctrl+K (Cmd+K on a Mac), to open any page, setting, case or source. Type \u201ctour\u201d to find every guided tour.',
       },
       variants: {
         phone: {
           title: 'Jump anywhere',
-          body: 'Search opens any page, setting, case or source. Search for tour to find every guided tour.',
+          body: 'Search opens any page, setting, case or source. Search for \u201ctour\u201d to find every guided tour.',
         },
       },
     },
@@ -64,7 +64,7 @@ export const CONSOLE_TOUR: TourDef = {
       when: { demo: true },
       copy: {
         title: 'You are in Demo mode',
-        body: 'Everything here is sample data. Real cases are hidden, and nothing here costs money or touches your real cases. This chip explains Demo mode and how it ends.',
+        body: 'Everything here is sample data. Your real cases are hidden and untouched, and nothing here costs money. This chip explains Demo mode and how it ends.',
       },
     },
     {

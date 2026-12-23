@@ -49,6 +49,13 @@ export const HUNTS_TOUR: TourDef = {
         title: 'One report per day',
         body: 'Select a day to read what the review found.',
       },
+      variants: {
+        // On a phone the days are a list to choose from, above the report.
+        phone: {
+          title: 'One report per day',
+          body: 'Choose a day\u2019s report to read what the review found.',
+        },
+      },
     },
     {
       id: 'hunts.summary',

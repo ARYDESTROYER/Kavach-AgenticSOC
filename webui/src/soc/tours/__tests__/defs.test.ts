@@ -102,6 +102,30 @@ describe('the tour definitions', () => {
     }
   });
 
+  it('make a step depend only on an earlier step of its tour that has a fallback (needsAnchorOf)', () => {
+    for (const def of DEFS) {
+      def.steps.forEach((step, i) => {
+        if (step.needsAnchorOf === undefined) return;
+        const at = def.steps.findIndex((other) => other.id === step.needsAnchorOf);
+        expect(at, step.id).toBeGreaterThanOrEqual(0);
+        expect(at, step.id).toBeLessThan(i);
+        expect((def.steps[at].fallbacks ?? []).length, step.id).toBeGreaterThan(0);
+      });
+    }
+    // On a first run the Sources tour goes from the first-run panel to Add source.
+    const deps = TOUR_DEFS.sources!.steps.filter((step) => step.needsAnchorOf === 'sources.figures').map((step) => step.id);
+    expect(deps).toEqual(['sources.list', 'sources.page', 'sources.test']);
+  });
+
+  it('point the triage verdict step at the Summary band on a phone, and the hunts days step at the day list', () => {
+    const meta = TOUR_DEFS['case-manager']!.steps.find((step) => step.id === 'case-manager.meta')!;
+    expect(meta.anchor).toBe('cm.meta');
+    expect(meta.phone).toBe('cm.verdict');
+    const days = TOUR_DEFS.hunts!.steps.find((step) => step.id === 'hunts.days')!;
+    expect(days.phone).toBeUndefined();
+    expect(days.variants?.phone).toBeDefined();
+  });
+
   it('leave the case steps to the triage tour', () => {
     for (const def of DEFS) {
       if (def.id === 'case-manager') continue;

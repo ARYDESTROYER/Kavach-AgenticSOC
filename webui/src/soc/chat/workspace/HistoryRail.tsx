@@ -623,7 +623,7 @@ export function HistoryRail({
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)}>
       <div className={cn('shrink-0 space-y-2 px-3 pb-1 pt-3', inSheet && 'pr-12')}>
-        <div className="flex items-center gap-1.5" data-tour="chat.history">
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
             className={cn(
@@ -676,7 +676,13 @@ export function HistoryRail({
         </div>
       </div>
 
-      <nav className="min-h-0 flex-1 overflow-y-auto px-2 pb-2" aria-label="Chat history" aria-busy={loading || search.searching}>
+      <nav
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2"
+        aria-label="Chat history"
+        aria-busy={loading || search.searching}
+        // Round 21 (TOUR S19): the chat tour's history step points at the conversations.
+        data-tour="chat.history"
+      >
         {searching ? (
           <SearchResults search={search} headingPrefix={headingPrefix} inSheet={inSheet} />
         ) : (

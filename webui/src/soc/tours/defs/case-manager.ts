@@ -42,6 +42,8 @@ export const CASE_MANAGER_TOUR: TourDef = {
     {
       id: 'case-manager.meta',
       anchor: 'cm.meta',
+      // A phone's case header leaves out the verdict and the risk: the Summary's band has them.
+      phone: 'cm.verdict',
       side: 'bottom',
       needsCase: true,
       copy: {

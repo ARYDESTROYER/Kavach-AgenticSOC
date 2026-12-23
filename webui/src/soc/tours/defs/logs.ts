@@ -30,9 +30,11 @@ export const LOGS_TOUR: TourDef = {
       id: 'logs.chart',
       anchor: 'logs.chart',
       side: 'bottom',
+      // Titled by what it does, since the chart's own title names records, alerts or events
+      // by the split and the query (R20-D4).
       copy: {
-        title: 'Records over time',
-        body: 'Split by Level, Kind (alert, event or undeclared) or Source. Drag across the bars to look at that span.',
+        title: 'Over time',
+        body: 'It counts the matching records. Split by Level, Kind (alert, event or undeclared) or Source, or drag across the bars to look at that span.',
       },
     },
     {
@@ -52,7 +54,7 @@ export const LOGS_TOUR: TourDef = {
       side: 'top',
       optional: true,
       copy: {
-        title: 'Open a record',
+        title: 'Open a row',
         body: 'Select a row to see all its fields and the records around it.',
       },
     },

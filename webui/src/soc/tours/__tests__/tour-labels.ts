@@ -54,7 +54,10 @@ export const TOUR_LABELS: Readonly<Record<string, readonly QuotedLabel[]>> = {
     { text: 'Source', file: 'soc/components/logs/explorer/VolumeChart.tsx' },
   ],
   'logs.fields': [{ text: 'Fields', file: 'soc/components/logs/explorer/LogsExplorer.tsx' }],
-  'sources.test': [{ text: 'Test', file: 'soc/sources/status.ts' }],
+  'sources.test': [
+    { text: 'Last test', file: 'soc/pages/Sources.tsx' },
+    { text: 'Test', file: 'soc/sources/status.ts' },
+  ],
   'sources.connectors': [
     { text: 'Add source', file: 'soc/pages/Sources.tsx' },
     { text: 'Browse connectors', file: 'soc/pages/Sources.tsx' },
