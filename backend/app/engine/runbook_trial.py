@@ -113,8 +113,9 @@ INELIGIBLE_MESSAGES: dict[str, str] = {
     ),
     # Round 21 (R21-RBS SPEC 9.7): the same code under a selection method other than Rules.
     "never_matches_before_verdict:no_rule_no_technique": (
-        "This runbook names no rule and no technique, so with the selection method in force it "
-        "never guides the investigator. Add a rule or a technique to run a trial."
+        "This runbook names tags but no rule and no technique. Tags are not known before the "
+        "investigation, so with the selection method in force it never guides the investigator. "
+        "Add a rule or a technique to run a trial."
     ),
     "never_matches_before_verdict:techniques_off": (
         "This runbook names techniques but no rule. Techniques the source reports are turned off "
@@ -279,18 +280,31 @@ def pre_verdict_blocker(
         if not aw.rule_ids and any(name in _PENDING_WITHOUT_RULE for name in names):
             return "never_matches_before_verdict"
         return None
-    # Round 21 (RBS-D10): under Weighted score, Similar description and AI picks a version that
-    # names no rule guides only through a technique: one the source reports (when that counts)
-    # or one an operator declares on a detection rule.
-    if aw.rule_ids:
+    # Round 21 (RBS-D10): under Weighted score, Similar description and AI picks a version Rules
+    # accepts stays trialable (an exact match before the verdict always guides, RBS-D3). A version
+    # Rules blocks (no rule, but a technique or tag that waits) guides only through a technique:
+    # one the source reports (when that counts) or one an operator declares on a detection rule,
+    # equal, its child or of the same family, as the Weighted score's structural factors count it.
+    if aw.rule_ids or not any(name in _PENDING_WITHOUT_RULE for name in names):
         return None
     techniques = [t for t in (technique_id(v) for v in (*(aw.mitre or ()), *(defn.mitre or ()))) if t]
     if not techniques:
         return "never_matches_before_verdict:no_rule_no_technique"
     if not use_source_techniques and not any(
-            technique_matches(t, declared) for t in techniques for declared in operator_techniques):
+            _same_family(t, declared) for t in techniques for declared in operator_techniques):
         return "never_matches_before_verdict:techniques_off"
     return None
+
+
+def _same_family(runbook_technique: str, declared: str) -> bool:
+    """Whether an operator-declared technique counts for ``runbook_technique`` as the Weighted
+    score's structural factors count it: equal, the runbook naming its parent, or the same base
+    id (``technique_family``). Both must be well-formed technique ids."""
+    if technique_matches(runbook_technique, declared):
+        return True
+    want = technique_id(runbook_technique)
+    have = technique_id(declared)
+    return bool(want and have and want.split(".")[0] == have.split(".")[0])
 
 
 def trial_eligibility(

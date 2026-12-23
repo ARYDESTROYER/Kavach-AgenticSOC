@@ -2832,10 +2832,6 @@ async def put_settings(
             sso_authority["checked"] = True
     # Round 20 (BS-7): an SLA zone change that moves the daily event review's zone.
     await _note_review_zone_move(request, state, old_prefs, prefs)
-    # Round 21 (R21-RBS, RBS-D9): a change of selection method ends the running runbook trials.
-    from .runbook_selection_settings import after_settings_saved
-
-    await after_settings_saved(state, request, old_prefs, prefs)
     # Round 19 (SEC-3, S17, #1): a source this write removed loses its in-memory
     # credentials, as on DELETE /api/sources/{id}, so a source re-created under its id
     # never inherits a key bound to the old address.
@@ -2849,6 +2845,15 @@ async def put_settings(
         s.model_dump(mode="json") for s in prefs.sources
     ]:
         await state.reconcile_receivers()
+    # Round 21 (R21-RBS, RBS-D9): a change of selection method ends the running runbook trials,
+    # after the clean-up above; the save is done, so a failure here never fails it (review
+    # RBS-A6): the read-time end is the backstop for a trial left running.
+    from .runbook_selection_settings import after_settings_saved
+
+    try:
+        await after_settings_saved(state, request, old_prefs, prefs)
+    except Exception as exc:  # noqa: BLE001 - the save already happened
+        logger.warning("runbook trials not ended after a selection method change: %s", type(exc).__name__)
     # #10 / G6 R5: record an immutable version snapshot for every rule this save CHANGED
     # (detection / correlation / case-automation) so DetectionRulesHome edits populate the
     # ledger + rollback UI. Best-effort; a versioning glitch never fails the save.

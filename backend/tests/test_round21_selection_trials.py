@@ -312,6 +312,41 @@ def test_eligibility_operator_technique_with_source_techniques_off() -> None:
     assert eligibility.reason == "never_matches_before_verdict" and "turn source techniques on" in eligibility.message
 
 
+def test_eligibility_entity_only_version_under_other_methods() -> None:
+    """A version Rules accepts (no rule, no technique, no tag, but criteria known before the
+    verdict) is an exact match and guides under every method (RBS-D3), so it stays trialable;
+    eligibility and the population agree under Weighted score (review RBS-A2)."""
+    entity_only = _defn(entity_types=["ip"], sources=["type:wazuh"])
+    assert RT.pre_verdict_blocker(entity_only) is None
+    for method in ("scored", "similar", "ai_shortlist"):
+        assert RT.pre_verdict_blocker(entity_only, method=method) is None
+        assert RT.pre_verdict_blocker(entity_only, method=method, use_source_techniques=False) is None
+    builtins = gate.builtin_catalogue()
+    trial = MatchableRunbook(id="acme", version=2, origin="operator", definition=entity_only)
+    facts = CaseFacts(rule_values=("zzz-unknown",), entity_types=frozenset({"ip"}),
+                      source_types=frozenset({"wazuh"}))
+    ctx = SelectionContext(config=RunbookSelectionConfig(mode="scored"))
+    pop = RT.population_match(facts, (*builtins, trial), runbook_id="acme", version=2,
+                              selection=ctx, inputs=SelectionInput(facts=facts))
+    assert pop.in_population
+    # Tags without a rule still wait under every method (no technique to guide through).
+    assert (RT.pre_verdict_blocker(_defn(entity_types=["ip"], any_tags=["vip"]), method="scored")
+            == "never_matches_before_verdict:no_rule_no_technique")
+
+
+def test_eligibility_operator_technique_of_the_same_family() -> None:
+    """With source techniques off an operator-declared technique of the same family counts, as
+    the Weighted score's structural ``technique_family`` factor counts it (review RBS-A9)."""
+    sibling = _defn(mitre=["T1078.003"])
+    assert RT.pre_verdict_blocker(sibling, method="scored", use_source_techniques=False,
+                                  operator_techniques=frozenset({"T1078.004"})) is None
+    assert RT.pre_verdict_blocker(sibling, method="scored", use_source_techniques=False,
+                                  operator_techniques=frozenset({"T1078"})) is None
+    assert (RT.pre_verdict_blocker(sibling, method="scored", use_source_techniques=False,
+                                   operator_techniques=frozenset({"T1110.003"}))
+            == "never_matches_before_verdict:techniques_off")
+
+
 def test_population_rules_unchanged() -> None:
     builtins = gate.builtin_catalogue()
     facts = CaseFacts(rule_values=("sshd",), entity_types=frozenset({"ip"}))
@@ -366,3 +401,27 @@ def test_population_by_method() -> None:
     weak = SelectionContext(config=RunbookSelectionConfig(mode="scored", min_score=0.9))
     assert not RT.population_match(facts, catalog, runbook_id="acme", version=2, selection=weak,
                                    inputs=inputs).in_population
+
+
+def test_a_failing_trial_end_never_fails_the_settings_save(monkeypatch) -> None:
+    """The settings save is done before the trials end: an unexpected failure there answers
+    200 and still drops the in-memory key of a source the same write removed (#1, review
+    RBS-A6)."""
+    from tests.test_source_upsert_atomic import _client, _keyed_corp, _no_network
+
+    from app.api import runbook_selection_settings as RSS
+
+    async def boom(*_args: Any, **_kwargs: Any) -> list[str]:
+        raise RuntimeError("unexpected")
+
+    monkeypatch.setattr(RSS, "after_settings_saved", boom)
+    _no_network(monkeypatch)
+    with _client() as client:
+        _keyed_corp(client)
+        state = client.app.state.tlsoc
+        others = [s.model_dump(mode="json") for s in state.prefs.sources if s.id != "corp"]
+        saved = client.put("/api/settings", json={"sources": others, "runbooks": {"selection": {"mode": "scored"}}})
+        assert saved.status_code == 200, saved.text
+        assert state.prefs.runbooks.selection.mode == "scored"
+        assert state.prefs.source_by_id("corp") is None
+        assert state.secrets.source_secrets("corp") == {}
