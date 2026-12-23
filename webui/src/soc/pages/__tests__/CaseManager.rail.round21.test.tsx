@@ -200,6 +200,39 @@ describe('the Case Manager queue rail (UIG1-D9)', () => {
     expect(high).toHaveClass('bg-high', 'forced-colors:bg-[CanvasText]');
   });
 
+  it('the queue footer counts the rows with the bar, beside a swatch of it, and follows them live', async () => {
+    dataset = [UNANSWERED, { ...ANSWERED_HIGH, case_id: 'case-high-open', acknowledged_at: null, status: 'open', status_history: [] } as Case, OPEN_MEDIUM];
+    render(<CaseManager />);
+    await screen.findByText('Credential stuffing from one address');
+    const count = await screen.findByTestId('case-queue-rail-count');
+    // It counts exactly the rows that draw the bar, so it works as the bar's legend.
+    expect(document.querySelectorAll('[data-testid="case-queue-severity-rail"]')).toHaveLength(2);
+    expect(count).toHaveTextContent('2 awaiting a first response');
+    expect(screen.getByTestId('case-queue-scope')).toHaveTextContent('3 active · 3 loaded · 2 awaiting a first response');
+    const swatch = within(count).getByTestId('case-queue-rail-swatch');
+    expect(swatch).toHaveAttribute('aria-hidden');
+    expect(swatch).toHaveClass('w-[3px]', 'bg-critical', 'forced-colors:bg-[CanvasText]');
+
+    // A person responds to both: the count leaves the footer with the bars.
+    dataset = dataset.map((c) =>
+      c.case_id === OPEN_MEDIUM.case_id
+        ? c
+        : ({
+            ...c,
+            status: 'investigating',
+            acknowledged_at: '2026-07-20T10:30:00Z',
+            updated_at: '2026-07-20T10:30:00Z',
+            status_history: [{ to_status: 'investigating', by: 'analyst.one', at: '2026-07-20T10:30:00Z' }],
+          } as Case),
+    );
+    act(() => {
+      mocks.streamOnEvent?.({ type: 'case.changed', data: { case_id: UNANSWERED.case_id, status: 'investigating' } });
+      mocks.streamOnEvent?.({ type: 'case.changed', data: { case_id: 'case-high-open', status: 'investigating' } });
+    });
+    await waitFor(() => expect(screen.queryByTestId('case-queue-rail-count')).toBeNull(), { timeout: 3000 });
+    expect(document.querySelectorAll('[data-testid="case-queue-severity-rail"]')).toHaveLength(0);
+  });
+
   it('the page help explains the rail', () => {
     expect(CASE_MANAGER_HELP).toContain(
       "A coloured bar at a row's left edge marks a Critical or High case that nobody has responded to yet.",

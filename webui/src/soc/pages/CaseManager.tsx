@@ -538,6 +538,11 @@ const QueueRow: React.FC<{
   selectionDisabled: boolean;
   /** Every numbered row in the queue shares the number's prefix, so it may give way. */
   splitNumber?: boolean;
+  /**
+   * The row's left rail (`queueRail`), read once per change of the visible rows by the
+   * queue, which also counts the rails in its footer, so the count and the bars agree.
+   */
+  rail: QueueRail | null;
   job: RowJobState | null;
   registerButton: (id: string, el: HTMLButtonElement | null) => void;
   onOpen: () => void;
@@ -554,6 +559,7 @@ const QueueRow: React.FC<{
   revealCheckbox = false,
   selectionDisabled,
   splitNumber = false,
+  rail,
   job,
   registerButton,
   onOpen,
@@ -597,8 +603,6 @@ const QueueRow: React.FC<{
   // The `aria-label` overrides descendant text, so the run's words join the name here
   // (no elapsed time: the row is not drawn again while the run goes on).
   const runText = aiRunAccessibleText(run);
-  // Round 21 (UIG1-D9): an open Critical or High case nobody has responded to yet.
-  const rail = queueRail(item);
   const accessibleName = [
     title,
     displayId,
@@ -1499,6 +1503,18 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
   );
   const visibleRef = React.useRef(visibleCases);
   visibleRef.current = visibleCases;
+  // Round 21 (UIG1-D9): each visible row's left rail, an open Critical or High case nobody has
+  // responded to yet, read once per change of the rows (not on every row render). The footer
+  // counts them, so the count is the bar's legend and always agrees with the bars drawn.
+  const rails = React.useMemo(() => {
+    const out = new Map<string, QueueRail>();
+    for (const item of visibleCases) {
+      const rail = queueRail(item);
+      if (rail) out.set(item.case_id, rail);
+    }
+    return out;
+  }, [visibleCases]);
+  const railSwatch: QueueRail = [...rails.values()].includes('critical') ? 'critical' : 'high';
   // Read over every loaded row (not only the rows the search being typed leaves), so the
   // numbers do not change form with each keystroke.
   const splitNumbers = React.useMemo(
@@ -3518,6 +3534,7 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                                   revealCheckbox={revealCheckboxes}
                                   selectionDisabled={bulkBusy}
                                   splitNumber={splitNumbers}
+                                  rail={rails.get(item.case_id) ?? null}
                                   job={rowJob(item.case_id)}
                                   registerButton={registerButton}
                                   onOpen={() => selectCase(item.case_id)}
@@ -3557,6 +3574,19 @@ function CaseManagerWorkspace({ initialCaseId }: CaseManagerProps) {
                         ) : (
                           summary
                         )}
+                        {rails.size > 0 ? (
+                          // Round 21 (review X3): the bar's legend, the count of the rows that
+                          // draw it beside a swatch of it, so its meaning is on the page.
+                          <span data-testid="case-queue-rail-count">
+                            {' · '}
+                            <span
+                              aria-hidden
+                              data-testid="case-queue-rail-swatch"
+                              className={cn('mr-1 inline-block h-3 w-[3px] rounded-full align-[-2px]', QUEUE_RAIL_CLASS[railSwatch])}
+                            />
+                            {`${rails.size.toLocaleString()} awaiting a first response`}
+                          </span>
+                        ) : null}
                       </p>
                       {scope === 'review' ? (
                         <Button
