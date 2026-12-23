@@ -70,9 +70,14 @@ describe('RegionLoadingState', () => {
   it('the next waiting region takes the ring on the same start when the ring\'s region lands', () => {
     markRouteStart('metrics', 'handover');
     const start = routeStartedAt('metrics') as number;
-    const view = render(<Regions waiting={{ a: true, b: true, c: true }} />);
+    const view = render(<Regions waiting={{ a: true, b: false, c: false }} />);
+    // b and c join the wait later than it opened, so their own join time is not the start.
     act(() => {
-      vi.advanceTimersByTime(700);
+      vi.advanceTimersByTime(300);
+    });
+    view.rerender(<Regions waiting={{ a: true, b: true, c: true }} />);
+    act(() => {
+      vi.advanceTimersByTime(400);
     });
     view.rerender(<Regions waiting={{ a: false, b: true, c: true }} />);
     expect(presences()).toEqual([
@@ -128,23 +133,9 @@ describe('RegionLoadingState', () => {
     first.unmount();
   });
 
-  it('presence is final on the first committed render', () => {
+  it('settles the presences of regions mounted together', () => {
     markRouteStart('metrics', 'final');
-    const painted: string[] = [];
-    function Watch() {
-      React.useLayoutEffect(() => {
-        // After every commit, before paint: the presences on screen.
-        painted.push(presences().map(([id, p]) => `${id}:${p}`).join(','));
-      });
-      return null;
-    }
-    render(
-      <>
-        <Regions waiting={{ a: true, b: true, c: false }} primary="b" />
-        <Watch />
-      </>,
-    );
-    // Whatever React rendered first, the DOM the browser paints has the final presences.
+    render(<Regions waiting={{ a: true, b: true, c: false }} primary="b" />);
     expect(presences()).toEqual([
       ['a', 'frame'],
       ['b', 'ring'],

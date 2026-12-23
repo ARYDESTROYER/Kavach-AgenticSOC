@@ -10,6 +10,7 @@ import { axe, toHaveNoViolations } from 'jest-axe';
 import {
   holdRouteWait,
   markRouteStart,
+  openRouteWait,
   PageSkeleton,
   routePage,
   routeStartedAt,
@@ -113,6 +114,26 @@ describe('the navigation wait', () => {
     markRouteStart('case_manager', { caseId: 'c-2' });
     expect(routeStartedAt('case_manager')).toBe((start as number) + 50);
     expect(routePage()).toBe('case_manager');
+    release();
+  });
+
+  it('a navigation re-render with the same key keeps a wait a region opened', () => {
+    const opts = { tab: 'reports' };
+    markRouteStart('hunts', opts);
+    frames(1);
+    expect(routeStartedAt('hunts')).toBeUndefined();
+    // A region of the page on screen opens its own wait and holds it.
+    vi.advanceTimersByTime(300);
+    openRouteWait('hunts');
+    const start = routeStartedAt('hunts');
+    const release = holdRouteWait();
+    // The shell re-renders for another reason (a preference, the auth state): same key.
+    vi.advanceTimersByTime(300);
+    markRouteStart('hunts', opts);
+    expect(routeStartedAt('hunts')).toBe(start);
+    // A new navigation still opens a new wait.
+    markRouteStart('hunts', { tab: 'leads' });
+    expect(routeStartedAt('hunts')).toBe(Date.now());
     release();
   });
 

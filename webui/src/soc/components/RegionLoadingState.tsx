@@ -23,7 +23,7 @@ import {
 } from '@/design-system/loading';
 
 import type { PageId } from '../nav';
-import { holdRouteWait, markRouteStart, routePage, routeStartedAt } from './PageSkeleton';
+import { holdRouteWait, openRouteWait, routePage, routeStartedAt } from './PageSkeleton';
 
 export interface LoadingTurn {
   /** 'ring' for the region that holds the ring, else 'frame'. */
@@ -105,13 +105,25 @@ export function useLoadingTurn(page: PageId, waiting: boolean, options?: { prima
   // During render: the wait this region would join, read without changing anything.
   const joinable = waiting ? routeStartedAt(page) : undefined;
 
+  // Listen in the layout phase, before the registration below: a sibling that registers in
+  // the same commit re-renders this region synchronously, before the browser paints. The
+  // store subscription alone arrives in a passive effect, a task later, so every region of
+  // one commit would paint its first frame as the ring.
+  const [, bump] = React.useReducer((n: number) => n + 1, 0);
+  React.useLayoutEffect(() => {
+    listeners.add(bump);
+    return () => {
+      listeners.delete(bump);
+    };
+  }, []);
+
   React.useLayoutEffect(() => {
     if (!waiting) return undefined;
     let start = routeStartedAt(page);
     let continued = start !== undefined;
     if (start === undefined && page === routePage()) {
       // No wait is open for the page on screen: this region opens one.
-      markRouteStart(page, {});
+      openRouteWait(page);
       start = routeStartedAt(page);
       continued = false;
     }
@@ -167,7 +179,8 @@ export function useLoadingTurn(page: PageId, waiting: boolean, options?: { prima
   };
 }
 
-export interface RegionLoadingStateProps extends Omit<LoadingStateProps, 'presence' | 'startedAt'> {
+/** A first-load region names its wait and carries no description line (UIL L5, UIL-D8). */
+export interface RegionLoadingStateProps extends Omit<LoadingStateProps, 'presence' | 'startedAt' | 'description'> {
   /** The page whose wait the region joins. */
   page: PageId;
   /** The page's primary region (its main table, the conversation, the Logs results). */

@@ -21,7 +21,6 @@ import { routeLoadingLabel, type PageId } from '../nav';
 
 interface RouteWait {
   page: PageId;
-  key: unknown;
   start: number;
   holders: number;
   open: boolean;
@@ -30,6 +29,8 @@ interface RouteWait {
 
 /** The last wait opened (the Console shows one page, so one wait at a time). */
 let wait: RouteWait | undefined;
+/** The last navigation marked, apart from the wait: a region's wait never replaces it. */
+let nav: { page: PageId; key: unknown } | undefined;
 
 /** Close `w` one frame from now, unless a holder joins first. */
 function closeSoon(w: RouteWait) {
@@ -40,15 +41,25 @@ function closeSoon(w: RouteWait) {
 }
 
 /**
- * Open the wait for `page`. Idempotent per key: a call with the same page and key as the
- * last call does nothing, so a re-render or a discarded concurrent render keeps the open
- * wait, and a new navigation (another page, or new route options) opens a new one.
+ * Open a wait for `page`, the page on screen, as a region does when no wait is open. It
+ * leaves the navigation mark alone. A wait it replaces may still close in its frame;
+ * nothing reads it again.
+ */
+export function openRouteWait(page: PageId): void {
+  wait = { page, start: Date.now(), holders: 0, open: true, frame: 0 };
+  closeSoon(wait);
+}
+
+/**
+ * Open the navigation's wait for `page`. Idempotent per navigation key: a call with the
+ * same page and key as the last navigation does nothing, whatever waits regions opened
+ * since, so a re-render or a discarded concurrent render keeps the open wait, and a new
+ * navigation (another page, or new route options) opens a new one.
  */
 export function markRouteStart(page: PageId, key: unknown): void {
-  if (wait && wait.page === page && wait.key === key) return;
-  // A wait it replaces may still close in its frame; nothing reads it again.
-  wait = { page, key, start: Date.now(), holders: 0, open: true, frame: 0 };
-  closeSoon(wait);
+  if (nav && nav.page === page && nav.key === key) return;
+  nav = { page, key };
+  openRouteWait(page);
 }
 
 /** Start (epoch ms) of the open wait when it is for `page`, else undefined. */
